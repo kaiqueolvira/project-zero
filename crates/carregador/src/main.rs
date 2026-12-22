@@ -29,7 +29,9 @@ fn main() -> ExitCode {
         .and_then(|dados| imagem::Imagem::carregar(&dados, base));
     let linha = comando::linha(std::iter::once(arquivo.clone()).chain(args));
     let caminho = comando::caminho(arquivo.as_ref());
-    match carregada.and_then(|imagem| imagem.executar(caminho, linha)) {
+    match carregada
+        .and_then(|imagem| imagem.executar(caminho, comando::caminho(".".as_ref()), linha))
+    {
         Ok(nunca) => match nunca {},
         Err(e) => {
             eprintln!("basculante: {}: {e}", arquivo.to_string_lossy());

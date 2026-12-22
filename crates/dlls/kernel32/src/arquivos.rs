@@ -1,0 +1,330 @@
+//! Abrir, criar, apagar, mover e atributos. Requisitos em `specs/A01/SPEC.md`.
+
+use crate::caminhos::{ler_nome, localizar, Alvo, Local};
+use crate::canais::{conferir_partilha, guardar, traduzir, Aberto, Acesso, HANDLE_INVALIDO};
+use crate::*;
+use basculante_plataforma::arquivos::{self as disco, Abertura, Arquivo, Dados, Tipo};
+
+const SO_LEITURA: u32 = 0x01;
+const PASTA: u32 = 0x10;
+const COMUM: u32 = 0x20;
+const SEM_ATRIBUTOS: u32 = u32::MAX;
+
+pub fn atributos(d: &Dados) -> u32 {
+    match d.tipo {
+        Tipo::Pasta => PASTA,
+        _ => COMUM | if d.so_leitura { SO_LEITURA } else { 0 },
+    }
+}
+
+fn traduzir_acesso(pedido: u32, partilha: u32, opcoes: u32) -> Acesso {
+    const TUDO: u32 = 0x1000_0000;
+    const APAGAR_AO_FECHAR: u32 = 0x0400_0000;
+    let gravar = pedido & (0x4000_0000 | TUDO | 0x2) != 0;
+    Acesso {
+        ler: pedido & (0x8000_0000 | TUDO | 0x1) != 0,
+        gravar,
+        acrescentar: !gravar && pedido & 0x4 != 0,
+        apagar: pedido & (TUDO | 0x1_0000) != 0 || opcoes & APAGAR_AO_FECHAR != 0,
+        partilha,
+    }
+}
+
+/// # Safety
+/// `nome` precisa ser nulo ou terminar em zero.
+pub unsafe extern "win64" fn create_file(
+    nome: *const u16,
+    acesso: u32,
+    partilha: u32,
+    _seguranca: usize,
+    modo: u32,
+    opcoes: u32,
+    _modelo: usize,
+) -> usize {
+    // SAFETY: garantido por quem chama.
+    let nome = unsafe { ler_nome(nome) }.unwrap_or_default();
+    match abrir(&nome, acesso, partilha, modo, opcoes) {
+        Ok((aberto, aviso)) => falhar(aviso, guardar(aberto)),
+        Err(e) => falhar(e, HANDLE_INVALIDO),
+    }
+}
+
+/// Devolve o arquivo e o "erro" que acompanha o sucesso: 183 se já existia, nos modos que criam.
+fn abrir(
+    nome: &str,
+    pedido: u32,
+    partilha: u32,
+    modo: u32,
+    opcoes: u32,
+) -> Result<(Aberto, u32), u32> {
+    const CRIAR_NOVO: u32 = 1;
+    const CRIAR_SEMPRE: u32 = 2;
+    const ABRIR: u32 = 3;
+    const ABRIR_SEMPRE: u32 = 4;
+    const ESVAZIAR: u32 = 5;
+    const ACEITAR_PASTA: u32 = 0x0200_0000;
+
+    let acesso = traduzir_acesso(pedido, partilha, opcoes);
+    if !(CRIAR_NOVO..=ESVAZIAR).contains(&modo)
+        || partilha > 7
+        || modo == ESVAZIAR && !acesso.gravar
+    {
+        return Err(ERRO_PARAMETRO_INVALIDO);
+    }
+    let local = match localizar(nome)? {
+        Alvo::Local(l) => l,
+        Alvo::Nulo => {
+            let nulo = Aberto {
+                arquivo: None,
+                acesso,
+                identidade: None,
+                apagar_ao_fechar: None,
+            };
+            return Ok((nulo, 0));
+        }
+    };
+    let cria = matches!(modo, CRIAR_NOVO | CRIAR_SEMPRE | ABRIR_SEMPRE);
+    let pasta = local.dados.is_some_and(|d| d.tipo == Tipo::Pasta);
+    let aceita = opcoes & ACEITAR_PASTA != 0 && modo == ABRIR;
+    if local.barra && !(pasta && aceita) {
+        return Err(match local.dados {
+            _ if pasta => ERRO_CAMINHO_NAO_ACHADO,
+            None if !cria => ERRO_ARQUIVO_NAO_ACHADO,
+            _ => ERRO_PASTA_INVALIDA,
+        });
+    }
+    if pasta && !aceita {
+        return Err(ERRO_NEGADO);
+    }
+    let abertura = Abertura {
+        ler: acesso.ler,
+        gravar: acesso.gravar && !pasta,
+        acrescentar: acesso.acrescentar && !pasta,
+        criar: local.dados.is_none(),
+    };
+    let mut aviso = 0;
+    let arquivo = match local.dados {
+        None if !cria => return Err(ERRO_ARQUIVO_NAO_ACHADO),
+        None => {
+            let a = Arquivo::abrir(&local.caminho, abertura).map_err(traduzir)?;
+            if opcoes & SO_LEITURA != 0 {
+                disco::definir_so_leitura(&local.caminho, true).map_err(traduzir)?;
+            }
+            a
+        }
+        Some(_) if modo == CRIAR_NOVO => return Err(ERRO_ARQUIVO_EXISTE),
+        Some(d) => {
+            let esvazia = matches!(modo, CRIAR_SEMPRE | ESVAZIAR);
+            if d.so_leitura && (acesso.gravar || acesso.acrescentar || acesso.apagar || esvazia) {
+                return Err(ERRO_NEGADO);
+            }
+            conferir_partilha(d.identidade, acesso)?;
+            // Esvaziar exige gravação no hospedeiro, mesmo que o programa só peça leitura.
+            let abertura = Abertura {
+                gravar: abertura.gravar || esvazia,
+                ..abertura
+            };
+            let a = Arquivo::abrir(&local.caminho, abertura).map_err(traduzir)?;
+            if esvazia {
+                a.definir_tamanho(0).map_err(traduzir)?;
+            }
+            if cria {
+                aviso = ERRO_JA_EXISTE;
+            }
+            a
+        }
+    };
+    let identidade = arquivo.dados().map_err(traduzir)?.identidade;
+    let apagar = opcoes & 0x0400_0000 != 0 && !pasta;
+    Ok((
+        Aberto {
+            arquivo: Some(arquivo),
+            acesso,
+            identidade: Some(identidade),
+            apagar_ao_fechar: apagar.then_some(local.caminho),
+        },
+        aviso,
+    ))
+}
+
+/// Localiza algo que precisa existir.
+fn existente(nome: &str) -> Result<(Local, Dados), u32> {
+    match localizar(nome)? {
+        Alvo::Local(l) => match l.dados {
+            Some(d) if l.barra && d.tipo != Tipo::Pasta => Err(ERRO_PASTA_INVALIDA),
+            Some(d) => Ok((l, d)),
+            None => Err(ERRO_ARQUIVO_NAO_ACHADO),
+        },
+        Alvo::Nulo => Err(ERRO_NEGADO),
+    }
+}
+
+/// Apagar ou mover exige que todos os que têm o arquivo aberto permitam.
+fn conferir_remocao(d: &Dados) -> Result<(), u32> {
+    let acesso = Acesso {
+        apagar: true,
+        partilha: 7,
+        ..Acesso::default()
+    };
+    conferir_partilha(d.identidade, acesso)
+}
+
+/// # Safety
+/// `nome` precisa ser nulo ou terminar em zero.
+pub unsafe extern "win64" fn delete_file(nome: *const u16) -> i32 {
+    // SAFETY: garantido por quem chama.
+    let nome = unsafe { ler_nome(nome) }.unwrap_or_default();
+    verdade((|| {
+        let (l, d) = existente(&nome)?;
+        if d.tipo == Tipo::Pasta || d.so_leitura {
+            return Err(ERRO_NEGADO);
+        }
+        conferir_remocao(&d)?;
+        disco::remover_arquivo(&l.caminho).map_err(traduzir)
+    })())
+}
+
+/// # Safety
+/// `nome` precisa ser nulo ou terminar em zero.
+pub unsafe extern "win64" fn create_directory(nome: *const u16, _seguranca: usize) -> i32 {
+    // SAFETY: garantido por quem chama.
+    let nome = unsafe { ler_nome(nome) }.unwrap_or_default();
+    verdade((|| match localizar(&nome)? {
+        Alvo::Local(l) if l.dados.is_none() => disco::criar_pasta(&l.caminho).map_err(traduzir),
+        _ => Err(ERRO_JA_EXISTE),
+    })())
+}
+
+/// # Safety
+/// `nome` precisa ser nulo ou terminar em zero.
+pub unsafe extern "win64" fn remove_directory(nome: *const u16) -> i32 {
+    // SAFETY: garantido por quem chama.
+    let nome = unsafe { ler_nome(nome) }.unwrap_or_default();
+    verdade((|| {
+        let (l, d) = existente(&nome)?;
+        if d.tipo != Tipo::Pasta {
+            return Err(ERRO_PASTA_INVALIDA);
+        }
+        conferir_remocao(&d)?;
+        disco::remover_pasta(&l.caminho).map_err(traduzir)
+    })())
+}
+
+/// # Safety
+/// Os nomes precisam ser nulos ou terminar em zero.
+pub unsafe extern "win64" fn move_file_ex(de: *const u16, para: *const u16, opcoes: u32) -> i32 {
+    // SAFETY: garantido por quem chama.
+    let nomes = unsafe { (ler_nome(de), ler_nome(para)) };
+    verdade((|| {
+        const DEPOIS_DE_REINICIAR: u32 = 4;
+        let (Some(de), Some(para)) = nomes else {
+            return Err(ERRO_PARAMETRO_INVALIDO);
+        };
+        if opcoes & DEPOIS_DE_REINICIAR != 0 {
+            return Err(ERRO_FUNCAO_INVALIDA);
+        }
+        mover(&de, &para, opcoes)
+    })())
+}
+
+fn mover(de: &str, para: &str, opcoes: u32) -> Result<(), u32> {
+    const SUBSTITUIR: u32 = 1;
+    const PODE_COPIAR: u32 = 2;
+    let (origem, d) = existente(de)?;
+    conferir_remocao(&d)?;
+    let Alvo::Local(destino) = localizar(para)? else {
+        return Err(ERRO_JA_EXISTE);
+    };
+    let de_pasta = d.tipo == Tipo::Pasta;
+    if let Some(alvo) = destino.dados.filter(|a| a.identidade != d.identidade) {
+        if opcoes & SUBSTITUIR == 0 {
+            return Err(ERRO_JA_EXISTE);
+        }
+        if alvo.tipo == Tipo::Pasta || alvo.so_leitura {
+            return Err(ERRO_NEGADO);
+        }
+        conferir_remocao(&alvo)?;
+        if de_pasta {
+            // O hospedeiro não troca arquivo por pasta de uma vez.
+            disco::remover_arquivo(&destino.caminho).map_err(traduzir)?;
+        } else if destino.caminho != destino.pedido {
+            // Substitui de uma vez e só depois ajusta a caixa do nome.
+            passar(&origem, &destino.caminho, opcoes & PODE_COPIAR != 0)?;
+            return disco::renomear(&destino.caminho, &destino.pedido).map_err(traduzir);
+        }
+    }
+    passar(
+        &origem,
+        &destino.pedido,
+        !de_pasta && opcoes & PODE_COPIAR != 0,
+    )
+}
+
+fn passar(origem: &Local, para: &std::path::Path, pode_copiar: bool) -> Result<(), u32> {
+    match disco::renomear(&origem.caminho, para).map_err(traduzir) {
+        Err(ERRO_OUTRO_VOLUME) if pode_copiar => {
+            disco::copiar(&origem.caminho, para).map_err(traduzir)?;
+            disco::remover_arquivo(&origem.caminho).map_err(traduzir)
+        }
+        r => r,
+    }
+}
+
+/// # Safety
+/// `nome` precisa ser nulo ou terminar em zero.
+pub unsafe extern "win64" fn get_file_attributes(nome: *const u16) -> u32 {
+    // SAFETY: garantido por quem chama.
+    let nome = unsafe { ler_nome(nome) }.unwrap_or_default();
+    match existente(&nome) {
+        Ok((_, d)) => atributos(&d),
+        Err(e) => falhar(e, SEM_ATRIBUTOS),
+    }
+}
+
+/// Atributos, três datas e tamanho: o começo comum às estruturas de atributos e de busca.
+pub fn resumo(d: &Dados) -> [u32; 9] {
+    let datas = [d.criado, d.acessado, d.alterado].map(processo::tempo_de);
+    let mut r = [0; 9];
+    r[0] = atributos(d);
+    for (i, t) in datas.into_iter().enumerate() {
+        r[1 + i * 2] = t as u32;
+        r[2 + i * 2] = (t >> 32) as u32;
+    }
+    r[7] = (d.tamanho >> 32) as u32;
+    r[8] = d.tamanho as u32;
+    r
+}
+
+/// # Safety
+/// `nome` precisa ser nulo ou terminar em zero; `saida`, apontar para 36 bytes graváveis.
+pub unsafe extern "win64" fn get_file_attributes_ex(
+    nome: *const u16,
+    nivel: u32,
+    saida: *mut [u32; 9],
+) -> i32 {
+    // SAFETY: garantido por quem chama.
+    let nome = unsafe { ler_nome(nome) }.unwrap_or_default();
+    if nivel != 0 || saida.is_null() {
+        return falhar(ERRO_PARAMETRO_INVALIDO, FALSO);
+    }
+    verdade(existente(&nome).map(|(_, d)| {
+        // SAFETY: garantido por quem chama.
+        unsafe { saida.write_unaligned(resumo(&d)) }
+    }))
+}
+
+/// Só guarda o atributo de só leitura, e só em arquivos.
+///
+/// # Safety
+/// `nome` precisa ser nulo ou terminar em zero.
+pub unsafe extern "win64" fn set_file_attributes(nome: *const u16, novos: u32) -> i32 {
+    // SAFETY: garantido por quem chama.
+    let nome = unsafe { ler_nome(nome) }.unwrap_or_default();
+    verdade((|| {
+        let (l, d) = existente(&nome)?;
+        if d.tipo == Tipo::Pasta {
+            return Ok(());
+        }
+        disco::definir_so_leitura(&l.caminho, novos & SO_LEITURA != 0).map_err(traduzir)
+    })())
+}

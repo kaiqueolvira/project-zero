@@ -1,0 +1,335 @@
+//! Caminhos do Windows: forma completa, pasta atual e tradução para o hospedeiro.
+
+use crate::*;
+use basculante_plataforma::arquivos::{dados, listar, Caminho, Dados, Tipo};
+use std::sync::Mutex;
+
+/// Com unidade e sem barra no fim, salvo na raiz.
+static ATUAL: Mutex<String> = Mutex::new(String::new());
+
+pub fn iniciar(pasta: &str) {
+    *ATUAL.lock().unwrap_or_else(|e| e.into_inner()) = pasta.into();
+}
+
+fn atual() -> String {
+    ATUAL.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// # Safety
+/// `nome` precisa ser nulo ou terminar em zero.
+pub unsafe fn ler_nome(nome: *const u16) -> Option<String> {
+    if nome.is_null() {
+        return None;
+    }
+    // SAFETY: garantido por quem chama.
+    let nome = unsafe { std::slice::from_raw_parts(nome, texto::tamanho(nome)) };
+    Some(String::from_utf16_lossy(nome))
+}
+
+/// Nome de dispositivo (`nul`, `con`...), se o último trecho for um. Só `nul` vale dentro de pasta.
+fn dispositivo(nome: &str) -> Option<&str> {
+    let (pasta, ultimo) = nome.rsplit_once(['\\', '/', ':']).unwrap_or(("", nome));
+    // `lpt9:` termina com o separador; o nome é o que vem antes.
+    let ultimo = match nome.strip_suffix(':') {
+        Some(n) if !n.contains(['\\', '/']) => n,
+        _ => ultimo,
+    };
+    let ultimo = ultimo.trim_end_matches([' ', '.']);
+    let maiusculo = ultimo.to_ascii_uppercase();
+    let numerado = maiusculo
+        .strip_prefix("COM")
+        .or_else(|| maiusculo.strip_prefix("LPT"))
+        .is_some_and(|n| matches!(n.as_bytes(), [b'1'..=b'9']));
+    let solto = pasta.is_empty() || nome.ends_with(':');
+    let vale =
+        maiusculo == "NUL" || solto && (numerado || matches!(&*maiusculo, "CON" | "PRN" | "AUX"));
+    vale.then_some(ultimo)
+}
+
+/// Forma completa, como `GetFullPathNameW`. `None` se o nome for vazio.
+pub fn completar(nome: &str) -> Option<String> {
+    if nome.is_empty() {
+        return None;
+    }
+    if !nome.starts_with(['\\', '/']) || !nome[1..].starts_with(['\\', '/']) {
+        if let Some(d) = dispositivo(nome) {
+            return Some(format!("\\\\.\\{d}"));
+        }
+    }
+    let nome = nome.replace('/', "\\");
+    let atual = atual();
+    let com_unidade = |n: &str| n.len() >= 2 && n.as_bytes()[1] == b':' && n.is_char_boundary(1);
+    let (raiz, resto): (String, String) = if let Some(n) = nome.strip_prefix("\\\\") {
+        if n.starts_with("?\\") || n.starts_with(".\\") {
+            (nome[..4].into(), nome[4..].into())
+        } else {
+            // Servidor e pasta compartilhada formam a raiz.
+            let fim = n
+                .match_indices('\\')
+                .nth(1)
+                .map_or(nome.len(), |(i, _)| i + 2);
+            (nome[..fim].into(), nome[fim..].into())
+        }
+    } else if com_unidade(&nome) {
+        if nome[2..].starts_with('\\') {
+            (nome[..3].into(), nome[3..].into())
+        } else if nome[..1].eq_ignore_ascii_case(&atual[..1]) {
+            (
+                atual[..3].into(),
+                format!("{}\\{}", &atual[3..], &nome[2..]),
+            )
+        } else {
+            (format!("{}\\", &nome[..2]), nome[2..].into())
+        }
+    } else if let Some(n) = nome.strip_prefix('\\') {
+        (atual[..3].into(), n.into())
+    } else {
+        (atual[..3].into(), format!("{}\\{nome}", &atual[3..]))
+    };
+
+    let partes: Vec<&str> = resto.split('\\').collect();
+    let ultima = partes.len() - 1;
+    let mut saida: Vec<&str> = Vec::new();
+    let mut barra = false;
+    for (i, parte) in partes.into_iter().enumerate() {
+        match parte {
+            "" => barra = i == ultima && !resto.is_empty(),
+            "." => {}
+            ".." => {
+                saida.pop();
+            }
+            _ if i == ultima => match parte.trim_end_matches(['.', ' ']) {
+                "" => barra = true,
+                p => saida.push(p),
+            },
+            // No meio do caminho só sai um ponto final, e só se for único.
+            _ => saida.push(match parte.strip_suffix('.') {
+                Some(p) if !p.ends_with('.') => p,
+                _ => parte,
+            }),
+        }
+    }
+    let mut completo = raiz;
+    for parte in saida {
+        if !completo.ends_with('\\') {
+            completo.push('\\');
+        }
+        completo.push_str(parte);
+    }
+    if barra && !completo.ends_with('\\') {
+        completo.push('\\');
+    }
+    Some(completo)
+}
+
+/// Lugar no hospedeiro que corresponde a um caminho do Windows.
+pub struct Local {
+    /// Se existe, com o nome gravado no disco; se não, a pasta que existe mais o nome pedido.
+    pub caminho: Caminho,
+    /// O nome pedido, com a caixa em que foi escrito.
+    pub pedido: Caminho,
+    pub dados: Option<Dados>,
+    /// O caminho termina em barra.
+    pub barra: bool,
+}
+
+pub enum Alvo {
+    Nulo,
+    Local(Local),
+}
+
+/// Chave de comparação: o Windows não diferencia maiúsculas em nomes de arquivo.
+pub fn chave(nome: &str) -> Vec<u16> {
+    nome.chars()
+        .map(|c| {
+            let mut m = c.to_uppercase();
+            // Só trocas de um caractere por outro; `ß`, por exemplo, fica como está.
+            match (m.next(), m.next()) {
+                (Some(u), None) => u,
+                _ => c,
+            }
+        })
+        .collect::<String>()
+        .encode_utf16()
+        .collect()
+}
+
+/// Acha o caminho no hospedeiro. Erro se a pasta que o contém não existir.
+pub fn localizar(nome: &str) -> Result<Alvo, u32> {
+    let completo = completar(nome).ok_or(ERRO_CAMINHO_NAO_ACHADO)?;
+    localizar_completo(&completo)
+}
+
+pub fn localizar_completo(completo: &str) -> Result<Alvo, u32> {
+    let mut resto = completo;
+    if let Some(n) = completo.strip_prefix("\\\\") {
+        let Some(n) = n.strip_prefix("?\\").or_else(|| n.strip_prefix(".\\")) else {
+            return Err(ERRO_REDE_NAO_ACHADA);
+        };
+        if n.eq_ignore_ascii_case("nul") {
+            return Ok(Alvo::Nulo);
+        }
+        resto = n;
+    }
+    // Provisório: só existe a unidade C, que é a raiz do hospedeiro.
+    let Some(resto) = resto
+        .strip_prefix("C:\\")
+        .or_else(|| resto.strip_prefix("c:\\"))
+    else {
+        return Err(ERRO_CAMINHO_NAO_ACHADO);
+    };
+    if resto.contains(|c: char| c < ' ' || "<>\"|?*:".contains(c)) {
+        return Err(ERRO_NOME_INVALIDO);
+    }
+    let mut caminho = Caminho::from("/");
+    let mut pedido = caminho.clone();
+    let falhou = |_| ERRO_CAMINHO_NAO_ACHADO;
+    let mut achados = Some(dados(&caminho).map_err(falhou)?);
+    for parte in resto.split('\\').filter(|p| !p.is_empty()) {
+        if achados.is_none_or(|d| d.tipo != Tipo::Pasta) {
+            return Err(ERRO_CAMINHO_NAO_ACHADO);
+        }
+        pedido = caminho.join(parte);
+        let mut candidato = pedido.clone();
+        achados = dados(&candidato).ok();
+        if achados.is_none() {
+            let procurada = chave(parte);
+            let nomes = listar(&caminho).unwrap_or_default();
+            if let Some(n) = nomes.iter().find(|n| chave(n) == procurada) {
+                candidato = caminho.join(n);
+                achados = dados(&candidato).ok();
+            }
+        }
+        caminho = candidato;
+    }
+    Ok(Alvo::Local(Local {
+        caminho,
+        pedido,
+        dados: achados,
+        barra: resto.ends_with('\\'),
+    }))
+}
+
+/// Copia o texto com o zero final. Devolve o tamanho sem o zero ou, se não couber, o necessário.
+///
+/// # Safety
+/// `para` precisa ter `cabe` itens graváveis.
+unsafe fn devolver(texto: &str, para: *mut u16, cabe: u32) -> u32 {
+    let largo: Vec<u16> = texto.encode_utf16().chain([0]).collect();
+    if largo.len() > cabe as usize {
+        return largo.len() as u32;
+    }
+    // SAFETY: garantido por quem chama.
+    unsafe { para.copy_from_nonoverlapping(largo.as_ptr(), largo.len()) };
+    largo.len() as u32 - 1
+}
+
+/// # Safety
+/// Ponteiros e tamanhos como na documentação da função.
+pub unsafe extern "win64" fn get_full_path_name(
+    nome: *const u16,
+    cabe: u32,
+    para: *mut u16,
+    fim: *mut *mut u16,
+) -> u32 {
+    // SAFETY: garantido por quem chama.
+    let nome = unsafe { ler_nome(nome) };
+    let Some(completo) = nome.and_then(|n| completar(&n)) else {
+        return falhar(ERRO_NOME_INVALIDO, 0);
+    };
+    // SAFETY: garantido por quem chama.
+    unsafe {
+        let n = devolver(&completo, para, cabe);
+        if !fim.is_null() && n < cabe {
+            let ultimo = completo.rfind('\\').map_or(0, |i| i + 1);
+            let rede = completo.starts_with("\\\\");
+            let so_raiz = rede && completo.matches('\\').count() <= 3;
+            let aponta = if ultimo == completo.len() || so_raiz {
+                std::ptr::null_mut()
+            } else {
+                para.add(completo[..ultimo].encode_utf16().count())
+            };
+            fim.write_unaligned(aponta);
+        }
+        n
+    }
+}
+
+/// # Safety
+/// `para` precisa ter `cabe` itens graváveis.
+pub unsafe extern "win64" fn get_current_directory(cabe: u32, para: *mut u16) -> u32 {
+    // SAFETY: garantido por quem chama.
+    unsafe { devolver(&atual(), para, cabe) }
+}
+
+/// # Safety
+/// `nome` precisa ser nulo ou terminar em zero.
+pub unsafe extern "win64" fn set_current_directory(nome: *const u16) -> i32 {
+    // SAFETY: garantido por quem chama.
+    let nome = unsafe { ler_nome(nome) };
+    verdade((|| {
+        let nome = nome.ok_or(ERRO_CAMINHO_NAO_ACHADO)?;
+        let completo = completar(&nome).ok_or(ERRO_CAMINHO_NAO_ACHADO)?;
+        match localizar_completo(&completo)? {
+            Alvo::Local(Local { dados: Some(d), .. }) if d.tipo == Tipo::Pasta => {}
+            Alvo::Local(Local { dados: None, .. }) => return Err(ERRO_ARQUIVO_NAO_ACHADO),
+            _ => return Err(ERRO_PASTA_INVALIDA),
+        }
+        let sem_barra = completo.trim_end_matches('\\');
+        iniciar(if sem_barra.len() > 2 {
+            sem_barra
+        } else {
+            &completo
+        });
+        Ok(())
+    })())
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    /// Resultados observados no Windows.
+    #[test]
+    fn completa_como_o_windows() {
+        iniciar("C:\\p");
+        for (nome, certo) in [
+            ("x/y//z", "C:\\p\\x\\y\\z"),
+            (".", "C:\\p"),
+            (".\\", "C:\\p\\"),
+            ("...", "C:\\p\\"),
+            ("x. . ", "C:\\p\\x"),
+            ("x.\\y", "C:\\p\\x\\y"),
+            ("x..\\y", "C:\\p\\x..\\y"),
+            ("x. .\\y", "C:\\p\\x. \\y"),
+            ("x\\..\\", "C:\\p\\"),
+            ("C:\\..", "C:\\"),
+            ("c:/a//", "c:\\a\\"),
+            ("C:\\a\\ ", "C:\\a\\"),
+            ("C:\\x\\nul", "\\\\.\\nul"),
+            ("lpt9:", "\\\\.\\lpt9"),
+            ("nul.txt", "C:\\p\\nul.txt"),
+            ("\\\\servidor\\pasta\\..\\..\\x", "\\\\servidor\\pasta\\x"),
+            ("\\\\servidor", "\\\\servidor"),
+            ("\\\\?\\C:\\a\\..\\b.", "\\\\?\\C:\\b"),
+            ("C:x", "C:\\p\\x"),
+            ("\\x", "C:\\x"),
+        ] {
+            assert_eq!(completar(nome).as_deref(), Some(certo), "{nome}");
+        }
+        assert_eq!(completar(""), None);
+        for estranho in [
+            "é",
+            ":",
+            "é:\\",
+            "\\é",
+            "\\\\",
+            "\\\\?\\",
+            "/",
+            "C:",
+            "\u{1f600}:x",
+        ] {
+            completar(estranho);
+        }
+    }
+}

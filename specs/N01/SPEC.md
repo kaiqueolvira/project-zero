@@ -12,7 +12,7 @@
 Executar no Linux, usando só as nossas implementações das APIs, um programa de console de 64 bits: na etapa 1, sem biblioteca C; na etapa 2, em C comum, com a biblioteca C embutida no `.exe`. A etapa 2 inclui o mínimo de outras partes (N03, N05, A02, A03, A06), que continuam abertas.
 
 ## Fora do escopo destas etapas
-DLLs em arquivo (inclusive a biblioteca C como DLL), criação de threads, exceções, abertura de arquivos, leitura da entrada, console, outras páginas de código, programas de 32 bits, recursos e importações tardias.
+DLLs em arquivo (inclusive a biblioteca C como DLL), criação de threads, exceções, arquivos (ver [A01](../A01/SPEC.md)), console, outras páginas de código, programas de 32 bits, recursos e importações tardias.
 
 ## Fontes
 - "PE Format" e "x64 calling convention", Microsoft Learn.

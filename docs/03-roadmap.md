@@ -44,7 +44,7 @@ As cinco specs ainda aguardam revisão humana e fuzzing longo.
 1. Camada de plataforma no Linux
 2. **N01** (etapas 1 e 2 prontas: [spec](../specs/N01/SPEC.md)), **N03**, **A03**: carregar um executável sem importações externas
 3. **A04** mínimo: escrever no console
-4. **A01**, **A02**, **A08**, **N05**
+4. **A01** (primeira etapa pronta: [spec](../specs/A01/SPEC.md)), **A02**, **A08**, **N05**
 5. **A07**, **N02**, **N04**
 6. **F05**, **A05**, **F10**, **A06**
 7. **U06** e **U02**
@@ -87,10 +87,10 @@ As cinco specs ainda aguardam revisão humana e fuzzing longo.
 
 | # | Tarefa | Pronto quando |
 |---|---|---|
-| 1 | Revisão humana das specs [F01](../specs/F01/SPEC.md), [F04](../specs/F04/SPEC.md), [F02](../specs/F02/SPEC.md), [F03](../specs/F03/SPEC.md) e [F06](../specs/F06/SPEC.md) | Estado "aprovada" |
+| 1 | Revisão humana das specs [F01](../specs/F01/SPEC.md), [F04](../specs/F04/SPEC.md), [F02](../specs/F02/SPEC.md), [F03](../specs/F03/SPEC.md), [F06](../specs/F06/SPEC.md), [N01](../specs/N01/SPEC.md) e [A01](../specs/A01/SPEC.md) | Estado "aprovada" |
 | 2 | Integração contínua | Testes passam no Windows e no Linux |
 | 3 | F03: ícones, diálogos e menus | Critérios de aceite passam |
-| 4 | Fase 2: A01, arquivos e caminhos | Um programa em C lê e grava arquivos igual no Windows e no Linux |
+| 4 | Fase 2: N04, exceções, e A02, threads | Um programa em C++ com exceções e outro com threads dão a mesma saída |
 | 5 | F01: destino de rede | Caminho de rede lido e testado |
 
 ## O que esperar

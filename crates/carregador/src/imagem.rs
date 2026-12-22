@@ -100,12 +100,18 @@ impl Imagem {
     }
 
     /// Passa o controle ao programa, que termina por `ExitProcess` ou devolvendo da entrada.
-    pub fn executar(self, caminho: String, linha_de_comando: String) -> Result<Infallible, String> {
+    pub fn executar(
+        self,
+        caminho: String,
+        pasta: String,
+        linha_de_comando: String,
+    ) -> Result<Infallible, String> {
         let avisos_tls = preparar_thread(self.memoria.endereco(), self.tls)?;
         basculante_kernel32::iniciar(Processo {
             base: self.memoria.endereco(),
             protecoes: self.protecoes,
             caminho,
+            pasta,
             linha_de_comando,
             avisos_tls,
         });

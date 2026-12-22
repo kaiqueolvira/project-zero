@@ -27,7 +27,7 @@ Uma linha por parte do [mapa](01-mapa-do-sistema.md). Quando a parte começa, as
 | N03 | Heap | N01 | Alocar; realocar; detectar corrupção | Testes de estresse em várias threads | a fazer |
 | N04 | Exceções estruturadas (x64) | N01 | Tabelas de desenrolar; filtros; finais | Exceções C e C++ capturadas igual | a fazer |
 | N05 | Sincronização em modo usuário | N01 | Seção crítica; SRW; condição; espera por endereço | Teste de concorrência sem travar | a fazer |
-| A01 | Arquivos, diretórios e caminhos | N01 | Abrir, ler, gravar; busca; caminhos; atributos | Mesmos retornos e códigos de erro | a fazer |
+| A01 | Arquivos, diretórios e caminhos | N01 | Trava de trechos; datas; versões `A`; partilha entre processos | Mesmos retornos e códigos de erro | parcial |
 | A02 | Processos, threads e ambiente | N01 | Criar processo; threads; ambiente; linha de comando | Um programa inicia outro e lê sua saída | a fazer |
 | A03 | Memória e módulos | N01 | Memória virtual; módulos; busca de função | Mesmos retornos e códigos de erro | a fazer |
 | A04 | Console e pseudoconsole | A02 | Saída; entrada; modos; pseudoconsole | Programa interativo de console funciona | a fazer |

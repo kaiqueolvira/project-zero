@@ -3,6 +3,8 @@
 //! Nada acima daqui pode chamar o hospedeiro direto.
 #![cfg(target_os = "linux")]
 
+pub mod arquivos;
+
 use std::ffi::{c_int, c_long, c_void};
 
 pub const PAGINA: usize = 4096;
@@ -18,8 +20,6 @@ extern "C" {
     ) -> *mut c_void;
     fn mprotect(onde: *mut c_void, tamanho: usize, prot: c_int) -> c_int;
     fn munmap(onde: *mut c_void, tamanho: usize) -> c_int;
-    fn write(fd: c_int, dados: *const c_void, tamanho: usize) -> isize;
-    fn close(fd: c_int) -> c_int;
     fn syscall(numero: c_long, ...) -> c_long;
     fn pthread_self() -> *mut c_void;
     fn pthread_getattr_np(thread: *mut c_void, atributos: *mut c_void) -> c_int;
@@ -38,17 +38,20 @@ pub enum Falha {
     MemoriaInvalida,
     SemEspaco,
     CanalFechado,
+    NaoAchado,
+    JaExiste,
+    Negado,
+    NaoEPasta,
+    EPasta,
+    NaoVazia,
+    OutroVolume,
+    NomeLongo,
+    Invalido,
     Outra,
 }
 
 fn ultima_falha() -> Falha {
-    match std::io::Error::last_os_error().raw_os_error() {
-        Some(9) => Falha::DescritorInvalido,
-        Some(14) => Falha::MemoriaInvalida,
-        Some(28) => Falha::SemEspaco,
-        Some(32) => Falha::CanalFechado,
-        _ => Falha::Outra,
-    }
+    std::io::Error::last_os_error().into()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -127,24 +130,6 @@ pub enum Padrao {
     Erro = 2,
 }
 
-/// Grava tudo, ou devolve quanto gravou antes da falha.
-///
-/// O endereço vem do programa e pode ser inválido: nesse caso o sistema recusa a gravação.
-pub fn gravar(destino: Padrao, dados: *const u8, tamanho: usize) -> Result<(), (usize, Falha)> {
-    let mut feito = 0;
-    while feito < tamanho {
-        let resto = dados.wrapping_add(feito).cast();
-        // SAFETY: o sistema confere o endereço e responde com erro; nada é lido por este código.
-        let n = unsafe { write(destino as c_int, resto, tamanho - feito) };
-        if n >= 0 {
-            feito += n as usize;
-        } else if std::io::Error::last_os_error().kind() != std::io::ErrorKind::Interrupted {
-            return Err((feito, ultima_falha()));
-        }
-    }
-    Ok(())
-}
-
 /// Troca a permissão das páginas inteiras que cobrem o trecho.
 ///
 /// # Safety
@@ -153,42 +138,6 @@ pub unsafe fn proteger(endereco: usize, tamanho: usize, p: Permissao) -> Result<
     let prot = c_int::from(p.ler) | c_int::from(p.gravar) << 1 | c_int::from(p.executar) << 2;
     // SAFETY: garantido por quem chama.
     if unsafe { mprotect(endereco as *mut c_void, tamanho, prot) } == 0 {
-        Ok(())
-    } else {
-        Err(ultima_falha())
-    }
-}
-
-/// O que existe do outro lado de um canal padrão.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Tipo {
-    Arquivo,
-    Terminal,
-    Canal,
-    Outro,
-}
-
-pub fn tipo(canal: Padrao) -> Result<Tipo, Falha> {
-    use std::os::{fd::FromRawFd, unix::fs::FileTypeExt};
-    // SAFETY: só consulta; `ManuallyDrop` impede que o descritor seja fechado aqui.
-    let arquivo = unsafe { std::fs::File::from_raw_fd(canal as c_int) };
-    let arquivo = std::mem::ManuallyDrop::new(arquivo);
-    let t = arquivo.metadata().map_err(|_| ultima_falha())?.file_type();
-    Ok(if t.is_file() {
-        Tipo::Arquivo
-    } else if t.is_char_device() {
-        Tipo::Terminal
-    } else if t.is_fifo() || t.is_socket() {
-        Tipo::Canal
-    } else {
-        Tipo::Outro
-    })
-}
-
-/// Fecha um canal padrão. Gravações seguintes falham com `DescritorInvalido`.
-pub fn fechar(canal: Padrao) -> Result<(), Falha> {
-    // SAFETY: fechar um descritor não toca em memória; repetir só devolve erro.
-    if unsafe { close(canal as c_int) } == 0 {
         Ok(())
     } else {
         Err(ultima_falha())
