@@ -54,6 +54,8 @@ pub enum Simbolo {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Importacao {
     pub dll: Vec<u8>,
+    /// Onde o carregador escreve os endereços, um por símbolo.
+    pub enderecos: u32,
     pub simbolos: Vec<Simbolo>,
 }
 
@@ -293,7 +295,7 @@ impl<'a> Executavel<'a> {
             l.bytes(8)?;
             let dll = l.u32()?;
             let enderecos = l.u32()?;
-            Ok((dll, if nomes != 0 { nomes } else { enderecos }))
+            Ok((dll, if nomes != 0 { nomes } else { enderecos }, enderecos))
         })
     }
 
@@ -303,7 +305,8 @@ impl<'a> Executavel<'a> {
         self.ler_importacoes(DIRETORIO_IMPORTACOES_TARDIAS, |l| {
             let relativo = l.u32()? & 1 != 0;
             let dll = l.u32()?;
-            l.bytes(8)?;
+            l.bytes(4)?;
+            let enderecos = l.u32()?;
             let nomes = l.u32()?;
             l.bytes(12)?;
             // Formato antigo de 32 bits guarda endereços absolutos.
@@ -314,15 +317,15 @@ impl<'a> Executavel<'a> {
                     e.wrapping_sub(base as u32)
                 }
             };
-            Ok((ajuste(dll), ajuste(nomes)))
+            Ok((ajuste(dll), ajuste(nomes), ajuste(enderecos)))
         })
     }
 
-    /// `descritor` devolve os endereços do nome da DLL e da lista de símbolos.
+    /// `descritor` devolve onde estão o nome da DLL, a lista de símbolos e a tabela de endereços.
     fn ler_importacoes(
         &self,
         diretorio: usize,
-        descritor: impl Fn(&mut Leitor) -> Result<(u32, u32), Erro>,
+        descritor: impl Fn(&mut Leitor) -> Result<(u32, u32, u32), Erro>,
     ) -> Result<Vec<Importacao>, Erro> {
         let mut saida = Vec::new();
         let Some(d) = self.diretorio(diretorio) else {
@@ -331,7 +334,7 @@ impl<'a> Executavel<'a> {
         let mut l = self.leitor(d.endereco)?;
         let mut total = 0;
         loop {
-            let (dll, lista) = descritor(&mut l)?;
+            let (dll, lista, enderecos) = descritor(&mut l)?;
             if dll == 0 || lista == 0 {
                 return Ok(saida);
             }
@@ -361,6 +364,7 @@ impl<'a> Executavel<'a> {
             }
             saida.push(Importacao {
                 dll: self.texto(dll)?,
+                enderecos,
                 simbolos,
             });
         }

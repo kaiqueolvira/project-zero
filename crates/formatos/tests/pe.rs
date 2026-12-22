@@ -64,7 +64,11 @@ fn montar(largo: bool) -> Vec<u8> {
         0x100,
         &[ENDERECO + 0x150, 0, 0, ENDERECO + 0x180, ENDERECO + 0x150],
     );
-    por(v, 0x280, &[1, ENDERECO + 0x180, 0, 0, ENDERECO + 0x150]);
+    por(
+        v,
+        0x280,
+        &[1, ENDERECO + 0x180, 0, ENDERECO + 0x170, ENDERECO + 0x150],
+    );
     if largo {
         por(v, 0x150, &[ENDERECO + 0x190, 0, 9, 0x8000_0000]);
     } else {
@@ -126,9 +130,13 @@ fn r8_a_r10_importacoes() {
     for largo in [false, true] {
         let d = montar(largo);
         let e = Executavel::ler(&d).unwrap();
-        for lista in [e.importacoes().unwrap(), e.importacoes_tardias().unwrap()] {
+        for (lista, enderecos) in [
+            (e.importacoes().unwrap(), 0x150),
+            (e.importacoes_tardias().unwrap(), 0x170),
+        ] {
             assert_eq!(lista.len(), 1);
             assert_eq!(lista[0].dll, b"b.dll");
+            assert_eq!(lista[0].enderecos, ENDERECO + enderecos);
             assert_eq!(
                 lista[0].simbolos,
                 [Simbolo::Nome(b"soma".to_vec()), Simbolo::Ordinal(9)]

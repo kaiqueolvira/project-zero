@@ -1,0 +1,21 @@
+[package]
+name = "basculante-carregador"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "basculante"
+path = "src/main.rs"
+
+[dependencies]
+basculante-formatos = { path = "../formatos" }
+basculante-kernel32 = { path = "../dlls/kernel32" }
+basculante-plataforma = { path = "../plataforma" }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"

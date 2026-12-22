@@ -42,14 +42,14 @@ As cinco specs ainda aguardam revisão humana e fuzzing longo.
 
 ### Fase 2 · Primeiro `.exe`
 1. Camada de plataforma no Linux
-2. **N01**, **N03**, **A03**: carregar um executável sem importações externas
+2. **N01** (primeira etapa pronta: [spec](../specs/N01/SPEC.md)), **N03**, **A03**: carregar um executável sem importações externas
 3. **A04** mínimo: escrever no console
 4. **A01**, **A02**, **A08**, **N05**
 5. **A07**, **N02**, **N04**
 6. **F05**, **A05**, **F10**, **A06**
 7. **U06** e **U02**
 
-**Provas, em ordem:** "olá mundo" sem CRT → "olá mundo" em C → um utilitário open source de console rodando sem alteração.
+**Provas, em ordem:** "olá mundo" sem CRT (cumprida no Linux em 22/12/2026) → "olá mundo" em C → um utilitário open source de console rodando sem alteração.
 
 ### Fase 3 · Serviços e comunicação
 **S01** → **A09** → **N06** → **R02** → **S02** → **C01** → **C02** → **C03** → **C05**
@@ -90,7 +90,7 @@ As cinco specs ainda aguardam revisão humana e fuzzing longo.
 | 1 | Revisão humana das specs [F01](../specs/F01/SPEC.md), [F04](../specs/F04/SPEC.md), [F02](../specs/F02/SPEC.md), [F03](../specs/F03/SPEC.md) e [F06](../specs/F06/SPEC.md) | Estado "aprovada" |
 | 2 | Integração contínua | Testes passam no Windows e no Linux |
 | 3 | F03: ícones, diálogos e menus | Critérios de aceite passam |
-| 4 | Fase 2: camada de plataforma e N01 | "Olá mundo" sem CRT executa no Linux |
+| 4 | Fase 2: TLS no N01, depois N03 e A03 | "Olá mundo" em C, com CRT, executa no Linux |
 | 5 | F01: destino de rede | Caminho de rede lido e testado |
 
 ## O que esperar
@@ -99,4 +99,4 @@ As fases 0 e 1 são viáveis para uma pessoa. A fase 2 já é um projeto grande.
 
 ## Ferramentas
 
-Já presentes na máquina usada em 22/12/2026: git, Rust, clang, gcc, nasm, cmake, Python e o comando `wsl` (não foi conferido se há uma distribuição instalada). O QEMU não foi encontrado, mas só será necessário na K1.
+Já presentes na máquina usada em 22/12/2026: git, Rust, clang, gcc, nasm, cmake, Python e o comando `wsl` com a distribuição Ubuntu-24.04, usada só para executar os testes. O QEMU não foi encontrado, mas só será necessário na K1.

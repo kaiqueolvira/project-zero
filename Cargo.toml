@@ -1,6 +1,12 @@
 [workspace]
 resolver = "2"
-members = ["crates/formatos", "crates/ferramentas"]
+members = [
+    "crates/formatos",
+    "crates/ferramentas",
+    "crates/plataforma",
+    "crates/dlls/kernel32",
+    "crates/carregador",
+]
 
 [workspace.package]
 version = "0.1.0"

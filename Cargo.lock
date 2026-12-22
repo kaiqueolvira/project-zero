@@ -3,6 +3,15 @@
 version = 4
 
 [[package]]
+name = "basculante-carregador"
+version = "0.1.0"
+dependencies = [
+ "basculante-formatos",
+ "basculante-kernel32",
+ "basculante-plataforma",
+]
+
+[[package]]
 name = "basculante-ferramentas"
 version = "0.1.0"
 dependencies = [
@@ -11,4 +20,15 @@ dependencies = [
 
 [[package]]
 name = "basculante-formatos"
+version = "0.1.0"
+
+[[package]]
+name = "basculante-kernel32"
+version = "0.1.0"
+dependencies = [
+ "basculante-plataforma",
+]
+
+[[package]]
+name = "basculante-plataforma"
 version = "0.1.0"
