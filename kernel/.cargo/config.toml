@@ -1,0 +1,3 @@
+# O kernel fica em endereço fixo, na metade alta da memória (ver nucleo/ligacao.ld).
+[target.x86_64-unknown-none]
+rustflags = ["-C", "relocation-model=static"]

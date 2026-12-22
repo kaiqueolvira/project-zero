@@ -1,0 +1,10 @@
+[package]
+name = "basculante-comum"
+description = "Lógica sem acesso ao hardware, usada pelo boot e pelo kernel e testada no computador comum."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints.rust]
+unsafe_code = "forbid"

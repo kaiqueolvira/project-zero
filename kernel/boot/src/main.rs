@@ -1,0 +1,432 @@
+//! Aplicativo de boot UEFI: menu, carga do kernel e passagem de controle (specs B01 e B02).
+#![no_std]
+#![no_main]
+
+mod uefi;
+
+use basculante_comum::config::{Config, Entrada};
+use basculante_comum::elf::Elf;
+use basculante_comum::entrega::*;
+use basculante_comum::paginas::{
+    mapear, Memoria, GRANDE, GRAVAVEL, NAO_EXECUTAVEL, PAGINA_GRANDE, PRESENTE,
+};
+use basculante_comum::PAGINA;
+use core::ffi::c_void;
+use core::fmt::{self, Write};
+use core::ptr::{null, null_mut};
+use uefi::*;
+
+const ARQUIVO_CONFIG: &str = "\\bascula\\boot.cfg";
+const PAGINAS_PILHA: usize = 16;
+const PAGINAS_MAPA: usize = 16;
+/// Um kernel maior que isto é recusado, para um arquivo ruim não esgotar a memória.
+const MAXIMO_ARQUIVO: u64 = 64 << 20;
+
+#[derive(Clone, Copy)]
+struct Boot {
+    imagem: Handle,
+    sistema: *mut TabelaSistema,
+}
+
+/// Mensagem para a pessoa e, quando houver, o código do firmware.
+struct Falha(&'static str, Status);
+
+fn conferir(s: Status, texto: &'static str) -> Result<(), Falha> {
+    if s & ERRO == 0 { Ok(()) } else { Err(Falha(texto, s)) }
+}
+
+impl Boot {
+    fn servicos(&self) -> &Servicos {
+        // SAFETY: o firmware mantém a tabela válida até `sair`, e nada aqui roda depois disso.
+        unsafe { &*(*self.sistema).boot }
+    }
+
+    /// Páginas zeradas que continuam reservadas depois do boot.
+    fn paginas(&self, n: usize) -> Result<u64, Falha> {
+        let mut e = 0;
+        // SAFETY: a função só escreve em `e`.
+        let s = unsafe { (self.servicos().alocar_paginas)(0, TIPO_BOOT_DADOS, n, &mut e) };
+        conferir(s, "falta memória")?;
+        // SAFETY: as `n` páginas acabaram de ser dadas a nós, e a UEFI mapeia a memória 1 para 1.
+        unsafe { core::ptr::write_bytes(e as *mut u8, 0, n * PAGINA as usize) };
+        Ok(e)
+    }
+
+    fn protocolo<T>(&self, h: Handle, g: &Guid, texto: &'static str) -> Result<*mut T, Falha> {
+        let mut p = null_mut();
+        // SAFETY: ponteiros válidos; o firmware confere o handle.
+        conferir(unsafe { (self.servicos().protocolo_de)(h, g, &mut p) }, texto)?;
+        Ok(p.cast())
+    }
+
+    fn raiz(&self) -> Result<*mut Arquivo, Falha> {
+        let img: *mut ImagemCarregada =
+            self.protocolo(self.imagem, &IMAGEM_CARREGADA, "sem dados da imagem")?;
+        // SAFETY: protocolo devolvido pelo firmware para a nossa própria imagem.
+        let disco = unsafe { (*img).dispositivo };
+        let fs: *mut SistemaDeArquivos =
+            self.protocolo(disco, &SISTEMA_DE_ARQUIVOS, "partição de boot sem arquivos")?;
+        let mut raiz = null_mut();
+        // SAFETY: `fs` é o protocolo devolvido acima.
+        let s = unsafe { ((*fs).abrir_volume)(fs, &mut raiz) };
+        conferir(s, "não abriu a partição de boot")?;
+        Ok(raiz)
+    }
+
+    /// Lê um arquivo inteiro, só leitura.
+    fn arquivo(&self, raiz: *mut Arquivo, caminho: &str) -> Result<&'static [u8], Falha> {
+        let mut nome = [0u16; 256];
+        if caminho.encode_utf16().count() >= nome.len() {
+            return Err(Falha("caminho longo demais", 0));
+        }
+        nome.iter_mut().zip(caminho.encode_utf16()).for_each(|(d, c)| *d = c);
+        let mut arq = null_mut();
+        // SAFETY: `raiz` está aberta e o nome termina em zero.
+        let s = unsafe { ((*raiz).abrir)(raiz, &mut arq, nome.as_ptr(), 1, 0) };
+        conferir(s, "arquivo não encontrado")?;
+        let r = self.conteudo(arq);
+        // SAFETY: `arq` foi aberto acima e não é mais usado.
+        unsafe { ((*arq).fechar)(arq) };
+        r
+    }
+
+    fn conteudo(&self, arq: *mut Arquivo) -> Result<&'static [u8], Falha> {
+        let mut tamanho = 0u64;
+        // SAFETY: arquivo aberto; a posição máxima quer dizer "fim do arquivo" (seção 13.5).
+        unsafe {
+            conferir(((*arq).ir_para)(arq, u64::MAX), "não mediu o arquivo")?;
+            conferir(((*arq).posicao)(arq, &mut tamanho), "não mediu o arquivo")?;
+            conferir(((*arq).ir_para)(arq, 0), "não mediu o arquivo")?;
+        }
+        if tamanho == 0 || tamanho > MAXIMO_ARQUIVO {
+            return Err(Falha("arquivo vazio ou grande demais", 0));
+        }
+        let tamanho = tamanho as usize;
+        let destino = self.paginas(tamanho.div_ceil(PAGINA as usize))? as *mut u8;
+        let mut feito = 0;
+        while feito < tamanho {
+            let mut n = tamanho - feito;
+            // SAFETY: há `n` bytes nossos a partir de `destino + feito`.
+            let s = unsafe { ((*arq).ler)(arq, &mut n, destino.add(feito).cast()) };
+            conferir(s, "erro ao ler o arquivo")?;
+            if n == 0 {
+                return Err(Falha("arquivo terminou antes da hora", 0));
+            }
+            feito += n;
+        }
+        // SAFETY: páginas nossas, já preenchidas, e nunca devolvidas ao firmware.
+        Ok(unsafe { core::slice::from_raw_parts(destino, tamanho) })
+    }
+
+    fn tecla(&self) -> Option<u16> {
+        let mut t = Tecla::default();
+        // SAFETY: o teclado da tabela do sistema vale até `sair`.
+        let s = unsafe {
+            let e = (*self.sistema).entrada;
+            if e.is_null() {
+                return None;
+            }
+            ((*e).ler)(e, &mut t)
+        };
+        (s == 0).then_some(t.letra)
+    }
+
+    fn escolher<'a>(&mut self, c: &Config<'a>) -> Entrada<'a> {
+        let e = c.entradas();
+        if c.espera == 0 {
+            return e[c.padrao];
+        }
+        let _ = writeln!(self, "Escolha o sistema:");
+        for (i, x) in e.iter().enumerate() {
+            let marca = if i == c.padrao { " (padrão)" } else { "" };
+            let _ = writeln!(self, "  {}) {}{}", i + 1, x.nome, marca);
+        }
+        let _ = writeln!(self, "Número escolhe, Enter usa o padrão. Início em {} s.", c.espera);
+        for _ in 0..c.espera * 20 {
+            match self.tecla() {
+                Some(13) => break,
+                Some(l @ 0x31..=0x39) if usize::from(l - 0x31) < e.len() => {
+                    return e[usize::from(l - 0x31)];
+                }
+                _ => {}
+            }
+            // SAFETY: só espera.
+            unsafe { (self.servicos().esperar)(50_000) };
+        }
+        e[c.padrao]
+    }
+
+    fn tela(&self) -> Tela {
+        let mut p = null_mut();
+        // SAFETY: a função só escreve em `p`.
+        let s =
+            unsafe { (self.servicos().localizar_protocolo)(&SAIDA_GRAFICA, null_mut(), &mut p) };
+        if s != 0 {
+            return Tela::default();
+        }
+        // SAFETY: protocolo devolvido pelo firmware; modo e info valem enquanto ele existir.
+        let (m, i) = unsafe {
+            let m = &*(*p.cast::<SaidaGrafica>()).modo;
+            (m, &*m.info)
+        };
+        let bytes = u64::from(i.passo) * u64::from(i.altura) * 4;
+        // Só os dois formatos de 32 bits com memória direta.
+        if i.formato > 1 || i.passo < i.largura || bytes > m.tamanho as u64 {
+            return Tela::default();
+        }
+        Tela {
+            endereco: m.endereco,
+            largura: i.largura,
+            altura: i.altura,
+            passo: i.passo,
+            vermelho_primeiro: u32::from(i.formato == 0),
+        }
+    }
+
+    fn rsdp(&self) -> u64 {
+        // SAFETY: o firmware garante `total_tabelas` itens em `tabelas`.
+        let t = unsafe {
+            let s = &*self.sistema;
+            core::slice::from_raw_parts(s.tabelas, s.total_tabelas)
+        };
+        t.iter().find(|x| x.guid == ACPI_2).map_or(0, |x| x.endereco)
+    }
+
+    /// Mapa atual em `destino`. Devolve (bytes, tamanho de cada item, chave).
+    fn mapa(&self, destino: u64) -> Result<(usize, usize, usize), Falha> {
+        let (mut n, mut chave, mut item, mut versao) =
+            (PAGINAS_MAPA * PAGINA as usize, 0, 0, 0);
+        // SAFETY: há `n` bytes nossos em `destino`.
+        let s = unsafe {
+            (self.servicos().mapa_memoria)(
+                &mut n,
+                destino as *mut c_void,
+                &mut chave,
+                &mut item,
+                &mut versao,
+            )
+        };
+        conferir(s, "não leu o mapa de memória")?;
+        if item < size_of::<Descritor>() {
+            return Err(Falha("mapa de memória em formato desconhecido", 0));
+        }
+        Ok((n, item, chave))
+    }
+}
+
+/// Itens do mapa guardado em `mapa`.
+fn descritores(mapa: u64, bytes: usize, item: usize) -> impl Iterator<Item = Descritor> {
+    // SAFETY: só é chamada com o resultado de `Boot::mapa`, que preencheu esses bytes.
+    (0..bytes / item)
+        .map(move |i| unsafe { ((mapa as usize + i * item) as *const Descritor).read_unaligned() })
+}
+
+impl Write for Boot {
+    fn write_str(&mut self, s: &str) -> fmt::Result {
+        let mut b = [0u16; 65];
+        let mut n = 0;
+        for c in s.chars() {
+            for u in ['\r'].into_iter().filter(|_| c == '\n').chain([c]) {
+                n += u.encode_utf16(&mut b[n..]).len();
+            }
+            if n > 60 {
+                self.enviar(&mut b, n);
+                n = 0;
+            }
+        }
+        self.enviar(&mut b, n);
+        Ok(())
+    }
+}
+
+impl Boot {
+    fn enviar(&self, b: &mut [u16; 65], n: usize) {
+        b[n] = 0;
+        // SAFETY: texto terminado em zero; a saída vale até `sair`.
+        unsafe {
+            let t = (*self.sistema).saida;
+            if !t.is_null() {
+                ((*t).escrever)(t, b.as_ptr());
+            }
+        }
+    }
+}
+
+/// Tabelas de páginas durante o boot, quando endereço físico e virtual são iguais.
+impl Memoria for Boot {
+    fn ler(&self, tabela: u64, i: usize) -> u64 {
+        // SAFETY: só recebe tabelas criadas por `nova_tabela`, e o índice é menor que 512.
+        unsafe { (tabela as *const u64).add(i).read() }
+    }
+    fn gravar(&mut self, tabela: u64, i: usize, v: u64) {
+        // SAFETY: como em `ler`.
+        unsafe { (tabela as *mut u64).add(i).write(v) }
+    }
+    fn nova_tabela(&mut self) -> Option<u64> {
+        self.paginas(1).ok()
+    }
+}
+
+fn mapear_kernel(b: &mut Boot, raiz: u64, elf: &Elf) -> Result<(), Falha> {
+    for t in elf.trechos() {
+        let n = t.paginas();
+        let fisico = b.paginas(n as usize)?;
+        // SAFETY: `ler` garantiu `dados.len() <= tamanho`, e as páginas novas cobrem `tamanho`.
+        unsafe {
+            core::ptr::copy_nonoverlapping(t.dados.as_ptr(), fisico as *mut u8, t.dados.len());
+        }
+        let opcoes = if t.gravavel { GRAVAVEL } else { 0 }
+            | if t.executavel { 0 } else { NAO_EXECUTAVEL };
+        for i in 0..n {
+            mapear(b, raiz, t.endereco + i * PAGINA, fisico + i * PAGINA, opcoes)
+                .map_err(|_| Falha("não mapeou o kernel", 0))?;
+        }
+    }
+    Ok(())
+}
+
+fn iniciar(b: &mut Boot) -> Result<core::convert::Infallible, Falha> {
+    // SAFETY: desliga o reinício automático de 5 minutos do firmware.
+    unsafe { (b.servicos().vigia)(0, 0, 0, null()) };
+    let _ = writeln!(b, "Basculante: boot");
+
+    let raiz_disco = b.raiz()?;
+    let texto = b.arquivo(raiz_disco, ARQUIVO_CONFIG)?;
+    let config = match Config::ler(texto) {
+        Ok(c) => c,
+        Err(e) => {
+            let _ = writeln!(b, "boot.cfg, linha {}: {:?}", e.linha, e.motivo);
+            return Err(Falha("configuração inválida", 0));
+        }
+    };
+    let escolhida = b.escolher(&config);
+    let _ = writeln!(b, "Iniciando {}", escolhida.nome);
+
+    let arquivo = b.arquivo(raiz_disco, escolhida.kernel)?;
+    let elf = match Elf::ler(arquivo, KERNEL, u64::MAX - PAGINA) {
+        Ok(e) => e,
+        Err(e) => {
+            let _ = writeln!(b, "{}: {:?}", escolhida.kernel, e);
+            return Err(Falha("kernel inválido", 0));
+        }
+    };
+
+    let tela = b.tela();
+    let mapa = b.paginas(PAGINAS_MAPA)?;
+    let (bytes, item, _) = b.mapa(mapa)?;
+    // Tipos 11 e 12 são dispositivos, não memória. O mínimo cobre a área usual deles.
+    let mut limite = descritores(mapa, bytes, item)
+        .filter(|d| d.tipo != 11 && d.tipo != 12)
+        .map(|d| d.inicio + d.paginas * PAGINA)
+        .fold(4 << 30, u64::max);
+    limite = limite
+        .max(tela.endereco + u64::from(tela.passo) * u64::from(tela.altura) * 4)
+        .next_multiple_of(1 << 30);
+    if limite > 512 << 30 {
+        return Err(Falha("mais memória do que sabemos usar", 0));
+    }
+
+    let raiz = b.paginas(1)?;
+    for e in (0..limite).step_by(PAGINA_GRANDE as usize) {
+        mapear(b, raiz, e, e, GRANDE | GRAVAVEL)
+            .map_err(|_| Falha("falta memória para as tabelas", 0))?;
+    }
+    // O espelho usa as mesmas tabelas, mas sem permissão de executar. A cópia de endereço igual
+    // serve só para este código continuar depois da troca; o kernel a remove.
+    let baixo = b.ler(raiz, 0);
+    b.gravar(raiz, 256, baixo | NAO_EXECUTAVEL | PRESENTE);
+    mapear_kernel(b, raiz, &elf)?;
+
+    let pilha = b.paginas(PAGINAS_PILHA)? + PAGINAS_PILHA as u64 * PAGINA;
+    let entrega = b.paginas(size_of::<Entrega>().div_ceil(PAGINA as usize))? as *mut Entrega;
+    let rsdp = b.rsdp();
+    // SAFETY: páginas novas, zeradas e do tamanho da estrutura; zero é valor válido em todos os
+    // campos.
+    let e = unsafe { &mut *entrega };
+    e.magica = MAGICA;
+    e.versao = VERSAO;
+    e.opcoes = if escolhida.teste { OPCAO_TESTE } else { 0 }
+        | if escolhida.falha { OPCAO_FALHA } else { 0 };
+    e.tela = tela;
+    e.rsdp = rsdp;
+    e.limite_espelho = limite;
+
+    // O firmware pode mudar o mapa no meio; nesse caso a especificação manda ler de novo.
+    let mut tentativas = 0;
+    let (bytes, item) = loop {
+        let (bytes, item, chave) = b.mapa(mapa)?;
+        // SAFETY: daqui em diante só há saída do laço se deu certo, ou nova tentativa.
+        let s = unsafe { (b.servicos().sair)(b.imagem, chave) };
+        if s == 0 {
+            break (bytes, item);
+        }
+        tentativas += 1;
+        if s != PARAMETRO_INVALIDO || tentativas == 5 {
+            return Err(Falha("o firmware não liberou a máquina", s));
+        }
+    };
+
+    // Sem firmware: nenhuma chamada a ele daqui em diante, nem mensagem.
+    for d in descritores(mapa, bytes, item) {
+        let tipo = match d.tipo {
+            // Memória comum e a que só servia aos serviços de boot.
+            3 | 4 | 7 => REGIAO_LIVRE,
+            1 | 2 => REGIAO_BOOT,
+            _ => REGIAO_RESERVADA,
+        };
+        let n = e.total_regioes as usize;
+        // Junta vizinhas iguais; o que não couber fica de fora, ou seja, não é usado.
+        if n > 0 && e.regioes[n - 1].tipo == tipo {
+            let a = &mut e.regioes[n - 1];
+            if a.inicio + a.paginas * PAGINA == d.inicio {
+                a.paginas += d.paginas;
+                continue;
+            }
+        }
+        if n < MAXIMO_REGIOES {
+            e.regioes[n] = Regiao { inicio: d.inicio, paginas: d.paginas, tipo, reservado: 0 };
+            e.total_regioes += 1;
+        }
+    }
+
+    // SAFETY: as tabelas novas mapeiam este código no mesmo endereço, o kernel, a pilha e a
+    // entrega (no espelho). O bit 11 do registrador EFER liga a proteção contra execução, usada
+    // nas tabelas. A entrada foi conferida por `Elf::ler`. Nada volta daqui.
+    unsafe {
+        core::arch::asm!(
+            "cli",
+            "mov ecx, 0xc0000080",
+            "rdmsr",
+            "or eax, 0x800",
+            "wrmsr",
+            "mov cr3, r8",
+            "mov rsp, r9",
+            "xor ebp, ebp",
+            "push 0",
+            "jmp r10",
+            in("r8") raiz,
+            in("r9") pilha + ESPELHO,
+            in("r10") elf.entrada,
+            in("rdi") entrega as u64 + ESPELHO,
+            options(noreturn)
+        )
+    }
+}
+
+#[no_mangle]
+extern "efiapi" fn efi_main(imagem: Handle, sistema: *mut TabelaSistema) -> Status {
+    let mut b = Boot { imagem, sistema };
+    let Err(Falha(texto, codigo)) = iniciar(&mut b);
+    let _ = writeln!(b, "ERRO no boot: {texto} (código {:#x})", codigo & !ERRO);
+    // SAFETY: só espera, para a pessoa conseguir ler.
+    unsafe { (b.servicos().esperar)(5_000_000) };
+    if codigo == 0 { NAO_ENCONTRADO } else { codigo }
+}
+
+#[panic_handler]
+fn panico(_: &core::panic::PanicInfo) -> ! {
+    loop {
+        // SAFETY: só para o processador.
+        unsafe { core::arch::asm!("cli", "hlt") }
+    }
+}
