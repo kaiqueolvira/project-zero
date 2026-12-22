@@ -4,5 +4,7 @@
 
 mod leitor;
 pub mod lnk;
+pub mod pe;
+pub mod reg;
 
 pub use leitor::Erro;

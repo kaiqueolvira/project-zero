@@ -50,6 +50,10 @@ testes/          testes diferenciais e resultados de referência
 
 As pastas de código nascem junto com a primeira parte que precisar delas.
 
+## O que significa "1 para 1"
+
+Uma parte é 1 para 1 quando, para a mesma entrada, produz o mesmo resultado que o Windows, inclusive nos erros, dentro do escopo da sua spec. Vale para comportamento, nunca para código, nome ou aparência. A medida é o teste diferencial com **zero divergências**, e o relatório diz quantos casos foram comparados e o que ficou de fora.
+
 ## Como testar
 
 1. **Unidade:** cada requisito `R<n>` da spec tem teste.

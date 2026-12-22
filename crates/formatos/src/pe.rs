@@ -1,0 +1,397 @@
+//! F02: leitura de executáveis e DLLs (PE/COFF). Requisitos em `specs/F02/SPEC.md`.
+
+use crate::leitor::{Erro, Leitor};
+
+/// Ordinais têm 16 bits, então não pode haver mais exportações que isso.
+const MAXIMO_EXPORTACOES: u32 = 0x1_0000;
+/// Tetos contra arquivos que reaproveitam a mesma tabela para multiplicar o trabalho.
+const MAXIMO_NOMES: u32 = 0x10_0000;
+const MAXIMO_IMPORTACOES: usize = 0x10_0000;
+const MAXIMO_TEXTO: usize = 0x1000;
+
+pub const DIRETORIO_EXPORTACOES: usize = 0;
+pub const DIRETORIO_IMPORTACOES: usize = 1;
+pub const DIRETORIO_RELOCACOES: usize = 5;
+pub const DIRETORIO_IMPORTACOES_TARDIAS: usize = 13;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Secao {
+    pub nome: [u8; 8],
+    pub endereco: u32,
+    pub tamanho_memoria: u32,
+    pub posicao_arquivo: u32,
+    pub tamanho_arquivo: u32,
+    pub opcoes: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Diretorio {
+    pub endereco: u32,
+    pub tamanho: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Destino {
+    Endereco(u32),
+    /// Encaminhada para outra DLL, no formato `DLL.Nome` ou `DLL.#ordinal`.
+    Encaminhada(Vec<u8>),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Exportacao {
+    pub ordinal: u32,
+    pub nome: Option<Vec<u8>>,
+    pub destino: Destino,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Simbolo {
+    Nome(Vec<u8>),
+    Ordinal(u16),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Importacao {
+    pub dll: Vec<u8>,
+    pub simbolos: Vec<Simbolo>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Relocacao {
+    pub endereco: u32,
+    pub tipo: u8,
+}
+
+/// Cabeçalhos já conferidos de um arquivo PE. As tabelas são lidas sob demanda.
+#[derive(Debug, Clone)]
+pub struct Executavel<'a> {
+    dados: &'a [u8],
+    pub maquina: u16,
+    pub caracteristicas: u16,
+    /// PE32+, com endereços de 64 bits.
+    pub largo: bool,
+    pub entrada: u32,
+    pub base: u64,
+    pub alinhamento_memoria: u32,
+    pub alinhamento_arquivo: u32,
+    pub tamanho_imagem: u32,
+    pub tamanho_cabecalhos: u32,
+    pub subsistema: u16,
+    pub opcoes_dll: u16,
+    pub diretorios: Vec<Diretorio>,
+    pub secoes: Vec<Secao>,
+}
+
+impl<'a> Executavel<'a> {
+    pub fn ler(dados: &'a [u8]) -> Result<Self, Erro> {
+        let mut l = Leitor::em(dados, 0);
+        if l.bytes(2)? != b"MZ" {
+            return Err(Erro {
+                posicao: 0,
+                motivo: "não é um executável",
+            });
+        }
+        let inicio = Leitor::em(dados, 0x3C).u32()? as usize;
+        let mut l = Leitor::em(dados, inicio);
+        if l.bytes(4)? != b"PE\0\0" {
+            return Err(Erro {
+                posicao: inicio,
+                motivo: "assinatura PE ausente",
+            });
+        }
+        let maquina = l.u16()?;
+        let quantidade_secoes = l.u16()?;
+        l.bytes(12)?;
+        let tamanho_opcional = usize::from(l.u16()?);
+        let caracteristicas = l.u16()?;
+
+        let inicio_opcional = l.posicao();
+        let opcional = l.bytes(tamanho_opcional)?;
+        let campo = |posicao| Leitor::em(opcional, posicao);
+        let largo = match campo(0).u16()? {
+            0x10B => false,
+            0x20B => true,
+            _ => {
+                return Err(Erro {
+                    posicao: inicio_opcional,
+                    motivo: "tipo de executável desconhecido",
+                })
+            }
+        };
+        let base = if largo {
+            campo(24).u64()?
+        } else {
+            campo(28).u32()?.into()
+        };
+        let tabela = if largo { 108 } else { 92 };
+        let quantidade = campo(tabela).u32()?.min(16) as usize;
+        let mut l_dir = campo(tabela + 4);
+        let mut diretorios = Vec::with_capacity(quantidade);
+        for _ in 0..quantidade {
+            diretorios.push(Diretorio {
+                endereco: l_dir.u32()?,
+                tamanho: l_dir.u32()?,
+            });
+        }
+
+        let mut secoes = Vec::with_capacity(quantidade_secoes.into());
+        for _ in 0..quantidade_secoes {
+            let mut nome = [0; 8];
+            nome.copy_from_slice(l.bytes(8)?);
+            let tamanho_memoria = l.u32()?;
+            let endereco = l.u32()?;
+            let tamanho_arquivo = l.u32()?;
+            let posicao_arquivo = l.u32()?;
+            l.bytes(12)?;
+            let opcoes = l.u32()?;
+            secoes.push(Secao {
+                nome,
+                endereco,
+                tamanho_memoria,
+                posicao_arquivo,
+                tamanho_arquivo,
+                opcoes,
+            });
+        }
+
+        Ok(Self {
+            dados,
+            maquina,
+            caracteristicas,
+            largo,
+            entrada: campo(16).u32()?,
+            base,
+            alinhamento_memoria: campo(32).u32()?,
+            alinhamento_arquivo: campo(36).u32()?,
+            tamanho_imagem: campo(56).u32()?,
+            tamanho_cabecalhos: campo(60).u32()?,
+            subsistema: campo(68).u16()?,
+            opcoes_dll: campo(70).u16()?,
+            diretorios,
+            secoes,
+        })
+    }
+
+    pub fn diretorio(&self, indice: usize) -> Option<Diretorio> {
+        self.diretorios
+            .get(indice)
+            .copied()
+            .filter(|d| d.endereco != 0)
+    }
+
+    /// Bytes do arquivo que ficam a partir de um endereço relativo à base.
+    fn a_partir_de(&self, endereco: u32) -> Result<&'a [u8], Erro> {
+        let fora = Erro {
+            posicao: endereco as usize,
+            motivo: "endereço sem dados no arquivo",
+        };
+        let (posicao, limite) = if endereco < self.tamanho_cabecalhos {
+            (endereco as usize, self.tamanho_cabecalhos as usize)
+        } else {
+            let dentro = |s: &&Secao| {
+                endereco
+                    .checked_sub(s.endereco)
+                    .is_some_and(|d| d < s.tamanho_arquivo)
+            };
+            let s = self.secoes.iter().find(dentro).ok_or(fora.clone())?;
+            let inicio = s.posicao_arquivo as usize;
+            let fim = inicio.saturating_add(s.tamanho_arquivo as usize);
+            (inicio.saturating_add((endereco - s.endereco) as usize), fim)
+        };
+        self.dados
+            .get(posicao..limite.min(self.dados.len()))
+            .ok_or(fora)
+    }
+
+    fn leitor(&self, endereco: u32) -> Result<Leitor<'a>, Erro> {
+        Ok(Leitor::em(self.a_partir_de(endereco)?, 0))
+    }
+
+    /// Texto terminado em zero.
+    fn texto(&self, endereco: u32) -> Result<Vec<u8>, Erro> {
+        let dados = self.a_partir_de(endereco)?;
+        let fim = dados.iter().take(MAXIMO_TEXTO).position(|b| *b == 0);
+        let fim = fim.ok_or(Erro {
+            posicao: endereco as usize,
+            motivo: "texto sem fim",
+        })?;
+        Ok(dados[..fim].to_vec())
+    }
+
+    /// Exportações em ordem de ordinal. Um ordinal com vários nomes aparece uma vez por nome.
+    pub fn exportacoes(&self) -> Result<Vec<Exportacao>, Erro> {
+        let Some(d) = self.diretorio(DIRETORIO_EXPORTACOES) else {
+            return Ok(Vec::new());
+        };
+        let mut l = self.leitor(d.endereco)?;
+        l.bytes(16)?;
+        let primeiro_ordinal = l.u32()?;
+        let funcoes = l.u32()?;
+        let quantidade_nomes = l.u32()?;
+        let tabela_funcoes = l.u32()?;
+        let tabela_nomes = l.u32()?;
+        let tabela_ordinais = l.u32()?;
+        if funcoes > MAXIMO_EXPORTACOES || quantidade_nomes > MAXIMO_NOMES {
+            return Err(Erro {
+                posicao: d.endereco as usize,
+                motivo: "exportações demais",
+            });
+        }
+
+        let mut nomes = vec![Vec::new(); funcoes as usize];
+        if quantidade_nomes > 0 {
+            let mut enderecos = self.leitor(tabela_nomes)?;
+            let mut indices = self.leitor(tabela_ordinais)?;
+            for _ in 0..quantidade_nomes {
+                let nome = self.texto(enderecos.u32()?)?;
+                if let Some(lista) = nomes.get_mut(usize::from(indices.u16()?)) {
+                    lista.push(nome);
+                }
+            }
+        }
+
+        let mut saida = Vec::new();
+        if funcoes == 0 {
+            return Ok(saida);
+        }
+        let mut l = self.leitor(tabela_funcoes)?;
+        for (indice, nomes) in (0..funcoes).zip(nomes) {
+            let endereco = l.u32()?;
+            if endereco == 0 {
+                continue;
+            }
+            let ordinal = primeiro_ordinal.wrapping_add(indice);
+            let dentro = endereco
+                .checked_sub(d.endereco)
+                .is_some_and(|x| x < d.tamanho);
+            let destino = if dentro {
+                Destino::Encaminhada(self.texto(endereco)?)
+            } else {
+                Destino::Endereco(endereco)
+            };
+            if nomes.is_empty() {
+                saida.push(Exportacao {
+                    ordinal,
+                    nome: None,
+                    destino,
+                });
+            } else {
+                saida.extend(nomes.into_iter().map(|nome| Exportacao {
+                    ordinal,
+                    nome: Some(nome),
+                    destino: destino.clone(),
+                }));
+            }
+        }
+        Ok(saida)
+    }
+
+    pub fn importacoes(&self) -> Result<Vec<Importacao>, Erro> {
+        self.ler_importacoes(DIRETORIO_IMPORTACOES, |l| {
+            let nomes = l.u32()?;
+            l.bytes(8)?;
+            let dll = l.u32()?;
+            let enderecos = l.u32()?;
+            Ok((dll, if nomes != 0 { nomes } else { enderecos }))
+        })
+    }
+
+    /// DLLs carregadas só no primeiro uso.
+    pub fn importacoes_tardias(&self) -> Result<Vec<Importacao>, Erro> {
+        let base = self.base;
+        self.ler_importacoes(DIRETORIO_IMPORTACOES_TARDIAS, |l| {
+            let relativo = l.u32()? & 1 != 0;
+            let dll = l.u32()?;
+            l.bytes(8)?;
+            let nomes = l.u32()?;
+            l.bytes(12)?;
+            // Formato antigo de 32 bits guarda endereços absolutos.
+            let ajuste = |e: u32| {
+                if relativo || e == 0 {
+                    e
+                } else {
+                    e.wrapping_sub(base as u32)
+                }
+            };
+            Ok((ajuste(dll), ajuste(nomes)))
+        })
+    }
+
+    /// `descritor` devolve os endereços do nome da DLL e da lista de símbolos.
+    fn ler_importacoes(
+        &self,
+        diretorio: usize,
+        descritor: impl Fn(&mut Leitor) -> Result<(u32, u32), Erro>,
+    ) -> Result<Vec<Importacao>, Erro> {
+        let mut saida = Vec::new();
+        let Some(d) = self.diretorio(diretorio) else {
+            return Ok(saida);
+        };
+        let mut l = self.leitor(d.endereco)?;
+        let mut total = 0;
+        loop {
+            let (dll, lista) = descritor(&mut l)?;
+            if dll == 0 || lista == 0 {
+                return Ok(saida);
+            }
+            let mut entradas = self.leitor(lista)?;
+            let mut simbolos = Vec::new();
+            loop {
+                let (valor, por_ordinal) = if self.largo {
+                    let v = entradas.u64()?;
+                    (v, v >> 63 != 0)
+                } else {
+                    let v = entradas.u32()?;
+                    (v.into(), v >> 31 != 0)
+                };
+                if valor == 0 {
+                    break;
+                }
+                total += 1;
+                if total > MAXIMO_IMPORTACOES {
+                    return Err(l.erro("importações demais"));
+                }
+                simbolos.push(if por_ordinal {
+                    Simbolo::Ordinal(valor as u16)
+                } else {
+                    // Os 2 bytes antes do nome são só uma dica de busca.
+                    Simbolo::Nome(self.texto((valor as u32 & 0x7FFF_FFFF).wrapping_add(2))?)
+                });
+            }
+            saida.push(Importacao {
+                dll: self.texto(dll)?,
+                simbolos,
+            });
+        }
+    }
+
+    /// Pontos a corrigir quando a imagem não fica na base preferida.
+    pub fn relocacoes(&self) -> Result<Vec<Relocacao>, Erro> {
+        let mut saida = Vec::new();
+        let Some(d) = self.diretorio(DIRETORIO_RELOCACOES) else {
+            return Ok(saida);
+        };
+        let mut l = self.leitor(d.endereco)?;
+        let bloco = l.bytes(d.tamanho as usize)?;
+        let mut l = Leitor::em(bloco, 0);
+        while !l.acabou() {
+            let pagina = l.u32()?;
+            let tamanho = l.u32()? as usize;
+            let entradas = tamanho
+                .checked_sub(8)
+                .ok_or_else(|| l.erro("bloco de relocação inválido"))?;
+            for par in l.bytes(entradas)?.as_chunks::<2>().0 {
+                let v = u16::from_le_bytes(*par);
+                // Tipo 0 é só preenchimento.
+                if v >> 12 != 0 {
+                    let endereco = pagina.wrapping_add(u32::from(v & 0xFFF));
+                    saida.push(Relocacao {
+                        endereco,
+                        tipo: (v >> 12) as u8,
+                    });
+                }
+            }
+        }
+        Ok(saida)
+    }
+}

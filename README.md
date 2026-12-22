@@ -2,7 +2,7 @@
 
 Implementação independente e open source de um sistema compatível com programas Win32, feita por clean-room, com nome e visual próprios.
 
-**Estado:** início da fase 1. Primeira parte com código: leitor de atalhos `.lnk`.
+**Estado:** fase 1. Leitores de `.lnk`, `.reg` e `.exe`/`.dll` prontos, sem divergência nas comparações com o Windows. Ainda não executa programas.
 
 Tudo é escrito do zero. O projeto não se baseia em Wine, ReactOS nem em código da Microsoft.
 
@@ -20,7 +20,11 @@ Projeto sem vínculo com a Microsoft. Windows é marca registrada da Microsoft e
 ```
 cargo test
 cargo run --bin lerlnk -- atalho.lnk
+cargo run --bin lerreg -- arquivo.reg
+cargo run --bin lerpe -- programa.exe
 ```
+
+As comparações com o Windows ficam em `testes/diferencial` (Python; a do `.exe` usa também o LLVM). Compile antes com `cargo build --release`.
 
 ## Contribuir
 

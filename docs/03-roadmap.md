@@ -28,6 +28,16 @@ Uma fase termina quando a **prova** funciona, não quando o código "parece pron
 ### Fase 1 · Formatos
 Ordem: **F01** → **F04** → **F02** → **F03** → **F06**
 
+| Parte | Estado | Comparação com o Windows |
+|---|---|---|
+| F01 `.lnk` | Leitor pronto, sem destino de rede | 169 atalhos, 0 divergências |
+| F04 `.reg` | Leitor pronto | 20.000 casos hostis e 5.246 itens reais, 0 divergências |
+| F02 `.exe`/`.dll` | Leitor pronto | 432.957 buscas de função, 0 divergências |
+| F03 recursos | A fazer | |
+| F06 composto OLE | A fazer | |
+
+As três specs ainda aguardam revisão humana e fuzzing longo.
+
 **Prova:** uma ferramenta de linha de comando lê `.lnk`, `.reg`, `.exe` e arquivos compostos reais, sem travar em 24 h de fuzzing.
 
 ### Fase 2 · Primeiro `.exe`
@@ -71,10 +81,10 @@ Ordem: **F01** → **F04** → **F02** → **F03** → **F06**
 
 | # | Tarefa | Pronto quando |
 |---|---|---|
-| 1 | Revisão humana da [spec F01](../specs/F01/SPEC.md) | Estado "aprovada" |
+| 1 | Revisão humana das specs [F01](../specs/F01/SPEC.md), [F04](../specs/F04/SPEC.md) e [F02](../specs/F02/SPEC.md) | Estado "aprovada" |
 | 2 | Integração contínua | Testes passam no Windows e no Linux |
-| 3 | Spec e leitor F04 (`.reg`) | Critérios de aceite passam |
-| 4 | Spec e leitor F02 (`.exe`) | Critérios de aceite passam |
+| 3 | Spec e leitor F03 (recursos) | Critérios de aceite passam |
+| 4 | Spec e leitor F06 (composto OLE) | Critérios de aceite passam |
 | 5 | F01: destino de rede | Caminho de rede lido e testado |
 
 ## O que esperar

@@ -1,12 +1,8 @@
 //! Mostra o conteúdo de atalhos: `lerlnk [--resumo] <arquivo.lnk>...`
 
+use basculante_ferramentas::cp1252;
 use basculante_formatos::lnk;
 use std::process::ExitCode;
-
-/// Aproximação para textos antigos: cada byte vira o caractere de mesmo número.
-fn latin1(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| char::from(*b)).collect()
-}
 
 fn main() -> ExitCode {
     let mut arquivos: Vec<_> = std::env::args_os().skip(1).collect();
@@ -23,7 +19,7 @@ fn main() -> ExitCode {
         let nome = arquivo.to_string_lossy();
         let resultado = std::fs::read(arquivo)
             .map_err(|e| e.to_string())
-            .and_then(|dados| lnk::ler(&dados, latin1).map_err(|e| e.to_string()));
+            .and_then(|dados| lnk::ler(&dados, cp1252).map_err(|e| e.to_string()));
         match resultado {
             Ok(a) => {
                 lidos += 1;
