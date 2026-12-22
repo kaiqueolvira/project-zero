@@ -19,6 +19,16 @@ extern "C" {
     fn mprotect(onde: *mut c_void, tamanho: usize, prot: c_int) -> c_int;
     fn munmap(onde: *mut c_void, tamanho: usize) -> c_int;
     fn write(fd: c_int, dados: *const c_void, tamanho: usize) -> isize;
+    fn close(fd: c_int) -> c_int;
+    fn syscall(numero: c_long, ...) -> c_long;
+    fn pthread_self() -> *mut c_void;
+    fn pthread_getattr_np(thread: *mut c_void, atributos: *mut c_void) -> c_int;
+    fn pthread_attr_getstack(
+        atributos: *const c_void,
+        inicio: *mut *mut c_void,
+        tamanho: *mut usize,
+    ) -> c_int;
+    fn pthread_attr_destroy(atributos: *mut c_void) -> c_int;
 }
 
 /// Falhas do hospedeiro, sem expor os números dele.
@@ -97,14 +107,8 @@ impl Memoria {
         if fim.is_none() || !posicao.is_multiple_of(PAGINA) {
             return Err(Falha::MemoriaInvalida);
         }
-        let prot = c_int::from(p.ler) | c_int::from(p.gravar) << 1 | c_int::from(p.executar) << 2;
         // SAFETY: o trecho foi conferido e está todo dentro da nossa região.
-        let r = unsafe { mprotect(self.inicio.add(posicao).cast(), tamanho, prot) };
-        if r == 0 {
-            Ok(())
-        } else {
-            Err(ultima_falha())
-        }
+        unsafe { proteger(self.endereco() + posicao, tamanho, p) }
     }
 }
 
@@ -139,4 +143,92 @@ pub fn gravar(destino: Padrao, dados: *const u8, tamanho: usize) -> Result<(), (
         }
     }
     Ok(())
+}
+
+/// Troca a permissão das páginas inteiras que cobrem o trecho.
+///
+/// # Safety
+/// O trecho precisa ser de quem chama, e nenhuma referência ativa pode depender da permissão antiga.
+pub unsafe fn proteger(endereco: usize, tamanho: usize, p: Permissao) -> Result<(), Falha> {
+    let prot = c_int::from(p.ler) | c_int::from(p.gravar) << 1 | c_int::from(p.executar) << 2;
+    // SAFETY: garantido por quem chama.
+    if unsafe { mprotect(endereco as *mut c_void, tamanho, prot) } == 0 {
+        Ok(())
+    } else {
+        Err(ultima_falha())
+    }
+}
+
+/// O que existe do outro lado de um canal padrão.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tipo {
+    Arquivo,
+    Terminal,
+    Canal,
+    Outro,
+}
+
+pub fn tipo(canal: Padrao) -> Result<Tipo, Falha> {
+    use std::os::{fd::FromRawFd, unix::fs::FileTypeExt};
+    // SAFETY: só consulta; `ManuallyDrop` impede que o descritor seja fechado aqui.
+    let arquivo = unsafe { std::fs::File::from_raw_fd(canal as c_int) };
+    let arquivo = std::mem::ManuallyDrop::new(arquivo);
+    let t = arquivo.metadata().map_err(|_| ultima_falha())?.file_type();
+    Ok(if t.is_file() {
+        Tipo::Arquivo
+    } else if t.is_char_device() {
+        Tipo::Terminal
+    } else if t.is_fifo() || t.is_socket() {
+        Tipo::Canal
+    } else {
+        Tipo::Outro
+    })
+}
+
+/// Fecha um canal padrão. Gravações seguintes falham com `DescritorInvalido`.
+pub fn fechar(canal: Padrao) -> Result<(), Falha> {
+    // SAFETY: fechar um descritor não toca em memória; repetir só devolve erro.
+    if unsafe { close(canal as c_int) } == 0 {
+        Ok(())
+    } else {
+        Err(ultima_falha())
+    }
+}
+
+pub fn id_da_thread() -> u32 {
+    const GETTID: c_long = 186;
+    // SAFETY: a chamada não recebe nada e nunca falha.
+    unsafe { syscall(GETTID) as u32 }
+}
+
+/// Aponta o registrador GS desta thread, que programas Win64 usam para achar seus dados.
+///
+/// # Safety
+/// `endereco` precisa continuar válido até o fim da thread.
+pub unsafe fn definir_gs(endereco: usize) -> Result<(), Falha> {
+    const ARCH_PRCTL: c_long = 158;
+    const DEFINIR_GS: c_long = 0x1001;
+    // SAFETY: no Linux x86-64 nada além do programa carregado usa o GS.
+    if unsafe { syscall(ARCH_PRCTL, DEFINIR_GS, endereco) } == 0 {
+        Ok(())
+    } else {
+        Err(ultima_falha())
+    }
+}
+
+/// Menor endereço e fim da pilha desta thread.
+pub fn limites_da_pilha() -> Option<(usize, usize)> {
+    // Maior que o `pthread_attr_t` de 56 bytes do x86-64.
+    let mut atributos = [0u64; 16];
+    let a = atributos.as_mut_ptr().cast();
+    let (mut inicio, mut tamanho) = (std::ptr::null_mut(), 0usize);
+    // SAFETY: os três ponteiros são de variáveis locais; os atributos só são lidos se preenchidos.
+    unsafe {
+        if pthread_getattr_np(pthread_self(), a) != 0 {
+            return None;
+        }
+        let r = pthread_attr_getstack(a, &mut inicio, &mut tamanho);
+        pthread_attr_destroy(a);
+        (r == 0).then_some((inicio as usize, inicio as usize + tamanho))
+    }
 }

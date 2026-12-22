@@ -1,8 +1,9 @@
 //! N01: executa um programa Win32 de console. Requisitos em `specs/N01/SPEC.md`.
-//! Uso: `basculante [--base <hexadecimal>] <programa.exe>`
+//! Uso: `basculante [--base <hexadecimal>] <programa.exe> [argumentos]`
 
 use std::process::ExitCode;
 
+mod comando;
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 mod imagem;
 
@@ -20,14 +21,16 @@ fn main() -> ExitCode {
         }
     }
     let Some(arquivo) = args.next() else {
-        eprintln!("uso: basculante [--base <hexadecimal>] <programa.exe>");
+        eprintln!("uso: basculante [--base <hexadecimal>] <programa.exe> [argumentos]");
         return ExitCode::from(2);
     };
     let carregada = std::fs::read(&arquivo)
         .map_err(|e| e.to_string())
         .and_then(|dados| imagem::Imagem::carregar(&dados, base));
-    match carregada {
-        Ok(imagem) => imagem.executar(),
+    let linha = comando::linha(std::iter::once(arquivo.clone()).chain(args));
+    let caminho = comando::caminho(arquivo.as_ref());
+    match carregada.and_then(|imagem| imagem.executar(caminho, linha)) {
+        Ok(nunca) => match nunca {},
         Err(e) => {
             eprintln!("basculante: {}: {e}", arquivo.to_string_lossy());
             ExitCode::from(127)

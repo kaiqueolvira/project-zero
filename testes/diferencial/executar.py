@@ -1,27 +1,31 @@
 """Roda os programas de teste no Windows e, com o nosso carregador, no Linux, e compara os resultados.
 
-Uso: python executar.py [distribuição do WSL]
+Uso: python executar.py [programas a comparar]
 Antes: cargo build --release --target x86_64-unknown-linux-musl -p basculante-carregador
 A distribuição é desligada no fim, para devolver a memória.
 """
-import _winapi, ctypes, msvcrt, os, pathlib, subprocess, sys, tempfile
+import _winapi, ctypes, difflib, msvcrt, os, pathlib, subprocess, sys, tempfile
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ / "testes/programas"))
 import compilar
-DISTRO = sys.argv[1] if len(sys.argv) > 1 else "Ubuntu-24.04"
+DISTRO = "Ubuntu-24.04"
+TODOS = ("ola", "retorno", "erros", "sistema", "ola_c", "linguagem")
+ESCOLHIDOS = sys.argv[1:] or TODOS
 NOSSO = "/root/basculante"  # o /tmp é apagado quando a máquina virtual desliga por ociosidade
 OUTRA_BASE = "0x7e0000000000"
+ARGUMENTOS = {"linguagem": ["um", "dois tres", "", "c:\\pasta com espaco\\", "barra\\\\dupla", "fim"]}
+TESTE = "BASCULANTE_TESTE"; VALOR = "ação €"
 AMBIENTE = {**os.environ, "WSL_UTF8": "1"}
 
 def no_linux(p): p = str(p); return f"/mnt/{p[0].lower()}{p[2:]}".replace("\\", "/")
 def rodar(cmd, prazo=60): r = subprocess.run(cmd, capture_output=True, timeout=prazo, env=AMBIENTE); return r.returncode, r.stdout, r.stderr
-def no_windows(nome):
+def no_windows(nome, args=()):
     """Código da thread principal, saída e erro. O do processo varia quando a entrada devolve (E1 da N01)."""
     with tempfile.TemporaryFile() as s, tempfile.TemporaryFile() as e:
         si = subprocess.STARTUPINFO(); si.dwFlags = subprocess.STARTF_USESTDHANDLES
         si.hStdInput, si.hStdOutput, si.hStdError = 0, *(msvcrt.get_osfhandle(f.fileno()) for f in (s, e))
         for h in (si.hStdOutput, si.hStdError): os.set_handle_inheritable(h, True)
-        processo, thread, _, _ = _winapi.CreateProcess(str(compilar.SAIDA / nome), None, None, None, True, 0, None, None, si)
+        processo, thread, _, _ = _winapi.CreateProcess(str(compilar.SAIDA / nome), subprocess.list2cmdline([nome, *args]), None, None, True, 0, None, None, si)
         try:
             if _winapi.WaitForSingleObject(thread, 30000): raise TimeoutError(nome)
             codigo = ctypes.c_uint32()
@@ -32,16 +36,23 @@ def no_windows(nome):
                 except PermissionError: pass  # já estava encerrando
             _winapi.CloseHandle(thread); _winapi.CloseHandle(processo)
         s.seek(0); e.seek(0); return codigo.value, s.read(), e.read()
-def linux(arquivo, *op):
-    return rodar(["wsl", "-d", DISTRO, "-u", "root", "--cd", "/", "-e", NOSSO, *op, no_linux(compilar.SAIDA / arquivo)])
+def linux(arquivo, *op, args=()):
+    return rodar(["wsl", "-d", DISTRO, "-u", "root", "--cd", "/", "-e", "/usr/bin/env", f"{TESTE}={VALOR}", NOSSO, *op, no_linux(compilar.SAIDA / arquivo), *args])
 
+def diferenca(w, l):
+    linhas = [f"\n   código: windows {w[0]}, linux {l[0]}"] if w[0] != l[0] else []
+    for canal, a, b in (("saída", w[1], l[1]), ("erro", w[2], l[2])):
+        linhas += [f"\n   {canal} {t.rstrip()}" for t in difflib.unified_diff(*(x.decode(errors="replace").splitlines() for x in (a, b)), "windows", "linux", n=1)][:40]
+    return "".join(linhas)
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    compilar.compilar()
+    compilar.compilar(); os.environ[TESTE] = VALOR
     binario = RAIZ / "target/x86_64-unknown-linux-musl/release/basculante"
-    windows = {p: no_windows(f"{p}.exe") for p in ("ola", "retorno", "erros")}
-    r = rodar(["wsl", "-d", DISTRO, "-u", "root", "--cd", "/", "-e", "install", "-m", "755", no_linux(binario), NOSSO], 400)  # ligar a máquina virtual demora com pouca memória
-    if r[0]: sys.exit(f"não consegui preparar o Linux: {r}")
+    windows = {p: no_windows(f"{p}.exe", ARGUMENTOS.get(p, ())) for p in ESCOLHIDOS}
+    for _ in range(5):  # com pouca memória, a máquina virtual demora ou desiste de ligar
+        r = rodar(["wsl", "-d", DISTRO, "-u", "root", "--cd", "/", "-e", "install", "-m", "755", no_linux(binario), NOSSO], 400)
+        if r[0] == 0: break
+    else: sys.exit(f"não consegui preparar o Linux: {r[1].decode(errors='replace')}")
     falhas = 0
     def conferir(nome, certo, detalhe=""):
         nonlocal falhas; falhas += not certo
@@ -50,8 +61,9 @@ def main():
         for p, (c, s, e) in windows.items():
             esperado = (c & 0xFF, s, e)  # o Linux só entrega 8 bits do código
             for nome, op in (("base preferida", ()), ("outra base", ("--base", OUTRA_BASE))):
-                nosso = linux(f"{p}.exe", *op)
-                conferir(f"{p}, {nome}", nosso == esperado, f"\n   windows {esperado}\n   linux   {nosso}")
+                nosso = linux(f"{p}.exe", *op, args=ARGUMENTOS.get(p, ()))
+                conferir(f"{p}, {nome}", nosso == esperado, diferenca(esperado, nosso))
+        if sys.argv[1:]: sys.exit(falhas != 0)
         c, s, e = linux("fixo.exe"); conferir("sem relocações, base preferida", (c, s) == (42, b"Ola, mundo!\n"), (c, s, e))
         for nome, arq, op, textos in (
             ("função inexistente", "falta.exe", (), ("FuncaoQueNaoExiste", "OutraQueNaoExiste")),
@@ -62,5 +74,6 @@ def main():
             conferir(f"recusa: {nome}", c == 127 and s == b"" and all(t in e.decode() for t in textos), (c, s, e.decode()))
     finally:
         rodar(["wsl", "--terminate", DISTRO])
-    print(f"{falhas} falhas"); sys.exit(falhas != 0)
+        print(f"{falhas} falhas")
+    sys.exit(falhas != 0)
 if __name__ == "__main__": main()

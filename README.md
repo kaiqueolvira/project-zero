@@ -2,7 +2,7 @@
 
 Implementação independente e open source de um sistema compatível com programas Win32, feita por clean-room, com nome e visual próprios.
 
-**Estado:** fases 1 e 2, em andamento. Leitores de `.lnk`, `.reg`, `.exe`/`.dll`, recursos e arquivos compostos OLE prontos, sem divergência nas comparações com o Windows. O carregador já executa no Linux programas de console mínimos, de 64 bits e sem biblioteca C, usando 5 funções da `kernel32`. Programas comuns ainda não rodam.
+**Estado:** fases 1 e 2, em andamento. Leitores de `.lnk`, `.reg`, `.exe`/`.dll`, recursos e arquivos compostos OLE prontos, sem divergência nas comparações com o Windows. O carregador já executa no Linux programas de console simples de 64 bits, inclusive em C com a biblioteca C embutida no `.exe`. Ainda não há arquivos, threads, exceções nem DLLs, então a maioria dos programas não roda.
 
 Tudo é escrito do zero. O projeto não se baseia em Wine, ReactOS nem em código da Microsoft.
 
@@ -29,7 +29,7 @@ Para executar um programa no Linux (x86-64):
 
 ```
 cargo build --release --target x86_64-unknown-linux-musl -p basculante-carregador
-basculante programa.exe
+basculante programa.exe argumentos
 ```
 
 O programa roda com os mesmos poderes de quem o executa: o carregador não isola nada. Use só com programas de confiança.
