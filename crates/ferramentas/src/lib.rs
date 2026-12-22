@@ -34,3 +34,24 @@ impl basculante_formatos::reg::PaginaCodigo for Cp1252 {
         texto.iter().map(byte).collect()
     }
 }
+
+/// CRC-32 comum (o mesmo do ZIP), para comparar conteúdos sem imprimi-los.
+pub fn crc32(dados: &[u8]) -> u32 {
+    !dados.iter().fold(!0, |mut c, b| {
+        c ^= u32::from(*b);
+        for _ in 0..8 {
+            c = c >> 1 ^ (0xEDB8_8320 & (c & 1).wrapping_neg());
+        }
+        c
+    })
+}
+
+/// Texto em ASCII: letras, números e `-._` ficam como estão; o resto vira `\uXXXX`.
+pub fn escapar(t: &[u16]) -> String {
+    t.iter()
+        .map(|u| match u8::try_from(*u) {
+            Ok(b) if b.is_ascii_alphanumeric() || b"-._".contains(&b) => char::from(b).to_string(),
+            _ => format!("\\u{u:04x}"),
+        })
+        .collect()
+}

@@ -8,7 +8,7 @@ Mapa por **subsistema**, não arquivo por arquivo. As peças citadas servem para
 **Colunas**
 - **Teste:** quanto dá para descobrir por caixa-preta. A = alto, M = médio, B = baixo.
 - **Dif.:** dificuldade de 1 (dias) a 5 (anos, com equipe).
-- **Fase:** ver o [roadmap](03-roadmap.md). "—" = fora do plano atual.
+- **Fase:** ver o [roadmap](03-roadmap.md) e o [plano por parte](04-partes.md).
 
 ## Visão em camadas
 
@@ -38,8 +38,8 @@ Mapa por **subsistema**, não arquivo por arquivo. As peças citadas servem para
 | F05 | Hive binário do registro | Sem spec oficial; pesquisa pública | M | 3 | 2 |
 | F06 | Composto OLE (CFB) | [MS-CFB] | A | 2 | 1 |
 | F07 | Metarquivos WMF/EMF | [MS-WMF], [MS-EMF] | A | 3 | 5 |
-| F08 | Log de eventos `.evtx` | Parcial em [MS-EVEN6] | M | 3 | — |
-| F09 | Cabinet `.cab` | [MS-CAB] | A | 2 | — |
+| F08 | Log de eventos `.evtx` | Parcial em [MS-EVEN6] | M | 3 | 6 |
+| F09 | Cabinet `.cab` | [MS-CAB] | A | 2 | 6 |
 | F10 | Tabelas NLS e regras Unicode | Unicode, [MS-UCODEREF] | A | 3 | 2 |
 
 ## L0 · Boot
@@ -48,7 +48,7 @@ Mapa por **subsistema**, não arquivo por arquivo. As peças citadas servem para
 |---|---|---|---|---|---|---|
 | B01 | Aplicativo de boot UEFI | `winload.efi` | UEFI Spec | B | 2 | K1 |
 | B02 | Configuração de boot (formato próprio) | `bcdedit` | Projeto nosso | — | 1 | K1 |
-| B03 | Boot seguro e assinatura | Secure Boot, TPM | UEFI, TCG | B | 4 | — |
+| B03 | Boot seguro e assinatura | Secure Boot, TPM | UEFI, TCG | B | 4 | K5 |
 
 ## L1 · Kernel
 
@@ -65,8 +65,8 @@ Mapa por **subsistema**, não arquivo por arquivo. As peças citadas servem para
 | K09 | Segurança do kernel | Tokens, ACLs, auditoria | [MS-DTYP] | A | 4 | K3 |
 | K10 | Comunicação local entre processos | Mensagens cliente/servidor | Projeto próprio por dentro | B | 3 | K3 |
 | K11 | Plug and Play e energia | Enumeração, suspensão | Docs de drivers, ACPI | M | 5 | K4 |
-| K12 | Rastreamento e diagnóstico | Eventos, despejo de falha | Microsoft Learn | M | 3 | — |
-| K13 | Virtualização e isolamento | Hyper-V, VBS | TLFS (spec pública) | B | 5 | — |
+| K12 | Rastreamento e diagnóstico | Eventos, despejo de falha | Microsoft Learn | M | 3 | K5 |
+| K13 | Virtualização e isolamento | Hyper-V, VBS | TLFS (spec pública) | B | 5 | K5 |
 
 ## L1D · Drivers e sistemas de arquivos
 
@@ -78,10 +78,10 @@ Mapa por **subsistema**, não arquivo por arquivo. As peças citadas servem para
 | D04 | USB (xHCI, HID, armazenamento) | USB-IF, Intel xHCI | A | 4 | K4 |
 | D05 | Sistema de arquivos FAT32/exFAT | Specs publicadas pela Microsoft | A | 2 | K3 |
 | D06 | NTFS leitura | Pesquisa pública, [MS-FSCC], [MS-FSA] | M | 4 | K4 |
-| D07 | NTFS escrita segura | Idem | M | 5 | — |
+| D07 | NTFS escrita segura | Idem | M | 5 | K5 |
 | D08 | Entrada: teclado, mouse, toque | USB HID | A | 2 | K2 |
-| D09 | Compatibilidade com drivers binários (WDM/WDF) | Docs de drivers | B | 5 | — |
-| D10 | GPU real (WDDM) | Docs de drivers | B | 5 | — |
+| D09 | Compatibilidade com drivers binários (WDM/WDF) | Docs de drivers | B | 5 | K5 |
+| D10 | GPU real (WDDM) | Docs de drivers | B | 5 | K5 |
 
 ## L2 · Carregador e API nativa
 
@@ -93,7 +93,7 @@ Mapa por **subsistema**, não arquivo por arquivo. As peças citadas servem para
 | N04 | Exceções estruturadas (x64) | `ntdll`, ABI x64 | A | 4 | 2 |
 | N05 | Sincronização em modo usuário | `ntdll`, `kernelbase` | A | 3 | 2 |
 | N06 | Pool de threads | `ntdll` | A | 3 | 3 |
-| N07 | Programas de 32 bits (WOW64) | `wow64*` | M | 5 | — |
+| N07 | Programas de 32 bits (WOW64) | `wow64*` | M | 5 | 6 |
 
 Só implementamos as funções nativas documentadas ou comprovadamente necessárias a um programa-alvo. Números de chamada de sistema são nossos: programas compatíveis entram pelas DLLs.
 
@@ -118,10 +118,10 @@ Só implementamos as funções nativas documentadas ou comprovadamente necessár
 | C01 | COM no mesmo processo | `combase`, `ole32` | Microsoft Learn | A | 3 | 3 |
 | C02 | Automação (BSTR, VARIANT, typelib) | `oleaut32` | [MS-OAUT] | A | 4 | 3 |
 | C03 | RPC local e remoto | `rpcrt4` | [MS-RPCE] | A | 5 | 3 |
-| C04 | COM entre processos | `combase` | [MS-DCOM] | M | 5 | — |
+| C04 | COM entre processos | `combase` | [MS-DCOM] | M | 5 | 5 |
 | C05 | Gerenciador de serviços | `services`, `svchost` | [MS-SCMR] | A | 3 | 3 |
-| C06 | Windows Runtime (WinRT) | `combase` | Microsoft Learn | M | 5 | — |
-| C07 | Log de eventos, agendador e WMI | vários | [MS-TSCH], [MS-WMI] | M | 4 | — |
+| C06 | Windows Runtime (WinRT) | `combase` | Microsoft Learn | M | 5 | 6 |
+| C07 | Log de eventos, agendador e WMI | vários | [MS-TSCH], [MS-WMI] | M | 4 | 6 |
 
 ## L5 · Gráficos e janelas
 
@@ -133,8 +133,8 @@ Só implementamos as funções nativas documentadas ou comprovadamente necessár
 | G04 | Tema visual **original** | `uxtheme` | A | 3 | 4 |
 | G05 | Composição de janelas | `dwm` | M | 4 | 5 |
 | G06 | Texto e fontes (OpenType) | `dwrite` | A | 5 | 5 |
-| G07 | Direct2D | `d2d1` | A | 4 | — |
-| G08 | Direct3D 9 a 12 e DXGI | `d3d*`, `dxgi` | A | 5 | — |
+| G07 | Direct2D | `d2d1` | A | 4 | 6 |
+| G08 | Direct3D 9 a 12 e DXGI | `d3d*`, `dxgi` | A | 5 | 6 |
 | G09 | Área de transferência e arrastar-e-soltar | `user32`, `ole32` | A | 3 | 4 |
 
 ## L6 · Áudio, mídia e impressão
@@ -143,8 +143,8 @@ Só implementamos as funções nativas documentadas ou comprovadamente necessár
 |---|---|---|---|---|---|
 | M01 | Saída e captura de áudio | `mmdevapi`, `audioses` | A | 4 | 5 |
 | M02 | API antiga de multimídia | `winmm` | A | 2 | 5 |
-| M03 | Codecs e pipeline | Media Foundation | M | 5 | — |
-| M04 | Impressão | `winspool` | M | 4 | — |
+| M03 | Codecs e pipeline | Media Foundation | M | 5 | 6 |
+| M04 | Impressão | `winspool` | M | 4 | 6 |
 
 ## L7 · Rede
 
@@ -154,10 +154,10 @@ Só implementamos as funções nativas documentadas ou comprovadamente necessár
 | R02 | Winsock | Microsoft Learn | A | 3 | 3 |
 | R03 | DNS, DHCP e configuração | RFCs | A | 3 | K4 |
 | R04 | HTTP cliente | RFCs, Microsoft Learn | A | 3 | 5 |
-| R05 | Compartilhamento SMB | [MS-SMB2] | A | 5 | — |
-| R06 | Firewall e filtragem | Microsoft Learn | M | 4 | — |
-| R07 | Wi-Fi e Bluetooth | IEEE, Bluetooth SIG | B | 5 | — |
-| R08 | Área de trabalho remota | [MS-RDPBCGR] | A | 5 | — |
+| R05 | Compartilhamento SMB | [MS-SMB2] | A | 5 | 6 |
+| R06 | Firewall e filtragem | Microsoft Learn | M | 4 | 6 |
+| R07 | Wi-Fi e Bluetooth | IEEE, Bluetooth SIG | B | 5 | K5 |
+| R08 | Área de trabalho remota | [MS-RDPBCGR] | A | 5 | 6 |
 
 ## L8 · Segurança e identidade
 
@@ -168,7 +168,7 @@ Só implementamos as funções nativas documentadas ou comprovadamente necessár
 | S03 | Certificados | RFC 5280 | A | 4 | 5 |
 | S04 | TLS | RFC 8446 | A | 4 | 5 |
 | S05 | Contas locais e logon | Projeto próprio | M | 4 | K4 |
-| S06 | NTLM, Kerberos e domínio | [MS-NLMP], [MS-KILE] | A | 5 | — |
+| S06 | NTLM, Kerberos e domínio | [MS-NLMP], [MS-KILE] | A | 5 | 6 |
 | S07 | Elevação de privilégio | Projeto próprio | M | 3 | 5 |
 
 Criptografia: usar biblioteca auditada por trás da API. Não escrever algoritmos próprios.

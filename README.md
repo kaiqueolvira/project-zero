@@ -2,7 +2,7 @@
 
 Implementação independente e open source de um sistema compatível com programas Win32, feita por clean-room, com nome e visual próprios.
 
-**Estado:** fase 1. Leitores de `.lnk`, `.reg` e `.exe`/`.dll` prontos, sem divergência nas comparações com o Windows. Ainda não executa programas.
+**Estado:** fase 1. Leitores de `.lnk`, `.reg`, `.exe`/`.dll`, recursos e arquivos compostos OLE prontos, sem divergência nas comparações com o Windows. Ainda não executa programas.
 
 Tudo é escrito do zero. O projeto não se baseia em Wine, ReactOS nem em código da Microsoft.
 
@@ -14,6 +14,7 @@ Projeto sem vínculo com a Microsoft. Windows é marca registrada da Microsoft e
 2. [Mapa do sistema](docs/01-mapa-do-sistema.md): todas as partes, com ID, dificuldade e fase.
 3. [Arquitetura](docs/02-arquitetura.md): decisões e forma de testar.
 4. [Roadmap](docs/03-roadmap.md): passo a passo e próximas tarefas.
+5. [Plano por parte](docs/04-partes.md): dependências, tarefas, prova e estado das 96 partes.
 
 ## Experimentar
 

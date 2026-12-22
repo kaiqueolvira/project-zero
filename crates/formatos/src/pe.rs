@@ -11,6 +11,7 @@ const MAXIMO_TEXTO: usize = 0x1000;
 
 pub const DIRETORIO_EXPORTACOES: usize = 0;
 pub const DIRETORIO_IMPORTACOES: usize = 1;
+pub const DIRETORIO_RECURSOS: usize = 2;
 pub const DIRETORIO_RELOCACOES: usize = 5;
 pub const DIRETORIO_IMPORTACOES_TARDIAS: usize = 13;
 
@@ -180,7 +181,7 @@ impl<'a> Executavel<'a> {
     }
 
     /// Bytes do arquivo que ficam a partir de um endereço relativo à base.
-    fn a_partir_de(&self, endereco: u32) -> Result<&'a [u8], Erro> {
+    pub(crate) fn a_partir_de(&self, endereco: u32) -> Result<&'a [u8], Erro> {
         let fora = Erro {
             posicao: endereco as usize,
             motivo: "endereço sem dados no arquivo",

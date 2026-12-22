@@ -1,6 +1,6 @@
 # 03 · Roadmap por partes
 
-Uma fase termina quando a **prova** funciona, não quando o código "parece pronto". Os IDs vêm do [mapa](01-mapa-do-sistema.md).
+Uma fase termina quando a **prova** funciona, não quando o código "parece pronto". Os IDs vêm do [mapa](01-mapa-do-sistema.md), e as tarefas, dependências e provas de cada um estão no [plano por parte](04-partes.md).
 
 ## Ciclo de cada parte
 
@@ -33,10 +33,10 @@ Ordem: **F01** → **F04** → **F02** → **F03** → **F06**
 | F01 `.lnk` | Leitor pronto, sem destino de rede | 169 atalhos, 0 divergências |
 | F04 `.reg` | Leitor pronto | 20.000 casos hostis e 5.246 itens reais, 0 divergências |
 | F02 `.exe`/`.dll` | Leitor pronto | 432.957 buscas de função, 0 divergências |
-| F03 recursos | A fazer | |
-| F06 composto OLE | A fazer | |
+| F03 recursos | Leitor pronto, sem ícones, diálogos e menus | 3.989 arquivos e 45.097 recursos, 0 divergências |
+| F06 composto OLE | Leitor pronto | 180 arquivos e 7.084 itens, 0 divergências |
 
-As três specs ainda aguardam revisão humana e fuzzing longo.
+As cinco specs ainda aguardam revisão humana e fuzzing longo.
 
 **Prova:** uma ferramenta de linha de comando lê `.lnk`, `.reg`, `.exe` e arquivos compostos reais, sem travar em 24 h de fuzzing.
 
@@ -62,9 +62,14 @@ As três specs ainda aguardam revisão humana e fuzzing longo.
 **Provas:** janela vazia que move e fecha → editor de texto simples → aplicativo open source com menus e diálogos.
 
 ### Fase 5 · Sistema usável
-**G05**, **G06**, **F07**, **M01**, **M02**, **R04**, **S03**, **S04**, **S07**, **U03** a **U05**, **U07** a **U09**
+**G05**, **G06**, **F07**, **M01**, **M02**, **R04**, **S03**, **S04**, **S07**, **C04**, **U03** a **U05**, **U07** a **U09**
 
 **Prova:** uma sessão completa de trabalho: abrir, editar, salvar, navegar em pastas e tocar som.
+
+### Fase 6 · Compatibilidade ampla
+**N07**, **F09** → **F08**, **C07**, **C06** → **G08** → **G07** → **M03**, **M04** → **R06**, **S06** → **R05**, **R08**
+
+**Prova:** uma lista pública de 50 programas open source para Windows, com pelo menos 45 funcionando sem alteração.
 
 ## Trilha K · Kernel
 
@@ -74,6 +79,7 @@ As três specs ainda aguardam revisão humana e fuzzing longo.
 | K2 | K02, K04, K05, D01, D02, D08 | Dois processos em modo usuário alternando e lendo o teclado |
 | K3 | K03 completo, K06 a K10, D05 | Lê e grava FAT32 e roda o `.exe` da prova da fase 2 |
 | K4 | K11, D03, D04, D06, R01, R03, S05 | Boot em um PC real, com disco, USB e rede |
+| K5 | B03, K12, K13, D07, D09, D10, R07 | Boot seguro, NTFS com gravação e vídeo acelerado em um PC real |
 
 **Encontro das trilhas:** K3 depende da fase 2. K1 e K2 podem andar em paralelo com ela.
 
@@ -81,10 +87,10 @@ As três specs ainda aguardam revisão humana e fuzzing longo.
 
 | # | Tarefa | Pronto quando |
 |---|---|---|
-| 1 | Revisão humana das specs [F01](../specs/F01/SPEC.md), [F04](../specs/F04/SPEC.md) e [F02](../specs/F02/SPEC.md) | Estado "aprovada" |
+| 1 | Revisão humana das specs [F01](../specs/F01/SPEC.md), [F04](../specs/F04/SPEC.md), [F02](../specs/F02/SPEC.md), [F03](../specs/F03/SPEC.md) e [F06](../specs/F06/SPEC.md) | Estado "aprovada" |
 | 2 | Integração contínua | Testes passam no Windows e no Linux |
-| 3 | Spec e leitor F03 (recursos) | Critérios de aceite passam |
-| 4 | Spec e leitor F06 (composto OLE) | Critérios de aceite passam |
+| 3 | F03: ícones, diálogos e menus | Critérios de aceite passam |
+| 4 | Fase 2: camada de plataforma e N01 | "Olá mundo" sem CRT executa no Linux |
 | 5 | F01: destino de rede | Caminho de rede lido e testado |
 
 ## O que esperar
