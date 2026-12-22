@@ -1,0 +1,8 @@
+//! Leitores de formatos de arquivo do Basculante.
+//!
+//! Regra geral: a entrada nunca é confiável. Arquivo inválido vira `Erro`, nunca pânico.
+
+mod leitor;
+pub mod lnk;
+
+pub use leitor::Erro;

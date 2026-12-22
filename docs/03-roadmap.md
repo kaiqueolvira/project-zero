@@ -1,0 +1,86 @@
+# 03 · Roadmap por partes
+
+Uma fase termina quando a **prova** funciona, não quando o código "parece pronto". Os IDs vêm do [mapa](01-mapa-do-sistema.md).
+
+## Ciclo de cada parte
+
+1. Escolha o ID e confira se as dependências estão prontas.
+2. Copie [`specs/_MODELO.md`](../specs/_MODELO.md) para `specs/<ID>/SPEC.md`.
+3. Leia as fontes liberadas e escreva os requisitos com suas palavras.
+4. Tire dúvidas com experimentos caixa-preta e registre os resultados.
+5. Passe a spec pela revisão das [regras](00-regras-clean-room.md).
+6. Escreva os testes e veja falharem.
+7. Implemente até passarem.
+8. Rode o teste diferencial e o fuzzing, quando se aplicarem.
+9. Faça o PR com o checklist e atualize o estado abaixo.
+
+## Trilha principal
+
+### Fase 0 · Fundação
+- [x] Regras, mapa, arquitetura, roadmap e modelo de spec
+- [x] Licença e linguagem definidas
+- [x] Repositório git e workspace Rust
+- [ ] Integração contínua no Windows e no Linux
+- [ ] Nome definitivo, com busca de marca
+
+**Prova:** um PR vazio passa por testes no Windows e no Linux.
+
+### Fase 1 · Formatos
+Ordem: **F01** → **F04** → **F02** → **F03** → **F06**
+
+**Prova:** uma ferramenta de linha de comando lê `.lnk`, `.reg`, `.exe` e arquivos compostos reais, sem travar em 24 h de fuzzing.
+
+### Fase 2 · Primeiro `.exe`
+1. Camada de plataforma no Linux
+2. **N01**, **N03**, **A03**: carregar um executável sem importações externas
+3. **A04** mínimo: escrever no console
+4. **A01**, **A02**, **A08**, **N05**
+5. **A07**, **N02**, **N04**
+6. **F05**, **A05**, **F10**, **A06**
+7. **U06** e **U02**
+
+**Provas, em ordem:** "olá mundo" sem CRT → "olá mundo" em C → um utilitário open source de console rodando sem alteração.
+
+### Fase 3 · Serviços e comunicação
+**S01** → **A09** → **N06** → **R02** → **S02** → **C01** → **C02** → **C03** → **C05**
+
+**Prova:** um servidor HTTP open source compilado para Windows roda como serviço e responde.
+
+### Fase 4 · Janelas
+**G01** mínimo → **G02** → **G09** → **G03** → **G04** → **U01**
+
+**Provas:** janela vazia que move e fecha → editor de texto simples → aplicativo open source com menus e diálogos.
+
+### Fase 5 · Sistema usável
+**G05**, **G06**, **F07**, **M01**, **M02**, **R04**, **S03**, **S04**, **S07**, **U03** a **U05**, **U07** a **U09**
+
+**Prova:** uma sessão completa de trabalho: abrir, editar, salvar, navegar em pastas e tocar som.
+
+## Trilha K · Kernel
+
+| Fase | Partes | Prova no QEMU |
+|---|---|---|
+| K1 | B01, B02, K01 básico, K03 básico | Boot UEFI, texto na tela, interrupção de relógio |
+| K2 | K02, K04, K05, D01, D02, D08 | Dois processos em modo usuário alternando e lendo o teclado |
+| K3 | K03 completo, K06 a K10, D05 | Lê e grava FAT32 e roda o `.exe` da prova da fase 2 |
+| K4 | K11, D03, D04, D06, R01, R03, S05 | Boot em um PC real, com disco, USB e rede |
+
+**Encontro das trilhas:** K3 depende da fase 2. K1 e K2 podem andar em paralelo com ela.
+
+## Próximas cinco tarefas
+
+| # | Tarefa | Pronto quando |
+|---|---|---|
+| 1 | Revisão humana da [spec F01](../specs/F01/SPEC.md) | Estado "aprovada" |
+| 2 | Integração contínua | Testes passam no Windows e no Linux |
+| 3 | Spec e leitor F04 (`.reg`) | Critérios de aceite passam |
+| 4 | Spec e leitor F02 (`.exe`) | Critérios de aceite passam |
+| 5 | F01: destino de rede | Caminho de rede lido e testado |
+
+## O que esperar
+
+As fases 0 e 1 são viáveis para uma pessoa. A fase 2 já é um projeto grande. Da fase 4 e da K3 em diante é preciso comunidade. Cada fase entrega algo útil sozinha, então parar no meio não joga o trabalho fora.
+
+## Ferramentas
+
+Já presentes na máquina usada em 22/12/2026: git, Rust, clang, gcc, nasm, cmake, Python e o comando `wsl` (não foi conferido se há uma distribuição instalada). O QEMU não foi encontrado, mas só será necessário na K1.
