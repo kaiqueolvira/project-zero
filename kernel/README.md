@@ -46,6 +46,8 @@ Casos de arquivos:
 
 `BASCULANTE_SEMENTE` muda o sorteio, `BASCULANTE_QUEDAS` e `BASCULANTE_CORTES` a quantidade, e `BASCULANTE_GUARDAR=pasta` guarda as imagens de `arquivos`, `desligar` e `energia`, inclusive as que falharem. As imagens guardadas também podem ser conferidas no Linux com `fsck.fat -n` e `fsck.exfat -n`. `python testes/volume.py conferir <imagem>` confere uma imagem FAT32 ou exFAT com um verificador que não usa código do kernel.
 
+Para conferir com o `chkdsk` do Windows, `python testes/chkdsk.py preparar` cria quatro discos virtuais em `target/chkdsk`. Rode `testes/chkdsk.ps1` como administrador: ele abre cada um só para leitura. Depois, `python testes/chkdsk.py conferir` mostra o resultado.
+
 O kernel usa como volume o primeiro disco virtio que comece com FAT32 ou exFAT, sem partições.
 
 A prova de uma hora do relógio (K01):
