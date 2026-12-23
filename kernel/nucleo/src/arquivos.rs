@@ -13,6 +13,8 @@ use alloc::vec::Vec;
 use basculante_comum::arquivos::{Arquivos, Disposicao, NO_FIM};
 use basculante_comum::cache::{self, FalhaDeDisco};
 use basculante_comum::estado::{Erro, Id, Tipo, TEMPO_ESGOTADO};
+use basculante_comum::registro::disco::Guarda;
+use basculante_comum::registro::Registro;
 use basculante_comum::volume::{Falha, Formato, Volume};
 
 /// Leituras e gravações andam aos pedaços, para o cancelamento valer logo.
@@ -47,6 +49,8 @@ pub enum Op {
     NoCaminho { qual: u64, a: String, b: String, valor: u64 },
     Fechar,
     Descarregar,
+    /// O registro tem o que guardar.
+    Registro,
     /// O programa inicial terminou com este código.
     Desligar(u32),
 }
@@ -112,7 +116,7 @@ impl Exec {
     }
 
     /// Pedido sem ninguém à espera.
-    fn mandar(&mut self, op: Op, aberto: u32) {
+    pub fn mandar(&mut self, op: Op, aberto: u32) {
         let r = self.enfileirar(Pedido { aberto, ..Pedido::novo(op) });
         assert!(r.is_ok(), "pedido interno recusado");
     }
@@ -325,6 +329,7 @@ type Arq = Arquivos<DoVolume>;
 /// Se há um disco com volume, cria a fila e a thread dona dele.
 pub fn iniciar() {
     if !virtio::ha_volume() {
+        com(|x| x.registro.entregar(&mut x.estado, Registro::sem_disco()));
         return;
     }
     com(|x| {
@@ -352,10 +357,13 @@ extern "C" fn trabalhar() -> ! {
                     c.grupos_soltos, c.itens_ruins, c.tamanhos
                 );
             }
-            Ok(Arquivos::novo(v))
+            let mut a = Arquivos::novo(v);
+            let g = carregar_registro(&mut a);
+            Ok((a, g))
         }
         Err((e, _)) => {
             diga!("arquivos: volume recusado: {e:?}");
+            com(|x| x.registro.entregar(&mut x.estado, Registro::sem_disco()));
             Err(e.codigo())
         }
     };
@@ -368,9 +376,9 @@ extern "C" fn trabalhar() -> ! {
         let prazo = relogio::pulsos_ate(ESPERA_PARA_GRAVAR);
         let limite = suja_desde.map(|s: u64| (s + prazo).saturating_sub(agora));
         if processos::dormir(chegou, limite) == TEMPO_ESGOTADO || limite == Some(0) {
-            if let Ok(a) = &mut a {
+            if let Ok((a, g)) = &mut a {
                 // Se falhar, tudo continua à espera e a próxima vez tenta de novo.
-                let certo = a.v.descarregar().is_ok();
+                let certo = descarregar(a, g).is_ok();
                 suja_desde = (!certo).then(|| com(|x| x.estado.agora()));
             }
             if limite != Some(0) {
@@ -393,9 +401,9 @@ extern "C" fn trabalhar() -> ! {
         });
         let Some((p, id)) = achado else { continue };
         let r = match &mut a {
-            Ok(a) => {
+            Ok((a, g)) => {
                 a.v.agora = relogio::hora();
-                atender(a, id, &p, &mut buf)
+                atender(a, g, id, &p, &mut buf)
             }
             Err(e) => {
                 if let Op::Desligar(c) = p.op {
@@ -404,14 +412,14 @@ extern "C" fn trabalhar() -> ! {
                 Err(*e)
             }
         };
-        if let Ok(a) = &a {
+        if let Ok((a, _)) = &a {
             let c = a.v.contas();
             let contas = [a.abertos() as u64, c.leituras, c.escritas, a.v.blocos() as u64];
             com(|x| x.fila().contas = contas);
         }
         com(|x| x.terminar(id, r));
-        let Ok(a) = &mut a else { continue };
-        if !a.v.pendente() {
+        let Ok((a, g)) = &mut a else { continue };
+        if !a.v.pendente() && !(g.is_some() && com(|x| x.registro.falta_guardar())) {
             suja_desde = None;
         } else if suja_desde.is_none() {
             suja_desde = Some(com(|x| x.estado.agora()));
@@ -431,7 +439,39 @@ extern "C" fn trabalhar() -> ! {
     }
 }
 
-fn atender(a: &mut Arq, id: u64, p: &Pedido, buf: &mut [u8]) -> Result<u64, u32> {
+/// Lê o registro do volume. Sem conseguir, ele começa vazio e nada é gravado por cima.
+fn carregar_registro(a: &mut Arq) -> Option<Guarda> {
+    let (g, r) = match Guarda::abrir(a) {
+        Ok((g, r, estragado)) => {
+            if estragado {
+                diga!("registro: a foto não se lê; ficou em registro.rui e um novo começou");
+            }
+            (Some(g), r)
+        }
+        Err(e) => {
+            diga!("registro: não foi lido ({e:?}); o que mudar agora não será guardado");
+            (None, Registro::sem_disco())
+        }
+    };
+    com(|x| x.registro.entregar(&mut x.estado, r));
+    g
+}
+
+/// Leva ao disco o registro e tudo o que os arquivos têm à espera.
+fn descarregar(a: &mut Arq, g: &mut Option<Guarda>) -> Result<(), Falha> {
+    let mut r = Ok(());
+    if let Some(g) = g {
+        let quer = g.quer_foto();
+        let t = com(|x| x.registro.trabalho(quer));
+        r = g.salvar(a, &t);
+        if r.is_err() {
+            com(|x| x.registro.devolver(t));
+        }
+    }
+    a.v.descarregar().and(r)
+}
+
+fn atender(a: &mut Arq, g: &mut Option<Guarda>, id: u64, p: &Pedido, buf: &mut [u8]) -> Result<u64, u32> {
     let codigo = Falha::codigo;
     match &p.op {
         Op::Abrir { caminho, acesso, compartilha, disposicao, opcoes, herda } => {
@@ -483,9 +523,11 @@ fn atender(a: &mut Arq, id: u64, p: &Pedido, buf: &mut [u8]) -> Result<u64, u32>
         }
         .map_err(codigo),
         Op::Fechar => a.fechar(p.aberto).map(|_| 0).map_err(codigo),
-        Op::Descarregar => a.v.descarregar().map(|_| 0).map_err(codigo),
+        Op::Descarregar => descarregar(a, g).map(|_| 0).map_err(codigo),
+        // Vai junto com o resto, daqui a pouco.
+        Op::Registro => Ok(0),
         Op::Desligar(c) => {
-            let certo = a.v.descarregar().is_ok();
+            let certo = descarregar(a, g).is_ok();
             let n = a.v.contas();
             diga!("arquivos: {} leituras e {} gravações no disco", n.leituras, n.escritas);
             crate::encerrar(*c == 0 && certo)

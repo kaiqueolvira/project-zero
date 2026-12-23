@@ -55,6 +55,7 @@ pub enum Falha {
     SoArquivo,
     /// Leitura depois do fim.
     Fim,
+    SemMemoria,
 }
 
 impl Falha {
@@ -66,6 +67,7 @@ impl Falha {
             Falha::CaminhoInexistente => 3,
             Falha::AcessoNegado | Falha::EPasta => 5,
             Falha::EmUso => 32,
+            Falha::SemMemoria => 8,
             Falha::Fim => 38,
             Falha::ArquivoExiste => 80,
             Falha::Parametro | Falha::DentroDeSi => 87,
@@ -105,6 +107,18 @@ pub struct Hora {
     pub hora: u8,
     pub minuto: u8,
     pub segundo: u8,
+}
+
+impl Hora {
+    /// Unidades de 100 ns desde 1601, como o Windows conta.
+    pub fn desde_1601(&self) -> u64 {
+        // Ano que começa em março, para o dia a mais ficar no fim.
+        let (a, m) = if self.mes < 3 { (u64::from(self.ano) - 1, self.mes + 9) } else { (u64::from(self.ano), self.mes - 3) };
+        let dias = a * 365 + a / 4 - a / 100 + a / 400 + (153 * u64::from(m) + 2) / 5 + u64::from(self.dia);
+        // Contado da mesma forma, 1 de janeiro de 1601 é o dia 584 695.
+        let s = (dias - 584_695) * 86_400 + u64::from(self.hora) * 3600 + u64::from(self.minuto) * 60 + u64::from(self.segundo);
+        s * 10_000_000
+    }
 }
 
 impl Default for Hora {

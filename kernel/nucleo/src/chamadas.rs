@@ -6,7 +6,7 @@ use crate::interrupcoes::Quadro;
 use crate::memoria::FIM_DO_USUARIO;
 use crate::processos::{self, agendar, handle, Exec, Opcoes};
 use crate::arquivos::{self, falha, Op as OpArquivo, Pedido};
-use crate::{canais, console, excecoes, fichas, memoria, relogio, troca};
+use crate::{canais, console, excecoes, fichas, memoria, registro, relogio, troca};
 use alloc::string::String;
 use alloc::vec::Vec;
 use basculante_comum::acessos::{Operacao as Op, TUDO};
@@ -348,6 +348,8 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
             8..=11 => processos::com(|x| x.arquivos.as_ref().map_or(0, |f| f.contas[a as usize - 8])),
             12 => crate::monte::em_uso(),
             13 => processos::com(|x| x.estado.processos_vivos()) as u64,
+            // Chaves e transações abertas.
+            14 => processos::com(|x| x.registro.abertas()) as u64,
             _ => return Err(Erro::Parametro),
         }),
         24 => aqui(|x, p| x.liberar(p, a, b, curto(c)?).map(|_| 0)),
@@ -490,6 +492,7 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
         49..=56 => arquivo(numero, [a, b, c, d, e]),
         57..=69 => fichas::atender(numero, [a, b, c, d, e]),
         70..=77 => canais::atender(numero, [a, b, c, d, e]),
+        78..=90 => registro::atender(numero, [a, b, c, d, e]),
         _ => Err(Erro::ChamadaInvalida),
     }
 }

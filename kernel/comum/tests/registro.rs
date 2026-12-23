@@ -249,7 +249,7 @@ fn volatil_nao_vai_para_o_disco() {
     r.por_valor(a, &u("x"), 4, &[1]).unwrap();
     let Trabalho::Anexar(d) = r.trabalho(false) else { panic!("devia anexar") };
     let (mut do_diario, _) = Registro::carregar(&[], &d).unwrap();
-    let (mut da_foto, _) = Registro::carregar(&r.foto(), &[]).unwrap();
+    let (mut da_foto, _) = Registro::carregar(&r.retrato().bytes(), &[]).unwrap();
     for r in [&mut do_diario, &mut da_foto] {
         let raiz = r.raiz(None).unwrap();
         assert_eq!(r.resumo(raiz).unwrap().filhos, 1);
@@ -272,7 +272,7 @@ fn arquivos_estragados() {
         }
         retratos.push(retrato(&mut r));
     }
-    let foto = r.foto();
+    let foto = r.retrato().bytes();
     for _ in 0..20_000 {
         let mut d = diario.clone();
         match s.ate(3) {
@@ -466,4 +466,78 @@ fn foto_estragada_e_posta_de_lado() {
     let (_, mut lido, ruim) = Guarda::abrir(&mut a).unwrap();
     assert!(!ruim);
     assert_eq!(retrato(&mut lido), retrato(&mut r));
+}
+
+#[test]
+fn seguranca_das_chaves() {
+    use basculante_comum::seguranca::*;
+    let regra = |n: u32, acesso| Regra { tipo: 0, sinais: 2, acesso, quem: Sid::novo(5, &[21, n]) };
+    let d = |v: Vec<Regra>| Descritor { dono: Some(Sid::novo(5, &[18])), grupo: Some(Sid::novo(5, &[18])), permissoes: Some(v), sistema: None };
+    let mut r = Registro::default();
+    r.raiz_padrao(d(vec![regra(1, 0xf003f)]));
+    r.raiz_padrao(d(vec![]));
+    let raiz = r.raiz(None).unwrap();
+    // Cada nível recebe o descritor do de cima e diz se é o último.
+    let mut vistos = Vec::new();
+    let (a, _) = r.criar_com(raiz, &u("A\\B\\C"), false, |mae, ultima| {
+        vistos.push((mae.permissoes.as_ref().unwrap().len(), ultima));
+        let mut d = mae.clone();
+        d.permissoes.as_mut().unwrap().push(regra(9, 1));
+        Ok(d)
+    }).unwrap();
+    assert_eq!(vistos, [(1, false), (2, false), (3, true)]);
+    assert_eq!(r.seguranca(a).unwrap().permissoes.as_ref().unwrap().len(), 4);
+    // Uma recusa no meio deixa o que já foi criado.
+    let mut n = 0;
+    let e = r.criar_com(raiz, &u("X\\Y\\Z"), false, |mae, _| { n += 1; if n == 3 { Err(NEGADO) } else { Ok(mae.clone()) } });
+    assert_eq!(e, Err(NEGADO));
+    assert!(r.abrir(raiz, &u("X\\Y")).is_ok());
+    assert_eq!(r.abrir(raiz, &u("X\\Y\\Z")), Err(NAO_EXISTE));
+    // Trocar avisa só quem pediu esse filtro, e listas que não cabem são recusadas.
+    r.avisar(a, false, AVISA_VALOR, 1).unwrap();
+    let b = r.abrir(raiz, &u("a\\b\\c")).unwrap();
+    r.avisar(b, false, AVISA_SEGURANCA, 2).unwrap();
+    r.proteger(a, d(vec![regra(3, 5)])).unwrap();
+    assert_eq!(r.recolher_sinais(), [2]);
+    assert_eq!(r.proteger(a, d(vec![regra(3, 5); 4000])), Err(HERANCA_GRANDE));
+    // Dentro de uma transação, só vale depois de confirmar.
+    let t = r.comecar().unwrap();
+    let c = r.em(a, t).unwrap();
+    r.proteger(c, d(vec![regra(4, 6)])).unwrap();
+    assert_eq!(r.seguranca(a).unwrap().permissoes.as_ref().unwrap()[0].acesso, 5);
+    r.confirmar(t).unwrap();
+    assert_eq!(r.seguranca(a).unwrap().permissoes.as_ref().unwrap()[0].acesso, 6);
+    let x = r.abrir(raiz, &u("A")).unwrap();
+    assert_eq!(r.todas_abaixo(x, |d| d.permissoes.as_ref().unwrap()[0].acesso == 0xf003f), Ok(false));
+    // O diário e a foto trazem tudo de volta.
+    let Trabalho::Anexar(diario) = r.trabalho(false) else { panic!("devia anexar") };
+    let foto = r.retrato().bytes();
+    for (foto, diario) in [(&[][..], &diario[..]), (&foto[..], &[][..]), (&foto[..], &diario[..])] {
+        let (mut v, _) = Registro::carregar(foto, diario).unwrap();
+        v.raiz_padrao(d(vec![regra(1, 0xf003f)]));
+        let raiz2 = v.raiz(None).unwrap();
+        for c in ["", "A", "A\\B", "A\\B\\C", "X", "X\\Y"] {
+            let (i, j) = (v.abrir(raiz2, &u(c)).unwrap(), r.abrir(raiz, &u(c)).unwrap());
+            assert_eq!(v.seguranca(i).unwrap(), r.seguranca(j).unwrap(), "{c}");
+        }
+    }
+    // Uma foto cortada entre dois grupos não vale.
+    for n in 1..foto.len() {
+        assert!(Registro::carregar(&foto[..n], &[]).is_none(), "cortada em {n}");
+    }
+}
+
+#[test]
+fn aviso_acaba_com_a_thread() {
+    let mut r = Registro::default();
+    let a = chave(&mut r, "A");
+    let b = chave(&mut r, "A");
+    r.avisar_thread(a, false, AVISA_NOME, 1, Some(7)).unwrap();
+    r.avisar_thread(b, false, AVISA_NOME | AVISO_SEM_THREAD, 2, Some(7)).unwrap();
+    r.thread_acabou(8);
+    assert!(r.recolher_sinais().is_empty());
+    r.thread_acabou(7);
+    assert_eq!(r.recolher_sinais(), [1]);
+    chave(&mut r, "A\\B");
+    assert_eq!(r.recolher_sinais(), [2]);
 }

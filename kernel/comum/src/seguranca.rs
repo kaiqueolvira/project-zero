@@ -113,6 +113,12 @@ pub const ROTULO: u8 = 0x11;
 /// Quando uma regra de auditoria anota.
 pub const AO_PERMITIR: u8 = 0x40;
 pub const AO_NEGAR: u8 = 0x80;
+/// Passa para os objetos criados dentro, para as pastas, e só um nível.
+const PARA_OBJETOS: u8 = 1;
+pub const PARA_PASTAS: u8 = 2;
+const UM_NIVEL: u8 = 4;
+/// Veio da pasta de cima.
+const HERDADA: u8 = 0x10;
 /// A regra vale só para o que for criado dentro.
 pub const SO_HERANCA: u8 = 8;
 
@@ -141,7 +147,41 @@ const TEM_PERMISSOES: u16 = 4;
 const TEM_SISTEMA: u16 = 0x10;
 const RELATIVO: u16 = 0x8000;
 
+impl Regra {
+    /// Bytes que ela ocupa em uma lista.
+    pub fn tamanho(&self) -> usize {
+        8 + self.quem.0.len()
+    }
+}
+
 impl Descritor {
+    /// O que uma raiz de registro ganha quando ninguém escolheu: o sistema e os administradores
+    /// podem tudo, e os outros leem.
+    pub fn da_raiz() -> Self {
+        let administradores = Sid::novo(5, &[32, 544]);
+        let regra = |sinais, acesso, quem| Regra { tipo: PERMITE, sinais: PARA_PASTAS | sinais, acesso, quem };
+        Descritor {
+            dono: Some(administradores.clone()), grupo: Some(Sid::novo(5, &[18])),
+            permissoes: Some(alloc::vec![
+                regra(0, DE_CHAVE.ler, Sid::todos()), regra(0, DE_CHAVE.tudo, administradores), regra(0, DE_CHAVE.tudo, Sid::novo(5, &[18])),
+                regra(SO_HERANCA, DE_CHAVE.tudo, Sid::novo(3, &[0])),
+            ]),
+            sistema: None,
+        }
+    }
+
+    /// Só as partes pedidas (bits `DONO`, `GRUPO`...).
+    pub fn partes(&self, quais: u32) -> Self {
+        let quer = |r: &&Regra| quais & if r.tipo == ROTULO { ROTULO_DO_OBJETO } else { AUDITORIA } != 0;
+        let sistema = self.sistema.as_ref().filter(|_| quais & (AUDITORIA | ROTULO_DO_OBJETO) != 0);
+        Descritor {
+            dono: self.dono.clone().filter(|_| quais & DONO != 0),
+            grupo: self.grupo.clone().filter(|_| quais & GRUPO != 0),
+            permissoes: self.permissoes.clone().filter(|_| quais & PERMISSOES != 0),
+            sistema: sistema.map(|v| v.iter().filter(quer).cloned().collect()),
+        }
+    }
+
     /// Lê a forma binária em que os endereços são distâncias do começo. `None` se está errada.
     pub fn ler(b: &[u8]) -> Option<Self> {
         let controle = u16_em(b, 2)?;
@@ -229,6 +269,76 @@ fn gravar_lista(v: &[Regra]) -> Vec<u8> {
     b
 }
 
+/// O que uma pasta nova recebe das regras da pasta em que é criada.
+pub fn herdar(regras: &[Regra], mapa: &Mapa, dono: &Sid, grupo: &Sid) -> Vec<Regra> {
+    let mut v = Vec::new();
+    for r in regras {
+        let segue = r.sinais & UM_NIVEL == 0;
+        let resto = r.sinais & !(PARA_OBJETOS | PARA_PASTAS | UM_NIVEL | SO_HERANCA) | HERDADA;
+        if r.sinais & PARA_PASTAS != 0 {
+            let passa = if segue { r.sinais & (PARA_OBJETOS | PARA_PASTAS) } else { 0 };
+            separar(&mut v, &Regra { sinais: resto | passa, ..r.clone() }, mapa, dono, grupo);
+        } else if r.sinais & PARA_OBJETOS != 0 && segue && (r.acesso != 0 || r.tipo == ROTULO) {
+            // Não vale aqui, mas segue até os objetos que houver mais abaixo.
+            juntar(&mut v, Regra { sinais: resto | PARA_OBJETOS | SO_HERANCA, ..r.clone() });
+        }
+    }
+    v
+}
+
+/// Guarda uma regra de pasta. Se ela muda ao ser traduzida, vira duas: a que vale aqui, traduzida,
+/// e a que segue adiante, como era.
+fn separar(v: &mut Vec<Regra>, r: &Regra, mapa: &Mapa, dono: &Sid, grupo: &Sid) {
+    let passa = r.sinais & (PARA_OBJETOS | PARA_PASTAS);
+    if r.tipo == ROTULO {
+        if r.sinais & SO_HERANCA == 0 && passa == 0 {
+            v.push(Regra { sinais: r.sinais & !UM_NIVEL, ..r.clone() });
+        } else if r.sinais & (passa | UM_NIVEL) != 0 {
+            v.push(r.clone());
+        }
+        return;
+    }
+    let (quem, trocou) = match () {
+        _ if r.quem == Sid::novo(3, &[0]) => (dono.clone(), true),
+        _ if r.quem == Sid::novo(3, &[1]) => (grupo.clone(), true),
+        _ => (r.quem.clone(), false),
+    };
+    // Medido: sem direito nenhum, só segue a que alguém disse agora sobre "quem criar".
+    let passa = if r.acesso == 0 && !(trocou && r.sinais & HERDADA == 0) { 0 } else { passa };
+    if r.sinais & SO_HERANCA != 0 {
+        if passa != 0 {
+            juntar(v, r.clone());
+        }
+        return;
+    }
+    let vale = Regra { acesso: mapa.traduzir(r.acesso) & mapa.tudo, quem, ..r.clone() };
+    if passa != 0 && !trocou && vale == *r {
+        return juntar(v, vale);
+    }
+    // Medido: trocada a identidade, a regra fica mesmo sem direito nenhum.
+    if vale.acesso != 0 || trocou {
+        juntar(v, Regra { sinais: r.sinais & !(PARA_OBJETOS | PARA_PASTAS | UM_NIVEL), ..vale });
+    }
+    if passa != 0 {
+        juntar(v, Regra { sinais: r.sinais | SO_HERANCA, ..r.clone() });
+    }
+}
+
+/// Acrescenta uma regra. Uma herdada não repete o que outra anterior já diz da mesma identidade.
+fn juntar(v: &mut Vec<Regra>, mut r: Regra) {
+    // Onde ela vale: aqui, nos objetos e nas pastas de dentro.
+    let onde = |r: &Regra| r.sinais & (PARA_OBJETOS | PARA_PASTAS) | if r.sinais & SO_HERANCA == 0 { SO_HERANCA } else { 0 };
+    let iguais = || v.iter().filter(|o| r.sinais & HERDADA != 0 && o.tipo == r.tipo && o.quem == r.quem);
+    let ja = [PARA_OBJETOS, PARA_PASTAS, SO_HERANCA].into_iter().filter(|lugar| {
+        iguais().next().is_some() && r.acesso & !iguais().filter(|o| onde(o) & lugar != 0).fold(0, |a, o| a | o.acesso) == 0
+    }).fold(0, |a, lugar| a | lugar);
+    if onde(&r) & !ja != 0 {
+        // O que já vale aqui só precisa seguir adiante.
+        r.sinais |= ja & SO_HERANCA;
+        v.push(r);
+    }
+}
+
 /// O que cada pedido genérico quer dizer para um tipo de objeto.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Mapa {
@@ -265,6 +375,9 @@ pub const DE_THREAD: Mapa = mapa(0x2_0048, 0x2_0437, 0x12_1800, 0x1f_ffff);
 /// Tipo nosso: ligar-se conta como gravar, então quem tem integridade menor não se liga.
 pub const DE_PORTA: Mapa = mapa(0x2_0000, 0x2_0001, 0x12_0000, 0x1f_0003);
 pub const DE_FICHA: Mapa = mapa(0x2_001a, 0x2_01e0, 0x2_0005, 0xf_01ff);
+
+pub const DE_TRANSACAO: Mapa = mapa(0x12_0001, 0x12_003e, 0x12_0018, 0x1f_003f);
+pub const DE_CHAVE: Mapa = mapa(0x2_0019, 0x2_0006, 0x2_0039, 0xf_003f);
 
 /// Direitos completos de processo e de thread que trazem junto a versão limitada. Medido: mexer na
 /// memória e gravar nela, juntos, também deixam consultar o processo.
@@ -520,6 +633,59 @@ impl Ficha {
             permissoes: if falta_lista { herdadas.or(self.permissoes.as_deref()) } else { dado.permissoes.as_deref() }.map(|v| mapa.guardar(v)),
             sistema,
         })
+    }
+
+    /// Descritor de uma chave criada dentro de outra: o que foi dito, seguido do que se herda.
+    pub fn nova_chave(&self, mae: &Descritor, dado: Option<&Descritor>) -> Result<Descritor, Recusa> {
+        let dono = dado.and_then(|d| d.dono.as_ref()).unwrap_or(&self.dono);
+        let grupo = dado.and_then(|d| d.grupo.as_ref()).unwrap_or(&self.grupo);
+        let vem = |v: &Option<Vec<Regra>>| herdar(v.as_deref().unwrap_or(&[]), &DE_CHAVE, dono, grupo);
+        let (lista, mut sistema) = (vem(&mae.permissoes), vem(&mae.sistema));
+        // De quem pede, o que diz ser herdado não conta.
+        let ditas = |v: &[Regra]| {
+            let mut n = Vec::new();
+            v.iter().filter(|r| r.sinais & HERDADA == 0).for_each(|r| separar(&mut n, r, &DE_CHAVE, dono, grupo));
+            n
+        };
+        let mut d = dado.cloned().unwrap_or_default();
+        d.permissoes = match (&d.permissoes, dado) {
+            (Some(v), _) => Some([ditas(v), lista].concat()),
+            (None, Some(_)) => None,
+            _ if lista.is_empty() => self.permissoes.clone(),
+            _ => Some(lista),
+        };
+        if let Some(v) = &d.sistema {
+            let v = ditas(v);
+            let v: Vec<_> = if v.iter().any(|r| r.tipo == ROTULO && r.sinais & (PARA_OBJETOS | PARA_PASTAS | SO_HERANCA) != SO_HERANCA) {
+                sistema.retain(|r| r.tipo != ROTULO);
+                v
+            } else {
+                // Um rótulo que não chega a lugar nenhum perde para o herdado.
+                let herda = sistema.iter().any(|r| r.tipo == ROTULO);
+                v.into_iter().filter(|r| !herda || r.tipo != ROTULO).collect()
+            };
+            sistema = [v, sistema].concat();
+            d.sistema = (!sistema.is_empty()).then_some(sistema);
+        } else {
+            d.sistema = (!sistema.is_empty()).then_some(sistema);
+        }
+        let rotulo = |v: Option<&Descritor>| v.iter().flat_map(|d| d.sistema.iter().flatten()).find(|r| r.tipo == ROTULO).cloned();
+        let dito = rotulo(dado).filter(|r| r.sinais != SO_HERANCA);
+        // Quem tem integridade baixa precisa de um rótulo que valha para a própria chave.
+        if self.integridade < MEDIO && dito.as_ref().is_some_and(|r| r.sinais & SO_HERANCA != 0) {
+            return Err(Recusa::RotuloInvalido);
+        }
+        // O rótulo que viria da chave de cima é conferido mesmo quando outro toma o lugar dele.
+        let alto = |r: &Regra| r.tipo == ROTULO && r.quem.ultimo().is_none_or(|n| n > self.integridade);
+        if vem(&mae.sistema).iter().any(alto) && !self.tem(PRIVILEGIO_MUDAR_ROTULO) {
+            return Err(Recusa::FaltaPrivilegio);
+        }
+        let mut novo = self.novo_descritor(Some(&d), None, &DE_CHAVE, None)?;
+        // Um rótulo herdado fica como veio, mesmo que não proíba nada.
+        if let (None, Some(veio)) = (dito, rotulo(Some(&d))) {
+            novo.sistema.iter_mut().flatten().filter(|r| r.tipo == ROTULO).for_each(|r| r.acesso = veio.acesso);
+        }
+        Ok(novo)
     }
 
     fn pode_dar_dono(&self, dono: &Sid) -> Result<(), Recusa> {

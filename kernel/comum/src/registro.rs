@@ -3,6 +3,7 @@
 //! Os erros são os códigos públicos do Windows. Nomes são UTF-16, como o Windows os guarda, porque
 //! nem todo nome existente é texto válido.
 
+use crate::seguranca::Descritor;
 use alloc::collections::{BTreeMap, BTreeSet, VecDeque};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
@@ -15,6 +16,8 @@ type No = u64;
 pub const NAO_EXISTE: u32 = 2;
 pub const NEGADO: u32 = 5;
 pub const PARAMETRO: u32 = 87;
+/// As regras herdadas não cabem em uma lista.
+pub const HERANCA_GRANDE: u32 = 1340;
 pub const CAMINHO_RUIM: u32 = 161;
 pub const FIM_DA_LISTA: u32 = 259;
 pub const CHAVE_APAGADA: u32 = 1018;
@@ -39,7 +42,10 @@ pub const MAXIMO_TRANSACOES: usize = 16;
 /// O que um aviso acompanha.
 pub const AVISA_NOME: u32 = 1;
 pub const AVISA_VALOR: u32 = 4;
-const AVISOS: u32 = 0xf;
+pub const AVISA_SEGURANCA: u32 = 8;
+/// O pedido não acaba junto com a thread que o fez.
+pub const AVISO_SEM_THREAD: u32 = 0x1000_0000;
+const AVISOS: u32 = 0xf | AVISO_SEM_THREAD;
 
 const RAIZ: No = 1;
 
@@ -63,6 +69,10 @@ struct Chave {
     versao: u64,
     hora: u64,
     maiores: Maiores,
+    /// A mesma da chave de cima, na memória, quando é igual.
+    seguranca: Arc<Descritor>,
+    /// Quanto ela conta no total.
+    peso: usize,
 }
 
 /// Maiores tamanhos já vistos. Como no Windows, apagar só os diminui quando não sobra nada.
@@ -86,11 +96,13 @@ pub struct Resumo {
 /// Cada mudança possível. É também o que vai para o disco.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Mudanca {
-    Criar { no: No, pai: No, nome: Vec<u16>, volatil: bool },
+    /// Sem descritor, vale o da chave de cima.
+    Criar { no: No, pai: No, nome: Vec<u16>, volatil: bool, seguranca: Option<Arc<Descritor>> },
     Por { no: No, valor: Valor },
     Tirar { no: No, nome: Vec<u16> },
     Excluir { no: No },
     Renomear { no: No, nome: Vec<u16> },
+    Proteger { no: No, seguranca: Arc<Descritor> },
     /// Só em fotos: o que não se deduz das outras.
     Marcar { no: No, hora: u64, maiores: Maiores },
 }
@@ -115,7 +127,8 @@ struct Aviso {
     arvore: bool,
     /// Algo mudou enquanto ninguém esperava.
     pendente: bool,
-    esperam: Vec<u32>,
+    /// Evento e a thread que pediu, se o pedido acaba com ela.
+    esperam: Vec<(u32, Option<u32>)>,
 }
 
 struct Aberta {
@@ -201,10 +214,21 @@ fn partes(caminho: &[u16]) -> R<Vec<&[u16]>> {
     if v.iter().any(|p| p.len() > MAXIMO_NOME) { Err(PARAMETRO) } else { Ok(v) }
 }
 
+fn peso(d: &Descritor) -> usize {
+    d.gravar().len()
+}
+
+/// As duas listas precisam caber no formato público, que conta até 64 KiB.
+fn cabe(d: &Descritor) -> R<()> {
+    let grande = |v: &Option<Vec<_>>| v.iter().flatten().map(crate::seguranca::Regra::tamanho).sum::<usize>() > 0xfff0;
+    if grande(&d.sistema) || grande(&d.permissoes) { Err(HERANCA_GRANDE) } else { Ok(()) }
+}
+
 impl Arvore {
     fn nova() -> Self {
         let mut a = Arvore::default();
-        a.nos.insert(RAIZ, Arc::default());
+        let raiz = Chave::default();
+        a.nos.insert(RAIZ, Arc::new(Chave { peso: peso(&raiz.seguranca), ..raiz }));
         a
     }
 
@@ -231,7 +255,7 @@ impl Arvore {
     /// `None` se a mudança não cabe nesta árvore, o que só acontece com um arquivo estragado.
     fn aplicar(&mut self, m: &Mudanca, versao: u64, hora: u64) -> Option<()> {
         match m {
-            Mudanca::Criar { no, pai, nome, volatil } => {
+            Mudanca::Criar { no, pai, nome, volatil, seguranca } => {
                 if self.nos.contains_key(no) || nome.is_empty() || nome.len() > MAXIMO_NOME || nome.contains(&BARRA) {
                     return None;
                 }
@@ -242,8 +266,13 @@ impl Arvore {
                 let p = self.mudar(*pai, versao, hora)?;
                 p.filhos.insert(dobrado, *no);
                 p.maiores.nome_de_filho = p.maiores.nome_de_filho.max(nome.len() as u32);
-                self.bytes += PESO + nome.len() * 4;
-                let nova = Chave { nome: nome.clone(), pai: *pai, volatil: *volatil, versao, hora, ..Default::default() };
+                let (da_mae, peso_da_mae) = (p.seguranca.clone(), p.peso);
+                let (seguranca, peso) = match seguranca {
+                    Some(d) if **d != *da_mae => (d.clone(), peso(d)),
+                    _ => (da_mae, peso_da_mae),
+                };
+                self.bytes += PESO + nome.len() * 4 + peso;
+                let nova = Chave { nome: nome.clone(), pai: *pai, volatil: *volatil, versao, hora, seguranca, peso, ..Default::default() };
                 self.nos.insert(*no, Arc::new(nova));
             }
             Mudanca::Por { no, valor } => {
@@ -283,7 +312,7 @@ impl Arvore {
                 }
                 self.nos.remove(no);
                 let valores: usize = c.valores.iter().map(|v| PESO + v.nome.len() * 2 + v.dados.len()).sum();
-                self.bytes -= PESO + c.nome.len() * 4 + valores;
+                self.bytes -= PESO + c.nome.len() * 4 + c.peso + valores;
             }
             Mudanca::Renomear { no, nome } => {
                 let (pai, velho) = self.nos.get(no).map(|c| (c.pai, c.nome.clone()))?;
@@ -296,6 +325,12 @@ impl Arvore {
                 p.maiores.nome_de_filho = p.maiores.nome_de_filho.max(nome.len() as u32);
                 self.mudar(*no, versao, hora)?.nome = nome.clone();
                 self.bytes = self.bytes + nome.len() * 4 - velho.len() * 4;
+            }
+            Mudanca::Proteger { no, seguranca } => {
+                let c = self.mudar(*no, versao, hora)?;
+                let saiu = core::mem::replace(&mut c.peso, peso(seguranca));
+                c.seguranca = seguranca.clone();
+                self.bytes = self.bytes + peso(seguranca) - saiu;
             }
             Mudanca::Marcar { no, hora, maiores } => self.mudar(*no, versao, *hora)?.maiores = *maiores,
         }
@@ -324,6 +359,9 @@ impl Default for Registro {
     }
 }
 
+/// Árvore, chave, transação e caminho partido.
+type Visto<'r, 'c> = (&'r Arvore, No, Option<u32>, Vec<&'c [u16]>);
+
 impl Registro {
     // --- por dentro ---
 
@@ -343,7 +381,7 @@ impl Registro {
     }
 
     /// Como `ver`, com o caminho já partido. Caminho impossível é erro até em chave excluída.
-    fn ver_caminho<'a>(&self, a: u32, caminho: &'a [u16]) -> R<(&Arvore, No, Option<u32>, Vec<&'a [u16]>)> {
+    fn ver_caminho<'a>(&self, a: u32, caminho: &'a [u16]) -> R<Visto<'_, 'a>> {
         if !self.abertas.contains_key(&a) {
             return Err(6);
         }
@@ -355,7 +393,9 @@ impl Registro {
     /// Faz mudanças já conferidas, que chegam ao disco todas juntas ou nenhuma.
     fn fazer(&mut self, t: Option<u32>, lista: Vec<Mudanca>) -> R<()> {
         let soma = |m: &Mudanca| match m {
-            Mudanca::Criar { nome, .. } | Mudanca::Renomear { nome, .. } => PESO + nome.len() * 4,
+            Mudanca::Criar { nome, seguranca, .. } => PESO + nome.len() * 4 + seguranca.as_ref().map_or(0, |d| peso(d)),
+            Mudanca::Renomear { nome, .. } => PESO + nome.len() * 4,
+            Mudanca::Proteger { seguranca, .. } => peso(seguranca),
             Mudanca::Por { valor, .. } => PESO + valor.nome.len() * 2 + valor.dados.len(),
             _ => 0,
         };
@@ -376,7 +416,7 @@ impl Registro {
             let pai = |no: &No| t.arvore.nos[no].pai;
             let toca = match &m {
                 Mudanca::Criar { pai, .. } => alloc::vec![*pai],
-                Mudanca::Por { no, .. } | Mudanca::Tirar { no, .. } => alloc::vec![*no],
+                Mudanca::Por { no, .. } | Mudanca::Tirar { no, .. } | Mudanca::Proteger { no, .. } => alloc::vec![*no],
                 Mudanca::Excluir { no } | Mudanca::Renomear { no, .. } => alloc::vec![*no, pai(no)],
                 Mudanca::Marcar { .. } => Vec::new(),
             };
@@ -404,11 +444,13 @@ impl Registro {
                 Mudanca::Criar { pai, .. } => (*pai, AVISA_NOME),
                 Mudanca::Por { no, .. } | Mudanca::Tirar { no, .. } => (*no, AVISA_VALOR),
                 Mudanca::Excluir { no } | Mudanca::Renomear { no, .. } => (self.base.nos[no].pai, AVISA_NOME),
+                Mudanca::Proteger { no, .. } => (*no, AVISA_SEGURANCA),
                 Mudanca::Marcar { .. } => continue,
             };
             let some = match m {
                 Mudanca::Criar { volatil, .. } => *volatil,
-                Mudanca::Por { no, .. } | Mudanca::Tirar { no, .. } | Mudanca::Excluir { no } | Mudanca::Renomear { no, .. } => {
+                Mudanca::Por { no, .. } | Mudanca::Tirar { no, .. } | Mudanca::Excluir { no } | Mudanca::Renomear { no, .. }
+                | Mudanca::Proteger { no, .. } => {
                     self.base.nos[no].volatil
                 }
                 Mudanca::Marcar { .. } => true,
@@ -439,11 +481,11 @@ impl Registro {
             let dentro = x.no == no || a.arvore && acima.contains(&x.no);
             if ela == Some(x.no) {
                 // Além de avisar, acaba o acompanhamento: o próximo pedido começa outro.
-                self.sinais.append(&mut a.esperam);
+                self.sinais.extend(a.esperam.drain(..).map(|e| e.0));
                 x.aviso = None;
             } else if dentro && a.filtro & tipo != 0 {
                 a.pendente = a.esperam.is_empty();
-                self.sinais.append(&mut a.esperam);
+                self.sinais.extend(a.esperam.drain(..).map(|e| e.0));
             }
         }
     }
@@ -470,6 +512,15 @@ impl Registro {
 
     /// Cria tudo o que falta no caminho. O segundo valor diz se a última já existia.
     pub fn criar(&mut self, a: u32, caminho: &[u16], volatil: bool) -> R<(u32, bool)> {
+        self.criar_com(a, caminho, volatil, |mae, _| Ok(mae.clone()))
+    }
+
+    /// O mesmo, com `seguranca` dizendo o descritor de cada chave nova, a partir do descritor da de
+    /// cima. O segundo valor que ela recebe diz se é a última do caminho. Se ela recusa, ficam as
+    /// criadas até ali.
+    pub fn criar_com(
+        &mut self, a: u32, caminho: &[u16], volatil: bool, mut seguranca: impl FnMut(&Descritor, bool) -> R<Descritor>,
+    ) -> R<(u32, bool)> {
         if !self.abertas.contains_key(&a) {
             return Err(6);
         }
@@ -495,15 +546,27 @@ impl Registro {
         if bons > 0 && arvore.chave(no)?.volatil && !volatil {
             return Err(FILHO_FIXO);
         }
-        let mut lista = Vec::new();
-        for p in &faltam[..bons] {
+        let (mut lista, mut recusa) = (Vec::new(), None);
+        let mut mae = arvore.chave(no)?.seguranca.clone();
+        for (i, p) in faltam[..bons].iter().enumerate() {
+            match seguranca(&mae, i + 1 == faltam.len()).and_then(|d| cabe(&d).map(|_| d)) {
+                Ok(d) if d == *mae => {}
+                Ok(d) => mae = Arc::new(d),
+                Err(e) => {
+                    recusa = Some(e);
+                    break;
+                }
+            }
             let novo = self.proximo_no;
             self.proximo_no += 1;
-            lista.push(Mudanca::Criar { no: novo, pai: no, nome: p.to_vec(), volatil });
+            lista.push(Mudanca::Criar { no: novo, pai: no, nome: p.to_vec(), volatil, seguranca: Some(mae.clone()) });
             no = novo;
         }
         if !lista.is_empty() {
             self.fazer(t, lista)?;
+        }
+        if let Some(e) = recusa {
+            return Err(e);
         }
         if bons < faltam.len() {
             return Err(PARAMETRO);
@@ -514,10 +577,48 @@ impl Registro {
         Ok((self.abrir_no(no, t), havia))
     }
 
+    /// Outra abertura da mesma chave, dentro de uma transação.
+    pub fn em(&mut self, a: u32, t: u32) -> R<u32> {
+        let no = self.abertas.get(&a).ok_or(6u32)?.no;
+        self.arvore(Some(t))?.chave(no)?;
+        Ok(self.abrir_no(no, Some(t)))
+    }
+
+    pub fn seguranca(&self, a: u32) -> R<&Descritor> {
+        let (arvore, no, _) = self.ver(a)?;
+        Ok(&arvore.chave(no)?.seguranca)
+    }
+
+    /// Troca o descritor. As chaves de dentro ficam como estão: no Windows, é a função que mexe
+    /// nelas, uma a uma.
+    pub fn proteger(&mut self, a: u32, d: Descritor) -> R<()> {
+        let (_, no, t) = self.ver(a)?;
+        cabe(&d)?;
+        self.fazer(t, alloc::vec![Mudanca::Proteger { no, seguranca: Arc::new(d) }])
+    }
+
+    /// Se `pode` aceita os descritores de tudo o que há abaixo da chave.
+    pub fn todas_abaixo(&self, a: u32, mut pode: impl FnMut(&Descritor) -> bool) -> R<bool> {
+        let (arvore, no, _) = self.ver(a)?;
+        Ok(arvore.abaixo(no).iter().filter(|n| **n != no).all(|n| pode(&arvore.nos[n].seguranca)))
+    }
+
+    /// Dá um descritor à raiz, se ninguém deu. Não vai para o disco: vale até alguém trocar.
+    pub fn raiz_padrao(&mut self, d: Descritor) {
+        if self.base.nos[&RAIZ].seguranca.dono.is_none() {
+            self.base.aplicar(&Mudanca::Proteger { no: RAIZ, seguranca: Arc::new(d) }, 0, 0).expect("há raiz");
+        }
+    }
+
+    /// Chaves e transações abertas, para os testes.
+    pub fn abertas(&self) -> usize {
+        self.abertas.len() + self.transacoes.len()
+    }
+
     /// Fecha e solta quem esperava um aviso por esta abertura.
     pub fn fechar(&mut self, a: u32) -> R<()> {
         let x = self.abertas.remove(&a).ok_or(6u32)?;
-        self.sinais.extend(x.aviso.into_iter().flat_map(|a| a.esperam));
+        self.sinais.extend(x.aviso.into_iter().flat_map(|a| a.esperam).map(|e| e.0));
         Ok(())
     }
 
@@ -620,6 +721,11 @@ impl Registro {
     /// Sinaliza `evento` na próxima mudança, uma vez. O primeiro pedido de cada abertura fixa o que
     /// ela acompanha, e o que mudou entre dois pedidos sinaliza na hora.
     pub fn avisar(&mut self, a: u32, arvore: bool, filtro: u32, evento: u32) -> R<()> {
+        self.avisar_thread(a, arvore, filtro, evento, None)
+    }
+
+    /// O mesmo, com o pedido acabando junto com a thread.
+    pub fn avisar_thread(&mut self, a: u32, arvore: bool, filtro: u32, evento: u32, thread: Option<u32>) -> R<()> {
         if self.abertas.contains_key(&a) && filtro & !AVISOS != 0 {
             return Err(PARAMETRO);
         }
@@ -629,9 +735,23 @@ impl Registro {
         if core::mem::take(&mut v.pendente) {
             self.sinais.push(evento);
         } else {
-            v.esperam.push(evento);
+            v.esperam.push((evento, thread.filter(|_| filtro & AVISO_SEM_THREAD == 0)));
         }
         Ok(())
+    }
+
+    /// Uma thread acabou: o que ela esperava é sinalizado, mesmo sem mudança.
+    pub fn thread_acabou(&mut self, thread: u32) {
+        for a in self.abertas.values_mut().filter_map(|x| x.aviso.as_mut()) {
+            let sinais = &mut self.sinais;
+            a.esperam.retain(|(evento, t)| {
+                let fica = *t != Some(thread);
+                if !fica {
+                    sinais.push(*evento);
+                }
+                fica
+            });
+        }
     }
 
     /// Eventos a sinalizar agora.

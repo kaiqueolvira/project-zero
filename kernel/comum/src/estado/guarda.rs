@@ -41,6 +41,8 @@ impl Tipo {
             Tipo::Secao(_) => &DE_SECAO,
             Tipo::Ficha(_) => &DE_FICHA,
             Tipo::Porta(_) | Tipo::Canal(_) => &DE_PORTA,
+            Tipo::Chave { .. } => &DE_CHAVE,
+            Tipo::Transacao(_) => &DE_TRANSACAO,
         }
     }
 
@@ -94,7 +96,7 @@ impl Estado {
         let emprestada = self.atual().and_then(|t| self.threads.get(&t)).filter(|t| t.processo == processo);
         emprestada.and_then(|t| t.representa).or(self.processos.get(&processo)?.ficha)
     }
-    fn valendo(&self, processo: Id) -> Option<&Ficha> {
+    pub fn valendo(&self, processo: Id) -> Option<&Ficha> {
         self.ficha_em_uso(processo).and_then(|f| self.ficha(f).ok())
     }
 
@@ -214,23 +216,30 @@ impl Estado {
     /// Partes do descritor de um objeto. A lista de auditoria exige um direito à parte.
     pub fn descritor(&self, processo: Id, handle: u32, quais: u32) -> Result<Descritor, Erro> {
         let h = self.handle(processo, handle)?;
+        self.descritor_de(processo, handle, quais, self.objetos[&h.objeto].descritor.as_ref())
+    }
+
+    /// O mesmo, quando o descritor mora em outro lugar.
+    pub fn descritor_de(&self, processo: Id, handle: u32, quais: u32, atual: Option<&Descritor>) -> Result<Descritor, Erro> {
+        let h = self.handle(processo, handle)?;
         let comum = quais & !AUDITORIA != 0 && h.acesso & LER_CONTROLE == 0;
         if comum || quais & AUDITORIA != 0 && h.acesso & LISTA_DE_AUDITORIA == 0 {
             return Err(Erro::AcessoNegado);
         }
-        let d = self.objetos[&h.objeto].descritor.clone().unwrap_or_default();
-        let quer = |r: &Regra| quais & if r.tipo == ROTULO { ROTULO_DO_OBJETO } else { AUDITORIA } != 0;
-        let mut sistema = d.sistema.filter(|_| quais & (AUDITORIA | ROTULO_DO_OBJETO) != 0);
-        sistema.iter_mut().for_each(|v| v.retain(quer));
-        Ok(Descritor {
-            dono: d.dono.filter(|_| quais & DONO != 0),
-            grupo: d.grupo.filter(|_| quais & GRUPO != 0),
-            permissoes: d.permissoes.filter(|_| quais & PERMISSOES != 0),
-            sistema,
-        })
+        Ok(atual.map_or_else(Descritor::default, |d| d.partes(quais)))
     }
 
     pub fn mudar_descritor(&mut self, processo: Id, handle: u32, quais: u32, novo: &Descritor) -> Result<(), Erro> {
+        let o = self.handle(processo, handle)?.objeto;
+        let d = self.trocar_descritor(processo, handle, quais, novo, self.objetos[&o].descritor.as_ref())?;
+        self.objetos.get_mut(&o).expect("conferido").descritor = Some(d);
+        Ok(())
+    }
+
+    /// Como fica o descritor `atual` depois da troca, se o handle a permite.
+    pub fn trocar_descritor(
+        &self, processo: Id, handle: u32, quais: u32, novo: &Descritor, atual: Option<&Descritor>,
+    ) -> Result<Descritor, Erro> {
         let h = self.handle(processo, handle)?;
         let mut falta = 0;
         for (parte, direito) in [
@@ -243,14 +252,10 @@ impl Estado {
         if falta != 0 {
             return Err(Erro::AcessoNegado);
         }
-        let o = &self.objetos[&h.objeto];
-        let atual = o.descritor.clone().unwrap_or_default();
-        let d = match self.valendo(processo) {
-            Some(f) => f.trocar_partes(&atual, novo, quais, o.tipo.mapa())?,
+        Ok(match self.valendo(processo) {
+            Some(f) => f.trocar_partes(atual.unwrap_or(&Descritor::default()), novo, quais, self.objetos[&h.objeto].tipo.mapa())?,
             None => novo.clone(),
-        };
-        self.objetos.get_mut(&h.objeto).expect("conferido").descritor = Some(d);
-        Ok(())
+        })
     }
 
     /// A tentativa anotada mais velha. Exige o privilégio de auditoria.

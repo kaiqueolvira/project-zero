@@ -134,12 +134,28 @@ pub fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
         }
         // Ler e trocar partes do descritor de um objeto.
         64 => aqui(|x, p| {
-            let dados = x.estado.descritor(p, handle(a)?, curto(b)?)?.gravar();
+            let (h, quais) = (handle(a)?, curto(b)?);
+            let dados = match x.descritor_da_chave(p, h) {
+                Some(Err(e)) => return Ok(falha(e)),
+                Some(Ok(d)) => x.estado.descritor_de(p, h, quais, Some(&d))?,
+                None => x.estado.descritor(p, h, quais)?,
+            }
+            .gravar();
             entregar(x, p, c, d, &dados)
         }),
         65 => {
             let novo = ler_descritor(c)?.ok_or(Erro::Parametro)?;
-            aqui(|x, p| x.estado.mudar_descritor(p, handle(a)?, curto(b)?, &novo).map(|_| 0))
+            aqui(|x, p| {
+                let (h, quais) = (handle(a)?, curto(b)?);
+                match x.descritor_da_chave(p, h) {
+                    Some(Err(e)) => Ok(falha(e)),
+                    Some(Ok(d)) => {
+                        let d = x.estado.trocar_descritor(p, h, quais, &novo, Some(&d))?;
+                        Ok(x.proteger_chave(p, h, d))
+                    }
+                    None => x.estado.mudar_descritor(p, h, quais, &novo).map(|_| 0),
+                }
+            })
         }
         // Abrir pelo número: um processo ou, com o bit 1 de `c`, uma thread.
         66 => aqui(|x, p| {

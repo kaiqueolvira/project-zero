@@ -193,6 +193,43 @@ def caso_conversa(pasta):
     print("   ", *re.findall(r"\[conversa\] (.*)", t), sep="\n    ")
 
 
+def caso_registro(pasta):
+    """O registro no kernel: chaves, segurança, avisos, transações e pedidos ruins, sem e com disco."""
+    for extras in ([], disco_de_arquivos()):
+        if extras:
+            volume.criar(Path(pasta) / "volume.img", *FORMATOS[0])
+        with Maquina(pasta, com_programas("registro"), extras) as m:
+            assert m.esperar_fim(150) == CERTO, m.texto()[-1500:]
+            t = m.texto()
+        achados = re.findall(r"\[registro\] (.*)", t)
+        assert achados[-1] == "tudo certo"
+        print("    com disco:" if extras else "    sem disco:", *achados[:5], sep="\n      ")
+
+
+def caso_quedas(pasta):
+    """A máquina é morta enquanto o registro muda; o que foi guardado volta, e nada volta pela metade."""
+    sorte = random.Random(int(os.environ.get("BASCULANTE_SEMENTE", "7")))
+    vezes = int(os.environ.get("BASCULANTE_QUEDAS", "4"))
+    for formato in FORMATOS:
+        volume.criar(Path(pasta) / "volume.img", *formato)
+        passo = 0
+        for vez in range(vezes + 1):
+            with Maquina(pasta, com_programas("passos"), disco_de_arquivos()) as m:
+                m.esperar_condicao(lambda t: t.count("[passos] passo") >= 2, "os primeiros passos")
+                if vez == vezes:
+                    m.tecla("q")
+                    assert m.esperar_fim() == CERTO
+                else:
+                    time.sleep(sorte.random() * 2)
+                    m.processo.kill()
+                    m.processo.wait()
+                t = m.texto()
+            comeco = int(re.search(r"continua do passo (\d+)", t)[1])
+            assert comeco >= passo, f"o passo {passo} estava no disco e voltou ao {comeco}"
+            passo = max(map(int, re.findall(r"\[passos\] passo (\d+)\n", t)))
+        print(f"    {formato[0]}: {vezes} quedas, {passo} passos")
+
+
 def caso_familia(pasta):
     """Processos que criam processos, jobs e prioridades respondem como no Windows."""
     with Maquina(pasta, com_programas("familia")) as m:

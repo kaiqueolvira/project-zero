@@ -168,6 +168,7 @@ impl Exec {
     /// Devolve o que ocupavam as seções que ninguém mais usa.
     pub fn recolher_secoes(&mut self) {
         self.recolher_arquivos();
+        self.recolher_chaves();
         for s in self.estado.recolher_secoes() {
             let Some(c) = self.paginas.secoes.remove(&s) else { continue };
             self.paginas.efetivadas -= c.paginas;

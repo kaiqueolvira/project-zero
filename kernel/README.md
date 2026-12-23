@@ -1,6 +1,6 @@
 # Kernel próprio (trilha K)
 
-Boot UEFI, kernel e programas de teste para x86-64. As partes K01 a K07, K09, K10 e D05 rodam no QEMU, com até 16 processadores (provado com 4); **nada foi testado iniciando um PC real**.
+Boot UEFI, kernel e programas de teste para x86-64. As partes K01 a K10 e D05 rodam no QEMU, com até 16 processadores (provado com 4); **nada foi testado iniciando um PC real**.
 
 | Pasta | O que é |
 |---|---|
@@ -63,7 +63,7 @@ cargo build --release -p basculante-diferencial
 target/release/basculante-diferencial.exe <sorteios> <semente> <modo>
 ```
 
-Modos: `objetos`, `processos`, `memoria`, `falhas`, `acessos`, `afinidade`, `tempo`, `arquivos`, `cancelar`, `seguranca` (decisões de acesso) e `donos` (descritores de objetos novos, abertos e trocados). O comparador só usa funções públicas do Windows.
+Modos: `objetos`, `processos`, `memoria`, `falhas`, `acessos`, `afinidade`, `tempo`, `arquivos`, `cancelar`, `seguranca` (decisões de acesso) `donos` (descritores de objetos novos, abertos e trocados), `registro` (em registros particulares, em pasta temporária) e `chaves` (segurança das chaves; do registro do computador, só lê). O comparador só usa funções públicas do Windows.
 
 Os modos `gravar-memoria`, `gravar-objetos`, `gravar-processos` e `gravar-seguranca` recebem também um arquivo e guardam as respostas do Windows. O modo `arquivos` também grava, se receber um arquivo. Os programas `rastro`, `objetos`, `familia`, `arquivos` e `quem` repetem os arquivos de `usuario/src/*.bin` dentro do nosso kernel e exigem as mesmas respostas. Para testar com outra semente, grave por cima do arquivo e rode o caso de mesmo nome. Na gravação de segurança, as identidades deste computador são trocadas por fictícias.
 

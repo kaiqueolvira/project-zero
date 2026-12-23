@@ -404,7 +404,7 @@ pub fn rodar(total: u64, semente: u64) -> bool {
         let (a, b) = d.expect("tem diferença");
         let curta = |r: &Resposta| {
             let t = |v: &[u16]| { let mut t = String::from_utf16_lossy(v); t.truncate(t.floor_char_boundary(12)); t };
-            format!("erro {} extra {:?} resumo {:x?} sinais {:?}\n     filhos {:?}\n     valores {:?}", r.erro, &r.extra, r.resumo, r.sinais.map(u8::from),
+            format!("erro {} extra {:?} resumo {:x?} sinais {:?}\n     filhos {:?}\n     valores {:?}", r.erro, r.extra, r.resumo, r.sinais.map(u8::from),
                 r.filhos.iter().map(|f| t(f)).collect::<Vec<_>>(), r.valores.iter().map(|v| (t(&v.0), v.1, v.2.len(), v.2.iter().rev().take(4).copied().collect::<Vec<_>>())).collect::<Vec<_>>())
         };
         println!("sequência {n}:");

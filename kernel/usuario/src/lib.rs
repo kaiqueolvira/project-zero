@@ -389,6 +389,95 @@ pub fn descarregar() -> i64 {
     chamar(56, 0, 0, 0, 0)
 }
 
+// --- registro ---
+
+pub const TODA_CHAVE: u32 = 0xf_003f;
+pub const LER_CHAVE: u32 = 0x2_0019;
+/// Opções de `chave`.
+pub const CRIAR: u32 = 1;
+pub const VOLATIL: u32 = 2;
+
+/// Texto em UTF-16, sem memória dinâmica.
+pub struct Letras([u16; 300], usize);
+impl Letras {
+    pub fn de(t: &str) -> Self {
+        let mut b = [0; 300];
+        let mut n = 0;
+        for c in t.encode_utf16() {
+            b[n] = c;
+            n += 1;
+        }
+        Letras(b, n)
+    }
+    fn args(&self) -> (u64, u64) {
+        (self.0.as_ptr() as u64, self.1 as u64)
+    }
+}
+
+/// Handle e, no bit 32, se já existia. `de` e `transacao` podem ser zero.
+pub fn chave_com(de: i64, transacao: i64, caminho: &str, acesso: u32, opcoes: u32, guarda: Guarda) -> i64 {
+    let c = Letras::de(caminho);
+    let (onde, n) = c.args();
+    let pedido = [de as u64 & 0xffff_ffff | (transacao as u64) << 32, onde, n | u64::from(acesso) << 32, opcoes.into(), guarda as u64];
+    chamar(78, pedido.as_ptr() as u64, 0, 0, 0)
+}
+/// Cria ou abre com todos os direitos. Só o handle.
+pub fn criar_chave(de: i64, caminho: &str) -> i64 {
+    let h = chave_com(de, 0, caminho, TODA_CHAVE, CRIAR, core::ptr::null());
+    if h < 0 { h } else { h & 0xffff_ffff }
+}
+pub fn abrir_chave(de: i64, caminho: &str, acesso: u32) -> i64 {
+    let h = chave_com(de, 0, caminho, acesso, 0, core::ptr::null());
+    if h < 0 { h } else { h & 0xffff_ffff }
+}
+/// `tudo`: 0 só a chave, 1 ela e o que há dentro, 2 só o que há dentro.
+pub fn excluir_chave(h: i64, caminho: &str, tudo: u64) -> u32 {
+    let c = Letras::de(caminho);
+    erro_de_arquivo(chamar(79, h as u64, c.args().0, c.args().1, tudo))
+}
+pub fn renomear_chave(h: i64, caminho: &str, nome: &str) -> u32 {
+    let (c, n) = (Letras::de(caminho), Letras::de(nome));
+    erro_de_arquivo(chamar(80, h as u64, c.args().0, c.args().1 | n.args().1 << 32, n.args().0))
+}
+/// Filhos, valores, maiores tamanhos (nome de filho, nome de valor e valor), zero e a hora.
+pub fn resumo_da_chave(h: i64, r: &mut [u32; 8]) -> u32 {
+    erro_de_arquivo(chamar(81, h as u64, r.as_mut_ptr() as u64, 0, 0))
+}
+/// Hora, letras do nome e o nome.
+pub fn filho_da_chave(h: i64, i: u32, b: &mut [u8]) -> u32 {
+    erro_de_arquivo(chamar(82, h as u64, i.into(), b.as_mut_ptr() as u64, b.len() as u64))
+}
+/// Tipo, tamanho, letras do nome e zero, com 4 bytes cada, e os dados.
+pub fn ler_valor(h: i64, nome: &str, b: &mut [u8]) -> u32 {
+    let n = Letras::de(nome);
+    erro_de_arquivo(chamar5(83, [h as u64, n.args().0, n.args().1, b.as_mut_ptr() as u64, b.len() as u64]))
+}
+/// O mesmo, com o nome antes dos dados.
+pub fn valor_numero(h: i64, i: u32, b: &mut [u8]) -> u32 {
+    erro_de_arquivo(chamar(84, h as u64, i.into(), b.as_mut_ptr() as u64, b.len() as u64))
+}
+pub fn por_valor(h: i64, nome: &str, tipo: u32, dados: &[u8]) -> u32 {
+    let n = Letras::de(nome);
+    erro_de_arquivo(chamar5(85, [h as u64, n.args().0, n.args().1 | u64::from(tipo) << 32, dados.as_ptr() as u64, dados.len() as u64]))
+}
+pub fn tirar_valor(h: i64, nome: &str) -> u32 {
+    let n = Letras::de(nome);
+    erro_de_arquivo(chamar(86, h as u64, n.args().0, n.args().1, 0))
+}
+pub fn avisar_da_chave(h: i64, evento: i64, filtro: u32, tudo: bool) -> u32 {
+    erro_de_arquivo(chamar(87, h as u64, evento as u64, filtro.into(), tudo.into()))
+}
+pub fn transacao() -> i64 {
+    chamar(88, 0, 0, 0, 0)
+}
+pub fn terminar_transacao(h: i64, vale: bool) -> u32 {
+    erro_de_arquivo(chamar(89, h as u64, vale.into(), 0, 0))
+}
+/// Leva ao disco. A chave só precisa valer.
+pub fn guardar_registro(h: i64) -> u32 {
+    erro_de_arquivo(chamar(90, h as u64, 0, 0, 0))
+}
+
 // --- segurança ---
 
 /// Bytes de um descritor com o tamanho na frente, como as chamadas recebem.

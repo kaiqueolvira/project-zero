@@ -21,6 +21,8 @@ const CABECALHO: usize = 40;
 const DIARIO_GRANDE: u64 = 1 << 20;
 /// Mudanças que esperam na memória; passando disso, a próxima gravação é uma foto.
 const MAXIMO_ESPERA: usize = 4 << 20;
+/// Última mudança de uma foto.
+const FIM: u8 = 8;
 /// Números de chave aceitos de um arquivo, para nunca acabarem.
 const MAIOR_NO: No = 1 << 60;
 
@@ -28,12 +30,26 @@ const MAIOR_NO: No = 1 << 60;
 pub enum Trabalho {
     Nada,
     Anexar(Vec<u8>),
-    Foto(Vec<u8>),
+    Foto(Retrato),
+}
+
+/// O registro em um instante. Escrevê-lo demora, e enquanto isso ele pode mudar.
+pub struct Retrato {
+    base: Arvore,
+    sequencia: u64,
+    soma: u64,
 }
 
 fn letras(b: &mut Vec<u8>, t: &[u16]) {
     b.extend((t.len() as u16).to_le_bytes());
     b.extend(t.iter().flat_map(|c| c.to_le_bytes()));
+}
+
+/// Tamanho e forma binária pública; tamanho zero é o mesmo da chave de cima.
+fn descritor(b: &mut Vec<u8>, d: Option<&Descritor>) {
+    let d = d.map(Descritor::gravar).unwrap_or_default();
+    b.extend((d.len() as u32).to_le_bytes());
+    b.extend(d);
 }
 
 pub(super) fn gravar(b: &mut Vec<u8>, m: &Mudanca) {
@@ -44,14 +60,17 @@ pub(super) fn gravar(b: &mut Vec<u8>, m: &Mudanca) {
         Mudanca::Excluir { no } => (4, no),
         Mudanca::Renomear { no, .. } => (5, no),
         Mudanca::Marcar { no, .. } => (6, no),
+        Mudanca::Proteger { no, .. } => (7, no),
     };
     b.push(tipo);
     b.extend(no.to_le_bytes());
     match m {
-        Mudanca::Criar { pai, nome, .. } => {
+        Mudanca::Criar { pai, nome, seguranca, .. } => {
             b.extend(pai.to_le_bytes());
             letras(b, nome);
+            descritor(b, seguranca.as_deref());
         }
+        Mudanca::Proteger { seguranca, .. } => descritor(b, Some(seguranca)),
         Mudanca::Por { valor, .. } => {
             letras(b, &valor.nome);
             b.extend(valor.tipo.to_le_bytes());
@@ -88,11 +107,16 @@ impl<'a> Leitor<'a> {
         let n = u16::from_le_bytes(self.numero()?);
         Some(self.bytes(usize::from(n) * 2)?.chunks(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect())
     }
+    fn descritor(&mut self) -> Option<Option<Arc<Descritor>>> {
+        let n = self.u32()? as usize;
+        let b = self.bytes(n)?;
+        if n == 0 { Some(None) } else { Descritor::ler(b).map(|d| Some(Arc::new(d))) }
+    }
     fn mudanca(&mut self) -> Option<Mudanca> {
         let tipo = self.numero::<1>()?[0];
         let no = self.u64().filter(|n| *n < MAIOR_NO)?;
         Some(match tipo {
-            1 => Mudanca::Criar { no, pai: self.u64()?, nome: self.letras()?, volatil: false },
+            1 => Mudanca::Criar { no, pai: self.u64()?, nome: self.letras()?, volatil: false, seguranca: self.descritor()? },
             2 => {
                 let nome = self.letras().filter(|n| n.len() <= MAXIMO_NOME_DE_VALOR)?;
                 let tipo = self.u32()?;
@@ -107,6 +131,7 @@ impl<'a> Leitor<'a> {
                 let maiores = Maiores { nome_de_filho: self.u32()?, nome_de_valor: self.u32()?, valor: self.u32()? };
                 Mudanca::Marcar { no, hora, maiores }
             }
+            7 => Mudanca::Proteger { no, seguranca: self.descritor()?? },
             _ => return None,
         })
     }
@@ -157,9 +182,13 @@ impl Registro {
         Registro { anota: false, ..Default::default() }
     }
 
-    fn repetir(&mut self, hora: u64, mudancas: &[u8]) -> Option<()> {
+    /// Diz também se a foto acaba neste grupo.
+    fn repetir(&mut self, hora: u64, mudancas: &[u8]) -> Option<bool> {
         let mut l = Leitor(mudancas);
         while !l.0.is_empty() {
+            if l.0 == [FIM] {
+                return Some(true);
+            }
             let m = l.mudanca()?;
             if let Mudanca::Criar { no, .. } = m {
                 self.proximo_no = self.proximo_no.max(no + 1);
@@ -167,19 +196,22 @@ impl Registro {
             self.versao += 1;
             self.base.aplicar(&m, self.versao, hora)?;
         }
-        (self.base.bytes <= MAXIMO_TOTAL).then_some(())
+        (self.base.bytes <= MAXIMO_TOTAL).then_some(false)
     }
 
     /// Monta o registro com a foto e o diário. Devolve também quanto do diário vale: o resto é uma
     /// gravação que a falta de energia interrompeu. `None` quer dizer que a foto está estragada.
     pub fn carregar(foto: &[u8], diario: &[u8]) -> Option<(Self, usize)> {
         let mut r = Registro::default();
-        let mut i = 0;
+        let (mut i, mut inteira) = (0, foto.is_empty());
         while i < foto.len() {
             let g = grupo(&foto[i..])?;
-            r.repetir(g.hora, g.mudancas)?;
+            inteira = r.repetir(g.hora, g.mudancas)?;
             (r.sequencia, r.soma) = (g.sequencia, g.anterior);
             i += g.tamanho;
+        }
+        if !inteira {
+            return None;
         }
         let mut vale = 0;
         while let Some(g) = grupo(&diario[vale..]) {
@@ -196,27 +228,8 @@ impl Registro {
         Some((r, vale))
     }
 
-    /// Tudo o que precisa sobreviver ao desligamento.
-    pub fn foto(&self) -> Vec<u8> {
-        let mut b = Vec::new();
-        let mut grupo = Vec::new();
-        let mut fila = VecDeque::from([RAIZ]);
-        let mut marcas = Vec::new();
-        while let Some(no) = fila.pop_front() {
-            let c = &self.base.nos[&no];
-            if no != RAIZ {
-                gravar(&mut grupo, &Mudanca::Criar { no, pai: c.pai, nome: c.nome.clone(), volatil: false });
-            }
-            c.valores.iter().for_each(|v| gravar(&mut grupo, &Mudanca::Por { no, valor: v.clone() }));
-            gravar(&mut marcas, &Mudanca::Marcar { no, hora: c.hora, maiores: c.maiores });
-            fila.extend(c.filhos.values().filter(|f| !self.base.nos[f].volatil));
-            if grupo.len() > 1 << 16 {
-                fechar_registro(&mut b, self.sequencia, 0, self.soma, &core::mem::take(&mut grupo));
-            }
-        }
-        grupo.append(&mut marcas);
-        fechar_registro(&mut b, self.sequencia, 0, self.soma, &grupo);
-        b
+    pub fn retrato(&self) -> Retrato {
+        Retrato { base: self.base.clone(), sequencia: self.sequencia, soma: self.soma }
     }
 
     /// Tira o que falta guardar. Se a gravação falhar, `devolver`.
@@ -224,7 +237,7 @@ impl Registro {
         let d = core::mem::take(&mut self.diario);
         if self.refazer || quer_foto {
             self.refazer = false;
-            Trabalho::Foto(self.foto())
+            Trabalho::Foto(self.retrato())
         } else if d.is_empty() {
             Trabalho::Nada
         } else {
@@ -253,6 +266,60 @@ impl Registro {
 
     pub fn falta_guardar(&self) -> bool {
         self.refazer || !self.diario.is_empty()
+    }
+}
+
+impl Retrato {
+    /// Entrega, aos pedaços, tudo o que precisa sobreviver ao desligamento.
+    pub fn escrever<E>(&self, mut sai: impl FnMut(&[u8]) -> Result<(), E>) -> Result<(), E> {
+        let mut grupo = Vec::new();
+        let mut b = Vec::new();
+        let mut solta = |grupo: &mut Vec<u8>, minimo: usize| {
+            if grupo.len() < minimo {
+                return Ok(());
+            }
+            b.clear();
+            fechar_registro(&mut b, self.sequencia, 0, self.soma, grupo);
+            grupo.clear();
+            sai(&b)
+        };
+        let raiz = &self.base.nos[&RAIZ];
+        gravar(&mut grupo, &Mudanca::Proteger { no: RAIZ, seguranca: raiz.seguranca.clone() });
+        let mut fila = VecDeque::from([RAIZ]);
+        let mut ordem = Vec::new();
+        while let Some(no) = fila.pop_front() {
+            let c = &self.base.nos[&no];
+            if no != RAIZ {
+                let mae = &self.base.nos[&c.pai].seguranca;
+                let seguranca = (c.seguranca != *mae).then(|| c.seguranca.clone());
+                gravar(&mut grupo, &Mudanca::Criar { no, pai: c.pai, nome: c.nome.clone(), volatil: false, seguranca });
+            }
+            for v in &c.valores {
+                gravar(&mut grupo, &Mudanca::Por { no, valor: v.clone() });
+                solta(&mut grupo, 1 << 16)?;
+            }
+            fila.extend(c.filhos.values().filter(|f| !self.base.nos[f].volatil));
+            ordem.push(no);
+            solta(&mut grupo, 1 << 16)?;
+        }
+        // Por último: criar e gravar mudam estes números.
+        for no in ordem {
+            let c = &self.base.nos[&no];
+            gravar(&mut grupo, &Mudanca::Marcar { no, hora: c.hora, maiores: c.maiores });
+            solta(&mut grupo, 1 << 16)?;
+        }
+        // Fecha a foto: sem este grupo, ela não está inteira.
+        grupo.push(FIM);
+        solta(&mut grupo, 0)
+    }
+
+    pub fn bytes(&self) -> Vec<u8> {
+        let mut v = Vec::new();
+        let _ = self.escrever::<()>(|b| {
+            v.extend(b);
+            Ok(())
+        });
+        v
     }
 }
 
@@ -311,7 +378,13 @@ impl Guarda {
             }
             Trabalho::Foto(b) => {
                 let n = abrir(a, FOTO_NOVA, Disposicao::CriarSempre)?.ok_or(Falha::NaoExiste)?;
-                let r = a.gravar(n, 0, b).and_then(|_| a.descarregar(n));
+                let mut pos = 0;
+                let r = b.escrever(|b| {
+                    a.gravar(n, pos, b)?;
+                    pos += b.len() as u64;
+                    Ok(())
+                });
+                let r = r.and_then(|_| a.descarregar(n));
                 a.fechar(n)?;
                 r?;
                 if let Some(f) = self.foto.take() {
@@ -320,7 +393,7 @@ impl Guarda {
                 let r = a.mover(FOTO_NOVA, FOTO, true).and_then(|_| a.v.descarregar());
                 self.foto = abrir(a, FOTO, Disposicao::AbrirExistente)?;
                 r?;
-                self.tamanho_da_foto = b.len() as u64;
+                self.tamanho_da_foto = pos;
                 // Só agora o diário antigo deixou de fazer falta.
                 self.fim = 0;
                 match self.diario {
@@ -354,7 +427,9 @@ fn tudo<D: Disco>(a: &mut Arquivos<D>, n: Option<u32>) -> Result<Vec<u8>, Falha>
     if tamanho > 4 * MAXIMO_TOTAL as u64 {
         return Err(Falha::Grande);
     }
-    let mut b = alloc::vec![0; tamanho as usize];
+    let mut b = Vec::new();
+    b.try_reserve_exact(tamanho as usize).map_err(|_| Falha::SemMemoria)?;
+    b.resize(tamanho as usize, 0);
     let mut i = 0;
     while i < b.len() {
         i += a.ler(n, i as u64, &mut b[i..])?;

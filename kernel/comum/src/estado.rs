@@ -96,6 +96,10 @@ pub enum Tipo {
     Canal(Box<Canal>),
     /// `aberto` é o número da abertura no volume. O sinal diz se não há pedido em andamento.
     Arquivo { sinal: bool, aberto: u32, assincrono: bool },
+    /// Chave do registro aberta, com o número da abertura (spec K08).
+    Chave { aberta: u32 },
+    /// Mudanças do registro que valem juntas.
+    Transacao(u32),
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -251,6 +255,8 @@ pub struct Estado {
     terminando: bool,
     /// Objeto e abertura dos arquivos que perderam o último handle.
     arquivos_fechados: Vec<(Id, u32)>,
+    /// Chaves e transações que perderam o último handle.
+    chaves_fechadas: Vec<Tipo>,
     /// Regras que os objetos com nome ganham quando ninguém diz outras.
     herdadas: Option<Vec<Regra>>,
     /// Tentativas que alguma regra mandou anotar.
@@ -302,6 +308,10 @@ impl Estado {
             }
             if let Some(&Tipo::Arquivo { aberto, .. }) = self.tipo(id) {
                 self.arquivos_fechados.push((id, aberto));
+            }
+            if let Some(t @ (Tipo::Chave { .. } | Tipo::Transacao(_))) = self.tipo(id) {
+                let t = t.clone();
+                self.chaves_fechadas.push(t);
             }
             if matches!(self.tipo(id), Some(Tipo::Job(j)) if j.limites.matar_ao_fechar) {
                 // Fica para depois: cada processo encerrado pode segurar outro job, e a pilha do
@@ -590,7 +600,7 @@ impl Estado {
             Tipo::Processo { codigo, .. } | Tipo::Thread { codigo, .. } => codigo.is_some(),
             Tipo::Porta(p) => p.pronta(),
             Tipo::Canal(c) => c.pronto(),
-            Tipo::Job(_) | Tipo::Secao(_) | Tipo::Ficha(_) => false,
+            Tipo::Job(_) | Tipo::Secao(_) | Tipo::Ficha(_) | Tipo::Chave { .. } | Tipo::Transacao(_) => false,
         }
     }
 
@@ -1193,6 +1203,11 @@ impl Estado {
     /// Objeto e abertura dos arquivos a fechar.
     pub fn recolher_arquivos(&mut self) -> Vec<(Id, u32)> {
         core::mem::take(&mut self.arquivos_fechados)
+    }
+
+    /// Chaves e transações a fechar no registro.
+    pub fn recolher_chaves(&mut self) -> Vec<Tipo> {
+        core::mem::take(&mut self.chaves_fechadas)
     }
 
     /// Seções que ninguém mais usa, para o kernel devolver as páginas.

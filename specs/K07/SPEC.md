@@ -25,7 +25,7 @@ Microsoft Learn: "File Caching", "File Buffering", `FlushFileBuffers`. VIRTIO 1.
 - **R5** As mudanças vão em três grupos: conteúdo, mapa de uso, e nomes e tamanhos. Cada grupo só vai depois de o disco confirmar que guardou o anterior. Assim um nome nunca aponta para um conteúdo que não chegou.
 - **R6** Um espaço só é reusado depois que o disco guardou que ele não é de mais ninguém.
 - **R7** Quando descarregar volta sem erro, tudo o que foi feito antes sobrevive a uma queda.
-- **R8** Trocar um arquivo por outro mudando o nome deixa, depois de uma queda, o antigo ou o novo inteiro.
+- **R8** Trocar um arquivo por outro mudando o nome deixa, depois de uma queda, o antigo ou o novo inteiro. Durante a troca, o nome de origem fica marcado, e o conserto sabe qual dos dois apagar. Antes disso ele podia ficar com o nome temporário e apagar o definitivo.
 - **R9** Antes da primeira mudança o volume é marcado como em uso; a marca só sai com tudo guardado. Um volume marcado é consertado ao ligar.
 - **R10** Se o disco recusa uma gravação, as mudanças continuam à espera e quem pediu para descarregar recebe o erro.
 

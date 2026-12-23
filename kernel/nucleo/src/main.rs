@@ -24,6 +24,7 @@ mod monte;
 mod partida;
 mod pci;
 mod processos;
+mod registro;
 mod relogio;
 mod trava;
 mod troca;

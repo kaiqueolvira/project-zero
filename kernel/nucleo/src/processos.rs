@@ -1,6 +1,7 @@
 //! Processos e threads de verdade: criação, troca de contexto e fim (specs K02 e K05).
 
 use crate::arquivos::Fila;
+use crate::registro::NoKernel;
 use crate::celula::Celula;
 use crate::espaco::{Espaco, Paginas};
 use crate::interrupcoes::{self, indice, Quadro};
@@ -65,6 +66,7 @@ pub struct Exec {
     pub toques: VecDeque<Toque>,
     /// Só existe se há um disco com volume de arquivos.
     pub arquivos: Option<Fila>,
+    pub registro: NoKernel,
 }
 
 /// Como um processo novo começa.
@@ -173,6 +175,7 @@ fn contexto_ocioso(raiz: u64, topo: u64) -> Box<Contexto> {
 
 pub fn iniciar(modulos: &'static [Modulo], teste: bool) {
     let mut estado = Estado::default();
+    let registro = NoKernel::novo(&mut estado);
     let sinal_toques = estado.criar_solto(Tipo::Semaforo { atual: 0, maximo: MAXIMO_TECLAS });
     let sinal_teclas = estado.criar_solto(Tipo::Semaforo { atual: 0, maximo: MAXIMO_TECLAS });
     let raiz = memoria::com(|g| g.raiz);
@@ -196,6 +199,7 @@ pub fn iniciar(modulos: &'static [Modulo], teste: bool) {
             sinal_toques,
             toques: VecDeque::new(),
             arquivos: None,
+            registro,
         })
     });
 }
@@ -480,6 +484,7 @@ pub fn recolher() {
         let mut fim = None;
         for (t, p) in threads {
             x.cancelar_da_thread(t);
+            x.no_registro(|r| r.thread_acabou(t));
             let c = x.contextos.remove(&t).expect("contexto de thread encerrada");
             x.vagas.push(c.topo);
             // Se o processo também acabou, a pilha vai junto com o resto.

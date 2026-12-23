@@ -55,7 +55,7 @@ const MAPAS: [Mapa; 5] = [DE_EVENTO, DE_MUTEX, DE_SEMAFORO, DE_JOB, DE_SECAO];
 type Resposta = Result<(u32, bool), u32>;
 
 /// Acesso do handle, e se o objeto já existia.
-fn resposta(h: H) -> (H, Resposta) {
+pub fn resposta(h: H) -> (H, Resposta) {
     // SAFETY: chamadas simples sobre um handle nosso e um vetor vivo.
     unsafe {
         let e = GetLastError();
@@ -99,6 +99,19 @@ fn abrir(especie: usize, nome: &[u16], acesso: u32) -> (H, Resposta) {
     })
 }
 
+/// Dono, grupo, permissões e rótulo, como vieram.
+pub fn descritor_cru(h: H) -> Result<Vec<u8>, u32> {
+    let mut b = vec![0u8; 8192];
+    let mut n = 0;
+    // SAFETY: vetor vivo, com o tamanho informado.
+    if unsafe { GetKernelObjectSecurity(h, 0x17, b.as_mut_ptr(), 8192, &mut n) } == 0 {
+        // SAFETY: só lê o erro.
+        return Err(unsafe { GetLastError() });
+    }
+    b.truncate(n as usize);
+    Ok(b)
+}
+
 fn descritor(h: H) -> Descritor {
     let mut b = [0u8; 4096];
     let mut n = 0;
@@ -109,7 +122,7 @@ fn descritor(h: H) -> Descritor {
     Descritor::ler(&b[..n as usize]).expect("descritor do Windows")
 }
 
-fn usar(ficha: H) {
+pub fn usar(ficha: H) {
     // SAFETY: ficha nossa, ou nula para voltar à do processo.
     assert_ne!(unsafe { SetThreadToken(null(), ficha) }, 0, "usar a ficha: {}", unsafe { GetLastError() });
 }
