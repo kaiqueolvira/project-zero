@@ -18,6 +18,8 @@ pub struct Acesso {
     pub gravar: bool,
     pub acrescentar: bool,
     pub apagar: bool,
+    /// Só importa para mapear o arquivo como código.
+    pub executar: bool,
     pub partilha: u32,
 }
 
@@ -38,11 +40,17 @@ impl Drop for Aberto {
     }
 }
 
+/// Handle sem restrição.
+pub const TUDO: u32 = u32::MAX;
+
 /// O que um handle representa.
 #[derive(Clone)]
 pub enum Coisa {
     Canal(Arc<Aberto>),
-    Objeto(Arc<Objeto>),
+    /// Processo, thread, evento etc. e o que o handle permite. Só o de processo é conferido.
+    Objeto(Arc<Objeto>, u32),
+    /// Mapeamento e o que este handle permite fazer com ele.
+    Mapa(Arc<Objeto>, u32),
 }
 
 /// Um handle: o que ele representa e as duas opções de `SetHandleInformation`.
@@ -194,10 +202,10 @@ fn procurar(handle: usize) -> Result<Coisa, u32> {
         .ok_or(ERRO_HANDLE_INVALIDO)
 }
 
-fn achar(handle: usize) -> Result<Arc<Aberto>, u32> {
+pub fn achar(handle: usize) -> Result<Arc<Aberto>, u32> {
     match procurar(handle)? {
         Coisa::Canal(a) => Ok(a),
-        Coisa::Objeto(_) => Err(ERRO_HANDLE_INVALIDO),
+        _ => Err(ERRO_HANDLE_INVALIDO),
     }
 }
 
@@ -213,8 +221,32 @@ pub fn objeto(handle: usize) -> Result<Arc<Objeto>, u32> {
         _ => {}
     }
     match procurar(handle)? {
-        Coisa::Objeto(o) => Ok(o),
-        Coisa::Canal(_) => Err(ERRO_HANDLE_INVALIDO),
+        Coisa::Objeto(o, _) => Ok(o),
+        _ => Err(ERRO_HANDLE_INVALIDO),
+    }
+}
+
+/// O que o handle, de um objeto que existe, permite fazer.
+pub fn permitido(handle: usize) -> u32 {
+    match procurar(handle) {
+        Ok(Coisa::Objeto(_, acesso)) => acesso,
+        _ => TUDO,
+    }
+}
+
+/// Como `objeto`, mas distingue o que existe e não serve para esperar.
+pub fn para_esperar(handle: usize) -> Result<Arc<Objeto>, u32> {
+    match procurar(handle) {
+        Ok(Coisa::Mapa(..)) => Err(ERRO_NEGADO),
+        _ => objeto(handle),
+    }
+}
+
+/// Mapeamento de arquivo e o acesso que o handle dá.
+pub fn mapa(handle: usize) -> Result<(Arc<Objeto>, u32), u32> {
+    match procurar(handle)? {
+        Coisa::Mapa(o, acesso) => Ok((o, acesso)),
+        _ => Err(ERRO_HANDLE_INVALIDO),
     }
 }
 
@@ -227,17 +259,28 @@ pub unsafe extern "win64" fn duplicate_handle(
     handle: usize,
     para: usize,
     novo: *mut usize,
-    _acesso: u32,
+    acesso: u32,
     herda: i32,
     opcoes: u32,
 ) -> i32 {
     const FECHAR_ORIGEM: u32 = 1;
+    const MESMO_ACESSO: u32 = 2;
+    let pedido = acesso;
+    let acesso = if opcoes & MESMO_ACESSO != 0 {
+        TUDO
+    } else {
+        criacao::dar_acesso(acesso)
+    };
     let este = |h| objeto(h).is_ok_and(|o| Arc::ptr_eq(&o, &criacao::este()));
     let coisa = match handle {
         _ if !este(de) || !este(para) => Err(ERRO_HANDLE_INVALIDO),
-        ESTE_PROCESSO => Ok(Coisa::Objeto(criacao::este())),
-        ESTA_THREAD => Ok(Coisa::Objeto(thread::atual())),
-        _ => procurar(handle),
+        ESTE_PROCESSO => Ok(Coisa::Objeto(criacao::este(), acesso)),
+        ESTA_THREAD => Ok(Coisa::Objeto(thread::atual(), acesso)),
+        _ => procurar(handle).map(|c| match c {
+            Coisa::Mapa(o, _) if opcoes & MESMO_ACESSO == 0 => Coisa::Mapa(o, pedido),
+            Coisa::Objeto(o, _) if opcoes & MESMO_ACESSO == 0 => Coisa::Objeto(o, acesso),
+            c => c,
+        }),
     };
     if opcoes & FECHAR_ORIGEM != 0 {
         close_handle(handle);
@@ -468,15 +511,9 @@ pub unsafe extern "win64" fn set_file_time(
     verdade(do_disco(handle, |f, _| f.datar(a, m).map_err(traduzir)))
 }
 
-/// # Safety
-/// `nova` precisa ser nulo ou apontar para 8 bytes graváveis.
-pub unsafe extern "win64" fn set_file_pointer_ex(
-    handle: usize,
-    distancia: i64,
-    nova: *mut u64,
-    origem: u32,
-) -> i32 {
-    let r = com_arquivo(handle, |_, f| {
+/// Muda a posição, se a nova não passar de `maior`.
+fn mover(handle: usize, distancia: i64, origem: u32, maior: u64) -> Result<u64, u32> {
+    com_arquivo(handle, |_, f| {
         let inicio = match origem {
             0 => 0,
             1 => f.posicao().map_err(traduzir)?,
@@ -486,14 +523,65 @@ pub unsafe extern "win64" fn set_file_pointer_ex(
         let posicao = i128::from(inicio) + i128::from(distancia);
         let posicao = i64::try_from(posicao).unwrap_or(-1);
         let posicao = u64::try_from(posicao).map_err(|_| ERRO_POSICAO_NEGATIVA)?;
+        if posicao > maior {
+            return Err(ERRO_PARAMETRO_INVALIDO);
+        }
         f.ir_para(posicao).map_err(traduzir)?;
         Ok(posicao)
-    });
+    })
+}
+
+/// # Safety
+/// `nova` precisa ser nulo ou apontar para 8 bytes graváveis.
+pub unsafe extern "win64" fn set_file_pointer_ex(
+    handle: usize,
+    distancia: i64,
+    nova: *mut u64,
+    origem: u32,
+) -> i32 {
+    let r = mover(handle, distancia, origem, u64::MAX);
     if let (Ok(p), false) = (r, nova.is_null()) {
         // SAFETY: não é nulo, e quem chama garante que é gravável.
         unsafe { nova.write_unaligned(p) };
     }
     verdade(r.map(drop))
+}
+
+/// Sem `alto`, a posição precisa caber em 32 bits. 0xffffffff também é posição: aí o erro é zero.
+///
+/// # Safety
+/// `alto` precisa ser nulo ou gravável.
+pub unsafe extern "win64" fn set_file_pointer(
+    handle: usize,
+    baixo: i32,
+    alto: *mut i32,
+    origem: u32,
+) -> u32 {
+    const NENHUMA: u32 = u32::MAX;
+    if alto.is_null() {
+        return match mover(handle, baixo.into(), origem, u32::MAX.into()) {
+            Ok(p) if p as u32 == NENHUMA => falhar(0, NENHUMA),
+            Ok(p) => p as u32,
+            Err(e) => falhar(e, NENHUMA),
+        };
+    }
+    // SAFETY: não é nulo, e quem chama garante que é legível.
+    let distancia = i64::from(unsafe { alto.read_unaligned() }) << 32 | i64::from(baixo as u32);
+    let r = mover(handle, distancia, origem, u64::MAX);
+    let novo = match r {
+        Ok(p) => Some((p >> 32) as i32),
+        Err(ERRO_HANDLE_INVALIDO) => Some(-1),
+        Err(_) => None,
+    };
+    if let Some(novo) = novo {
+        // SAFETY: não é nulo, e quem chama garante que é gravável.
+        unsafe { alto.write_unaligned(novo) };
+    }
+    match r {
+        Ok(p) if p as u32 == NENHUMA => falhar(0, NENHUMA),
+        Ok(p) => p as u32,
+        Err(e) => falhar(e, NENHUMA),
+    }
 }
 
 pub extern "win64" fn set_end_of_file(handle: usize) -> i32 {
@@ -502,6 +590,10 @@ pub extern "win64" fn set_end_of_file(handle: usize) -> i32 {
             return Err(ERRO_NEGADO);
         }
         let posicao = f.posicao().map_err(traduzir)?;
+        let dados = f.dados().map_err(traduzir)?;
+        if posicao < dados.tamanho && mapas::em_uso(dados.identidade) {
+            return Err(ERRO_ARQUIVO_MAPEADO);
+        }
         f.definir_tamanho(posicao).map_err(traduzir)
     }))
 }

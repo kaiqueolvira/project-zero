@@ -6,6 +6,7 @@
 pub mod arquivos;
 pub mod espera;
 pub mod faltas;
+pub mod paginas;
 pub mod processos;
 
 use std::ffi::{c_int, c_long, c_void};
@@ -102,6 +103,10 @@ impl Memoria {
         };
         // Sistemas antigos tratam o endereço só como sugestão.
         (onde.is_none() || onde == Some(memoria.endereco())).then_some(memoria)
+    }
+
+    pub fn tamanho(&self) -> usize {
+        self.tamanho
     }
 
     pub fn endereco(&self) -> usize {

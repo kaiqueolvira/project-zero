@@ -26,6 +26,7 @@ fn traduzir_acesso(pedido: u32, partilha: u32, opcoes: u32) -> Acesso {
         gravar,
         acrescentar: !gravar && pedido & 0x4 != 0,
         apagar: pedido & (TUDO | 0x1_0000) != 0 || opcoes & APAGAR_AO_FECHAR != 0,
+        executar: pedido & (0x2000_0000 | TUDO | 0x20) != 0,
         partilha,
     }
 }
@@ -120,6 +121,9 @@ fn abrir(
                 return Err(ERRO_NEGADO);
             }
             conferir_partilha(d.identidade, acesso)?;
+            if esvazia && mapas::em_uso(d.identidade) {
+                return Err(ERRO_ARQUIVO_MAPEADO);
+            }
             // Esvaziar exige gravação no hospedeiro, mesmo que o programa só peça leitura.
             let abertura = Abertura {
                 gravar: abertura.gravar || esvazia,

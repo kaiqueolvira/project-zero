@@ -3,7 +3,7 @@
 Os de PROGRAMAS não usam SDK nem biblioteca C. Os de EM_C usam a biblioteca C do Visual Studio, embutida
 no `.exe`; por isso os `.exe` ficam só em target e nunca entram no repositório.
 """
-import concurrent.futures, pathlib, subprocess, sys
+import concurrent.futures, pathlib, subprocess, sys, recursos
 AQUI = pathlib.Path(__file__).resolve().parent
 SAIDA = AQUI.parents[1] / "target/programas"
 PROGRAMAS = ["ola", "retorno", "erros", "falta", "sistema", "arquivos"]
@@ -22,8 +22,8 @@ DLLS = {
 # Bibliotecas de importação de DLLs que não têm a função, não existem ou são cópias com outro nome.
 SO_LIB = {"inexistente": ("inexistente", "ninguem"), "sumida": ("dois", "ninguem"), "filha": ("filha", "quatro"), "dll_cpp": ("dll_cpp", "lancar|atraves|segura|soma_thread")}
 FRACOS = {"sem_dll": "inexistente", "sem_funcao": "sumida", "recusada": "recusa", "explodida": "explode"}
-USA_DLLS = {"dlls": ["-Wno-deprecated-non-prototype", "um.lib"], "dlls_cpp": ["dll_cpp.lib", "quatro.lib", "inexistente.lib", "-ldelayimp", "-Wl,-delayload:quatro.dll,-delayload:inexistente.dll"]}
-EM_C = ["heap", "moveis", "transicoes", "heap_threads", "ola_c", "linguagem", "arquivos_c", "excecoes", "fatal", "desenrolar", "threads", "processos", "dlls", "dlls_cpp", "excecoes_cpp", "threads_cpp"]
+USA_DLLS = {"dlls": ["-Wno-deprecated-non-prototype", "um.lib"], "recursos": ["recursos.res"], "dlls_cpp": ["dll_cpp.lib", "quatro.lib", "inexistente.lib", "-ldelayimp", "-Wl,-delayload:quatro.dll,-delayload:inexistente.dll"]}
+EM_C = ["memoria", "memoria_protecao", "memoria_sorteio", "mapas", "acesso", "modulos", "recursos", "heap", "moveis", "transicoes", "heap_threads", "ola_c", "linguagem", "arquivos_c", "excecoes", "fatal", "desenrolar", "threads", "processos", "dlls", "dlls_cpp", "excecoes_cpp", "threads_cpp"]
 # Os mesmos programas, mas com a biblioteca C nas DLLs do sistema: `ola_c_md.exe` sai de `ola_c.c`.
 COM_DLL = [f"{p}_md" for p in ("ola_c", "linguagem", "arquivos_c", "excecoes", "fatal", "desenrolar", "threads", "processos", "fim", "gerados", "biblio", "fluxos")]
 NAS_DLLS = ["-D_DLL", "-D_MT", "-Xclang", "--dependent-lib=msvcrt", "-Wl,-nodefaultlib:libcmt"]
@@ -55,13 +55,16 @@ def compilar(so=()):
     SAIDA.mkdir(parents=True, exist_ok=True)
     for d in ("apis", "falta"): rodar("llvm-dlltool", "-m", "i386:x86-64", "-d", f"{d}.def", "-l", SAIDA / f"{d}.lib")
     x64 = "x86_64-pc-windows-msvc"; libs = [SAIDA / "apis.lib", SAIDA / "falta.lib"]
-    if not so or {"dlls", "dlls_cpp"} & set(so): dlls()
+    if not so or {"dlls", "dlls_cpp", "modulos", "recursos"} & set(so): dlls()
+    if not so or "recursos" in so:
+        (SAIDA / "recursos.res").write_bytes(recursos.gerar())
+        rodar("lld-link", "-nologo", "-dll", "-noentry", "-machine:x64", f"-out:{SAIDA / 'so_recursos'}.dll", SAIDA / "recursos.res")
     def puro(p): programa(f"{p}.c", p, x64, "x64", "-entry:inicio", "-subsystem:console", f"-out:{SAIDA / p}.exe", libs=libs)
     def em_c(p):
         fonte = [f"{p}.cpp", "-std=c++17", "-fexceptions"] if p.endswith("_cpp") else [f"{p.removesuffix('_md')}.c", *(NAS_DLLS if p in COM_DLL else ())]
         pronto = SAIDA / f"{p}.exe"  # C++ leva minutos com pouca memória: só refaz se algo mudou
-        if pronto.exists() and pronto.stat().st_mtime > max(f.stat().st_mtime for f in (AQUI / fonte[0], *AQUI.glob("*.h"), AQUI / "compilar.py")): return
-        rodar("clang", f"--target={x64}", "-O1", "-fuse-ld=lld", "-D_CRT_SECURE_NO_WARNINGS", "-Wall", "-Wno-infinite-recursion", "-Wno-unused-result", "-Wno-exceptions", *fonte, *(SAIDA / u if u.endswith(".lib") else u for u in USA_DLLS.get(p, ())), "-o", SAIDA / f"{p}.exe")
+        if pronto.exists() and pronto.stat().st_mtime > max(f.stat().st_mtime for f in (AQUI / fonte[0], *AQUI.glob("*.h"), AQUI / "compilar.py", *AQUI.glob("recursos.py"))): return
+        rodar("clang", f"--target={x64}", "-O1", "-fuse-ld=lld", "-D_CRT_SECURE_NO_WARNINGS", "-Wall", "-Wno-infinite-recursion", "-Wno-unused-result", "-Wno-exceptions", *fonte, *(SAIDA / u if u.endswith((".lib", ".res")) else u for u in USA_DLLS.get(p, ())), "-o", SAIDA / f"{p}.exe")
     with concurrent.futures.ThreadPoolExecutor(3) as fila:  # poucos por vez: cada um usa bastante memória
         list(fila.map(lambda p: (puro if p in PROGRAMAS else em_c)(p), [p for p in PROGRAMAS + EM_C + COM_DLL if not so or p in so]))
     if so: return

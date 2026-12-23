@@ -5,6 +5,7 @@ use crate::caminhos::{chave, completar, ler_nome, localizar_completo, Alvo, Loca
 use crate::desenrolar::Funcao;
 use crate::imagem::{Imagem, Papel};
 use crate::objetos::ler_nome_curto;
+use crate::recursos::Bytes;
 use crate::*;
 use basculante_formatos::pe::{Destino, Importacao, Simbolo};
 use basculante_plataforma::arquivos::{ler_tudo, Caminho, Tipo};
@@ -193,7 +194,7 @@ static MODULOS: Mutex<Vec<Arc<Modulo>>> = Mutex::new(Vec::new());
 static ORDEM: AtomicU32 = AtomicU32::new(1);
 /// O endereço desta variável representa a `kernel32` como módulo.
 static KERNEL32: usize = 0;
-const CAMINHO_KERNEL32: &str = "C:\\Windows\\System32\\kernel32.dll";
+const CAMINHO_KERNEL32: &str = "C:\\Windows\\System32\\KERNEL32.DLL";
 
 fn kernel32() -> usize {
     &raw const KERNEL32 as usize
@@ -594,7 +595,8 @@ impl Carga {
         });
         let r = r.and_then(|()| {
             for m in &self.novos {
-                memoria::incluir(m.base(), m.imagem.proteger()?);
+                let (protecoes, conta) = m.imagem.proteger()?;
+                memoria::incluir(m.base(), &protecoes, conta);
                 if m.tls().is_some_and(|(i, t)| !thread::dar_tls(*i, t)) {
                     return Err(Erro::memoria());
                 }
@@ -763,8 +765,40 @@ pub fn encerrar() {
 /// Arquivos abertos só para consulta. O handle tem um dos dois bits baixos ligado.
 static SO_DADOS: Mutex<Vec<(usize, Memoria)>> = Mutex::new(Vec::new());
 
+/// Memória de um módulo ou de um arquivo aberto só para consulta. Zero é o programa.
+pub fn bytes(modulo: usize) -> Option<Bytes> {
+    if modulo & 3 != 0 {
+        let l = travar(&SO_DADOS);
+        let (_, m) = l.iter().find(|(h, _)| *h == modulo)?;
+        return Some(Bytes {
+            base: m.endereco(),
+            tamanho: m.tamanho(),
+            plano: modulo & 3 == 1,
+        });
+    }
+    let base = match modulo {
+        0 => processo::dados().base,
+        m => m,
+    };
+    let m = por_base(base)?;
+    Some(Bytes {
+        base,
+        tamanho: m.imagem.tamanho(),
+        plano: false,
+    })
+}
+
 fn abrir_dados(nome: &str, opcoes: u32) -> Result<usize, u32> {
     let pastas = pastas(opcoes, None);
+    // Medido: o que já está carregado vale mais que o arquivo, e conta mais um uso.
+    match procurar_lugar(&normalizar(nome), &pastas) {
+        Some(Lugar::Nosso) => return Ok(kernel32()),
+        Some(Lugar::Carregado(m)) => {
+            m.contagem.fetch_add(1, SeqCst);
+            return Ok(m.base());
+        }
+        _ => {}
+    }
     let tentar = |n: String| match localizar_completo(&completar(&n)?) {
         Ok(Alvo::Local(l)) if l.dados.is_some() => Some(l),
         _ => None,
@@ -1151,6 +1185,210 @@ pub extern "win64" fn set_default_dll_directories(opcoes: u32) -> i32 {
     }
     travar(&PASTAS).padrao = opcoes;
     VERDADEIRO
+}
+
+/// O que `K32GetModuleInformation` conta.
+#[repr(C)]
+pub struct Dados {
+    base: usize,
+    tamanho: u32,
+    entrada: usize,
+}
+
+const VER_MODULOS: u32 = memoria::LER | memoria::CONSULTAR;
+
+fn listar(processo: usize, para: *mut usize, cabe: u32, usa: *mut u32, tipos: u32) -> i32 {
+    const SO_32: u32 = 1;
+    const SO_64: u32 = 2;
+    if let Err(e) = memoria::proprio(processo, VER_MODULOS) {
+        return falhar(e, FALSO);
+    }
+    if tipos != 0 && tipos & (SO_32 | SO_64) == 0 {
+        return falhar(ERRO_PARAMETRO_INVALIDO, FALSO);
+    }
+    let mut bases = Vec::new();
+    if tipos == 0 || tipos & SO_64 != 0 {
+        let programa = processo::dados().base;
+        let outros = lista().into_iter().map(|m| m.base());
+        bases = vec![programa, kernel32()];
+        bases.extend(outros.filter(|b| *b != programa));
+    }
+    let mut entregues = bases.iter().take(cabe as usize / 8).enumerate();
+    // SAFETY: `entregar` confere os endereços.
+    let coube = entregues.all(|(i, b)| unsafe { memoria::entregar(para.wrapping_add(i), b) });
+    // SAFETY: `entregar` confere os endereços.
+    if !coube || !unsafe { memoria::entregar(usa, &(bases.len() as u32 * 8)) } {
+        return falhar(ERRO_ACESSO_A_MEMORIA, FALSO);
+    }
+    if tipos & SO_32 != 0 {
+        // Módulos de 32 bits só existem em processos de 32 bits: a lista está incompleta.
+        return falhar(ERRO_COPIA_PARCIAL, VERDADEIRO);
+    }
+    VERDADEIRO
+}
+
+pub extern "win64" fn enum_process_modules(p: usize, m: *mut usize, n: u32, usa: *mut u32) -> i32 {
+    listar(p, m, n, usa, 0)
+}
+
+pub extern "win64" fn enum_process_modules_ex(
+    processo: usize,
+    para: *mut usize,
+    cabe: u32,
+    usa: *mut u32,
+    tipos: u32,
+) -> i32 {
+    listar(processo, para, cabe, usa, tipos)
+}
+
+pub extern "win64" fn get_module_information(
+    processo: usize,
+    modulo: usize,
+    para: *mut Dados,
+    cabe: u32,
+) -> i32 {
+    if (cabe as usize) < size_of::<Dados>() {
+        return falhar(ERRO_BUFFER_PEQUENO, FALSO);
+    }
+    let r = memoria::proprio(processo, VER_MODULOS).and_then(|()| {
+        if modulo == kernel32() {
+            return Ok((basculante_plataforma::PAGINA, 0));
+        }
+        let base = match modulo {
+            0 => processo::dados().base,
+            m => m,
+        };
+        let m = por_base(base).ok_or(ERRO_HANDLE_INVALIDO)?;
+        Ok((m.imagem.tamanho(), m.imagem.entrada))
+    });
+    verdade(r.and_then(|(tamanho, entrada)| {
+        let dados = Dados {
+            // Medido: volta como veio, mesmo que seja zero.
+            base: modulo,
+            tamanho: tamanho as u32,
+            entrada,
+        };
+        // SAFETY: `entregar` confere o endereço.
+        let coube = unsafe { memoria::entregar(para, &dados) };
+        coube.then_some(()).ok_or(ERRO_ACESSO_A_MEMORIA)
+    }))
+}
+
+/// Copia o texto e o zero final. O que não couber é cortado, sem erro.
+///
+/// # Safety
+/// `para` precisa ter `cabe` itens graváveis.
+unsafe fn copiar_nome<T: Copy + Default>(texto: &[T], para: *mut T, cabe: u32) -> u32 {
+    let cabe = cabe as usize;
+    let n = texto.len().min(cabe.saturating_sub(1));
+    if cabe > 0 {
+        // SAFETY: garantido por quem chama.
+        unsafe {
+            para.copy_from_nonoverlapping(texto.as_ptr(), n);
+            para.add(n).write_unaligned(T::default());
+        }
+    }
+    texto.len().min(cabe) as u32
+}
+
+fn nome_curto(processo: usize, modulo: usize) -> Result<String, u32> {
+    memoria::proprio(processo, VER_MODULOS)?;
+    let c = caminho_de(modulo).ok_or(ERRO_HANDLE_INVALIDO)?;
+    Ok(c.rsplit('\\').next().unwrap_or_default().into())
+}
+
+/// # Safety
+/// `para` precisa ter `cabe` itens graváveis.
+pub unsafe extern "win64" fn get_module_base_name_w(
+    processo: usize,
+    modulo: usize,
+    para: *mut u16,
+    cabe: u32,
+) -> u32 {
+    match nome_curto(processo, modulo) {
+        // SAFETY: garantido por quem chama.
+        Ok(n) => unsafe { copiar_nome(&n.encode_utf16().collect::<Vec<_>>(), para, cabe) },
+        Err(e) => falhar(e, 0),
+    }
+}
+
+/// # Safety
+/// `para` precisa ter `cabe` itens graváveis.
+pub unsafe extern "win64" fn get_module_base_name_a(
+    processo: usize,
+    modulo: usize,
+    para: *mut u8,
+    cabe: u32,
+) -> u32 {
+    if cabe == 0 {
+        return falhar(ERRO_PARAMETRO_INVALIDO, 0);
+    }
+    match nome_curto(processo, modulo) {
+        // SAFETY: garantido por quem chama.
+        Ok(n) => unsafe { copiar_nome(n.as_bytes(), para, cabe) },
+        Err(e) => falhar(e, 0),
+    }
+}
+
+/// O caminho do programa (módulo zero) é contado e permitido de outro jeito.
+///
+/// # Safety
+/// `para` precisa ter `cabe` itens graváveis.
+unsafe fn copiar_completo<T: Copy + Default>(
+    (processo, modulo): (usize, usize),
+    para: *mut T,
+    cabe: u32,
+    traduzir: impl Fn(&str) -> Vec<T>,
+) -> u32 {
+    let precisa = if modulo == 0 {
+        memoria::CONSULTAR
+    } else {
+        VER_MODULOS
+    };
+    let r = memoria::proprio(processo, precisa);
+    let r = r.and_then(|()| caminho_de(modulo).ok_or(ERRO_HANDLE_INVALIDO));
+    let c = match r {
+        Ok(_) if cabe == 0 => return falhar(ERRO_BUFFER_PEQUENO, 0),
+        Ok(c) => traduzir(&c),
+        Err(e) => return falhar(e, 0),
+    };
+    // SAFETY: garantido por quem chama.
+    let n = unsafe { copiar_nome(&c, para, cabe) };
+    if modulo == 0 {
+        n.min(cabe - 1)
+    } else {
+        n
+    }
+}
+
+/// # Safety
+/// `para` precisa ter `cabe` itens graváveis.
+pub unsafe extern "win64" fn get_module_file_name_ex_w(
+    processo: usize,
+    modulo: usize,
+    para: *mut u16,
+    cabe: u32,
+) -> u32 {
+    let traduzir = |c: &str| c.encode_utf16().collect();
+    // SAFETY: garantido por quem chama.
+    unsafe { copiar_completo((processo, modulo), para, cabe, traduzir) }
+}
+
+/// # Safety
+/// `para` precisa ter `cabe` itens graváveis.
+pub unsafe extern "win64" fn get_module_file_name_ex_a(
+    processo: usize,
+    modulo: usize,
+    para: *mut u8,
+    cabe: u32,
+) -> u32 {
+    if modulo == 0 && cabe == 1 && memoria::proprio(processo, memoria::CONSULTAR).is_ok() {
+        // Medido: só nesta forma, nem o zero final é escrito.
+        return 0;
+    }
+    let traduzir = |c: &str| c.as_bytes().to_vec();
+    // SAFETY: garantido por quem chama.
+    unsafe { copiar_completo((processo, modulo), para, cabe, traduzir) }
 }
 
 #[cfg(test)]

@@ -148,6 +148,7 @@ pub unsafe fn receber(fd: i32) -> Option<Recebido> {
             gravar: bits & 2 != 0,
             acrescentar: bits & 4 != 0,
             apagar: bits & 8 != 0,
+            executar: bits & 64 != 0,
             partilha: (bits >> 32) as u32,
         };
         // SAFETY: o pai abriu este descritor só para nós, e cada um aparece uma vez.
@@ -375,6 +376,7 @@ fn criar(mut p: Pedido) -> Result<Criado, u32> {
             a.apagar,
             tem_identidade,
             herdavel,
+            a.executar,
         ];
         let bits = bits.iter().rev().fold(0, |v, b| v << 1 | u64::from(*b));
         pacote.numero(bits | u64::from(a.partilha) << 32);
@@ -408,8 +410,8 @@ fn criar(mut p: Pedido) -> Result<Criado, u32> {
     abertos.push(Arc::downgrade(&processo));
     drop(abertos);
     Ok(Criado {
-        processo: por_na_tabela(Coisa::Objeto(processo), p.herdaveis[0]),
-        thread: por_na_tabela(Coisa::Objeto(thread), p.herdaveis[1]),
+        processo: por_na_tabela(Coisa::Objeto(processo, canais::TUDO), p.herdaveis[0]),
+        thread: por_na_tabela(Coisa::Objeto(thread, canais::TUDO), p.herdaveis[1]),
         id: filho.id,
         id_da_thread: filho.thread(),
     })
@@ -535,7 +537,31 @@ pub fn este() -> Arc<Objeto> {
 }
 
 /// Só o próprio processo e os que ele abriu.
-pub extern "win64" fn open_process(_acesso: u32, herda: i32, id: u32) -> usize {
+/// O que um pedido de acesso a um processo dá de verdade.
+pub fn dar_acesso(pedido: u32) -> u32 {
+    const CONSULTA_LIMITADA: u32 = 0x1000;
+    const MEXER_E_GRAVAR: u32 = 0x28;
+    let gerais = [
+        (0x8000_0000, 0x2_0410),
+        (0x4000_0000, 0x2_0bea),
+        (0x2000_0000, 0x12_1000),
+        (0x1000_0000, 0x1f_ffff),
+        (0x0200_0000, 0x1f_ffff),
+    ];
+    let mut acesso = pedido & 0x1f_ffff;
+    for (geral, vale) in gerais {
+        if pedido & geral != 0 {
+            acesso |= vale;
+        }
+    }
+    // Medido: consultar tudo, ou poder mexer e gravar na memória, inclui a consulta limitada.
+    if acesso & 0x400 != 0 || acesso & MEXER_E_GRAVAR == MEXER_E_GRAVAR {
+        acesso |= CONSULTA_LIMITADA;
+    }
+    acesso
+}
+
+pub extern "win64" fn open_process(acesso: u32, herda: i32, id: u32) -> usize {
     let abertos = ABERTOS.lock().unwrap_or_else(|e| e.into_inner());
     let achado = if id == std::process::id() {
         Some(este())
@@ -547,13 +573,14 @@ pub extern "win64" fn open_process(_acesso: u32, herda: i32, id: u32) -> usize {
     };
     drop(abertos);
     match achado {
-        Some(o) => por_na_tabela(Coisa::Objeto(o), herda != 0),
+        Some(_) if acesso == 0 => falhar(ERRO_NEGADO, 0),
+        Some(o) => por_na_tabela(Coisa::Objeto(o, dar_acesso(acesso)), herda != 0),
         None => falhar(ERRO_PARAMETRO_INVALIDO, 0),
     }
 }
 
 /// O processo do handle, com o filho que ele representa. `None` é este processo.
-fn processo_de(handle: usize) -> Result<(Arc<Objeto>, Option<Arc<processos::Filho>>), u32> {
+pub fn processo_de(handle: usize) -> Result<(Arc<Objeto>, Option<Arc<processos::Filho>>), u32> {
     let o = canais::objeto(handle)?;
     if o.codigo_do_processo().is_none() {
         return Err(ERRO_HANDLE_INVALIDO);

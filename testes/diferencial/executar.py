@@ -16,6 +16,8 @@ TODOS += (*(f"dlls:{v}" for v in "ligacao contagem nomes pastas modos falhas thr
 TODOS += ("excecoes", "excecoes_cpp", "desenrolar", "threads", "threads_cpp", *(f"processos:parte:{v}" for v in "basico suspenso linhas procura heranca padroes ambiente pipes biblioteca".split()), *(f"fatal:{v}" for v in "acesso codigo filtro continua troca abort rapida pilha ilegal parada no_final sair em_thread sair_em_thread principal_sai thread_esquecida".split()))
 HEAP = "criar blocos andar global_ local_ dobro dobro_nao dobro_filtro meio torto vizinho passou valida depois segue de_fora de_outro antes raspao realoca realoca_nao grande heap_nulo heap_solto destroi_dobro destroi_processo destroi_nulo global handle_meio handle_do_handle c_dobro".split()
 TODOS += (*(f"heap:{v}" for v in HEAP), *(f"moveis:{v}" for v in range(1, 5)), "transicoes", "heap_threads")
+TODOS += (*(f"memoria:{v}" for v in "alocar proteger consultar guarda copiar maus info".split()), "memoria_protecao", *(f"memoria_sorteio:{v}" for v in range(1, 5)), *(f"mapas:{v}" for v in "memoria proteger arquivo nomes ponteiro limites".split()))
+TODOS += ("acesso", "modulos", *(f"recursos:{v}" for v in "procurar modulo listar dados opcoes maus".split()))
 # Com a biblioteca C em DLL: no Windows, a dele; no Linux, a nossa.
 FIM = "comum exit _exit quick processo abort abort3 abortsig raise raise2 segv segvdfl ign fpe thread cexit inval args".split()
 TODOS += tuple(f"{t.split(':')[0]}_md{t[len(t.split(':')[0]):]}" for t in TODOS if t.split(":")[0] in ("ola_c", "linguagem", "arquivos_c", "excecoes", "desenrolar", "threads", "processos", "fatal"))
@@ -65,7 +67,7 @@ def no_windows(nome, args=(), entrada=b""):
             _winapi.CloseHandle(thread); _winapi.CloseHandle(processo)
         s.seek(0); e.seek(0); return codigo.value, s.read(), e.read()
 def linux(arquivo, *op, args=(), entrada=b""):
-    return rodar(["wsl", "-d", DISTRO, "-u", "root", "--cd", "/", "-e", "/usr/bin/env", f"{TESTE}={VALOR}", "sh", "-c", NUMA_PASTA, "sh", NOSSO, *op, no_linux(compilar.SAIDA / arquivo), *args], entrada=entrada)
+    return rodar(["wsl", "-d", DISTRO, "-u", "root", "--cd", "/", "-e", "/usr/bin/env", f"{TESTE}={VALOR}", "LANG=pt_BR.UTF-8", "sh", "-c", NUMA_PASTA, "sh", NOSSO, *op, no_linux(compilar.SAIDA / arquivo), *args], entrada=entrada)
 
 def diferenca(w, l):
     linhas = [f"\n   código: windows {w[0]}, linux {l[0]}"] if w[0] != l[0] else []

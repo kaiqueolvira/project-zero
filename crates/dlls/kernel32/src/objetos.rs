@@ -5,7 +5,7 @@
 //! esperava há mais tempo, então ninguém fura a fila.
 
 use crate::caminhos::ler_nome;
-use crate::canais::{objeto, por_na_tabela, Coisa};
+use crate::canais::{objeto, para_esperar, por_na_tabela, Coisa};
 use crate::*;
 use basculante_plataforma::{id_da_thread, processos::Filho};
 use std::collections::HashMap;
@@ -34,7 +34,11 @@ pub enum Estado {
     Processo {
         codigo: Option<u32>,
     },
+    /// Memória com nome ou arquivo mapeado. Não serve para esperar.
+    Mapa,
 }
+
+pub type Tipo = std::mem::Discriminant<Estado>;
 
 pub struct Objeto {
     estado: Mutex<Estado>,
@@ -42,6 +46,7 @@ pub struct Objeto {
     pub thread: Option<thread::Dados>,
     /// Outro processo, ou o dono da thread, se ela for de outro.
     pub filho: OnceLock<Arc<Filho>>,
+    pub mapa: OnceLock<Arc<mapas::Mapa>>,
 }
 
 struct Esperador {
@@ -80,6 +85,7 @@ impl Objeto {
             estado: Mutex::new(estado),
             thread,
             filho: OnceLock::new(),
+            mapa: OnceLock::new(),
         })
     }
 
@@ -105,6 +111,7 @@ impl Objeto {
             Estado::Mutex { dono, .. } => dono == 0 || dono == eu,
             Estado::Semaforo { quantos, .. } => quantos > 0,
             Estado::Thread { codigo } | Estado::Processo { codigo } => codigo.is_some(),
+            Estado::Mapa => false,
         }
     }
 }
@@ -115,7 +122,7 @@ impl Nucleo {
         match &mut *travar(&o.estado) {
             Estado::Evento { manual, aceso } => *aceso = *manual,
             Estado::Semaforo { quantos, .. } => *quantos -= 1,
-            Estado::Thread { .. } | Estado::Processo { .. } => {}
+            Estado::Thread { .. } | Estado::Processo { .. } | Estado::Mapa => {}
             Estado::Mutex {
                 dono,
                 vezes,
@@ -233,7 +240,9 @@ fn sinalizar(n: &mut Nucleo, o: &Arc<Objeto>) -> Result<(), u32> {
             *dono = 0;
             n.tomados.retain(|(_, m)| !Arc::ptr_eq(m, o));
         }
-        Estado::Thread { .. } | Estado::Processo { .. } => return Err(ERRO_HANDLE_INVALIDO),
+        Estado::Thread { .. } | Estado::Processo { .. } | Estado::Mapa => {
+            return Err(ERRO_HANDLE_INVALIDO)
+        }
     }
     n.avisar(o);
     Ok(())
@@ -262,7 +271,7 @@ pub fn terminou(o: &Arc<Objeto>, codigo: u32) {
 }
 
 pub extern "win64" fn wait_for_single_object(handle: usize, ms: u32) -> u32 {
-    match objeto(handle) {
+    match para_esperar(handle) {
         Ok(o) => esperar(vec![o], false, ms, None),
         Err(e) => falhar(e, FALHOU),
     }
@@ -286,7 +295,7 @@ pub unsafe extern "win64" fn wait_for_multiple_objects(
     }
     // SAFETY: garantido por quem chama.
     let handles = (0..n as usize).map(|i| unsafe { handles.add(i).read_unaligned() });
-    let objetos = match handles.map(objeto).collect::<Result<Vec<_>, _>>() {
+    let objetos = match handles.map(para_esperar).collect::<Result<Vec<_>, _>>() {
         Ok(o) => o,
         Err(e) => return falhar(e, FALHOU),
     };
@@ -311,45 +320,54 @@ pub unsafe extern "win64" fn wait_for_multiple_objects_ex(
 }
 
 pub extern "win64" fn signal_object_and_wait(sinal: usize, espera: usize, ms: u32, _: i32) -> u32 {
-    match objeto(sinal).and_then(|s| Ok((s, objeto(espera)?))) {
+    match objeto(sinal).and_then(|s| Ok((s, para_esperar(espera)?))) {
         Ok((s, o)) => esperar(vec![o], false, ms, Some(&s)),
         Err(e) => falhar(e, FALHOU),
     }
 }
 
-/// Cria ou, se o nome já existir, abre. O nome só vale dentro deste processo.
-fn criar(seguranca: *const Seguranca, nome: Option<String>, estado: Estado) -> usize {
-    let mut n = travar(&NUCLEO);
-    let mut aviso = 0;
-    let o = match nome.filter(|n| !n.is_empty()).map(|n| chave(&n)) {
-        None => Objeto::novo(estado, None),
-        Some(Err(e)) => return falhar(e, 0),
-        Some(Ok(nome)) => {
-            let nomes = n.nomes.get_or_insert_default();
-            if let Some(o) = nomes.get(&nome).and_then(Weak::upgrade) {
-                if std::mem::discriminant(&*travar(&o.estado)) != std::mem::discriminant(&estado) {
-                    return falhar(ERRO_HANDLE_INVALIDO, 0);
-                }
-                aviso = ERRO_JA_EXISTE;
-                o
-            } else {
-                let o = Objeto::novo(estado, None);
-                nomes.retain(|_, o| o.strong_count() > 0);
-                nomes.insert(nome, Arc::downgrade(&o));
-                o
-            }
-        }
+/// Cria ou, se o nome já existir, abre. O nome só vale dentro deste processo. Devolve também se
+/// já existia.
+pub fn criar_com_nome(
+    nome: Option<String>,
+    tipo: Tipo,
+    novo: impl FnOnce() -> Result<Arc<Objeto>, u32>,
+) -> Result<(Arc<Objeto>, bool), u32> {
+    let Some(nome) = nome.filter(|n| !n.is_empty()) else {
+        return Ok((novo()?, false));
     };
+    let nome = chave(&nome)?;
+    let mut n = travar(&NUCLEO);
+    let nomes = n.nomes.get_or_insert_default();
+    if let Some(o) = nomes.get(&nome).and_then(Weak::upgrade) {
+        if std::mem::discriminant(&*travar(&o.estado)) != tipo {
+            return Err(ERRO_HANDLE_INVALIDO);
+        }
+        return Ok((o, true));
+    }
+    let o = novo()?;
+    nomes.retain(|_, o| o.strong_count() > 0);
+    nomes.insert(nome, Arc::downgrade(&o));
+    Ok((o, false))
+}
+
+fn criar(seguranca: *const Seguranca, nome: Option<String>, estado: Estado) -> usize {
     // Mutex que já nasce tomado.
     let eu = id_da_thread();
-    let meu = matches!(*travar(&o.estado), Estado::Mutex { dono, .. } if dono == eu);
-    if meu && aviso == 0 {
-        n.tomados.push((eu, o.clone()));
+    let meu = matches!(estado, Estado::Mutex { dono, .. } if dono == eu);
+    let tipo = std::mem::discriminant(&estado);
+    let achado = criar_com_nome(nome, tipo, || Ok(Objeto::novo(estado, None)));
+    let (o, existia) = match achado {
+        Ok(r) => r,
+        Err(e) => return falhar(e, 0),
+    };
+    if meu && !existia {
+        travar(&NUCLEO).tomados.push((eu, o.clone()));
     }
-    drop(n);
     // SAFETY: as funções públicas exigem que seja nulo ou legível.
     let herda = unsafe { herdavel(seguranca) };
-    falhar(aviso, por_na_tabela(Coisa::Objeto(o), herda))
+    let aviso = if existia { ERRO_JA_EXISTE } else { 0 };
+    falhar(aviso, por_na_tabela(Coisa::Objeto(o, canais::TUDO), herda))
 }
 
 fn chave(nome: &str) -> Result<String, u32> {
@@ -368,16 +386,20 @@ fn chave(nome: &str) -> Result<String, u32> {
 unsafe fn abrir(herda: i32, nome: *const u16, serve: fn(&Estado) -> bool) -> usize {
     // SAFETY: garantido por quem chama.
     let nome = unsafe { ler_nome(nome) }.unwrap_or_default();
-    let achado = chave(&nome).and_then(|nome| {
-        let n = travar(&NUCLEO);
-        let o = n.nomes.as_ref().and_then(|m| m.get(&nome)?.upgrade());
-        o.ok_or(ERRO_ARQUIVO_NAO_ACHADO)
-    });
-    match achado {
-        Ok(o) if serve(&travar(&o.estado)) => por_na_tabela(Coisa::Objeto(o), herda != 0),
-        Ok(_) => falhar(ERRO_HANDLE_INVALIDO, 0),
+    match achar_nome(&nome, serve) {
+        Ok(o) => por_na_tabela(Coisa::Objeto(o, canais::TUDO), herda != 0),
         Err(e) => falhar(e, 0),
     }
+}
+
+/// Objeto vivo com este nome, se for do tipo esperado.
+pub fn achar_nome(nome: &str, serve: fn(&Estado) -> bool) -> Result<Arc<Objeto>, u32> {
+    let nome = chave(nome)?;
+    let n = travar(&NUCLEO);
+    let o = n.nomes.as_ref().and_then(|m| m.get(&nome)?.upgrade());
+    let o = o.ok_or(ERRO_ARQUIVO_NAO_ACHADO)?;
+    let certo = serve(&travar(&o.estado));
+    certo.then_some(o).ok_or(ERRO_HANDLE_INVALIDO)
 }
 
 /// # Safety

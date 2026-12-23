@@ -404,6 +404,7 @@ impl Pedido {
     }
 }
 const SEM_MEMORIA: u32 = 0xc000_0017;
+const PAGINA_DE_GUARDA: u32 = 0x8000_0001;
 const HEAP_ESTRAGADO: u32 = 0xc000_0374;
 
 com_contexto! {
@@ -1028,7 +1029,24 @@ pub fn receber_falta(f: &Falta, e: &Estado) -> [u64; 4] {
     ]
 }
 
+/// Já fora do sinal, na pilha do programa: aqui se pode travar.
 unsafe extern "win64" fn tratar_falta(r: &mut Registro, c: &mut Contexto) -> ! {
+    thread_local! {
+        /// Onde e em que instrução um acesso foi repetido por último.
+        static REPETIDO: Cell<(u64, u64)> = const { Cell::new((0, 0)) };
+    }
+    if r.codigo == ACESSO && r.info[1] != u64::MAX {
+        let este = (c.rip, r.info[1]);
+        match memoria::recusada(r.info[1] as usize, r.info[0]) {
+            memoria::Recusa::Guarda => r.codigo = PAGINA_DE_GUARDA,
+            // Duas vezes seguidas no mesmo lugar não é corrida: a falha é de verdade.
+            memoria::Recusa::Liberada if REPETIDO.replace(este) != este => {
+                // SAFETY: volta ao ponto em que a falta aconteceu.
+                unsafe { restaurar(c) }
+            }
+            _ => {}
+        }
+    }
     despachar(r, c)
 }
 

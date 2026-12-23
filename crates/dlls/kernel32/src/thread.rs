@@ -24,6 +24,8 @@ pub struct Tls {
 thread_local! {
     /// Começo, fim da parte utilizável da pilha e se a reserva já foi aberta.
     static PILHA: Cell<(u64, u64, bool)> = const { Cell::new((0, 0, true)) };
+    /// Página mais baixa que a pilha já pareceu usar.
+    static MENOR_USO: Cell<usize> = const { Cell::new(usize::MAX) };
     /// Memória que precisa durar tanto quanto a thread.
     static BLOCOS: RefCell<Vec<Memoria>> = const { RefCell::new(Vec::new()) };
 }
@@ -32,6 +34,30 @@ thread_local! {
 pub fn pilha() -> (u64, u64) {
     let (baixo, alto, _) = PILHA.get();
     (baixo, alto)
+}
+
+/// Como o endereço aparece em `VirtualQuery`, se for da pilha desta thread: começo da pilha, fim
+/// do trecho e proteção. No Windows a pilha cresce aos poucos, com três páginas de guarda antes da
+/// parte em uso; aqui ela já nasce inteira, e a divisão é calculada pelo que a thread já usou.
+pub fn trecho_da_pilha(endereco: usize) -> Option<(usize, usize, u32)> {
+    const FOLGA: usize = 4 * PAGINA;
+    const COM_GUARDA: usize = 3 * PAGINA;
+    let aqui = 0u8;
+    let (baixo, alto) = pilha();
+    let (baixo, alto) = (baixo as usize, (alto as usize).next_multiple_of(PAGINA));
+    if !(baixo..alto).contains(&endereco) {
+        return None;
+    }
+    let topo = &raw const aqui as usize / PAGINA * PAGINA;
+    let usada = topo.saturating_sub(FOLGA).min(MENOR_USO.get());
+    let usada = usada.max(baixo + PAGINA + COM_GUARDA);
+    MENOR_USO.set(usada);
+    let guarda = usada - COM_GUARDA;
+    Some(match endereco {
+        e if e >= usada => (baixo, alto, 4),
+        e if e >= guarda => (baixo, usada, 4 | memoria::GUARDA),
+        _ => (baixo, guarda, memoria::VAZIA),
+    })
 }
 
 /// Se o endereço está na reserva trancada, abre a reserva. Chamada dentro de sinal.
@@ -314,7 +340,9 @@ pub unsafe extern "win64" fn create_thread(
         unsafe { id.write_unaligned(dados_de(&o).id.load(SeqCst)) };
     }
     // SAFETY: garantido por quem chama.
-    por_na_tabela(Coisa::Objeto(o), unsafe { herdavel(seguranca) })
+    por_na_tabela(Coisa::Objeto(o, canais::TUDO), unsafe {
+        herdavel(seguranca)
+    })
 }
 
 pub extern "win64" fn exit_thread(codigo: u32) -> ! {
@@ -360,7 +388,7 @@ pub extern "win64" fn open_thread(_acesso: u32, herda: i32, id: u32) -> usize {
         .find(|o| dados_de(o).id.load(SeqCst) == id)
         .cloned();
     match achada {
-        Some(o) => por_na_tabela(Coisa::Objeto(o), herda != 0),
+        Some(o) => por_na_tabela(Coisa::Objeto(o, canais::TUDO), herda != 0),
         None => falhar(ERRO_PARAMETRO_INVALIDO, 0),
     }
 }

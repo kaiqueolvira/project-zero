@@ -29,7 +29,7 @@ Uma linha por parte do [mapa](01-mapa-do-sistema.md). Quando a parte começa, as
 | N05 | Sincronização em modo usuário | N01 | Seção crítica; SRW; condição; espera por endereço | Teste de concorrência sem travar | a fazer |
 | A01 | Arquivos, diretórios e caminhos | N01 | Trava de trechos; datas; versões `A`; partilha entre processos | Mesmos retornos e códigos de erro | parcial |
 | A02 | Processos, threads e ambiente | N01 | Herdar eventos e mutex; pipes com nome; suspender thread em execução | Um programa inicia outro e lê sua saída | parcial |
-| A03 | Memória e módulos | N01 | Memória virtual; módulos; busca de função | Mesmos retornos e códigos de erro | a fazer |
+| A03 | Memória e módulos | N01 | Memória de outro processo; Toolhelp; `.mui` | Mesmos retornos e códigos de erro | parcial |
 | A04 | Console e pseudoconsole | A02 | Saída; entrada; modos; pseudoconsole | Programa interativo de console funciona | a fazer |
 | A05 | Registro (API) | F04, F05, N01 | Abrir; ler; gravar; enumerar | Mesmos retornos que a API real | a fazer |
 | A06 | Texto, locale e conversões | F10, N01 | Conversões; comparação; formatos regionais | Mesmo resultado para lista ampla de idiomas | a fazer |

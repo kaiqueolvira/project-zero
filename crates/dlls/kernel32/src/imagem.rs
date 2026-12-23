@@ -5,7 +5,7 @@ use crate::Tls;
 use basculante_formatos::pe::{
     Destino, Executavel, Exportacao, Importacao, Secao, DIRETORIO_EXCECOES,
 };
-use basculante_plataforma::{Memoria, Permissao, PAGINA};
+use basculante_plataforma::{paginas, Memoria, Permissao, PAGINA};
 
 const X86_64: u16 = 0x8664;
 const SEM_RELOCACOES: u16 = 0x0001;
@@ -193,8 +193,20 @@ impl Imagem {
     }
 
     /// Dá a cada seção só as permissões que ela declara. Devolve a proteção de cada página.
-    pub fn proteger(&self) -> Result<Vec<u32>, Erro> {
-        proteger(&self.memoria, &self.secoes, self.cabecalhos, self.tamanho).map_err(Erro::formato)
+    ///
+    /// O segundo valor diz se dá para saber depois quais páginas foram escritas; nesse caso, as de
+    /// dados começam como cópia (8 em vez de 4), como no Windows.
+    pub fn proteger(&self) -> Result<(Vec<u32>, bool), Erro> {
+        // SAFETY: a imagem está toda legível e ninguém a usa antes de ser protegida.
+        let conta = unsafe { paginas::tornar_copia(self.memoria.endereco(), self.tamanho) }.is_ok();
+        let r = proteger(&self.memoria, &self.secoes, self.cabecalhos, self.tamanho);
+        let mut protecoes = r.map_err(Erro::formato)?;
+        if conta {
+            for p in protecoes.iter_mut().filter(|p| matches!(p, 4 | 0x40)) {
+                *p *= 2;
+            }
+        }
+        Ok((protecoes, conta))
     }
 
     /// Só a memória, sem permissão de gravar nem executar.
@@ -307,6 +319,7 @@ fn proteger(
             (false, false, true) => 2,
             (false, true, _) => 4,
             (true, _, false) => 0x10,
+            (true, true, _) => 0x40,
             (true, _, true) => 0x20,
         };
         let r = memoria.proteger(posicao, tamanho, p);
@@ -339,7 +352,8 @@ fn proteger(
         livre = inicio.saturating_add(ocupado);
         let p = Permissao {
             executar: s.opcoes & 0x2000_0000 != 0,
-            ler: s.opcoes & 0x4000_0000 != 0,
+            // Página só de execução também pode ser lida, como no Windows.
+            ler: s.opcoes & 0x6000_0000 != 0,
             gravar: s.opcoes & 0x8000_0000 != 0,
         };
         if p.gravar && p.executar {

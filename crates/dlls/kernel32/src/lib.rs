@@ -17,14 +17,17 @@ mod excecoes;
 mod globais;
 mod heap;
 mod imagem;
+mod mapas;
 mod memoria;
 mod modulos;
 mod objetos;
 mod por_thread;
 mod processo;
+mod recursos;
 mod sincronia;
 mod texto;
 mod thread;
+mod vizinhos;
 
 pub use criacao::{receber, Recebido};
 pub use modulos::Erro;
@@ -48,6 +51,7 @@ const ERRO_ACABARAM_OS_ARQUIVOS: u32 = 18;
 const ERRO_TAMANHO_ERRADO: u32 = 24;
 const ERRO_FALHA_GERAL: u32 = 31;
 const ERRO_PARTILHA: u32 = 32;
+const ERRO_PEDIDO_SEM_SUPORTE: u32 = 50;
 const ERRO_REDE_NAO_ACHADA: u32 = 53;
 const ERRO_ARQUIVO_EXISTE: u32 = 80;
 const ERRO_PARAMETRO_INVALIDO: u32 = 87;
@@ -60,6 +64,7 @@ const ERRO_FUNCAO_NAO_ACHADA: u32 = 127;
 const ERRO_SEM_SUPORTE: u32 = 120;
 const ERRO_POSICAO_NEGATIVA: u32 = 131;
 const ERRO_PASTA_NAO_VAZIA: u32 = 145;
+const ERRO_OCUPADO: u32 = 170;
 const ERRO_ORDINAL_INVALIDO: u32 = 182;
 const ERRO_JA_EXISTE: u32 = 183;
 const ERRO_NAO_E_PROGRAMA: u32 = 193;
@@ -70,10 +75,18 @@ const ERRO_CANAL_FECHANDO: u32 = 232;
 const ERRO_PASTA_INVALIDA: u32 = 267;
 const ERRO_NAO_E_O_DONO: u32 = 288;
 const ERRO_SEMAFORO_CHEIO: u32 = 298;
+const ERRO_COPIA_PARCIAL: u32 = 299;
+const ERRO_ENDERECO_INVALIDO: u32 = 487;
 const ERRO_ACESSO_A_MEMORIA: u32 = 998;
 const ERRO_OPCOES_INVALIDAS: u32 = 1004;
+const ERRO_ARQUIVO_VAZIO: u32 = 1006;
 const ERRO_TEXTO_INVALIDO: u32 = 1113;
 const ERRO_ENTRADA_FALHOU: u32 = 1114;
+const ERRO_MAL_ALINHADO: u32 = 1132;
+const ERRO_ARQUIVO_MAPEADO: u32 = 1224;
+const ERRO_SEM_PRIVILEGIO: u32 = 1314;
+const ERRO_SEM_RECURSOS: u32 = 1450;
+const ERRO_SEM_LIMITE: u32 = 1455;
 const ERRO_PRAZO_ACABOU: u32 = 1460;
 const ERRO_PEDIDO_INVALIDO: u32 = 15700;
 
@@ -158,6 +171,8 @@ funcoes! {
     b"CreateEventA" => objetos::create_event_a,
     b"CreateEventExW" => objetos::create_event_ex_w,
     b"CreateEventW" => objetos::create_event_w,
+    b"CreateFileMappingA" => mapas::create_file_mapping_a,
+    b"CreateFileMappingW" => mapas::create_file_mapping_w,
     b"CreateFileW" => arquivos::create_file,
     b"CreateMutexA" => objetos::create_mutex_a,
     b"CreateMutexExW" => objetos::create_mutex_ex_w,
@@ -176,6 +191,18 @@ funcoes! {
     b"DuplicateHandle" => canais::duplicate_handle,
     b"EncodePointer" => processo::encode_pointer,
     b"EnterCriticalSection" => sincronia::enter_critical_section,
+    b"EnumResourceLanguagesA" => recursos::enum_resource_languages_a,
+    b"EnumResourceLanguagesExA" => recursos::enum_resource_languages_ex_a,
+    b"EnumResourceLanguagesExW" => recursos::enum_resource_languages_ex_w,
+    b"EnumResourceLanguagesW" => recursos::enum_resource_languages_w,
+    b"EnumResourceNamesA" => recursos::enum_resource_names_a,
+    b"EnumResourceNamesExA" => recursos::enum_resource_names_ex_a,
+    b"EnumResourceNamesExW" => recursos::enum_resource_names_ex_w,
+    b"EnumResourceNamesW" => recursos::enum_resource_names_w,
+    b"EnumResourceTypesA" => recursos::enum_resource_types_a,
+    b"EnumResourceTypesExA" => recursos::enum_resource_types_ex_a,
+    b"EnumResourceTypesExW" => recursos::enum_resource_types_ex_w,
+    b"EnumResourceTypesW" => recursos::enum_resource_types_w,
     b"ExitProcess" => processo::exit_process,
     b"ExitThread" => thread::exit_thread,
     b"ExpandEnvironmentStringsW" => ambiente::expand_environment_strings,
@@ -184,14 +211,21 @@ funcoes! {
     b"FindFirstFileExW" => busca::find_first_file_ex,
     b"FindFirstFileW" => busca::find_first_file,
     b"FindNextFileW" => busca::find_next_file,
+    b"FindResourceA" => recursos::find_resource_a,
+    b"FindResourceExA" => recursos::find_resource_ex_a,
+    b"FindResourceExW" => recursos::find_resource_ex_w,
+    b"FindResourceW" => recursos::find_resource_w,
     b"FlsAlloc" => por_thread::fls_alloc,
     b"FlsFree" => por_thread::fls_free,
     b"FlsGetValue" => por_thread::fls_get_value,
     b"FlsSetValue" => por_thread::fls_set_value,
     b"FlushFileBuffers" => canais::flush_file_buffers,
+    b"FlushInstructionCache" => memoria::flush_instruction_cache,
+    b"FlushViewOfFile" => mapas::flush_view_of_file,
     b"FreeEnvironmentStringsW" => ambiente::free_environment_strings,
     b"FreeLibrary" => modulos::free_library,
     b"FreeLibraryAndExitThread" => modulos::free_library_and_exit_thread,
+    b"FreeResource" => recursos::free_resource,
     b"GetACP" => texto::get_acp,
     b"GetCPInfo" => texto::get_cp_info,
     b"GetCommandLineA" => processo::get_command_line_a,
@@ -216,6 +250,7 @@ funcoes! {
     b"GetFileType" => canais::get_file_type,
     b"GetFullPathNameW" => caminhos::get_full_path_name,
     b"GetHandleInformation" => canais::get_handle_information,
+    b"GetLargePageMinimum" => vizinhos::get_large_page_minimum,
     b"GetLastError" => get_last_error,
     b"GetLocalTime" => processo::get_system_time,
     b"GetLogicalDrives" => caminhos::get_logical_drives,
@@ -225,7 +260,9 @@ funcoes! {
     b"GetModuleHandleExA" => modulos::get_module_handle_ex_a,
     b"GetModuleHandleExW" => modulos::get_module_handle_ex_w,
     b"GetModuleHandleW" => modulos::get_module_handle_w,
+    b"GetNativeSystemInfo" => memoria::get_system_info,
     b"GetOEMCP" => texto::get_acp,
+    b"GetPhysicallyInstalledSystemMemory" => vizinhos::get_physically_installed_memory,
     b"GetProcAddress" => modulos::get_proc_address,
     b"GetProcessHeap" => heap::get_process_heap,
     b"GetProcessHeaps" => heap::get_process_heaps,
@@ -246,6 +283,7 @@ funcoes! {
     b"GlobalFree" => globais::global_free,
     b"GlobalHandle" => globais::global_handle,
     b"GlobalLock" => globais::global_lock,
+    b"GlobalMemoryStatusEx" => vizinhos::global_memory_status_ex,
     b"GlobalReAlloc" => globais::global_realloc,
     b"GlobalSize" => globais::global_size,
     b"GlobalUnlock" => globais::global_unlock,
@@ -276,14 +314,29 @@ funcoes! {
     b"InterlockedFlushSList" => sincronia::flush_slist,
     b"InterlockedPopEntrySList" => sincronia::pop_entry_slist,
     b"InterlockedPushEntrySList" => sincronia::push_entry_slist,
+    b"IsBadCodePtr" => vizinhos::is_bad_code_ptr,
+    b"IsBadHugeReadPtr" => vizinhos::is_bad_read_ptr,
+    b"IsBadHugeWritePtr" => vizinhos::is_bad_write_ptr,
+    b"IsBadReadPtr" => vizinhos::is_bad_read_ptr,
+    b"IsBadStringPtrA" => vizinhos::is_bad_string_ptr_a,
+    b"IsBadStringPtrW" => vizinhos::is_bad_string_ptr_w,
+    b"IsBadWritePtr" => vizinhos::is_bad_write_ptr,
     b"IsDebuggerPresent" => processo::is_debugger_present,
     b"IsProcessorFeaturePresent" => processo::is_processor_feature_present,
     b"IsValidCodePage" => texto::is_valid_code_page,
+    b"K32EnumProcessModules" => modulos::enum_process_modules,
+    b"K32EnumProcessModulesEx" => modulos::enum_process_modules_ex,
+    b"K32GetModuleBaseNameA" => modulos::get_module_base_name_a,
+    b"K32GetModuleBaseNameW" => modulos::get_module_base_name_w,
+    b"K32GetModuleFileNameExA" => modulos::get_module_file_name_ex_a,
+    b"K32GetModuleFileNameExW" => modulos::get_module_file_name_ex_w,
+    b"K32GetModuleInformation" => modulos::get_module_information,
     b"LeaveCriticalSection" => sincronia::leave_critical_section,
     b"LoadLibraryA" => modulos::load_library_a,
     b"LoadLibraryExA" => modulos::load_library_ex_a,
     b"LoadLibraryExW" => modulos::load_library_ex_w,
     b"LoadLibraryW" => modulos::load_library_w,
+    b"LoadResource" => recursos::load_resource,
     b"LocalAlloc" => globais::local_alloc,
     b"LocalFlags" => globais::local_flags,
     b"LocalFree" => globais::global_free,
@@ -292,9 +345,14 @@ funcoes! {
     b"LocalReAlloc" => globais::local_realloc,
     b"LocalSize" => globais::global_size,
     b"LocalUnlock" => globais::local_unlock,
+    b"LockResource" => recursos::lock_resource,
+    b"MapViewOfFile" => mapas::map_view_of_file,
+    b"MapViewOfFileEx" => mapas::map_view_of_file_ex,
     b"MoveFileExW" => arquivos::move_file_ex,
     b"MultiByteToWideChar" => texto::multi_byte_to_wide_char,
     b"OpenEventW" => objetos::open_event_w,
+    b"OpenFileMappingA" => mapas::open_file_mapping_a,
+    b"OpenFileMappingW" => mapas::open_file_mapping_w,
     b"OpenMutexW" => objetos::open_mutex_w,
     b"OpenProcess" => criacao::open_process,
     b"OpenThread" => thread::open_thread,
@@ -304,6 +362,7 @@ funcoes! {
     b"QueryPerformanceFrequency" => processo::query_performance_frequency,
     b"RaiseException" => excecoes::raise_exception,
     b"ReadFile" => canais::read_file,
+    b"ReadProcessMemory" => vizinhos::read_process_memory,
     b"ReleaseMutex" => objetos::release_mutex,
     b"ReleaseSRWLockExclusive" => sincronia::release_srw_lock_exclusive,
     b"ReleaseSRWLockShared" => sincronia::release_srw_lock_shared,
@@ -330,6 +389,7 @@ funcoes! {
     b"SetEnvironmentVariableW" => ambiente::set_environment_variable_w,
     b"SetEvent" => objetos::set_event,
     b"SetFileAttributesW" => arquivos::set_file_attributes,
+    b"SetFilePointer" => canais::set_file_pointer,
     b"SetFilePointerEx" => canais::set_file_pointer_ex,
     b"SetFileTime" => canais::set_file_time,
     b"SetHandleInformation" => canais::set_handle_information,
@@ -338,6 +398,7 @@ funcoes! {
     b"SetThreadPriority" => thread::set_thread_priority,
     b"SetUnhandledExceptionFilter" => excecoes::set_unhandled_exception_filter,
     b"SignalObjectAndWait" => objetos::signal_object_and_wait,
+    b"SizeofResource" => recursos::sizeof_resource,
     b"Sleep" => thread::sleep,
     b"SleepConditionVariableCS" => sincronia::sleep_condition_variable_cs,
     b"SleepConditionVariableSRW" => sincronia::sleep_condition_variable_srw,
@@ -354,9 +415,18 @@ funcoes! {
     b"TryAcquireSRWLockShared" => sincronia::try_acquire_srw_lock_shared,
     b"TryEnterCriticalSection" => sincronia::try_enter_critical_section,
     b"UnhandledExceptionFilter" => excecoes::unhandled_exception_filter,
+    b"UnmapViewOfFile" => mapas::unmap_view_of_file,
     b"UpdateProcThreadAttribute" => criacao::update_attribute,
+    b"VirtualAlloc" => memoria::virtual_alloc,
+    b"VirtualAllocEx" => memoria::virtual_alloc_ex,
+    b"VirtualFree" => memoria::virtual_free,
+    b"VirtualFreeEx" => memoria::virtual_free_ex,
+    b"VirtualLock" => memoria::virtual_lock,
     b"VirtualProtect" => memoria::virtual_protect,
+    b"VirtualProtectEx" => memoria::virtual_protect_ex,
     b"VirtualQuery" => memoria::virtual_query,
+    b"VirtualQueryEx" => memoria::virtual_query_ex,
+    b"VirtualUnlock" => memoria::virtual_unlock,
     b"WaitForMultipleObjects" => objetos::wait_for_multiple_objects,
     b"WaitForMultipleObjectsEx" => objetos::wait_for_multiple_objects_ex,
     b"WaitForSingleObject" => objetos::wait_for_single_object,
@@ -368,6 +438,7 @@ funcoes! {
     b"WakeConditionVariable" => sincronia::wake_condition_variable,
     b"WideCharToMultiByte" => texto::wide_char_to_multi_byte,
     b"WriteFile" => canais::write_file,
+    b"WriteProcessMemory" => vizinhos::write_process_memory,
 }
 
 pendentes! {

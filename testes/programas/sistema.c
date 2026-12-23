@@ -143,8 +143,8 @@ void inicio(void) {
     VER(GetModuleFileNameW(0, caminho, 0));
 
     escrever("-- protecao\n");
-#define PROTEGER(p, n, nova) do { velha = 0x999; VERBOOL(VirtualProtect((void *)(p), n, nova, &velha)); /* 8 é página de dados ainda não escrita: nós só temos 4 */ \
-    numero("  velha", velha == 8 ? 4 : velha); } while (0)
+#define PROTEGER(p, n, nova) do { velha = 0x999; VERBOOL(VirtualProtect((void *)(p), n, nova, &velha)); \
+    numero("  velha", velha); } while (0)
     u32 velha;
     PROTEGER(fixas, 100, 4);
     *(volatile unsigned char *)fixas = 8;
@@ -170,7 +170,7 @@ void inicio(void) {
     struct { u64 inicio, dono; u32 original, parte; u64 tamanho; u32 estado, protecao, tipo, sobra; } r;
     u64 base = (u64)GetModuleHandleW(0);
 #define CONSULTAR(p, com_tamanho) do { u64 onde = (u64)(p); numero("consulta", (u32)VirtualQuery((void *)onde, &r, sizeof r)); numero("  pagina", r.inicio == (onde & ~4095ull)); \
-    numero("  do programa", r.dono == base); numero("  original", r.original); numero("  estado", r.estado); numero("  protecao", r.protecao == 8 ? 4 : r.protecao); numero("  tipo", r.tipo); \
+    numero("  do programa", r.dono == base); numero("  original", r.original); numero("  estado", r.estado); numero("  protecao", r.protecao); numero("  tipo", r.tipo); \
     if (com_tamanho) numero("  tamanho", (u32)r.tamanho); } while (0)
     CONSULTAR(base, 1); CONSULTAR(base + 100, 1); CONSULTAR(&inicio, 1); CONSULTAR("texto", 1); CONSULTAR(paginas, 0);
     PROTEGER(paginas + 4096, 1, 2); CONSULTAR(paginas + 4096, 1); PROTEGER(paginas + 4096, 1, 1); CONSULTAR(paginas + 5000, 1); PROTEGER(paginas + 4096, 1, 4);
