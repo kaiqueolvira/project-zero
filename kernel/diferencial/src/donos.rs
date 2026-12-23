@@ -1,7 +1,7 @@
 //! Cria objetos com nome usando uma ficha e tenta abri-los com outra, no Windows e no modelo.
 //! Os objetos são deste processo e somem ao fechar.
 
-use crate::seguranca::{fichas, Sorte, H};
+use crate::seguranca::{fichas, Gravador, Sorte, H};
 use basculante_comum::estado::{Erro, Estado, Id, Tipo};
 use basculante_comum::regioes::Secao;
 use basculante_comum::seguranca::*;
@@ -152,8 +152,8 @@ fn duplicar(h: H, acesso: u32) -> (H, Resposta) {
     })
 }
 
-pub fn rodar(total: u64, semente: u64) -> bool {
-    let mut s = Sorte(semente * 0x9e37_79b9_7f4a_7c15 | 1);
+pub fn rodar(total: u64, semente: u64, mut gravador: Option<&mut Gravador>) -> bool {
+    let mut s = Sorte((semente * 0x9e37_79b9_7f4a_7c15) | 1);
     let nome = |n: u64| -> Vec<u16> { format!("Local\\basculante-{}-{n}\0", std::process::id()).encode_utf16().collect() };
     // Só servem as fichas que alcançam a pasta de nomes da sessão.
     let livre = Descritor {
@@ -178,6 +178,10 @@ pub fn rodar(total: u64, semente: u64) -> bool {
     let herdadas: Vec<_> = herdadas.into_iter().map(|r| Regra { acesso: 0x1000_0000, ..r }).collect();
     let mut diferentes = 0;
     let mut contas = [0; 4];
+    if let Some(g) = &mut gravador {
+        g.descritor(Some(&Descritor { permissoes: Some(herdadas.clone()), ..Default::default() }));
+        g.numero(total as u32);
+    }
     for n in 0..total {
         let (ha, a) = &fichas[s.ate(fichas.len() as u64) as usize];
         let (hb, b) = &fichas[s.ate(fichas.len() as u64) as usize];
@@ -213,7 +217,7 @@ pub fn rodar(total: u64, semente: u64) -> bool {
         let nome = nome(n);
         let pedido = acesso(&mut s);
         // Uma seção sem execução não pede para executar.
-        let pedido_ao_criar = if especie == 4 { 0xf_0007 } else { m.tudo };
+        let pedido_ao_criar = if especie == 4 { Secao::nova(4, 4096).expect("seção").acesso() } else { m.tudo };
 
         usar(*ha);
         let (h1, criado) = criar(especie, &nome, bytes.as_deref());
@@ -257,6 +261,17 @@ pub fn rodar(total: u64, semente: u64) -> bool {
         let nosso_aberto = nosso_aberto.map_or(Err(0), |r| ver(&e, pb, r));
         let nosso_de_novo = if meu.is_some() { let r = e.criar(pb, nome(), tipo(especie), pedido_ao_criar, false); ver(&e, pb, r) } else { Err(0) };
         let nosso_trocado = meu.map(|h| e.mudar_descritor(pa, h, quais, &troca).map(|()| e.descritor(pa, h, 0x17).expect("ler")).map_err(codigo));
+        if let Some(g) = &mut gravador {
+            let (a, b) = (g.ficha(a), g.ficha(b));
+            [a, b, especie as u32, pedido, segundo, quais].into_iter().for_each(|v| g.numero(v));
+            g.descritor(dado.as_ref());
+            g.descritor(Some(&troca));
+            [criado, aberto, dobrado, de_novo].into_iter().for_each(|r| g.resposta(r.map(|r| r.0)));
+            g.descritor(guardado.as_ref());
+            let t = trocado.clone().unwrap_or(Err(0));
+            g.resposta(t.as_ref().map(|_| 0).map_err(|e| *e));
+            g.descritor(t.ok().as_ref());
+        }
         contas[0] += u32::from(criado.is_ok());
         contas[1] += u32::from(aberto.is_ok());
         contas[2] += u32::from(de_novo.is_ok());

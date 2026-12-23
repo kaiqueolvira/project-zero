@@ -23,6 +23,11 @@ pub const PRIVILEGIO_RESTAURAR: u32 = 18;
 pub const PRIVILEGIO_DEPURAR: u32 = 20;
 pub const PRIVILEGIO_ATRAVESSAR: u32 = 23;
 pub const PRIVILEGIO_MUDAR_ROTULO: u32 = 32;
+/// Os números de 2 a 36.
+const TODOS_OS_PRIVILEGIOS: u64 = (1 << 37) - 4;
+pub const PRIVILEGIO_DAR_FICHA: u32 = 3;
+pub const PRIVILEGIO_SISTEMA: u32 = 7;
+pub const PRIVILEGIO_REPRESENTAR: u32 = 29;
 /// Os que ficam ligados quando a integridade cai abaixo da comum: atravessar pastas, desencaixar e
 /// aumentar o conjunto de trabalho.
 const PRIVILEGIOS_INOFENSIVOS: u64 = 1 << 23 | 1 << 25 | 1 << 33;
@@ -37,6 +42,13 @@ pub const SO_PARA_NEGAR: u32 = 0x10;
 pub const ROTULO_DE_GRUPO: u32 = 0x20;
 
 pub const MEDIO: u32 = 0x2000;
+
+/// Lê uma identidade em `b` e anda com a posição.
+pub fn proximo(b: &[u8], i: &mut usize) -> Option<Sid> {
+    let s = Sid::ler(b.get(*i..)?)?;
+    *i += s.0.len();
+    Some(s)
+}
 
 /// Uma identidade, na forma binária.
 #[derive(Clone, PartialEq, Eq, Debug, PartialOrd, Ord)]
@@ -250,6 +262,8 @@ pub const DE_JOB: Mapa = mapa(0x2_0004, 0x2_000b, 0x12_0000, 0x1f_003f);
 pub const DE_SECAO: Mapa = mapa(0x2_0005, 0x2_0002, 0x2_0008, 0xf_001f);
 pub const DE_PROCESSO: Mapa = mapa(0x2_0410, 0x2_0bea, 0x12_1001, 0x1f_ffff);
 pub const DE_THREAD: Mapa = mapa(0x2_0048, 0x2_0437, 0x12_1800, 0x1f_ffff);
+/// Tipo nosso: ligar-se conta como gravar, então quem tem integridade menor não se liga.
+pub const DE_PORTA: Mapa = mapa(0x2_0000, 0x2_0001, 0x12_0000, 0x1f_0003);
 pub const DE_FICHA: Mapa = mapa(0x2_001a, 0x2_01e0, 0x2_0005, 0xf_01ff);
 
 /// Direitos completos de processo e de thread que trazem junto a versão limitada. Medido: mexer na
@@ -319,6 +333,95 @@ fn conceder(r: u32) -> Result<u32, Recusa> {
 }
 
 impl Ficha {
+    /// A do primeiro programa: a conta do sistema, com todos os privilégios.
+    pub fn sistema() -> Self {
+        let eu = Sid::novo(5, &[18]);
+        let administradores = Sid::novo(5, &[32, 544]);
+        let regra = |acesso, quem: &Sid| Regra { tipo: PERMITE, sinais: 0, acesso, quem: quem.clone() };
+        Ficha {
+            usuario: eu.clone(), usuario_so_nega: false,
+            grupos: alloc::vec![
+                (administradores.clone(), LIGADO | LIGADO_POR_PADRAO | PODE_SER_DONO),
+                (Sid::todos(), LIGADO | LIGADO_POR_PADRAO | OBRIGATORIO),
+                (Sid::novo(5, &[11]), LIGADO | LIGADO_POR_PADRAO | OBRIGATORIO),
+                (Sid::integridade(0x4000), ROTULO_DE_GRUPO | 0x40),
+            ],
+            restritos: Vec::new(), restringe_so_gravar: false,
+            privilegios: TODOS_OS_PRIVILEGIOS, privilegios_que_tem: TODOS_OS_PRIVILEGIOS,
+            integridade: 0x4000, obedece_integridade: true,
+            permissoes: Some(alloc::vec![regra(0x1000_0000, &eu), regra(0xa002_0000, &administradores)]),
+            dono: administradores, grupo: eu,
+        }
+    }
+
+    /// Forma em bytes, nossa: oito números, as listas de identidades e o descritor padrão.
+    pub fn gravar(&self) -> Vec<u8> {
+        let sinais = u32::from(self.usuario_so_nega) | u32::from(self.restringe_so_gravar) << 1 | u32::from(self.obedece_integridade) << 2;
+        let mut b = Vec::new();
+        for v in [
+            sinais, self.integridade, self.privilegios as u32, (self.privilegios >> 32) as u32,
+            self.privilegios_que_tem as u32, (self.privilegios_que_tem >> 32) as u32,
+            self.grupos.len() as u32, self.restritos.len() as u32,
+        ] {
+            b.extend(v.to_le_bytes());
+        }
+        b.extend(self.usuario.bytes());
+        for (g, a) in &self.grupos {
+            b.extend(a.to_le_bytes());
+            b.extend(g.bytes());
+        }
+        self.restritos.iter().for_each(|r| b.extend(r.bytes()));
+        let d = Descritor { dono: Some(self.dono.clone()), grupo: Some(self.grupo.clone()), permissoes: self.permissoes.clone(), sistema: None };
+        b.extend(d.gravar());
+        b
+    }
+
+    pub fn ler(b: &[u8]) -> Option<Self> {
+        let n = |i: usize| u32_em(b, i * 4);
+        let duplo = |i| Some(u64::from(n(i)?) | u64::from(n(i + 1)?) << 32);
+        let mut i = 32;
+        let usuario = proximo(b, &mut i)?;
+        let mut grupos = Vec::new();
+        for _ in 0..n(6)? {
+            let a = u32_em(b, i)?;
+            i += 4;
+            grupos.push((proximo(b, &mut i)?, a));
+        }
+        let mut restritos = Vec::new();
+        for _ in 0..n(7)? {
+            restritos.push(proximo(b, &mut i)?);
+        }
+        let d = Descritor::ler(b.get(i..)?)?;
+        let sinais = n(0)?;
+        Some(Ficha {
+            usuario, usuario_so_nega: sinais & 1 != 0, restringe_so_gravar: sinais & 2 != 0, obedece_integridade: sinais & 4 != 0,
+            grupos, restritos, integridade: n(1)?, privilegios: duplo(2)?, privilegios_que_tem: duplo(4)?,
+            dono: d.dono?, grupo: d.grupo?, permissoes: d.permissoes,
+        })
+    }
+
+    /// Se não pode nada que `outra` não possa: vale como cópia enfraquecida dela.
+    pub fn cabe_em(&self, outra: &Ficha) -> bool {
+        let grupo = |(g, a): &(Sid, u32)| match outra.grupos.iter().find(|o| o.0 == *g) {
+            Some((_, o)) => (a & LIGADO == 0 || o & LIGADO != 0) && (a & PODE_SER_DONO == 0 || o & PODE_SER_DONO != 0),
+            None => a & ROTULO_DE_GRUPO != 0,
+        };
+        // Perder um grupo que só nega também daria mais poder.
+        let nega = |(g, a): &(Sid, u32)| a & SO_PARA_NEGAR == 0 || self.grupos.iter().any(|m| m.0 == *g && m.1 & (LIGADO | SO_PARA_NEGAR) != 0);
+        let restritos = outra.restritos.is_empty()
+            || !self.restritos.is_empty()
+                && self.restritos.iter().all(|r| outra.restritos.contains(r))
+                && (!self.restringe_so_gravar || outra.restringe_so_gravar);
+        self.usuario == outra.usuario
+            && (self.usuario_so_nega || !outra.usuario_so_nega)
+            && self.grupos.iter().all(grupo)
+            && outra.grupos.iter().all(nega)
+            && restritos
+            && self.privilegios_que_tem & !outra.privilegios_que_tem == 0
+            && self.integridade <= outra.integridade
+            && (self.obedece_integridade || !outra.obedece_integridade)
+    }
+
     pub fn tem(&self, privilegio: u32) -> bool {
         self.privilegios & 1 << privilegio != 0
     }
@@ -337,6 +440,10 @@ impl Ficha {
             f.privilegios &= 1 << PRIVILEGIO_ATRAVESSAR;
             f.privilegios_que_tem &= 1 << PRIVILEGIO_ATRAVESSAR;
         }
+        // Sem medida no Windows: um grupo que perdeu a força não serve de dono do que for criado.
+        if f.pode_dar_dono(&f.dono).is_err() {
+            f.dono = f.usuario.clone();
+        }
         if !restritos.is_empty() {
             let ja = core::mem::take(&mut f.restritos);
             f.restritos = restritos.iter().filter(|r| ja.is_empty() || ja.contains(r)).cloned().collect();
@@ -350,6 +457,12 @@ impl Ficha {
         if nivel > self.integridade && !self.tem(PRIVILEGIO_MUDAR_ROTULO) {
             return Err(Recusa::FaltaPrivilegio);
         }
+        self.por_integridade(nivel);
+        Ok(())
+    }
+
+    /// O mesmo, já conferido.
+    pub fn por_integridade(&mut self, nivel: u32) {
         self.integridade = nivel;
         if nivel < MEDIO {
             self.privilegios &= PRIVILEGIOS_INOFENSIVOS;
@@ -357,7 +470,6 @@ impl Ficha {
         if let Some(g) = self.grupos.iter_mut().find(|g| g.1 & ROTULO_DE_GRUPO != 0) {
             g.0 = Sid::integridade(nivel);
         }
-        Ok(())
     }
 
     /// Liga ou desliga privilégios que a ficha tem. Diz se tinha todos.

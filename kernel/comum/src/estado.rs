@@ -12,7 +12,9 @@ use alloc::collections::{BTreeMap, VecDeque};
 use alloc::string::String;
 use alloc::vec::Vec;
 
+mod canais;
 mod guarda;
+pub use canais::*;
 pub use guarda::Aviso;
 
 pub type Id = u32;
@@ -88,6 +90,10 @@ pub enum Tipo {
     Secao(Secao),
     /// Quem um programa é (spec K09).
     Ficha(Box<Ficha>),
+    /// Onde outros processos se ligam (spec K10).
+    Porta(Box<Porta>),
+    /// Uma das duas pontas de uma ligação.
+    Canal(Box<Canal>),
     /// `aberto` é o número da abertura no volume. O sinal diz se não há pedido em andamento.
     Arquivo { sinal: bool, aberto: u32, assincrono: bool },
 }
@@ -215,6 +221,8 @@ struct Processo {
     job: Option<Id>,
     /// Sem ficha, nada é conferido.
     ficha: Option<Id>,
+    /// Bytes de mensagens dele que ninguém recebeu.
+    a_caminho: usize,
     afinidade: u64,
     sem_aumento: bool,
 }
@@ -238,6 +246,9 @@ pub struct Estado {
     threads_mortas: Vec<(Id, Id)>,
     processos_mortos: Vec<(Id, u32)>,
     secoes_mortas: Vec<Id>,
+    /// Jobs que perderam o último handle e encerram os processos ao fechar.
+    jobs_a_terminar: Vec<Id>,
+    terminando: bool,
     /// Objeto e abertura dos arquivos que perderam o último handle.
     arquivos_fechados: Vec<(Id, u32)>,
     /// Regras que os objetos com nome ganham quando ninguém diz outras.
@@ -293,7 +304,13 @@ impl Estado {
                 self.arquivos_fechados.push((id, aberto));
             }
             if matches!(self.tipo(id), Some(Tipo::Job(j)) if j.limites.matar_ao_fechar) {
-                _ = self.terminar_job(id, 0);
+                // Fica para depois: cada processo encerrado pode segurar outro job, e a pilha do
+                // kernel é curta.
+                self.segurar(id);
+                self.jobs_a_terminar.push(id);
+            }
+            if matches!(self.tipo(id), Some(Tipo::Porta(_) | Tipo::Canal(_))) {
+                self.fechar_ligacoes(id);
             }
         }
         self.soltar(id);
@@ -401,7 +418,10 @@ impl Estado {
         let acesso = match acesso {
             None => h.acesso,
             // Direitos que o handle já tem não são conferidos de novo.
-            Some(a) => self.acesso_alem(de, h.objeto, a, h.acesso)?,
+            Some(a) => {
+                let quem = self.atual().and_then(|t| self.processo_da(t)).unwrap_or(de);
+                self.acesso_alem(quem, h.objeto, a, h.acesso)?
+            }
         };
         self.abrir(para, h.objeto, acesso, herda)
     }
@@ -474,7 +494,14 @@ impl Estado {
         let p = self.processos.get_mut(&processo).ok_or(Erro::NaoEncontrado)?;
         p.handles[handle as usize / 4 - 1] = None;
         self.soltar_handle(h.objeto);
+        // Fechar uma ligação pode liberar quem esperava.
+        self.concluir();
         Ok(())
+    }
+
+    /// Quantos objetos existem, para os testes acharem vazamentos.
+    pub fn objetos_vivos(&self) -> usize {
+        self.objetos.len()
     }
 
     pub fn tipo(&self, objeto: Id) -> Option<&Tipo> {
@@ -561,6 +588,8 @@ impl Estado {
             Tipo::Mutex { dono, .. } => dono.is_none_or(|d| d == thread),
             Tipo::Semaforo { atual, .. } => *atual > 0,
             Tipo::Processo { codigo, .. } | Tipo::Thread { codigo, .. } => codigo.is_some(),
+            Tipo::Porta(p) => p.pronta(),
+            Tipo::Canal(c) => c.pronto(),
             Tipo::Job(_) | Tipo::Secao(_) | Tipo::Ficha(_) => false,
         }
     }
@@ -575,7 +604,8 @@ impl Estado {
                 *vezes += 1;
                 return core::mem::take(abandonado);
             }
-            Tipo::Processo { .. } | Tipo::Thread { .. } | Tipo::Job(_) | Tipo::Secao(_) | Tipo::Ficha(_) | Tipo::Arquivo { .. } => {}
+            // Uma porta ou um canal continua pronto até alguém atender ou receber.
+            _ => {}
         }
         false
     }
@@ -770,6 +800,13 @@ impl Estado {
                 }
             }
         }
+        if !core::mem::replace(&mut self.terminando, true) {
+            while let Some(j) = self.jobs_a_terminar.pop() {
+                _ = self.terminar_job(j, 0);
+                self.soltar(j);
+            }
+            self.terminando = false;
+        }
     }
 
     // --- processos e threads ---
@@ -792,8 +829,12 @@ impl Estado {
         let afinidade = pai.map_or(u64::MAX, |p| p.afinidade);
         self.processos.insert(
             id,
-            Processo { objeto, handles: Vec::new(), threads: 0, codigo: None, job: None, ficha: None, afinidade, sem_aumento: false },
+            Processo { objeto, handles: Vec::new(), threads: 0, codigo: None, job: None, ficha: None, a_caminho: 0, afinidade, sem_aumento: false },
         );
+        // O filho é quem o pai é, sem o que a thread do pai tenha emprestado.
+        if let Some(f) = dono.and_then(|d| self.ficha_do_processo(d)).and_then(|f| self.ficha(f).ok()).cloned() {
+            self.dar_ficha(id, f)?;
+        }
         Ok((id, h))
     }
 
@@ -843,6 +884,7 @@ impl Estado {
             },
         );
         self.escala.por(id, prioridade, self.agora);
+        self.proteger(processo, objeto)?;
         Ok((id, h))
     }
 
@@ -913,6 +955,10 @@ impl Estado {
             return;
         }
         self.threads_do(processo).into_iter().for_each(|t| self.encerrar_thread(t, codigo));
+    }
+
+    pub fn processos_vivos(&self) -> usize {
+        self.processos.len()
     }
 
     /// Se o processo ainda tem ou pode ter threads.

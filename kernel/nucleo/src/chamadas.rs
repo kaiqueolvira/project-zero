@@ -6,13 +6,14 @@ use crate::interrupcoes::Quadro;
 use crate::memoria::FIM_DO_USUARIO;
 use crate::processos::{self, agendar, handle, Exec, Opcoes};
 use crate::arquivos::{self, falha, Op as OpArquivo, Pedido};
-use crate::{console, excecoes, memoria, relogio, troca};
+use crate::{canais, console, excecoes, fichas, memoria, relogio, troca};
 use alloc::string::String;
 use alloc::vec::Vec;
 use basculante_comum::acessos::{Operacao as Op, TUDO};
 use basculante_comum::arquivos::{Disposicao, ACRESCENTAR, EXCLUIR, GRAVAR_DADOS, LER_DADOS};
 use basculante_comum::estado::{Erro, Id, Limites, Tipo, MAXIMO_ESPERA, TEMPO_ESGOTADO};
 use basculante_comum::prioridade::Classe;
+use basculante_comum::seguranca::PRIVILEGIO_DAR_FICHA;
 use basculante_comum::regioes::{acesso_aberto, Secao, Situacao, LEITURA};
 
 const MAXIMO_TEXTO: usize = 1024;
@@ -50,7 +51,7 @@ fn ler(b: &mut [u8], de: u64, n: u64) -> Result<&mut [u8], Erro> {
     Ok(b)
 }
 
-fn nome(de: u64, n: u64) -> Result<Option<String>, Erro> {
+pub fn nome(de: u64, n: u64) -> Result<Option<String>, Erro> {
     if n == 0 {
         return Ok(None);
     }
@@ -59,7 +60,18 @@ fn nome(de: u64, n: u64) -> Result<Option<String>, Erro> {
     Ok(Some(t.into()))
 }
 
-fn curto(v: u64) -> Result<u32, Erro> {
+/// O mesmo, na memória do kernel, para o que tem tamanho variado.
+pub fn ler_bytes(de: u64, n: u64) -> Result<Vec<u8>, Erro> {
+    const MAXIMO: u64 = 16 << 10;
+    if n > MAXIMO {
+        return Err(Erro::Parametro);
+    }
+    let mut b = alloc::vec![0; n as usize];
+    ler(&mut b, de, n)?;
+    Ok(b)
+}
+
+pub fn curto(v: u64) -> Result<u32, Erro> {
     u32::try_from(v).map_err(|_| Erro::Parametro)
 }
 
@@ -102,7 +114,7 @@ fn com<R>(h: u64, op: Op, f: impl FnOnce(&mut Exec, Id) -> Result<R, Erro>) -> R
 }
 
 /// O mesmo, com o número da thread ou do processo que o objeto representa.
-fn com_id<R>(h: u64, op: Op, f: impl FnOnce(&mut Exec, Id) -> Result<R, Erro>) -> Result<R, Erro> {
+pub fn com_id<R>(h: u64, op: Op, f: impl FnOnce(&mut Exec, Id) -> Result<R, Erro>) -> Result<R, Erro> {
     com(h, op, |x, o| match x.estado.tipo(o) {
         Some(&Tipo::Processo { id, .. } | &Tipo::Thread { id, .. }) => f(x, id),
         _ => Err(Erro::TipoErrado),
@@ -110,7 +122,7 @@ fn com_id<R>(h: u64, op: Op, f: impl FnOnce(&mut Exec, Id) -> Result<R, Erro>) -
 }
 
 /// Aplica `f` ao processo atual.
-fn aqui<R>(f: impl FnOnce(&mut Exec, Id) -> Result<R, Erro>) -> Result<R, Erro> {
+pub fn aqui<R>(f: impl FnOnce(&mut Exec, Id) -> Result<R, Erro>) -> Result<R, Erro> {
     processos::com(|x| {
         let (_, p) = x.quem();
         f(x, p)
@@ -123,8 +135,11 @@ fn novo((h, existia): (u32, bool)) -> u64 {
 }
 
 /// `opcoes`, bit 8: o handle pode ser herdado.
-fn criar(nome: Option<String>, tipo: Tipo, opcoes: u64) -> Result<u64, Erro> {
-    aqui(|x, p| x.estado.criar(p, nome, tipo, TUDO, opcoes & 0x100 != 0).map(novo))
+/// `guarda` aponta para o descritor de segurança, ou é zero.
+fn criar(nome: Option<String>, tipo: Tipo, opcoes: u64, guarda: u64) -> Result<u64, Erro> {
+    let d = fichas::ler_descritor(guarda)?;
+    let acesso = tipo.mapa().tudo;
+    aqui(|x, p| x.estado.criar_guardado(p, nome, tipo, acesso, opcoes & 0x100 != 0, d.as_ref()).map(novo))
 }
 
 /// Uma thread que se suspendeu ou se encerrou só segue quando puder.
@@ -191,12 +206,12 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
             Ok(t.numero())
         }
         // Criar evento, mutex e semáforo.
-        5 => criar(nome(a, b)?, Tipo::Evento { sinal: c & 2 != 0, manual: c & 1 != 0 }, c),
+        5 => criar(nome(a, b)?, Tipo::Evento { sinal: c & 2 != 0, manual: c & 1 != 0 }, c, e),
         6 => {
             let dono = (c & 1 != 0).then(|| processos::com(|x| x.quem().0));
-            criar(nome(a, b)?, Tipo::Mutex { dono, vezes: dono.is_some().into(), abandonado: false }, c)
+            criar(nome(a, b)?, Tipo::Mutex { dono, vezes: dono.is_some().into(), abandonado: false }, c, e)
         }
-        7 => criar(nome(a, b)?, Tipo::Semaforo { atual: curto(c)?, maximo: curto(d)? }, 0),
+        7 => criar(nome(a, b)?, Tipo::Semaforo { atual: curto(c)?, maximo: curto(d)? }, 0, e),
         // Evento: 0 desliga, 1 liga, 2 pulsa.
         8 => match b {
             0 => com(a, Op::LimparEvento, |x, o| x.estado.mudar_evento(o, false)),
@@ -257,8 +272,15 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
                 sair_do_job: d & 2 != 0,
                 herdar_handles: d & 4 != 0,
                 classe: if d >> 8 == 0 { None } else { Some(classe(d >> 8)?) },
+                ficha: None,
             };
             aqui(|x, p| {
+                // Uma ficha no lugar da do pai: outra que ele possa dar ou uma versão mais fraca da dele.
+                let ficha = if e == 0 { None } else { Some(x.estado.para_ficha(p, handle(e)?, fichas::DAR | fichas::CONSULTAR)?) };
+                if let Some(f) = ficha {
+                    x.estado.pode_usar(p, f, PRIVILEGIO_DAR_FICHA)?;
+                }
+                let o = Opcoes { ficha, ..o };
                 let (_, h, t) = x.criar_processo(&n, c, Some(p), o)?;
                 Ok(u64::from(h) | u64::from(t) << 32)
             })
@@ -325,6 +347,7 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
             7 => processos::com(|x| x.arquivos.as_ref().map_or(0, |f| f.total() as u64)),
             8..=11 => processos::com(|x| x.arquivos.as_ref().map_or(0, |f| f.contas[a as usize - 8])),
             12 => crate::monte::em_uso(),
+            13 => processos::com(|x| x.estado.processos_vivos()) as u64,
             _ => return Err(Erro::Parametro),
         }),
         24 => aqui(|x, p| x.liberar(p, a, b, curto(c)?).map(|_| 0)),
@@ -350,7 +373,8 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
         // Seção: nome, tamanho e proteção.
         27 => {
             let n = nome(a, b)?;
-            aqui(|x, p| x.criar_secao(p, n, c, curto(d)?).map(novo))
+            let g = fichas::ler_descritor(e)?;
+            aqui(|x, p| x.criar_secao(p, n, c, curto(d)?, g.as_ref()).map(novo))
         }
         // Abrir pelo nome: nome, espécie e acesso.
         28 => {
@@ -413,7 +437,7 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
         37 => propriedade(a, b),
         38 => mudar_propriedade(a, b, c),
         // Jobs.
-        39 => criar(nome(a, b)?, Tipo::Job(Default::default()), c),
+        39 => criar(nome(a, b)?, Tipo::Job(Default::default()), c, e),
         40 => aqui(|x, _| {
             let j = objeto(x, a, Op::AssociarJob)?;
             let o = objeto(x, b, Op::AssociarProcesso)?;
@@ -464,6 +488,8 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
             Ok(0)
         }),
         49..=56 => arquivo(numero, [a, b, c, d, e]),
+        57..=69 => fichas::atender(numero, [a, b, c, d, e]),
+        70..=77 => canais::atender(numero, [a, b, c, d, e]),
         _ => Err(Erro::ChamadaInvalida),
     }
 }

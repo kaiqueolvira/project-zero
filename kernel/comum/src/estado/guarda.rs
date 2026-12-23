@@ -40,6 +40,7 @@ impl Tipo {
             Tipo::Job(_) => &DE_JOB,
             Tipo::Secao(_) => &DE_SECAO,
             Tipo::Ficha(_) => &DE_FICHA,
+            Tipo::Porta(_) | Tipo::Canal(_) => &DE_PORTA,
         }
     }
 
@@ -188,6 +189,13 @@ impl Estado {
             return Ok(pedido);
         }
         self.acesso_permitido(processo, objeto, pedido)
+    }
+
+    /// Se quem chama pode agir com esta ficha: por privilégio ou porque ela não passa da sua.
+    pub fn pode_usar(&self, processo: Id, ficha: Id, privilegio: u32) -> Result<(), Erro> {
+        let nova = self.ficha(ficha)?;
+        let minha = self.ficha_do_processo(processo).and_then(|f| self.ficha(f).ok());
+        if minha.is_none_or(|m| m.tem(privilegio) || nova.cabe_em(m)) { Ok(()) } else { Err(Erro::FaltaPrivilegio) }
     }
 
     /// Handle para um processo ou thread, conferido pelo descritor.

@@ -11,7 +11,8 @@ use core::sync::atomic::{AtomicI64, AtomicU32, AtomicUsize, Ordering::SeqCst};
 static DADOS: &[u8] = include_bytes!("../objetos.bin");
 const THREADS: usize = 4;
 const MAXIMO: usize = 100;
-const TUDO: u32 = 0x1f_ffff;
+/// Todos os direitos de evento, mutex e semáforo. O Windows recusa bits que o tipo não tem.
+const TODOS_OS_DIREITOS: [u32; 3] = [0x1f_0003, 0x1f_0001, 0x1f_0003];
 
 static HANDLES: [AtomicI64; MAXIMO] = [const { AtomicI64::new(0) }; MAXIMO];
 static QUANTOS: AtomicUsize = AtomicUsize::new(0);
@@ -72,7 +73,7 @@ fn executar(onde: usize) -> i64 {
         0 => novo(criar_evento(nome, b != 0, c != 0)),
         1 => novo(criar_mutex(nome, b != 0)),
         2 => novo(criar_semaforo(nome, com_sinal(b), com_sinal(c))),
-        3 => novo(abrir(nome, b.into(), TUDO.into())),
+        3 => novo(abrir(nome, b.into(), TODOS_OS_DIREITOS[b as usize].into())),
         4 => novo(duplicar(o, None)),
         5 => novo(duplicar(o, Some(b))),
         6 => {

@@ -79,6 +79,16 @@ name = "guarda"
 path = "src/bin/guarda.rs"
 test = false
 
+[[bin]]
+name = "quem"
+path = "src/bin/quem.rs"
+test = false
+
+[[bin]]
+name = "conversa"
+path = "src/bin/conversa.rs"
+test = false
+
 [lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
 

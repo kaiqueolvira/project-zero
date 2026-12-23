@@ -177,6 +177,22 @@ def caso_objetos(pasta):
     print("   ", re.search(r"\[objetos\] (.*)", t)[1])
 
 
+def caso_quem(pasta):
+    """Quem pode abrir o quê: as decisões são as do Windows, e um programa fraco não alcança o resto."""
+    with Maquina(pasta, com_programas("quem")) as m:
+        assert m.esperar_fim(100) == CERTO, m.texto()[-1500:]
+        t = m.texto()
+    print("   ", *re.findall(r"\[quem\] (.*)", t), sep="\n    ")
+
+
+def caso_conversa(pasta):
+    """Programas isolados trocam mensagens e memória, e um cliente ruim não atrapalha os outros."""
+    with Maquina(pasta, com_programas("conversa")) as m:
+        assert m.esperar_fim(150) == CERTO, m.texto()[-1500:]
+        t = m.texto()
+    print("   ", *re.findall(r"\[conversa\] (.*)", t), sep="\n    ")
+
+
 def caso_familia(pasta):
     """Processos que criam processos, jobs e prioridades respondem como no Windows."""
     with Maquina(pasta, com_programas("familia")) as m:

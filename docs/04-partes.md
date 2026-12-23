@@ -129,8 +129,8 @@ Uma linha por parte do [mapa](01-mapa-do-sistema.md). Quando a parte começa, as
 | K06 | Gerenciador de E/S | K04, K05 | Requisições; assíncrono; cancelamento | Leitura assíncrona cancelada sem vazamento | parcial |
 | K07 | Cache de arquivos | K03, K06 | Leitura antecipada; escrita adiada | Dados íntegros após desligamento forçado | parcial |
 | K08 | Registro (motor) | F05, K04 | Chaves; notificação; transações | Testes de A05 passam no kernel próprio | a fazer |
-| K09 | Segurança do kernel | K04, S01 | Tokens; verificação de acesso; auditoria | Mesma decisão de acesso que o Windows | a fazer |
-| K10 | Comunicação local entre processos | K04 | Mensagens; memória compartilhada | C03 local funciona sobre ela | a fazer |
+| K09 | Segurança do kernel | K04, S01 | Tokens; verificação de acesso; auditoria | Mesma decisão de acesso que o Windows | parcial |
+| K10 | Comunicação local entre processos | K04 | Mensagens; memória compartilhada | C03 local funciona sobre ela | parcial |
 | D05 | Sistema de arquivos FAT32/exFAT | D02, K06 | FAT32; exFAT; gravação | Disco gravado passa no `chkdsk` | parcial |
 
 ## Fase K4 · PC real

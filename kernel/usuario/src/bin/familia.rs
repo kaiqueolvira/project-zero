@@ -161,7 +161,7 @@ impl Mundo {
                 let r = if op == 1 {
                     chamar(39, nome(a).as_ptr() as u64, nome(a).len() as u64, 0, 0)
                 } else {
-                    abrir(nome(a), 3, 0x1f_ffff)
+                    abrir(nome(a), 3, 0x1f_001f)
                 };
                 self.j[self.nj] = r.max(0) & 0xffff_ffff;
                 self.nj += 1;

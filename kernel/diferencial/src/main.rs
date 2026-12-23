@@ -51,6 +51,12 @@ fn main() {
         println!("PROCESSOS IGUAIS AO WINDOWS: roteiros e {total} sequências sorteadas (semente {semente})");
         return;
     }
+    if std::env::args().nth(3).as_deref() == Some("gravar-seguranca") {
+        let mut g = seguranca::Gravador::default();
+        let certo = seguranca::rodar(total * 2, semente, Some(&mut g)) && donos::rodar(total, semente, Some(&mut g));
+        assert!(certo, "só se gravam respostas iguais às nossas");
+        return g.salvar(&a[4]);
+    }
     if std::env::args().nth(3).as_deref() == Some("gravar-memoria") {
         return memoria::gravar(&a[4], total, semente);
     }
@@ -68,14 +74,14 @@ fn main() {
         return;
     }
     if std::env::args().nth(3).as_deref() == Some("seguranca") {
-        if !seguranca::rodar(total, semente) {
+        if !seguranca::rodar(total, semente, None) {
             std::process::exit(1);
         }
         println!("DECISÕES IGUAIS ÀS DO WINDOWS (semente {semente})");
         return;
     }
     if std::env::args().nth(3).as_deref() == Some("donos") {
-        if !donos::rodar(total, semente) {
+        if !donos::rodar(total, semente, None) {
             std::process::exit(1);
         }
         println!("OBJETOS GUARDADOS COMO NO WINDOWS (semente {semente})");

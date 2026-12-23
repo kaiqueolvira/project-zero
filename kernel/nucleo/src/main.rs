@@ -1,11 +1,13 @@
-//! Kernel do Basculante: partes K01 a K07 (processadores, escalonador, memória, objetos,
-//! processos, entrada e saída e cache de arquivos).
+//! Kernel do Basculante: partes K01 a K07, K09 e K10 (processadores, escalonador, memória, objetos,
+//! processos, entrada e saída, cache de arquivos, segurança e
+//! mensagens).
 #![no_std]
 #![no_main]
 
 extern crate alloc;
 
 mod arquivos;
+mod canais;
 mod celula;
 mod chamadas;
 mod console;
@@ -13,6 +15,7 @@ mod cpu;
 mod entrada;
 mod espaco;
 mod excecoes;
+mod fichas;
 mod firmware;
 mod fonte;
 mod interrupcoes;

@@ -97,7 +97,9 @@ fn ler_ficha(t: H, restringe_so_gravar: bool) -> Ficha {
         obedece_integridade: informacao(t, 27)[0] & 1 != 0,
         // SAFETY: ponteiros para SIDs e para uma lista, todos no vetor da resposta.
         dono: unsafe { let b = informacao(t, 4); sid(b[0] as *const u8) },
+        // SAFETY: o bloco começa com um ponteiro para dentro dele mesmo.
         grupo: unsafe { let b = informacao(t, 5); sid(b[0] as *const u8) },
+        // SAFETY: como acima; a lista pode ser nula.
         permissoes: unsafe { let b = informacao(t, 6); lista(b[0] as *const u8) },
     }
 }
@@ -206,8 +208,80 @@ fn acesso(s: &mut Sorte, m: &Mapa) -> u32 {
     }
 }
 
-pub fn rodar(total: u64, semente: u64) -> bool {
-    let mut s = Sorte(semente * 0x9e37_79b9_7f4a_7c15 | 1);
+/// Guarda casos para o nosso kernel repetir. As identidades deste computador viram fictícias: só
+/// importa quais são iguais entre si. Formato: `usuario/src/bin/quem.rs`.
+#[derive(Default)]
+pub struct Gravador {
+    pub b: Vec<u8>,
+    pub fichas: Vec<Ficha>,
+    trocados: std::collections::BTreeMap<Sid, Sid>,
+}
+
+impl Gravador {
+    fn sid(&mut self, s: &Sid) -> Sid {
+        let b = s.bytes();
+        let pessoal = b[7] > 10 && b[7] != 16 || b[7] == 5 && matches!(b.get(8), Some(5 | 21));
+        if !pessoal {
+            return s.clone();
+        }
+        let n = self.trocados.len() as u32;
+        let mut partes = vec![0; b[1].into()];
+        partes[0] = b[8].into();
+        *partes.last_mut().expect("partes") = 1000 + n;
+        self.trocados.entry(s.clone()).or_insert_with(|| Sid::novo(b[7], &partes)).clone()
+    }
+    fn regras(&mut self, v: &Option<Vec<Regra>>) -> Option<Vec<Regra>> {
+        v.as_ref().map(|v| v.iter().map(|r| Regra { quem: self.sid(&r.quem), ..r.clone() }).collect())
+    }
+    pub fn numero(&mut self, n: u32) {
+        self.b.extend(n.to_le_bytes());
+    }
+    fn bloco(&mut self, b: Vec<u8>) {
+        self.numero(b.len() as u32);
+        self.b.extend(b);
+    }
+    pub fn descritor(&mut self, d: Option<&Descritor>) {
+        let Some(d) = d else { return self.numero(0) };
+        let d = Descritor {
+            dono: d.dono.as_ref().map(|s| self.sid(s)), grupo: d.grupo.as_ref().map(|s| self.sid(s)),
+            permissoes: self.regras(&d.permissoes), sistema: self.regras(&d.sistema),
+        };
+        self.bloco(d.gravar());
+    }
+    pub fn ficha(&mut self, f: &Ficha) -> u32 {
+        let nova = Ficha {
+            usuario: self.sid(&f.usuario), dono: self.sid(&f.dono), grupo: self.sid(&f.grupo),
+            grupos: f.grupos.iter().map(|(s, a)| (self.sid(s), *a)).collect(),
+            restritos: f.restritos.iter().map(|s| self.sid(s)).collect(), permissoes: self.regras(&f.permissoes), ..f.clone()
+        };
+        let i = self.fichas.iter().position(|x| *x == nova).unwrap_or_else(|| {
+            self.fichas.push(nova);
+            self.fichas.len() - 1
+        });
+        i as u32
+    }
+    /// Erro e valor.
+    pub fn resposta(&mut self, r: Result<u32, u32>) {
+        self.numero(r.err().unwrap_or(0));
+        self.numero(r.unwrap_or(0));
+    }
+    pub fn salvar(mut self, arquivo: &str) {
+        let casos = std::mem::take(&mut self.b);
+        self.numero(self.fichas.len() as u32);
+        for f in std::mem::take(&mut self.fichas) {
+            self.bloco(f.gravar());
+        }
+        self.b.extend(casos);
+        std::fs::write(arquivo, &self.b).expect("gravar o arquivo");
+        println!("{arquivo}: {} bytes", self.b.len());
+    }
+}
+
+pub fn rodar(total: u64, semente: u64, mut gravador: Option<&mut Gravador>) -> bool {
+    if let Some(g) = &mut gravador {
+        g.numero(total as u32);
+    }
+    let mut s = Sorte((semente * 0x9e37_79b9_7f4a_7c15) | 1);
     let fichas = fichas(&mut s);
     let (mut diferentes, mut dados) = (0, 0);
     for n in 0..total {
@@ -259,6 +333,12 @@ pub fn rodar(total: u64, semente: u64) -> bool {
         };
         let nosso = f.decidir(&d, pedido, &m).map_err(Recusa::codigo);
         dados += u32::from(windows.is_ok());
+        if let Some(g) = &mut gravador {
+            let i = g.ficha(f);
+            [i, pedido, m.ler, m.gravar, m.executar, m.tudo].into_iter().for_each(|v| g.numero(v));
+            g.resposta(windows);
+            g.descritor(Some(&d));
+        }
         if nosso != windows {
             diferentes += 1;
             if diferentes <= 6 {

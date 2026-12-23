@@ -15,6 +15,7 @@ use alloc::vec::Vec;
 use basculante_comum::estado::{Erro, Id, Tipo};
 use basculante_comum::falhas;
 use basculante_comum::paginas::*;
+use basculante_comum::seguranca::Descritor;
 use basculante_comum::regioes::*;
 use basculante_comum::PAGINA;
 
@@ -479,11 +480,11 @@ impl Exec {
     // --- seções ---
 
     /// Devolve o handle e se a seção já existia.
-    pub fn criar_secao(&mut self, p: Id, nome: Option<alloc::string::String>, tamanho: u64, protecao: u32) -> Result<(u32, bool), Erro> {
+    pub fn criar_secao(&mut self, p: Id, nome: Option<alloc::string::String>, tamanho: u64, protecao: u32, guarda: Option<&Descritor>) -> Result<(u32, bool), Erro> {
         let s = Secao::nova(protecao, tamanho).map_err(erro)?;
         let paginas = tamanho.div_ceil(PAGINA);
         self.cabe(paginas)?;
-        let (h, existia) = self.estado.criar(p, nome, Tipo::Secao(s), s.acesso(), false)?;
+        let (h, existia) = self.estado.criar_guardado(p, nome, Tipo::Secao(s), s.acesso(), false, guarda)?;
         if !existia {
             let id = self.estado.objeto(p, h)?;
             self.paginas.secoes.insert(id, Conteudo { paginas, lugares: BTreeMap::new() });

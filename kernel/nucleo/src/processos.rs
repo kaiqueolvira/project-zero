@@ -16,6 +16,7 @@ use basculante_comum::estado::{Erro, Estado, Id, Tipo, MAXIMO_CPUS};
 use basculante_comum::paginas::{mapear, GRAVAVEL, NAO_EXECUTAVEL};
 use basculante_comum::prioridade::Classe;
 use basculante_comum::regioes::*;
+use basculante_comum::seguranca::Ficha;
 use basculante_comum::PAGINA;
 use core::arch::global_asm;
 use core::sync::atomic::{AtomicU64, Ordering::*};
@@ -74,6 +75,8 @@ pub struct Opcoes {
     pub herdar_handles: bool,
     /// Sem classe, vale a que o Windows daria ao filho.
     pub classe: Option<Classe>,
+    /// Sem ela, o filho fica com uma cópia da ficha do pai.
+    pub ficha: Option<Id>,
 }
 
 static EXEC: Celula<Option<Exec>> = Celula::nova(None);
@@ -266,6 +269,15 @@ impl Exec {
     ) -> Result<u32, Erro> {
         self.novo_espaco(id, *nome)?;
         let objeto = self.estado.objeto_do_processo(id).ok_or(Erro::NaoEncontrado)?;
+        // O primeiro programa é o próprio sistema.
+        match o.ficha {
+            Some(f) => {
+                let f = self.estado.ficha(f)?.clone();
+                self.estado.dar_ficha(id, f)?;
+            }
+            None if dono.is_none() => self.estado.dar_ficha(id, Ficha::sistema())?,
+            None => {}
+        }
         if let Some(d) = dono {
             self.estado.herdar_job(id, d, o.sair_do_job)?;
             let dele = self.estado.objeto_do_processo(d).ok_or(Erro::NaoEncontrado)?;

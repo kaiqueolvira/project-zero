@@ -599,12 +599,16 @@ pub const VER_GRAVAR: u32 = 2;
 pub const VER_LER: u32 = 4;
 pub const VER_EXECUTAR: u32 = 0x20;
 
-/// Permissões de um handle aberto pelo nome.
+/// O mesmo direito, no número que o handle guarda.
+const EXECUTAR_NO_HANDLE: u32 = 8;
+
+/// Direitos que o pedido de abrir pelo nome quer do objeto.
 pub fn acesso_aberto(pedido: u32) -> u32 {
-    // Copiar só exige ler; 8 é o outro nome público de executar.
-    pedido & (VER_LER | VER_GRAVAR | VER_EXECUTAR)
-        | if pedido & VER_COPIA != 0 { VER_LER } else { 0 }
-        | if pedido & 8 != 0 { VER_EXECUTAR } else { 0 }
+    // Copiar só exige ler, mas o Windows só troca um pelo outro se nada mais foi pedido.
+    if pedido == VER_COPIA {
+        return VER_LER;
+    }
+    pedido & !VER_EXECUTAR | if pedido & VER_EXECUTAR != 0 { EXECUTAR_NO_HANDLE } else { 0 }
 }
 
 /// Memória que vários processos podem enxergar. Aqui só ficam o tamanho e o que ela permite.
@@ -623,11 +627,11 @@ impl Secao {
         Ok(Secao { tamanho, protecao })
     }
 
-    /// Permissões de um handle que nasce com esta proteção, nos números de `VER_*`.
+    /// Direitos de um handle que nasce com esta proteção: consultar, ler e os comuns a todo objeto.
     pub fn acesso(&self) -> u32 {
-        VER_LER
+        0xf_0001 | VER_LER
             | if self.gravavel() { VER_GRAVAR } else { 0 }
-            | if self.protecao >= EXECUCAO { VER_EXECUTAR } else { 0 }
+            | if self.protecao >= EXECUCAO { EXECUTAR_NO_HANDLE } else { 0 }
     }
 
     pub fn gravavel(&self) -> bool {
@@ -653,7 +657,7 @@ impl Secao {
         // Só executar, sem mais nada, dá uma visão sem acesso algum.
         let executa = acesso & VER_EXECUTAR != 0 && basica != NADA;
         let p = if executa { basica << 4 } else { basica };
-        let precisa = if grava { VER_GRAVAR } else { VER_LER } | if executa { VER_EXECUTAR } else { 0 };
+        let precisa = if grava { VER_GRAVAR } else { VER_LER } | if executa { EXECUTAR_NO_HANDLE } else { 0 };
         if precisa & !(permitido & self.acesso()) != 0 {
             return Err(Falha::Acesso);
         }

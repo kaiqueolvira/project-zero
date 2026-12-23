@@ -199,7 +199,8 @@ pub fn ler_toque(limite: u64) -> Option<(u8, u8, u32, u32)> {
     (v >= 0).then_some(((v >> 32) as u8, (v >> 40) as u8, v as u32 & 0xffff, (v >> 16) as u32 & 0xffff))
 }
 /// Números do kernel: 0 quadros livres, 1 páginas que ainda podem ser prometidas, 2 e 3 páginas
-/// que foram ao disco e voltaram, 4 lugares livres no disco, 5 processadores, 6 processador atual.
+/// que foram ao disco e voltaram, 4 lugares livres no disco, 5 processadores, 6 processador atual, 12 bytes que o kernel
+/// tem alocados, 13 processos vivos.
 pub fn sistema(qual: u64) -> i64 {
     chamar(23, qual, 0, 0, 0)
 }
@@ -386,4 +387,114 @@ pub fn listar(caminho: &str, b: &mut [u8], mut f: impl FnMut(&str, u16, u64)) ->
 /// Leva ao disco tudo o que o volume tem à espera.
 pub fn descarregar() -> i64 {
     chamar(56, 0, 0, 0, 0)
+}
+
+// --- segurança ---
+
+/// Bytes de um descritor com o tamanho na frente, como as chamadas recebem.
+pub type Guarda = *const u8;
+
+/// Faz uma ficha com os bytes que `ler_ficha` dá. Só para o sistema.
+pub fn criar_ficha(b: &[u8]) -> i64 {
+    chamar(57, b.as_ptr() as u64, b.len() as u64, 0, 0)
+}
+pub fn abrir_ficha(processo: i64, acesso: u32) -> i64 {
+    chamar(58, processo as u64, acesso.into(), 0, 0)
+}
+pub fn ler_ficha(h: i64, b: &mut [u8]) -> i64 {
+    chamar(59, h as u64, b.as_mut_ptr() as u64, b.len() as u64, 0)
+}
+/// `b`: sinais, quantos só negam, quantos restritos e as identidades.
+pub fn enfraquecer(h: i64, b: &[u8]) -> i64 {
+    chamar(60, h as u64, b.as_ptr() as u64, b.len() as u64, 0)
+}
+/// 0 liga privilégios, 1 desliga, 2 muda a integridade.
+pub fn ajustar_ficha(h: i64, qual: u64, valor: u64) -> i64 {
+    chamar(61, h as u64, qual, valor, 0)
+}
+/// A thread passa a agir com a ficha; zero volta à do processo.
+pub fn agir_como(h: i64) -> i64 {
+    chamar(62, h as u64, 0, 0, 0)
+}
+pub fn conferir(ficha: i64, g: Guarda, pedido: u32, mapa: &[u32; 4]) -> i64 {
+    chamar(63, ficha as u64, g as u64, pedido.into(), mapa.as_ptr() as u64)
+}
+pub fn ler_guarda(h: i64, quais: u32, b: &mut [u8]) -> i64 {
+    chamar(64, h as u64, quais.into(), b.as_mut_ptr() as u64, b.len() as u64)
+}
+pub fn mudar_guarda(h: i64, quais: u32, g: Guarda) -> i64 {
+    chamar(65, h as u64, quais.into(), g as u64, 0)
+}
+pub fn abrir_processo(numero: u64, acesso: u32) -> i64 {
+    chamar(66, numero, acesso.into(), 0, 0)
+}
+pub fn abrir_thread(numero: u64, acesso: u32) -> i64 {
+    chamar(66, numero, acesso.into(), 2, 0)
+}
+/// Processo, pedido, 1 se foi permitido e quem pediu. Zero se não há nada.
+pub fn ler_aviso(b: &mut [u8]) -> i64 {
+    chamar(67, b.as_mut_ptr() as u64, b.len() as u64, 0, 0)
+}
+pub fn regras_dos_nomes(g: Guarda) -> i64 {
+    chamar(68, g as u64, 0, 0, 0)
+}
+pub fn acesso_de(h: i64) -> i64 {
+    chamar(69, h as u64, 0, 0, 0)
+}
+/// Número deste processo e desta thread.
+pub fn quem_sou() -> (u64, u64) {
+    let v = chamar(21, 0, 0, 0, 0) as u64;
+    (v >> 32, v & 0xffff_ffff)
+}
+
+// --- mensagens entre processos ---
+
+pub const ANONIMO: u64 = 0;
+pub const IDENTIFICAR: u64 = 1;
+pub const REPRESENTAR: u64 = 2;
+
+pub fn criar_porta(nome: &str, maximo: u64, g: Guarda) -> i64 {
+    com_nome(70, nome, maximo, g as u64)
+}
+pub fn ligar(nome: &str, confianca: u64) -> i64 {
+    com_nome(71, nome, confianca, 0)
+}
+/// Ligação mais antiga à espera; -10 se não há nenhuma. A porta pode ser esperada como um evento.
+pub fn atender(porta: i64) -> i64 {
+    chamar(72, porta as u64, 0, 0, 0)
+}
+/// Cada anexo é um handle e os direitos que vão com ele; `u32::MAX` manda todos.
+pub fn enviar(canal: i64, b: &[u8], anexos: &[(u32, u32)]) -> i64 {
+    let mut l = [[0u32; 2]; 8];
+    let Some(l) = l.get_mut(..anexos.len()) else { return -3 };
+    l.iter_mut().zip(anexos).for_each(|(l, a)| *l = [a.0, a.1]);
+    chamar5(73, [canal as u64, b.as_ptr() as u64, b.len() as u64, l.as_ptr() as u64, l.len() as u64])
+}
+/// Bytes e número de handles recebidos, sem esperar: -10 se não há mensagem, -11 se o outro fechou.
+pub fn tentar_receber(canal: i64, b: &mut [u8], h: &mut [u32]) -> Result<(usize, usize), i64> {
+    let r = chamar5(74, [canal as u64, b.as_mut_ptr() as u64, b.len() as u64, h.as_mut_ptr() as u64, h.len() as u64]);
+    if r < 0 { Err(r) } else { Ok((r as u32 as usize, (r >> 32) as usize)) }
+}
+pub fn receber(canal: i64, b: &mut [u8], h: &mut [u32]) -> Result<(usize, usize), i64> {
+    loop {
+        match tentar_receber(canal, b, h) {
+            Err(-10) => _ = esperar_um(canal, SEM_LIMITE),
+            r => return r,
+        }
+    }
+}
+/// Bytes e, na metade alta, handles da próxima mensagem.
+pub fn proxima_mensagem(canal: i64) -> i64 {
+    chamar(75, canal as u64, 0, 0, 0)
+}
+/// Número do processo do outro lado.
+pub fn outro_lado(canal: i64) -> i64 {
+    chamar(76, canal as u64, 0, 0, 0)
+}
+pub fn ficha_do_outro(canal: i64, b: &mut [u8]) -> i64 {
+    chamar(76, canal as u64, b.as_mut_ptr() as u64, b.len() as u64, 0)
+}
+/// A thread age como quem se ligou, até `agir_como(0)`.
+pub fn agir_como_outro(canal: i64) -> i64 {
+    chamar(77, canal as u64, 0, 0, 0)
 }
