@@ -44,6 +44,8 @@ pub struct Exec {
     pub espacos: BTreeMap<Id, Espaco>,
     pub paginas: Paginas,
     /// O que cada processador faz quando ninguém o quer.
+    /// Cada um em lugar fixo, porque a troca guarda o endereço mesmo que a lista cresça.
+    #[allow(clippy::vec_box)]
     ociosos: Vec<Box<Contexto>>,
     /// Pilhas do kernel prontas para outra thread.
     vagas: Vec<u64>,

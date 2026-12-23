@@ -99,6 +99,8 @@ extern "system" fn trabalhar(p: *mut c_void) -> u32 {
 
 /// # Safety
 /// `m` precisa ser válido, e só uma thread pode estar no início de uma operação.
+// Sem o `&` à vista, o compilador avisa que a referência nasce escondida.
+#[allow(clippy::needless_borrow)]
 unsafe fn executar(m: *mut Mundo, op: &Op) -> Resultado {
     // SAFETY: garantido por quem chama; os handles podem ser inválidos, e o Windows recusa.
     unsafe {

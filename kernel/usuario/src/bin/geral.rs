@@ -263,6 +263,40 @@ fn controle() {
     diga!("[geral] pilhas, suspensão, fim forçado e jobs certos");
 }
 
+/// Filho que recebe handles herdados e divide uma seção com o pai.
+fn herdeiro(herdado: i64, outro: i64) -> ! {
+    assert_eq!((mudar_evento(herdado, true), mudar_evento(outro, true)), (0, -1));
+    let s = abrir("dividida", 4, 6);
+    let (copia, igual) = (mapear(s, 1, 0, 0, 0) as *mut u64, mapear(s, 6, 0, 0, 0) as *mut u64);
+    // SAFETY: duas visões nossas da mesma seção: uma só copia ao gravar, a outra é a de todos.
+    unsafe {
+        assert_eq!((copia.read_volatile(), igual.read_volatile()), (7, 7));
+        copia.write_volatile(8);
+        igual.add(512).write_volatile(9);
+        assert_eq!((copia.read_volatile(), igual.read_volatile()), (8, 7));
+        assert_eq!(copia.add(512).read_volatile(), 9);
+    }
+    sair(0)
+}
+
+fn heranca() {
+    let herdado = chamar(5, 0, 0, 0x101, 0);
+    let outro = criar_evento("", true, false);
+    let s = criar_secao("dividida", 8192, 4);
+    let v = mapear(s, 6, 0, 0, 0) as *mut u64;
+    // SAFETY: visão nossa, gravável.
+    unsafe { v.write_volatile(7) };
+    let argumento = 2 | (herdado as u64) << 8 | (outro as u64) << 32;
+    let (p, t) = criar_processo_com("geral", argumento, HERDAR).expect("herdeiro");
+    assert_eq!((fechar(t), terminar(p)), (0, 0));
+    assert_eq!((esperar_um(herdado, 0), esperar_um(outro, 0)), (0, TEMPO_ESGOTADO));
+    // SAFETY: como acima.
+    unsafe { assert_eq!((v.read_volatile(), v.add(512).read_volatile()), (7, 9)) };
+    assert_eq!(desmapear(v as u64), 0);
+    [herdado, outro, s].iter().for_each(|h| assert_eq!(fechar(*h), 0));
+    diga!("[geral] herança de handles, seção dividida e cópia ao gravar certas");
+}
+
 /// Criar e destruir processos muitas vezes não consome memória.
 fn vazamento() {
     // A primeira rodada enche as listas internas do kernel.
@@ -313,12 +347,16 @@ extern "C" fn inicio(argumento: u64) -> ! {
         esgotar();
         sair(0);
     }
+    if argumento & 0xff == 2 {
+        herdeiro((argumento >> 8 & 0xff_ffff) as i64, (argumento >> 32) as i64);
+    }
     proibidos();
     argumentos_ruins();
     objetos();
     processadores();
     carga();
     controle();
+    heranca();
     vazamento();
     // A primeira vez enche as listas internas do kernel, que ficam para reuso.
     assert_eq!(rodar("geral", 1), 0);

@@ -96,6 +96,9 @@ pub struct Job {
     pub limites: Limites,
 }
 
+/// Threads, com o processo de cada uma, e processos, com o código de saída.
+pub type Encerrados = (Vec<(Id, Id)>, Vec<(Id, u32)>);
+
 impl Tipo {
     fn mesmo(&self, o: &Tipo) -> bool {
         core::mem::discriminant(self) == core::mem::discriminant(o)
@@ -1073,7 +1076,7 @@ impl Estado {
 
     /// Threads (com o processo) e processos (com o código) encerrados, para o kernel liberar a memória. Quem ainda
     /// está em algum processador fica para depois.
-    pub fn recolher(&mut self) -> (Vec<(Id, Id)>, Vec<(Id, u32)>) {
+    pub fn recolher(&mut self) -> Encerrados {
         let presas: Vec<Id> = self.cpus.iter().filter_map(|c| c.fisica).collect();
         let (ficam, saem): (Vec<_>, Vec<_>) =
             core::mem::take(&mut self.threads_mortas).into_iter().partition(|t| presas.contains(&t.0));

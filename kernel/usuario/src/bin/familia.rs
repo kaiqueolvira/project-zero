@@ -88,11 +88,14 @@ fn agente(n: u64) -> ! {
         esperar_um(c.vai, SEM_LIMITE);
         match criar_processo_com("familia", c.ver(0) as u64, c.ver(1) as u64) {
             Ok((p, t)) => {
-                (c.por(0, 0), c.por(1, p), c.por(2, t));
+                c.por(0, 0);
+                c.por(1, p);
+                c.por(2, t);
                 mudar_evento(c.volta, true);
                 // O principal copia os handles e deixa fechar os daqui.
                 esperar_um(c.vai, SEM_LIMITE);
-                (fechar(p), fechar(t));
+                fechar(p);
+                fechar(t);
             }
             Err(e) => c.por(0, e),
         }
@@ -117,7 +120,8 @@ impl Mundo {
             criar_processo_com("familia", n, opcoes)
         } else {
             let (p, _, _, c) = self.p[pai as usize - 1].as_ref().expect("pai vivo");
-            (c.por(0, n as i64), c.por(1, opcoes as i64));
+            c.por(0, n as i64);
+            c.por(1, opcoes as i64);
             c.pedir();
             if c.ver(0) < 0 {
                 Err(c.ver(0))
@@ -237,7 +241,9 @@ extern "C" fn inicio(n: u64) -> ! {
         for (p, t, _, c) in m.p.into_iter().flatten() {
             encerrar(p, 0);
             assert_eq!(esperar_um(p, 5000), 0);
-            (fechar(p), fechar(t), c.fechar());
+            fechar(p);
+            fechar(t);
+            c.fechar();
         }
         m.j.iter().filter(|h| **h != 0).for_each(|h| assert_eq!(fechar(*h), 0));
     }

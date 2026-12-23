@@ -217,7 +217,7 @@ impl Exec {
             match dono {
                 Dono::Processo(p, e) => {
                     let raiz = self.espacos[&p].raiz;
-                    memoria::com(|g| g.por_item(raiz, e, lugar * PAGINA | EM_TROCA));
+                    memoria::com(|g| g.por_item(raiz, e, (lugar * PAGINA) | EM_TROCA));
                     limpar(raiz, Some(e));
                 }
                 Dono::Secao(s, de) => self.esconder(s, de),

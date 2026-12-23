@@ -207,15 +207,30 @@ def caso_relogio(pasta):
     assert abs(durou - contou) <= 0.2 and pior <= 1, "o relógio se afastou"
 
 
-def caso_troca(pasta):
-    """Dois processos usam mais memória do que existe; as páginas vão ao disco e voltam iguais."""
+def disco_de_troca(pasta, opcoes):
     with open(Path(pasta) / "troca.img", "wb") as f:
         f.write(b"BASCULANTE TROCA")
         f.truncate(96 << 20)
-    extras = [
-        "-drive", "if=none,id=troca,format=raw,file=troca.img",
-        "-device", "virtio-blk-pci,drive=troca",
-    ]
+    return ["-blockdev", opcoes, "-device", "virtio-blk-pci,drive=troca,rerror=report"]
+
+
+def caso_troca_ruim(pasta):
+    """O disco não devolve uma página: só um programa morre."""
+    # Cada página ocupa 8 setores; este é o começo da página 1000 do disco.
+    extras = disco_de_troca(
+        pasta,
+        "driver=blkdebug,node-name=troca,image.driver=file,image.filename=troca.img,"
+        "inject-error.0.event=none,inject-error.0.iotype=read,inject-error.0.sector=8000,inject-error.0.once=on",
+    )
+    with Maquina(pasta, com_programas("troca"), extras) as m:
+        assert m.esperar_fim(240) == CERTO
+        t = m.texto()
+    tem(t, "o disco falhou no lugar 1000", "encerrado: 0xc0000017", "o outro terminou certo")
+
+
+def caso_troca(pasta):
+    """Dois processos usam mais memória do que existe; as páginas vão ao disco e voltam iguais."""
+    extras = disco_de_troca(pasta, "driver=file,node-name=troca,filename=troca.img")
     with Maquina(pasta, com_programas("troca"), extras) as m:
         assert m.esperar_fim(240) == CERTO
         t = m.texto()
