@@ -12,6 +12,7 @@ const MAXIMO_TEXTO: usize = 0x1000;
 pub const DIRETORIO_EXPORTACOES: usize = 0;
 pub const DIRETORIO_IMPORTACOES: usize = 1;
 pub const DIRETORIO_RECURSOS: usize = 2;
+pub const DIRETORIO_EXCECOES: usize = 3;
 pub const DIRETORIO_RELOCACOES: usize = 5;
 pub const DIRETORIO_IMPORTACOES_TARDIAS: usize = 13;
 
@@ -80,6 +81,8 @@ pub struct Executavel<'a> {
     pub tamanho_imagem: u32,
     pub tamanho_cabecalhos: u32,
     pub subsistema: u16,
+    /// Pilha pedida para cada thread.
+    pub pilha: u64,
     pub opcoes_dll: u16,
     pub diretorios: Vec<Diretorio>,
     pub secoes: Vec<Secao>,
@@ -169,6 +172,11 @@ impl<'a> Executavel<'a> {
             tamanho_imagem: campo(56).u32()?,
             tamanho_cabecalhos: campo(60).u32()?,
             subsistema: campo(68).u16()?,
+            pilha: if largo {
+                campo(72).u64()?
+            } else {
+                campo(72).u32()?.into()
+            },
             opcoes_dll: campo(70).u16()?,
             diretorios,
             secoes,

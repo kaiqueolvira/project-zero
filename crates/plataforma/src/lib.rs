@@ -4,6 +4,8 @@
 #![cfg(target_os = "linux")]
 
 pub mod arquivos;
+pub mod espera;
+pub mod faltas;
 
 use std::ffi::{c_int, c_long, c_void};
 
@@ -142,6 +144,15 @@ pub unsafe fn proteger(endereco: usize, tamanho: usize, p: Permissao) -> Result<
     } else {
         Err(ultima_falha())
     }
+}
+
+/// Encerra o processo na hora, com todas as threads.
+pub fn encerrar(codigo: u32) -> ! {
+    extern "C" {
+        fn _exit(codigo: c_int) -> !;
+    }
+    // SAFETY: não devolve o controle; nada mais é executado.
+    unsafe { _exit(codigo as c_int) }
 }
 
 pub fn id_da_thread() -> u32 {

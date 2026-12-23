@@ -1,5 +1,6 @@
 //! Nossa implementação de `kernel32`, pelo comportamento documentado e observado.
-//! Requisitos em `specs/N01/SPEC.md` (R8 a R22) e `specs/A01/SPEC.md`.
+//! Requisitos em `specs/N01/SPEC.md` (R8 a R22), `specs/A01`, `specs/A02` e
+//! `specs/N04`.
 //!
 //! As funções recebem ponteiros do programa. Como no Windows, ponteiro inválido derruba o processo.
 #![cfg(all(target_os = "linux", target_arch = "x86_64"))]
@@ -8,14 +9,19 @@ mod arquivos;
 mod busca;
 mod caminhos;
 mod canais;
+mod desenrolar;
+mod excecoes;
 mod heap;
 mod memoria;
+mod objetos;
 mod por_thread;
 mod processo;
 mod sincronia;
 mod texto;
+mod thread;
 
-pub use processo::{encerrar, iniciar, Processo};
+pub use processo::{executar, Processo};
+pub use thread::Tls;
 
 use std::cell::Cell;
 
@@ -41,15 +47,19 @@ const ERRO_BUFFER_PEQUENO: u32 = 122;
 const ERRO_NOME_INVALIDO: u32 = 123;
 const ERRO_MODULO_NAO_ACHADO: u32 = 126;
 const ERRO_FUNCAO_NAO_ACHADA: u32 = 127;
+const ERRO_SEM_SUPORTE: u32 = 120;
 const ERRO_POSICAO_NEGATIVA: u32 = 131;
 const ERRO_PASTA_NAO_VAZIA: u32 = 145;
 const ERRO_JA_EXISTE: u32 = 183;
 const ERRO_NOME_LONGO: u32 = 206;
 const ERRO_CANAL_FECHANDO: u32 = 232;
 const ERRO_PASTA_INVALIDA: u32 = 267;
+const ERRO_NAO_E_O_DONO: u32 = 288;
+const ERRO_SEMAFORO_CHEIO: u32 = 298;
 const ERRO_ACESSO_A_MEMORIA: u32 = 998;
 const ERRO_OPCOES_INVALIDAS: u32 = 1004;
 const ERRO_TEXTO_INVALIDO: u32 = 1113;
+const ERRO_PRAZO_ACABOU: u32 = 1460;
 
 thread_local! {
     static ULTIMO_ERRO: Cell<u32> = const { Cell::new(0) };
@@ -105,15 +115,30 @@ macro_rules! pendentes {
 }
 
 funcoes! {
+    b"AcquireSRWLockExclusive" => sincronia::acquire_srw_lock_exclusive,
+    b"AcquireSRWLockShared" => sincronia::acquire_srw_lock_shared,
+    b"AddVectoredContinueHandler" => excecoes::add_vectored_continue_handler,
+    b"AddVectoredExceptionHandler" => excecoes::add_vectored_exception_handler,
     b"CloseHandle" => canais::close_handle,
     b"CreateDirectoryW" => arquivos::create_directory,
+    b"CreateEventA" => objetos::create_event_a,
+    b"CreateEventExW" => objetos::create_event_ex_w,
+    b"CreateEventW" => objetos::create_event_w,
     b"CreateFileW" => arquivos::create_file,
+    b"CreateMutexA" => objetos::create_mutex_a,
+    b"CreateMutexExW" => objetos::create_mutex_ex_w,
+    b"CreateMutexW" => objetos::create_mutex_w,
+    b"CreateSemaphoreExW" => objetos::create_semaphore_ex_w,
+    b"CreateSemaphoreW" => objetos::create_semaphore_w,
+    b"CreateThread" => thread::create_thread,
     b"DecodePointer" => processo::encode_pointer,
     b"DeleteCriticalSection" => sincronia::delete_critical_section,
     b"DeleteFileW" => arquivos::delete_file,
+    b"DuplicateHandle" => canais::duplicate_handle,
     b"EncodePointer" => processo::encode_pointer,
     b"EnterCriticalSection" => sincronia::enter_critical_section,
     b"ExitProcess" => processo::exit_process,
+    b"ExitThread" => thread::exit_thread,
     b"FileTimeToSystemTime" => processo::file_time_to_system_time,
     b"FindClose" => busca::find_close,
     b"FindFirstFileExW" => busca::find_first_file_ex,
@@ -125,6 +150,7 @@ funcoes! {
     b"FlushFileBuffers" => canais::flush_file_buffers,
     b"FreeEnvironmentStringsW" => processo::free_environment_strings,
     b"FreeLibrary" => processo::free_library,
+    b"FreeLibraryAndExitThread" => thread::free_library_and_exit_thread,
     b"GetACP" => texto::get_acp,
     b"GetCPInfo" => texto::get_cp_info,
     b"GetCommandLineA" => processo::get_command_line_a,
@@ -134,8 +160,10 @@ funcoes! {
     b"GetCurrentDirectoryW" => caminhos::get_current_directory,
     b"GetCurrentProcess" => processo::get_current_process,
     b"GetCurrentProcessId" => processo::get_current_process_id,
+    b"GetCurrentThread" => thread::get_current_thread,
     b"GetCurrentThreadId" => processo::get_current_thread_id,
     b"GetEnvironmentStringsW" => processo::get_environment_strings,
+    b"GetExitCodeThread" => thread::get_exit_code_thread,
     b"GetFileAttributesExW" => arquivos::get_file_attributes_ex,
     b"GetFileAttributesW" => arquivos::get_file_attributes,
     b"GetFileSizeEx" => canais::get_file_size_ex,
@@ -151,15 +179,28 @@ funcoes! {
     b"GetStartupInfoW" => processo::get_startup_info,
     b"GetStdHandle" => canais::get_std_handle,
     b"GetSystemTimeAsFileTime" => processo::get_system_time_as_file_time,
+    b"GetThreadId" => thread::get_thread_id,
+    b"GetThreadPriority" => thread::get_thread_priority,
+    b"GetTickCount" => thread::get_tick_count,
+    b"GetTickCount64" => thread::get_tick_count64,
     b"GetTimeZoneInformation" => processo::get_time_zone_information,
     b"HeapAlloc" => heap::heap_alloc,
     b"HeapFree" => heap::heap_free,
     b"HeapReAlloc" => heap::heap_realloc,
     b"HeapSize" => heap::heap_size,
+    b"InitOnceBeginInitialize" => sincronia::init_once_begin_initialize,
+    b"InitOnceComplete" => sincronia::init_once_complete,
+    b"InitOnceExecuteOnce" => sincronia::init_once_execute_once,
+    b"InitOnceInitialize" => sincronia::initialize_srw_lock,
+    b"InitializeConditionVariable" => sincronia::initialize_srw_lock,
     b"InitializeCriticalSection" => sincronia::initialize_critical_section,
     b"InitializeCriticalSectionAndSpinCount" => sincronia::initialize_critical_section,
     b"InitializeCriticalSectionEx" => sincronia::initialize_critical_section,
     b"InitializeSListHead" => sincronia::initialize_slist_head,
+    b"InitializeSRWLock" => sincronia::initialize_srw_lock,
+    b"InterlockedFlushSList" => sincronia::flush_slist,
+    b"InterlockedPopEntrySList" => sincronia::pop_entry_slist,
+    b"InterlockedPushEntrySList" => sincronia::push_entry_slist,
     b"IsDebuggerPresent" => processo::is_debugger_present,
     b"IsProcessorFeaturePresent" => processo::is_processor_feature_present,
     b"IsValidCodePage" => texto::is_valid_code_page,
@@ -167,32 +208,73 @@ funcoes! {
     b"LoadLibraryExW" => processo::load_library_ex,
     b"MoveFileExW" => arquivos::move_file_ex,
     b"MultiByteToWideChar" => texto::multi_byte_to_wide_char,
+    b"OpenEventW" => objetos::open_event_w,
+    b"OpenMutexW" => objetos::open_mutex_w,
+    b"OpenThread" => thread::open_thread,
+    b"QueryDepthSList" => sincronia::query_depth_slist,
     b"QueryPerformanceCounter" => processo::query_performance_counter,
     b"QueryPerformanceFrequency" => processo::query_performance_frequency,
+    b"RaiseException" => excecoes::raise_exception,
     b"ReadFile" => canais::read_file,
+    b"ReleaseMutex" => objetos::release_mutex,
+    b"ReleaseSRWLockExclusive" => sincronia::release_srw_lock_exclusive,
+    b"ReleaseSRWLockShared" => sincronia::release_srw_lock_shared,
+    b"ReleaseSemaphore" => objetos::release_semaphore,
     b"RemoveDirectoryW" => arquivos::remove_directory,
+    b"RemoveVectoredContinueHandler" => excecoes::remove_vectored_continue_handler,
+    b"RemoveVectoredExceptionHandler" => excecoes::remove_vectored_exception_handler,
+    b"ResetEvent" => objetos::reset_event,
+    b"ResumeThread" => thread::resume_thread,
+    b"RtlCaptureContext" => excecoes::capture_context,
+    b"RtlLookupFunctionEntry" => excecoes::lookup_function_entry,
+    b"RtlPcToFileHeader" => excecoes::pc_to_file_header,
+    b"RtlRestoreContext" => excecoes::restore_context,
+    b"RtlUnwind" => excecoes::rtl_unwind,
+    b"RtlUnwindEx" => excecoes::rtl_unwind_ex,
+    b"RtlVirtualUnwind" => excecoes::virtual_unwind,
+    b"SetConsoleCtrlHandler" => processo::set_console_ctrl_handler,
     b"SetCurrentDirectoryW" => caminhos::set_current_directory,
     b"SetEndOfFile" => canais::set_end_of_file,
+    b"SetEvent" => objetos::set_event,
     b"SetFileAttributesW" => arquivos::set_file_attributes,
     b"SetFilePointerEx" => canais::set_file_pointer_ex,
     b"SetLastError" => set_last_error,
     b"SetStdHandle" => canais::set_std_handle,
-    b"SetUnhandledExceptionFilter" => processo::set_unhandled_exception_filter,
+    b"SetThreadPriority" => thread::set_thread_priority,
+    b"SetUnhandledExceptionFilter" => excecoes::set_unhandled_exception_filter,
+    b"SignalObjectAndWait" => objetos::signal_object_and_wait,
+    b"Sleep" => thread::sleep,
+    b"SleepConditionVariableCS" => sincronia::sleep_condition_variable_cs,
+    b"SleepConditionVariableSRW" => sincronia::sleep_condition_variable_srw,
+    b"SleepEx" => thread::sleep_ex,
+    b"SuspendThread" => thread::suspend_thread,
+    b"SwitchToThread" => thread::switch_to_thread,
     b"SystemTimeToTzSpecificLocalTime" => processo::system_time_to_tz_specific_local_time,
     b"TerminateProcess" => processo::terminate_process,
     b"TlsAlloc" => por_thread::tls_alloc,
     b"TlsFree" => por_thread::tls_free,
     b"TlsGetValue" => por_thread::tls_get_value,
     b"TlsSetValue" => por_thread::tls_set_value,
+    b"TryAcquireSRWLockExclusive" => sincronia::try_acquire_srw_lock_exclusive,
+    b"TryAcquireSRWLockShared" => sincronia::try_acquire_srw_lock_shared,
+    b"TryEnterCriticalSection" => sincronia::try_enter_critical_section,
+    b"UnhandledExceptionFilter" => excecoes::unhandled_exception_filter,
     b"VirtualProtect" => memoria::virtual_protect,
+    b"WaitForMultipleObjects" => objetos::wait_for_multiple_objects,
+    b"WaitForMultipleObjectsEx" => objetos::wait_for_multiple_objects_ex,
+    b"WaitForSingleObject" => objetos::wait_for_single_object,
+    b"WaitForSingleObjectEx" => objetos::wait_for_single_object_ex,
+    b"WaitOnAddress" => sincronia::wait_on_address,
+    b"WakeAllConditionVariable" => sincronia::wake_all_condition_variable,
+    b"WakeByAddressAll" => sincronia::wake_by_address,
+    b"WakeByAddressSingle" => sincronia::wake_by_address,
+    b"WakeConditionVariable" => sincronia::wake_condition_variable,
     b"WideCharToMultiByte" => texto::wide_char_to_multi_byte,
     b"WriteFile" => canais::write_file,
 }
 
 pendentes! {
     "CompareStringW" "EnumSystemLocalesW" "GetDateFormatW" "GetLocaleInfoW" "GetStringTypeW"
-    "GetTimeFormatW" "GetUserDefaultLCID" "IsValidLocale" "LCMapStringW"
-    "RaiseException" "ReadConsoleW" "RtlCaptureContext" "RtlLookupFunctionEntry"
-    "RtlPcToFileHeader" "RtlUnwind" "RtlUnwindEx" "RtlVirtualUnwind" "SetEnvironmentVariableW"
-    "UnhandledExceptionFilter" "WriteConsoleW"
+    "GetTimeFormatW" "GetUserDefaultLCID" "IsValidLocale" "LCMapStringW" "ReadConsoleW"
+    "SetEnvironmentVariableW" "WriteConsoleW"
 }

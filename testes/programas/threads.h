@@ -1,0 +1,65 @@
+/* Threads e sincronização. Declarações escritas a partir da documentação pública. */
+#pragma once
+#include "excecoes.h"
+#define WINAPI
+typedef void *handle;
+#define INFINITO 0xffffffffu
+API handle CreateThread(void *s, u64 pilha, u32 (WINAPI *f)(void *), void *p, u32 opcoes, u32 *id);
+API __declspec(noreturn) void ExitThread(u32 codigo);
+API __declspec(noreturn) void ExitProcess(u32 codigo);
+API int GetExitCodeThread(handle h, u32 *codigo);
+API u32 ResumeThread(handle h);
+API u32 SuspendThread(handle h);
+API handle GetCurrentThread(void);
+API handle GetCurrentProcess(void);
+API u32 GetCurrentThreadId(void);
+API u32 GetThreadId(handle h);
+API handle OpenThread(u32 acesso, int herda, u32 id);
+API int GetThreadPriority(handle h);
+API int SetThreadPriority(handle h, int p);
+API int DuplicateHandle(handle p1, handle h, handle p2, handle *novo, u32 acesso, int herda, u32 opcoes);
+API int CloseHandle(handle h);
+API void Sleep(u32 ms);
+API u32 SleepEx(u32 ms, int alerta);
+API int SwitchToThread(void);
+API u64 GetTickCount64(void);
+API u32 GetTickCount(void);
+API u32 WaitForSingleObject(handle h, u32 ms);
+API u32 WaitForSingleObjectEx(handle h, u32 ms, int alerta);
+API u32 WaitForMultipleObjects(u32 n, const handle *h, int todos, u32 ms);
+API u32 SignalObjectAndWait(handle sinal, handle espera, u32 ms, int alerta);
+API handle CreateEventW(void *s, int manual, int aceso, const u16 *nome);
+API handle CreateEventA(void *s, int manual, int aceso, const char *nome);
+API handle OpenEventW(u32 acesso, int herda, const u16 *nome);
+API int SetEvent(handle h);
+API int ResetEvent(handle h);
+API handle CreateMutexW(void *s, int dono, const u16 *nome);
+API handle OpenMutexW(u32 acesso, int herda, const u16 *nome);
+API int ReleaseMutex(handle h);
+API handle CreateSemaphoreW(void *s, long inicial, long maximo, const u16 *nome);
+API int ReleaseSemaphore(handle h, long n, long *antes);
+struct secao { void *d; int32_t trava, recursao; void *dono, *sem; u64 voltas; };
+API void InitializeCriticalSection(struct secao *s);
+API void EnterCriticalSection(struct secao *s);
+API int TryEnterCriticalSection(struct secao *s);
+API void LeaveCriticalSection(struct secao *s);
+API void DeleteCriticalSection(struct secao *s);
+API void InitializeSRWLock(void **s);
+API void AcquireSRWLockExclusive(void **s);
+API void ReleaseSRWLockExclusive(void **s);
+API void AcquireSRWLockShared(void **s);
+API void ReleaseSRWLockShared(void **s);
+API u8 TryAcquireSRWLockExclusive(void **s);
+API u8 TryAcquireSRWLockShared(void **s);
+API int SleepConditionVariableCS(void **v, struct secao *s, u32 ms);
+API int SleepConditionVariableSRW(void **v, void **s, u32 ms, u32 opcoes);
+API void WakeConditionVariable(void **v);
+API void WakeAllConditionVariable(void **v);
+API int InitOnceExecuteOnce(void **o, int (*f)(void **, void *, void **), void *p, void **contexto);
+API int InitOnceBeginInitialize(void **o, u32 opcoes, int *pendente, void **contexto);
+API int InitOnceComplete(void **o, u32 opcoes, void *contexto);
+API int WaitOnAddress(volatile void *onde, void *compara, u64 n, u32 ms);
+API void WakeByAddressSingle(void *onde);
+API void WakeByAddressAll(void *onde);
+API u32 TlsAlloc(void); API int TlsFree(u32 i); API void *TlsGetValue(u32 i); API int TlsSetValue(u32 i, void *v);
+API u32 FlsAlloc(void (*f)(void *)); API int FlsFree(u32 i); API void *FlsGetValue(u32 i); API int FlsSetValue(u32 i, void *v);

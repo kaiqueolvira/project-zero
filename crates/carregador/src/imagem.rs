@@ -1,6 +1,7 @@
+use basculante_formatos::pe::DIRETORIO_EXCECOES;
 use basculante_formatos::pe::{Executavel, Simbolo};
-use basculante_kernel32::Processo;
-use basculante_plataforma::{definir_gs, limites_da_pilha, Memoria, Permissao, PAGINA};
+use basculante_kernel32::{Processo, Tls};
+use basculante_plataforma::{Memoria, Permissao, PAGINA};
 use std::convert::Infallible;
 
 const X86_64: u16 = 0x8664;
@@ -15,15 +16,9 @@ pub struct Imagem {
     memoria: Memoria,
     protecoes: Vec<u32>,
     entrada: usize,
+    pilha: usize,
+    funcoes: (usize, usize),
     tls: Option<Tls>,
-}
-
-/// Variáveis por thread declaradas pelo programa.
-struct Tls {
-    /// Valores iniciais, já com o trecho zerado no fim.
-    modelo: Vec<u8>,
-    alinhamento: usize,
-    avisos: Vec<usize>,
 }
 
 impl Imagem {
@@ -89,12 +84,28 @@ impl Imagem {
             _ => None,
         };
 
+        // Tabela de funções para exceções, com 12 bytes por item.
+        let funcoes = match e.diretorio(DIRETORIO_EXCECOES) {
+            Some(d) if d.tamanho >= 12 => {
+                let fim = d.endereco as usize + d.tamanho as usize;
+                if fim > tamanho || !d.endereco.is_multiple_of(4) {
+                    return Err("tabela de exceções fora da imagem".into());
+                }
+                (inicio + d.endereco as usize, d.tamanho as usize / 12)
+            }
+            _ => (0, 0),
+        };
+        // Um pedido absurdo não pode impedir o programa de abrir.
+        let pilha = (e.pilha as usize).clamp(256 << 10, 1 << 30);
+
         let protecoes = proteger(&memoria, &e, tamanho)?;
         let entrada = memoria.endereco() + e.entrada as usize;
         Ok(Self {
             memoria,
             protecoes,
             entrada,
+            pilha,
+            funcoes,
             tls,
         })
     }
@@ -106,24 +117,21 @@ impl Imagem {
         pasta: String,
         linha_de_comando: String,
     ) -> Result<Infallible, String> {
-        let avisos_tls = preparar_thread(self.memoria.endereco(), self.tls)?;
-        basculante_kernel32::iniciar(Processo {
+        let processo = Processo {
             base: self.memoria.endereco(),
             protecoes: self.protecoes,
             caminho,
             pasta,
             linha_de_comando,
-            avisos_tls,
-        });
-        // SAFETY: a entrada fica dentro da imagem já ligada e protegida. O programa é código
-        // arbitrário escolhido pelo usuário, com os mesmos poderes deste processo.
-        let entrada: extern "win64" fn(usize) -> u32 = unsafe { std::mem::transmute(self.entrada) };
-        let codigo = entrada(0);
+            entrada: self.entrada,
+            pilha: self.pilha,
+            funcoes: self.funcoes,
+            tls: self.tls,
+        };
         // A imagem precisa existir até o fim: funções dela ainda podem ser chamadas.
         std::mem::forget(self.memoria);
-        // Devolver da entrada encerra só a thread, e o processo fica com o código da última a
-        // terminar. Aqui só existe esta.
-        basculante_kernel32::encerrar(codigo)
+        // SAFETY: a imagem está ligada, protegida e nunca será devolvida.
+        unsafe { basculante_kernel32::executar(processo) }
     }
 }
 
@@ -132,7 +140,9 @@ fn ligar(e: &Executavel) -> Result<Vec<(usize, usize)>, String> {
     let mut ligacoes = Vec::new();
     let mut faltam = Vec::new();
     for i in e.importacoes().map_err(|e| e.to_string())? {
-        let nossa = i.dll.eq_ignore_ascii_case(b"kernel32.dll");
+        // Os nomes `api-ms-win-core-*` são apelidos documentados de partes da mesma biblioteca.
+        let dll = i.dll.to_ascii_lowercase();
+        let nossa = dll == b"kernel32.dll" || dll.starts_with(b"api-ms-win-core-");
         for (n, simbolo) in i.simbolos.iter().enumerate() {
             let achado = match simbolo {
                 Simbolo::Nome(nome) if nossa => basculante_kernel32::procurar(nome)
@@ -213,54 +223,6 @@ fn ler_tls(imagem: &mut [u8], posicao: usize, base: usize) -> Result<Tls, String
         alinhamento,
         avisos: lista,
     })
-}
-
-/// Monta o bloco que o programa acha pelo registrador GS e devolve os avisos do TLS.
-fn preparar_thread(base: usize, tls: Option<Tls>) -> Result<Vec<usize>, String> {
-    const SEM_MEMORIA: &str = "sem memória para a thread";
-    const FIM_DA_PILHA: usize = 0x08;
-    const LIMITE_DA_PILHA: usize = 0x10;
-    const PROPRIO: usize = 0x30;
-    const VETOR_TLS: usize = 0x58;
-    const PROCESSO: usize = 0x60;
-    const BASE_NO_PROCESSO: usize = 0x10;
-    const PARAMETROS_NO_PROCESSO: usize = 0x20;
-    // Bloco de parâmetros zerado, na metade livre da página do processo.
-    const POSICAO_PARAMETROS: usize = 2 * PAGINA + PAGINA / 2;
-    const POSICAO_VETOR: usize = 3 * PAGINA;
-
-    // Duas páginas para a thread, uma para o processo e uma para o vetor de TLS.
-    let mut bloco = Memoria::reservar(None, 4 * PAGINA).ok_or(SEM_MEMORIA)?;
-    let inicio = bloco.endereco();
-    let (limite, fim) = limites_da_pilha().ok_or("não achei os limites da pilha")?;
-    let bytes = bloco.bytes();
-    let mut escrever =
-        |posicao: usize, v: usize| bytes[posicao..posicao + 8].copy_from_slice(&v.to_le_bytes());
-    escrever(FIM_DA_PILHA, fim);
-    escrever(LIMITE_DA_PILHA, limite);
-    escrever(PROPRIO, inicio);
-    escrever(VETOR_TLS, inicio + POSICAO_VETOR);
-    escrever(PROCESSO, inicio + 2 * PAGINA);
-    escrever(2 * PAGINA + BASE_NO_PROCESSO, base);
-    escrever(
-        2 * PAGINA + PARAMETROS_NO_PROCESSO,
-        inicio + POSICAO_PARAMETROS,
-    );
-
-    let mut avisos = Vec::new();
-    if let Some(tls) = tls {
-        let folga = tls.modelo.len() + tls.alinhamento;
-        let mut dados = Memoria::reservar(None, folga).ok_or(SEM_MEMORIA)?;
-        let desvio = dados.endereco().next_multiple_of(tls.alinhamento) - dados.endereco();
-        copiar(dados.bytes(), desvio, &tls.modelo)?;
-        escrever(POSICAO_VETOR, dados.endereco() + desvio);
-        std::mem::forget(dados);
-        avisos = tls.avisos;
-    }
-    std::mem::forget(bloco);
-    // SAFETY: o bloco foi esquecido de propósito, então dura até o fim do processo.
-    unsafe { definir_gs(inicio) }.map_err(|_| "não consegui preparar a thread")?;
-    Ok(avisos)
 }
 
 fn copiar(imagem: &mut [u8], posicao: usize, dados: &[u8]) -> Result<(), String> {

@@ -1,8 +1,8 @@
 //! Processo, módulos, relógio e encerramento.
 
+use crate::desenrolar::Funcao;
 use crate::*;
 use basculante_plataforma::{id_da_thread, PAGINA};
-use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use std::sync::OnceLock;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
@@ -16,8 +16,12 @@ pub struct Processo {
     pub linha_de_comando: String,
     /// Pasta atual, no formato do Windows.
     pub pasta: String,
-    /// Funções do diretório TLS, chamadas também no fim do processo.
-    pub avisos_tls: Vec<usize>,
+    pub entrada: usize,
+    /// Pilha de cada thread.
+    pub pilha: usize,
+    /// Tabela de funções para exceções: endereço e quantidade de itens.
+    pub funcoes: (usize, usize),
+    pub tls: Option<thread::Tls>,
 }
 
 struct Dados {
@@ -32,10 +36,12 @@ struct Dados {
 static DADOS: OnceLock<Dados> = OnceLock::new();
 /// O endereço desta variável representa a `kernel32` como módulo.
 static KERNEL32: usize = 0;
-static FILTRO: AtomicUsize = AtomicUsize::new(0);
 
-/// Precisa ser chamada antes de o programa executar qualquer instrução.
-pub fn iniciar(processo: Processo) {
+/// Passa o controle ao programa, que termina por `ExitProcess` ou devolvendo da entrada.
+///
+/// # Safety
+/// A imagem descrita precisa estar pronta e durar até o fim do processo.
+pub unsafe fn executar(processo: Processo) -> Result<std::convert::Infallible, String> {
     caminhos::iniciar(&processo.pasta);
     memoria::iniciar(processo.base, processo.protecoes.clone());
     let largo = |t: &str| t.encode_utf16().chain([0]).collect();
@@ -48,27 +54,43 @@ pub fn iniciar(processo: Processo) {
         segredo: agora.map_or(0, |d| d.as_nanos() as usize).rotate_left(32) | 1,
         processo,
     });
-    chamar_avisos_tls(1);
+    thread::principal()
 }
 
-fn dados() -> &'static Dados {
-    DADOS.get().expect("`iniciar` vem antes do programa")
+fn guardados() -> &'static Dados {
+    DADOS.get().expect("`executar` vem antes do programa")
 }
 
-fn chamar_avisos_tls(motivo: u32) {
-    let p = &dados().processo;
-    for aviso in &p.avisos_tls {
-        // SAFETY: endereço de código do programa, lido do diretório TLS pelo carregador.
-        let f: extern "win64" fn(usize, u32, usize) = unsafe { std::mem::transmute(*aviso) };
-        f(p.base, motivo, 0);
+pub fn dados() -> &'static Processo {
+    &guardados().processo
+}
+
+/// Base da imagem que contém o endereço.
+pub fn imagem_em(endereco: usize) -> Option<usize> {
+    let p = dados();
+    (p.base..p.base + p.protecoes.len() * PAGINA)
+        .contains(&endereco)
+        .then_some(p.base)
+}
+
+/// Base da imagem e função que contém o endereço.
+pub fn funcao_em(rip: u64) -> Option<(u64, &'static Funcao)> {
+    let base = imagem_em(rip as usize)?;
+    let (inicio, quantos) = dados().funcoes;
+    if quantos == 0 {
+        return None;
     }
+    // SAFETY: o carregador conferiu que a tabela cabe na imagem, que dura até o fim.
+    let tabela = unsafe { std::slice::from_raw_parts(inicio as *const Funcao, quantos) };
+    let f = excecoes::na_tabela(tabela, base as u64, (rip as usize - base) as u32)?;
+    Some((base as u64, f))
 }
 
 /// Fim normal do processo: avisos das fibras, depois os do diretório TLS.
 pub fn encerrar(codigo: u32) -> ! {
     por_thread::encerrar();
-    chamar_avisos_tls(0);
-    std::process::exit(codigo as i32)
+    thread::avisar_tls(0);
+    basculante_plataforma::encerrar(codigo)
 }
 
 pub extern "win64" fn exit_process(codigo: u32) -> ! {
@@ -78,7 +100,7 @@ pub extern "win64" fn exit_process(codigo: u32) -> ! {
 /// Só o próprio processo existe por enquanto. Encerra sem avisar ninguém.
 pub extern "win64" fn terminate_process(processo: usize, codigo: u32) -> i32 {
     if processo == usize::MAX {
-        std::process::exit(codigo as i32);
+        basculante_plataforma::encerrar(codigo);
     }
     falhar(ERRO_HANDLE_INVALIDO, FALSO)
 }
@@ -96,11 +118,11 @@ pub extern "win64" fn get_current_thread_id() -> u32 {
 }
 
 pub extern "win64" fn get_command_line_w() -> *const u16 {
-    dados().linha_larga.as_ptr()
+    guardados().linha_larga.as_ptr()
 }
 
 pub extern "win64" fn get_command_line_a() -> *const u8 {
-    dados().linha_curta.as_ptr()
+    guardados().linha_curta.as_ptr()
 }
 
 /// # Safety
@@ -142,7 +164,7 @@ pub unsafe extern "win64" fn free_environment_strings(bloco: *mut u8) -> i32 {
 /// `nome` precisa ser nulo ou terminar em zero.
 unsafe fn modulo(nome: *const u16) -> Option<usize> {
     if nome.is_null() {
-        return Some(dados().processo.base);
+        return Some(dados().base);
     }
     // SAFETY: garantido por quem chama.
     let nome = unsafe { std::slice::from_raw_parts(nome, texto::tamanho(nome)) };
@@ -172,10 +194,7 @@ pub unsafe extern "win64" fn get_module_handle_ex(
         return falhar(ERRO_PARAMETRO_INVALIDO, FALSO);
     }
     let achado = if opcoes & POR_ENDERECO != 0 {
-        let p = &dados().processo;
-        (p.base..p.base + p.protecoes.len() * PAGINA)
-            .contains(&(nome as usize))
-            .then_some(p.base)
+        imagem_em(nome as usize)
     } else {
         // SAFETY: garantido por quem chama.
         unsafe { modulo(nome) }
@@ -221,7 +240,7 @@ pub unsafe extern "win64" fn get_proc_address(modulo: usize, nome: *const u8) ->
 /// # Safety
 /// `para` precisa ter `cabe` itens graváveis.
 pub unsafe extern "win64" fn get_module_file_name(modulo: usize, para: *mut u16, cabe: u32) -> u32 {
-    let d = dados();
+    let d = guardados();
     if modulo != 0 && modulo != d.processo.base {
         return falhar(ERRO_MODULO_NAO_ACHADO, 0);
     }
@@ -242,7 +261,7 @@ pub unsafe extern "win64" fn get_module_file_name(modulo: usize, para: *mut u16,
 
 /// Embaralha e desembaralha: aplicar duas vezes devolve o valor original.
 pub extern "win64" fn encode_pointer(p: usize) -> usize {
-    p ^ dados().segredo
+    p ^ guardados().segredo
 }
 
 /// Intervalos de 100 ns desde 1601.
@@ -343,7 +362,7 @@ pub unsafe extern "win64" fn system_time_to_tz_specific_local_time(
 /// `valor` precisa ser gravável.
 pub unsafe extern "win64" fn query_performance_counter(valor: *mut u64) -> i32 {
     // SAFETY: garantido por quem chama.
-    unsafe { valor.write_unaligned((dados().inicio.elapsed().as_nanos() / 100) as u64 + 1) };
+    unsafe { valor.write_unaligned((guardados().inicio.elapsed().as_nanos() / 100) as u64 + 1) };
     VERDADEIRO
 }
 
@@ -355,9 +374,9 @@ pub unsafe extern "win64" fn query_performance_frequency(valor: *mut u64) -> i32
     VERDADEIRO
 }
 
-/// Guarda o filtro, mas ele só será chamado quando existirem exceções (parte N04).
-pub extern "win64" fn set_unhandled_exception_filter(filtro: usize) -> usize {
-    FILTRO.swap(filtro, SeqCst)
+/// Nenhum evento de console chega ainda: só aceita o pedido.
+pub extern "win64" fn set_console_ctrl_handler(_: usize, _: i32) -> i32 {
+    VERDADEIRO
 }
 
 pub extern "win64" fn is_debugger_present() -> i32 {

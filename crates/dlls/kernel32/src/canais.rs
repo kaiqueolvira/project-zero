@@ -1,5 +1,6 @@
 //! Handles abertos, leitura, gravação e posição. O console fica para a parte A04.
 
+use crate::objetos::Objeto;
 use crate::*;
 use basculante_plataforma::arquivos::{remover_arquivo, Arquivo, Caminho, Tipo};
 use basculante_plataforma::{Falha, Padrao};
@@ -36,7 +37,14 @@ impl Drop for Aberto {
     }
 }
 
-type Tabela = Vec<Option<Arc<Aberto>>>;
+/// O que um handle representa.
+#[derive(Clone)]
+pub enum Coisa {
+    Canal(Arc<Aberto>),
+    Objeto(Arc<Objeto>),
+}
+
+type Tabela = Vec<Option<Coisa>>;
 static TABELA: Mutex<Tabela> = Mutex::new(Vec::new());
 static PADROES: [AtomicUsize; 3] = [
     AtomicUsize::new(PRIMEIRO),
@@ -53,7 +61,7 @@ fn tabela() -> MutexGuard<'static, Tabela> {
             (Padrao::Saida, false),
             (Padrao::Erro, false),
         ] {
-            t.push(Some(Arc::new(Aberto {
+            t.push(Some(Coisa::Canal(Arc::new(Aberto {
                 // SAFETY: a tabela só é preenchida uma vez e nunca volta a ficar vazia.
                 arquivo: Some(unsafe { Arquivo::padrao(p) }),
                 acesso: Acesso {
@@ -63,19 +71,23 @@ fn tabela() -> MutexGuard<'static, Tabela> {
                 },
                 identidade: None,
                 apagar_ao_fechar: None,
-            })));
+            }))));
         }
     }
     t
 }
 
 pub fn guardar(aberto: Aberto) -> usize {
+    por_na_tabela(Coisa::Canal(Arc::new(aberto)))
+}
+
+pub fn por_na_tabela(coisa: Coisa) -> usize {
     let mut t = tabela();
     let i = t.iter().position(Option::is_none).unwrap_or(t.len());
     if i == t.len() {
         t.push(None);
     }
-    t[i] = Some(Arc::new(aberto));
+    t[i] = Some(coisa);
     PRIMEIRO + i * 4
 }
 
@@ -84,10 +96,62 @@ fn posicao(handle: usize) -> Option<usize> {
     i.is_multiple_of(4).then_some(i / 4)
 }
 
-fn achar(handle: usize) -> Result<Arc<Aberto>, u32> {
+fn procurar(handle: usize) -> Result<Coisa, u32> {
     posicao(handle)
         .and_then(|i| tabela().get(i).cloned().flatten())
         .ok_or(ERRO_HANDLE_INVALIDO)
+}
+
+fn achar(handle: usize) -> Result<Arc<Aberto>, u32> {
+    match procurar(handle)? {
+        Coisa::Canal(a) => Ok(a),
+        Coisa::Objeto(_) => Err(ERRO_HANDLE_INVALIDO),
+    }
+}
+
+/// Representa sempre a thread que o usa.
+pub const ESTA_THREAD: usize = usize::MAX - 1;
+const ESTE_PROCESSO: usize = usize::MAX;
+
+/// Objeto em que se pode esperar.
+pub fn objeto(handle: usize) -> Result<Arc<Objeto>, u32> {
+    if handle == ESTA_THREAD {
+        return Ok(thread::atual());
+    }
+    match procurar(handle)? {
+        Coisa::Objeto(o) => Ok(o),
+        Coisa::Canal(_) => Err(ERRO_HANDLE_INVALIDO),
+    }
+}
+
+/// Só entre handles deste processo, por enquanto o único.
+///
+/// # Safety
+/// `novo` precisa ser nulo ou gravável.
+pub unsafe extern "win64" fn duplicate_handle(
+    de: usize,
+    handle: usize,
+    para: usize,
+    novo: *mut usize,
+    _acesso: u32,
+    _herda: i32,
+    opcoes: u32,
+) -> i32 {
+    const FECHAR_ORIGEM: u32 = 1;
+    let coisa = match handle {
+        _ if de != ESTE_PROCESSO || para != ESTE_PROCESSO => Err(ERRO_HANDLE_INVALIDO),
+        ESTA_THREAD => Ok(Coisa::Objeto(thread::atual())),
+        _ => procurar(handle),
+    };
+    if opcoes & FECHAR_ORIGEM != 0 {
+        close_handle(handle);
+    }
+    verdade(coisa.map(|c| {
+        if !novo.is_null() {
+            // SAFETY: não é nulo, e quem chama garante que é gravável.
+            unsafe { novo.write_unaligned(por_na_tabela(c)) };
+        }
+    }))
 }
 
 /// Recusa se algum handle aberto conflitar com o acesso pedido.
@@ -99,7 +163,10 @@ pub fn conferir_partilha(identidade: (u64, u64), novo: Acesso) -> Result<(), u32
             && (a.partilha & 4 != 0 || !b.apagar)
     }
     let usa = |a: Acesso| a.ler || a.gravar || a.acrescentar || a.apagar;
-    let conflito = tabela().iter().flatten().any(|a| {
+    let conflito = tabela().iter().flatten().any(|c| {
+        let Coisa::Canal(a) = c else {
+            return false;
+        };
         a.identidade == Some(identidade)
             && usa(a.acesso)
             && usa(novo)

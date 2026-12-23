@@ -1,16 +1,20 @@
 """Roda os programas de teste no Windows e, com o nosso carregador, no Linux, e compara os resultados.
 
-Uso: python executar.py [programas a comparar]
+Uso: python executar.py [--windows] [programas a comparar]
+Com --windows, só mostra o resultado de referência. `desenrolar:0:9` roda `desenrolar.exe 0 9`.
 Antes: cargo build --release --target x86_64-unknown-linux-musl -p basculante-carregador
 A distribuição é desligada no fim, para devolver a memória.
 """
-import _winapi, ctypes, difflib, msvcrt, os, pathlib, subprocess, sys, tempfile
+import _winapi, concurrent.futures, ctypes, difflib, msvcrt, os, pathlib, subprocess, sys, tempfile
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ / "testes/programas"))
 import compilar
 DISTRO = "Ubuntu-24.04"
 TODOS = ("ola", "retorno", "erros", "sistema", "ola_c", "linguagem", "arquivos", "arquivos_c")
-ESCOLHIDOS = sys.argv[1:] or TODOS
+TODOS += ("excecoes", "excecoes_cpp", "desenrolar", "threads", "threads_cpp", *(f"fatal:{v}" for v in "acesso codigo filtro continua troca abort rapida pilha ilegal parada no_final sair em_thread sair_em_thread principal_sai thread_esquecida".split()))
+SO_WINDOWS = "--windows" in sys.argv
+PEDIDOS = [a for a in sys.argv[1:] if a != "--windows"]
+ESCOLHIDOS = [t for p in PEDIDOS for t in ([t for t in TODOS if p in (t, t.split(":")[0])] or [p])] if PEDIDOS else TODOS
 NOSSO = "/root/basculante"  # o /tmp é apagado quando a máquina virtual desliga por ociosidade
 OUTRA_BASE = "0x7e0000000000"
 ARGUMENTOS = {"linguagem": ["um", "dois tres", "", "c:\\pasta com espaco\\", "barra\\\\dupla", "fim"]}
@@ -21,6 +25,9 @@ NUMA_PASTA = f'd=$(mktemp -d) && mkdir "$d/{PASTA}" && cd "$d/{PASTA}" && "$@"; 
 TESTE = "BASCULANTE_TESTE"; VALOR = "ação €"
 AMBIENTE = {**os.environ, "WSL_UTF8": "1"}
 
+ctypes.windll.kernel32.SetErrorMode(3)  # programa que cai não abre janela; os filhos herdam
+def exe(p): return p.split(":")[0] + ".exe"
+def argumentos(p): return ARGUMENTOS.get(p, p.split(":")[1:])
 def no_linux(p): p = str(p); return f"/mnt/{p[0].lower()}{p[2:]}".replace("\\", "/")
 def rodar(cmd, prazo=60, entrada=b""): r = subprocess.run(cmd, input=entrada, capture_output=True, timeout=prazo, env=AMBIENTE); return r.returncode, r.stdout, r.stderr
 def no_windows(nome, args=(), entrada=b""):
@@ -34,7 +41,10 @@ def no_windows(nome, args=(), entrada=b""):
         try:
             if _winapi.WaitForSingleObject(thread, 30000): raise TimeoutError(nome)
             codigo = ctypes.c_uint32()
-            if not ctypes.windll.kernel32.GetExitCodeThread(ctypes.c_void_p(thread), ctypes.byref(codigo)): raise ctypes.WinError()
+            if "principal_sai" in args:  # quem encerra é outra thread: só o código do processo serve
+                if _winapi.WaitForSingleObject(processo, 30000): raise TimeoutError(nome)
+                codigo.value = _winapi.GetExitCodeProcess(processo)
+            elif not ctypes.windll.kernel32.GetExitCodeThread(ctypes.c_void_p(thread), ctypes.byref(codigo)): raise ctypes.WinError()
         finally:
             if _winapi.WaitForSingleObject(processo, 1000):
                 try: _winapi.TerminateProcess(processo, 1)
@@ -51,9 +61,13 @@ def diferenca(w, l):
     return "".join(linhas)
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    compilar.compilar(sys.argv[1:]); os.environ[TESTE] = VALOR
+    compilar.compilar([p.split(":")[0] for p in ESCOLHIDOS] if PEDIDOS else ()); os.environ[TESTE] = VALOR
     binario = RAIZ / "target/x86_64-unknown-linux-musl/release/basculante"
-    windows = {p: no_windows(f"{p}.exe", ARGUMENTOS.get(p, ()), ENTRADA.get(p, b"")) for p in ESCOLHIDOS}
+    with concurrent.futures.ThreadPoolExecutor(3) as fila:
+        windows = dict(zip(ESCOLHIDOS, fila.map(lambda p: no_windows(exe(p), argumentos(p), ENTRADA.get(p, b"")), ESCOLHIDOS)))
+    if SO_WINDOWS:
+        for p, (c, s, e) in windows.items(): print(f"=== {p}: código {c:#x}\n{s.decode(errors='replace')}{e.decode(errors='replace')}")
+        return
     for _ in range(5):  # com pouca memória, a máquina virtual demora ou desiste de ligar
         r = rodar(["wsl", "-d", DISTRO, "-u", "root", "--cd", "/", "-e", "install", "-m", "755", no_linux(binario), NOSSO], 400)
         if r[0] == 0: break
@@ -63,12 +77,13 @@ def main():
         nonlocal falhas; falhas += not certo
         print("ok   " if certo else "FALHA", nome, "" if certo else detalhe)
     try:
-        for p, (c, s, e) in windows.items():
-            esperado = (c & 0xFF, s, e)  # o Linux só entrega 8 bits do código
-            for nome, op in (("base preferida", ()), ("outra base", ("--base", OUTRA_BASE))):
-                nosso = linux(f"{p}.exe", *op, args=ARGUMENTOS.get(p, ()), entrada=ENTRADA.get(p, b""))
+        casos = [(p, nome, op) for p in windows for nome, op in (("base preferida", ()), ("outra base", ("--base", OUTRA_BASE)))]
+        with concurrent.futures.ThreadPoolExecutor(3) as fila:
+            nossos = fila.map(lambda c: linux(exe(c[0]), *c[2], args=argumentos(c[0]), entrada=ENTRADA.get(c[0], b"")), casos)
+            for (p, nome, _), nosso in zip(casos, nossos):
+                c, s, e = windows[p]; esperado = (c & 0xFF, s, e)  # o Linux só entrega 8 bits do código
                 conferir(f"{p}, {nome}", nosso == esperado, diferenca(esperado, nosso))
-        if sys.argv[1:]: sys.exit(falhas != 0)
+        if PEDIDOS: sys.exit(falhas != 0)
         c, s, e = linux("fixo.exe"); conferir("sem relocações, base preferida", (c, s) == (42, b"Ola, mundo!\n"), (c, s, e))
         for nome, arq, op, textos in (
             ("função inexistente", "falta.exe", (), ("FuncaoQueNaoExiste", "OutraQueNaoExiste")),
