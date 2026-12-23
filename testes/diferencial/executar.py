@@ -27,6 +27,7 @@ PEDIDOS = [a for a in sys.argv[1:] if a != "--windows"]
 # Estes rodam dentro de um terminal, nos dois sistemas.
 TODOS += tuple(f"console:{v}" for v in "geral escrever bytes blocos buffers sequencias:1 sequencias:2 sequencias:3 sequencias:4 dobras evento linha editar teclas ctrl filho".split())
 TODOS += tuple(f"tempo:{v}" for v in "datas dos anos bordas local fins fusos:0 fusos:1 fusos:2 fusos:3 fusos:4 fusos:5".split())
+TODOS += tuple(f"sincronia:{v}" for v in "barreira secao listas pulso temporizador apc disputa unico nomes".split())
 NO_TERMINAL = RAIZ / "testes/diferencial/terminal.py"
 ESCOLHIDOS = [t for p in PEDIDOS for t in ([t for t in TODOS if p in (t, t.split(":")[0])] or [p])] if PEDIDOS else TODOS
 NOSSO = "/root/basculante"  # o /tmp é apagado quando a máquina virtual desliga por ociosidade

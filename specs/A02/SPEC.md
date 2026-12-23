@@ -81,7 +81,6 @@ Pipes com nome, grupos de processos (jobs), abrir `.bat`, consoles (ver [A04](..
 - A prioridade é guardada, mas não muda quem executa.
 - Os nomes só valem dentro do processo.
 - Quem espera há mais tempo é atendido primeiro; o Windows não promete ordem.
-- As funções `...Ex` ignoram o pedido de espera com alerta, porque ainda não há APC.
 - `CreateProcess` que dá certo não mexe no último erro. No Windows, `CreateProcessA` o zerou no único caso medido; falta medir os outros.
 
 ## Critérios de aceite

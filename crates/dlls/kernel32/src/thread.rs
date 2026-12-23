@@ -198,6 +198,7 @@ thread_local! {
     static ATUAL: RefCell<Option<Arc<Objeto>>> = const { RefCell::new(None) };
     /// Ponto para onde `ExitThread` volta.
     static SAIDA: Cell<u64> = const { Cell::new(0) };
+    static ATENDIDAS: Cell<bool> = const { Cell::new(false) };
 }
 /// Threads que ainda não terminaram.
 static VIVAS: Mutex<Vec<Arc<Objeto>>> = Mutex::new(Vec::new());
@@ -251,7 +252,11 @@ pub fn criar(
                 _ => modulos::avisar_thread(motivo),
             }
             // SAFETY: a entrada é código do programa, com os mesmos poderes deste processo.
-            let codigo = unsafe { entrar(entrada, dado, SAIDA.with(Cell::as_ptr)) };
+            let entrar = |f, dado| unsafe { entrar(f, dado, SAIDA.with(Cell::as_ptr)) };
+            let mut codigo = entrar(antes_da_entrada as *const () as usize, 0);
+            if ATENDIDAS.get() {
+                codigo = entrar(entrada, dado);
+            }
             terminar(&minha, codigo);
         }
         let eu = id_da_thread();
@@ -263,6 +268,19 @@ pub fn criar(
         .spawn(corpo)
         .ok()?;
     pronta.recv().ok()?.then_some(o)
+}
+
+/// Executa as chamadas pedidas antes de a thread começar. Uma delas pode encerrar a thread, e aí
+/// `ATENDIDAS` continua falso.
+extern "win64" fn antes_da_entrada(_: usize) -> u32 {
+    objetos::atender_chamadas();
+    ATENDIDAS.set(true);
+    0
+}
+
+/// Número da thread.
+pub fn numero(o: &Objeto) -> u32 {
+    dados_de(o).id.load(SeqCst)
 }
 
 fn dados_de(o: &Objeto) -> &Dados {
@@ -465,7 +483,10 @@ pub extern "win64" fn sleep(ms: u32) {
     }
 }
 
-pub extern "win64" fn sleep_ex(ms: u32, _alerta: i32) -> u32 {
+pub extern "win64" fn sleep_ex(ms: u32, alerta: i32) -> u32 {
+    if alerta != 0 {
+        return objetos::dormir_com_alerta(ms);
+    }
     sleep(ms);
     0
 }

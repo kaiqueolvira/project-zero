@@ -47,7 +47,7 @@ pub const TUDO: u32 = u32::MAX;
 #[derive(Clone)]
 pub enum Coisa {
     Canal(Arc<Aberto>),
-    /// Processo, thread, evento etc. e o que o handle permite. Só o de processo é conferido.
+    /// Processo, thread, evento etc. e o que o handle permite. O das threads ainda não é conferido.
     Objeto(Arc<Objeto>, u32),
     /// Mapeamento e o que este handle permite fazer com ele.
     Mapa(Arc<Objeto>, u32),
@@ -278,6 +278,7 @@ pub fn para_esperar(handle: usize) -> Result<Arc<Objeto>, u32> {
     match procurar(handle) {
         Ok(Coisa::Mapa(..)) => Err(ERRO_NEGADO),
         Ok(Coisa::Console(_)) => Ok(console::para_esperar()),
+        Ok(Coisa::Objeto(_, acesso)) if acesso & objetos::ESPERAR == 0 => Err(ERRO_NEGADO),
         _ => objeto(handle),
     }
 }
@@ -316,15 +317,20 @@ pub unsafe extern "win64" fn duplicate_handle(
         _ if !este(de) || !este(para) => Err(ERRO_HANDLE_INVALIDO),
         ESTE_PROCESSO => Ok(Coisa::Objeto(criacao::este(), acesso)),
         ESTA_THREAD => Ok(Coisa::Objeto(thread::atual(), acesso)),
-        _ => procurar(handle).map(|c| match c {
-            Coisa::Mapa(o, _) if opcoes & MESMO_ACESSO == 0 => Coisa::Mapa(o, pedido),
-            Coisa::Objeto(o, _) if opcoes & MESMO_ACESSO == 0 => Coisa::Objeto(o, acesso),
-            Coisa::Console(p) if opcoes & MESMO_ACESSO == 0 => Coisa::Console(console::Ponta {
-                ler: pedido & 0x9000_0000 != 0,
-                gravar: pedido & 0x5000_0000 != 0,
-                ..p
-            }),
-            c => c,
+        _ => procurar(handle).and_then(|c| {
+            Ok(match c {
+                Coisa::Mapa(o, _) if opcoes & MESMO_ACESSO == 0 => Coisa::Mapa(o, pedido),
+                Coisa::Objeto(o, _) if opcoes & MESMO_ACESSO == 0 => {
+                    let acesso = o.acesso_da_copia(pedido).unwrap_or(Ok(acesso))?;
+                    Coisa::Objeto(o, acesso)
+                }
+                Coisa::Console(p) if opcoes & MESMO_ACESSO == 0 => Coisa::Console(console::Ponta {
+                    ler: pedido & 0x9000_0000 != 0,
+                    gravar: pedido & 0x5000_0000 != 0,
+                    ..p
+                }),
+                c => c,
+            })
         }),
     };
     if opcoes & FECHAR_ORIGEM != 0 {

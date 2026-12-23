@@ -26,7 +26,7 @@ Uma linha por parte do [mapa](01-mapa-do-sistema.md). Quando a parte começa, as
 | N02 | Ordem de busca de DLL e redirecionamento de API sets | N01 | Outros api sets; manifestos | Mesma DLL escolhida que o Windows | parcial |
 | N03 | Heap | N01, N04 | Heaps executáveis; resumo do heap | Testes de estresse em várias threads | parcial |
 | N04 | Exceções estruturadas (x64) | N01 | Tabelas criadas em tempo de execução; ponteiro ruim nas nossas funções | Exceções C e C++ capturadas igual | parcial |
-| N05 | Sincronização em modo usuário | N01 | Seção crítica; SRW; condição; espera por endereço | Teste de concorrência sem travar | a fazer |
+| N05 | Sincronização em modo usuário | N01 | Nomes e handles entre processos | Teste de concorrência sem travar | parcial |
 | A01 | Arquivos, diretórios e caminhos | N01 | Trava de trechos; datas; versões `A`; partilha entre processos | Mesmos retornos e códigos de erro | parcial |
 | A02 | Processos, threads e ambiente | N01 | Herdar eventos e mutex; pipes com nome; suspender thread em execução | Um programa inicia outro e lê sua saída | parcial |
 | A03 | Memória e módulos | N01 | Memória de outro processo; Toolhelp; `.mui` | Mesmos retornos e códigos de erro | parcial |

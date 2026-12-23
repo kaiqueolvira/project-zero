@@ -1,5 +1,5 @@
 //! Travas leves: seção crítica, trava de leitura e escrita, condição, espera por endereço e
-//! início único. Nenhuma usa handles. Requisitos em `specs/A02/SPEC.md`.
+//! início único, barreira e lista encadeada. Nenhuma usa handles. Requisitos em `specs/N05/SPEC.md`.
 
 use crate::objetos::prazo;
 use crate::*;
@@ -9,36 +9,87 @@ use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering::*};
 use std::sync::Mutex;
 use std::time::Instant;
 
-/// Posições observadas no Windows: trava em 8, recursão em 12 e dono em 16.
+/// Posições e valores observados no Windows: trava em 8, recursão em 12, dono em 16 e voltas em 32.
 #[repr(C)]
 pub struct Secao {
-    reservado: usize,
+    informacao: usize,
     trava: AtomicU32,
     recursao: AtomicU32,
     dono: AtomicUsize,
     semaforo: usize,
-    voltas: usize,
+    voltas: AtomicUsize,
 }
 const LIVRE: u32 = u32::MAX;
-const TOMADA: u32 = 0;
+const TOMADA: u32 = -2i32 as u32;
 /// Tomada, e pode haver alguém dormindo.
-const DISPUTADA: u32 = 1;
+const DISPUTADA: u32 = -6i32 as u32;
+/// O programa só vê estes 24 bits das voltas.
+const VOLTAS: u32 = 0xff_ffff;
 
 /// # Safety
 /// `s` precisa apontar para 40 bytes graváveis.
-pub unsafe extern "win64" fn initialize_critical_section(s: *mut Secao, voltas: u32) -> i32 {
+pub unsafe extern "win64" fn initialize_critical_section(s: *mut Secao) {
+    // SAFETY: garantido por quem chama.
+    unsafe { initialize_critical_section_ex(s, 0, 0) };
+}
+
+/// # Safety
+/// `s` precisa apontar para 40 bytes graváveis.
+pub unsafe extern "win64" fn initialize_critical_section_and_spin_count(
+    s: *mut Secao,
+    voltas: u32,
+) -> i32 {
+    // SAFETY: garantido por quem chama.
+    unsafe { initialize_critical_section_ex(s, voltas & VOLTAS, 0) }
+}
+
+/// # Safety
+/// `s` precisa apontar para 40 bytes graváveis.
+pub unsafe extern "win64" fn initialize_critical_section_ex(
+    s: *mut Secao,
+    voltas: u32,
+    opcoes: u32,
+) -> i32 {
+    const VOLTAS_AUTOMATICAS: u32 = 0x200_0000;
+    const JA_PREPARADA: u32 = 0x400_0000;
+    const COM_INFORMACAO: u32 = 0x1000_0000;
+    const SEM_INFORMACAO: u32 = 0x100_0000;
+    const ANOTADAS: u32 = 0x900_0000;
+    const OPOSTAS: u32 = COM_INFORMACAO | SEM_INFORMACAO;
+    /// Para onde aponta a informação, que ninguém lê.
+    static INFORMACAO: [u64; 8] = [0; 8];
+    if voltas > VOLTAS || opcoes >= 0x2000_0000 || opcoes & OPOSTAS == OPOSTAS {
+        return falhar(ERRO_PARAMETRO_INVALIDO, FALSO);
+    }
+    if opcoes & JA_PREPARADA != 0 {
+        return VERDADEIRO;
+    }
+    let voltas = match voltas {
+        n if n != 0 && opcoes & VOLTAS_AUTOMATICAS == 0 => n,
+        _ => VOLTAS_AUTOMATICAS | 2000,
+    };
+    let informacao = match opcoes & COM_INFORMACAO {
+        0 => usize::MAX,
+        _ => &raw const INFORMACAO as usize,
+    };
     // SAFETY: garantido por quem chama.
     unsafe {
         s.write(Secao {
-            reservado: 0,
+            informacao,
             trava: AtomicU32::new(LIVRE),
             recursao: AtomicU32::new(0),
             dono: AtomicUsize::new(0),
             semaforo: 0,
-            voltas: voltas as usize & 0xff_ffff,
+            voltas: AtomicUsize::new((voltas | opcoes & ANOTADAS) as usize),
         });
     }
     VERDADEIRO
+}
+
+/// Só guarda o valor: a espera não dá voltas. Devolve o anterior.
+pub extern "win64" fn set_critical_section_spin_count(s: &Secao, voltas: u32) -> u32 {
+    let novo = |v: usize| v & !(VOLTAS as usize) | (voltas & VOLTAS) as usize;
+    s.voltas.update(Relaxed, Relaxed, novo) as u32 & VOLTAS
 }
 
 pub extern "win64" fn try_enter_critical_section(s: &Secao) -> i32 {
@@ -76,7 +127,69 @@ pub extern "win64" fn leave_critical_section(s: &Secao) {
     }
 }
 
-pub extern "win64" fn delete_critical_section(_: &Secao) {}
+/// # Safety
+/// `s` precisa apontar para 40 bytes graváveis.
+pub unsafe extern "win64" fn delete_critical_section(s: *mut Secao) {
+    // SAFETY: garantido por quem chama.
+    unsafe { s.write_bytes(0, 1) };
+}
+
+/// Barreira: quem chega dorme até chegar o último.
+#[repr(C)]
+pub struct Barreira {
+    total: u32,
+    faltam: AtomicU32,
+    rodada: AtomicU32,
+    /// Quantas threads ainda podem ler esta memória.
+    dentro: AtomicU32,
+    reservado: [u64; 2],
+}
+
+/// # Safety
+/// `b` precisa apontar para 32 bytes graváveis.
+pub unsafe extern "win64" fn initialize_barrier(b: *mut Barreira, total: i32, voltas: i32) -> i32 {
+    if total <= 0 || voltas < -1 {
+        return falhar(ERRO_PARAMETRO_INVALIDO, FALSO);
+    }
+    // SAFETY: garantido por quem chama.
+    unsafe {
+        b.write(Barreira {
+            total: total as u32,
+            faltam: AtomicU32::new(total as u32),
+            rodada: AtomicU32::new(0),
+            dentro: AtomicU32::new(0),
+            reservado: [0; 2],
+        });
+    }
+    VERDADEIRO
+}
+
+/// Verdadeiro só para a última que chega. As opções só mudam o jeito de esperar.
+pub extern "win64" fn enter_barrier(b: &Barreira, _opcoes: u32) -> i32 {
+    b.dentro.fetch_add(1, SeqCst);
+    // Lida antes de avisar que chegou: até lá, a rodada não pode acabar.
+    let rodada = b.rodada.load(SeqCst);
+    let ultima = b.faltam.fetch_sub(1, SeqCst) == 1;
+    if ultima {
+        b.faltam.store(b.total, SeqCst);
+        b.rodada.fetch_add(1, SeqCst);
+        acordar(&b.rodada, i32::MAX);
+    } else {
+        while b.rodada.load(SeqCst) == rodada {
+            esperar(&b.rodada, rodada, None);
+        }
+    }
+    b.dentro.fetch_sub(1, SeqCst);
+    ultima.into()
+}
+
+/// Volta quando a memória da barreira já pode ser solta.
+pub extern "win64" fn delete_barrier(b: &Barreira) -> i32 {
+    while b.dentro.load(SeqCst) != 0 {
+        std::thread::yield_now();
+    }
+    VERDADEIRO
+}
 
 /// Trava de leitura e escrita. Zero é livre, como no Windows; só a primeira metade é usada.
 type Trava = AtomicU32;
@@ -211,23 +324,26 @@ pub unsafe extern "win64" fn wait_on_address(
     n: usize,
     ms: u32,
 ) -> i32 {
-    // SAFETY: garantido por quem chama. As leituras são inteiras, como as gravações do programa.
-    let igual = || unsafe {
-        Some(match n {
-            1 => onde.read_volatile() == compara.read(),
-            2 => onde.cast::<u16>().read_volatile() == compara.cast::<u16>().read_unaligned(),
-            4 => onde.cast::<u32>().read_volatile() == compara.cast::<u32>().read_unaligned(),
-            8 => onde.cast::<u64>().read_volatile() == compara.cast::<u64>().read_unaligned(),
-            _ => return None,
-        })
-    };
-    if !matches!(n, 1 | 2 | 4 | 8) || !(onde as usize).is_multiple_of(n) {
+    if !matches!(n, 1 | 2 | 4 | 8) {
         return falhar(ERRO_PARAMETRO_INVALIDO, FALSO);
     }
+    let igual = || {
+        // Impede que a leitura seja feita uma vez só.
+        let (a, b) = (std::hint::black_box(onde), compara);
+        // SAFETY: garantido por quem chama. As leituras são inteiras, como as gravações do programa.
+        unsafe {
+            match n {
+                1 => a.read() == b.read(),
+                2 => a.cast::<u16>().read_unaligned() == b.cast::<u16>().read_unaligned(),
+                4 => a.cast::<u32>().read_unaligned() == b.cast::<u32>().read_unaligned(),
+                _ => a.cast::<u64>().read_unaligned() == b.cast::<u64>().read_unaligned(),
+            }
+        }
+    };
     let fila = fila(onde as usize);
     let limite = prazo(ms).map(|p| Instant::now() + p);
     let inicio = fila.load(SeqCst);
-    while igual() == Some(true) {
+    while igual() {
         // Um aviso para outro endereço não pode encurtar o prazo.
         let falta = limite.map(|l| l.saturating_duration_since(Instant::now()));
         if falta.is_some_and(|f| f.is_zero()) {
@@ -299,18 +415,22 @@ pub unsafe extern "win64" fn init_once_begin_initialize(
 pub extern "win64" fn init_once_complete(o: &Unico, opcoes: u32, valor: u64) -> i32 {
     const PARALELO: u32 = 2;
     const FALHOU: u32 = 4;
-    let falhou = opcoes & FALHOU != 0;
-    if opcoes & !(PARALELO | FALHOU) != 0 || opcoes == PARALELO | FALHOU || valor & 3 != 0 {
+    if !matches!(opcoes, 0 | PARALELO | FALHOU) || valor & 3 != 0 || opcoes == FALHOU && valor != 0
+    {
         return falhar(ERRO_PARAMETRO_INVALIDO, FALSO);
     }
-    let andamento = if opcoes & PARALELO != 0 {
-        EM_PARALELO
-    } else {
-        EM_ANDAMENTO
+    let andamento = match opcoes {
+        PARALELO => EM_PARALELO,
+        _ => EM_ANDAMENTO,
     };
-    let novo = if falhou { 0 } else { valor | PRONTO };
-    if o.compare_exchange(andamento, novo, SeqCst, SeqCst).is_err() {
-        return falhar(ERRO_FALHA_GERAL, FALSO);
+    let novo = if opcoes == FALHOU { 0 } else { valor | PRONTO };
+    if let Err(v) = o.compare_exchange(andamento, novo, SeqCst, SeqCst) {
+        // Em andamento, mas do outro jeito.
+        let erro = match v & 1 {
+            0 => ERRO_FALHA_GERAL,
+            _ => ERRO_PARAMETRO_INVALIDO,
+        };
+        return falhar(erro, FALSO);
     }
     wake_by_address(o as *const _ as usize);
     VERDADEIRO
@@ -378,6 +498,25 @@ pub unsafe extern "win64" fn push_entry_slist(lista: *mut Lista, item: *mut u64)
         mudar_lista(lista, |primeiro, n| {
             *item = primeiro;
             (item as u64, n.wrapping_add(1))
+        })
+    }
+}
+
+/// Põe de uma vez itens já ligados entre si.
+///
+/// # Safety
+/// `lista` precisa ser válida, e `ultimo`, ter 8 bytes graváveis.
+pub unsafe extern "win64" fn push_list_slist(
+    lista: *mut Lista,
+    primeiro: u64,
+    ultimo: *mut u64,
+    quantos: u32,
+) -> u64 {
+    // SAFETY: garantido por quem chama.
+    unsafe {
+        mudar_lista(lista, |antigo, n| {
+            *ultimo = antigo;
+            (primeiro, n.wrapping_add(quantos as u16))
         })
     }
 }
