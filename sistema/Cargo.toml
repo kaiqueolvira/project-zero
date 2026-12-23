@@ -10,6 +10,16 @@ edition = "2021"
 license = "MIT OR Apache-2.0"
 publish = false
 
+# Estilo: muitas funções curtas nascem de macros, que o rustfmt não arruma.
+[workspace.lints.clippy]
+needless_range_loop = "allow"
+unused_unit = "allow"
+precedence = "allow"
+question_mark = "allow"
+manual_is_multiple_of = "allow"
+chunks_exact_to_as_chunks = "allow"
+neg_cmp_op_on_partial_ord = "allow"
+
 [profile.release]
 panic = "abort"
 debug = false

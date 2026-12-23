@@ -16,7 +16,14 @@ extern "system" {
     fn GetEnvironmentStringsW() -> *const u16;
     fn FreeEnvironmentStringsW(p: *const u16) -> i32;
     fn SetEnvironmentVariableW(n: *const u16, v: *const u16) -> i32;
-    fn CreateThread(s: usize, pilha: usize, f: unsafe extern "system" fn(*mut Nova) -> u32, p: *mut Nova, op: u32, id: *mut u32) -> Handle;
+    fn CreateThread(
+        s: usize,
+        pilha: usize,
+        f: unsafe extern "system" fn(*mut Nova) -> u32,
+        p: *mut Nova,
+        op: u32,
+        id: *mut u32,
+    ) -> Handle;
     fn ExitThread(c: u32) -> !;
     fn CloseHandle(h: Handle) -> i32;
     fn GetModuleHandleExW(op: u32, a: usize, m: *mut usize) -> i32;
@@ -37,19 +44,25 @@ static P_LARGO: Global<*mut *mut u16> = Global::new(null_mut());
 static TRAVA_AMBIENTE: Trava = Trava::new();
 
 unsafe fn copia<T: Letra>(v: &[T]) -> *mut T {
-    let p: *mut T = malloc(v.len() * size_of::<T>()).cast();
-    if !p.is_null() { core::ptr::copy_nonoverlapping(v.as_ptr(), p, v.len()) }
+    let p: *mut T = malloc(size_of_val(v)).cast();
+    if !p.is_null() {
+        core::ptr::copy_nonoverlapping(v.as_ptr(), p, v.len())
+    }
     p
 }
 unsafe fn carregar() {
     let l = &mut (*LARGO.p()).0;
-    if !l.is_empty() { return; }
+    if !l.is_empty() {
+        return;
+    }
     let b = GetEnvironmentStringsW();
     let mut p = b;
     while !p.is_null() && *p != 0 {
         let n = tamanho(p) + 1;
         // Os nomes que começam por `=` guardam a pasta de cada unidade e não aparecem.
-        if *p != 61 { l.push(copia(core::slice::from_raw_parts(p, n))) }
+        if *p != 61 {
+            l.push(copia(core::slice::from_raw_parts(p, n)))
+        }
         p = p.add(n);
     }
     FreeEnvironmentStringsW(b);
@@ -58,16 +71,27 @@ unsafe fn carregar() {
 }
 unsafe fn carregar_curto() {
     let c = &mut (*CURTO.p()).0;
-    if !c.is_empty() { return; }
+    if !c.is_empty() {
+        return;
+    }
     carregar();
-    for p in (*LARGO.p()).0.iter().filter(|p| !p.is_null()) { c.push(copia(&encurtar(*p))) }
+    for p in (*LARGO.p()).0.iter().filter(|p| !p.is_null()) {
+        c.push(copia(&encurtar(*p)))
+    }
     c.push(null_mut());
     P_CURTO.por(c.as_mut_ptr());
 }
-fn sem_caixa(c: u16) -> u16 { crate::letras::minuscula(c) }
+fn sem_caixa(c: u16) -> u16 {
+    crate::letras::minuscula(c)
+}
 unsafe fn achar<T: Letra>(l: &[*mut T], nome: &[T]) -> Option<usize> {
     l.iter().position(|p| {
-        !p.is_null() && nome.iter().enumerate().all(|(i, c)| { let d = *p.add(i); d.n() != 0 && sem_caixa(d.n()) == sem_caixa(c.n()) }) && (*p.add(nome.len())).n() == 61
+        !p.is_null()
+            && nome.iter().enumerate().all(|(i, c)| {
+                let d = *p.add(i);
+                d.n() != 0 && sem_caixa(d.n()) == sem_caixa(c.n())
+            })
+            && (*p.add(nome.len())).n() == 61
     })
 }
 /// Valor de uma variável, para uso daqui.
@@ -79,35 +103,69 @@ pub unsafe fn variavel(n: &str) -> Option<Vec<u16>> {
     achar(l, &n).map(|i| fatia(l[i].add(n.len() + 1)).to_vec())
 }
 unsafe fn trocar<T: Letra>(l: &mut Vec<*mut T>, p: &Global<*mut *mut T>, texto: &[T], nome: usize) {
-    if l.is_empty() { return; }
+    if l.is_empty() {
+        return;
+    }
     let tem_valor = texto[nome + 1].n() != 0;
     match achar(l, &texto[..nome]) {
         // O texto antigo continua válido para quem ainda o usa.
-        Some(i) => if tem_valor { l[i] = copia(texto) } else { l.remove(i); },
-        None => if tem_valor { let i = l.len() - 1; l.insert(i, copia(texto)) },
+        Some(i) => {
+            if tem_valor {
+                l[i] = copia(texto)
+            } else {
+                l.remove(i);
+            }
+        }
+        None => {
+            if tem_valor {
+                let i = l.len() - 1;
+                l.insert(i, copia(texto))
+            }
+        }
     }
     p.por(l.as_mut_ptr());
 }
 /// `t` é `NOME=valor` com o zero final.
 unsafe fn por_variavel(t: &[u16]) -> i32 {
-    let Some(i) = t.iter().position(|c| *c == 61).filter(|i| *i > 0) else { anotar(EINVAL); return -1 };
+    let Some(i) = t.iter().position(|c| *c == 61).filter(|i| *i > 0) else {
+        anotar(EINVAL);
+        return -1;
+    };
     let _p = TRAVA_AMBIENTE.prender();
     carregar();
     trocar(&mut (*LARGO.p()).0, &P_LARGO, t, i);
     trocar(&mut (*CURTO.p()).0, &P_CURTO, &encurtar(t.as_ptr()), i);
     let mut nome = t[..i].to_vec();
     nome.push(0);
-    SetEnvironmentVariableW(nome.as_ptr(), if t[i + 1] == 0 { null() } else { t[i + 1..].as_ptr() });
+    SetEnvironmentVariableW(
+        nome.as_ptr(),
+        if t[i + 1] == 0 {
+            null()
+        } else {
+            t[i + 1..].as_ptr()
+        },
+    );
     0
 }
-unsafe fn com_zero(t: &[u16]) -> Vec<u16> { let mut v = t.to_vec(); v.push(0); v }
+unsafe fn com_zero(t: &[u16]) -> Vec<u16> {
+    let mut v = t.to_vec();
+    v.push(0);
+    v
+}
 unsafe fn por_par(n: &[u16], v: &[u16]) -> i32 {
-    if n.is_empty() || n.contains(&61) { anotar(EINVAL); return EINVAL; }
+    if n.is_empty() || n.contains(&61) {
+        anotar(EINVAL);
+        return EINVAL;
+    }
     let mut t = n.to_vec();
     t.push(61);
     t.extend_from_slice(v);
     t.push(0);
-    if por_variavel(&t) == 0 { 0 } else { (*eu()).errno }
+    if por_variavel(&t) == 0 {
+        0
+    } else {
+        (*eu()).errno
+    }
 }
 unsafe fn pegar<T: Letra>(l: &[*mut T], n: *const T) -> *const T {
     achar(l, fatia(n)).map_or(null(), |i| l[i].add(tamanho(n) + 1))
@@ -116,43 +174,73 @@ unsafe fn pegar_em<T: Letra>(quanto: *mut usize, d: *mut T, cabe: usize, v: *con
     exigir!(!quanto.is_null(), EINVAL);
     *quanto = 0;
     exigir!(d.is_null() == (cabe == 0), EINVAL);
-    if !d.is_null() { *d = T::de(0) }
-    if v.is_null() { return 0; }
+    if !d.is_null() {
+        *d = T::de(0)
+    }
+    if v.is_null() {
+        return 0;
+    }
     *quanto = tamanho(v) + 1;
-    if cabe == 0 { return 0; }
-    if *quanto > cabe { return ERANGE; }
+    if cabe == 0 {
+        return 0;
+    }
+    if *quanto > cabe {
+        return ERANGE;
+    }
     core::ptr::copy_nonoverlapping(v, d, *quanto);
     0
 }
 unsafe fn pegar_copia<T: Letra>(d: *mut *mut T, quanto: *mut usize, v: *const T) -> i32 {
     exigir!(!d.is_null(), EINVAL);
     *d = null_mut();
-    if !quanto.is_null() { *quanto = 0 }
-    if v.is_null() { return 0; }
+    if !quanto.is_null() {
+        *quanto = 0
+    }
+    if v.is_null() {
+        return 0;
+    }
     let n = tamanho(v) + 1;
     *d = copia(core::slice::from_raw_parts(v, n));
-    if !quanto.is_null() { *quanto = n }
+    if !quanto.is_null() {
+        *quanto = n
+    }
     0
 }
 unsafe fn no_caminho<T: Letra>(arq: *const T, var: &str) -> Option<Vec<u16>> {
     #[link(name = "kernel32", kind = "raw-dylib")]
-    extern "system" { fn GetFileAttributesW(n: *const u16) -> u32; }
-    let arq: Vec<u16> = if size_of::<T>() == 2 { fatia(arq).iter().map(|c| c.n()).collect() } else { let mut v = caminho(arq.cast()); v.pop(); v };
-    if arq.is_empty() { return None; }
+    extern "system" {
+        fn GetFileAttributesW(n: *const u16) -> u32;
+    }
+    let arq: Vec<u16> = if size_of::<T>() == 2 {
+        fatia(arq).iter().map(|c| c.n()).collect()
+    } else {
+        let mut v = caminho(arq.cast());
+        v.pop();
+        v
+    };
+    if arq.is_empty() {
+        return None;
+    }
     let existe = |t: &[u16]| GetFileAttributesW(com_zero(t).as_ptr()) != u32::MAX;
     if existe(&arq) {
         #[link(name = "kernel32", kind = "raw-dylib")]
-        extern "system" { fn GetFullPathNameW(n: *const u16, t: u32, p: *mut u16, f: usize) -> u32; }
+        extern "system" {
+            fn GetFullPathNameW(n: *const u16, t: u32, p: *mut u16, f: *mut *mut u16) -> u32;
+        }
         let mut b = alloc::vec![0; 0x7fff];
-        let n = GetFullPathNameW(com_zero(&arq).as_ptr(), 0x7fff, b.as_mut_ptr(), 0);
+        let n = GetFullPathNameW(com_zero(&arq).as_ptr(), 0x7fff, b.as_mut_ptr(), null_mut());
         b.truncate(n as usize);
         return Some(b);
     }
     for p in variavel(var)?.split(|c| *c == 59).filter(|p| !p.is_empty()) {
         let mut t = p.to_vec();
-        if !matches!(t.last(), Some(92 | 47 | 58)) { t.push(92) }
+        if !matches!(t.last(), Some(92 | 47 | 58)) {
+            t.push(92)
+        }
         t.extend(&arq);
-        if existe(&t) { return Some(t); }
+        if existe(&t) {
+            return Some(t);
+        }
     }
     None
 }
@@ -176,29 +264,52 @@ fn separar(l: &[u16]) -> Vec<(Vec<u16>, bool)> {
     // O nome do programa só conhece aspas.
     let mut t = Vec::new();
     let mut dentro = false;
-    while letra(i) != 0 && (dentro || letra(i) > 32) { if letra(i) == 34 { dentro = !dentro } else { t.push(letra(i)) } i += 1 }
+    while letra(i) != 0 && (dentro || letra(i) > 32) {
+        if letra(i) == 34 {
+            dentro = !dentro
+        } else {
+            t.push(letra(i))
+        }
+        i += 1
+    }
     v.push((t, true));
     loop {
-        while matches!(letra(i), 32 | 9) { i += 1 }
-        if letra(i) == 0 { return v; }
+        while matches!(letra(i), 32 | 9) {
+            i += 1
+        }
+        if letra(i) == 0 {
+            return v;
+        }
         let mut t = Vec::new();
         let mut dentro = false;
         let mut aspas = false;
         loop {
             let mut barras = 0;
-            while letra(i) == 92 { barras += 1; i += 1 }
+            while letra(i) == 92 {
+                barras += 1;
+                i += 1
+            }
             let mut copia = true;
             if letra(i) == 34 {
                 if barras % 2 == 0 {
                     aspas = true;
-                    if dentro && letra(i + 1) == 34 { i += 1 } else { copia = false; dentro = !dentro }
+                    if dentro && letra(i + 1) == 34 {
+                        i += 1
+                    } else {
+                        copia = false;
+                        dentro = !dentro
+                    }
                 }
                 barras /= 2;
             }
             t.extend(core::iter::repeat_n(92, barras));
             let c = letra(i);
-            if c == 0 || !dentro && matches!(c, 32 | 9) { break; }
-            if copia { t.push(c) }
+            if c == 0 || !dentro && matches!(c, 32 | 9) {
+                break;
+            }
+            if copia {
+                t.push(c)
+            }
             i += 1;
         }
         v.push((t, aspas));
@@ -209,11 +320,23 @@ unsafe fn expandir(v: Vec<(Vec<u16>, bool)>) -> Vec<Vec<u16>> {
     use crate::disco::nomes;
     let mut r = Vec::new();
     for (i, (t, aspas)) in v.into_iter().enumerate() {
-        if i == 0 || aspas || !t.iter().any(|c| matches!(c, 42 | 63)) { r.push(t); continue; }
-        let pasta = t.iter().rposition(|c| matches!(c, 92 | 47 | 58)).map_or(0, |k| k + 1);
-        let mut achados: Vec<Vec<u16>> = nomes(&com_zero(&t)).into_iter().filter(|n| *n != [46] && *n != [46, 46]).collect();
+        if i == 0 || aspas || !t.iter().any(|c| matches!(c, 42 | 63)) {
+            r.push(t);
+            continue;
+        }
+        let pasta = t
+            .iter()
+            .rposition(|c| matches!(c, 92 | 47 | 58))
+            .map_or(0, |k| k + 1);
+        let mut achados: Vec<Vec<u16>> = nomes(&com_zero(&t))
+            .into_iter()
+            .filter(|n| *n != [46] && *n != [46, 46])
+            .collect();
         achados.sort_by_key(|n| n.iter().map(|c| sem_caixa(*c)).collect::<Vec<_>>());
-        if achados.is_empty() { r.push(t); continue; }
+        if achados.is_empty() {
+            r.push(t);
+            continue;
+        }
         r.extend(achados.into_iter().map(|n| [&t[..pasta], &n].concat()));
     }
     r
@@ -228,10 +351,20 @@ unsafe fn configurar(modo: i32) -> Vec<Vec<u16>> {
         *PROGRAMA_CURTO.p() = encurtar(P_PROGRAMA.ler());
         P_PROGRAMA_CURTO.por((*PROGRAMA_CURTO.p()).as_ptr());
     }
-    if modo == 0 { return Vec::new(); }
+    if modo == 0 {
+        return Vec::new();
+    }
     let l = GetCommandLineW();
-    let v = separar(if l.is_null() || *l == 0 { fatia(P_PROGRAMA.ler()) } else { fatia(l) });
-    let v = if modo == 2 { expandir(v) } else { v.into_iter().map(|t| t.0).collect() };
+    let v = separar(if l.is_null() || *l == 0 {
+        fatia(P_PROGRAMA.ler())
+    } else {
+        fatia(l)
+    });
+    let v = if modo == 2 {
+        expandir(v)
+    } else {
+        v.into_iter().map(|t| t.0).collect()
+    };
     QUANTOS.por(v.len() as i32);
     v
 }
@@ -245,18 +378,23 @@ type Tabela = [*mut Option<FuncaoE>; 3];
 static AO_SAIR: Global<Tabela> = Global::new([null_mut(); 3]);
 static AO_SAIR_RAPIDO: Global<Tabela> = Global::new([null_mut(); 3]);
 static TRAVA_SAIR: Trava = Trava::new();
-static AO_SAIR_THREAD: Global<Option<unsafe extern "system" fn(usize, u32, usize)>> = Global::new(None);
+static AO_SAIR_THREAD: Global<Option<unsafe extern "system" fn(usize, u32, usize)>> =
+    Global::new(None);
 static SAINDO: Global<bool> = Global::new(false);
 
 unsafe fn registrar(t: *mut Tabela, f: Option<FuncaoE>) -> i32 {
-    if t.is_null() { return -1; }
+    if t.is_null() {
+        return -1;
+    }
     let _p = TRAVA_SAIR.prender();
     let t = &mut *t;
     if t[1] == t[2] {
         let n = t[2].offset_from(t[0]) as usize;
         let novo = if n == 0 { 32 } else { n * 2 };
         let p: *mut Option<FuncaoE> = malloc(novo * 8).cast();
-        if p.is_null() { return -1; }
+        if p.is_null() {
+            return -1;
+        }
         core::ptr::copy_nonoverlapping(t[0], p, n);
         crate::memoria::free(t[0].cast());
         *t = [p, p.add(n), p.add(novo)];
@@ -266,27 +404,46 @@ unsafe fn registrar(t: *mut Tabela, f: Option<FuncaoE>) -> i32 {
     0
 }
 unsafe fn executar(t: *mut Tabela) -> i32 {
-    if t.is_null() { return -1; }
+    if t.is_null() {
+        return -1;
+    }
     // Uma função pode registrar outra enquanto roda.
     loop {
         let f = {
             let _p = TRAVA_SAIR.prender();
             let t = &mut *t;
-            if t[0].is_null() || t[1] == t[0] { *t = [null_mut(); 3]; return 0; }
+            if t[0].is_null() || t[1] == t[0] {
+                *t = [null_mut(); 3];
+                return 0;
+            }
             t[1] = t[1].sub(1);
             (*t[1]).take()
         };
-        if let Some(f) = f { f(); }
+        if let Some(f) = f {
+            f();
+        }
     }
 }
 unsafe fn sair(c: i32, rapido: bool, limpa: bool, volta: bool) {
     if limpa && !SAINDO.ler() {
         SAINDO.por(!volta);
-        if !rapido { if let Some(f) = AO_SAIR_THREAD.p().replace(None) { f(0, 0, 0) } }
-        executar(if rapido { AO_SAIR_RAPIDO.p() } else { AO_SAIR.p() });
-        if !rapido { crate::fluxos::terminar() }
+        if !rapido {
+            if let Some(f) = AO_SAIR_THREAD.p().replace(None) {
+                f(0, 0, 0)
+            }
+        }
+        executar(if rapido {
+            AO_SAIR_RAPIDO.p()
+        } else {
+            AO_SAIR.p()
+        });
+        if !rapido {
+            crate::fluxos::terminar()
+        }
     }
-    if !volta { ExitProcess(c as u32) }
+    if !volta {
+        ExitProcess(c as u32)
+    }
 }
 
 // ---- Sinais ----
@@ -301,15 +458,30 @@ static COM_TELA: Global<bool> = Global::new(false);
 const FPE: i32 = 8;
 /// Exceções que viram sinal: código, sinal e subcódigo de conta.
 const DE_EXCECAO: [(u32, i32, i32); 12] = [
-    (0xc000_0005, 11, 0), (0xc000_001d, 4, 0), (0xc000_0096, 4, 0),
-    (0xc000_008d, FPE, 0x82), (0xc000_008e, FPE, 0x83), (0xc000_008f, FPE, 0x86), (0xc000_0090, FPE, 0x81),
-    (0xc000_0091, FPE, 0x84), (0xc000_0092, FPE, 0x8a), (0xc000_0093, FPE, 0x85), (0xc000_02b4, FPE, 0x8e), (0xc000_02b5, FPE, 0x8d),
+    (0xc000_0005, 11, 0),
+    (0xc000_001d, 4, 0),
+    (0xc000_0096, 4, 0),
+    (0xc000_008d, FPE, 0x82),
+    (0xc000_008e, FPE, 0x83),
+    (0xc000_008f, FPE, 0x86),
+    (0xc000_0090, FPE, 0x81),
+    (0xc000_0091, FPE, 0x84),
+    (0xc000_0092, FPE, 0x8a),
+    (0xc000_0093, FPE, 0x85),
+    (0xc000_02b4, FPE, 0x8e),
+    (0xc000_02b5, FPE, 0x8d),
 ];
 unsafe fn lugar(s: i32) -> Option<*mut usize> {
     match s {
         2 | 15 | 21 => Some(&raw mut (*GERAIS.p())[s as usize]),
         6 | 22 => Some(&raw mut (*GERAIS.p())[22]),
-        4 | 8 | 11 => Some(&raw mut (*eu()).livre[match s { 4 => 0, 8 => 1, _ => 2 }]),
+        4 | 8 | 11 => Some(
+            &raw mut (*eu()).livre[match s {
+                4 => 0,
+                8 => 1,
+                _ => 2,
+            }],
+        ),
         _ => None,
     }
 }
@@ -319,20 +491,33 @@ unsafe extern "system" fn da_tela(t: u32) -> i32 {
     match *p {
         PADRAO => 0,
         IGNORA => 1,
-        f => { *p = PADRAO; core::mem::transmute::<usize, Tratador>(f)(s as i32, 0); 1 }
+        f => {
+            *p = PADRAO;
+            core::mem::transmute::<usize, Tratador>(f)(s as i32, 0);
+            1
+        }
     }
 }
 unsafe fn sinalizar(s: i32) -> i32 {
-    let Some(p) = lugar(s) else { invalido(EINVAL); return -1 };
+    let Some(p) = lugar(s) else {
+        invalido(EINVAL);
+        return -1;
+    };
     let f = *p;
-    if f == IGNORA { return 0; }
-    if f == PADRAO { sair(3, true, false, false); }
+    if f == IGNORA {
+        return 0;
+    }
+    if f == PADRAO {
+        sair(3, true, false, false);
+    }
     *p = PADRAO;
     if s == FPE {
         let antes = core::mem::replace(&mut (*eu()).livre[3], 0x8c);
         core::mem::transmute::<usize, Tratador>(f)(s, 0x8c);
         (*eu()).livre[3] = antes;
-    } else { core::mem::transmute::<usize, Tratador>(f)(s, 0) }
+    } else {
+        core::mem::transmute::<usize, Tratador>(f)(s, 0)
+    }
     0
 }
 static AO_ABORTAR: Global<u32> = Global::new(3);
@@ -341,7 +526,9 @@ static AO_ABORTAR: Global<u32> = Global::new(3);
 unsafe fn filtrar(c: u32, p: *const usize) -> i32 {
     const PROCURA: i32 = 0;
     const CONTINUA: i32 = -1;
-    let Some((_, s, sub)) = DE_EXCECAO.iter().find(|e| e.0 == c) else { return PROCURA };
+    let Some((_, s, sub)) = DE_EXCECAO.iter().find(|e| e.0 == c) else {
+        return PROCURA;
+    };
     let Some(l) = lugar(*s) else { return PROCURA };
     match *l {
         PADRAO => PROCURA,
@@ -359,7 +546,14 @@ unsafe fn filtrar(c: u32, p: *const usize) -> i32 {
 
 // ---- Threads ----
 
-pub struct Nova { funcao: usize, valor: usize, modulo: usize, fecha: bool, h: Handle }
+#[repr(C)]
+pub struct Nova {
+    funcao: usize,
+    valor: usize,
+    modulo: usize,
+    fecha: bool,
+    h: Handle,
+}
 unsafe extern "system" fn comeco(p: *mut Nova) -> u32 {
     let n = &*p;
     let e = eu();
@@ -369,27 +563,56 @@ unsafe extern "system" fn comeco(p: *mut Nova) -> u32 {
         _endthread();
         0
     } else {
-        let r = core::mem::transmute::<usize, unsafe extern "system-unwind" fn(usize) -> u32>(n.funcao)(n.valor);
+        let r = core::mem::transmute::<usize, unsafe extern "system-unwind" fn(usize) -> u32>(
+            n.funcao,
+        )(n.valor);
         fim_thread(r)
     }
 }
-unsafe fn criar(f: usize, v: usize, s: usize, pilha: u32, op: u32, id: *mut u32, fecha: bool) -> Handle {
+unsafe fn criar(
+    f: usize,
+    v: usize,
+    s: usize,
+    pilha: u32,
+    op: u32,
+    id: *mut u32,
+    fecha: bool,
+) -> Handle {
     let mut m = 0;
     GetModuleHandleExW(4, f, &mut m);
     let p: *mut Nova = malloc(size_of::<Nova>()).cast();
-    if p.is_null() { return 0; }
-    *p = Nova { funcao: f, valor: v, modulo: m, fecha, h: 0 };
+    if p.is_null() {
+        return 0;
+    }
+    *p = Nova {
+        funcao: f,
+        valor: v,
+        modulo: m,
+        fecha,
+        h: 0,
+    };
     const SUSPENSA: u32 = 4;
-    let h = CreateThread(s, pilha as usize, comeco, p, op | if fecha { SUSPENSA } else { 0 }, id);
+    let h = CreateThread(
+        s,
+        pilha as usize,
+        comeco,
+        p,
+        op | if fecha { SUSPENSA } else { 0 },
+        id,
+    );
     if h == 0 {
         anotar_sistema();
         crate::memoria::free(p.cast());
-        if m != 0 { FreeLibrary(m); }
+        if m != 0 {
+            FreeLibrary(m);
+        }
         return 0;
     }
     if fecha {
         #[link(name = "kernel32", kind = "raw-dylib")]
-        extern "system" { fn ResumeThread(h: Handle) -> u32; }
+        extern "system" {
+            fn ResumeThread(h: Handle) -> u32;
+        }
         (*p).h = h;
         ResumeThread(h);
     }
@@ -397,34 +620,137 @@ unsafe fn criar(f: usize, v: usize, s: usize, pilha: u32, op: u32, id: *mut u32,
 }
 unsafe fn fim_thread(c: u32) -> ! {
     let p = (*eu()).livre[5] as *mut Nova;
-    if p.is_null() { ExitThread(c) }
-    let Nova { modulo, fecha, h, .. } = *p;
+    if p.is_null() {
+        ExitThread(c)
+    }
+    let Nova {
+        modulo, fecha, h, ..
+    } = *p;
     (*eu()).livre[5] = 0;
     crate::memoria::free(p.cast());
-    if fecha { CloseHandle(h); }
-    if modulo != 0 { FreeLibraryAndExitThread(modulo, c) }
+    if fecha {
+        CloseHandle(h);
+    }
+    if modulo != 0 {
+        FreeLibraryAndExitThread(modulo, c)
+    }
     ExitThread(c)
 }
 
 // ---- Textos de erro ----
 
-const ERROS: &[&str] = &["No error", "Operation not permitted", "No such file or directory", "No such process", "Interrupted function call", "Input/output error", "No such device or address", "Arg list too long", "Exec format error", "Bad file descriptor", "No child processes", "Resource temporarily unavailable", "Not enough space", "Permission denied", "Bad address", DESCONHECIDO, "Resource device", "File exists", "Improper link", "No such device", "Not a directory", "Is a directory", "Invalid argument", "Too many open files in system", "Too many open files", "Inappropriate I/O control operation", DESCONHECIDO, "File too large", "No space left on device", "Invalid seek", "Read-only file system", "Too many links", "Broken pipe", "Domain error", "Result too large", DESCONHECIDO, "Resource deadlock avoided", DESCONHECIDO, "Filename too long", "No locks available", "Function not implemented", "Directory not empty", "Illegal byte sequence"];
-const ERROS_100: &[&str] = &["address in use", "address not available", "address family not supported", "connection already in progress", "bad message", "operation canceled", "connection aborted", "connection refused", "connection reset", "destination address required", "host unreachable", "identifier removed", "operation in progress", "already connected", "too many symbolic link levels", "message size", "network down", "network reset", "network unreachable", "no buffer space", "no message available", "no link", "no message", "no protocol option", "no stream resources", "not a stream", "not connected", "state not recoverable", "not a socket", "not supported", "operation not supported", DESCONHECIDO, "value too large", "owner dead", "protocol error", "protocol not supported", "wrong protocol type", "stream timeout", "timed out", "text file busy", "operation would block"];
+const ERROS: &[&str] = &[
+    "No error",
+    "Operation not permitted",
+    "No such file or directory",
+    "No such process",
+    "Interrupted function call",
+    "Input/output error",
+    "No such device or address",
+    "Arg list too long",
+    "Exec format error",
+    "Bad file descriptor",
+    "No child processes",
+    "Resource temporarily unavailable",
+    "Not enough space",
+    "Permission denied",
+    "Bad address",
+    DESCONHECIDO,
+    "Resource device",
+    "File exists",
+    "Improper link",
+    "No such device",
+    "Not a directory",
+    "Is a directory",
+    "Invalid argument",
+    "Too many open files in system",
+    "Too many open files",
+    "Inappropriate I/O control operation",
+    DESCONHECIDO,
+    "File too large",
+    "No space left on device",
+    "Invalid seek",
+    "Read-only file system",
+    "Too many links",
+    "Broken pipe",
+    "Domain error",
+    "Result too large",
+    DESCONHECIDO,
+    "Resource deadlock avoided",
+    DESCONHECIDO,
+    "Filename too long",
+    "No locks available",
+    "Function not implemented",
+    "Directory not empty",
+    "Illegal byte sequence",
+];
+const ERROS_100: &[&str] = &[
+    "address in use",
+    "address not available",
+    "address family not supported",
+    "connection already in progress",
+    "bad message",
+    "operation canceled",
+    "connection aborted",
+    "connection refused",
+    "connection reset",
+    "destination address required",
+    "host unreachable",
+    "identifier removed",
+    "operation in progress",
+    "already connected",
+    "too many symbolic link levels",
+    "message size",
+    "network down",
+    "network reset",
+    "network unreachable",
+    "no buffer space",
+    "no message available",
+    "no link",
+    "no message",
+    "no protocol option",
+    "no stream resources",
+    "not a stream",
+    "not connected",
+    "state not recoverable",
+    "not a socket",
+    "not supported",
+    "operation not supported",
+    DESCONHECIDO,
+    "value too large",
+    "owner dead",
+    "protocol error",
+    "protocol not supported",
+    "wrong protocol type",
+    "stream timeout",
+    "timed out",
+    "text file busy",
+    "operation would block",
+];
 const DESCONHECIDO: &str = "Unknown error";
 fn texto_erro(e: i32) -> &'static str {
     let i = e as usize;
-    ERROS.get(i).or_else(|| ERROS_100.get(i.wrapping_sub(100))).copied().unwrap_or(DESCONHECIDO)
+    ERROS
+        .get(i)
+        .or_else(|| ERROS_100.get(i.wrapping_sub(100)))
+        .copied()
+        .unwrap_or(DESCONHECIDO)
 }
 unsafe fn entregar_erro<T: Letra>(d: *mut T, cabe: usize, t: &str) -> i32 {
     exigir!(!d.is_null() && cabe > 0, EINVAL);
     let n = t.len().min(cabe - 1);
-    for (i, c) in t.bytes().take(n).enumerate() { *d.add(i) = T::de(c as u16) }
+    for (i, c) in t.bytes().take(n).enumerate() {
+        *d.add(i) = T::de(c as u16)
+    }
     *d.add(n) = T::de(0);
     0
 }
 unsafe fn com_prefixo(s: Option<String>) -> String {
     let e = texto_erro((*eu()).errno);
-    match s { Some(s) => alloc::format!("{s}: {e}\n"), None => alloc::format!("{e}\n") }
+    match s {
+        Some(s) => alloc::format!("{s}: {e}\n"),
+        None => alloc::format!("{e}\n"),
+    }
 }
 
 type Termina = unsafe extern "C-unwind" fn();
@@ -507,7 +833,8 @@ api! {
         while p != b { if let Some(f) = *p { let r = f(); if r != 0 { return r; } } p = p.add(1) }
         0
     }
-    fn _initialize_onexit_table(t: *mut Tabela) -> i32 { if t.is_null() { return -1; } if (*t)[0] == (*t)[2] { *t = [null_mut(); 3] } 0 }
+    fn _initialize_onexit_table(t: *mut Tabela) -> i32 { if t.is_null() { return -1; }
+        if (*t)[0] == (*t)[2] { *t = [null_mut(); 3] } 0 }
     fn _register_onexit_function(t: *mut Tabela, f: Option<FuncaoE>) -> i32 { registrar(t, f) }
     fn _execute_onexit_table(t: *mut Tabela) -> i32 { executar(t) }
     fn _crt_atexit(f: Option<FuncaoE>) -> i32 { registrar(AO_SAIR.p(), f) }
@@ -582,7 +909,14 @@ api! {
 fn depois_do_nome<T: Letra>(l: &[T]) -> &[T] {
     let mut dentro = false;
     let mut i = 0;
-    while l[i].n() != 0 && (dentro || l[i].n() > 32) { if l[i].n() == 34 { dentro = !dentro } i += 1 }
-    while l[i].n() != 0 && l[i].n() <= 32 { i += 1 }
+    while l[i].n() != 0 && (dentro || l[i].n() > 32) {
+        if l[i].n() == 34 {
+            dentro = !dentro
+        }
+        i += 1
+    }
+    while l[i].n() != 0 && l[i].n() <= 32 {
+        i += 1
+    }
     &l[i..]
 }

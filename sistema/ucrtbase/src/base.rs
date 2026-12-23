@@ -54,7 +54,6 @@ extern "system" {
     pub fn ReleaseSRWLockExclusive(t: *mut usize);
 }
 
-pub const EPERM: i32 = 1;
 pub const ENOENT: i32 = 2;
 pub const EBADF: i32 = 9;
 pub const ENOMEM: i32 = 12;
@@ -170,7 +169,6 @@ pub fn anotar(e: i32) {
 /// Número de C para um erro da `kernel32`.
 pub fn traduzir(e: u32) -> i32 {
     match e {
-        0 => 0,
         2 | 3 | 15 | 18 | 53 | 67 | 123 | 161 | 206 => ENOENT,
         1 | 87 | 131 | 12 | 13 => EINVAL,
         4 => EMFILE,
@@ -303,8 +301,22 @@ pub unsafe extern "system" fn entrada(_modulo: usize, motivo: u32, _fixo: usize)
     1
 }
 
-/// Provisório: o tratamento de exceções de C++ ainda não existe.
+extern "C" {
+    /// Começo desta DLL na memória; quem liga o arquivo define o símbolo.
+    static __ImageBase: u8;
+}
+/// Provisório: o tratamento de exceções de C++ ainda não existe, e um programa que dependa dele é
+/// encerrado. O compilador também põe este tratador nas funções daqui; nelas a exceção só passa.
 #[no_mangle]
-pub extern "C" fn __CxxFrameHandler3() -> i32 {
+pub unsafe extern "C" fn __CxxFrameHandler3(
+    _r: usize,
+    _quadro: usize,
+    _c: usize,
+    d: *const usize,
+) -> i32 {
+    // O segundo campo do despacho é a base do módulo da função.
+    if *d.add(1) == &raw const __ImageBase as usize {
+        return 1;
+    }
     fim_rapido()
 }

@@ -32,7 +32,7 @@ core::arch::global_asm!(
     ".ascii \" -export:wcschr=ucrtbase.wcschr\"",
     ".ascii \" -export:wcsrchr=ucrtbase.wcsrchr\"",
     ".ascii \" -export:wcsstr=ucrtbase.wcsstr\"",
-    ".ascii \" -export:__intrinsic_setjmp=ucrtbase._setjmp\"",
-    ".ascii \" -export:__intrinsic_setjmpex=ucrtbase._setjmpex\"",
+    ".ascii \" -export:__intrinsic_setjmp=ucrtbase.__intrinsic_setjmp\"",
+    ".ascii \" -export:__intrinsic_setjmpex=ucrtbase.__intrinsic_setjmpex\"",
     ".text",
 );

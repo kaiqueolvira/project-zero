@@ -1,5 +1,9 @@
 //! Constantes da matemática. Gerado por `ferramentas/tabelas_mat.py`: não editar.
-#![allow(clippy::excessive_precision, clippy::approx_constant, clippy::unreadable_literal)]
+#![allow(
+    clippy::excessive_precision,
+    clippy::approx_constant,
+    clippy::unreadable_literal
+)]
 use super::mat::D;
 
 pub const PI: D = D(3.141592653589793, 1.2246467991473532e-16);

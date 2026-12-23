@@ -33,7 +33,7 @@ Uma linha por parte do [mapa](01-mapa-do-sistema.md). Quando a parte começa, as
 | A04 | Console e pseudoconsole | A02 | Saída; entrada; modos; pseudoconsole | Programa interativo de console funciona | a fazer |
 | A05 | Registro (API) | F04, F05, N01 | Abrir; ler; gravar; enumerar | Mesmos retornos que a API real | a fazer |
 | A06 | Texto, locale e conversões | F10, N01 | Conversões; comparação; formatos regionais | Mesmo resultado para lista ampla de idiomas | a fazer |
-| A07 | Biblioteca C universal | A01, A02, A03, A06 | Memória; texto; arquivos; matemática; início | Programa C comum roda sem mudança | a fazer |
+| A07 | Biblioteca C universal | A01, A02, A03, A06 | Memória; texto; arquivos; matemática; início | Programa C comum roda sem mudança | parcial |
 | A08 | Tempo e fusos horários | N01 | Relógio; fusos; conversões | Datas iguais de 1601 a 2100 | a fazer |
 | U02 | Interpretador de comandos compatível com `.bat` | A01, A02, A04 | Análise; variáveis; laços; redirecionamento | Mesma saída em scripts de teste | a fazer |
 | U06 | Utilitários de linha de comando | A01, A02 | Arquivos; processos; rede, só depois de R02 | Mesmos resultados nos casos de teste | a fazer |

@@ -29,6 +29,7 @@ mod mat;
 mod mat_tabelas;
 mod memoria;
 mod ordem;
+mod processos;
 mod sistema;
 mod tempo;
 mod texto;

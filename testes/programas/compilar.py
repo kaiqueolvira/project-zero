@@ -24,6 +24,9 @@ SO_LIB = {"inexistente": ("inexistente", "ninguem"), "sumida": ("dois", "ninguem
 FRACOS = {"sem_dll": "inexistente", "sem_funcao": "sumida", "recusada": "recusa", "explodida": "explode"}
 USA_DLLS = {"dlls": ["-Wno-deprecated-non-prototype", "um.lib"], "dlls_cpp": ["dll_cpp.lib", "quatro.lib", "inexistente.lib", "-ldelayimp", "-Wl,-delayload:quatro.dll,-delayload:inexistente.dll"]}
 EM_C = ["ola_c", "linguagem", "arquivos_c", "excecoes", "fatal", "desenrolar", "threads", "processos", "dlls", "dlls_cpp", "excecoes_cpp", "threads_cpp"]
+# Os mesmos programas, mas com a biblioteca C nas DLLs do sistema: `ola_c_md.exe` sai de `ola_c.c`.
+COM_DLL = [f"{p}_md" for p in ("ola_c", "linguagem", "arquivos_c", "excecoes", "fatal", "desenrolar", "threads", "processos", "fim", "gerados", "biblio", "fluxos")]
+NAS_DLLS = ["-D_DLL", "-D_MT", "-Xclang", "--dependent-lib=msvcrt", "-Wl,-nodefaultlib:libcmt"]
 
 def rodar(*args): subprocess.run([str(a) for a in args], cwd=AQUI, check=True)
 
@@ -55,12 +58,12 @@ def compilar(so=()):
     if not so or {"dlls", "dlls_cpp"} & set(so): dlls()
     def puro(p): programa(f"{p}.c", p, x64, "x64", "-entry:inicio", "-subsystem:console", f"-out:{SAIDA / p}.exe", libs=libs)
     def em_c(p):
-        fonte = [f"{p}.cpp", "-std=c++17", "-fexceptions"] if p.endswith("_cpp") else [f"{p}.c"]
+        fonte = [f"{p}.cpp", "-std=c++17", "-fexceptions"] if p.endswith("_cpp") else [f"{p.removesuffix('_md')}.c", *(NAS_DLLS if p in COM_DLL else ())]
         pronto = SAIDA / f"{p}.exe"  # C++ leva minutos com pouca memória: só refaz se algo mudou
         if pronto.exists() and pronto.stat().st_mtime > max(f.stat().st_mtime for f in (AQUI / fonte[0], *AQUI.glob("*.h"), AQUI / "compilar.py")): return
         rodar("clang", f"--target={x64}", "-O1", "-fuse-ld=lld", "-D_CRT_SECURE_NO_WARNINGS", "-Wall", "-Wno-infinite-recursion", "-Wno-unused-result", "-Wno-exceptions", *fonte, *(SAIDA / u if u.endswith(".lib") else u for u in USA_DLLS.get(p, ())), "-o", SAIDA / f"{p}.exe")
     with concurrent.futures.ThreadPoolExecutor(3) as fila:  # poucos por vez: cada um usa bastante memória
-        list(fila.map(lambda p: (puro if p in PROGRAMAS else em_c)(p), [p for p in PROGRAMAS + EM_C if not so or p in so]))
+        list(fila.map(lambda p: (puro if p in PROGRAMAS else em_c)(p), [p for p in PROGRAMAS + EM_C + COM_DLL if not so or p in so]))
     if so: return
     programa("ola.c", "fixo", x64, "x64", "-entry:inicio", "-subsystem:console", "-fixed", f"-out:{SAIDA / 'fixo'}.exe", libs=libs)
     programa("vazio.c", "vazia", x64, "x64", "-dll", "-noentry", f"-out:{SAIDA / 'vazia'}.dll")

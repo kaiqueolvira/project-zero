@@ -10,15 +10,6 @@ use core::ptr::null_mut;
 pub trait Fonte {
     fn ver(&mut self) -> Option<u16>;
     fn andar(&mut self);
-    fn pegar(&mut self) -> Option<u16> { let c = self.ver(); if c.is_some() { self.andar() } c }
-}
-pub struct DeTexto<T>(pub *const T);
-impl<T: Letra> Fonte for DeTexto<T> {
-    fn ver(&mut self) -> Option<u16> {
-        // SAFETY: o texto termina em zero, e nunca se anda além dele.
-        Some(unsafe { (*self.0).n() }).filter(|c| *c != 0)
-    }
-    fn andar(&mut self) { self.0 = self.0.wrapping_add(1) }
 }
 
 fn digito(c: u16) -> u32 {
@@ -33,23 +24,36 @@ fn digito(c: u16) -> u32 {
 /// Lê um inteiro. Devolve sinal, valor, se estourou 64 bits e onde parou (nulo se não havia número).
 unsafe fn inteiro<T: Letra>(s: *const T, base: i32) -> (bool, u64, bool, *const T) {
     let mut p = s;
-    while espaco((*p).n()) { p = p.add(1) }
+    while espaco((*p).n()) {
+        p = p.add(1)
+    }
     let menos = (*p).n() == b'-' as u16;
-    if menos || (*p).n() == b'+' as u16 { p = p.add(1) }
+    if menos || (*p).n() == b'+' as u16 {
+        p = p.add(1)
+    }
     let mut base = base as u32;
     let mut leu = false;
     if (*p).n() == b'0' as u16 && matches!(base, 0 | 16) {
         if (*p.add(1)).n() | 32 == b'x' as u16 {
             p = p.add(2);
             base = 16;
-        } else if base == 0 { base = 8 }
-    } else if base == 0 { base = 10 }
+        } else if base == 0 {
+            base = 8
+        }
+    } else if base == 0 {
+        base = 10
+    }
     let (mut v, mut passou) = (0u64, false);
     loop {
         let d = digito((*p).n());
-        if d >= base { break; }
+        if d >= base {
+            break;
+        }
         leu = true;
-        match v.checked_mul(base as u64).and_then(|v| v.checked_add(d as u64)) {
+        match v
+            .checked_mul(base as u64)
+            .and_then(|v| v.checked_add(d as u64))
+        {
             Some(n) => v = n,
             None => passou = true,
         }
@@ -59,12 +63,24 @@ unsafe fn inteiro<T: Letra>(s: *const T, base: i32) -> (bool, u64, bool, *const 
 }
 
 /// `bits` é 32 ou 64. O resultado já vem com sinal aplicado.
-unsafe fn para_inteiro<T: Letra>(s: *const T, fim: *mut *const T, base: i32, bits: u32, com_sinal: bool) -> u64 {
-    if !fim.is_null() { *fim = s }
+unsafe fn para_inteiro<T: Letra>(
+    s: *const T,
+    fim: *mut *const T,
+    base: i32,
+    bits: u32,
+    com_sinal: bool,
+) -> u64 {
+    if !fim.is_null() {
+        *fim = s
+    }
     exigir!(!s.is_null() && (base == 0 || (2..=36).contains(&base)), 0);
     let (menos, v, passou, parou) = inteiro(s, base);
-    if parou.is_null() { return 0; }
-    if !fim.is_null() { *fim = parou }
+    if parou.is_null() {
+        return 0;
+    }
+    if !fim.is_null() {
+        *fim = parou
+    }
     let topo = u64::MAX >> (64 - bits);
     if com_sinal {
         let max = topo >> 1;
@@ -77,7 +93,11 @@ unsafe fn para_inteiro<T: Letra>(s: *const T, fim: *mut *const T, base: i32, bit
         anotar(ERANGE);
         return topo;
     }
-    if menos { v.wrapping_neg() } else { v }
+    if menos {
+        v.wrapping_neg()
+    } else {
+        v
+    }
 }
 
 /// Lê um número real em texto, em base dez ou dezesseis. Devolve quantas letras valeram.
@@ -85,10 +105,19 @@ unsafe fn para_inteiro<T: Letra>(s: *const T, fim: *mut *const T, base: i32, bit
 pub fn real(ver: &mut dyn FnMut(usize) -> u16, de_32: bool) -> (f64, usize, bool) {
     let mut i = 0;
     let menos = ver(0) == b'-' as u16;
-    if menos || ver(0) == b'+' as u16 { i = 1 }
+    if menos || ver(0) == b'+' as u16 {
+        i = 1
+    }
     let com_sinal = |v: f64| if menos { -v } else { v };
-    let letra = |c: u16| if c < 128 { (c as u8).to_ascii_lowercase() } else { 0 };
-    let mut palavra = |de: usize, p: &[u8]| p.iter().enumerate().all(|(k, l)| letra(ver(de + k)) == *l);
+    let letra = |c: u16| {
+        if c < 128 {
+            (c as u8).to_ascii_lowercase()
+        } else {
+            0
+        }
+    };
+    let mut palavra =
+        |de: usize, p: &[u8]| p.iter().enumerate().all(|(k, l)| letra(ver(de + k)) == *l);
     if palavra(i, b"inf") {
         let n = if palavra(i, b"infinity") { 8 } else { 3 };
         return (com_sinal(f64::INFINITY), i + n, false);
@@ -100,7 +129,9 @@ pub fn real(ver: &mut dyn FnMut(usize) -> u16, de_32: bool) -> (f64, usize, bool
             let mut k = f + 1;
             let mut t = [0u8; 9];
             while letra(ver(k)).is_ascii_alphanumeric() || ver(k) == b'_' as u16 {
-                if k - f <= 9 { t[k - f - 1] = letra(ver(k)) }
+                if k - f <= 9 {
+                    t[k - f - 1] = letra(ver(k))
+                }
                 k += 1;
             }
             if ver(k) == b')' as u16 {
@@ -116,7 +147,9 @@ pub fn real(ver: &mut dyn FnMut(usize) -> u16, de_32: bool) -> (f64, usize, bool
         return (f64::from_bits(bits), f, false);
     }
     if ver(i) == b'0' as u16 && letra(ver(i + 1)) == b'x' {
-        if let Some((v, f, e)) = hexadecimal(ver, i + 2, de_32) { return (com_sinal(v), f, e); }
+        if let Some((v, f, e)) = hexadecimal(ver, i + 2, de_32) {
+            return (com_sinal(v), f, e);
+        }
     }
     let mut t = String::new();
     let mut digitos = 0;
@@ -124,82 +157,150 @@ pub fn real(ver: &mut dyn FnMut(usize) -> u16, de_32: bool) -> (f64, usize, bool
     for parte in 0..2 {
         loop {
             let c = ver(i);
-            if !(48..=57).contains(&c) { break; }
+            if !(48..=57).contains(&c) {
+                break;
+            }
             zero &= c == 48;
             t.push(c as u8 as char);
             digitos += 1;
             i += 1;
         }
         if parte == 0 {
-            if ver(i) != b'.' as u16 { break; }
+            if ver(i) != b'.' as u16 {
+                break;
+            }
             // Um ponto só vale perto de um dígito.
-            if digitos == 0 && !(48..=57).contains(&ver(i + 1)) { break; }
+            if digitos == 0 && !(48..=57).contains(&ver(i + 1)) {
+                break;
+            }
             t.push('.');
             i += 1;
         }
     }
-    if digitos == 0 { return (0.0, 0, false); }
+    if digitos == 0 {
+        return (0.0, 0, false);
+    }
     if letra(ver(i)) == b'e' {
         let mut k = i + 1;
         let neg = ver(k) == b'-' as u16;
-        if neg || ver(k) == b'+' as u16 { k += 1 }
+        if neg || ver(k) == b'+' as u16 {
+            k += 1
+        }
         if (48..=57).contains(&ver(k)) {
             let mut e = 0i32;
-            while (48..=57).contains(&ver(k)) { e = (e * 10 + ver(k) as i32 - 48).min(99_999_999); k += 1 }
+            while (48..=57).contains(&ver(k)) {
+                e = (e * 10 + ver(k) as i32 - 48).min(99_999_999);
+                k += 1
+            }
             t.push_str(if neg { "e-" } else { "e" });
             let mut d = [0u8; 9];
             let mut n = 9;
-            loop { n -= 1; d[n] = b'0' + (e % 10) as u8; e /= 10; if e == 0 { break; } }
-            for c in &d[n..] { t.push(*c as char) }
+            loop {
+                n -= 1;
+                d[n] = b'0' + (e % 10) as u8;
+                e /= 10;
+                if e == 0 {
+                    break;
+                }
+            }
+            for c in &d[n..] {
+                t.push(*c as char)
+            }
             i = k;
         }
     }
-    let v = if de_32 { t.parse::<f32>().map_or(0.0, f64::from) } else { t.parse().unwrap_or(0.0) };
+    let v = if de_32 {
+        t.parse::<f32>().map_or(0.0, f64::from)
+    } else {
+        t.parse().unwrap_or(0.0)
+    };
     (com_sinal(v), i, v.is_infinite() || !zero && v == 0.0)
 }
 
-fn hexadecimal(ver: &mut dyn FnMut(usize) -> u16, mut i: usize, de_32: bool) -> Option<(f64, usize, bool)> {
+fn hexadecimal(
+    ver: &mut dyn FnMut(usize) -> u16,
+    mut i: usize,
+    de_32: bool,
+) -> Option<(f64, usize, bool)> {
     let (mut m, mut e, mut algum, mut resto) = (0u64, 0i64, false, false);
     let mut depois = false;
     loop {
         let c = ver(i);
-        if c == b'.' as u16 && !depois { depois = true; i += 1; continue; }
+        if c == b'.' as u16 && !depois {
+            depois = true;
+            i += 1;
+            continue;
+        }
         let d = digito(c);
-        if d >= 16 { break; }
+        if d >= 16 {
+            break;
+        }
         algum = true;
-        if m >> 60 == 0 { m = m << 4 | d as u64; if depois { e -= 4 } }
-        else { resto |= d != 0; if !depois { e += 4 } }
+        if m >> 60 == 0 {
+            m = m << 4 | d as u64;
+            if depois {
+                e -= 4
+            }
+        } else {
+            resto |= d != 0;
+            if !depois {
+                e += 4
+            }
+        }
         i += 1;
     }
-    if !algum { return None; }
+    if !algum {
+        return None;
+    }
     if ver(i) | 32 == b'p' as u16 {
         let mut k = i + 1;
         let neg = ver(k) == b'-' as u16;
-        if neg || ver(k) == b'+' as u16 { k += 1 }
+        if neg || ver(k) == b'+' as u16 {
+            k += 1
+        }
         if (48..=57).contains(&ver(k)) {
             let mut x = 0i64;
-            while (48..=57).contains(&ver(k)) { x = (x * 10 + ver(k) as i64 - 48).min(99_999_999); k += 1 }
+            while (48..=57).contains(&ver(k)) {
+                x = (x * 10 + ver(k) as i64 - 48).min(99_999_999);
+                k += 1
+            }
             e += if neg { -x } else { x };
             i = k;
         }
     }
-    if m == 0 { return Some((0.0, i, false)); }
-    let (precisao, menor, maior) = if de_32 { (24, -149, 127) } else { (53, -1074, 1023) };
+    if m == 0 {
+        return Some((0.0, i, false));
+    }
+    let (precisao, menor, maior) = if de_32 {
+        (24, -149, 127)
+    } else {
+        (53, -1074, 1023)
+    };
     let topo = 64 - m.leading_zeros() as i64;
     let mut fora = (topo - precisao).max(menor - e);
     if fora > 0 {
-        let perde = if fora > 64 { u64::MAX } else { u64::MAX >> (64 - fora) };
+        let perde = if fora > 64 {
+            u64::MAX
+        } else {
+            u64::MAX >> (64 - fora)
+        };
         let meio = if fora > 64 { 0 } else { 1u64 << (fora - 1) };
         let r = m & perde;
         let impar = fora < 64 && m >> fora & 1 == 1;
         let sobe = meio != 0 && (r > meio || r == meio && (resto || impar));
         m = if fora >= 64 { 0 } else { m >> fora };
         m += sobe as u64;
-    } else { fora = 0 }
+    } else {
+        fora = 0
+    }
     e += fora;
-    if m == 0 { return Some((0.0, i, true)); }
+    if m == 0 {
+        return Some((0.0, i, true));
+    }
     let topo = 64 - m.leading_zeros() as i64;
-    if e + topo - 1 > maior { return Some((f64::INFINITY, i, true)); }
+    if e + topo - 1 > maior {
+        return Some((f64::INFINITY, i, true));
+    }
     // Exato: `m` já cabe na precisão. Duas etapas, para as potências caberem no expoente.
     let meia = e / 2;
     let p = |x: i64| f64::from_bits(((x + 1023) as u64) << 52);
@@ -209,17 +310,34 @@ fn hexadecimal(ver: &mut dyn FnMut(usize) -> u16, mut i: usize, de_32: bool) -> 
 /// Para 32 bits, sem trocar a espécie de "nan".
 pub fn em_32(v: f64) -> f32 {
     let b = v.to_bits();
-    if v.is_nan() { f32::from_bits((b >> 32) as u32 & 0x8000_0000 | 0x7f80_0000 | (b >> 29) as u32 & 0x7f_ffff | (b & 0x1fff_ffff == 1) as u32) } else { v as f32 }
+    if v.is_nan() {
+        f32::from_bits(
+            (b >> 32) as u32 & 0x8000_0000
+                | 0x7f80_0000
+                | (b >> 29) as u32 & 0x7f_ffff
+                | (b & 0x1fff_ffff == 1) as u32,
+        )
+    } else {
+        v as f32
+    }
 }
 unsafe fn para_real<T: Letra>(s: *const T, fim: *mut *const T, de_32: bool) -> f64 {
-    if !fim.is_null() { *fim = s }
+    if !fim.is_null() {
+        *fim = s
+    }
     exigir!(!s.is_null(), 0.0);
     let mut p = s;
-    while espaco((*p).n()) { p = p.add(1) }
+    while espaco((*p).n()) {
+        p = p.add(1)
+    }
     // Nunca lê depois do zero final: cada posição só é vista se as anteriores valeram.
     let (v, n, erro) = real(&mut |i| (*p.add(i)).n(), de_32);
-    if erro { anotar(ERANGE) }
-    if n > 0 && !fim.is_null() { *fim = p.add(n) }
+    if erro {
+        anotar(ERANGE)
+    }
+    if n > 0 && !fim.is_null() {
+        *fim = p.add(n)
+    }
     v
 }
 
@@ -233,16 +351,25 @@ unsafe fn escrever<T: Letra>(v: u64, menos: bool, base: u32, p: *mut T, cabe: us
         let d = (v % base as u64) as u8;
         t[i] = if d < 10 { 48 + d } else { 87 + d };
         v /= base as u64;
-        if v == 0 { break; }
+        if v == 0 {
+            break;
+        }
     }
-    if menos { i -= 1; t[i] = b'-' }
+    if menos {
+        i -= 1;
+        t[i] = b'-'
+    }
     if 66 - i >= cabe {
         // Os dígitos são gerados do último para o primeiro, até encher.
-        for k in 1..cabe { *p.add(k) = T::de(t[65 + menos as usize - k] as u16) }
+        for k in 1..cabe {
+            *p.add(k) = T::de(t[65 + menos as usize - k] as u16)
+        }
         *p = T::de(0);
         return None;
     }
-    for (k, c) in t[i..].iter().enumerate() { *p.add(k) = T::de(*c as u16) }
+    for (k, c) in t[i..].iter().enumerate() {
+        *p.add(k) = T::de(*c as u16)
+    }
     *p.add(66 - i) = T::de(0);
     Some(())
 }
@@ -251,7 +378,10 @@ unsafe fn escrever_seguro<T: Letra>(v: u64, menos: bool, p: *mut T, cabe: usize,
     *p = T::de(0);
     exigir!(cabe > 1 + menos as usize, ERANGE, ERANGE);
     exigir!((2..=36).contains(&base), EINVAL);
-    if escrever(v, menos, base as u32, p, cabe).is_none() { invalido(ERANGE); return ERANGE; }
+    if escrever(v, menos, base as u32, p, cabe).is_none() {
+        invalido(ERANGE);
+        return ERANGE;
+    }
     0
 }
 
@@ -311,10 +441,19 @@ numeros!(u16; wcstol wcstoul wcstoll wcstoull _wcstoi64 _wcstoui64 _wcstoi64_l _
 
 /// Lê um caractere do texto curto. `Ok(tamanho, valor)`; `Err(true)` se só falta o resto.
 pub unsafe fn largo(s: *const u8, n: usize) -> Result<(usize, u32), bool> {
-    if n == 0 { return Err(true); }
+    if n == 0 {
+        return Err(true);
+    }
     let c = *s;
-    if IDIOMA.ler() != UTF8 || c < 128 { return Ok((1, c as u32)); }
-    let quer = match c { 0xc2..=0xdf => 2, 0xe0..=0xef => 3, 0xf0..=0xf4 => 4, _ => return Err(false) };
+    if IDIOMA.ler() != UTF8 || c < 128 {
+        return Ok((1, c as u32));
+    }
+    let quer = match c {
+        0xc2..=0xdf => 2,
+        0xe0..=0xef => 3,
+        0xf0..=0xf4 => 4,
+        _ => return Err(false),
+    };
     let b = core::slice::from_raw_parts(s, quer.min(n));
     match core::str::from_utf8(b) {
         Ok(t) => t.chars().next().map(|l| (quer, l as u32)).ok_or(false),
@@ -322,15 +461,103 @@ pub unsafe fn largo(s: *const u8, n: usize) -> Result<(usize, u32), bool> {
     }
 }
 
+/// Começo de uma letra UTF-8 que chegou partida.
+#[derive(Clone, Copy, Default)]
+struct Partida {
+    b: [u8; 4],
+    n: usize,
+}
+/// `mbtowc` guarda a letra partida de uma chamada para a outra; `mblen`, não.
+static PARTIDA: Global<Partida> = Global::new(Partida { b: [0; 4], n: 0 });
+unsafe fn um_largo(g: &mut Partida, d: *mut u16, s: *const u8, n: usize) -> i32 {
+    if s.is_null() || n == 0 {
+        *g = Partida::default();
+        return 0;
+    }
+    let por = |c: u16| {
+        if !d.is_null() {
+            *d = c
+        }
+    };
+    if *s == 0 {
+        por(0);
+        return 0;
+    }
+    if IDIOMA.ler() != UTF8 || g.n == 0 && *s < 128 {
+        por(*s as u16);
+        return 1;
+    }
+    let falha = |g: &mut Partida| {
+        *g = Partida::default();
+        anotar(EILSEQ);
+        -1
+    };
+    let mut t = *g;
+    let mut usados = 0;
+    loop {
+        let quer = match t.b[0] {
+            _ if t.n == 0 => 1,
+            0xc0..=0xdf => 2,
+            0xe0..=0xef => 3,
+            0xf0..=0xf7 => 4,
+            _ => return falha(g),
+        };
+        if t.n == quer {
+            break;
+        }
+        // Falta um pedaço: não é erro, e a próxima chamada continua daqui.
+        if usados == n {
+            *g = t;
+            return -1;
+        }
+        let c = *s.add(usados);
+        if t.n > 0 && c & 0xc0 != 0x80 {
+            return falha(g);
+        }
+        t.b[t.n] = c;
+        t.n += 1;
+        usados += 1;
+    }
+    let Ok(l) = core::str::from_utf8(&t.b[..t.n]) else {
+        return falha(g);
+    };
+    *g = Partida::default();
+    // Fora do plano básico não cabe numa unidade só: fica a letra de substituição.
+    por(l
+        .chars()
+        .next()
+        .and_then(|l| u16::try_from(l as u32).ok())
+        .unwrap_or(0xfffd));
+    usados as i32
+}
+
 unsafe fn curtos_para_largos(d: *mut u16, s: *const u8, max: usize) -> Option<usize> {
     let (mut i, mut n) = (0, 0);
     while d.is_null() || n < max {
-        if *s.add(i) == 0 { if !d.is_null() { *d.add(n) = 0 } break; }
-        let Ok((k, c)) = largo(s.add(i), tamanho_ate(s.add(i), 4)) else { anotar(EILSEQ); return None };
+        if *s.add(i) == 0 {
+            if !d.is_null() {
+                *d.add(n) = 0
+            }
+            break;
+        }
+        let Ok((k, c)) = largo(s.add(i), tamanho_ate(s.add(i), 4)) else {
+            anotar(EILSEQ);
+            return None;
+        };
         i += k;
         let mut p = [0; 2];
-        let quantos = if c < 0x10000 { p[0] = c as u16; 1 } else { char::from_u32(c)?.encode_utf16(&mut p).len() };
-        for u in &p[..quantos] { if !d.is_null() && n < max { *d.add(n) = *u } n += 1 }
+        let quantos = if c < 0x10000 {
+            p[0] = c as u16;
+            1
+        } else {
+            char::from_u32(c)?.encode_utf16(&mut p).len()
+        };
+        for u in &p[..quantos] {
+            if !d.is_null() && n < max {
+                *d.add(n) = *u
+            }
+            n += 1
+        }
     }
     Some(n)
 }
@@ -339,29 +566,42 @@ unsafe fn largos_para_curtos(d: *mut u8, s: *const u16, max: usize) -> Option<us
     loop {
         let mut c = *s.add(i) as u32;
         i += 1;
-        if !d.is_null() && n >= max { return Some(n); }
-        if c == 0 { if !d.is_null() { *d.add(n) = 0 } return Some(n); }
-        if IDIOMA.ler() == UTF8 && (0xd800..0xdc00).contains(&c) && (0xdc00..0xe000).contains(&(*s.add(i) as u32)) {
+        if !d.is_null() && n >= max {
+            return Some(n);
+        }
+        if c == 0 {
+            if !d.is_null() {
+                *d.add(n) = 0
+            }
+            return Some(n);
+        }
+        if IDIOMA.ler() == UTF8
+            && (0xd800..0xdc00).contains(&c)
+            && (0xdc00..0xe000).contains(&(*s.add(i) as u32))
+        {
             c = 0x10000 + ((c - 0xd800) << 10) + *s.add(i) as u32 - 0xdc00;
             i += 1;
         }
         let mut t = [0; 4];
-        let Some(k) = curto(c, &mut t) else { anotar(EILSEQ); return None };
-        if !d.is_null() { if n + k > max { return Some(n); } for j in 0..k { *d.add(n + j) = t[j] } }
+        let Some(k) = curto(c, &mut t) else {
+            anotar(EILSEQ);
+            return None;
+        };
+        if !d.is_null() {
+            if n + k > max {
+                return Some(n);
+            }
+            for j in 0..k {
+                *d.add(n + j) = t[j]
+            }
+        }
         n += k;
     }
 }
 
 api! {
-    fn mblen(s: *const u8, n: usize) -> i32 { mbtowc(null_mut(), s, n) }
-    fn mbtowc(d: *mut u16, s: *const u8, n: usize) -> i32 {
-        if s.is_null() || n == 0 { return 0; }
-        if *s == 0 { if !d.is_null() { *d = 0 } return 0; }
-        match largo(s, n) {
-            Ok((k, c)) if c < 0x10000 => { if !d.is_null() { *d = c as u16 } k as i32 }
-            _ => { anotar(EILSEQ); -1 }
-        }
-    }
+    fn mblen(s: *const u8, n: usize) -> i32 { um_largo(&mut Partida::default(), null_mut(), s, n) }
+    fn mbtowc(d: *mut u16, s: *const u8, n: usize) -> i32 { um_largo(&mut *PARTIDA.p(), d, s, n) }
     fn mbstowcs(d: *mut u16, s: *const u8, n: usize) -> usize {
         if !d.is_null() && n == 0 { return 0; }
         exigir!(!s.is_null(), usize::MAX); curtos_para_largos(d, s, n).unwrap_or(usize::MAX)

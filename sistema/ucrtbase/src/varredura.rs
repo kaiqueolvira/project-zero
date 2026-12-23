@@ -12,44 +12,108 @@ const OP_LARGO_ANTIGO: u64 = 2;
 /// No modo antigo, `%5c` aceita texto mais curto.
 const OP_ANTIGO: u64 = 4;
 
-fn branco(c: u16) -> bool { c == 32 || (9..=13).contains(&c) }
+fn branco(c: u16) -> bool {
+    c == 32 || (9..=13).contains(&c)
+}
 
 /// Tira do texto até `max` unidades, contando o que passou.
-struct Leitor<'a> { f: &'a mut dyn Fonte, lidos: i32, resta: usize }
+struct Leitor<'a> {
+    f: &'a mut dyn Fonte,
+    lidos: i32,
+    resta: usize,
+}
 impl Leitor<'_> {
-    fn ver(&mut self) -> Option<u16> { if self.resta == 0 { None } else { self.f.ver() } }
-    fn andar(&mut self) { self.f.andar(); self.lidos += 1; self.resta -= 1 }
-    fn se(&mut self, f: impl Fn(u16) -> bool, v: &mut Vec<u16>) -> bool {
-        match self.ver() { Some(c) if f(c) => { self.andar(); v.push(c); true } _ => false }
+    fn ver(&mut self) -> Option<u16> {
+        if self.resta == 0 {
+            None
+        } else {
+            self.f.ver()
+        }
     }
-    fn letra(&mut self, c: u8, v: &mut Vec<u16>) -> bool { self.se(|x| x < 128 && x as u8 | 32 == c, v) }
-    fn palavra(&mut self, t: &str, v: &mut Vec<u16>) -> bool { t.bytes().all(|c| self.letra(c, v)) }
-    fn brancos(&mut self) { while self.f.ver().is_some_and(branco) { self.f.andar(); self.lidos += 1 } }
+    fn andar(&mut self) {
+        self.f.andar();
+        self.lidos += 1;
+        self.resta -= 1
+    }
+    fn se(&mut self, f: impl Fn(u16) -> bool, v: &mut Vec<u16>) -> bool {
+        match self.ver() {
+            Some(c) if f(c) => {
+                self.andar();
+                v.push(c);
+                true
+            }
+            _ => false,
+        }
+    }
+    fn letra(&mut self, c: u8, v: &mut Vec<u16>) -> bool {
+        self.se(|x| x < 128 && x as u8 | 32 == c, v)
+    }
+    fn palavra(&mut self, t: &str, v: &mut Vec<u16>) -> bool {
+        t.bytes().all(|c| self.letra(c, v))
+    }
+    fn brancos(&mut self) {
+        while self.f.ver().is_some_and(branco) {
+            self.f.andar();
+            self.lidos += 1
+        }
+    }
 
     /// Letras de um número real, enquanto ainda puderem formar um.
     fn real(&mut self, v: &mut Vec<u16>) -> bool {
         self.se(|c| c == 43 || c == 45, v);
         if self.letra(b'i', v) {
-            if !self.palavra("nf", v) { return false; }
+            if !self.palavra("nf", v) {
+                return false;
+            }
             return !self.letra(b'i', v) || self.palavra("nity", v);
         }
         if self.letra(b'n', v) {
-            if !self.palavra("an", v) { return false; }
-            if !self.se(|c| c == 40, v) { return true; }
-            while self.se(|c| c == 95 || c < 128 && (c as u8).is_ascii_alphanumeric(), v) {}
+            if !self.palavra("an", v) {
+                return false;
+            }
+            if !self.se(|c| c == 40, v) {
+                return true;
+            }
+            while self.se(
+                |c| c == 95 || c < 128 && (c as u8).is_ascii_alphanumeric(),
+                v,
+            ) {}
             return self.se(|c| c == 41, v);
         }
         let mut hexa = false;
         let mut algum = false;
-        if self.se(|c| c == 48, v) { algum = true; if self.letra(b'x', v) { hexa = true; algum = false } }
-        let digito = |c: u16| c < 128 && if hexa { (c as u8).is_ascii_hexdigit() } else { (c as u8).is_ascii_digit() };
-        while self.se(digito, v) { algum = true }
-        if self.se(|c| c == 46, v) { while self.se(digito, v) { algum = true } }
-        if !algum { return false; }
+        if self.se(|c| c == 48, v) {
+            algum = true;
+            if self.letra(b'x', v) {
+                hexa = true;
+                algum = false
+            }
+        }
+        let digito = |c: u16| {
+            c < 128
+                && if hexa {
+                    (c as u8).is_ascii_hexdigit()
+                } else {
+                    (c as u8).is_ascii_digit()
+                }
+        };
+        while self.se(digito, v) {
+            algum = true
+        }
+        if self.se(|c| c == 46, v) {
+            while self.se(digito, v) {
+                algum = true
+            }
+        }
+        if !algum {
+            return false;
+        }
         if self.letra(if hexa { b'p' } else { b'e' }, v) {
             self.se(|c| c == 43 || c == 45, v);
             let mut n = 0;
-            while self.se(|c| (48..58).contains(&c), v) { n += 1 }
+            while self.se(|c| (48..58).contains(&c), v) {
+                n += 1
+            }
             return n > 0;
         }
         true
@@ -57,19 +121,35 @@ impl Leitor<'_> {
     /// Número inteiro: sinal e valor. `None` se não houver dígito.
     fn inteiro(&mut self, mut base: u64) -> Option<(bool, u64, bool)> {
         let mut v = Vec::new();
-        let menos = self.se(|c| c == 45, &mut v) || { self.se(|c| c == 43, &mut v); false };
+        let menos = self.se(|c| c == 45, &mut v) || {
+            self.se(|c| c == 43, &mut v);
+            false
+        };
         let mut algum = false;
         if (base == 0 || base == 16) && self.se(|c| c == 48, &mut v) {
             algum = true;
-            if self.letra(b'x', &mut v) { base = 16; algum = false } else if base == 0 { base = 8 }
+            if self.letra(b'x', &mut v) {
+                base = 16;
+                algum = false
+            } else if base == 0 {
+                base = 8
+            }
         }
-        if base == 0 { base = 10 }
+        if base == 0 {
+            base = 10
+        }
         let mut n = 0u64;
         let mut estourou = false;
-        while let Some(d) = self.ver().and_then(|c| char::from_u32(c as u32)?.to_digit(base as u32)) {
+        while let Some(d) = self
+            .ver()
+            .and_then(|c| char::from_u32(c as u32)?.to_digit(base as u32))
+        {
             self.andar();
             algum = true;
-            match n.checked_mul(base).and_then(|n| n.checked_add(d as u64)) { Some(x) => n = x, None => estourou = true }
+            match n.checked_mul(base).and_then(|n| n.checked_add(d as u64)) {
+                Some(x) => n = x,
+                None => estourou = true,
+            }
         }
         algum.then_some((menos, n, estourou))
     }
@@ -77,171 +157,366 @@ impl Leitor<'_> {
 
 unsafe fn conjunto<T: Letra>(p: &mut *const T) -> (bool, Vec<(u16, u16)>) {
     let fora = (**p).n() == b'^' as u16;
-    if fora { *p = p.add(1) }
+    if fora {
+        *p = p.add(1)
+    }
     let mut v = Vec::new();
-    if (**p).n() == b']' as u16 { v.push((93, 93)); *p = p.add(1) }
+    if (**p).n() == b']' as u16 {
+        v.push((93, 93));
+        *p = p.add(1)
+    }
     loop {
         let c = (**p).n();
-        if c == 0 || c == b']' as u16 { return (fora, v); }
+        if c == 0 || c == b']' as u16 {
+            return (fora, v);
+        }
         *p = p.add(1);
         let ate = (*p.add(1)).n();
         if (**p).n() == b'-' as u16 && ate != b']' as u16 && ate != 0 {
             v.push((c.min(ate), c.max(ate)));
             *p = p.add(2);
-        } else { v.push((c, c)) }
+        } else {
+            v.push((c, c))
+        }
     }
 }
 
-pub unsafe fn varrer<T: Letra>(op: u64, f: &mut dyn Fonte, modelo: *const T, mut args: Args) -> i32 {
+pub unsafe fn varrer<T: Letra>(
+    op: u64,
+    f: &mut dyn Fonte,
+    modelo: *const T,
+    mut args: Args,
+) -> i32 {
     let largo_aqui = size_of::<T>() == 2;
     let mut p = modelo;
-    let mut l = Leitor { f, lidos: 0, resta: usize::MAX };
+    let mut l = Leitor {
+        f,
+        lidos: 0,
+        resta: usize::MAX,
+    };
     let mut prontos = 0;
     let mut parou = true;
-    let ruim = || if op & OP_SEGURO != 0 { invalido(EINVAL) };
+    let ruim = || {
+        if op & OP_SEGURO != 0 {
+            invalido(EINVAL)
+        }
+    };
     'fora: loop {
         let c = (*p).n();
-        if c == 0 { parou = false; break; }
+        if c == 0 {
+            parou = false;
+            break;
+        }
         l.resta = usize::MAX;
         if branco(c) {
-            while branco((*p).n()) { p = p.add(1) }
+            while branco((*p).n()) {
+                p = p.add(1)
+            }
             l.brancos();
             continue;
         }
         p = p.add(1);
         if c != b'%' as u16 || (*p).n() == b'%' as u16 {
-            if c == b'%' as u16 { p = p.add(1) }
-            match l.ver() { Some(x) if x == c => l.andar(), _ => break }
+            if c == b'%' as u16 {
+                p = p.add(1)
+            }
+            match l.ver() {
+                Some(x) if x == c => l.andar(),
+                _ => break,
+            }
             continue;
         }
         let mudo = (*p).n() == b'*' as u16;
-        if mudo { p = p.add(1) }
+        if mudo {
+            p = p.add(1)
+        }
         let mut largura = 0usize;
         let mut tem_largura = false;
-        while (48..58).contains(&(*p).n()) { tem_largura = true; largura = largura.saturating_mul(10).saturating_add((*p).n() as usize - 48); p = p.add(1) }
-        if tem_largura && largura == 0 { ruim(); break; }
+        while (48..58).contains(&(*p).n()) {
+            tem_largura = true;
+            largura = largura
+                .saturating_mul(10)
+                .saturating_add((*p).n() as usize - 48);
+            p = p.add(1)
+        }
+        if tem_largura && largura == 0 {
+            ruim();
+            break;
+        }
         let mut bytes = 4;
         let mut texto_largo = None;
         let mut duplo = false;
         loop {
             match (*p).n() as u8 {
-                b'h' => { bytes = if bytes == 2 { 1 } else { 2 }; texto_largo = Some(false) }
-                b'l' if (*p.add(1)).n() == b'l' as u16 => { p = p.add(1); bytes = 8 }
-                b'l' => { duplo = true; texto_largo = Some(true) }
+                b'h' => {
+                    bytes = if bytes == 2 { 1 } else { 2 };
+                    texto_largo = Some(false)
+                }
+                b'l' if (*p.add(1)).n() == b'l' as u16 => {
+                    p = p.add(1);
+                    bytes = 8
+                }
+                b'l' => {
+                    duplo = true;
+                    texto_largo = Some(true)
+                }
                 b'w' => texto_largo = Some(true),
                 b'L' => duplo = true,
                 b'j' | b'z' | b't' => bytes = 8,
                 b'I' => {
                     bytes = 8;
-                    if (*p.add(1)).n() == b'6' as u16 && (*p.add(2)).n() == b'4' as u16 { p = p.add(2) }
-                    else if (*p.add(1)).n() == b'3' as u16 && (*p.add(2)).n() == b'2' as u16 { p = p.add(2); bytes = 4 }
+                    if (*p.add(1)).n() == b'6' as u16 && (*p.add(2)).n() == b'4' as u16 {
+                        p = p.add(2)
+                    } else if (*p.add(1)).n() == b'3' as u16 && (*p.add(2)).n() == b'2' as u16 {
+                        p = p.add(2);
+                        bytes = 4
+                    }
                 }
                 _ => break,
             }
             p = p.add(1);
         }
         let tipo = (*p).n() as u8;
-        if tipo == 0 { ruim(); break; }
+        if tipo == 0 {
+            ruim();
+            break;
+        }
         p = p.add(1);
         let mut lista = (false, Vec::new());
         if tipo == b'[' {
-            if texto_largo == Some(false) { ruim(); break; }
+            if texto_largo == Some(false) {
+                ruim();
+                break;
+            }
             lista = conjunto(&mut p);
-            if (*p).n() == 0 { ruim(); break; }
+            if (*p).n() == 0 {
+                ruim();
+                break;
+            }
             p = p.add(1);
-        } else if !matches!(tipo, b'c' | b'C' | b'n') { l.brancos() }
-        if tem_largura { l.resta = largura }
-        let destino = if mudo { core::ptr::null_mut() } else { args.pegar() as *mut u8 };
-        if !mudo && destino.is_null() { ruim(); break; }
+        } else if matches!(
+            tipo,
+            b'd' | b'i'
+                | b'u'
+                | b'o'
+                | b'x'
+                | b'X'
+                | b'p'
+                | b's'
+                | b'S'
+                | b'a'
+                | b'A'
+                | b'e'
+                | b'E'
+                | b'f'
+                | b'F'
+                | b'g'
+                | b'G'
+        ) {
+            l.brancos()
+        }
+        if tem_largura {
+            l.resta = largura
+        }
+        let destino = if mudo {
+            core::ptr::null_mut()
+        } else {
+            args.pegar() as *mut u8
+        };
+        if !mudo && destino.is_null() {
+            ruim();
+            break;
+        }
         match tipo {
-            b'n' => { if !mudo { por(destino, l.lidos as u64, bytes) } continue; }
+            b'n' => {
+                if !mudo {
+                    por(destino, l.lidos as u64, bytes)
+                }
+                continue;
+            }
             b'd' | b'i' | b'u' | b'o' | b'x' | b'X' | b'p' => {
-                if l.ver().is_none() { break; }
-                let base = match tipo { b'i' => 0, b'o' => 8, b'x' | b'X' | b'p' => 16, _ => 10 };
-                if tipo == b'p' { bytes = 8 }
-                let Some((menos, mut n, estourou)) = l.inteiro(base) else { break };
+                if l.ver().is_none() {
+                    break;
+                }
+                let base = match tipo {
+                    b'i' => 0,
+                    b'o' => 8,
+                    b'x' | b'X' | b'p' => 16,
+                    _ => 10,
+                };
+                if tipo == b'p' {
+                    bytes = 8
+                }
+                let Some((menos, mut n, estourou)) = l.inteiro(base) else {
+                    break;
+                };
                 // A conta é sempre de 64 bits; tipos menores ficam com a parte baixa.
                 let teto = i64::MAX as u64 + menos as u64;
                 if estourou || matches!(tipo, b'd' | b'i') && n > teto {
                     anotar(ERANGE);
-                    n = if matches!(tipo, b'd' | b'i') { teto } else { u64::MAX };
-                } else if menos { n = n.wrapping_neg() }
-                if !mudo { por(destino, n, bytes) }
+                    n = if matches!(tipo, b'd' | b'i') {
+                        teto
+                    } else {
+                        u64::MAX
+                    };
+                } else if menos {
+                    n = n.wrapping_neg()
+                }
+                if !mudo {
+                    por(destino, n, bytes)
+                }
             }
             b'e' | b'E' | b'f' | b'F' | b'g' | b'G' | b'a' | b'A' => {
-                if l.ver().is_none() { break; }
+                if l.ver().is_none() {
+                    break;
+                }
                 let mut v = Vec::new();
-                if !l.real(&mut v) { break; }
+                if !l.real(&mut v) {
+                    break;
+                }
                 let (n, usados, _) = real(&mut |i| v.get(i).copied().unwrap_or(0), !duplo);
-                if usados == 0 { break; }
-                if !mudo { if duplo { destino.cast::<f64>().write_unaligned(n) } else { destino.cast::<f32>().write_unaligned(crate::converte::em_32(n)) } }
+                if usados == 0 {
+                    break;
+                }
+                if !mudo {
+                    if duplo {
+                        destino.cast::<f64>().write_unaligned(n)
+                    } else {
+                        destino
+                            .cast::<f32>()
+                            .write_unaligned(crate::converte::em_32(n))
+                    }
+                }
             }
             b's' | b'S' | b'c' | b'C' | b'[' => {
                 let trocado = tipo.is_ascii_uppercase();
-                let e_largo = texto_largo.unwrap_or(if largo_aqui { op & OP_LARGO_ANTIGO != 0 && !trocado } else { trocado });
+                let e_largo = texto_largo.unwrap_or(if largo_aqui {
+                    op & OP_LARGO_ANTIGO != 0 && !trocado
+                } else {
+                    trocado
+                });
                 let solto = tipo | 32 == b'c';
-                if solto && !tem_largura { l.resta = 1 }
-                let cabe = if op & OP_SEGURO != 0 && !mudo { args.pegar() as u32 as usize } else { usize::MAX };
+                if solto && !tem_largura {
+                    l.resta = 1
+                }
+                let cabe = if op & OP_SEGURO != 0 && !mudo {
+                    args.pegar() as u32 as usize
+                } else {
+                    usize::MAX
+                };
                 let cada = if e_largo { 2 } else { 1 };
-                if cabe == 0 { anotar(ENOMEM); break; }
-                if l.ver().is_none() { break; }
+                if cabe == 0 {
+                    anotar(ENOMEM);
+                    break;
+                }
+                if l.ver().is_none() {
+                    break;
+                }
                 let mut n = 0;
                 let quer = l.resta;
                 let mut tirados = 0;
                 while let Some(c) = l.ver() {
-                    let serve = match tipo { b's' | b'S' => !branco(c), b'[' => lista.1.iter().any(|(a, b)| (*a..=*b).contains(&c)) != lista.0, _ => true };
-                    if !serve { break; }
+                    let serve = match tipo {
+                        b's' | b'S' => !branco(c),
+                        b'[' => lista.1.iter().any(|(a, b)| (*a..=*b).contains(&c)) != lista.0,
+                        _ => true,
+                    };
+                    if !serve {
+                        break;
+                    }
                     l.andar();
                     tirados += 1;
-                    if mudo { continue; }
+                    if mudo {
+                        continue;
+                    }
                     let mut t = [0u8; 4];
-                    let quantos = if largo_aqui == e_largo { t[..2].copy_from_slice(&c.to_le_bytes()); 1 }
-                        else if e_largo {
-                            t[0] = c as u8;
-                            let mut k = 1;
-                            let w = loop {
-                                match largo(t.as_ptr(), k) {
-                                    Ok((_, w)) => break w,
-                                    Err(true) if k < 4 => match l.ver() { Some(c) => { l.andar(); t[k] = c as u8; k += 1 } None => break 63 },
-                                    _ => break 63,
-                                }
-                            };
-                            t = [0; 4];
-                            let mut u = [0; 2];
-                            let s = char::from_u32(w).unwrap_or('?').encode_utf16(&mut u).len();
-                            for i in 0..s { t[2 * i..2 * i + 2].copy_from_slice(&u[i].to_le_bytes()) }
-                            s
-                        } else { match curto(c as u32, &mut t) { Some(k) => k, None => continue } };
+                    let quantos = if largo_aqui == e_largo {
+                        t[..2].copy_from_slice(&c.to_le_bytes());
+                        1
+                    } else if e_largo {
+                        t[0] = c as u8;
+                        let mut k = 1;
+                        let w = loop {
+                            match largo(t.as_ptr(), k) {
+                                Ok((_, w)) => break w,
+                                Err(true) if k < 4 => match l.ver() {
+                                    Some(c) => {
+                                        l.andar();
+                                        t[k] = c as u8;
+                                        k += 1
+                                    }
+                                    None => break 63,
+                                },
+                                _ => break 63,
+                            }
+                        };
+                        t = [0; 4];
+                        let mut u = [0; 2];
+                        let s = char::from_u32(w).unwrap_or('?').encode_utf16(&mut u).len();
+                        for i in 0..s {
+                            t[2 * i..2 * i + 2].copy_from_slice(&u[i].to_le_bytes())
+                        }
+                        s
+                    } else {
+                        match curto(c as u32, &mut t) {
+                            Some(k) => k,
+                            None => continue,
+                        }
+                    };
                     if n + quantos + !solto as usize > cabe {
                         // Não cabe: o texto vira vazio e a leitura termina.
                         por(destino, 0, cada);
                         anotar(ENOMEM);
                         break 'fora;
                     }
-                    core::ptr::copy_nonoverlapping(t.as_ptr(), destino.add(n * cada), quantos * cada);
+                    core::ptr::copy_nonoverlapping(
+                        t.as_ptr(),
+                        destino.add(n * cada),
+                        quantos * cada,
+                    );
                     n += quantos;
                 }
-                if tirados == 0 || solto && tem_largura && tirados < quer && op & OP_ANTIGO == 0 { break; }
-                if !mudo && !solto { por(destino.add(n * cada), 0, cada) }
+                if tirados == 0 || solto && tem_largura && tirados < quer && op & OP_ANTIGO == 0 {
+                    break;
+                }
+                if !mudo && !solto {
+                    por(destino.add(n * cada), 0, cada)
+                }
             }
-            _ => { ruim(); break; }
+            _ => {
+                ruim();
+                break;
+            }
         }
-        if !mudo { prontos += 1 }
+        if !mudo {
+            prontos += 1
+        }
     }
-    if parou && l.f.ver().is_none() && prontos == 0 { -1 } else { prontos }
+    if parou && l.f.ver().is_none() && prontos == 0 {
+        -1
+    } else {
+        prontos
+    }
 }
-unsafe fn por(p: *mut u8, v: u64, bytes: usize) { core::ptr::copy_nonoverlapping(v.to_le_bytes().as_ptr(), p, bytes) }
+unsafe fn por(p: *mut u8, v: u64, bytes: usize) {
+    core::ptr::copy_nonoverlapping(v.to_le_bytes().as_ptr(), p, bytes)
+}
 
 /// Texto com tamanho máximo.
 struct Trecho<T>(*const T, usize);
 impl<T: Letra> Fonte for Trecho<T> {
     fn ver(&mut self) -> Option<u16> {
         // SAFETY: a leitura para no zero ou no limite dado pelo programa.
-        if self.1 == 0 { return None; }
+        if self.1 == 0 {
+            return None;
+        }
         let c = unsafe { (*self.0).n() };
         (c != 0).then_some(c)
     }
-    fn andar(&mut self) { self.0 = self.0.wrapping_add(1); self.1 -= 1 }
+    fn andar(&mut self) {
+        self.0 = self.0.wrapping_add(1);
+        self.1 -= 1
+    }
 }
 unsafe fn de_texto<T: Letra>(op: u64, s: *const T, n: usize, m: *const T, a: Args) -> i32 {
     exigir!(!s.is_null() && !m.is_null(), -1);

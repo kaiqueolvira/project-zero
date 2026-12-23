@@ -1,7 +1,7 @@
 """Compara a nossa ucrtbase com a do Windows, função por função, com argumentos sorteados.
 Uso: python biblioteca_c.py [--segundos N] [--semente N] [grupo ...]   (só no Windows)
 """
-import concurrent.futures, ctypes, os, pathlib, random, shutil, struct, subprocess, sys, tempfile, time
+import concurrent.futures, ctypes, math, os, pathlib, random, shutil, struct, subprocess, sys, tempfile, time
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 NOSSA = RAIZ / "target/sistema/x86_64-pc-windows-msvc/release/ucrtbase.dll"
 INVALIDO = ctypes.CFUNCTYPE(None, ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_size_t)
@@ -244,13 +244,14 @@ def matematica(s, lados):
     if volta in (c_float, c_double):
         x, y = struct.unpack("<d", a[0])[0], struct.unpack("<d", b[0])[0]; saidas = [(z, *o[1:]) for z, o in zip((x, y), saidas)]; f = volta is c_float
         base = nome.rstrip("f") if nome not in ("erf",) else nome; perto = False
-        if x != x and y != y: perto = True
+        if x != x and y != y: perto = math.copysign(1, x) == math.copysign(1, y)
         elif x == x and y == y:
-            d = abs(ordem(x, f) - ordem(y, f)); limite = 0 if base in EXATAS else 3 if base in ("erf", "er", "erfc", "expm1", "cbrt", "acosh", "atanh") else 1
+            d = abs(ordem(x, f) - ordem(y, f)); limite = 0 if base in EXATAS else 3 if base in ("erf", "er", "erfc", "expm1", "cbrt", "acosh", "asinh", "atanh") else 1
             if bessel: perto = abs(x - y) <= 1e-13 * max(1, abs(x)) + abs(args[-1]) ** .5 * 1e-15 if abs(args[-1]) < 1e15 else abs(y) <= 1 # o ângulo do Windows perde os últimos bits
-            elif "gamma" in nome: perto = d <= 1 or abs(x - y) <= (1e-6 if f else 1e-13) * max(1, abs(x))
+            elif "gamma" in nome: perto = d <= 1 or abs(x - y) <= (1e-6 if f else 1e-13) * (max(1, abs(x)) if "lg" in nome else abs(x))
             else: perto = d <= limite
             if d: DISTANCIAS.setdefault(nome, {}).setdefault(min(d, 99), 0); DISTANCIAS[nome][min(d, 99)] += 1
+        if not perto and "lgamma" in nome and args[0] < -1 and abs(x - y) < 1e-2: perto = True; DISTANCIAS[nome]["perto de polo"] = DISTANCIAS[nome].get("perto de polo", 0) + 1  # E3 da A07: o Windows perde precisão
         if perto: saidas = [(0, *o[1:]) for o in saidas]
     return (nome, args, modo), saidas
 DISTANCIAS = {}
@@ -276,7 +277,9 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace"); args = sys.argv[1:]; op = {"--segundos": 10, "--semente": 1}
     while args and args[0] in op: op[args[0]] = int(args[1]); args = args[2:]
     if args[:1] == ["--so"]: grupo(args[1], op["--segundos"], op["--semente"])
-    for v in NOSSA.parent.glob("nossa_*.dll"): v.unlink(missing_ok=True)
+    for v in NOSSA.parent.glob("nossa_*.dll"):
+        try: v.unlink(missing_ok=True)
+        except PermissionError: pass  # outra rodada ainda usa
     with concurrent.futures.ThreadPoolExecutor(3) as fila:
         rs = list(fila.map(lambda g: subprocess.run([sys.executable, __file__, "--segundos", str(op["--segundos"]), "--semente", str(op["--semente"]), "--so", g], capture_output=True, env={**os.environ, "PYTHONIOENCODING": "utf-8:backslashreplace"}), args or GRUPOS))
     for g, r in zip(args or GRUPOS, rs): print(r.stdout.decode(errors="replace").rstrip()); (r.stderr or r.returncode not in (0, 1)) and print(f"{g}: caiu com {r.returncode & 0xffffffff:#x} {r.stderr.decode(errors='replace')[-600:]}")

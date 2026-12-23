@@ -2,7 +2,8 @@
 
 Uso: python executar.py [--windows] [programas a comparar]
 Com --windows, só mostra o resultado de referência. `desenrolar:0:9` roda `desenrolar.exe 0 9`.
-Antes: cargo build --release --target x86_64-unknown-linux-musl -p basculante-carregador
+Antes: cargo build --release, em sistema/, e
+cargo build --release --target x86_64-unknown-linux-musl -p basculante-carregador
 A distribuição é desligada no fim, para devolver a memória.
 """
 import _winapi, concurrent.futures, ctypes, difflib, msvcrt, os, pathlib, subprocess, sys, tempfile
@@ -13,13 +14,18 @@ DISTRO = "Ubuntu-24.04"
 TODOS = ("ola", "retorno", "erros", "sistema", "ola_c", "linguagem", "arquivos", "arquivos_c")
 TODOS += (*(f"dlls:{v}" for v in "ligacao contagem nomes pastas modos falhas threads excecao fim_noutra fim_normal explode programa_tls".split()), "dlls_cpp")
 TODOS += ("excecoes", "excecoes_cpp", "desenrolar", "threads", "threads_cpp", *(f"processos:parte:{v}" for v in "basico suspenso linhas procura heranca padroes ambiente pipes biblioteca".split()), *(f"fatal:{v}" for v in "acesso codigo filtro continua troca abort rapida pilha ilegal parada no_final sair em_thread sair_em_thread principal_sai thread_esquecida".split()))
+# Com a biblioteca C em DLL: no Windows, a dele; no Linux, a nossa.
+FIM = "comum exit _exit quick processo abort abort3 abortsig raise raise2 segv segvdfl ign fpe thread cexit inval args".split()
+TODOS += tuple(f"{t.split(':')[0]}_md{t[len(t.split(':')[0]):]}" for t in TODOS if t.split(":")[0] in ("ola_c", "linguagem", "arquivos_c", "excecoes", "desenrolar", "threads", "processos", "fatal"))
+TODOS += (*(f"fim_md:{v}" for v in FIM), "gerados_md", "biblio_md", "fluxos_md")
 SO_WINDOWS = "--windows" in sys.argv
 PEDIDOS = [a for a in sys.argv[1:] if a != "--windows"]
 ESCOLHIDOS = [t for p in PEDIDOS for t in ([t for t in TODOS if p in (t, t.split(":")[0])] or [p])] if PEDIDOS else TODOS
 NOSSO = "/root/basculante"  # o /tmp é apagado quando a máquina virtual desliga por ociosidade
 OUTRA_BASE = "0x7e0000000000"
 ARGUMENTOS = {"linguagem": ["um", "dois tres", "", "c:\\pasta com espaco\\", "barra\\\\dupla", "fim"]}
-ENTRADA = {"arquivos_c": b"um\ndois\nsem quebra"}
+ARGUMENTOS["linguagem_md"] = ARGUMENTOS["linguagem"]
+ENTRADA = {p: b"um\ndois\nsem quebra" for p in ("arquivos_c", "arquivos_c_md")}
 # Cada programa roda numa pasta nova e vazia, com o mesmo nome nos dois sistemas.
 PASTA = "teste"
 NUMA_PASTA = f'd=$(mktemp -d) && mkdir "$d/{PASTA}" && cd "$d/{PASTA}" && "$@"; r=$?; cd /; rm -rf "$d"; exit $r'
@@ -66,16 +72,19 @@ def diferenca(w, l):
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     compilar.compilar([p.split(":")[0] for p in ESCOLHIDOS] if PEDIDOS else ()); os.environ[TESTE] = VALOR
+    # O Windows cai em _spawnve quando falta a variável oculta da pasta, que o cmd sempre cria (E4 da A07).
+    ctypes.windll.kernel32.SetEnvironmentVariableW("=C:", "C:\\")
     binario = RAIZ / "target/x86_64-unknown-linux-musl/release/basculante"
+    dlls = [no_linux(p) for p in sorted((RAIZ / "target/sistema/x86_64-pc-windows-msvc/release").glob("*.dll")) if not p.name.startswith("nossa")]
     with concurrent.futures.ThreadPoolExecutor(3) as fila:
         windows = dict(zip(ESCOLHIDOS, fila.map(lambda p: no_windows(exe(p), argumentos(p), ENTRADA.get(p, b"")), ESCOLHIDOS)))
     if SO_WINDOWS:
         for p, (c, s, e) in windows.items(): print(f"=== {p}: código {c:#x}\n{s.decode(errors='replace')}{e.decode(errors='replace')}")
         return
     for _ in range(5):  # com pouca memória, a máquina virtual demora ou desiste de ligar
-        r = rodar(["wsl", "-d", DISTRO, "-u", "root", "--cd", "/", "-e", "install", "-m", "755", no_linux(binario), NOSSO], 400)
+        r = rodar(["wsl", "-d", DISTRO, "-u", "root", "--cd", "/", "-e", "sh", "-c", 'mkdir -p /root/system32 && install -m 755 "$0" "$1" && shift && install -m 644 -t /root/system32 "$@"', no_linux(binario), NOSSO, *dlls], 400)
         if r[0] == 0: break
-    else: sys.exit(f"não consegui preparar o Linux: {r[1].decode(errors='replace')}")
+    else: sys.exit(f"não consegui preparar o Linux: {(r[1] + r[2]).decode(errors="replace")}")
     falhas = 0
     def conferir(nome, certo, detalhe=""):
         nonlocal falhas; falhas += not certo

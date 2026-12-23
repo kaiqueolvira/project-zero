@@ -9,7 +9,11 @@ const ZERADA: u32 = 8;
 const MAXIMO: usize = usize::MAX - 32;
 
 pub unsafe fn pegar(n: usize, op: u32) -> *mut u8 {
-    let p = if n <= MAXIMO { HeapAlloc(GetProcessHeap(), op, n.max(1)) } else { null_mut() };
+    let p = if n <= MAXIMO {
+        HeapAlloc(GetProcessHeap(), op, n.max(1))
+    } else {
+        null_mut()
+    };
     if p.is_null() {
         anotar(ENOMEM);
     }

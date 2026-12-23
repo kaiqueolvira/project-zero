@@ -74,9 +74,11 @@ pub fn completar(nome: &str) -> Option<String> {
         if nome[2..].starts_with('\\') {
             (nome[..3].into(), nome[3..].into())
         } else if nome[..1].eq_ignore_ascii_case(&atual[..1]) {
+            // Só a unidade é a pasta atual dela, sem barra no fim.
+            let separa = if nome.len() > 2 { "\\" } else { "" };
             (
                 atual[..3].into(),
-                format!("{}\\{}", &atual[3..], &nome[2..]),
+                format!("{}{separa}{}", &atual[3..], &nome[2..]),
             )
         } else {
             (format!("{}\\", &nome[..2]), nome[2..].into())
@@ -315,7 +317,9 @@ pub unsafe extern "win64" fn set_current_directory(nome: *const u16) -> i32 {
 /// `para` precisa ter `cabe` itens graváveis.
 pub unsafe extern "win64" fn get_temp_path(cabe: u32, para: *mut u16) -> u32 {
     let mut variaveis = ["TMP", "TEMP"].into_iter().filter_map(ambiente::valor);
-    let pasta = variaveis.find(|v| !v.is_empty()).unwrap_or("C:\\tmp".into());
+    let pasta = variaveis
+        .find(|v| !v.is_empty())
+        .unwrap_or("C:\\tmp".into());
     let mut completa = completar(&pasta).unwrap_or(pasta);
     if !completa.ends_with('\\') {
         completa.push('\\');

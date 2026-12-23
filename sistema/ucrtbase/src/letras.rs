@@ -56,7 +56,9 @@ pub fn classe_larga(c: u16) -> u16 {
         0xa1..=0xbf | 0xd7 | 0xf7 => return PONTO,
         _ => {}
     }
-    let Some(l) = char::from_u32(c as u32) else { return 0 };
+    let Some(l) = char::from_u32(c as u32) else {
+        return 0;
+    };
     let mut k = 0;
     if l.is_uppercase() {
         k |= MAIUSCULA | LETRA
@@ -87,7 +89,9 @@ pub fn maiuscula(c: u16) -> u16 {
     if c < 128 {
         return (c as u8).to_ascii_uppercase() as u16;
     }
-    let Some(l) = char::from_u32(c as u32) else { return c };
+    let Some(l) = char::from_u32(c as u32) else {
+        return c;
+    };
     let mut m = l.to_uppercase();
     match (m.next(), m.next()) {
         (Some(u), None) if (u as u32) < 0x10000 => u as u16,
@@ -99,7 +103,9 @@ pub fn minuscula(c: u16) -> u16 {
     if c < 128 {
         return (c as u8).to_ascii_lowercase() as u16;
     }
-    let Some(l) = char::from_u32(c as u32) else { return c };
+    let Some(l) = char::from_u32(c as u32) else {
+        return c;
+    };
     let mut m = l.to_lowercase();
     match (m.next(), m.next()) {
         (Some(u), None) if (u as u32) < 0x10000 => u as u16,
@@ -178,10 +184,18 @@ pub const UTF8: u32 = 65001;
 pub static IDIOMA: Global<u32> = Global::new(0);
 
 fn maiuscula_c(c: u16) -> u16 {
-    if c < 128 { maiuscula(c) } else { c }
+    if c < 128 {
+        maiuscula(c)
+    } else {
+        c
+    }
 }
 fn minuscula_c(c: u16) -> u16 {
-    if c < 128 { minuscula(c) } else { c }
+    if c < 128 {
+        minuscula(c)
+    } else {
+        c
+    }
 }
 
 /// Converte um caractere largo no idioma em uso. `None` se não houver equivalente.

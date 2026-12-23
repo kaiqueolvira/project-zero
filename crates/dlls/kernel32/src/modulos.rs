@@ -341,7 +341,9 @@ fn nossa(nome: &str) -> bool {
 
 /// Os apelidos `api-ms-win-crt-*` são partes documentadas da biblioteca C.
 fn sem_apelido(nome: &str) -> String {
-    let da_biblioteca_c = nome.get(..15).is_some_and(|n| n.eq_ignore_ascii_case("api-ms-win-crt-"));
+    let da_biblioteca_c = nome
+        .get(..15)
+        .is_some_and(|n| n.eq_ignore_ascii_case("api-ms-win-crt-"));
     if da_biblioteca_c {
         format!("{SISTEMA}\\ucrtbase.dll")
     } else {
