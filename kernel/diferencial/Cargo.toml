@@ -1,0 +1,16 @@
+[package]
+name = "basculante-diferencial"
+description = "Compara, como caixa-preta, o comportamento do nosso kernel com o do Windows."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+basculante-comum = { path = "../comum" }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"

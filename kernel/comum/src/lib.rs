@@ -15,9 +15,14 @@ pub mod entrega;
 pub mod escala;
 #[cfg(feature = "kernel")]
 pub mod estado;
+pub mod falhas;
 pub mod paginas;
 pub mod pci;
+#[cfg(feature = "kernel")]
+pub mod prioridade;
 pub mod quadros;
+#[cfg(feature = "kernel")]
+pub mod regioes;
 
 /// Tamanho da página básica do x86-64.
 pub const PAGINA: u64 = 4096;

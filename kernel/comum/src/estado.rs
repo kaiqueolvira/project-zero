@@ -2,15 +2,22 @@
 //!
 //! Só decide; quem troca registradores e tabelas de páginas é o kernel.
 
-use crate::escala::{Escala, PRIORIDADES};
+use crate::escala::Escala;
+use crate::prioridade::{ajustar_nivel, base, Classe, NIVEL_CRITICO};
 use alloc::collections::{BTreeMap, VecDeque};
 use alloc::string::String;
 use alloc::vec::Vec;
 
 pub type Id = u32;
 
-/// Pulsos que uma thread roda antes de dar a vez a outra de mesma prioridade.
-pub const FATIA: u64 = 2;
+/// Pulsos que uma thread roda antes de dar a vez a outra de mesma prioridade. No Windows, medimos
+/// 32 ms.
+pub const FATIA: u64 = 3;
+pub const MAXIMO_CPUS: usize = 16;
+/// Maior prioridade que não é de tempo real; o aumento por acordar não passa dela.
+const MAIOR_COMUM: u8 = 15;
+/// Suspensões que uma thread acumula.
+pub const MAXIMO_SUSPENSAO: u32 = 127;
 pub const MAXIMO_ESPERA: usize = 64;
 pub const MAXIMO_HANDLES: usize = 1024;
 pub const MAXIMO_THREADS: usize = 64;
@@ -34,6 +41,10 @@ pub enum Erro {
     NaoEncontrado = -8,
     ChamadaInvalida = -9,
     NaoTerminou = -10,
+    /// A thread ou o processo já acabou.
+    Terminou = -11,
+    /// Passaria de um limite do job.
+    Cota = -12,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,8 +53,38 @@ pub enum Tipo {
     Evento { sinal: bool, manual: bool },
     Mutex { dono: Option<Id>, vezes: u32, abandonado: bool },
     Semaforo { atual: u32, maximo: u32 },
-    Processo { id: Id, codigo: Option<i64> },
-    Thread { id: Id, codigo: Option<i64> },
+    Processo { id: Id, codigo: Option<u32>, classe: Classe },
+    Thread {
+        id: Id,
+        codigo: Option<u32>,
+        base: u8,
+        /// Nível fixo de quem pediu um extremo; ele não depende da classe.
+        extremo: Option<i32>,
+        /// Objeto do processo, que esta thread mantém vivo.
+        processo: Id,
+    },
+    Job(Job),
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Limites {
+    pub ativos: Option<u32>,
+    /// Fechar o último handle encerra os processos.
+    pub matar_ao_fechar: bool,
+    /// Processo novo pode pedir para ficar fora do job.
+    pub pode_sair: bool,
+    /// Processo novo sempre fica fora do job.
+    pub sempre_sai: bool,
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Job {
+    /// Job de fora, se este está dentro de outro.
+    pub pai: Option<Id>,
+    pub ativos: u32,
+    pub total: u32,
+    pub terminados: u32,
+    pub limites: Limites,
 }
 
 impl Tipo {
@@ -55,6 +96,8 @@ impl Tipo {
 struct Objeto {
     tipo: Tipo,
     referencias: u32,
+    /// Referências que vêm de handles. Sem nenhuma, o nome já fica livre.
+    handles: u32,
     nome: Option<String>,
     /// Ordem de chegada.
     fila: VecDeque<Id>,
@@ -70,15 +113,44 @@ struct Thread {
     processo: Id,
     objeto: Id,
     prioridade: u8,
+    /// Enquanto a thread está suspensa, a espera fica guardada, mas fora das filas.
     espera: Option<Espera>,
     resultado: u64,
+    suspensa: u32,
+    /// Quanto de `prioridade` é aumento passageiro por ter acordado.
+    aumento: u8,
+    sem_aumento: bool,
+    /// Processadores em que pode rodar, um por bit.
+    afinidade: u64,
+    /// Pulsos já gastos da vez, quando foi interrompida no meio dela.
+    gastos: u64,
+}
+
+impl Thread {
+    fn perder_aumento(&mut self, n: u64) {
+        let n = n.min(self.aumento.into()) as u8;
+        self.aumento -= n;
+        self.prioridade -= n;
+    }
+}
+
+#[derive(Default, Clone, Copy)]
+struct Cpu {
+    atual: Option<Id>,
+    /// Quem tem os registradores aqui. Difere de `atual` quando outro processador a encerra.
+    fisica: Option<Id>,
+    inicio: u64,
 }
 
 struct Processo {
     objeto: Id,
     handles: Vec<Option<Id>>,
     threads: u32,
-    codigo: Option<i64>,
+    codigo: Option<u32>,
+    /// Job mais interno.
+    job: Option<Id>,
+    afinidade: u64,
+    sem_aumento: bool,
 }
 
 #[derive(Default)]
@@ -90,10 +162,15 @@ pub struct Estado {
     processos: BTreeMap<Id, Processo>,
     threads: BTreeMap<Id, Thread>,
     escala: Escala,
-    atual: Option<Id>,
-    inicio_da_fatia: u64,
-    threads_mortas: Vec<Id>,
-    processos_mortos: Vec<(Id, i64)>,
+    cpus: [Cpu; MAXIMO_CPUS],
+    ativas: usize,
+    /// Processador que está falando.
+    vez: usize,
+    /// Objetos sinalizados que quem espera por todos ainda precisa rever.
+    rever: Vec<Id>,
+    /// Thread e o processo dela.
+    threads_mortas: Vec<(Id, Id)>,
+    processos_mortos: Vec<(Id, u32)>,
 }
 
 impl Estado {
@@ -108,7 +185,7 @@ impl Estado {
     pub fn criar_solto(&mut self, tipo: Tipo) -> Id {
         let id = self.novo_id();
         self.objetos
-            .insert(id, Objeto { tipo, referencias: 1, nome: None, fila: VecDeque::new() });
+            .insert(id, Objeto { tipo, referencias: 1, handles: 0, nome: None, fila: VecDeque::new() });
         id
     }
 
@@ -116,10 +193,28 @@ impl Estado {
         let Some(o) = self.objetos.get_mut(&id) else { return };
         o.referencias -= 1;
         if o.referencias == 0 {
-            if let Some(n) = self.objetos.remove(&id).and_then(|o| o.nome) {
-                self.nomes.remove(&n);
+            match self.objetos.remove(&id).map(|o| o.tipo) {
+                Some(Tipo::Job(Job { pai: Some(outro), .. }) | Tipo::Thread { processo: outro, .. }) => {
+                    self.soltar(outro);
+                }
+                _ => {}
             }
         }
+    }
+
+    /// Desfaz o efeito de um handle.
+    fn soltar_handle(&mut self, id: Id) {
+        let Some(o) = self.objetos.get_mut(&id) else { return };
+        o.handles -= 1;
+        if o.handles == 0 {
+            if let Some(n) = o.nome.take() {
+                self.nomes.remove(&n);
+            }
+            if matches!(self.tipo(id), Some(Tipo::Job(j)) if j.limites.matar_ao_fechar) {
+                _ = self.terminar_job(id, 0);
+            }
+        }
+        self.soltar(id);
     }
 
     fn abrir(&mut self, processo: Id, objeto: Id) -> Result<u32, Erro> {
@@ -135,7 +230,14 @@ impl Estado {
         };
         p.handles[i] = Some(objeto);
         o.referencias += 1;
+        o.handles += 1;
         Ok((i as u32 + 1) * 4)
+    }
+
+    /// Handle para uma thread que está rodando ou suspensa.
+    pub fn abrir_thread(&mut self, para: Id, thread: Id) -> Result<u32, Erro> {
+        let o = self.threads.get(&thread).ok_or(Erro::NaoEncontrado)?.objeto;
+        self.abrir(para, o)
     }
 
     /// Cria um objeto ou, se o nome já existe com o mesmo tipo, abre o existente.
@@ -165,6 +267,21 @@ impl Estado {
         Ok((h?, false))
     }
 
+    /// Abre um objeto existente pelo nome. `tipo` só diz qual é a espécie procurada.
+    pub fn abrir_nome(&mut self, processo: Id, nome: &str, tipo: &Tipo) -> Result<u32, Erro> {
+        let id = *self.nomes.get(nome).ok_or(Erro::NaoEncontrado)?;
+        if !self.objetos[&id].tipo.mesmo(tipo) {
+            return Err(Erro::TipoErrado);
+        }
+        self.abrir(processo, id)
+    }
+
+    /// Outro handle, talvez em outro processo, para o mesmo objeto.
+    pub fn duplicar(&mut self, de: Id, handle: u32, para: Id) -> Result<u32, Erro> {
+        let o = self.objeto(de, handle)?;
+        self.abrir(para, o)
+    }
+
     pub fn objeto(&self, processo: Id, handle: u32) -> Result<Id, Erro> {
         let i = (handle as usize / 4).checked_sub(1).filter(|_| handle.is_multiple_of(4));
         let p = self.processos.get(&processo).ok_or(Erro::NaoEncontrado)?;
@@ -175,7 +292,7 @@ impl Estado {
         let o = self.objeto(processo, handle)?;
         let p = self.processos.get_mut(&processo).ok_or(Erro::NaoEncontrado)?;
         p.handles[handle as usize / 4 - 1] = None;
-        self.soltar(o);
+        self.soltar_handle(o);
         Ok(())
     }
 
@@ -184,6 +301,12 @@ impl Estado {
     }
 
     pub fn mudar_evento(&mut self, objeto: Id, ligado: bool) -> Result<(), Erro> {
+        self.por_evento(objeto, ligado)?;
+        self.concluir();
+        Ok(())
+    }
+
+    fn por_evento(&mut self, objeto: Id, ligado: bool) -> Result<(), Erro> {
         match self.objetos.get_mut(&objeto).map(|o| &mut o.tipo) {
             Some(Tipo::Evento { sinal, .. }) => *sinal = ligado,
             _ => return Err(Erro::TipoErrado),
@@ -192,11 +315,29 @@ impl Estado {
         Ok(())
     }
 
+    /// Libera quem espera agora e deixa o evento desligado. Quem espera por todos só confere os
+    /// objetos depois, com o evento já desligado; o Windows faz igual.
+    pub fn pulsar_evento(&mut self, objeto: Id) -> Result<(), Erro> {
+        self.por_evento(objeto, true)?;
+        self.por_evento(objeto, false)?;
+        self.concluir();
+        Ok(())
+    }
+
     /// Devolve o valor anterior. Passar do máximo é erro e não muda nada.
     pub fn soltar_semaforo(&mut self, objeto: Id, n: u32) -> Result<u32, Erro> {
+        let r = self.por_semaforo(objeto, n);
+        self.concluir();
+        r
+    }
+
+    fn por_semaforo(&mut self, objeto: Id, n: u32) -> Result<u32, Erro> {
+        if n == 0 {
+            return Err(Erro::Parametro);
+        }
         let antes = match self.objetos.get_mut(&objeto).map(|o| &mut o.tipo) {
             Some(Tipo::Semaforo { atual, maximo }) => {
-                let novo = atual.checked_add(n).filter(|v| n > 0 && v <= maximo);
+                let novo = atual.checked_add(n).filter(|v| v <= maximo);
                 core::mem::replace(atual, novo.ok_or(Erro::Limite)?)
             }
             _ => return Err(Erro::TipoErrado),
@@ -206,7 +347,16 @@ impl Estado {
     }
 
     pub fn soltar_mutex(&mut self, thread: Id, objeto: Id) -> Result<(), Erro> {
+        let r = self.por_mutex(thread, objeto);
+        self.concluir();
+        r.map(|_| ())
+    }
+
+    /// Diz se o mutex estava abandonado e sem dono; nesse caso, nada muda.
+    fn por_mutex(&mut self, thread: Id, objeto: Id) -> Result<bool, Erro> {
         match self.objetos.get_mut(&objeto).map(|o| &mut o.tipo) {
+            // O Windows aceita que qualquer thread solte um mutex abandonado.
+            Some(Tipo::Mutex { dono: None, abandonado: true, .. }) => return Ok(true),
             Some(Tipo::Mutex { dono, vezes, .. }) => {
                 if *dono != Some(thread) {
                     return Err(Erro::NaoEDono);
@@ -219,7 +369,7 @@ impl Estado {
             _ => return Err(Erro::TipoErrado),
         }
         self.despertar(objeto);
-        Ok(())
+        Ok(false)
     }
 
     // --- esperas ---
@@ -230,6 +380,7 @@ impl Estado {
             Tipo::Mutex { dono, .. } => dono.is_none_or(|d| d == thread),
             Tipo::Semaforo { atual, .. } => *atual > 0,
             Tipo::Processo { codigo, .. } | Tipo::Thread { codigo, .. } => codigo.is_some(),
+            Tipo::Job(_) => false,
         }
     }
 
@@ -243,7 +394,7 @@ impl Estado {
                 *vezes += 1;
                 return core::mem::take(abandonado);
             }
-            Tipo::Processo { .. } | Tipo::Thread { .. } => {}
+            Tipo::Processo { .. } | Tipo::Thread { .. } | Tipo::Job(_) => {}
         }
         false
     }
@@ -276,8 +427,10 @@ impl Estado {
         todos: bool,
         limite: Option<u64>,
     ) -> Result<Option<u64>, Erro> {
-        let thread = self.atual.ok_or(Erro::Parametro)?;
-        let repetido = (1..objetos.len()).any(|i| objetos[..i].contains(&objetos[i]));
+        let thread = self.atual().ok_or(Erro::Parametro)?;
+        // Todos de um só é o mesmo que qualquer um.
+        let todos = todos && objetos.len() > 1;
+        let repetido = todos && (1..objetos.len()).any(|i| objetos[..i].contains(&objetos[i]));
         if objetos.len() > MAXIMO_ESPERA || repetido || (objetos.is_empty() && limite.is_none()) {
             return Err(Erro::Parametro);
         }
@@ -301,8 +454,79 @@ impl Estado {
         Ok(None)
     }
 
+    /// Sinaliza um objeto e espera outro, sem ninguém no meio.
+    pub fn sinalizar_e_esperar(
+        &mut self,
+        sinalizar: Id,
+        objeto: Id,
+        limite: Option<u64>,
+    ) -> Result<Option<u64>, Erro> {
+        let thread = self.atual().ok_or(Erro::Parametro)?;
+        match self.tipo(sinalizar) {
+            Some(Tipo::Evento { .. }) => self.por_evento(sinalizar, true)?,
+            Some(Tipo::Mutex { .. }) => {
+                // Como no Windows, o aviso de abandono toma o lugar da espera.
+                if self.por_mutex(thread, sinalizar)? {
+                    return Ok(Some(ABANDONADO));
+                }
+            }
+            Some(Tipo::Semaforo { .. }) => _ = self.por_semaforo(sinalizar, 1)?,
+            _ => return Err(Erro::TipoErrado),
+        }
+        let r = self.esperar([objeto].into(), false, limite);
+        self.concluir();
+        r
+    }
+
+    /// Impede a thread de rodar até ser retomada o mesmo número de vezes. Devolve a contagem
+    /// anterior. Se ela esperava, sai das filas e volta ao fim delas quando for retomada.
+    pub fn suspender(&mut self, thread: Id) -> Result<u32, Erro> {
+        let t = self.threads.get_mut(&thread).ok_or(Erro::Terminou)?;
+        if t.suspensa >= MAXIMO_SUSPENSAO {
+            return Err(Erro::Limite);
+        }
+        t.suspensa += 1;
+        self.escala.novas = true;
+        if t.suspensa == 1 {
+            self.escala.tirar(thread);
+            for o in t.espera.iter().flat_map(|e| &e.objetos) {
+                self.objetos.get_mut(o).expect("em espera").fila.retain(|&x| x != thread);
+            }
+        }
+        Ok(t.suspensa - 1)
+    }
+
+    /// Devolve a contagem anterior; zero quer dizer que não estava suspensa.
+    pub fn retomar(&mut self, thread: Id) -> Result<u32, Erro> {
+        let Some(t) = self.threads.get_mut(&thread) else { return Ok(0) };
+        let antes = t.suspensa;
+        t.suspensa = antes.saturating_sub(1);
+        if antes != 1 {
+            return Ok(antes);
+        }
+        let Some(e) = &t.espera else {
+            self.enfileirar(thread);
+            return Ok(antes);
+        };
+        let (objetos, todos, ate) = (e.objetos.clone(), e.todos, e.ate);
+        if let Some(r) = self.tentar(thread, &objetos, todos) {
+            self.acordar(thread, r);
+        } else if ate.is_some_and(|a| a <= self.agora) {
+            self.acordar(thread, TEMPO_ESGOTADO);
+        } else {
+            for o in &objetos {
+                self.objetos.get_mut(o).expect("em espera").fila.push_back(thread);
+            }
+        }
+        Ok(antes)
+    }
+
     pub fn resultado(&self, thread: Id) -> u64 {
         self.threads.get(&thread).map_or(0, |t| t.resultado)
+    }
+
+    pub fn esperando(&self, thread: Id) -> bool {
+        self.threads.get(&thread).is_some_and(|t| t.espera.is_some())
     }
 
     /// Tira a thread de todas as filas de espera.
@@ -323,7 +547,13 @@ impl Estado {
         if self.largar_espera(thread) {
             let t = self.threads.get_mut(&thread).expect("tinha espera");
             t.resultado = resultado;
-            self.escala.por(thread, t.prioridade, self.agora);
+            // Só quem recebeu o que esperava ganha o aumento, de um nível.
+            if resultado != TEMPO_ESGOTADO && !t.sem_aumento && t.aumento == 0 && t.prioridade < MAIOR_COMUM {
+                t.aumento = 1;
+                t.prioridade += 1;
+            }
+            t.gastos = 0;
+            self.enfileirar(thread);
         }
     }
 
@@ -332,11 +562,31 @@ impl Estado {
         let mut i = 0;
         while let Some(&t) = self.objetos.get(&objeto).and_then(|o| o.fila.get(i)) {
             let e = self.threads[&t].espera.as_ref().expect("está na fila");
-            let (objetos, todos) = (e.objetos.clone(), e.todos);
-            match self.tentar(t, &objetos, todos) {
+            // Quem espera vários ao mesmo tempo só confere depois que os outros foram atendidos.
+            if e.todos {
+                i += 1;
+                continue;
+            }
+            let objetos = e.objetos.clone();
+            match self.tentar(t, &objetos, false) {
                 // Sai da fila, então a próxima ocupa a mesma posição.
                 Some(r) => self.acordar(t, r),
                 None => i += 1,
+            }
+        }
+        self.rever.push(objeto);
+    }
+
+    /// Fim de uma operação: quem espera por todos confere os objetos que mudaram.
+    fn concluir(&mut self) {
+        for objeto in core::mem::take(&mut self.rever) {
+            let fila: Vec<Id> = self.objetos.get(&objeto).map_or(Vec::new(), |o| o.fila.iter().copied().collect());
+            for t in fila {
+                let Some(e) = self.threads[&t].espera.as_ref().filter(|e| e.todos) else { continue };
+                let objetos = e.objetos.clone();
+                if let Some(r) = self.tentar(t, &objetos, true) {
+                    self.acordar(t, r);
+                }
             }
         }
     }
@@ -349,7 +599,7 @@ impl Estado {
             return Err(Erro::Limite);
         }
         let id = self.novo_id();
-        let objeto = self.criar_solto(Tipo::Processo { id, codigo: None });
+        let objeto = self.criar_solto(Tipo::Processo { id, codigo: None, classe: Classe::Normal });
         let h = match dono.map(|d| self.abrir(d, objeto)).transpose() {
             Ok(h) => h.unwrap_or(0),
             Err(e) => {
@@ -357,8 +607,12 @@ impl Estado {
                 return Err(e);
             }
         };
-        self.processos
-            .insert(id, Processo { objeto, handles: Vec::new(), threads: 0, codigo: None });
+        let pai = dono.and_then(|d| self.processos.get(&d));
+        let afinidade = pai.map_or(u64::MAX, |p| p.afinidade);
+        self.processos.insert(
+            id,
+            Processo { objeto, handles: Vec::new(), threads: 0, codigo: None, job: None, afinidade, sem_aumento: false },
+        );
         Ok((id, h))
     }
 
@@ -366,18 +620,26 @@ impl Estado {
     pub fn criar_thread(
         &mut self,
         processo: Id,
-        prioridade: u8,
+        nivel: i32,
         com_handle: bool,
     ) -> Result<(Id, u32), Erro> {
-        if usize::from(prioridade) >= PRIORIDADES {
-            return Err(Erro::Parametro);
-        }
         let p = self.processos.get(&processo).ok_or(Erro::NaoEncontrado)?;
         if p.threads as usize >= MAXIMO_THREADS || p.codigo.is_some() {
             return Err(Erro::Limite);
         }
+        let dono = p.objeto;
+        let classe = self.classe(dono)?;
+        let nivel = ajustar_nivel(classe, nivel).ok_or(Erro::Parametro)?;
+        let prioridade = base(classe, nivel);
         let id = self.novo_id();
-        let objeto = self.criar_solto(Tipo::Thread { id, codigo: None });
+        let objeto = self.criar_solto(Tipo::Thread {
+            id,
+            codigo: None,
+            base: prioridade,
+            extremo: (nivel.abs() == NIVEL_CRITICO).then_some(nivel),
+            processo: dono,
+        });
+        self.objetos.get_mut(&dono).expect("processo vivo").referencias += 1;
         let h = if com_handle {
             match self.abrir(processo, objeto) {
                 Ok(h) => h,
@@ -389,25 +651,33 @@ impl Estado {
         } else {
             0
         };
-        self.processos.get_mut(&processo).expect("conferido").threads += 1;
-        self.threads
-            .insert(id, Thread { processo, objeto, prioridade, espera: None, resultado: 0 });
+        let p = self.processos.get_mut(&processo).expect("conferido");
+        p.threads += 1;
+        let (afinidade, sem_aumento) = (p.afinidade, p.sem_aumento);
+        self.threads.insert(
+            id,
+            Thread {
+                processo, objeto, prioridade, espera: None, resultado: 0, suspensa: 0, aumento: 0,
+                sem_aumento, afinidade, gastos: 0,
+            },
+        );
         self.escala.por(id, prioridade, self.agora);
         Ok((id, h))
     }
 
     /// Encerra a thread. Se era a última, o processo acaba com o mesmo código.
-    pub fn encerrar_thread(&mut self, thread: Id, codigo: i64) {
+    pub fn encerrar_thread(&mut self, thread: Id, codigo: u32) {
         if !self.threads.contains_key(&thread) {
             return;
         }
         self.largar_espera(thread);
         self.escala.tirar(thread);
         let t = self.threads.remove(&thread).expect("conferida");
-        if self.atual == Some(thread) {
-            self.atual = None;
+        for c in self.cpus.iter_mut().filter(|c| c.atual == Some(thread)) {
+            c.atual = None;
         }
-        self.threads_mortas.push(thread);
+        self.escala.novas = true;
+        self.threads_mortas.push((thread, t.processo));
         let abandonados: Vec<Id> = self
             .objetos
             .iter_mut()
@@ -426,13 +696,15 @@ impl Estado {
         if p.threads == 0 {
             let codigo = p.codigo.unwrap_or(codigo);
             let p = self.processos.remove(&t.processo).expect("conferido");
-            p.handles.into_iter().flatten().for_each(|o| self.soltar(o));
+            self.sair_do_job(p.job);
+            p.handles.into_iter().flatten().for_each(|o| self.soltar_handle(o));
             self.terminar_objeto(p.objeto, codigo);
             self.processos_mortos.push((t.processo, codigo));
         }
+        self.concluir();
     }
 
-    fn terminar_objeto(&mut self, objeto: Id, c: i64) {
+    fn terminar_objeto(&mut self, objeto: Id, c: u32) {
         if let Some(Tipo::Processo { codigo, .. } | Tipo::Thread { codigo, .. }) =
             self.objetos.get_mut(&objeto).map(|o| &mut o.tipo)
         {
@@ -443,81 +715,451 @@ impl Estado {
     }
 
     /// Encerra todas as threads. O primeiro código dado é o que vale.
-    pub fn encerrar_processo(&mut self, processo: Id, codigo: i64) {
+    pub fn encerrar_processo(&mut self, processo: Id, codigo: u32) {
         let Some(p) = self.processos.get_mut(&processo) else { return };
         p.codigo.get_or_insert(codigo);
         if p.threads == 0 {
             // Ainda em construção: não há thread cuja saída o encerre.
             let p = self.processos.remove(&processo).expect("conferido");
-            p.handles.into_iter().flatten().for_each(|o| self.soltar(o));
+            self.sair_do_job(p.job);
+            p.handles.into_iter().flatten().for_each(|o| self.soltar_handle(o));
             self.terminar_objeto(p.objeto, codigo);
             self.processos_mortos.push((processo, codigo));
+            self.concluir();
             return;
         }
-        let threads: Vec<Id> =
-            self.threads.iter().filter(|(_, t)| t.processo == processo).map(|(i, _)| *i).collect();
-        threads.into_iter().for_each(|t| self.encerrar_thread(t, codigo));
+        self.threads_do(processo).into_iter().for_each(|t| self.encerrar_thread(t, codigo));
     }
 
     pub fn processo_da(&self, thread: Id) -> Option<Id> {
         self.threads.get(&thread).map(|t| t.processo)
     }
 
-    /// Muda a prioridade da thread atual.
-    pub fn mudar_prioridade(&mut self, prioridade: u8) -> Result<(), Erro> {
-        if usize::from(prioridade) >= PRIORIDADES {
-            return Err(Erro::Parametro);
+    // Classe e nível ficam no objeto e continuam valendo depois do fim, como no Windows.
+
+    pub fn classe(&self, objeto: Id) -> Result<Classe, Erro> {
+        match self.tipo(objeto) {
+            Some(Tipo::Processo { classe, .. }) => Ok(*classe),
+            _ => Err(Erro::TipoErrado),
         }
-        let t = self.atual.and_then(|t| self.threads.get_mut(&t)).ok_or(Erro::NaoEncontrado)?;
-        t.prioridade = prioridade;
+    }
+
+    /// Diferença entre a prioridade da thread e a classe atual do processo.
+    pub fn nivel(&self, objeto: Id) -> Result<i32, Erro> {
+        match self.tipo(objeto) {
+            Some(Tipo::Thread { extremo: Some(e), .. }) => Ok(*e),
+            Some(Tipo::Thread { base, processo, .. }) => {
+                Ok(i32::from(*base) - self.classe(*processo)? as i32)
+            }
+            _ => Err(Erro::TipoErrado),
+        }
+    }
+
+    pub fn mudar_classe(&mut self, objeto: Id, nova: Classe) -> Result<(), Erro> {
+        let Some(&Tipo::Processo { id, .. }) = self.tipo(objeto) else {
+            return Err(Erro::TipoErrado);
+        };
+        // Só as threads vivas acompanham a classe.
+        let niveis: Vec<(Id, i32)> = self
+            .threads_do(id)
+            .into_iter()
+            .filter_map(|t| self.objeto_da_thread(t))
+            .map(|o| (o, self.nivel(o).expect("thread")))
+            .collect();
+        if let Some(Tipo::Processo { classe, .. }) = self.objetos.get_mut(&objeto).map(|o| &mut o.tipo) {
+            *classe = nova;
+        }
+        niveis.into_iter().for_each(|(o, n)| self.por_nivel(o, n));
         Ok(())
     }
 
-    /// Threads e processos (com o código) encerrados desde a última chamada, para o kernel liberar a memória.
-    pub fn recolher(&mut self) -> (Vec<Id>, Vec<(Id, i64)>) {
-        (core::mem::take(&mut self.threads_mortas), core::mem::take(&mut self.processos_mortos))
+    /// Muda a prioridade da thread em relação à classe do processo.
+    pub fn mudar_nivel(&mut self, objeto: Id, novo: i32) -> Result<(), Erro> {
+        let Some(&Tipo::Thread { processo, .. }) = self.tipo(objeto) else {
+            return Err(Erro::TipoErrado);
+        };
+        let novo = ajustar_nivel(self.classe(processo)?, novo).ok_or(Erro::Parametro)?;
+        self.por_nivel(objeto, novo);
+        Ok(())
     }
 
-    // --- tempo e troca ---
+    fn por_nivel(&mut self, objeto: Id, nivel: i32) {
+        let Some(&Tipo::Thread { id, processo, .. }) = self.tipo(objeto) else { return };
+        let nova = base(self.classe(processo).expect("a thread mantém o processo"), nivel);
+        if let Some(Tipo::Thread { base, extremo, .. }) = self.objetos.get_mut(&objeto).map(|o| &mut o.tipo) {
+            *base = nova;
+            *extremo = (nivel.abs() == NIVEL_CRITICO).then_some(nivel);
+        }
+        if let Some(t) = self.threads.get_mut(&id) {
+            t.prioridade = nova;
+            t.aumento = 0;
+            self.escala.mudar(id, nova, self.agora);
+        }
+    }
+
+    /// Prioridade base de uma thread viva.
+    pub fn prioridade(&self, thread: Id) -> Option<u8> {
+        self.threads.get(&thread).map(|t| t.prioridade - t.aumento)
+    }
+
+    pub fn objeto_do_processo(&self, processo: Id) -> Option<Id> {
+        self.processos.get(&processo).map(|p| p.objeto)
+    }
+
+    pub fn objeto_da_thread(&self, thread: Id) -> Option<Id> {
+        self.threads.get(&thread).map(|t| t.objeto)
+    }
+
+    pub fn threads_do(&self, processo: Id) -> Vec<Id> {
+        self.threads.iter().filter(|(_, t)| t.processo == processo).map(|(i, _)| *i).collect()
+    }
+
+    // --- jobs ---
+
+    pub fn job(&self, objeto: Id) -> Result<&Job, Erro> {
+        match self.tipo(objeto) {
+            Some(Tipo::Job(j)) => Ok(j),
+            _ => Err(Erro::TipoErrado),
+        }
+    }
+
+    fn job_mut(&mut self, objeto: Id) -> &mut Job {
+        match self.objetos.get_mut(&objeto).map(|o| &mut o.tipo) {
+            Some(Tipo::Job(j)) => j,
+            _ => unreachable!("conferido antes"),
+        }
+    }
+
+    pub fn mudar_limites(&mut self, objeto: Id, l: Limites) -> Result<(), Erro> {
+        self.job(objeto)?;
+        self.job_mut(objeto).limites = l;
+        Ok(())
+    }
+
+    /// O job e todos os de fora dele.
+    fn cadeia(&self, de: Option<Id>) -> Vec<Id> {
+        core::iter::successors(de, |j| self.job(*j).ok()?.pai).collect()
+    }
+
+    /// Se o processo está no job, direto ou por um de dentro. Sem job, se está em algum.
+    pub fn no_job(&self, processo: Id, job: Option<Id>) -> bool {
+        let dele = self.processos.get(&processo).and_then(|p| p.job);
+        match job {
+            Some(j) => self.cadeia(dele).contains(&j),
+            None => dele.is_some(),
+        }
+    }
+
+    pub fn processos_do_job(&self, job: Id) -> Vec<Id> {
+        self.processos.keys().copied().filter(|p| self.no_job(*p, Some(job))).collect()
+    }
+
+    /// Põe o processo no job. Se ele já está em outro, o novo precisa ficar por dentro dele.
+    pub fn associar(&mut self, job: Id, processo: Id) -> Result<(), Erro> {
+        self.job(job)?;
+        let p = self.processos.get(&processo).ok_or(Erro::Terminou)?;
+        let atual = p.job;
+        if self.no_job(processo, Some(job)) {
+            return Ok(());
+        }
+        let mut novo_pai = None;
+        if let Some(fora) = atual {
+            let j = self.job(job)?;
+            if !self.cadeia(Some(job)).contains(&fora) {
+                // Só um job que nunca foi usado pode ganhar um pai.
+                if j.pai.is_some() || j.total > 0 {
+                    return Err(Erro::Terminou);
+                }
+                self.job_mut(job).pai = Some(fora);
+                self.objetos.get_mut(&fora).expect("em uso").referencias += 1;
+                novo_pai = Some(fora);
+            }
+        }
+        let r = self.entrar(job, processo, atual);
+        // Uma recusa não deixa rastro.
+        if let (Err(_), Some(fora)) = (r, novo_pai) {
+            self.job_mut(job).pai = None;
+            self.soltar(fora);
+        }
+        r
+    }
+
+    /// Conta o processo no job e nos de fora que ainda não o contavam.
+    fn entrar(&mut self, job: Id, processo: Id, antes: Option<Id>) -> Result<(), Erro> {
+        let ja = self.cadeia(antes);
+        let novos: Vec<Id> = self.cadeia(Some(job)).into_iter().filter(|j| !ja.contains(j)).collect();
+        for &j in &novos {
+            let x = self.job(j)?;
+            if x.limites.ativos.is_some_and(|m| x.ativos >= m) {
+                return Err(Erro::Cota);
+            }
+        }
+        for j in novos {
+            let x = self.job_mut(j);
+            x.ativos += 1;
+            x.total += 1;
+        }
+        self.objetos.get_mut(&job).expect("conferido").referencias += 1;
+        self.processos.get_mut(&processo).expect("conferido").job = Some(job);
+        if let Some(a) = antes {
+            self.soltar(a);
+        }
+        Ok(())
+    }
+
+    /// Processo recém-criado herda o job do criador, salvo se o job deixar sair.
+    pub fn herdar_job(&mut self, processo: Id, criador: Id, quer_sair: bool) -> Result<(), Erro> {
+        let mut destino = self.processos.get(&criador).ok_or(Erro::Terminou)?.job;
+        let deixa = |l: Limites| l.sempre_sai || (quer_sair && l.pode_sair);
+        // Basta o mais interno deixar; o processo fica no primeiro que não deixa.
+        if quer_sair && destino.is_some_and(|j| self.job(j).is_ok_and(|j| !deixa(j.limites))) {
+            return Err(Erro::Terminou);
+        }
+        while let Some(j) = destino.filter(|j| self.job(*j).is_ok_and(|j| deixa(j.limites))) {
+            destino = self.job(j)?.pai;
+        }
+        match destino {
+            Some(j) => self.entrar(j, processo, None),
+            None => Ok(()),
+        }
+    }
+
+    pub fn terminar_job(&mut self, job: Id, codigo: u32) -> Result<(), Erro> {
+        self.job(job)?;
+        for p in self.processos_do_job(job) {
+            self.encerrar_processo(p, codigo);
+        }
+        Ok(())
+    }
+
+    /// Tira das contas um processo que acabou.
+    fn sair_do_job(&mut self, job: Option<Id>) {
+        for j in self.cadeia(job) {
+            self.job_mut(j).ativos -= 1;
+        }
+        if let Some(j) = job {
+            self.soltar(j);
+        }
+    }
+
+    /// Threads e processos (com o código) encerrados, para o kernel liberar a memória. Quem ainda
+    /// está em algum processador fica para depois.
+    pub fn recolher(&mut self) -> (Vec<Id>, Vec<(Id, u32)>) {
+        let presas: Vec<Id> = self.cpus.iter().filter_map(|c| c.fisica).collect();
+        let (ficam, saem): (Vec<_>, Vec<_>) =
+            core::mem::take(&mut self.threads_mortas).into_iter().partition(|t| presas.contains(&t.0));
+        let (esperam, fim) = core::mem::take(&mut self.processos_mortos)
+            .into_iter()
+            .partition(|p| ficam.iter().any(|t| t.1 == p.0));
+        (self.threads_mortas, self.processos_mortos) = (ficam, esperam);
+        (saem.into_iter().map(|t| t.0).collect(), fim)
+    }
+
+    // --- tempo, processadores e troca ---
 
     pub fn agora(&self) -> u64 {
         self.agora
     }
 
-    pub fn atual(&self) -> Option<Id> {
-        self.atual
+    /// Quantos processadores rodam threads.
+    pub fn ligar_processadores(&mut self, n: usize) {
+        self.ativas = n.min(MAXIMO_CPUS);
     }
 
-    /// Avança o relógio. Verdadeiro se convém trocar de thread.
+    pub fn processadores(&self) -> usize {
+        self.ativas.max(1)
+    }
+
+    /// Diz qual processador fala nas próximas chamadas.
+    pub fn no_processador(&mut self, n: usize) {
+        self.vez = n;
+    }
+
+    /// Thread do processador que fala.
+    pub fn atual(&self) -> Option<Id> {
+        self.cpus[self.vez].atual
+    }
+
+    /// Thread cujos registradores estão neste processador, mesmo que já não possa rodar.
+    pub fn fisica(&self) -> Option<Id> {
+        self.cpus[self.vez].fisica
+    }
+
+    /// Falso se outro processador encerrou ou suspendeu a thread que está aqui.
+    pub fn pode_seguir(&self) -> bool {
+        self.atual().is_some_and(|t| self.rodavel(t))
+    }
+
+    fn rodavel(&self, thread: Id) -> bool {
+        self.threads.get(&thread).is_some_and(|t| t.espera.is_none() && t.suspensa == 0)
+    }
+
+    /// Põe na fila, salvo se a thread ainda está em um processador: ele mesmo cuida dela.
+    fn enfileirar(&mut self, thread: Id) {
+        if self.cpus.iter().all(|c| c.atual != Some(thread)) {
+            self.escala.por(thread, self.threads[&thread].prioridade, self.agora);
+        }
+    }
+
+    /// Avança o relógio em um pulso. Verdadeiro se convém trocar de thread.
     pub fn pulso(&mut self) -> bool {
-        self.agora += 1;
+        self.avancar(1);
+        self.convem_trocar()
+    }
+
+    /// Avança o relógio e acorda quem cansou de esperar.
+    pub fn avancar(&mut self, pulsos: u64) {
+        self.agora += pulsos;
         let vencidas: Vec<Id> = self
             .threads
             .iter()
             .filter(|(_, t)| {
-                t.espera.as_ref().and_then(|e| e.ate).is_some_and(|a| a <= self.agora)
+                t.suspensa == 0 && t.espera.as_ref().and_then(|e| e.ate).is_some_and(|a| a <= self.agora)
             })
             .map(|(i, _)| *i)
             .collect();
         vencidas.into_iter().for_each(|t| self.acordar(t, TEMPO_ESGOTADO));
-        self.convem_trocar()
+    }
+
+    /// Se a thread pronta pode ser escolhida pelo processador `n`.
+    fn cabe(threads: &BTreeMap<Id, Thread>, cpus: &[Cpu], n: usize, t: Id) -> bool {
+        // Os registradores de quem ainda está em outro processador não foram guardados.
+        threads[&t].afinidade & 1 << n != 0
+            && cpus.iter().enumerate().all(|(i, c)| i == n || c.fisica != Some(t))
+    }
+
+    /// Pulsos que a thread atual já gastou da sua vez.
+    fn gastos(&self) -> u64 {
+        let c = &self.cpus[self.vez];
+        c.atual.map_or(0, |t| self.threads[&t].gastos) + self.agora - c.inicio
     }
 
     pub fn convem_trocar(&self) -> bool {
-        let Some(maior) = self.escala.maior() else { return false };
-        let Some(t) = self.atual.and_then(|t| self.threads.get(&t)) else { return true };
-        maior > t.prioridade || self.agora - self.inicio_da_fatia >= FATIA
+        let c = &self.cpus[self.vez];
+        if c.fisica.is_some() && !self.pode_seguir() {
+            return true;
+        }
+        let Some(maior) = self.escala.maior(|t| Self::cabe(&self.threads, &self.cpus, self.vez, t)) else {
+            return c.atual.is_some_and(|t| self.threads[&t].afinidade & 1 << self.vez == 0);
+        };
+        let Some(t) = c.atual.and_then(|t| self.threads.get(&t)) else { return true };
+        maior > t.prioridade || t.afinidade & 1 << self.vez == 0 || self.gastos() >= FATIA
     }
 
-    /// Escolhe quem roda agora. `None` quer dizer que não há nada a fazer.
+    /// Escolhe quem roda agora neste processador. `None` quer dizer que não há nada a fazer.
     pub fn trocar(&mut self) -> Option<Id> {
-        if let Some(a) = self.atual.take() {
-            if let Some(t) = self.threads.get(&a).filter(|t| t.espera.is_none()) {
-                self.escala.por(a, t.prioridade, self.agora);
+        let gastos = self.gastos();
+        let (vez, agora) = (self.vez, self.agora);
+        let antes = self.cpus[vez].fisica.take();
+        if let Some(a) = self.cpus[vez].atual.take().filter(|a| self.threads.contains_key(a)) {
+            let maior = self.escala.maior(|t| Self::cabe(&self.threads, &self.cpus, vez, t));
+            let roda = self.rodavel(a);
+            let t = self.threads.get_mut(&a).expect("conferida");
+            // O aumento por ter acordado some um nível a cada fatia.
+            t.perder_aumento(gastos / FATIA);
+            if roda && gastos < FATIA && maior.is_some_and(|m| m > t.prioridade) {
+                // Foi interrompida por alguém mais importante: volta à frente, com o que restava.
+                t.gastos = gastos;
+                self.escala.devolver(a, t.prioridade, agora);
+            } else {
+                t.gastos = 0;
+                if roda {
+                    self.escala.por(a, t.prioridade, agora);
+                }
             }
         }
-        self.atual = self.escala.proxima(self.agora);
-        self.inicio_da_fatia = self.agora;
-        self.atual
+        let nova = self.escala.proxima(agora, |t| Self::cabe(&self.threads, &self.cpus, vez, t));
+        self.cpus[vez] = Cpu { atual: nova, fisica: nova, inicio: agora };
+        // Quem saiu daqui pode servir a outro processador.
+        self.escala.novas |= antes != nova;
+        nova
+    }
+
+    /// Processadores que precisam ser avisados para trocar de thread, um por bit.
+    pub fn avisos(&mut self) -> u64 {
+        if !core::mem::take(&mut self.escala.novas) {
+            return 0;
+        }
+        let n = self.processadores();
+        let mut avisar = 0u64;
+        // Prioridade do que cada um roda; -1 é livre.
+        let mut rodam: Vec<i32> = Vec::new();
+        for (i, c) in self.cpus[..n].iter().enumerate() {
+            let segue = c.atual.filter(|t| self.rodavel(*t) && self.threads[t].afinidade & 1 << i != 0);
+            if c.fisica.is_some() && segue.is_none() {
+                avisar |= 1 << i;
+            }
+            rodam.push(segue.map_or(-1, |t| self.threads[&t].prioridade.into()));
+        }
+        for (t, p) in self.escala.prontas() {
+            let melhor = (0..n)
+                .filter(|&i| rodam[i] < p.into() && Self::cabe(&self.threads, &self.cpus, i, t))
+                // Entre iguais, este processador, que não precisa de aviso.
+                .min_by_key(|&i| (rodam[i], i != self.vez));
+            if let Some(i) = melhor {
+                rodam[i] = p.into();
+                avisar |= 1 << i;
+            } else if rodam.iter().all(|r| *r >= p.into()) {
+                break;
+            }
+        }
+        avisar & !(1 << self.vez)
+    }
+
+    // --- afinidade e aumento ---
+
+    fn todos(&self) -> u64 {
+        (1 << self.processadores()) - 1
+    }
+
+    /// Processadores em que o processo pode rodar e os que existem.
+    pub fn afinidade(&self, processo: Id) -> Result<(u64, u64), Erro> {
+        let p = self.processos.get(&processo).ok_or(Erro::Terminou)?;
+        Ok((p.afinidade & self.todos(), self.todos()))
+    }
+
+    pub fn mudar_afinidade(&mut self, processo: Id, mascara: u64) -> Result<(), Erro> {
+        if mascara == 0 || mascara & !self.todos() != 0 {
+            return Err(Erro::Parametro);
+        }
+        self.processos.get_mut(&processo).ok_or(Erro::Terminou)?.afinidade = mascara;
+        for t in self.threads.values_mut().filter(|t| t.processo == processo) {
+            t.afinidade = mascara;
+        }
+        self.escala.novas = true;
+        Ok(())
+    }
+
+    /// Devolve a anterior.
+    pub fn mudar_afinidade_da_thread(&mut self, thread: Id, mascara: u64) -> Result<u64, Erro> {
+        let todos = self.todos();
+        let t = self.threads.get_mut(&thread).ok_or(Erro::Terminou)?;
+        if mascara == 0 || mascara & !(self.processos[&t.processo].afinidade & todos) != 0 {
+            return Err(Erro::Parametro);
+        }
+        self.escala.novas = true;
+        Ok(core::mem::replace(&mut t.afinidade, mascara) & todos)
+    }
+
+    /// Se o aumento por ter acordado está desligado na thread.
+    pub fn sem_aumento(&self, thread: Id) -> Result<bool, Erro> {
+        self.threads.get(&thread).map(|t| t.sem_aumento).ok_or(Erro::Terminou)
+    }
+
+    pub fn mudar_aumento(&mut self, thread: Id, sem: bool) -> Result<(), Erro> {
+        self.threads.get_mut(&thread).ok_or(Erro::Terminou)?.sem_aumento = sem;
+        Ok(())
+    }
+
+    pub fn processo_sem_aumento(&self, processo: Id) -> Result<bool, Erro> {
+        self.processos.get(&processo).map(|p| p.sem_aumento).ok_or(Erro::Terminou)
+    }
+
+    pub fn mudar_aumento_do_processo(&mut self, processo: Id, sem: bool) -> Result<(), Erro> {
+        self.processos.get_mut(&processo).ok_or(Erro::Terminou)?.sem_aumento = sem;
+        for t in self.threads.values_mut().filter(|t| t.processo == processo) {
+            t.sem_aumento = sem;
+        }
+        Ok(())
     }
 }
