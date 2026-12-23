@@ -69,11 +69,13 @@ Um programa em C ligado à biblioteca C do sistema (`ucrtbase.dll` e `vcruntime1
 - **R27** NaN: um grupo (`sin`, `log`, `sqrt`, `pow`...) devolve NaN negativo no erro de domínio e tira a sinalização; o outro devolve positivo e a mantém. `fmod` e `remainder` de 64 bits devolvem o NaN do segundo argumento.
 - **R28** `remquo` com argumento inválido: quociente 0, sem `errno` se já havia NaN.
 
+- **R30** `_y1(x)` dá `-inf`, com aviso de excesso e sem `errno`, quando `1/x` estoura (x até 5,56e-309), embora o valor exato ainda caiba. `_yn` dá infinito na primeira ordem que estoura e na seguinte, e NaN negativo, com aviso de inválido e de excesso, da segunda em diante. `_jn` com ordem acima de x tem a mesma fronteira: 0 com aviso de excesso, depois NaN; o sinal do 0 é o de `_j0` dividido pelo infinito da conta. Nada disso anota `errno`.
+
 ### `__try` e saltos
 - **R29** `longjmp` roda os `__finally` do caminho. Medido com programas compilados pelo `clang`.
 
 ## Tolerâncias da comparação matemática
-O valor de `errno`, as exceções de conta e o sinal são sempre exigidos iguais. O número pode diferir até:
+O valor de `errno`, o sinal e os avisos de inválido, divisão por zero e excesso são sempre exigidos iguais. Os avisos de falta de alcance e de resultado inexato **não são comparados**; já se sabe que o de falta difere em Bessel com números minúsculos. O número pode diferir até:
 
 | Função | Diferença aceita |
 |---|---|
@@ -83,7 +85,7 @@ O valor de `errno`, as exceções de conta e o sinal são sempre exigidos iguais
 | `erf`, `erfc` | 3 vizinhos |
 | `tgamma` | 1e-13 relativo; 1e-6 em 32 bits |
 | `lgamma` | 1e-13 · max(1, \|x\|); 1e-6 em 32 bits |
-| `_j0`, `_j1`, `_jn`, `_y0`, `_y1`, `_yn` | 1e-13 + 1e-15 · √\|x\|; para \|x\| ≥ 1e15, só sinal e ordem de grandeza |
+| `_j0`, `_j1`, `_jn`, `_y0`, `_y1`, `_yn` | 1e-13 + 1e-15 · √\|x\|; para \|x\| ≥ 1e15, só se exige que o nosso valor fique entre -1 e 1 (ver E6) |
 
 Aqui, portanto, "1 para 1" não é bit a bit. Igualar o último bit exigiria conhecer as contas internas da Microsoft, o que a regra 4 não permite.
 
@@ -93,24 +95,41 @@ Aqui, portanto, "1 para 1" não é bit a bit. Igualar o último bit exigiria con
 - **E3** `lgamma` perto dos inteiros negativos: o Windows perde precisão, o nosso não. O comparador conta esses casos à parte, como "perto de polo".
 - **E4** `_spawnve` com ambiente próprio derruba o Windows se o processo não tiver nenhuma variável `=X:`. O nosso funciona. O teste cria a variável.
 - **E5** Exportamos `getpid`, `unlink`, `hypotf`, `hypotl` e mais seis nomes que a DLL do Windows não tem.
+- **E6** Bessel: a tolerância acima é larga porque o Windows perde precisão perto dos zeros dessas funções, e isso não aparece como "1 vizinho". Comparado com a conta exata (cerca de 30 mil valores), o maior erro foi:
+
+  | Faixa de x | Windows, erro absoluto | Windows, em vizinhos | Nosso, em vizinhos |
+  |---|---|---|---|
+  | até 0,001 | 2,4e-16 | 1,6 | 1 |
+  | 0,001 a 25 | 9,7e-15 | 12 mil | 0,5 |
+  | 25 a 1e6 | 4,3e-14 | 31 milhões | 0,5 |
+  | 1e6 a 1e9 | 1,3e-12 | 7,5e10 | 0,5 |
+  | 1e9 a 1e12 | 2,0e-11 | 7,0e12 | 0,5 |
+  | 1e12 a 1e15 | 1,2e-9 | 7,7e16 | 0,5 |
+  | 1e15 a 1e30 | 8,3e-9 | 7,2e18 | 0,5 |
+
+  Em `_jn` com a ordem maior que x e perto dele, o Windows erra já na 5ª casa ou antes: `_jn(100000, 99999.0)` dá 0,0026 lá e 0,0094 aqui. `bessel.py` aceita até 1e-3 de distância nesses casos e os conta à parte. São os maiores erros vistos em sorteio, não um limite provado.
 
 ## Experimentos
 `biblioteca_c.py` sorteia argumentos, chama as duas bibliotecas no mesmo Windows e compara retorno, `errno`, avisos, memória e arquivo gravado. Os números da última rodada estão em `Resultado`.
 
+`bessel.py` confere as funções de Bessel: compara com o Windows os números minúsculos as ordens até 900 e a fronteira em que a conta do Windows estoura, com os casos que já falharam fixos no começo, e mede o nosso valor contra a conta exata do pacote `mpmath`, usado só no teste.
+
 ## Resultado
-Rodada de 23/12/2026, sementes 111 a 113, **0 diferenças** fora das listadas acima:
+Rodada de 23/12/2026, semente 20261223, **0 diferenças** fora das listadas acima:
 
 | Grupo | Casos |
 |---|---|
-| matemática | 187.984 |
-| arquivos (sequências de operações) | 7.877 |
-| texto | 153.942 |
-| letras | 299.703 |
-| inteiros | 177.838 |
-| reais | 206.944 |
-| datas | 224.230 |
-| `printf` | 109.687 |
-| `scanf` | 133.848 |
+| matemática | 421.154 |
+| arquivos (sequências de operações) | 3.151 |
+| texto | 354.331 |
+| letras | 696.211 |
+| inteiros | 411.549 |
+| reais | 474.880 |
+| datas | 524.969 |
+| `printf` | 255.514 |
+| `scanf` | 309.903 |
+
+`bessel.py`, sementes 5 a 8: 1,2 milhão de comparações e 4 mil conferências com conta exata, 0 falhas. A primeira versão desta etapa tinha um erro em `_y1` com números minúsculos, achado por uma semente nova, e não sorteava `_jn` e `_yn`, onde havia outros.
 
 No Linux, `executar.py` fez 212 execuções sem falha, contando os programas das outras partes. O sorteio não prova que não haja outros cantos: as últimas diferenças só apareceram depois de milhares de sequências de arquivo.
 

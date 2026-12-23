@@ -219,7 +219,7 @@ UM = "sin cos tan asin acos atan sinh cosh tanh asinh acosh atanh exp exp2 expm1
 DOIS = "pow fmod remainder atan2 hypot copysign fdim fmax fmin nextafter".split(); EXATAS = set("ceil floor trunc round rint nearbyint logb fmod remainder copysign fmax fmin fdim nextafter sqrt fma scalbn remquo frexp modf nexttoward ldexp".split())
 def ordem(x, f): v = struct.unpack("<i" if f else "<q", struct.pack("<f" if f else "<d", x))[0]; return v if v >= 0 else -(v & (2**31 - 1 if f else 2**63 - 1))
 def matematica(s, lados):
-    """Valor, errno e sinais de exceção. Fora das contas exatas, aceita o número vizinho (E1 da A07)."""
+    """Valor, errno e os avisos de inválido, divisão por zero e excesso. Fora das contas exatas, aceita o número vizinho (E1 da A07)."""
     simples = s.random() < .35; t = c_float if simples else c_double; esp = [0.0, -0.0, 1.0, -1.0, 0.5, 2.0, -2.0, 3.0, 10.0, 1e-10, float("inf"), float("-inf"), float("nan"), 2.5, -3.5, 0.75]
     def real():
         r = s.random()
@@ -250,7 +250,7 @@ def matematica(s, lados):
             if bessel: perto = abs(x - y) <= 1e-13 * max(1, abs(x)) + abs(args[-1]) ** .5 * 1e-15 if abs(args[-1]) < 1e15 else abs(y) <= 1 # o ângulo do Windows perde os últimos bits
             elif "gamma" in nome: perto = d <= 1 or abs(x - y) <= (1e-6 if f else 1e-13) * (max(1, abs(x)) if "lg" in nome else abs(x))
             else: perto = d <= limite
-            if d: DISTANCIAS.setdefault(nome, {}).setdefault(min(d, 99), 0); DISTANCIAS[nome][min(d, 99)] += 1
+            if d: k = d if d < 99 else "99 ou mais"; DISTANCIAS.setdefault(nome, {}).setdefault(k, 0); DISTANCIAS[nome][k] += 1
         if not perto and "lgamma" in nome and args[0] < -1 and abs(x - y) < 1e-2: perto = True; DISTANCIAS[nome]["perto de polo"] = DISTANCIAS[nome].get("perto de polo", 0) + 1  # E3 da A07: o Windows perde precisão
         if perto: saidas = [(0, *o[1:]) for o in saidas]
     return (nome, args, modo), saidas

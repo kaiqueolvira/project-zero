@@ -924,11 +924,17 @@ fn bessel_y01(n: u32, x: f64) -> D {
     if x >= 25.0 {
         return bessel_longe(n, x).1;
     }
+    // Medido: o Windows passa pelo inverso de `x`, e estoura quando ele estoura.
+    if n == 1 && 1.0 / x == f64::INFINITY {
+        return D::de(f64::NEG_INFINITY);
+    }
     if n == 1 && x < 1e-100 {
-        return D(-core::f64::consts::FRAC_2_PI / x, 0.0);
+        // Numa escala maior, para o resto da divisão não se perder.
+        let e = potencia_2(340);
+        return D::de(-2.0).sobre(PI).sobre(D::de(x * e)).escala(e);
     }
     let q = vezes2(x * 0.5, x * 0.5).neg();
-    let l = log_n(D::de(x * 0.5)).mais(GAMA);
+    let l = log_n(D::de(x)).menos(LN2).mais(GAMA);
     let j = bessel_serie(n, x);
     let (mut t, mut h, mut s, mut k) = (UM, ZERO, ZERO, 1.0);
     if n == 1 {
@@ -973,12 +979,61 @@ fn bessel_y(n: i32, x: f64) -> D {
         a = b;
         b = c;
         if !(b.0.abs() < 1e290) {
-            return D::de(f64::NEG_INFINITY);
+            break;
         }
     }
-    b.escala(1.0 / folga)
+    let v = b.escala(1.0 / folga);
+    if v.0.abs() < 1e307 {
+        return v;
+    }
+    let primeira = primeiro_estouro(n, x);
+    if v.0.is_finite() && n < primeira {
+        return v;
+    }
+    // Medido: a recorrência do Windows estoura e, duas ordens depois, dá infinito menos infinito.
+    // `y1` infinito conta como a ordem 1.
+    D::de(if n >= primeira + 2 {
+        f64::NAN
+    } else {
+        f64::NEG_INFINITY
+    })
+}
+/// Menor ordem, até `n`, em que `y` estoura.
+fn primeiro_estouro(n: i32, x: f64) -> i32 {
+    let (mut a, mut b) = (bessel_y01(0, x).0, bessel_y01(1, x).0);
+    let mut k = 1;
+    while b.is_finite() {
+        if k == n {
+            return i32::MAX - 2;
+        }
+        (a, b) = (b, 2.0 * k as f64 / x * b - a);
+        k += 1;
+    }
+    k
+}
+/// Medido: para ordens acima de `x`, o Windows desce da ordem `n - 1` até a 0 a partir de 1. Se a
+/// conta estoura no fim, o resultado é 0; se estoura antes, NaN.
+fn descida(n: u32, x: f64) -> f64 {
+    // Partida: a razão entre as ordens `n` e `n - 1`.
+    let razao = (n..n + 60)
+        .rev()
+        .fold(0.0, |r, k| 1.0 / (2.0 * k as f64 / x - r));
+    let (mut a, mut b) = (razao, 1.0);
+    for k in (1..n).rev() {
+        // A ordem das contas importa: o produto pode estourar antes da divisão.
+        (a, b) = (b, 2.0 * k as f64 * b / x - a);
+        if b.is_nan() {
+            break;
+        }
+    }
+    b
 }
 
+/// Recorrência que terminou em infinito menos infinito: NaN sem `errno`.
+fn bessel_perdido() -> f64 {
+    por_modo(ler_modo() | F_INVALIDO | F_EXCESSO | F_INEXATO);
+    f64::from_bits(0xfff8 << 48)
+}
 /// Excesso em Bessel levanta o sinal, mas não anota erro.
 fn bessel_fim(x: f64, v: f64) -> f64 {
     if x.is_finite() && x != 0.0 && !v.is_nan() && (v.is_infinite() || x.abs() > f64::MAX / PI.0) {
@@ -1708,12 +1763,28 @@ api! {
     fn _cabs(z: *const [f64; 2]) -> f64 { hypot((*z)[0], (*z)[1]) }
     fn _j0(x: f64) -> f64 { _jn(0, x) }
     fn _j1(x: f64) -> f64 { _jn(1, x) }
-    fn _jn(n: i32, x: f64) -> f64 { if x.is_nan() { por_modo(ler_modo() | F_INVALIDO); return x.quieto(); } bessel_fim(x, contar(Jeito { nome: c"_jn".as_ptr().cast(), antigo: true }, x, 0.0, || if x.is_infinite() { FORA } else { bessel_j(n, x).into() })) }
+    fn _jn(n: i32, x: f64) -> f64 { if x.is_nan() { por_modo(ler_modo() | F_INVALIDO); return x.quieto(); }
+        let ordem = n.unsigned_abs();
+        if x != 0.0 && ordem > 1 && x.abs() < ordem as f64 {
+            let modo = ler_modo();
+            por_modo(MODO_COMUM);
+            let d = descida(ordem, x.abs());
+            por_modo(modo);
+            if d.is_nan() { return bessel_perdido(); }
+            if d.is_infinite() {
+                por_modo(modo | F_EXCESSO | F_INEXATO);
+                // O sinal é o de `j0` dividido pelo infinito a que a conta chegou.
+                let troca = n & 1 == 1 && (n < 0) != (x < 0.0);
+                return if troca != ((bessel_j(0, x.abs()).0 < 0.0) != (d < 0.0)) { -0.0 } else { 0.0 };
+            }
+        }
+        bessel_fim(x, contar(Jeito { nome: c"_jn".as_ptr().cast(), antigo: true }, x, 0.0, || if x.is_infinite() { FORA } else { bessel_j(n, x).into() })) }
     fn _y0(x: f64) -> f64 { _yn(0, x) }
     fn _y1(x: f64) -> f64 { _yn(1, x) }
     fn _yn(n: i32, x: f64) -> f64 {
         if x.is_nan() { return x.quieto(); }
-        bessel_fim(x, contar(Jeito { nome: c"_yn".as_ptr().cast(), antigo: true }, x, 0.0, || if x == 0.0 { polo(-1.0) } else if x < 0.0 || x.is_infinite() { FORA } else { bessel_y(n, x).into() }))
+        let v: f64 = contar(Jeito { nome: c"_yn".as_ptr().cast(), antigo: true }, x, 0.0, || if x == 0.0 { polo(-1.0) } else if x < 0.0 || x.is_infinite() { FORA } else { bessel_y(n, x).into() });
+        if v.is_nan() && x > 0.0 && x.is_finite() { bessel_perdido() } else { bessel_fim(x, v) }
     }
 
     // Classificação
