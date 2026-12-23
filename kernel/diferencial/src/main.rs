@@ -17,6 +17,8 @@ mod memoria;
 #[cfg(windows)]
 mod tempo;
 #[cfg(windows)]
+mod donos;
+#[cfg(windows)]
 mod seguranca;
 mod nosso;
 mod operacoes;
@@ -70,6 +72,13 @@ fn main() {
             std::process::exit(1);
         }
         println!("DECISÕES IGUAIS ÀS DO WINDOWS (semente {semente})");
+        return;
+    }
+    if std::env::args().nth(3).as_deref() == Some("donos") {
+        if !donos::rodar(total, semente) {
+            std::process::exit(1);
+        }
+        println!("OBJETOS GUARDADOS COMO NO WINDOWS (semente {semente})");
         return;
     }
     if std::env::args().nth(3).as_deref() == Some("cancelar") {

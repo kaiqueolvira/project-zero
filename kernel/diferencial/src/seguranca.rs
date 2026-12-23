@@ -7,7 +7,7 @@ use basculante_comum::seguranca::*;
 use std::ffi::c_void;
 use std::ptr::{null, null_mut};
 
-type H = *mut c_void;
+pub type H = *mut c_void;
 
 #[repr(C)]
 struct SidComAtributos {
@@ -63,6 +63,18 @@ fn grupos(t: H, qual: u32) -> Vec<(Sid, u32)> {
     }
 }
 
+/// SAFETY: `p` precisa ser nulo ou apontar para uma lista viva.
+unsafe fn lista(p: *const u8) -> Option<Vec<Regra>> {
+    if p.is_null() {
+        return None;
+    }
+    // SAFETY: o tamanho da lista está nos bytes 2 e 3. Um descritor em volta permite usar o leitor.
+    let l = unsafe { std::slice::from_raw_parts(p, usize::from(p.add(2).cast::<u16>().read())) };
+    let mut d = vec![1, 0, 4, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0];
+    d.extend(l);
+    Descritor::ler(&d).expect("lista do Windows").permissoes
+}
+
 /// A ficha como o Windows a descreve.
 fn ler_ficha(t: H, restringe_so_gravar: bool) -> Ficha {
     let u = informacao(t, 1);
@@ -74,18 +86,23 @@ fn ler_ficha(t: H, restringe_so_gravar: bool) -> Ficha {
         let p = p.as_ptr().cast::<u32>();
         std::slice::from_raw_parts(p.add(1), *p as usize * 3)
     };
+    let privilegios_que_tem = p.chunks(3).fold(0, |v, x| v | 1 << x[0]);
     let privilegios = p.chunks(3).filter(|x| x[2] & 2 != 0).fold(0, |v, x| v | 1 << x[0]);
     let i = informacao(t, 25);
     // SAFETY: ponteiro para o rótulo, no mesmo vetor.
     let integridade = unsafe { sid(i[0] as *const u8) }.ultimo().expect("nível");
     Ficha {
         usuario, usuario_so_nega: atributos & SO_PARA_NEGAR != 0, grupos: grupos(t, 2),
-        restritos: grupos(t, 11).into_iter().map(|g| g.0).collect(), restringe_so_gravar, privilegios, integridade,
+        restritos: grupos(t, 11).into_iter().map(|g| g.0).collect(), restringe_so_gravar, privilegios, privilegios_que_tem, integridade,
         obedece_integridade: informacao(t, 27)[0] & 1 != 0,
+        // SAFETY: ponteiros para SIDs e para uma lista, todos no vetor da resposta.
+        dono: unsafe { let b = informacao(t, 4); sid(b[0] as *const u8) },
+        grupo: unsafe { let b = informacao(t, 5); sid(b[0] as *const u8) },
+        permissoes: unsafe { let b = informacao(t, 6); lista(b[0] as *const u8) },
     }
 }
 
-fn fichas(sorte: &mut Sorte) -> Vec<(H, Ficha)> {
+pub fn fichas(sorte: &mut Sorte) -> Vec<(H, Ficha)> {
     let mut v = Vec::new();
     // SAFETY: cada chamada recebe vetores vivos com a quantidade certa, e as fichas criadas são
     // nossas; o processo termina com elas abertas.
@@ -116,6 +133,7 @@ fn fichas(sorte: &mut Sorte) -> Vec<(H, Ficha)> {
             }
             let so_gravar = k % 8 >= 6;
             let (mut nova, mut copia) = (null_mut(), null_mut());
+            let lista = |v: &[SidComAtributos]| v.iter().map(|s| sid(s.sid)).collect::<Vec<_>>();
             let sinais = if so_gravar { 8 } else { 0 } | u32::from(k % 5 == 4);
             assert_ne!(
                 CreateRestrictedToken(
@@ -124,33 +142,48 @@ fn fichas(sorte: &mut Sorte) -> Vec<(H, Ficha)> {
                 0, "ficha restrita: {}", GetLastError()
             );
             assert_ne!(DuplicateTokenEx(nova, 0xf01ff, null(), 2, 2, &mut copia), 0, "cópia: {}", GetLastError());
-            if k % 5 == 1 {
-                // Liga todos os privilégios que esta ficha tem.
+            let mut esperada = base.restringir(sinais, &lista(&nega), &lista(&restritos));
+            let mudar = |esperada: &mut Ficha, ligar: bool| {
+                // Todos os privilégios que esta ficha tem.
+                esperada.mudar_privilegios(u64::MAX, ligar);
                 let p = informacao(copia, 3);
                 let mut p: Vec<u32> = std::slice::from_raw_parts(p.as_ptr().cast::<u32>(), 1 + 3 * *p.as_ptr().cast::<u32>() as usize).to_vec();
-                p[1..].chunks_mut(3).for_each(|x| x[2] = 2);
-                AdjustTokenPrivileges(copia, 0, p.as_ptr(), 0, null_mut(), null_mut());
+                p[1..].chunks_mut(3).for_each(|x| x[2] = if ligar { 2 } else { 0 });
+                assert_ne!(AdjustTokenPrivileges(copia, 0, p.as_ptr(), 0, null_mut(), null_mut()), 0);
+                if std::env::var("VER").is_ok() { println!("ligar {ligar}: erro {}", GetLastError()); }
+            };
+            if k % 5 == 1 {
+                mudar(&mut esperada, true);
             }
             if k % 3 == 1 {
-                let nivel = Sid::integridade([0, 0x1000, 0x1500][sorte.ate(3) as usize]);
+                let nivel = [0, 0x1000, 0x1500][sorte.ate(3) as usize];
+                esperada.mudar_integridade(nivel).expect("baixar");
+                let nivel = Sid::integridade(nivel);
                 let r = SidComAtributos { sid: nivel.bytes().as_ptr(), atributos: 0x20 };
                 assert_ne!(SetTokenInformation(copia, 25, (&raw const r).cast(), 16), 0, "integridade: {}", GetLastError());
             }
-            v.push((copia, ler_ficha(copia, so_gravar)));
+            if k % 7 == 1 {
+                mudar(&mut esperada, false);
+                mudar(&mut esperada, true);
+            }
+            let nova = ler_ficha(copia, so_gravar);
+            assert!(nova == esperada, "ficha enfraquecida diferente da do Windows: privilégios {:#x} e {:#x}, integridade {:#x}, resto igual {}",
+                nova.privilegios, esperada.privilegios, nova.integridade, nova == Ficha { privilegios: nova.privilegios, ..esperada.clone() });
+            v.push((copia, nova));
         }
     }
     v
 }
 
-struct Sorte(u64);
+pub struct Sorte(pub u64);
 impl Sorte {
-    fn numero(&mut self) -> u64 {
+    pub fn numero(&mut self) -> u64 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
         self.0
     }
-    fn ate(&mut self, n: u64) -> u64 {
+    pub fn ate(&mut self, n: u64) -> u64 {
         (self.numero() >> 20) % n
     }
 }

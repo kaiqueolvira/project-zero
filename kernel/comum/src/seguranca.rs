@@ -16,13 +16,24 @@ pub const EXCLUIR: u32 = 0x1_0000;
 const GENERICOS: u32 = 0xf000_0000;
 
 // Privilégios, pelo número público de cada um.
+pub const PRIVILEGIO_CRIAR_FICHA: u32 = 2;
 pub const PRIVILEGIO_AUDITORIA: u32 = 8;
 pub const PRIVILEGIO_TOMAR_POSSE: u32 = 9;
+pub const PRIVILEGIO_RESTAURAR: u32 = 18;
+pub const PRIVILEGIO_ATRAVESSAR: u32 = 23;
 pub const PRIVILEGIO_MUDAR_ROTULO: u32 = 32;
+/// Os que ficam ligados quando a integridade cai abaixo da comum: atravessar pastas, desencaixar e
+/// aumentar o conjunto de trabalho.
+const PRIVILEGIOS_INOFENSIVOS: u64 = 1 << 23 | 1 << 25 | 1 << 33;
 
 // Atributos de grupo.
+const OBRIGATORIO: u32 = 1;
+const LIGADO_POR_PADRAO: u32 = 2;
 pub const LIGADO: u32 = 4;
+pub const PODE_SER_DONO: u32 = 8;
 pub const SO_PARA_NEGAR: u32 = 0x10;
+/// O grupo é o rótulo de integridade.
+pub const ROTULO_DE_GRUPO: u32 = 0x20;
 
 pub const MEDIO: u32 = 0x2000;
 
@@ -211,6 +222,15 @@ impl Mapa {
     }
 }
 
+/// Direitos completos de processo e de thread que trazem junto a versão limitada. Medido: mexer na
+/// memória e gravar nela, juntos, também deixam consultar o processo.
+pub const BRINDES_PROCESSO: &[(u32, u32)] = &[(0x400, 0x1000), (0x200, 0x2000), (0x28, 0x1000)];
+pub const BRINDES_THREAD: &[(u32, u32)] = &[(2, 0x1000), (0x20, 0x400), (0x40, 0x800)];
+
+pub fn com_brindes(acesso: u32, brindes: &[(u32, u32)]) -> u32 {
+    brindes.iter().filter(|b| acesso & b.0 == b.0).fold(acesso, |a, b| a | b.1)
+}
+
 /// Quem é o programa: vale para tudo o que ele pede.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ficha {
@@ -225,9 +245,14 @@ pub struct Ficha {
     pub restringe_so_gravar: bool,
     /// Privilégios ligados, um bit para cada número.
     pub privilegios: u64,
+    pub privilegios_que_tem: u64,
     pub integridade: u32,
     /// Obedece à regra de não gravar em quem tem integridade maior.
     pub obedece_integridade: bool,
+    /// O que ganha um objeto criado sem dizer dono, grupo ou permissões.
+    pub dono: Sid,
+    pub grupo: Sid,
+    pub permissoes: Option<Vec<Regra>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -240,6 +265,8 @@ pub enum Recusa {
     GenericoSemMapa,
     /// 1314
     FaltaPrivilegio,
+    /// 1307
+    DonoInvalido,
 }
 
 impl Recusa {
@@ -249,6 +276,7 @@ impl Recusa {
             Recusa::DescritorInvalido => 1338,
             Recusa::GenericoSemMapa => 1360,
             Recusa::FaltaPrivilegio => 1314,
+            Recusa::DonoInvalido => 1307,
         }
     }
 }
@@ -262,9 +290,103 @@ impl Ficha {
         self.privilegios & 1 << privilegio != 0
     }
 
+    /// Cópia mais fraca: `nega` só contam contra, `restritos` passam a ser exigidos.
+    /// Sinais: 1 perde os privilégios, 8 os restritos só valem para gravar.
+    pub fn restringir(&self, sinais: u32, nega: &[Sid], restritos: &[Sid]) -> Ficha {
+        let mut f = self.clone();
+        f.usuario_so_nega |= nega.contains(&f.usuario);
+        for (g, a) in &mut f.grupos {
+            if nega.contains(g) && *a & ROTULO_DE_GRUPO == 0 {
+                *a = *a & !(LIGADO | LIGADO_POR_PADRAO | OBRIGATORIO | PODE_SER_DONO) | SO_PARA_NEGAR;
+            }
+        }
+        if sinais & 1 != 0 {
+            f.privilegios &= 1 << PRIVILEGIO_ATRAVESSAR;
+            f.privilegios_que_tem &= 1 << PRIVILEGIO_ATRAVESSAR;
+        }
+        if !restritos.is_empty() {
+            let ja = core::mem::take(&mut f.restritos);
+            f.restritos = restritos.iter().filter(|r| ja.is_empty() || ja.contains(r)).cloned().collect();
+            f.restringe_so_gravar = sinais & 8 != 0;
+        }
+        f
+    }
+
+    /// Subir a integridade exige privilégio.
+    pub fn mudar_integridade(&mut self, nivel: u32) -> Result<(), Recusa> {
+        if nivel > self.integridade && !self.tem(PRIVILEGIO_MUDAR_ROTULO) {
+            return Err(Recusa::FaltaPrivilegio);
+        }
+        self.integridade = nivel;
+        if nivel < MEDIO {
+            self.privilegios &= PRIVILEGIOS_INOFENSIVOS;
+        }
+        if let Some(g) = self.grupos.iter_mut().find(|g| g.1 & ROTULO_DE_GRUPO != 0) {
+            g.0 = Sid::integridade(nivel);
+        }
+        Ok(())
+    }
+
+    /// Liga ou desliga privilégios que a ficha tem. Diz se tinha todos.
+    pub fn mudar_privilegios(&mut self, quais: u64, ligar: bool) -> bool {
+        let tem = quais & self.privilegios_que_tem;
+        let podem = if self.integridade < MEDIO { 0 } else { u64::MAX };
+        self.privilegios = if ligar { self.privilegios | tem & podem } else { self.privilegios & !tem };
+        tem == quais
+    }
+
     fn e(&self, quem: &Sid, nega: bool) -> bool {
         (self.usuario == *quem && (nega || !self.usuario_so_nega))
             || self.grupos.iter().any(|(g, a)| g == quem && (a & LIGADO != 0 || nega && a & SO_PARA_NEGAR != 0))
+    }
+
+    /// Descritor de um objeto novo, com o que faltou em `dado` preenchido pela ficha.
+    ///
+    /// `herdadas` são as regras que a pasta de nomes passa ao que é criado nela, e valem no lugar
+    /// das da ficha. `rotulo` é o que o tipo sempre proíbe a quem tem integridade menor.
+    pub fn novo_descritor(
+        &self, dado: Option<&Descritor>, herdadas: Option<&[Regra]>, mapa: &Mapa, rotulo: Option<u32>,
+    ) -> Result<Descritor, Recusa> {
+        let vazio = Descritor::default();
+        let falta_lista = dado.is_none();
+        let dado = dado.unwrap_or(&vazio);
+        let dono = dado.dono.clone().unwrap_or_else(|| self.dono.clone());
+        let traduzir = |v: &[Regra]| {
+            let acesso = |r: &Regra| if r.sinais & SO_HERANCA == 0 { mapa.traduzir(r.acesso) & mapa.tudo } else { r.acesso };
+            v.iter().map(|r| Regra { acesso: acesso(r), ..r.clone() }).collect()
+        };
+        let mut sistema = dado.sistema.clone();
+        let rotula = rotulo.is_some() || self.integridade < MEDIO;
+        if rotula && !sistema.iter().flatten().any(|r| r.tipo == ROTULO) {
+            let r = Regra { tipo: ROTULO, sinais: 0, acesso: rotulo.unwrap_or(NAO_GRAVAR_ACIMA), quem: Sid::integridade(self.integridade) };
+            sistema.get_or_insert_default().push(r);
+        }
+        for r in sistema.iter_mut().flatten().filter(|r| r.tipo == ROTULO) {
+            if r.quem.ultimo().is_none_or(|n| n > self.integridade) && !self.tem(PRIVILEGIO_MUDAR_ROTULO) {
+                return Err(Recusa::FaltaPrivilegio);
+            }
+            // Rótulo sem nenhuma proibição não vale para quem tem integridade baixa.
+            if let Some(proibe) = rotulo {
+                r.acesso |= proibe;
+            } else if rotula && r.acesso == 0 {
+                r.acesso = NAO_GRAVAR_ACIMA;
+            }
+        }
+        let pode = dono == self.usuario || self.grupos.iter().any(|(g, a)| *g == dono && a & PODE_SER_DONO != 0);
+        if !pode && !self.tem(PRIVILEGIO_RESTAURAR) {
+            return Err(Recusa::DonoInvalido);
+        }
+        Ok(Descritor {
+            dono: Some(dono),
+            grupo: Some(dado.grupo.clone().unwrap_or_else(|| self.grupo.clone())),
+            permissoes: if falta_lista { herdadas.or(self.permissoes.as_deref()) } else { dado.permissoes.as_deref() }.map(traduzir),
+            sistema,
+        })
+    }
+
+    /// O acesso que ganha quem abre um objeto; direitos que o tipo não tem somem.
+    pub fn abrir(&self, d: &Descritor, pedido: u32, mapa: &Mapa) -> Result<u32, Recusa> {
+        self.decidir(d, mapa.traduzir(pedido), mapa).map(|a| a & (mapa.tudo | LISTA_DE_AUDITORIA))
     }
 
     /// Decide um pedido. Devolve o que foi concedido.
