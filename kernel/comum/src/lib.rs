@@ -6,6 +6,7 @@
 #[cfg(feature = "kernel")]
 extern crate alloc;
 
+pub mod acessos;
 pub mod acpi;
 pub mod config;
 pub mod elf;

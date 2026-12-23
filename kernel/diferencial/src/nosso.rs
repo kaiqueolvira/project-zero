@@ -1,6 +1,7 @@
 //! Executa as operações na lógica do nosso kernel.
 
 use crate::operacoes::{Op, Resultado, THREADS};
+use basculante_comum::acessos::{Operacao, TUDO};
 use basculante_comum::estado::*;
 
 /// Código público do Windows para cada erro nosso.
@@ -10,7 +11,7 @@ fn codigo(e: Erro) -> u32 {
         Erro::Parametro => 87,
         Erro::NaoEDono => 288,
         Erro::NaoEncontrado => 2,
-        Erro::Terminou => 5,
+        Erro::Terminou | Erro::AcessoNegado => 5,
         Erro::Limite => 298,
         e => panic!("erro inesperado: {e:?}"),
     }
@@ -77,20 +78,29 @@ impl Nosso {
         let numero = |v: i32| u32::try_from(v).map_err(|_| Erro::Parametro);
         let evento = Tipo::Evento { sinal: false, manual: false };
         let mutex = |dono: bool| Tipo::Mutex { dono: dono.then_some(eu), vezes: dono.into(), abandonado: false };
-        let vivo = |e: &Estado, i: usize| match e.tipo(e.objeto(p, h(i))?) {
+        let vivo = |e: &Estado, i: usize, op| match e.tipo(e.para(p, h(i), op)?) {
             Some(Tipo::Thread { id, .. }) => Ok(*id),
             _ => Err(Erro::TipoErrado),
         };
         Ok(Some(match op {
-            Op::Evento { nome: n, manual, sinal } => e.criar(p, nome(*n), Tipo::Evento { sinal: *sinal, manual: *manual })?.0,
-            Op::Mutex { nome: n, dono } => e.criar(p, nome(*n), mutex(*dono))?.0,
+            Op::Evento { nome: n, manual, sinal } => e.criar(p, nome(*n), Tipo::Evento { sinal: *sinal, manual: *manual }, TUDO, false)?.0,
+            Op::Mutex { nome: n, dono } => e.criar(p, nome(*n), mutex(*dono), TUDO, false)?.0,
             Op::Semaforo { nome: n, atual, maximo } => {
-                e.criar(p, nome(*n), Tipo::Semaforo { atual: numero(*atual)?, maximo: numero(*maximo)? })?.0
+                e.criar(p, nome(*n), Tipo::Semaforo { atual: numero(*atual)?, maximo: numero(*maximo)? }, TUDO, false)?.0
             }
-            Op::AbrirEvento(n) => e.abrir_nome(p, &format!("n{n}"), &evento)?,
-            Op::AbrirMutex(n) => e.abrir_nome(p, &format!("n{n}"), &mutex(false))?,
-            Op::AbrirSemaforo(n) => e.abrir_nome(p, &format!("n{n}"), &Tipo::Semaforo { atual: 0, maximo: 1 })?,
-            Op::Duplicar(o) => e.duplicar(p, h(*o), p)?,
+            Op::AbrirEvento(n) => e.abrir_nome(p, &format!("n{n}"), &evento, TUDO, false)?,
+            Op::AbrirMutex(n) => e.abrir_nome(p, &format!("n{n}"), &mutex(false), TUDO, false)?,
+            Op::AbrirSemaforo(n) => e.abrir_nome(p, &format!("n{n}"), &Tipo::Semaforo { atual: 0, maximo: 1 }, TUDO, false)?,
+            Op::Duplicar(o) => e.duplicar(p, h(*o), p, None, false)?,
+            Op::DuplicarCom(o, a) => e.duplicar(p, h(*o), p, Some(*a), false)?,
+            Op::Marcar(o, x, y) => {
+                e.marcar_handle(p, h(*o), *x, *y)?;
+                0
+            }
+            Op::LerMarca(o) => {
+                let x = e.handle(p, h(*o))?;
+                u32::from(x.herda) | u32::from(x.protegido) << 1
+            }
             Op::Fechar(o) => {
                 let r = e.fechar(p, h(*o));
                 if let Some(x) = self.handles.get_mut(*o) {
@@ -99,37 +109,37 @@ impl Nosso {
                 r?;
                 0
             }
-            Op::Ligar(o) => { e.mudar_evento(e.objeto(p, h(*o))?, true)?; 0 }
-            Op::Desligar(o) => { e.mudar_evento(e.objeto(p, h(*o))?, false)?; 0 }
-            Op::Pulsar(o) => { e.pulsar_evento(e.objeto(p, h(*o))?)?; 0 }
-            Op::SoltarMutex(o) => { e.soltar_mutex(eu, e.objeto(p, h(*o))?)?; 0 }
+            Op::Ligar(o) => { e.mudar_evento(e.para(p, h(*o), Operacao::MudarEvento)?, true)?; 0 }
+            Op::Desligar(o) => { e.mudar_evento(e.para(p, h(*o), Operacao::LimparEvento)?, false)?; 0 }
+            Op::Pulsar(o) => { e.pulsar_evento(e.para(p, h(*o), Operacao::PulsarEvento)?)?; 0 }
+            Op::SoltarMutex(o) => { e.soltar_mutex(eu, e.para(p, h(*o), Operacao::SoltarMutex)?)?; 0 }
             Op::SoltarSemaforo(o, n) => {
                 let n = numero(*n)?;
                 if n == 0 {
                     return Err(Erro::Parametro);
                 }
-                e.soltar_semaforo(e.objeto(p, h(*o))?, n)?
+                e.soltar_semaforo(e.para(p, h(*o), Operacao::SoltarSemaforo)?, n)?
             }
             Op::Esperar { em, todos, sempre } => {
                 if em.is_empty() {
                     return Err(Erro::Parametro);
                 }
-                let o = em.iter().map(|&i| e.objeto(p, h(i))).collect::<Result<Vec<_>, _>>()?;
+                let o = em.iter().map(|&i| e.para(p, h(i), Operacao::Esperar)).collect::<Result<Vec<_>, _>>()?;
                 return Ok(e.esperar(o, *todos, limite(*sempre))?.map(|r| r as u32));
             }
             Op::SinalizarEEsperar { sinal, em, sempre } => {
-                let (a, b) = (e.objeto(p, h(*sinal))?, e.objeto(p, h(*em))?);
+                let (a, b) = (e.para_sinalizar(p, h(*sinal))?, e.para(p, h(*em), Operacao::Esperar)?);
                 return Ok(e.sinalizar_e_esperar(a, b, limite(*sempre))?.map(|r| r as u32));
             }
             Op::Suspender(o) => {
-                let t = vivo(e, *o)?;
+                let t = vivo(e, *o, Operacao::Suspender)?;
                 let r = e.suspender(t)?;
                 let i = self.t.iter().position(|x| *x == t).unwrap();
                 self.suspensa[i] += 1;
                 r
             }
             Op::Retomar(o) => {
-                let t = vivo(e, *o)?;
+                let t = vivo(e, *o, Operacao::Retomar)?;
                 let r = e.retomar(t)?;
                 let i = self.t.iter().position(|x| *x == t).unwrap();
                 self.suspensa[i] = self.suspensa[i].saturating_sub(1);
@@ -141,12 +151,12 @@ impl Nosso {
                 0
             }
             Op::Encerrar(o, c) => {
-                let t = vivo(e, *o)?;
+                let t = vivo(e, *o, Operacao::EncerrarThread)?;
                 e.encerrar_thread(t, *c);
                 self.morta[self.t.iter().position(|x| *x == t).unwrap()] = true;
                 0
             }
-            Op::Codigo(o) => match e.tipo(e.objeto(p, h(*o))?) {
+            Op::Codigo(o) => match e.tipo(e.para(p, h(*o), Operacao::CodigoThread)?) {
                 Some(Tipo::Thread { codigo, .. }) => codigo.unwrap_or(259),
                 _ => return Err(Erro::TipoErrado),
             },

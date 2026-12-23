@@ -46,7 +46,7 @@ fn nosso(n: &mut Nosso, op: Op) -> Resultado {
             n.s.push(s.ok());
             s.map(|_| um(0))
         }
-        Mapear(s, a, de, t, e) => n.s.get(s).copied().flatten().ok_or(Falha::HandleInvalido).and_then(|x| x.visao(a, de, t)).and_then(|(p, t)| {
+        Mapear(s, a, de, t, e) => n.s.get(s).copied().flatten().ok_or(Falha::HandleInvalido).and_then(|x| x.visao(x.acesso(), a, de, t)).and_then(|(p, t)| {
             m.mapear(Some(AQUI + e), Visao { secao: s as u32, de }, t, p).map(um)
         }),
         Desmapear(e) => m.desmapear(AQUI + e).map(|_| um(0)),

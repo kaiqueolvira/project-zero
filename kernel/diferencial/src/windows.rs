@@ -23,6 +23,8 @@ extern "system" {
     fn OpenSemaphoreW(acesso: u32, herda: i32, nome: *const u16) -> H;
     fn DuplicateHandle(p: H, h: H, para: H, r: *mut H, acesso: u32, herda: i32, opcoes: u32) -> i32;
     fn CloseHandle(h: H) -> i32;
+    fn GetHandleInformation(h: H, r: *mut u32) -> i32;
+    fn SetHandleInformation(h: H, mascara: u32, v: u32) -> i32;
     fn SetEvent(h: H) -> i32;
     fn ResetEvent(h: H) -> i32;
     fn PulseEvent(h: H) -> i32;
@@ -120,6 +122,20 @@ unsafe fn executar(m: *mut Mundo, op: &Op) -> Resultado {
                 let mut r = null_mut();
                 DuplicateHandle(GetCurrentProcess(), h(*o), GetCurrentProcess(), &mut r, 0, 0, 2);
                 novo(r)
+            }
+            Op::DuplicarCom(o, a) => {
+                let mut r = null_mut();
+                DuplicateHandle(GetCurrentProcess(), h(*o), GetCurrentProcess(), &mut r, *a, 0, 0);
+                novo(r)
+            }
+            Op::Marcar(o, x, y) => {
+                let bit = |v: &Option<bool>, b: u32| v.map_or((0, 0), |v| (b, if v { b } else { 0 }));
+                let ((m1, v1), (m2, v2)) = (bit(x, 1), bit(y, 2));
+                sim(SetHandleInformation(h(*o), m1 | m2, v1 | v2))
+            }
+            Op::LerMarca(o) => {
+                let mut r = 0;
+                sim(GetHandleInformation(h(*o), &mut r)).map(|_| r)
             }
             Op::Fechar(o) => {
                 // Trocar por zero impede usar, por engano, um número que o Windows reaproveitou.

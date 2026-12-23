@@ -2,6 +2,7 @@
 //! esperam pedidos para criar outros.
 
 use crate::operacoes::Sorte;
+use basculante_comum::acessos::TUDO;
 use basculante_comum::estado::*;
 use basculante_comum::prioridade::Classe;
 use std::ffi::c_void;
@@ -74,7 +75,7 @@ impl Nosso {
         e.criar_thread(eu, 0, false).unwrap();
         // Quem já roda dentro de um job (o de um terminal, por exemplo) é representado igual.
         if let Some(l) = job_de_fora() {
-            let h = e.criar(eu, None, Tipo::Job(Default::default())).unwrap().0;
+            let h = e.criar(eu, None, Tipo::Job(Default::default()), TUDO, false).unwrap().0;
             let j = e.objeto(eu, h).unwrap();
             e.mudar_limites(j, l).unwrap();
             e.associar(j, eu).unwrap();
@@ -111,12 +112,12 @@ impl Nosso {
                 Ok(0)
             }
             Job(n) => {
-                let r = e.criar(eu, (*n > 0).then(|| format!("j{n}")), Tipo::Job(Default::default()));
+                let r = e.criar(eu, (*n > 0).then(|| format!("j{n}")), Tipo::Job(Default::default()), TUDO, false);
                 self.j.push(r.map_or(0, |r| r.0));
                 r.map(|_| 0)
             }
             AbrirJob(n) => {
-                let r = e.abrir_nome(eu, &format!("j{n}"), &Tipo::Job(Default::default()));
+                let r = e.abrir_nome(eu, &format!("j{n}"), &Tipo::Job(Default::default()), TUDO, false);
                 self.j.push(r.unwrap_or(0));
                 r.map(|_| 0)
             }

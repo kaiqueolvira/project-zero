@@ -4,6 +4,7 @@
 //! Uso: `cargo run -p basculante-diferencial -- [sequências] [semente] [objetos|processos|memoria]`
 
 #[cfg(windows)]
+mod acessos;
 mod falhas;
 #[cfg(windows)]
 mod afinidade;
@@ -44,6 +45,12 @@ fn main() {
     }
     if std::env::args().nth(3).as_deref() == Some("tempo") {
         return tempo::rodar(total as usize);
+    }
+    if std::env::args().nth(3).as_deref() == Some("acessos") {
+        if !acessos::rodar() {
+            std::process::exit(1);
+        }
+        return;
     }
     if std::env::args().nth(3).as_deref() == Some("afinidade") {
         if !afinidade::rodar(total, semente) {

@@ -16,6 +16,11 @@ pub enum Op {
     AbrirMutex(u8),
     AbrirSemaforo(u8),
     Duplicar(usize),
+    /// Com só estas permissões.
+    DuplicarCom(usize, u32),
+    /// Muda se é herdado e se é protegido contra fechar.
+    Marcar(usize, Option<bool>, Option<bool>),
+    LerMarca(usize),
     Fechar(usize),
     Ligar(usize),
     Desligar(usize),
@@ -38,7 +43,7 @@ impl Op {
         matches!(
             self,
             Evento { .. } | Mutex { .. } | Semaforo { .. } | AbrirEvento(_) | AbrirMutex(_)
-                | AbrirSemaforo(_) | Duplicar(_)
+                | AbrirSemaforo(_) | Duplicar(_) | DuplicarCom(..)
         )
     }
 }
@@ -87,6 +92,9 @@ pub fn roteiros() -> Vec<(String, Vec<(usize, Op)>)> {
         ("evento ligado que se espera a si mesmo", vec![(0, ev(false, false)), (0, SinalizarEEsperar { sinal: T, em: T, sempre: false }), (0, um(T, false))]),
         ("tipo errado", vec![(0, ev(false, true)), (0, mx(false)), (0, SoltarMutex(T)), (0, Ligar(T + 1)), (0, Pulsar(1)), (0, SoltarSemaforo(T, 1)), (0, SoltarSemaforo(T, 0)), (0, Codigo(T)), (0, Suspender(T)), (0, Retomar(T)), (0, Encerrar(T, 0))]),
         ("handle fechado", vec![(0, ev(false, true)), (0, Fechar(T)), (0, Fechar(T)), (0, um(T, false)), (0, varios(&[0, T], false, false)), (0, Ligar(T)), (0, Duplicar(T))]),
+        ("permissões", vec![(0, ev(true, false)), (0, DuplicarCom(T, 2)), (0, DuplicarCom(T, 0x10_0000)), (0, DuplicarCom(T, 0)), (0, Ligar(T + 1)), (0, um(T + 1, false)), (0, Ligar(T + 2)), (0, um(T + 2, false)), (0, Ligar(T + 3)), (0, um(T + 3, false)), (0, DuplicarCom(T + 3, 0x1f_ffff)), (0, um(T + 4, false)), (0, varios(&[T, T + 1], false, false)), (0, varios(&[T + 1, 99], false, false)), (0, SinalizarEEsperar { sinal: T + 1, em: T + 2, sempre: false }), (0, SinalizarEEsperar { sinal: T + 2, em: T + 2, sempre: false }), (0, SinalizarEEsperar { sinal: T + 1, em: T + 1, sempre: false }), (0, Duplicar(T + 1)), (0, um(T + 5, false))]),
+        ("permissões de thread", vec![(0, DuplicarCom(1, 2)), (0, Suspender(T)), (0, Retomar(T)), (0, Codigo(T)), (0, um(T, false)), (0, Encerrar(T, 3)), (0, DuplicarCom(1, 0x1000)), (0, Suspender(T + 1)), (0, Retomar(T + 1)), (0, DuplicarCom(1, 1)), (0, Encerrar(T + 2, 3)), (0, Codigo(1))]),
+        ("marcas", vec![(0, ev(true, true)), (0, LerMarca(T)), (0, Marcar(T, None, Some(true))), (0, LerMarca(T)), (0, Duplicar(T)), (0, LerMarca(T + 1)), (0, Marcar(T, Some(true), None)), (0, LerMarca(T)), (0, Marcar(T, None, Some(false))), (0, LerMarca(T)), (0, Fechar(T)), (0, LerMarca(T)), (0, Marcar(T, Some(true), None))]),
         ("esperar em nada", vec![(0, varios(&[], false, false)), (0, varios(&[], true, false))]),
         ("evento manual com vários", vec![(0, ev(true, false)), (1, um(T, true)), (2, um(T, true)), (3, varios(&[0, T], false, true)), (0, Ligar(T)), (0, Desligar(T)), (0, um(T, false))]),
         ("semáforo solta vários", vec![(0, Semaforo { nome: 0, atual: 0, maximo: 5 }), (1, um(T, true)), (2, um(T, true)), (3, um(T, true)), (0, SoltarSemaforo(T, 2)), (0, SoltarSemaforo(T, 5)), (0, um(T, false))]),
@@ -128,6 +136,7 @@ pub fn sortear(semente: u64) -> Vec<(usize, Op)> {
                 3 => AbrirEvento(1 + s.ate(3) as u8),
                 4 => AbrirMutex(1 + s.ate(3) as u8),
                 5 => AbrirSemaforo(1 + s.ate(3) as u8),
+                6 if s.moeda() => DuplicarCom(o(&mut s), [0, 1, 2, 3, 0x10_0000, 0x10_0002, 0x1000][s.ate(7)]),
                 6 => Duplicar(o(&mut s)),
                 7 => Fechar(THREADS + s.ate(objetos - THREADS)),
                 8..=12 => Ligar(o(&mut s)),

@@ -1,3 +1,4 @@
+use basculante_comum::acessos::TUDO;
 use basculante_comum::entrada::*;
 use basculante_comum::escala::{Escala, FOME};
 use basculante_comum::estado::*;
@@ -28,7 +29,7 @@ fn rodar(e: &mut Estado, t: Id) {
 }
 
 fn criar(e: &mut Estado, p: Id, t: Tipo) -> (u32, Id) {
-    let h = e.criar(p, None, t).unwrap().0;
+    let h = e.criar(p, None, t, TUDO, false).unwrap().0;
     (h, e.objeto(p, h).unwrap())
 }
 
@@ -282,7 +283,7 @@ fn mutex_repetido_e_abandonado() {
 #[test]
 fn semaforo_limites() {
     let (mut e, p, _) = com_threads(1);
-    assert_eq!(e.criar(p, None, Tipo::Semaforo { atual: 2, maximo: 1 }), Err(Erro::Parametro));
+    assert_eq!(e.criar(p, None, Tipo::Semaforo { atual: 2, maximo: 1 }, TUDO, false), Err(Erro::Parametro));
     let (_, s) = criar(&mut e, p, Tipo::Semaforo { atual: 1, maximo: 2 });
     assert_eq!(e.soltar_semaforo(s, 2), Err(Erro::Limite));
     assert_eq!(e.soltar_semaforo(s, 0), Err(Erro::Parametro));
@@ -313,11 +314,11 @@ fn nomes_e_handles() {
     let (mut e, p, _) = com_threads(1);
     let (q, _) = e.criar_processo(None).unwrap();
     let nome = || Some("sinal".to_string());
-    let (h, existia) = e.criar(p, nome(), EVENTO).unwrap();
-    let (g, existia2) = e.criar(q, nome(), Tipo::Evento { sinal: true, manual: true }).unwrap();
+    let (h, existia) = e.criar(p, nome(), EVENTO, TUDO, false).unwrap();
+    let (g, existia2) = e.criar(q, nome(), Tipo::Evento { sinal: true, manual: true }, TUDO, false).unwrap();
     assert!(!existia && existia2 && h == 4);
     assert_eq!(e.objeto(p, h), e.objeto(q, g));
-    assert_eq!(e.criar(q, nome(), MUTEX), Err(Erro::TipoErrado));
+    assert_eq!(e.criar(q, nome(), MUTEX, TUDO, false), Err(Erro::TipoErrado));
     for ruim in [0, 1, 3, 5, 8, u32::MAX] {
         assert_eq!(e.objeto(p, ruim), Err(Erro::HandleInvalido));
     }
@@ -325,11 +326,11 @@ fn nomes_e_handles() {
     assert_eq!(e.fechar(p, h), Err(Erro::HandleInvalido));
     // Fechado o último handle, o nome fica livre para outro tipo.
     e.fechar(q, g).unwrap();
-    assert!(!e.criar(q, nome(), MUTEX).unwrap().1);
+    assert!(!e.criar(q, nome(), MUTEX, TUDO, false).unwrap().1);
     for _ in 0..MAXIMO_HANDLES {
-        e.criar(p, None, EVENTO).unwrap();
+        e.criar(p, None, EVENTO, TUDO, false).unwrap();
     }
-    assert_eq!(e.criar(p, None, EVENTO), Err(Erro::Limite));
+    assert_eq!(e.criar(p, None, EVENTO, TUDO, false), Err(Erro::Limite));
 }
 
 #[test]
@@ -384,7 +385,7 @@ fn sorteio_longo() {
         let (mut e, p, _) = com_threads(4);
         let mut hs: Vec<u32> = [EVENTO, MUTEX, Tipo::Semaforo { atual: 1, maximo: 3 }]
             .into_iter()
-            .map(|t| e.criar(p, None, t).unwrap().0)
+            .map(|t| e.criar(p, None, t, TUDO, false).unwrap().0)
             .collect();
         for _ in 0..300 {
             if e.atual().is_none() && e.trocar().is_none() {
@@ -411,7 +412,7 @@ fn sorteio_longo() {
                 (7, _) if sortear(10) == 0 => e.encerrar_thread(atual, 1),
                 (8, _) if sortear(20) == 0 => {
                     let _ = e.fechar(p, h);
-                    hs.push(e.criar(p, None, MUTEX).map_or(4, |x| x.0));
+                    hs.push(e.criar(p, None, MUTEX, TUDO, false).map_or(4, |x| x.0));
                 }
                 _ => {}
             }

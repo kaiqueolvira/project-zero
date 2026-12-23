@@ -2,8 +2,10 @@
 //!
 //! Só decide; quem troca registradores e tabelas de páginas é o kernel.
 
+use crate::acessos::{Operacao, TUDO};
 use crate::escala::Escala;
 use crate::prioridade::{ajustar_nivel, base, Classe, NIVEL_CRITICO};
+use crate::regioes::Secao;
 use alloc::collections::{BTreeMap, VecDeque};
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -45,6 +47,12 @@ pub enum Erro {
     Terminou = -11,
     /// Passaria de um limite do job.
     Cota = -12,
+    AcessoNegado = -13,
+    /// Endereço livre onde não podia, ou ocupado onde precisava estar livre.
+    Endereco = -14,
+    NaoSuportado = -15,
+    Ocupado = -16,
+    Alinhamento = -17,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,6 +72,7 @@ pub enum Tipo {
         processo: Id,
     },
     Job(Job),
+    Secao(Secao),
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -91,6 +100,37 @@ impl Tipo {
     fn mesmo(&self, o: &Tipo) -> bool {
         core::mem::discriminant(self) == core::mem::discriminant(o)
     }
+
+    /// Se a operação é para esta espécie de objeto.
+    fn aceita(&self, op: Operacao) -> bool {
+        use Operacao::*;
+        match op {
+            Esperar => true,
+            MudarEvento | LimparEvento | PulsarEvento => matches!(self, Tipo::Evento { .. }),
+            SoltarMutex => matches!(self, Tipo::Mutex { .. }),
+            SoltarSemaforo => matches!(self, Tipo::Semaforo { .. }),
+            EncerrarProcesso | CodigoProcesso | LerClasse | MudarClasse | LerAfinidade
+            | MudarAfinidade | LerAumentoProcesso | MudarAumentoProcesso | AssociarProcesso
+            | ProcessoNoJob => matches!(self, Tipo::Processo { .. }),
+            EncerrarThread | CodigoThread | Suspender | Retomar | LerNivel | MudarNivel
+            | AfinidadeThread | LerAumentoThread | MudarAumentoThread => {
+                matches!(self, Tipo::Thread { .. })
+            }
+            AssociarJob | JobTemProcesso | TerminarJob | MudarLimites | ConsultarJob => {
+                matches!(self, Tipo::Job(_))
+            }
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Handle {
+    pub objeto: Id,
+    pub acesso: u32,
+    /// Processos filhos podem receber uma cópia.
+    pub herda: bool,
+    /// Fechar é recusado.
+    pub protegido: bool,
 }
 
 struct Objeto {
@@ -144,7 +184,7 @@ struct Cpu {
 
 struct Processo {
     objeto: Id,
-    handles: Vec<Option<Id>>,
+    handles: Vec<Option<Handle>>,
     threads: u32,
     codigo: Option<u32>,
     /// Job mais interno.
@@ -171,6 +211,7 @@ pub struct Estado {
     /// Thread e o processo dela.
     threads_mortas: Vec<(Id, Id)>,
     processos_mortos: Vec<(Id, u32)>,
+    secoes_mortas: Vec<Id>,
 }
 
 impl Estado {
@@ -189,7 +230,12 @@ impl Estado {
         id
     }
 
-    fn soltar(&mut self, id: Id) {
+    /// Mantém o objeto vivo mesmo sem handles, até `soltar`.
+    pub fn segurar(&mut self, id: Id) {
+        self.objetos.get_mut(&id).expect("objeto vivo").referencias += 1;
+    }
+
+    pub fn soltar(&mut self, id: Id) {
         let Some(o) = self.objetos.get_mut(&id) else { return };
         o.referencias -= 1;
         if o.referencias == 0 {
@@ -197,6 +243,7 @@ impl Estado {
                 Some(Tipo::Job(Job { pai: Some(outro), .. }) | Tipo::Thread { processo: outro, .. }) => {
                     self.soltar(outro);
                 }
+                Some(Tipo::Secao(_)) => self.secoes_mortas.push(id),
                 _ => {}
             }
         }
@@ -217,7 +264,7 @@ impl Estado {
         self.soltar(id);
     }
 
-    fn abrir(&mut self, processo: Id, objeto: Id) -> Result<u32, Erro> {
+    pub fn abrir(&mut self, processo: Id, objeto: Id, acesso: u32, herda: bool) -> Result<u32, Erro> {
         let p = self.processos.get_mut(&processo).ok_or(Erro::NaoEncontrado)?;
         let o = self.objetos.get_mut(&objeto).ok_or(Erro::NaoEncontrado)?;
         let i = match p.handles.iter().position(Option::is_none) {
@@ -228,7 +275,7 @@ impl Estado {
             }
             None => return Err(Erro::Limite),
         };
-        p.handles[i] = Some(objeto);
+        p.handles[i] = Some(Handle { objeto, acesso, herda, protegido: false });
         o.referencias += 1;
         o.handles += 1;
         Ok((i as u32 + 1) * 4)
@@ -237,7 +284,7 @@ impl Estado {
     /// Handle para uma thread que está rodando ou suspensa.
     pub fn abrir_thread(&mut self, para: Id, thread: Id) -> Result<u32, Erro> {
         let o = self.threads.get(&thread).ok_or(Erro::NaoEncontrado)?.objeto;
-        self.abrir(para, o)
+        self.abrir(para, o, TUDO, false)
     }
 
     /// Cria um objeto ou, se o nome já existe com o mesmo tipo, abre o existente.
@@ -247,6 +294,8 @@ impl Estado {
         processo: Id,
         nome: Option<String>,
         tipo: Tipo,
+        acesso: u32,
+        herda: bool,
     ) -> Result<(u32, bool), Erro> {
         if matches!(tipo, Tipo::Semaforo { atual, maximo } if maximo == 0 || atual > maximo) {
             return Err(Erro::Parametro);
@@ -255,10 +304,10 @@ impl Estado {
             if !self.objetos[&id].tipo.mesmo(&tipo) {
                 return Err(Erro::TipoErrado);
             }
-            return Ok((self.abrir(processo, id)?, true));
+            return Ok((self.abrir(processo, id, acesso, herda)?, true));
         }
         let id = self.criar_solto(tipo);
-        let h = self.abrir(processo, id);
+        let h = self.abrir(processo, id, acesso, herda);
         if let (Ok(_), Some(n)) = (&h, nome) {
             self.nomes.insert(n.clone(), id);
             self.objetos.get_mut(&id).expect("recém-criado").nome = Some(n);
@@ -268,31 +317,101 @@ impl Estado {
     }
 
     /// Abre um objeto existente pelo nome. `tipo` só diz qual é a espécie procurada.
-    pub fn abrir_nome(&mut self, processo: Id, nome: &str, tipo: &Tipo) -> Result<u32, Erro> {
+    pub fn abrir_nome(
+        &mut self,
+        processo: Id,
+        nome: &str,
+        tipo: &Tipo,
+        acesso: u32,
+        herda: bool,
+    ) -> Result<u32, Erro> {
         let id = *self.nomes.get(nome).ok_or(Erro::NaoEncontrado)?;
         if !self.objetos[&id].tipo.mesmo(tipo) {
             return Err(Erro::TipoErrado);
         }
-        self.abrir(processo, id)
+        if acesso == 0 {
+            return Err(Erro::AcessoNegado);
+        }
+        self.abrir(processo, id, acesso, herda)
     }
 
-    /// Outro handle, talvez em outro processo, para o mesmo objeto.
-    pub fn duplicar(&mut self, de: Id, handle: u32, para: Id) -> Result<u32, Erro> {
-        let o = self.objeto(de, handle)?;
-        self.abrir(para, o)
+    /// Outro handle, talvez em outro processo, para o mesmo objeto. Sem `acesso`, com as mesmas
+    /// permissões.
+    pub fn duplicar(
+        &mut self,
+        de: Id,
+        handle: u32,
+        para: Id,
+        acesso: Option<u32>,
+        herda: bool,
+    ) -> Result<u32, Erro> {
+        let h = self.handle(de, handle)?;
+        self.abrir(para, h.objeto, acesso.unwrap_or(h.acesso), herda)
+    }
+
+    /// Dá a um processo novo cópias, com os mesmos números, dos handles que podem ser herdados.
+    pub fn herdar_handles(&mut self, de: Id, para: Id) -> Result<(), Erro> {
+        let lista: Vec<Option<Handle>> = self.processos.get(&de).ok_or(Erro::NaoEncontrado)?
+            .handles.iter().map(|h| h.filter(|h| h.herda)).collect();
+        for h in lista.iter().flatten() {
+            let o = self.objetos.get_mut(&h.objeto).expect("handle aberto");
+            o.referencias += 1;
+            o.handles += 1;
+        }
+        self.processos.get_mut(&para).ok_or(Erro::NaoEncontrado)?.handles = lista;
+        Ok(())
     }
 
     pub fn objeto(&self, processo: Id, handle: u32) -> Result<Id, Erro> {
+        self.handle(processo, handle).map(|h| h.objeto)
+    }
+
+    /// Objeto do handle, se ele é da espécie certa e tem permissão para a operação.
+    pub fn para(&self, processo: Id, handle: u32, op: Operacao) -> Result<Id, Erro> {
+        let h = self.handle(processo, handle)?;
+        if !self.objetos[&h.objeto].tipo.aceita(op) {
+            return Err(Erro::TipoErrado);
+        }
+        if !op.permite(h.acesso) {
+            return Err(Erro::AcessoNegado);
+        }
+        Ok(h.objeto)
+    }
+
+    /// Objeto que pode ser sinalizado por `sinalizar_e_esperar`.
+    pub fn para_sinalizar(&self, processo: Id, handle: u32) -> Result<Id, Erro> {
+        let op = match self.tipo(self.objeto(processo, handle)?) {
+            Some(Tipo::Mutex { .. }) => Operacao::SoltarMutex,
+            Some(Tipo::Semaforo { .. }) => Operacao::SoltarSemaforo,
+            _ => Operacao::MudarEvento,
+        };
+        self.para(processo, handle, op)
+    }
+
+    /// `None` deixa como está.
+    pub fn marcar_handle(&mut self, processo: Id, handle: u32, herda: Option<bool>, protegido: Option<bool>) -> Result<(), Erro> {
+        self.handle(processo, handle)?;
+        let p = self.processos.get_mut(&processo).ok_or(Erro::NaoEncontrado)?;
+        let h = p.handles[handle as usize / 4 - 1].as_mut().expect("conferido");
+        h.herda = herda.unwrap_or(h.herda);
+        h.protegido = protegido.unwrap_or(h.protegido);
+        Ok(())
+    }
+
+    pub fn handle(&self, processo: Id, handle: u32) -> Result<Handle, Erro> {
         let i = (handle as usize / 4).checked_sub(1).filter(|_| handle.is_multiple_of(4));
         let p = self.processos.get(&processo).ok_or(Erro::NaoEncontrado)?;
         i.and_then(|i| *p.handles.get(i)?).ok_or(Erro::HandleInvalido)
     }
 
     pub fn fechar(&mut self, processo: Id, handle: u32) -> Result<(), Erro> {
-        let o = self.objeto(processo, handle)?;
+        let h = self.handle(processo, handle)?;
+        if h.protegido {
+            return Err(Erro::HandleInvalido);
+        }
         let p = self.processos.get_mut(&processo).ok_or(Erro::NaoEncontrado)?;
         p.handles[handle as usize / 4 - 1] = None;
-        self.soltar_handle(o);
+        self.soltar_handle(h.objeto);
         Ok(())
     }
 
@@ -380,7 +499,7 @@ impl Estado {
             Tipo::Mutex { dono, .. } => dono.is_none_or(|d| d == thread),
             Tipo::Semaforo { atual, .. } => *atual > 0,
             Tipo::Processo { codigo, .. } | Tipo::Thread { codigo, .. } => codigo.is_some(),
-            Tipo::Job(_) => false,
+            Tipo::Job(_) | Tipo::Secao(_) => false,
         }
     }
 
@@ -394,7 +513,7 @@ impl Estado {
                 *vezes += 1;
                 return core::mem::take(abandonado);
             }
-            Tipo::Processo { .. } | Tipo::Thread { .. } | Tipo::Job(_) => {}
+            Tipo::Processo { .. } | Tipo::Thread { .. } | Tipo::Job(_) | Tipo::Secao(_) => {}
         }
         false
     }
@@ -600,7 +719,7 @@ impl Estado {
         }
         let id = self.novo_id();
         let objeto = self.criar_solto(Tipo::Processo { id, codigo: None, classe: Classe::Normal });
-        let h = match dono.map(|d| self.abrir(d, objeto)).transpose() {
+        let h = match dono.map(|d| self.abrir(d, objeto, TUDO, false)).transpose() {
             Ok(h) => h.unwrap_or(0),
             Err(e) => {
                 self.soltar(objeto);
@@ -641,7 +760,7 @@ impl Estado {
         });
         self.objetos.get_mut(&dono).expect("processo vivo").referencias += 1;
         let h = if com_handle {
-            match self.abrir(processo, objeto) {
+            match self.abrir(processo, objeto, TUDO, false) {
                 Ok(h) => h,
                 Err(e) => {
                     self.soltar(objeto);
@@ -697,7 +816,7 @@ impl Estado {
             let codigo = p.codigo.unwrap_or(codigo);
             let p = self.processos.remove(&t.processo).expect("conferido");
             self.sair_do_job(p.job);
-            p.handles.into_iter().flatten().for_each(|o| self.soltar_handle(o));
+            p.handles.into_iter().flatten().for_each(|h| self.soltar_handle(h.objeto));
             self.terminar_objeto(p.objeto, codigo);
             self.processos_mortos.push((t.processo, codigo));
         }
@@ -722,7 +841,7 @@ impl Estado {
             // Ainda em construção: não há thread cuja saída o encerre.
             let p = self.processos.remove(&processo).expect("conferido");
             self.sair_do_job(p.job);
-            p.handles.into_iter().flatten().for_each(|o| self.soltar_handle(o));
+            p.handles.into_iter().flatten().for_each(|h| self.soltar_handle(h.objeto));
             self.terminar_objeto(p.objeto, codigo);
             self.processos_mortos.push((processo, codigo));
             self.concluir();
@@ -953,6 +1072,11 @@ impl Estado {
             .partition(|p| ficam.iter().any(|t| t.1 == p.0));
         (self.threads_mortas, self.processos_mortos) = (ficam, esperam);
         (saem.into_iter().map(|t| t.0).collect(), fim)
+    }
+
+    /// Seções que ninguém mais usa, para o kernel devolver as páginas.
+    pub fn recolher_secoes(&mut self) -> Vec<Id> {
+        core::mem::take(&mut self.secoes_mortas)
     }
 
     // --- tempo, processadores e troca ---

@@ -468,6 +468,46 @@ impl Regioes {
         Some(Visao { de: v.de + p - base, ..v })
     }
 
+    // --- contas, para o kernel ---
+
+    /// Páginas que uma alocação passaria a efetivar.
+    pub fn novas(&self, endereco: Option<u64>, tamanho: u64, tipo: u32) -> u64 {
+        let Ok((inicio, fim)) = self.paginas(endereco.unwrap_or(self.inicio), tamanho) else {
+            return 0;
+        };
+        if tipo & EFETIVAR == 0 {
+            return 0;
+        }
+        let ja = if tipo & RESERVAR != 0 || endereco.is_none() { 0 } else { self.cobradas(inicio, fim) };
+        (fim - inicio) / PAGINA - ja
+    }
+
+    /// Páginas do trecho que podem precisar de memória só deste processo.
+    pub fn cobradas(&self, inicio: u64, fim: u64) -> u64 {
+        let Some((_, r)) = self.dona(inicio).filter(|(_, r)| fim <= r.fim) else { return 0 };
+        if r.visao.is_some() {
+            return if r.protecao & (COPIA | EXECUCAO_COPIA) != 0 { (fim - inicio) / PAGINA } else { 0 };
+        }
+        r.pedacos(inicio, fim).iter().filter(|p| p.2 != 0).map(|p| (p.1 - p.0) / PAGINA).sum()
+    }
+
+    /// Reservas e visões: início e fim de cada uma.
+    pub fn reservas(&self) -> Vec<(u64, u64, Option<Visao>)> {
+        self.reservas.iter().map(|(i, r)| (*i, r.fim, r.visao)).collect()
+    }
+
+    /// Endereços em que a página `de` de uma seção aparece e ainda é compartilhada.
+    pub fn onde(&self, secao: u32, de: u64) -> Vec<u64> {
+        self.reservas
+            .iter()
+            .filter_map(|(i, r)| {
+                let v = r.visao.filter(|v| v.secao == secao)?;
+                let e = i + de.checked_sub(v.de)?;
+                (e < r.fim && !r.particulares.contains(&e)).then_some(e)
+            })
+            .collect()
+    }
+
     // --- visões de seções ---
 
     /// Põe uma visão na memória e devolve o endereço.
@@ -518,6 +558,14 @@ pub const VER_GRAVAR: u32 = 2;
 pub const VER_LER: u32 = 4;
 pub const VER_EXECUTAR: u32 = 0x20;
 
+/// Permissões de um handle aberto pelo nome.
+pub fn acesso_aberto(pedido: u32) -> u32 {
+    // Copiar só exige ler; 8 é o outro nome público de executar.
+    pedido & (VER_LER | VER_GRAVAR | VER_EXECUTAR)
+        | if pedido & VER_COPIA != 0 { VER_LER } else { 0 }
+        | if pedido & 8 != 0 { VER_EXECUTAR } else { 0 }
+}
+
 /// Memória que vários processos podem enxergar. Aqui só ficam o tamanho e o que ela permite.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Secao {
@@ -534,12 +582,20 @@ impl Secao {
         Ok(Secao { tamanho, protecao })
     }
 
+    /// Permissões de um handle que nasce com esta proteção, nos números de `VER_*`.
+    pub fn acesso(&self) -> u32 {
+        VER_LER
+            | if self.gravavel() { VER_GRAVAR } else { 0 }
+            | if self.protecao >= EXECUCAO { VER_EXECUTAR } else { 0 }
+    }
+
     pub fn gravavel(&self) -> bool {
         self.protecao & (ESCRITA | EXECUCAO_ESCRITA) != 0
     }
 
-    /// Proteção e tamanho da visão pedida. `n` zero vai até o fim da seção.
-    pub fn visao(&self, acesso: u32, de: u64, n: u64) -> Result<(u32, u64), Falha> {
+    /// Proteção e tamanho da visão pedida por um handle com as permissões dadas. `n` zero vai até
+    /// o fim da seção.
+    pub fn visao(&self, permitido: u32, acesso: u32, de: u64, n: u64) -> Result<(u32, u64), Falha> {
         if acesso & !0xf_003f != 0 {
             return Err(Falha::Parametro);
         }
@@ -556,7 +612,8 @@ impl Secao {
         // Só executar, sem mais nada, dá uma visão sem acesso algum.
         let executa = acesso & VER_EXECUTAR != 0 && basica != NADA;
         let p = if executa { basica << 4 } else { basica };
-        if (grava && !self.gravavel()) || (executa && self.protecao < EXECUCAO) {
+        let precisa = if grava { VER_GRAVAR } else { VER_LER } | if executa { VER_EXECUTAR } else { 0 };
+        if precisa & !(permitido & self.acesso()) != 0 {
             return Err(Falha::Acesso);
         }
         if !de.is_multiple_of(GRANULO) {
