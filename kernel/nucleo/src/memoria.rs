@@ -9,6 +9,12 @@ use basculante_comum::PAGINA;
 
 /// Área em que ficam os registradores dos dispositivos, sem cache.
 const DISPOSITIVOS: u64 = 0xffff_d000_0000_0000;
+/// Pilhas do kernel, uma por thread, com espaço vazio entre elas.
+pub const PILHAS: u64 = 0xffff_c000_0000_0000;
+/// Primeiro endereço que nunca pertence a um programa.
+pub const FIM_DO_USUARIO: u64 = 0x7fff_ffff_f000;
+/// Quadros que programas não podem gastar, para o kernel continuar funcionando.
+const RESERVA: u64 = 1024;
 
 pub struct Gerente {
     quadros: Quadros<'static>,
@@ -57,6 +63,85 @@ impl Gerente {
     pub fn livres(&self) -> u64 {
         self.quadros.livres()
     }
+
+    /// Quadro para um programa, respeitando a reserva do kernel.
+    pub fn quadro_de_usuario(&mut self) -> Option<u64> {
+        if self.livres() > RESERVA { self.quadro() } else { None }
+    }
+
+    /// Quadros vizinhos, sem zerar. Devolve o endereço físico.
+    pub fn seguidos(&mut self, n: u64) -> Option<u64> {
+        self.quadros.pegar_seguidos(n).map(|q| q * PAGINA)
+    }
+
+    /// Tabela nova, com o kernel mapeado e a metade baixa vazia.
+    pub fn novo_espaco(&mut self) -> Option<u64> {
+        let r = self.quadro_de_usuario()?;
+        for i in 256..512 {
+            let v = self.ler(self.raiz, i);
+            self.gravar(r, i, v);
+        }
+        Some(r)
+    }
+
+    /// Devolve toda a memória da metade baixa e a própria tabela, que não pode estar em uso.
+    pub fn liberar_espaco(&mut self, raiz: u64) {
+        assert!(raiz != self.raiz && raiz != cpu::tabela_de_paginas(), "espaço em uso");
+        for i in 0..256 {
+            self.liberar_ramo(raiz, i, 3);
+        }
+        self.devolver(raiz);
+    }
+
+    /// `nivel` é o da tabela que contém o item; programas só têm páginas de 4 KiB.
+    fn liberar_ramo(&mut self, tabela: u64, i: usize, nivel: u32) {
+        let e = self.ler(tabela, i);
+        if e & PRESENTE == 0 {
+            return;
+        }
+        let abaixo = e & 0x000f_ffff_ffff_f000;
+        if nivel > 0 {
+            for j in 0..512 {
+                self.liberar_ramo(abaixo, j, nivel - 1);
+            }
+        }
+        self.devolver(abaixo);
+    }
+
+    /// Página nova e zerada em um programa. Devolve o endereço físico.
+    pub fn pagina_de_usuario(&mut self, raiz: u64, e: u64, opcoes: u64) -> Option<u64> {
+        let q = self.quadro_de_usuario()?;
+        if e >= FIM_DO_USUARIO || mapear(self, raiz, e, q, opcoes | USUARIO).is_err() {
+            self.devolver(q);
+            return None;
+        }
+        Some(q)
+    }
+
+    /// Chama `f` para cada pedaço, já traduzido, de um trecho que o programa pode acessar.
+    /// Nunca toca no endereço do programa: usa o espelho.
+    fn pedacos(
+        &self,
+        raiz: u64,
+        inicio: u64,
+        tamanho: usize,
+        gravar: bool,
+        mut f: impl FnMut(*mut u8, usize, usize),
+    ) -> Option<()> {
+        let fim = inicio.checked_add(tamanho as u64).filter(|f| *f <= FIM_DO_USUARIO)?;
+        let traduz = |e| {
+            traduzir(self, raiz, e).filter(|t| t.usuario && (t.gravavel || !gravar))
+        };
+        // Confere tudo antes, para nunca copiar só uma parte.
+        let paginas = || (inicio / PAGINA * PAGINA..fim).step_by(PAGINA as usize);
+        paginas().try_for_each(|p| traduz(p).map(|_| ()))?;
+        for p in paginas() {
+            let de = p.max(inicio);
+            let n = (p + PAGINA).min(fim) - de;
+            f(espelho(traduz(de)?.fisico), (de - inicio) as usize, n as usize);
+        }
+        Some(())
+    }
 }
 
 /// Monta o controle de quadros e abandona o mapeamento baixo deixado pelo boot.
@@ -98,6 +183,10 @@ pub fn iniciar(e: &Entrega) -> Result<(), &'static str> {
     // estão na metade alta.
     unsafe { cpu::trocar_tabela(g.raiz) };
     cpu::proteger_escrita();
+    // Esta parte da tabela raiz é copiada para cada programa, então precisa existir desde já.
+    let raiz = g.raiz;
+    let t = g.nova_tabela().ok_or("sem memória para as pilhas")?;
+    g.gravar(raiz, (PILHAS >> 39 & 511) as usize, t | PRESENTE | GRAVAVEL);
     GERENTE.com(|x| *x = Some(g));
     Ok(())
 }
@@ -116,6 +205,27 @@ pub fn mapear_dispositivo(fisico: u64, tamanho: u64) -> Result<u64, paginas::Err
             }
         }
         Ok(DISPOSITIVOS + fisico)
+    })
+}
+
+/// Copia de um programa. `None` se ele não pode ler o trecho inteiro.
+pub fn copiar_do_usuario(raiz: u64, de: u64, para: &mut [u8]) -> Option<()> {
+    let destino = para.as_mut_ptr();
+    com(|g| {
+        g.pedacos(raiz, de, para.len(), false, |p, i, n| {
+            // SAFETY: `p` tem `n` bytes no espelho e `i + n` cabe em `para`.
+            unsafe { core::ptr::copy_nonoverlapping(p, destino.add(i), n) }
+        })
+    })
+}
+
+/// Copia para um programa. `None` se ele não pode gravar no trecho inteiro.
+pub fn copiar_ao_usuario(raiz: u64, para: u64, de: &[u8]) -> Option<()> {
+    com(|g| {
+        g.pedacos(raiz, para, de.len(), true, |p, i, n| {
+            // SAFETY: como acima, no sentido contrário.
+            unsafe { core::ptr::copy_nonoverlapping(de.as_ptr().add(i), p, n) }
+        })
     })
 }
 
@@ -155,4 +265,9 @@ pub fn testar() -> Result<(), &'static str> {
         }
         if g.livres() != antes + 1 { Err("contagem de quadros errada") } else { Ok(()) }
     })
+}
+
+/// Endereço físico de algo que está no espelho.
+pub fn fisico<T>(p: *const T) -> u64 {
+    p as u64 - ESPELHO
 }

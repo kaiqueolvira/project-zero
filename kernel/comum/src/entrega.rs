@@ -3,7 +3,7 @@
 /// "BASCULA1" em bytes.
 pub const MAGICA: u64 = u64::from_le_bytes(*b"BASCULA1");
 /// Muda sempre que o formato mudar.
-pub const VERSAO: u32 = 1;
+pub const VERSAO: u32 = 2;
 
 /// Início do espelho de toda a memória física.
 pub const ESPELHO: u64 = 0xffff_8000_0000_0000;
@@ -16,6 +16,17 @@ pub const OPCAO_TESTE: u32 = 1;
 pub const OPCAO_FALHA: u32 = 2;
 
 pub const MAXIMO_REGIOES: usize = 512;
+pub const MAXIMO_MODULOS: usize = 12;
+
+/// Arquivo que o boot já deixou na memória: um programa, enquanto não há leitor de disco.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct Modulo {
+    /// Nome sem pasta nem extensão, completado com zeros.
+    pub nome: [u8; 16],
+    pub endereco: u64,
+    pub tamanho: u64,
+}
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
@@ -56,6 +67,8 @@ pub struct Entrega {
     pub rsdp: u64,
     /// Quanto da memória física o espelho cobre.
     pub limite_espelho: u64,
+    pub total_modulos: u64,
+    pub modulos: [Modulo; MAXIMO_MODULOS],
     pub total_regioes: u64,
     pub regioes: [Regiao; MAXIMO_REGIOES],
 }

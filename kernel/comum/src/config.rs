@@ -1,5 +1,7 @@
 //! Configuração de boot (spec B02).
 
+use crate::entrega::MAXIMO_MODULOS;
+
 pub const MAXIMO_ENTRADAS: usize = 9;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -7,6 +9,8 @@ pub struct Entrada<'a> {
     pub id: &'a str,
     pub nome: &'a str,
     pub kernel: &'a str,
+    /// Caminhos separados por espaço; o primeiro é o programa inicial.
+    pub modulos: &'a str,
     pub teste: bool,
     pub falha: bool,
 }
@@ -111,6 +115,11 @@ impl<'a> Config<'a> {
                 "nome" => e.nome = valor,
                 "kernel" if !e.kernel.is_empty() => return erro(Motivo::ChaveRepetida),
                 "kernel" => e.kernel = valor,
+                "modulos" if !e.modulos.is_empty() => return erro(Motivo::ChaveRepetida),
+                "modulos" if valor.split_whitespace().count() > MAXIMO_MODULOS => {
+                    return erro(Motivo::ValorInvalido)
+                }
+                "modulos" => e.modulos = valor,
                 "opcoes" if opcoes_vistas => return erro(Motivo::ChaveRepetida),
                 "opcoes" => {
                     opcoes_vistas = true;

@@ -57,7 +57,7 @@ pub fn mapear(
 ) -> Result<(), Erro> {
     let folha = u32::from(opcoes & GRANDE != 0);
     let tamanho = if folha == 1 { PAGINA_GRANDE } else { crate::PAGINA };
-    if virtual_ % tamanho != 0 || fisico % tamanho != 0 {
+    if !virtual_.is_multiple_of(tamanho) || !fisico.is_multiple_of(tamanho) {
         return Err(Erro::Desalinhado);
     }
     if !canonico(virtual_) || fisico & !ENDERECO != 0 {
@@ -87,7 +87,7 @@ pub fn mapear(
 
 /// Desfaz uma página de 4 KiB e devolve o quadro. Quem chama limpa o cache de tradução.
 pub fn desmapear(m: &mut impl Memoria, raiz: u64, virtual_: u64) -> Result<u64, Erro> {
-    if virtual_ % crate::PAGINA != 0 {
+    if !virtual_.is_multiple_of(crate::PAGINA) {
         return Err(Erro::Desalinhado);
     }
     if !canonico(virtual_) {

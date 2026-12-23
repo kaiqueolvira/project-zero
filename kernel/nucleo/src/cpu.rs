@@ -102,6 +102,24 @@ pub fn esquecer_pagina(e: u64) {
     unsafe { asm!("invlpg [{}]", in(reg) e, options(nostack)) }
 }
 
+/// Impede o kernel de executar ou acessar por engano a memória dos programas, se o processador
+/// souber, e permite o uso de SSE por eles. Devolve (execução, acesso).
+pub fn proteger_do_usuario() -> (bool, bool) {
+    use core::arch::x86_64::{__cpuid, __cpuid_count};
+    let b = if __cpuid(0).eax >= 7 { __cpuid_count(7, 0).ebx } else { 0 };
+    let (smep, smap) = (b & (1 << 7) != 0, b & (1 << 20) != 0);
+    // SAFETY: liga só o que o processador informou ter. O kernel nunca usa endereço de programa.
+    // Bits 9 e 10 permitem SSE; em CR0, tira a emulação (2) e liga o acompanhamento (1).
+    unsafe {
+        let (mut c4, mut c0): (u64, u64);
+        asm!("mov {}, cr4", "mov {}, cr0", out(reg) c4, out(reg) c0, options(nomem, nostack));
+        c4 |= 1 << 9 | 1 << 10 | u64::from(smep) << 20 | u64::from(smap) << 21;
+        c0 = c0 & !(1 << 2 | 1 << 3) | 1 << 1;
+        asm!("mov cr0, {}", "mov cr4, {}", in(reg) c0, in(reg) c4, options(nostack));
+    }
+    (smep, smap)
+}
+
 /// Faz o próprio kernel respeitar páginas só de leitura.
 pub fn proteger_escrita() {
     // SAFETY: liga o bit 16 (WP) de CR0; os trechos graváveis do kernel estão marcados assim.

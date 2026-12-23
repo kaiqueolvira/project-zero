@@ -15,13 +15,15 @@ fn motivo(t: &str) -> (usize, Motivo) {
 #[test]
 fn config_completa() {
     let c = Config::ler(
-        "\u{feff}# teste\r\npadrao = dois\r\nespera=3\r\n\r\n[um]\r\nkernel = \\a.elf\r\n[dois]\nnome = Segundo = 2\nkernel=\\b.elf\nopcoes = teste  falha\n"
+        "\u{feff}# teste\r\npadrao = dois\r\nespera=3\r\n\r\n[um]\r\nkernel = \\a.elf\r\n[dois]\nnome = Segundo = 2\nkernel=\\b.elf\nopcoes = teste  falha\nmodulos = \\x.elf \\y.elf\n"
             .as_bytes(),
     )
     .unwrap();
     assert_eq!((c.padrao, c.espera, c.entradas().len()), (1, 3, 2));
     assert_eq!((c.entradas()[0].nome, c.entradas()[0].kernel), ("um", "\\a.elf"));
     assert_eq!(c.entradas()[1].nome, "Segundo = 2");
+    assert_eq!((c.entradas()[0].modulos, c.entradas()[1].modulos), ("", "\\x.elf \\y.elf"));
+    assert_eq!(motivo("[a]\nmodulos = 1 2 3 4 5 6 7 8 9 a b c d"), (2, Motivo::ValorInvalido));
     assert!(c.entradas()[1].teste && c.entradas()[1].falha && !c.entradas()[0].teste);
 }
 

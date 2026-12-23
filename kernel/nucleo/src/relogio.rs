@@ -37,6 +37,11 @@ pub fn confirmar() {
     gravar(FIM, 0);
 }
 
+/// Número deste processador, para os outros controladores mandarem interrupções a ele.
+pub fn identidade() -> u8 {
+    (ler(0x20) >> 24) as u8
+}
+
 pub fn pulso() {
     PULSOS.fetch_add(1, Relaxed);
     confirmar();
@@ -96,11 +101,15 @@ pub fn iniciar(endereco: u64) -> Result<(), &'static str> {
     gravar(TEMPORIZADOR, MASCARADO);
     gravar(ESPURIO, 1 << 8 | u32::from(VETOR_ESPURIO));
     gravar(DIVISOR, 3); // divide por 16
-    gravar(INICIAL, u32::MAX);
-    if !esperar_10_ms() {
-        return Err("o temporizador de referência não respondeu");
+    // Qualquer atraso nosso só aumenta a contagem, então a menor medida é a mais certa.
+    let mut em_10_ms = u32::MAX;
+    for _ in 0..8 {
+        gravar(INICIAL, u32::MAX);
+        if !esperar_10_ms() {
+            return Err("o temporizador de referência não respondeu");
+        }
+        em_10_ms = em_10_ms.min(u32::MAX - ler(ATUAL));
     }
-    let em_10_ms = u32::MAX - ler(ATUAL);
     if em_10_ms == 0 {
         return Err("o relógio local não anda");
     }
@@ -110,8 +119,9 @@ pub fn iniciar(endereco: u64) -> Result<(), &'static str> {
     Ok(())
 }
 
-/// Milissegundos que `n` pulsos levam, medidos por um relógio independente.
-pub fn medir(c: Cronometro, n: u64) -> u64 {
+/// Milissegundos que `n` pulsos levam e o maior intervalo entre dois deles, em microssegundos,
+/// medidos por um relógio independente.
+pub fn medir(c: Cronometro, n: u64) -> (u64, u64) {
     // SAFETY: a ACPI informou esta porta, e ler não tem efeito.
     let agora = || u64::from(unsafe { entrar32(c.porta) });
     let mascara = if c.de_32_bits { 0xffff_ffff } else { 0xff_ffff };
@@ -122,13 +132,15 @@ pub fn medir(c: Cronometro, n: u64) -> u64 {
         }
     };
     mudar();
-    let (mut anterior, mut total) = (agora(), 0);
+    let (mut anterior, mut total, mut maior) = (agora(), 0, 0);
     for _ in 0..n {
         mudar();
         // Somar trecho a trecho evita perder a volta do contador de 24 bits.
         let a = agora();
-        total += a.wrapping_sub(anterior) & mascara;
+        let intervalo = a.wrapping_sub(anterior) & mascara;
+        total += intervalo;
+        maior = maior.max(intervalo);
         anterior = a;
     }
-    total * 1000 / CRONOMETRO_HZ
+    (total * 1000 / CRONOMETRO_HZ, maior * 1_000_000 / CRONOMETRO_HZ)
 }

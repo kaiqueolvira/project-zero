@@ -19,3 +19,7 @@ version = "0.1.0"
 dependencies = [
  "basculante-comum",
 ]
+
+[[package]]
+name = "basculante-usuario"
+version = "0.1.0"

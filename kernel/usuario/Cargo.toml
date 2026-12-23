@@ -1,0 +1,38 @@
+[package]
+name = "basculante-usuario"
+description = "Programas de teste do kernel, em modo usuário."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+autobins = false
+
+[lib]
+test = false
+doctest = false
+
+[[bin]]
+name = "geral"
+path = "src/bin/geral.rs"
+test = false
+
+[[bin]]
+name = "duplas"
+path = "src/bin/duplas.rs"
+test = false
+
+[[bin]]
+name = "alterna"
+path = "src/bin/alterna.rs"
+test = false
+
+[[bin]]
+name = "invalido"
+path = "src/bin/invalido.rs"
+test = false
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"

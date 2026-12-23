@@ -6,5 +6,10 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+default = ["kernel"]
+# O que precisa de alocação de memória; o boot não usa.
+kernel = []
+
 [lints.rust]
 unsafe_code = "forbid"

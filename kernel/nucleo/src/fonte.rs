@@ -12,9 +12,15 @@ pub fn desenho(c: char) -> [u8; ALTURA] {
     // Letra desconhecida vira "?".
     let g = LETRAS.get(i).unwrap_or(&LETRAS['?' as usize - 32]);
     let mut d = [0; ALTURA];
-    d[..2].copy_from_slice(&acima);
-    d[2..9].copy_from_slice(g);
-    d[9] = abaixo;
+    // A perna de g, p, q e y desce uma linha abaixo das outras letras.
+    let topo = if matches!(base, 'g' | 'p' | 'q' | 'y') { 3 } else { 2 };
+    d[topo..topo + 7].copy_from_slice(g);
+    if acima != [0; 2] {
+        // Minúsculas são mais baixas; no "i", o acento toma o lugar do pingo.
+        let linha = if base.is_ascii_lowercase() { 2 } else { 0 };
+        d[linha..linha + 2].copy_from_slice(&acima);
+    }
+    d[9] |= abaixo;
     d.map(|l| l << 1)
 }
 

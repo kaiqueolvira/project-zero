@@ -1,15 +1,23 @@
-//! Kernel do Basculante. K1: inicia, mostra texto, cuida da memória e conta o tempo.
+//! Kernel do Basculante: fases K1 (início, memória e relógio) e K2 (processos e dispositivos).
 #![no_std]
 #![no_main]
 
+extern crate alloc;
+
 mod celula;
+mod chamadas;
 mod console;
 mod cpu;
+mod entrada;
 mod firmware;
 mod fonte;
 mod interrupcoes;
 mod memoria;
+mod monte;
+mod pci;
+mod processos;
 mod relogio;
+mod virtio;
 
 use basculante_comum::entrega::*;
 
@@ -58,21 +66,40 @@ extern "C" fn entrada_kernel(e: *const Entrega) -> ! {
     if let Err(m) = relogio::iniciar(c.local) {
         panic!("relógio: {m}");
     }
+    let (execucao, acesso) = cpu::proteger_do_usuario();
+    diga!("proteção contra programas: execução {execucao}, acesso {acesso}");
+    let teste = e.opcoes & OPCAO_TESTE != 0;
+    let modulos = &e.modulos[..(e.total_modulos as usize).min(MAXIMO_MODULOS)];
+    processos::iniciar(modulos, teste);
+    match entrada::iniciar(&c, e.tela.largura, e.tela.altura) {
+        Ok((t, m)) => diga!("teclado: {t}, mouse: {m}"),
+        Err(m) => diga!("teclado e mouse: {m}"),
+    }
     cpu::ligar_interrupcoes();
     match a.cronometro {
         Some(cr) => {
-            let ms = relogio::medir(cr, relogio::PULSOS_POR_SEGUNDO);
-            diga!("relógio: {} pulsos em {ms} ms", relogio::PULSOS_POR_SEGUNDO);
+            let (ms, maior) = relogio::medir(cr, relogio::PULSOS_POR_SEGUNDO);
+            diga!(
+                "relógio: {} pulsos em {ms} ms, maior intervalo {maior} us",
+                relogio::PULSOS_POR_SEGUNDO
+            );
         }
         None => diga!("relógio: sem segunda medida"),
     }
-    if e.opcoes & OPCAO_TESTE != 0 {
-        encerrar(true);
+    let dispositivos = virtio::iniciar();
+    if teste && !dispositivos {
+        encerrar(false);
     }
-    diga!("Pronto. Nada mais a fazer nesta fase.");
-    loop {
-        cpu::esperar_interrupcao();
+    cpu::desligar_interrupcoes();
+    if modulos.is_empty() {
+        if teste {
+            encerrar(true);
+        }
+        diga!("Pronto. Nenhum programa para rodar.");
+    } else if let Err(m) = processos::iniciar_primeiro() {
+        panic!("programa inicial: {m:?}");
     }
+    processos::ocioso()
 }
 
 /// Fim: avisa o resultado e, no QEMU com `isa-debug-exit`, desliga a máquina virtual.

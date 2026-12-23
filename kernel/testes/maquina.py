@@ -14,6 +14,9 @@ import imagem
 # Saídas do `isa-debug-exit`: (valor << 1) | 1.
 CERTO, ERRADO = 0x21, 0x23
 
+# Multiplica todos os limites de tempo, para computadores muito ocupados.
+FOLGA = float(os.environ.get("BASCULANTE_FOLGA", "1"))
+
 
 def achar_qemu():
     lugares = [os.environ.get("QEMU"), shutil.which("qemu-system-x86_64")]
@@ -30,27 +33,25 @@ def achar_firmware(qemu):
     pastas += [qemu.resolve().parent / "share"]
     for p in pastas:
         if (p / "edk2-x86_64-code.fd").is_file():
-            return p / "edk2-x86_64-code.fd", p / "edk2-i386-vars.fd"
+            return p / "edk2-x86_64-code.fd"
     raise SystemExit("ERRO: firmware UEFI (edk2-x86_64-code.fd) não encontrado junto do QEMU.")
 
 
 class Maquina:
-    def __init__(self, pasta, arquivos, extras=(), memoria=192):
+    def __init__(self, pasta, arquivos, extras=(), memoria=128):
         self.pasta = Path(pasta)
         self.serial = self.pasta / "serial.txt"
         qemu = achar_qemu()
-        codigo, variaveis = achar_firmware(qemu)
-        shutil.copyfile(variaveis, self.pasta / "vars.fd")
         imagem.criar(self.pasta / "boot.img", arquivos)
         # Caminhos relativos à pasta de trabalho evitam vírgulas e espaços nas opções.
-        shutil.copyfile(codigo, self.pasta / "code.fd")
+        shutil.copyfile(achar_firmware(qemu), self.pasta / "code.fd")
         comando = [
-            str(qemu), "-machine", "q35", "-accel", "tcg", "-m", str(memoria), "-smp", "2",
+            str(qemu), "-machine", "q35", "-accel", "tcg", "-cpu", "qemu64,+smep,+smap", "-m", str(memoria), "-smp", "2",
             "-display", "none", "-no-reboot", "-nic", "none",
             "-serial", "file:serial.txt", "-qmp", "stdio",
             "-device", "isa-debug-exit,iobase=0xf4,iosize=0x04",
+            # Sem arquivo de variáveis, o firmware as guarda só na memória.
             "-drive", "if=pflash,format=raw,unit=0,readonly=on,file=code.fd",
-            "-drive", "if=pflash,format=raw,unit=1,file=vars.fd",
             "-drive", "format=raw,file=boot.img,snapshot=on",
             *extras,
         ]
@@ -61,7 +62,12 @@ class Maquina:
         )
         self.respostas = queue.Queue()
         threading.Thread(target=self._ouvir, daemon=True).start()
-        self.controle("qmp_capabilities")
+        try:
+            # A primeira abertura pode ser lenta: o antivírus confere o QEMU inteiro.
+            self.controle("qmp_capabilities", _limite=90)
+        except BaseException:
+            self.__exit__()
+            raise
 
     def __enter__(self):
         return self
@@ -83,14 +89,14 @@ class Maquina:
                 self.respostas.put(m)
         self.respostas.put(None)
 
-    def controle(self, comando, **argumentos):
+    def controle(self, comando, _limite=20, **argumentos):
         pedido = {"execute": comando}
         if argumentos:
             pedido["arguments"] = argumentos
         try:
             self.processo.stdin.write(json.dumps(pedido).encode() + b"\n")
             self.processo.stdin.flush()
-            r = self.respostas.get(timeout=20)
+            r = self.respostas.get(timeout=_limite * FOLGA)
         except (OSError, queue.Empty):
             r = None
         if r is None:
@@ -109,24 +115,33 @@ class Maquina:
             return ""
 
     def esperar_texto(self, trecho, limite=60):
-        fim = time.monotonic() + limite
-        while time.monotonic() < fim:
-            if trecho in self.texto():
+        self.esperar_condicao(lambda t: trecho in t, repr(trecho), limite)
+
+    def esperar_condicao(self, certo, nome, limite=60):
+        fim = time.monotonic() + limite * FOLGA
+        while time.monotonic() < fim and self.processo.poll() is None:
+            if certo(self.texto()):
                 return
-            if self.processo.poll() is not None:
-                break
             time.sleep(0.05)
-        if trecho not in self.texto():
-            raise AssertionError(f"não apareceu {trecho!r} em {limite} s. {self.diagnostico()}")
+        if not certo(self.texto()):
+            raise AssertionError(f"não apareceu {nome} em {limite * FOLGA:.0f} s. {self.diagnostico()}")
 
     def esperar_fim(self, limite=60):
         try:
-            return self.processo.wait(limite)
+            return self.processo.wait(limite * FOLGA)
         except subprocess.TimeoutExpired:
-            raise AssertionError(f"a máquina não terminou em {limite} s") from None
+            raise AssertionError(f"a máquina não terminou em {limite * FOLGA:.0f} s") from None
 
     def tecla(self, *codigos):
         self.controle("send-key", keys=[{"type": "qcode", "data": c} for c in codigos])
+
+    def mouse(self, x=0, y=0, botao=None):
+        eventos = [
+            {"type": "rel", "data": {"axis": e, "value": v}} for e, v in (("x", x), ("y", y)) if v
+        ]
+        if botao:
+            eventos.append({"type": "btn", "data": {"down": True, "button": botao}})
+        self.controle("input-send-event", events=eventos)
 
     def foto(self, nome="tela.ppm", **onde):
         """Imagem da tela: (largura, altura, bytes RGB)."""

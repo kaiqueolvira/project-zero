@@ -1,0 +1,152 @@
+//! Teclado e mouse PS/2 (spec D08).
+
+use crate::celula::Celula;
+use crate::cpu::{entrar8, sair8};
+use crate::interrupcoes::{VETOR_MOUSE, VETOR_TECLADO};
+use crate::memoria;
+use crate::processos;
+use crate::relogio;
+use basculante_comum::acpi::Controladores;
+use basculante_comum::entrada::{Mouse, Movimento, Teclado, Tecla};
+
+const DADOS: u16 = 0x60;
+const COMANDO: u16 = 0x64;
+
+struct Entrada {
+    teclado: Teclado,
+    mouse: Mouse,
+    largura: u32,
+    altura: u32,
+}
+
+static ENTRADA: Celula<Option<Entrada>> = Celula::nova(None);
+
+enum Mudanca {
+    Tecla(Tecla),
+    Mouse(Movimento),
+}
+
+fn estado() -> u8 {
+    // SAFETY: ler o estado do controlador não tem efeito.
+    unsafe { entrar8(COMANDO) }
+}
+
+/// Espera, com limite, o controlador aceitar um byte.
+fn enviar(porta: u16, b: u8) -> bool {
+    let livre = (0..100_000).any(|_| estado() & 2 == 0);
+    if livre {
+        // SAFETY: portas do controlador 8042, que está pronto para receber.
+        unsafe { sair8(porta, b) };
+    }
+    livre
+}
+
+fn receber() -> Option<u8> {
+    // SAFETY: só lê quando há um byte à espera.
+    (0..100_000).any(|_| estado() & 1 != 0).then(|| unsafe { entrar8(DADOS) })
+}
+
+fn esvaziar() {
+    for _ in 0..64 {
+        if estado() & 1 == 0 {
+            break;
+        }
+        receber();
+    }
+}
+
+/// Manda um byte ao mouse e confere a confirmação.
+fn mandar_ao_mouse(b: u8) -> bool {
+    enviar(COMANDO, 0xd4) && enviar(DADOS, b) && (0..4).any(|_| receber() == Some(0xfa))
+}
+
+/// Devolve (teclado, mouse). Chamada com interrupções desligadas.
+pub fn iniciar(c: &Controladores, largura: u32, altura: u32) -> Result<(bool, bool), &'static str> {
+    if estado() == 0xff {
+        return Ok((false, false));
+    }
+    // Desliga as duas portas enquanto configura.
+    enviar(COMANDO, 0xad);
+    enviar(COMANDO, 0xa7);
+    esvaziar();
+    enviar(COMANDO, 0x20);
+    let config = receber().ok_or("o controlador de teclado não respondeu")?;
+    // Interrupções das duas portas ligadas (bits 0 e 1), relógios ligados (4 e 5) e tradução
+    // para o conjunto 1 (6).
+    let nova = (config | 0x43) & !0x30;
+    enviar(COMANDO, 0x60);
+    enviar(DADOS, nova);
+    enviar(COMANDO, 0xae);
+    enviar(COMANDO, 0xa8);
+    let mouse = mandar_ao_mouse(0xf6) && mandar_ao_mouse(0xf4);
+    enviar(DADOS, 0xf4);
+    let teclado = receber() == Some(0xfa);
+    esvaziar();
+    ENTRADA.com(|e| {
+        *e = Some(Entrada {
+            teclado: Teclado::default(),
+            mouse: Mouse::default(),
+            largura: largura.max(1),
+            altura: altura.max(1),
+        })
+    });
+    ligar_linha(c, 1, VETOR_TECLADO)?;
+    ligar_linha(c, 12, VETOR_MOUSE)?;
+    Ok((teclado, mouse))
+}
+
+/// Encaminha um pedido ISA a este processador, pelo controlador de E/S.
+fn ligar_linha(c: &Controladores, irq: u8, vetor: u8) -> Result<(), &'static str> {
+    let (endereco, primeira) = c.entrada_saida.ok_or("sem controlador de E/S")?;
+    let troca = c.trocas[..c.total_trocas].iter().find(|t| t.irq == irq);
+    let entrada = troca.map_or(u32::from(irq), |t| t.entrada);
+    let base = memoria::mapear_dispositivo(endereco, 0x20).map_err(|_| "não mapeou")?;
+    let gravar = |r: u32, v: u32| {
+        // SAFETY: seleciona o registrador em +0 e grava em +0x10, na página mapeada acima.
+        unsafe {
+            (base as *mut u32).write_volatile(r);
+            ((base + 0x10) as *mut u32).write_volatile(v);
+        }
+    };
+    let n = entrada.checked_sub(primeira).filter(|n| *n < 120).ok_or("linha fora da faixa")?;
+    let baixo = u32::from(troca.is_some_and(|t| t.ativo_baixo)) << 13;
+    let nivel = u32::from(troca.is_some_and(|t| t.por_nivel)) << 15;
+    gravar(0x11 + n * 2, u32::from(relogio::identidade()) << 24);
+    gravar(0x10 + n * 2, u32::from(vetor) | baixo | nivel);
+    Ok(())
+}
+
+/// Lê tudo o que chegou e entrega aos programas.
+pub fn atender() {
+    for _ in 0..64 {
+        let s = estado();
+        if s & 1 == 0 {
+            break;
+        }
+        // SAFETY: há um byte à espera.
+        let b = unsafe { entrar8(DADOS) };
+        let mudanca = ENTRADA.com(|e| {
+            let e = e.as_mut()?;
+            // O bit 5 diz que o byte veio do mouse.
+            let m = if s & 0x20 != 0 {
+                Mudanca::Mouse(e.mouse.byte(b)?)
+            } else {
+                Mudanca::Tecla(e.teclado.byte(b)?)
+            };
+            Some((m, e.largura, e.altura))
+        });
+        match mudanca {
+            Some((Mudanca::Mouse(m), l, a)) => {
+                processos::com(|x| x.ponteiro.mover(m, l, a));
+            }
+            // Fila cheia: a tecla nova se perde, sem estragar a contagem.
+            Some((Mudanca::Tecla(t), ..)) => processos::com(|x| {
+                x.teclas.push_back(t);
+                if x.estado.soltar_semaforo(x.sinal_teclas, 1).is_err() {
+                    x.teclas.pop_back();
+                }
+            }),
+            None => {}
+        }
+    }
+}

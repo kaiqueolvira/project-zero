@@ -3,11 +3,20 @@
 //! Tudo aqui é código seguro e testado no computador comum com `cargo test`.
 #![no_std]
 
+#[cfg(feature = "kernel")]
+extern crate alloc;
+
 pub mod acpi;
 pub mod config;
 pub mod elf;
+pub mod entrada;
 pub mod entrega;
+#[cfg(feature = "kernel")]
+pub mod escala;
+#[cfg(feature = "kernel")]
+pub mod estado;
 pub mod paginas;
+pub mod pci;
 pub mod quadros;
 
 /// Tamanho da página básica do x86-64.

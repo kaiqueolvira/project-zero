@@ -33,6 +33,7 @@ def compilar():
     (ALVO / "reserva.elf").write_bytes(kernel.read_bytes())
     cargo("-p", "basculante-nucleo", "--target", "x86_64-unknown-none")
     (ALVO / "kernel.elf").write_bytes(kernel.read_bytes())
+    cargo("-p", "basculante-usuario", "--target", "x86_64-unknown-none")
 
 
 def disco(config, **troca):
@@ -48,8 +49,20 @@ def disco(config, **troca):
     return a
 
 
-def config(opcoes="teste", padrao="principal", espera=0):
-    linha = f"opcoes = {opcoes}\n" if opcoes else ""
+PROGRAMAS = ALVO / "x86_64-unknown-none/release"
+
+
+def com_programas(*nomes, opcoes="teste"):
+    """Disco cujo kernel inicia o primeiro programa da lista."""
+    lista = " ".join(f"\\bascula\\{n}.elf" for n in nomes)
+    return disco(
+        config(opcoes, extra=f"modulos = {lista}\n"),
+        **{n: (PROGRAMAS / n).read_bytes() for n in nomes},
+    )
+
+
+def config(opcoes="teste", padrao="principal", espera=0, extra=""):
+    linha = (f"opcoes = {opcoes}\n" if opcoes else "") + extra
     return (
         f"padrao = {padrao}\nespera = {espera}\n"
         f"[principal]\nnome = Basculante\nkernel = \\bascula\\kernel.elf\n{linha}"
@@ -64,12 +77,16 @@ def tem(texto, *trechos):
 
 def caso_inicio(pasta):
     """Boot, memória, relógio e fim com código certo."""
-    with Maquina(pasta, disco(config())) as m:
+    # O tempo da máquina virtual segue as instruções, não o relógio do computador. Sem isso, uma
+    # pausa do QEMU em computador ocupado perde pulsos e reprova um kernel certo.
+    tempo = ["-icount", "shift=2,sleep=off"]
+    with Maquina(pasta, disco(config()), tempo) as m:
         assert m.esperar_fim() == CERTO, "código de saída errado"
         t = m.texto()
     tem(t, "kernel principal no ar", "memória virtual: ok", "processadores: 2", "RESULTADO: certo")
-    ms = int(re.search(r"relógio: 100 pulsos em (\d+) ms", t)[1])
-    assert 950 <= ms <= 1050, f"100 pulsos deveriam levar 1000 ms, levaram {ms}"
+    ms, maior = map(int, re.search(r"100 pulsos em (\d+) ms, maior intervalo (\d+) us", t).groups())
+    assert 990 <= ms <= 1010, f"100 pulsos deveriam levar 1000 ms, levaram {ms}"
+    assert maior <= 10_100, f"algum pulso atrasou: {maior} us entre dois deles"
 
 
 def caso_tela(pasta):
@@ -124,6 +141,94 @@ def caso_disco_ruim(pasta):
             assert "no ar" not in m.texto()
 
 
+def caso_programas(pasta):
+    """Isolamento, objetos, divisão do tempo e memória, testados de dentro de um programa."""
+    with Maquina(pasta, com_programas("geral", "invalido", "alterna")) as m:
+        assert m.esperar_fim(150) == CERTO
+        t = m.texto()
+    tem(t, "acesso true", "execução true", "[geral] tudo certo", "terminou com 0")
+    assert t.count("[kernel] invalido (") >= 15, "faltou informar programas encerrados"
+    print("   ", *re.findall(r"\[geral\] (.*)", t), sep="\n    ")
+
+
+def caso_duplas(pasta):
+    """Dois processos isolados se alternam e leem o teclado; o ponteiro segue o mouse."""
+    with Maquina(pasta, com_programas("duplas", "alterna")) as m:
+        for i, letra in enumerate("abcdef"):
+            # Os dois precisam estar na fila, ou ter terminado, para a ordem ser conferida.
+            m.esperar_condicao(
+                lambda t: t.count("] esperando tecla") >= min(i + 2, 6), "programas à espera"
+            )
+            m.tecla(letra)
+            m.esperar_texto(f"] leu {letra}\n")
+        m.esperar_texto("[duplas] mexa o mouse")
+        m.mouse(x=40, y=25)
+        time.sleep(0.3)
+        m.mouse(botao="left")
+        assert m.esperar_fim() == CERTO
+        t = m.texto()
+    voltas = re.findall(r"\[([AB])\] volta", t)
+    assert voltas.count("A") == voltas.count("B") == 12
+    trocas = sum(x != y for x, y in zip(voltas, voltas[1:]))
+    assert trocas >= 6, f"só {trocas} trocas entre os processos: {voltas}"
+    enderecos = set(re.findall(r"variável em (\S+)", t))
+    assert len(enderecos) == 1, f"deveriam usar o mesmo endereço: {enderecos}"
+    quem = re.findall(r"\[([AB])\] leu", t)
+    assert quem.count("A") == quem.count("B") == 3, f"teclas mal divididas: {quem}"
+    tem(t, "ponteiro em 40, 25, botões 1")
+    print(f"    {trocas} trocas em 24 voltas; teclas lidas por {''.join(quem)}")
+
+
+def lista_pci(barramentos):
+    for b in barramentos:
+        for d in b["devices"]:
+            yield (
+                f"{b['bus']:02x}:{d['slot']:02x}.{d['function']} "
+                f"{d['id']['vendor']:04x}:{d['id']['device']:04x} "
+                f"classe {d['class_info']['class']:04x}"
+            )
+            if "bus" in (p := d.get("pci_bridge", {})):
+                yield from lista_pci([{"bus": p["bus"]["secondary"], "devices": p["devices"]}])
+
+
+def caso_dispositivos(pasta):
+    """PCI igual ao do QEMU; disco lido e gravado; pacote enviado e recebido; imagem mostrada."""
+    pasta = Path(pasta)
+    segundo = os.urandom(512)
+    marca = b"BASCULANTE DISCO DE TESTE".ljust(512, b"\0")
+    (pasta / "dados.img").write_bytes((marca + segundo).ljust(1 << 20, b"\0"))
+    extras = [
+        "-drive", "if=none,id=dados,format=raw,file=dados.img",
+        "-device", "virtio-blk-pci,drive=dados",
+        "-netdev", "user,id=rede,restrict=on", "-device", "virtio-net-pci,netdev=rede",
+        "-object", "filter-dump,id=copia,netdev=rede,file=rede.pcap",
+        "-device", "virtio-gpu-pci,id=placa",
+        # Uma ponte com um dispositivo atrás, para provar a busca em outros barramentos.
+        "-device", "pcie-root-port,id=ponte,chassis=1", "-device", "virtio-rng-pci,bus=ponte",
+    ]
+    with Maquina(pasta, disco(config(opcoes="")), extras) as m:
+        m.esperar_texto("Pronto.")
+        t = m.texto()
+        esperado = sorted(lista_pci(m.controle("query-pci")))
+        largura, altura, p = m.foto("placa.ppm", device="placa")
+        m.controle("quit")
+        m.esperar_fim()
+    assert "FALHOU" not in t, re.search(r".*FALHOU.*", t)[0]
+    visto = sorted(x[:-2] for x in re.findall(r"^pci (.*)$", t, re.M))
+    assert visto == esperado, f"\nkernel: {visto}\nQEMU:   {esperado}"
+    tem(t, "disco: 2048 setores", "leitura e gravação certas", "rede: resposta recebida")
+    assert int(re.search(r"certas, (\d+) interrup", t)[1]) >= 5, "o disco não interrompeu"
+    dados = (pasta / "dados.img").read_bytes()
+    assert dados[:512] == marca and dados[512:1024] == segundo == dados[1024:1536]
+    assert not any(dados[1536:]), "gravou onde não devia"
+    pergunta = bytes.fromhex("0806000108000604 0001".replace(" ", ""))
+    assert pergunta in (pasta / "rede.pcap").read_bytes(), "o pacote não saiu"
+    assert (largura, altura) == (640, 480), (largura, altura)
+    cores = [p[(y * 640 + 320) * 3 :][:3].hex() for y in (60, 180, 300, 420)]
+    assert cores == ["d04a3a", "3aa85a", "3a6ad0", "e0b830"], cores
+    print(f"    {len(visto)} dispositivos PCI iguais aos do QEMU")
+
+
 def principal(argumentos):
     casos = {k[5:]: v for k, v in globals().items() if k.startswith("caso_")}
     pedidos = [a for a in argumentos if not a.startswith("--")]
@@ -143,7 +248,7 @@ def principal(argumentos):
                 r = f"FALHOU: {e or type(e).__name__}"
                 if not isinstance(e, AssertionError):
                     traceback.print_exc()
-                for s in Path(pasta).rglob("serial.txt"):
+                for s in [*Path(pasta).rglob("serial.txt"), *Path(pasta).rglob("qemu.txt")]:
                     print(f"--- {s.name}\n{s.read_bytes().decode('utf-8', 'replace')[-3000:]}\n---")
             print(f"{nome}: {r} ({time.monotonic() - inicio:.1f} s)", flush=True)
     print("TUDO CERTO" if not falhas else f"{falhas} caso(s) com falha")

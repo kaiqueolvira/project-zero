@@ -1,16 +1,23 @@
 //! Segmentos, tabela de interrupções e entrada comum (spec K01).
 
 use crate::celula::Celula;
-use crate::{cpu, diga, relogio};
+use crate::{chamadas, cpu, diga, entrada, processos, relogio, virtio};
 use core::arch::{asm, global_asm};
 use core::mem::size_of;
 
 pub const CODIGO_KERNEL: u16 = 0x08;
 pub const DADOS_KERNEL: u16 = 0x10;
+pub const DADOS_USUARIO: u16 = 0x18 | 3;
+pub const CODIGO_USUARIO: u16 = 0x20 | 3;
 const TAREFA: u16 = 0x28;
 
 /// Interrupções de dispositivos começam aqui; abaixo ficam as exceções.
 pub const VETOR_RELOGIO: u8 = 0x40;
+pub const VETOR_TECLADO: u8 = 0x41;
+pub const VETOR_MOUSE: u8 = 0x42;
+pub const VETOR_DISCO: u8 = 0x43;
+/// Por aqui os programas chamam o kernel.
+const VETOR_CHAMADA: u8 = 0x80;
 pub const VETOR_ESPURIO: u8 = 0xff;
 
 /// Registradores na ordem em que a entrada comum os empilha.
@@ -63,15 +70,42 @@ global_asm!(
     "mov rdi, rsp",
     // Aqui a pilha está alinhada a 16: o processador a alinha e empilhamos 22 valores.
     "call {tratar}",
+    "saida_comum:",
     "pop r15", "pop r14", "pop r13", "pop r12", "pop r11", "pop r10", "pop r9", "pop r8",
     "pop rbp", "pop rdi", "pop rsi", "pop rdx", "pop rcx", "pop rbx", "pop rax",
     "add rsp, 16",
     "iretq",
+    // Primeira vez de uma thread: a pilha já tem o quadro com que ela começa.
+    ".globl partida_thread",
+    "partida_thread:",
+    "call {recolher}",
+    "jmp saida_comum",
     tratar = sym tratar,
+    recolher = sym processos::recolher,
 );
 
 extern "C" {
     static entradas_interrupcao: u8;
+}
+
+impl Quadro {
+    /// Estado inicial de uma thread de programa.
+    pub fn de_usuario(entrada: u64, argumento: u64, pilha: u64) -> Self {
+        // SAFETY: só há números, e zero vale para todos.
+        let mut q: Quadro = unsafe { core::mem::zeroed() };
+        q.rip = entrada;
+        q.rdi = argumento;
+        // Como se alguém tivesse chamado a função: alinhada a 16, menos o endereço de volta.
+        q.rsp = (pilha & !15) - 8;
+        q.cs = CODIGO_USUARIO.into();
+        q.ss = DADOS_USUARIO.into();
+        q.indicadores = 0x202; // interrupções ligadas
+        q
+    }
+
+    fn de_programa(&self) -> bool {
+        self.cs & 3 == 3
+    }
 }
 
 #[repr(C, packed)]
@@ -154,7 +188,7 @@ pub fn iniciar() {
             p[0] = e & 0xffff
                 | u64::from(CODIGO_KERNEL) << 16
                 | pilha << 32
-                | 0x8e << 40
+                | (if v == usize::from(VETOR_CHAMADA) { 0xee } else { 0x8e }) << 40
                 | (e >> 16 & 0xffff) << 48;
             p[1] = e >> 32;
         }
@@ -196,6 +230,11 @@ pub fn iniciar() {
     });
 }
 
+/// Pilha que o processador usa ao sair de um programa para o kernel.
+pub fn definir_pilha(topo: u64) {
+    TABELAS.com(|t| t.tarefa.pilhas[0] = topo);
+}
+
 const EXCECOES: [&str; 22] = [
     "divisão", "depuração", "NMI", "ponto de parada", "estouro", "limite", "instrução inválida",
     "sem coprocessador", "falha dupla", "9", "tarefa inválida", "segmento ausente", "pilha",
@@ -207,6 +246,12 @@ extern "C" fn tratar(q: &mut Quadro) {
     match q.vetor as u8 {
         v @ 0..=31 => {
             let nome = EXCECOES.get(usize::from(v)).unwrap_or(&"reservada");
+            // NMI, falha dupla e erro de máquina não são culpa do programa.
+            if q.de_programa() && !matches!(v, 2 | 8 | 18) {
+                let endereco = if v == 14 { cpu::endereco_da_falha() } else { 0 };
+                processos::falha_do_programa(nome, q.rip, endereco);
+                return;
+            }
             diga!("FALHA no kernel: {nome} (vetor {v}, erro {:#x})", q.erro);
             diga!("  instrução {:#x}, pilha {:#x}", q.rip, q.rsp);
             if v == 14 {
@@ -214,9 +259,25 @@ extern "C" fn tratar(q: &mut Quadro) {
             }
             crate::encerrar(false)
         }
-        VETOR_RELOGIO => relogio::pulso(),
+        VETOR_RELOGIO => {
+            relogio::pulso();
+            processos::pulso();
+        }
+        VETOR_TECLADO | VETOR_MOUSE => {
+            entrada::atender();
+            relogio::confirmar();
+        }
+        VETOR_DISCO => {
+            virtio::interrupcao();
+            relogio::confirmar();
+        }
+        VETOR_CHAMADA => chamadas::tratar(q),
         // O espúrio não recebe confirmação; os demais não têm quem os use ainda.
         VETOR_ESPURIO => {}
         _ => relogio::confirmar(),
+    }
+    // O kernel não é interrompido no meio: só troca de thread ao voltar para um programa.
+    if q.de_programa() {
+        processos::trocar_se_convem();
     }
 }

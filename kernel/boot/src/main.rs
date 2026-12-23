@@ -311,12 +311,34 @@ fn iniciar(b: &mut Boot) -> Result<core::convert::Infallible, Falha> {
         }
     };
 
+    let mut modulos = [Modulo::default(); MAXIMO_MODULOS];
+    let mut total_modulos = 0;
+    for caminho in escolhida.modulos.split_whitespace().take(MAXIMO_MODULOS) {
+        let dados = b.arquivo(raiz_disco, caminho).inspect_err(|_| {
+            let _ = writeln!(b, "módulo {caminho}:");
+        })?;
+        let m = &mut modulos[total_modulos];
+        let nome = caminho.rsplit('\\').next().unwrap_or(caminho);
+        let nome = nome.split('.').next().unwrap_or(nome);
+        m.nome.iter_mut().zip(nome.bytes()).for_each(|(d, c)| *d = c.to_ascii_lowercase());
+        (m.endereco, m.tamanho) = (dados.as_ptr() as u64, dados.len() as u64);
+        total_modulos += 1;
+    }
+
+    let cr4: u64;
+    // SAFETY: só leitura de um registrador, permitida ao aplicativo de boot.
+    unsafe { core::arch::asm!("mov {}, cr4", out(reg) cr4, options(nomem, nostack)) };
+    if cr4 & (1 << 12) != 0 {
+        return Err(Falha("o firmware usa 5 níveis de páginas, ainda sem suporte", 0));
+    }
+
     let tela = b.tela();
     let mapa = b.paginas(PAGINAS_MAPA)?;
     let (bytes, item, _) = b.mapa(mapa)?;
-    // Tipos 11 e 12 são dispositivos, não memória. O mínimo cobre a área usual deles.
+    // Só memória de verdade (1 a 7) e tabelas ACPI (9 e 10): áreas reservadas podem ficar longe,
+    // sem nada atrás. O mínimo cobre a área usual dos dispositivos.
     let mut limite = descritores(mapa, bytes, item)
-        .filter(|d| d.tipo != 11 && d.tipo != 12)
+        .filter(|d| matches!(d.tipo, 1..=7 | 9 | 10))
         .map(|d| d.inicio + d.paginas * PAGINA)
         .fold(4 << 30, u64::max);
     limite = limite
@@ -350,6 +372,8 @@ fn iniciar(b: &mut Boot) -> Result<core::convert::Infallible, Falha> {
     e.tela = tela;
     e.rsdp = rsdp;
     e.limite_espelho = limite;
+    e.modulos = modulos;
+    e.total_modulos = total_modulos as u64;
 
     // O firmware pode mudar o mapa no meio; nesse caso a especificação manda ler de novo.
     let mut tentativas = 0;
