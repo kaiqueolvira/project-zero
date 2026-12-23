@@ -5,6 +5,7 @@ use crate::interrupcoes::{indice, VETOR_AVISO, VETOR_ESPURIO, VETOR_RELOGIO};
 use crate::memoria;
 use basculante_comum::acpi::{Cronometro, CRONOMETRO_HZ};
 use basculante_comum::estado::MAXIMO_CPUS;
+use basculante_comum::volume::Hora;
 use core::sync::atomic::{AtomicU32, AtomicU64, AtomicU8, Ordering::Relaxed};
 
 /// Um pulso a cada 15,625 ms, como o Windows costuma usar.
@@ -264,4 +265,39 @@ pub fn medir(c: Cronometro, n: u64) -> (u64, u64) {
         anterior = a;
     }
     (total * 1000 / CRONOMETRO_HZ, maior * 1_000_000 / CRONOMETRO_HZ)
+}
+
+/// Data e hora do relógio com bateria do computador.
+pub fn hora() -> Hora {
+    let ler = |r: u8| {
+        // SAFETY: portas do relógio com bateria; escolher o registrador e ler não muda a hora.
+        unsafe {
+            sair8(0x70, r);
+            entrar8(0x71)
+        }
+    };
+    let todos = || {
+        // Durante a virada do segundo os números não valem; ela dura menos de 2 ms.
+        let _ = (0..100_000).find(|_| ler(10) & 0x80 == 0);
+        [0, 2, 4, 7, 8, 9].map(ler)
+    };
+    let mut v = todos();
+    for _ in 0..4 {
+        let outra = todos();
+        if outra == v {
+            break;
+        }
+        v = outra;
+    }
+    let formato = ler(11);
+    let tarde = formato & 2 == 0 && v[2] & 0x80 != 0;
+    v[2] &= 0x7f;
+    if formato & 4 == 0 {
+        v = v.map(|b| (b >> 4) * 10 + (b & 15));
+    }
+    if formato & 2 == 0 {
+        v[2] = v[2] % 12 + if tarde { 12 } else { 0 };
+    }
+    let [segundo, minuto, hora, dia, mes, ano] = v;
+    Hora { ano: 2000 + u16::from(ano), mes, dia, hora, minuto, segundo }
 }

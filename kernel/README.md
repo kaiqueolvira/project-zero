@@ -1,6 +1,6 @@
 # Kernel próprio (trilha K)
 
-Boot UEFI, kernel e programas de teste para x86-64. As partes K01 a K05 rodam no QEMU, com até 16 processadores (provado com 4); **nada foi testado iniciando um PC real**.
+Boot UEFI, kernel e programas de teste para x86-64. As partes K01 a K07 e D05 rodam no QEMU, com até 16 processadores (provado com 4); **nada foi testado iniciando um PC real**.
 
 | Pasta | O que é |
 |---|---|
@@ -35,6 +35,19 @@ O segundo comando compila tudo, liga uma máquina virtual de 128 MB por caso e s
 
 No Windows com a "Plataforma do Hipervisor do Windows" ligada, `BASCULANTE_HARDWARE=1` usa o processador de verdade em vez do imitado. É mais rápido e é o único modo que prova os erros de conta do SSE, que o processador imitado não gera.
 
+Casos de arquivos:
+
+| Caso | O que prova |
+|---|---|
+| `arquivos` | Respostas iguais às do Windows em FAT32 e exFAT |
+| `cancelar` | Leituras canceladas em disco lento não deixam nada |
+| `desligar` | A máquina é morta no meio das gravações e religada |
+| `energia` | O disco é refeito como ficaria com a energia cortada em pontos sorteados |
+
+`BASCULANTE_SEMENTE` muda o sorteio, `BASCULANTE_QUEDAS` e `BASCULANTE_CORTES` a quantidade, e `BASCULANTE_GUARDAR=pasta` guarda as imagens de `desligar` e as que falharem. `python testes/volume.py conferir <imagem>` confere uma imagem FAT32 ou exFAT com um verificador que não usa código do kernel.
+
+O kernel usa como volume o primeiro disco virtio que comece com FAT32 ou exFAT, sem partições.
+
 A prova de uma hora do relógio (K01):
 
 ```powershell
@@ -48,8 +61,8 @@ cargo build --release -p basculante-diferencial
 target/release/basculante-diferencial.exe <sorteios> <semente> <modo>
 ```
 
-Modos: `objetos`, `processos`, `memoria`, `falhas`, `acessos`, `afinidade` e `tempo`. O comparador só usa funções públicas do Windows.
+Modos: `objetos`, `processos`, `memoria`, `falhas`, `acessos`, `afinidade`, `tempo`, `arquivos` e `cancelar`. O comparador só usa funções públicas do Windows.
 
-Os modos `gravar-memoria`, `gravar-objetos` e `gravar-processos` recebem também um arquivo e guardam as respostas do Windows. Os programas `rastro`, `objetos` e `familia` repetem os arquivos de `usuario/src/*.bin` dentro do nosso kernel e exigem as mesmas respostas. Para testar com outra semente, grave por cima do arquivo e rode o caso de mesmo nome.
+Os modos `gravar-memoria`, `gravar-objetos` e `gravar-processos` recebem também um arquivo e guardam as respostas do Windows. O modo `arquivos` também grava, se receber um arquivo. Os programas `rastro`, `objetos`, `familia` e `arquivos` repetem os arquivos de `usuario/src/*.bin` dentro do nosso kernel e exigem as mesmas respostas. Para testar com outra semente, grave por cima do arquivo e rode o caso de mesmo nome.
 
 Rode de dentro de `kernel/`: o endereço do kernel depende de `kernel/.cargo/config.toml`.

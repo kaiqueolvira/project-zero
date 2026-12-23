@@ -1,0 +1,584 @@
+//! Pedidos de entrada e saída em arquivos (specs K06 e K07).
+//!
+//! Uma thread do kernel é a única dona do volume. Os programas põem pedidos em uma fila; enquanto
+//! o disco trabalha, a dona dorme e os outros rodam. Um pedido que sai da lista foi cancelado: a
+//! dona percebe antes de tocar na memória do programa.
+
+use crate::processos::{self, com, Exec};
+use crate::virtio::{self, Disco};
+use crate::{diga, memoria, relogio, trava};
+use alloc::collections::{BTreeMap, VecDeque};
+use alloc::string::String;
+use alloc::vec::Vec;
+use basculante_comum::arquivos::{Arquivos, Disposicao, NO_FIM};
+use basculante_comum::cache::{self, FalhaDeDisco};
+use basculante_comum::estado::{Erro, Id, Tipo, TEMPO_ESGOTADO};
+use basculante_comum::volume::{Falha, Formato, Volume};
+
+/// Leituras e gravações andam aos pedaços, para o cancelamento valer logo.
+const PEDACO: usize = 64 << 10;
+/// Uma mudança vai ao disco no máximo este tempo depois.
+const ESPERA_PARA_GRAVAR: u64 = 1000;
+/// Quanto se lê adiante quando a leitura segue em ordem.
+const ADIANTE: u64 = 256 << 10;
+const MAXIMO_PEDIDOS: usize = 4096;
+
+/// Usa e avança a posição guardada no arquivo.
+pub const NA_POSICAO: u64 = u64::MAX - 1;
+
+// Códigos de erro públicos do Windows.
+const SEM_ACESSO_A_MEMORIA: u32 = 998;
+const CABE_POUCO: u32 = 122;
+pub const CANCELADO: u32 = 995;
+pub const PENDENTE: u32 = 997;
+pub const NADA_A_CANCELAR: u32 = 1168;
+
+/// Falha de arquivo, como o programa a recebe: um número negativo com o código do Windows.
+pub fn falha(codigo: u32) -> u64 {
+    -(1000 + i64::from(codigo)) as u64
+}
+
+pub enum Op {
+    Abrir { caminho: String, acesso: u32, compartilha: u32, disposicao: Disposicao, opcoes: u32, herda: bool },
+    Ler,
+    Gravar,
+    /// Tamanho, posição e outras coisas de um arquivo aberto.
+    NoAberto { qual: u64, valor: u64 },
+    NoCaminho { qual: u64, a: String, b: String, valor: u64 },
+    Fechar,
+    Descarregar,
+    /// O programa inicial terminou com este código.
+    Desligar(u32),
+}
+
+pub struct Pedido {
+    pub op: Op,
+    pub objeto: Id,
+    pub aberto: u32,
+    /// Memória do programa.
+    pub onde: u64,
+    pub n: u64,
+    pub pos: u64,
+    /// Estrutura do programa que recebe o resultado; zero se a thread espera por ele.
+    pub sobreposto: u64,
+    /// O que sinalizar no fim.
+    pub evento: Id,
+    pub thread: Id,
+    pub processo: Id,
+    pub resultado: Option<u64>,
+}
+
+impl Pedido {
+    pub fn novo(op: Op) -> Self {
+        Pedido {
+            op, objeto: 0, aberto: 0, onde: 0, n: 0, pos: 0, sobreposto: 0, evento: 0, thread: 0, processo: 0,
+            resultado: None,
+        }
+    }
+}
+
+/// Pedidos feitos e ainda não terminados.
+#[derive(Default)]
+pub struct Fila {
+    pedidos: BTreeMap<u64, Pedido>,
+    ordem: VecDeque<u64>,
+    proximo: u64,
+    /// Conta os pedidos em `ordem`.
+    chegou: Id,
+    /// A interrupção do disco liga.
+    pub disco: Id,
+    /// Abertos, leituras e gravações no disco e blocos no cache, para os testes.
+    pub contas: [u64; 4],
+}
+
+impl Fila {
+    pub fn total(&self) -> usize {
+        self.pedidos.len()
+    }
+}
+
+impl Exec {
+    fn enfileirar(&mut self, p: Pedido) -> Result<u64, Erro> {
+        let f = self.arquivos.as_mut().ok_or(Erro::NaoSuportado)?;
+        if f.pedidos.len() >= MAXIMO_PEDIDOS && p.thread != 0 {
+            return Err(Erro::Limite);
+        }
+        f.proximo += 1;
+        f.pedidos.insert(f.proximo, p);
+        f.ordem.push_back(f.proximo);
+        let (id, chegou) = (f.proximo, f.chegou);
+        self.estado.soltar_semaforo(chegou, 1)?;
+        Ok(id)
+    }
+
+    /// Pedido sem ninguém à espera.
+    fn mandar(&mut self, op: Op, aberto: u32) {
+        let r = self.enfileirar(Pedido { aberto, ..Pedido::novo(op) });
+        assert!(r.is_ok(), "pedido interno recusado");
+    }
+
+    pub fn desligar(&mut self, codigo: u32) {
+        self.mandar(Op::Desligar(codigo), 0);
+    }
+
+    /// Objeto, número da abertura e se é assíncrono. O handle precisa ter algum dos acessos.
+    pub fn arquivo(&self, p: Id, h: u32, acesso: u32) -> Result<(Id, u32, bool), Erro> {
+        let h = self.estado.handle(p, h)?;
+        let Some(&Tipo::Arquivo { aberto, assincrono, .. }) = self.estado.tipo(h.objeto) else {
+            return Err(Erro::TipoErrado);
+        };
+        if acesso != 0 && h.acesso & acesso == 0 {
+            return Err(Erro::AcessoNegado);
+        }
+        Ok((h.objeto, aberto, assincrono))
+    }
+
+    /// Entrega o resultado ao programa e esquece o pedido.
+    fn entregar(&mut self, p: Pedido, codigo: u32, n: u64) {
+        // O programa pode ter acabado ou liberado a memória; nesse caso ninguém vai olhar.
+        let mut b = [0; 16];
+        b[..8].copy_from_slice(&u64::from(codigo).to_le_bytes());
+        b[8..].copy_from_slice(&n.to_le_bytes());
+        let _ = self.copiar_ao_usuario(p.processo, p.sobreposto, &b);
+        let _ = self.estado.mudar_evento(if p.evento != 0 { p.evento } else { p.objeto }, true);
+        self.largar(p);
+    }
+
+    fn largar(&mut self, p: Pedido) {
+        for o in [p.evento, p.objeto] {
+            if o != 0 {
+                self.estado.soltar(o);
+            }
+        }
+    }
+
+    fn fila(&mut self) -> &mut Fila {
+        self.arquivos.as_mut().expect("há volume")
+    }
+
+    fn vivo(&mut self, id: u64) -> bool {
+        self.fila().pedidos.get(&id).is_some_and(|p| p.resultado.is_none())
+    }
+
+    fn terminar(&mut self, id: u64, r: Result<u64, u32>) {
+        if !self.vivo(id) {
+            return;
+        }
+        let f = self.fila();
+        let p = f.pedidos.get_mut(&id).expect("vivo");
+        if p.sobreposto == 0 {
+            p.resultado = Some(r.unwrap_or_else(falha));
+            let (e, sozinho) = (p.evento, p.thread == 0);
+            if sozinho {
+                f.pedidos.remove(&id);
+            } else {
+                let _ = self.estado.mudar_evento(e, true);
+            }
+            return;
+        }
+        let p = f.pedidos.remove(&id).expect("vivo");
+        match r {
+            Ok(n) => self.entregar(p, 0, n),
+            Err(c) => self.entregar(p, c, 0),
+        }
+    }
+
+    /// Cancela os pedidos escolhidos e diz quantos eram. Quando volta, a memória do programa não
+    /// é mais tocada por eles.
+    fn cancelar(&mut self, quais: impl Fn(&Pedido) -> bool) -> usize {
+        let Some(f) = &self.arquivos else { return 0 };
+        let lista: Vec<u64> =
+            f.pedidos.iter().filter(|(_, p)| p.resultado.is_none() && p.thread != 0 && quais(p)).map(|p| *p.0).collect();
+        lista.iter().for_each(|id| self.terminar(*id, Err(CANCELADO)));
+        lista.len()
+    }
+
+    /// Cancela pedidos assíncronos deste processo no arquivo.
+    pub fn cancelar_do_arquivo(&mut self, processo: Id, objeto: Id, sobreposto: u64, thread: Option<Id>) -> usize {
+        self.cancelar(|p| {
+            p.processo == processo
+                && p.objeto == objeto
+                && p.sobreposto != 0
+                && (sobreposto == 0 || p.sobreposto == sobreposto)
+                && thread.is_none_or(|t| p.thread == t)
+        })
+    }
+
+    /// Interrompe a leitura ou a gravação pela qual a thread espera.
+    pub fn cancelar_espera(&mut self, thread: Id) -> usize {
+        self.cancelar(|p| p.thread == thread && p.sobreposto == 0 && matches!(p.op, Op::Ler | Op::Gravar))
+    }
+
+    /// Uma thread que acabou leva junto o que pediu.
+    pub fn cancelar_da_thread(&mut self, thread: Id) {
+        self.cancelar(|p| p.thread == thread);
+        let Some(f) = &mut self.arquivos else { return };
+        let restos: Vec<u64> = f.pedidos.iter().filter(|p| p.1.thread == thread).map(|p| *p.0).collect();
+        for id in restos {
+            let p = self.fila().pedidos.remove(&id).expect("listado");
+            self.largar(p);
+        }
+    }
+
+    /// Fecha no volume os arquivos cujo último handle se foi.
+    pub fn recolher_arquivos(&mut self) {
+        for (objeto, aberto) in self.estado.recolher_arquivos() {
+            self.cancelar(|p| p.objeto == objeto);
+            self.mandar(Op::Fechar, aberto);
+        }
+    }
+}
+
+/// Faz o pedido e espera a resposta. Não pode haver memória alocada na pilha de quem chama.
+pub fn pedir(p: Pedido) -> Result<u64, Erro> {
+    let (id, evento) = com(|x| {
+        let (thread, processo) = x.quem();
+        let evento = x.estado.criar_solto(Tipo::Evento { sinal: false, manual: true });
+        if p.objeto != 0 {
+            x.estado.segurar(p.objeto);
+        }
+        let objeto = p.objeto;
+        let r = x.enfileirar(Pedido { thread, processo, evento, sobreposto: 0, ..p });
+        if r.is_err() {
+            x.estado.soltar(evento);
+            x.estado.soltar(objeto);
+        }
+        r.map(|id| (id, evento))
+    })?;
+    processos::dormir(evento, None);
+    com(|x| {
+        let p = x.fila().pedidos.remove(&id).expect("pedido sem resposta");
+        let r = p.resultado.expect("acordou antes da resposta");
+        x.largar(p);
+        Ok(r)
+    })
+}
+
+/// Faz o pedido e volta logo. A estrutura do programa tem situação, bytes, posição e evento.
+pub fn pedir_sem_esperar(mut p: Pedido) -> Result<u64, Erro> {
+    com(|x| {
+        let (thread, processo) = x.quem();
+        let mut b = [0; 32];
+        x.copiar_do_usuario(processo, p.sobreposto, &mut b)?;
+        let campo = |i: usize| u64::from_le_bytes(b[i * 8..][..8].try_into().expect("oito bytes"));
+        p.pos = campo(2);
+        // Só o bit 0 pode sobrar: o Windows o usa para outra coisa.
+        let h = campo(3) & !1;
+        if h != 0 {
+            p.evento = x.estado.para(processo, processos::handle(h)?, basculante_comum::acessos::Operacao::MudarEvento)?;
+        }
+        b[..8].copy_from_slice(&u64::from(PENDENTE).to_le_bytes());
+        b[8..16].fill(0);
+        x.copiar_ao_usuario(processo, p.sobreposto, &b[..16])?;
+        let (evento, objeto) = (p.evento, p.objeto);
+        x.estado.mudar_evento(if evento != 0 { evento } else { objeto }, false)?;
+        for o in [evento, objeto] {
+            if o != 0 {
+                x.estado.segurar(o);
+            }
+        }
+        if let Err(e) = x.enfileirar(Pedido { thread, processo, ..p }) {
+            x.estado.soltar(objeto);
+            if evento != 0 {
+                x.estado.soltar(evento);
+            }
+            return Err(e);
+        }
+        Ok(falha(PENDENTE))
+    })
+}
+
+/// O disco visto pelo volume. Só a dona do volume o usa, porque dorme durante os pedidos.
+struct DoVolume {
+    d: Disco,
+    sinal: Id,
+}
+
+impl DoVolume {
+    fn pedir(&mut self, tipo: u32, setor: u64, dados: Option<(*const u8, usize)>) -> Result<(), FalhaDeDisco> {
+        let dados = dados.map(|(p, n)| (memoria::fisico(p.cast_mut()), n as u32));
+        self.d.pedir_dormindo(tipo, setor, dados, self.sinal).map_err(|m| {
+            diga!("[kernel] arquivos: {m} no setor {setor}");
+            FalhaDeDisco
+        })
+    }
+}
+
+impl cache::Disco for DoVolume {
+    fn ler(&mut self, setor: u64, b: &mut [u8]) -> Result<(), FalhaDeDisco> {
+        self.pedir(virtio::LER, setor, Some((b.as_mut_ptr(), b.len())))
+    }
+    fn gravar(&mut self, setor: u64, b: &[u8]) -> Result<(), FalhaDeDisco> {
+        self.pedir(virtio::GRAVAR, setor, Some((b.as_ptr(), b.len())))
+    }
+    fn barreira(&mut self) -> Result<(), FalhaDeDisco> {
+        // Sem este recurso, o que o disco confirma já está guardado.
+        if self.d.tem_barreira { self.pedir(virtio::BARREIRA, 0, None) } else { Ok(()) }
+    }
+    fn setores(&self) -> u64 {
+        self.d.setores
+    }
+}
+
+type Arq = Arquivos<DoVolume>;
+
+/// Se há um disco com volume, cria a fila e a thread dona dele.
+pub fn iniciar() {
+    if !virtio::ha_volume() {
+        return;
+    }
+    com(|x| {
+        let chegou = x.estado.criar_solto(Tipo::Semaforo { atual: 0, maximo: u32::MAX });
+        let disco = x.estado.criar_solto(Tipo::Evento { sinal: false, manual: false });
+        x.arquivos = Some(Fila { chegou, disco, ..Fila::default() });
+        x.criar_thread_do_kernel(trabalhar).expect("thread dos arquivos");
+    });
+}
+
+extern "C" fn trabalhar() -> ! {
+    processos::recolher();
+    let (chegou, sinal) = com(|x| (x.fila().chegou, x.fila().disco));
+    let d = virtio::tomar_volume().expect("há volume");
+    let blocos = memoria::com(|g| g.livres() / 32).min(2048) as usize;
+    let mut a = match Volume::montar(DoVolume { d, sinal }, blocos) {
+        Ok(v) => {
+            let nome = if v.formato() == Formato::Fat32 { "FAT32" } else { "exFAT" };
+            let (livres, total) = v.espaco();
+            diga!("arquivos: volume {nome}, {} de {} KiB livres", livres / 1024, total / 1024);
+            let c = v.conserto;
+            if c.feito {
+                diga!(
+                    "arquivos: volume consertado: {} grupos soltos, {} itens e {} tamanhos",
+                    c.grupos_soltos, c.itens_ruins, c.tamanhos
+                );
+            }
+            Ok(Arquivos::novo(v))
+        }
+        Err((e, _)) => {
+            diga!("arquivos: volume recusado: {e:?}");
+            Err(e.codigo())
+        }
+    };
+    let mut buf = alloc::vec![0; PEDACO];
+    let mut suja_desde = None;
+    // Onde terminou a última leitura de cada arquivo.
+    let mut leituras: BTreeMap<u32, u64> = BTreeMap::new();
+    loop {
+        let agora = com(|x| x.estado.agora());
+        let prazo = relogio::pulsos_ate(ESPERA_PARA_GRAVAR);
+        let limite = suja_desde.map(|s: u64| (s + prazo).saturating_sub(agora));
+        if processos::dormir(chegou, limite) == TEMPO_ESGOTADO || limite == Some(0) {
+            if let Ok(a) = &mut a {
+                // Se falhar, tudo continua à espera e a próxima vez tenta de novo.
+                let certo = a.v.descarregar().is_ok();
+                suja_desde = (!certo).then(|| com(|x| x.estado.agora()));
+            }
+            if limite != Some(0) {
+                continue;
+            }
+        }
+        let Some(id) = com(|x| x.fila().ordem.pop_front()) else { continue };
+        // O pedido continua na lista, para poder ser cancelado.
+        let achado = com(|x| {
+            let vivo = x.vivo(id);
+            let p = x.fila().pedidos.get_mut(&id).filter(|_| vivo)?;
+            let op = core::mem::replace(&mut p.op, Op::Descarregar);
+            // O cancelamento de leitura e gravação olha a operação.
+            match op {
+                Op::Ler => p.op = Op::Ler,
+                Op::Gravar => p.op = Op::Gravar,
+                _ => {}
+            }
+            Some((Pedido { op, ..*p }, id))
+        });
+        let Some((p, id)) = achado else { continue };
+        let r = match &mut a {
+            Ok(a) => {
+                a.v.agora = relogio::hora();
+                atender(a, id, &p, &mut buf)
+            }
+            Err(e) => {
+                if let Op::Desligar(c) = p.op {
+                    crate::encerrar(c == 0);
+                }
+                Err(*e)
+            }
+        };
+        if let Ok(a) = &a {
+            let c = a.v.contas();
+            let contas = [a.abertos() as u64, c.leituras, c.escritas, a.v.blocos() as u64];
+            com(|x| x.fila().contas = contas);
+        }
+        com(|x| x.terminar(id, r));
+        let Ok(a) = &mut a else { continue };
+        if !a.v.pendente() {
+            suja_desde = None;
+        } else if suja_desde.is_none() {
+            suja_desde = Some(com(|x| x.estado.agora()));
+        }
+        // Quem lê em ordem provavelmente vai querer o que vem depois.
+        if let (Op::Ler, Ok(n)) = (&p.op, r) {
+            if let Ok(fim) = a.posicao(p.aberto).map(|f| if p.pos == NA_POSICAO { f } else { p.pos + n }) {
+                let seguida = leituras.insert(p.aberto, fim) == Some(fim - n);
+                if seguida && n > 0 && com(|x| x.fila().ordem.is_empty()) {
+                    let _ = a.adiantar(p.aberto, fim, ADIANTE);
+                }
+            }
+        } else if let Op::Fechar = p.op {
+            leituras.remove(&p.aberto);
+        }
+        processos::respirar();
+    }
+}
+
+fn atender(a: &mut Arq, id: u64, p: &Pedido, buf: &mut [u8]) -> Result<u64, u32> {
+    let codigo = Falha::codigo;
+    match &p.op {
+        Op::Abrir { caminho, acesso, compartilha, disposicao, opcoes, herda } => {
+            let (aberto, existia) = a.abrir(caminho, *acesso, *compartilha, *disposicao, *opcoes).map_err(codigo)?;
+            // Pode ser mais do que o pedido: excluir ao fechar já dá direito de excluir.
+            let acesso = a.acesso(aberto).map_err(codigo)?;
+            let h = com(|x| {
+                if !x.vivo(id) {
+                    return Err(CANCELADO);
+                }
+                let assincrono = opcoes & 0x4000_0000 != 0;
+                let o = x.estado.criar_solto(Tipo::Arquivo { sinal: true, aberto, assincrono });
+                let h = x.estado.abrir(p.processo, o, acesso, *herda);
+                x.estado.soltar(o);
+                // 1816: não cabe mais nada no processo.
+                h.map_err(|_| 1816)
+            });
+            match h {
+                Ok(h) => Ok(u64::from(h) | u64::from(existia) << 32),
+                Err(e) => {
+                    let _ = a.fechar(aberto);
+                    Err(e)
+                }
+            }
+        }
+        Op::Ler => ler(a, id, p, buf),
+        Op::Gravar => gravar(a, id, p, buf),
+        Op::NoAberto { qual, valor } => {
+            let (o, v) = (p.aberto, *valor);
+            match qual {
+                0 => a.tamanho(o),
+                1 => a.definir_tamanho(o, v).map(|_| 0),
+                2 => a.descarregar(o).map(|_| 0),
+                3 => a.condenar(o, v != 0).map(|_| 0),
+                4 => a.posicao(o),
+                5 => a.mudar_posicao(o, v).map(|_| v),
+                _ => a.item(o).map(|i| i.atributos.into()),
+            }
+            .map_err(codigo)
+        }
+        Op::NoCaminho { qual, a: c, b, valor } => match qual {
+            0 => a.excluir(c, false).map(|_| 0),
+            1 => a.excluir(c, true).map(|_| 0),
+            2 => a.criar_pasta(c).map(|_| 0),
+            3 => a.atributos(c).map(u64::from),
+            4 => a.mudar_atributos(c, *valor as u16).map(|_| 0),
+            5 => a.mover(c, b, *valor != 0).map(|_| 0),
+            _ => return listar(a, id, p, c),
+        }
+        .map_err(codigo),
+        Op::Fechar => a.fechar(p.aberto).map(|_| 0).map_err(codigo),
+        Op::Descarregar => a.v.descarregar().map(|_| 0).map_err(codigo),
+        Op::Desligar(c) => {
+            let certo = a.v.descarregar().is_ok();
+            let n = a.v.contas();
+            diga!("arquivos: {} leituras e {} gravações no disco", n.leituras, n.escritas);
+            crate::encerrar(*c == 0 && certo)
+        }
+    }
+}
+
+fn ler(a: &mut Arq, id: u64, p: &Pedido, buf: &mut [u8]) -> Result<u64, u32> {
+    let na_posicao = p.pos == NA_POSICAO;
+    let pos = if na_posicao { a.posicao(p.aberto).map_err(Falha::codigo)? } else { p.pos };
+    let mut feito = 0;
+    loop {
+        let m = (p.n - feito).min(PEDACO as u64) as usize;
+        let k = match a.ler(p.aberto, pos.saturating_add(feito), &mut buf[..m]) {
+            Ok(k) => k,
+            // Sem posição própria, o fim do arquivo é uma leitura de zero bytes.
+            Err(Falha::Fim) if feito > 0 || na_posicao => 0,
+            Err(e) => return Err(e.codigo()),
+        };
+        com(|x| {
+            if !x.vivo(id) {
+                return Err(CANCELADO);
+            }
+            x.copiar_ao_usuario(p.processo, p.onde + feito, &buf[..k]).map_err(|_| SEM_ACESSO_A_MEMORIA)
+        })?;
+        feito += k as u64;
+        if k < m || feito == p.n {
+            break;
+        }
+        processos::respirar();
+    }
+    a.mudar_posicao(p.aberto, pos + feito).map_err(Falha::codigo)?;
+    Ok(feito)
+}
+
+fn gravar(a: &mut Arq, id: u64, p: &Pedido, buf: &mut [u8]) -> Result<u64, u32> {
+    let pedida = if p.pos == NA_POSICAO { a.posicao(p.aberto).map_err(Falha::codigo)? } else { p.pos };
+    let pos = a.onde_gravar(p.aberto, pedida).map_err(Falha::codigo)?;
+    a.caber(p.aberto, pos.saturating_add(p.n)).map_err(Falha::codigo)?;
+    let mut feito = 0;
+    loop {
+        let m = (p.n - feito).min(PEDACO as u64) as usize;
+        com(|x| {
+            if !x.vivo(id) {
+                return Err(CANCELADO);
+            }
+            x.copiar_do_usuario(p.processo, p.onde + feito, &mut buf[..m]).map_err(|_| SEM_ACESSO_A_MEMORIA)
+        })?;
+        a.gravar(p.aberto, pos + feito, &buf[..m]).map_err(Falha::codigo)?;
+        feito += m as u64;
+        if feito == p.n {
+            break;
+        }
+        processos::respirar();
+    }
+    a.mudar_posicao(p.aberto, pos + feito).map_err(Falha::codigo)?;
+    Ok(feito)
+}
+
+/// Cada item: tamanho do nome (2 bytes), atributos (2), data (4), tamanho (8) e o nome em UTF-8.
+fn listar(a: &mut Arq, id: u64, p: &Pedido, caminho: &str) -> Result<u64, u32> {
+    let mut b = Vec::new();
+    for i in a.listar(caminho).map_err(Falha::codigo)? {
+        let nome = i.texto();
+        b.extend((nome.len() as u16).to_le_bytes());
+        b.extend(i.atributos.to_le_bytes());
+        b.extend(i.mudado.to_le_bytes());
+        b.extend(if i.pasta() { 0 } else { i.tamanho }.to_le_bytes());
+        b.extend(nome.as_bytes());
+    }
+    if b.len() as u64 > p.n {
+        return Err(CABE_POUCO);
+    }
+    com(|x| {
+        if !x.vivo(id) {
+            return Err(CANCELADO);
+        }
+        x.copiar_ao_usuario(p.processo, p.onde, &b).map_err(|_| SEM_ACESSO_A_MEMORIA)
+    })?;
+    Ok(b.len() as u64)
+}
+
+/// Posição válida para um pedido: um lugar no arquivo, o fim dele ou a posição guardada.
+pub fn posicao_certa(pos: u64) -> bool {
+    pos <= i64::MAX as u64 || pos == NO_FIM || pos == NA_POSICAO
+}
+
+/// A interrupção do disco acorda a dona do volume.
+pub fn disco_respondeu() {
+    assert!(trava::minha());
+    processos::tentar(|x| {
+        if let Some(d) = x.arquivos.as_ref().map(|f| f.disco) {
+            let _ = x.estado.mudar_evento(d, true);
+        }
+    });
+}

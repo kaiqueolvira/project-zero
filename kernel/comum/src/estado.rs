@@ -73,6 +73,8 @@ pub enum Tipo {
     },
     Job(Job),
     Secao(Secao),
+    /// `aberto` é o número da abertura no volume. O sinal diz se não há pedido em andamento.
+    Arquivo { sinal: bool, aberto: u32, assincrono: bool },
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -215,6 +217,8 @@ pub struct Estado {
     threads_mortas: Vec<(Id, Id)>,
     processos_mortos: Vec<(Id, u32)>,
     secoes_mortas: Vec<Id>,
+    /// Objeto e abertura dos arquivos que perderam o último handle.
+    arquivos_fechados: Vec<(Id, u32)>,
 }
 
 impl Estado {
@@ -259,6 +263,9 @@ impl Estado {
         if o.handles == 0 {
             if let Some(n) = o.nome.take() {
                 self.nomes.remove(&n);
+            }
+            if let Some(&Tipo::Arquivo { aberto, .. }) = self.tipo(id) {
+                self.arquivos_fechados.push((id, aberto));
             }
             if matches!(self.tipo(id), Some(Tipo::Job(j)) if j.limites.matar_ao_fechar) {
                 _ = self.terminar_job(id, 0);
@@ -435,7 +442,7 @@ impl Estado {
 
     fn por_evento(&mut self, objeto: Id, ligado: bool) -> Result<(), Erro> {
         match self.objetos.get_mut(&objeto).map(|o| &mut o.tipo) {
-            Some(Tipo::Evento { sinal, .. }) => *sinal = ligado,
+            Some(Tipo::Evento { sinal, .. } | Tipo::Arquivo { sinal, .. }) => *sinal = ligado,
             _ => return Err(Erro::TipoErrado),
         }
         self.despertar(objeto);
@@ -503,7 +510,7 @@ impl Estado {
 
     fn pronto(&self, objeto: Id, thread: Id) -> bool {
         match &self.objetos[&objeto].tipo {
-            Tipo::Evento { sinal, .. } => *sinal,
+            Tipo::Evento { sinal, .. } | Tipo::Arquivo { sinal, .. } => *sinal,
             Tipo::Mutex { dono, .. } => dono.is_none_or(|d| d == thread),
             Tipo::Semaforo { atual, .. } => *atual > 0,
             Tipo::Processo { codigo, .. } | Tipo::Thread { codigo, .. } => codigo.is_some(),
@@ -521,7 +528,7 @@ impl Estado {
                 *vezes += 1;
                 return core::mem::take(abandonado);
             }
-            Tipo::Processo { .. } | Tipo::Thread { .. } | Tipo::Job(_) | Tipo::Secao(_) => {}
+            Tipo::Processo { .. } | Tipo::Thread { .. } | Tipo::Job(_) | Tipo::Secao(_) | Tipo::Arquivo { .. } => {}
         }
         false
     }
@@ -1085,6 +1092,11 @@ impl Estado {
             .partition(|p| ficam.iter().any(|t| t.1 == p.0));
         (self.threads_mortas, self.processos_mortos) = (ficam, esperam);
         (saem, fim)
+    }
+
+    /// Objeto e abertura dos arquivos a fechar.
+    pub fn recolher_arquivos(&mut self) -> Vec<(Id, u32)> {
+        core::mem::take(&mut self.arquivos_fechados)
     }
 
     /// Seções que ninguém mais usa, para o kernel devolver as páginas.

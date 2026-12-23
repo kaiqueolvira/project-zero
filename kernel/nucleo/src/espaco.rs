@@ -166,6 +166,7 @@ impl Exec {
 
     /// Devolve o que ocupavam as seções que ninguém mais usa.
     pub fn recolher_secoes(&mut self) {
+        self.recolher_arquivos();
         for s in self.estado.recolher_secoes() {
             let Some(c) = self.paginas.secoes.remove(&s) else { continue };
             self.paginas.efetivadas -= c.paginas;
@@ -523,6 +524,9 @@ impl Exec {
         acesso: Acesso,
         mut f: impl FnMut(*mut u8, usize, usize),
     ) -> Result<(), Erro> {
+        if tamanho == 0 {
+            return Ok(());
+        }
         let ruim = |_| Erro::MemoriaInvalida;
         let fim = inicio.checked_add(tamanho as u64).ok_or(Erro::MemoriaInvalida)?;
         let pilha = self.pilha_atual();

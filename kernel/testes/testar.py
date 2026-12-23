@@ -4,7 +4,9 @@ Uso: python testes/testar.py [--sem-compilar] [nome do caso...]
 """
 
 import os
+import random
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -12,6 +14,7 @@ import time
 import traceback
 from pathlib import Path
 
+import volume
 from maquina import CERTO, ERRADO, HARDWARE, Maquina
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -34,6 +37,7 @@ def compilar():
     cargo("-p", "basculante-nucleo", "--target", "x86_64-unknown-none")
     (ALVO / "kernel.elf").write_bytes(kernel.read_bytes())
     cargo("-p", "basculante-usuario", "--target", "x86_64-unknown-none")
+    cargo("-p", "basculante-comum", "--example", "volume")
 
 
 def disco(config, **troca):
@@ -49,6 +53,7 @@ def disco(config, **troca):
     return a
 
 
+VOLUME = ALVO / "release/examples" / ("volume.exe" if os.name == "nt" else "volume")
 PROGRAMAS = ALVO / "x86_64-unknown-none/release"
 
 
@@ -292,6 +297,181 @@ def caso_toque(pasta):
         assert m.esperar_fim() == CERTO
         visto = re.findall(r"^\[toque\] dedo.*", m.texto(), re.M)
     assert visto == esperado, visto
+
+
+FORMATOS = [("fat32", 64, 1), ("exfat", 64, 8)]
+
+
+def disco_de_arquivos(nome="volume.img", opcoes=""):
+    return ["-drive", f"if=none,id=volume,format=raw,file={nome}{opcoes}", "-device", "virtio-blk-pci,drive=volume"]
+
+
+def guardar_imagem(onde, nome):
+    """Com BASCULANTE_GUARDAR=pasta, deixa lá uma cópia para olhar com outras ferramentas."""
+    if pasta := os.environ.get("BASCULANTE_GUARDAR"):
+        (Path(pasta) / nome).write_bytes(Path(onde).read_bytes())
+
+
+def conferir_volume(onde, inteiro=True):
+    return volume.conferir(Path(onde).read_bytes(), inteiro)
+
+
+def caso_arquivos(pasta):
+    """Milhares de operações com arquivos, em FAT32 e exFAT, dão as respostas do Windows."""
+    for formato in FORMATOS:
+        onde = Path(pasta) / "volume.img"
+        volume.criar(onde, *formato, {"FICA.BIN": bytes(range(256)) * 9})
+        with Maquina(pasta, com_programas("arquivos"), disco_de_arquivos()) as m:
+            assert m.esperar_fim(150) == CERTO, formato
+            t = m.texto()
+        # O programa esvazia o disco entre as sequências; no fim não sobra nada.
+        assert conferir_volume(onde) == {}, conferir_volume(onde).keys()
+        print("   ", formato[0], re.search(r"\[arquivos\] (.*)", t)[1])
+
+
+def caso_cancelar(pasta):
+    """Leituras sem espera, canceladas de todos os jeitos em um disco lento, não deixam nada."""
+    grande = b"".join(struct.pack("<Q", i) * 512 for i in range(4096))
+    for formato in FORMATOS:
+        volume.criar(Path(pasta) / "volume.img", *formato, {"GRANDE.BIN": grande})
+        lento = disco_de_arquivos(opcoes=f",throttling.bps-read={4 << 20}")
+        with Maquina(pasta, com_programas("cancelar"), lento) as m:
+            assert m.esperar_fim(150) == CERTO, formato
+            t = m.texto()
+        achados = conferir_volume(Path(pasta) / "volume.img")
+        # O firmware guarda as variáveis dele no primeiro volume FAT que acha.
+        achados.pop("NvVars", None)
+        assert achados == {"GRANDE.BIN": grande}, {k: v and (len(v), v[:9]) for k, v in achados.items()}
+        print("   ", formato[0], re.search(r"\[espera\] (.*)", t)[1])
+
+
+def conferir_passos(achados):
+    """O que `usuario/src/bin/guarda.rs` promete, em qualquer instante. Devolve o último passo."""
+    e = achados.get("estado.txt")
+    if e is None:
+        return 0
+    feito = struct.unpack_from("<Q", e)[0]
+    assert e == struct.pack("<Q", feito) * 375, "estado estragado"
+    for p in range(max(1, feito - 22), feito + 1):
+        n = p * 7919 % 40_000 + 1
+        certo = bytes((p * 31 + i * 7 + i // 251) & 255 for i in range(n))
+        assert achados.get(f"passos\\Passo número {p:06}.dados") == certo, f"passo {p}, com o estado em {feito}"
+    return feito
+
+
+def caso_desligar(pasta):
+    """A máquina é morta no meio das gravações, várias vezes; nada do que foi guardado se perde."""
+    sorte = random.Random(int(os.environ.get("BASCULANTE_SEMENTE", "7")))
+    vezes = int(os.environ.get("BASCULANTE_QUEDAS", "4"))
+    onde = Path(pasta) / "volume.img"
+    for formato in FORMATOS:
+        volume.criar(onde, *formato)
+        passo, consertos = 0, 0
+        for vez in range(vezes + 1):
+            with Maquina(pasta, com_programas("guarda"), disco_de_arquivos()) as m:
+                m.esperar_condicao(lambda t: t.count("[guarda] passo") >= 2, "os primeiros passos")
+                if vez == vezes:
+                    m.tecla("q")
+                    assert m.esperar_fim() == CERTO
+                else:
+                    time.sleep(sorte.random() * 2)
+                    m.processo.kill()
+                    m.processo.wait()
+                t = m.texto()
+            comeco = int(re.search(r"continua do passo (\d+)", t)[1])
+            assert comeco >= passo, f"o passo {passo} estava no disco e voltou ao {comeco}"
+            passo = max(map(int, re.findall(r"\[guarda\] passo (\d+)\n", t)))
+            consertos += "volume consertado" in t
+            assert conferir_passos(conferir_volume(onde, inteiro=vez == vezes)) >= passo
+        guardar_imagem(onde, f"{formato[0]}.img")
+        print(f"    {formato[0]}: {vezes} quedas, {passo} passos, {consertos} consertos")
+
+
+def caso_energia(pasta):
+    """Refaz o disco como ficaria se a energia acabasse em qualquer ponto das gravações do kernel.
+
+    O QEMU anota tudo o que o kernel grava e cada ordem de guardar. O que veio depois da última
+    ordem pode ter chegado ou não, em qualquer mistura."""
+    sorte = random.Random(int(os.environ.get("BASCULANTE_SEMENTE", "7")))
+    cortes = int(os.environ.get("BASCULANTE_CORTES", "60"))
+    onde, registro = Path(pasta) / "volume.img", Path(pasta) / "registro.bin"
+    for formato in FORMATOS:
+        volume.criar(onde, *formato)
+        antes = onde.read_bytes()
+        registro.write_bytes(b"")
+        extras = [
+            "-blockdev", "driver=file,node-name=dados,filename=volume.img",
+            "-blockdev", "driver=file,node-name=anotar,filename=registro.bin",
+            "-blockdev", "driver=blklogwrites,node-name=volume,file=dados,log=anotar",
+            "-device", "virtio-blk-pci,drive=volume",
+        ]
+        with Maquina(pasta, com_programas("guarda"), extras) as m:
+            m.esperar_condicao(lambda t: t.count("[guarda] passo") >= 40, "40 passos")
+            m.tecla("q")
+            assert m.esperar_fim() == CERTO
+        r = registro.read_bytes()
+        marca, _, quantos, setor = struct.unpack_from("<QQQI", r)
+        assert marca == 0x6A736677736872 and setor == 512
+        gravacoes, p = [], 512
+        for _ in range(quantos):
+            em, n, sinais, _ = struct.unpack_from("<QQQQ", r, p)
+            p += 512
+            if sinais & 1:
+                gravacoes.append(None)
+            if n:
+                gravacoes.append((em * 512, r[p : p + n * 512]))
+                p += n * 512
+        refeito = bytearray(antes)
+        for x in filter(None, gravacoes):
+            refeito[x[0] : x[0] + len(x[1])] = x[1]
+        assert refeito == onde.read_bytes(), "o registro não refaz o disco"
+        conferir_passos(volume.conferir(bytes(refeito)))
+        # Antes de o kernel começar, o firmware grava as variáveis dele no volume FAT, sem ordem
+        # nenhuma. Essa parte não é nossa: os cortes começam na primeira pasta que o kernel cria.
+        nomes = b"PASSOS     ", "passos".encode("utf-16-le")
+        comeco = next(i for i, x in enumerate(gravacoes) if x and any(n in x[1] for n in nomes))
+        firme = [x for x in gravacoes[:comeco] if x]
+        pontos = sorted(sorte.sample(range(comeco, len(gravacoes)), min(cortes, len(gravacoes) - comeco)))
+        disco_firme, soltas, feitos, passos = bytearray(antes), [], comeco, []
+        for em, b in firme:
+            disco_firme[em : em + len(b)] = b
+        for corte in pontos:
+            for x in gravacoes[feitos:corte]:
+                if x is None:
+                    for em, b in soltas:
+                        disco_firme[em : em + len(b)] = b
+                    soltas = []
+                else:
+                    soltas.append(x)
+            feitos = corte
+            d = bytearray(disco_firme)
+            for em, b in soltas:
+                # Cada setor chega inteiro ou não chega.
+                modo = sorte.random()
+                for i in range(0, len(b), 512):
+                    if modo < 0.3 or (modo < 0.8 and sorte.random() < 0.5):
+                        d[em + i : em + i + 512] = b[i : i + 512]
+            try:
+                passos.append(conferir_passos(volume.conferir(bytes(d), inteiro=False)))
+                if len(passos) % 5 == 0:
+                    # O conserto do kernel, rodando aqui mesmo, deixa o volume sem defeito nenhum.
+                    onde.write_bytes(d)
+                    subprocess.run([VOLUME, "consertar", onde], check=True, stdout=subprocess.DEVNULL)
+                    assert conferir_passos(conferir_volume(onde)) == passos[-1], "o conserto perdeu um passo"
+            except AssertionError:
+                onde.write_bytes(d)
+                guardar_imagem(onde, f"ruim-{formato[0]}.img")
+                raise
+            assert passos == sorted(passos), "um passo guardado sumiu"
+        # O kernel conserta um destes discos e segue dele.
+        onde.write_bytes(d)
+        with Maquina(pasta, com_programas("guarda"), disco_de_arquivos()) as m:
+            m.esperar_texto("[guarda] passo")
+            m.tecla("q")
+            assert m.esperar_fim() == CERTO
+        conferir_passos(conferir_volume(onde))
+        ordens = gravacoes.count(None)
+        print(f"    {formato[0]}: {len(pontos)} cortes em {len(gravacoes) - ordens} gravações e {ordens} ordens; passos de {passos[0]} a {passos[-1]}")
 
 
 def lista_pci(barramentos):

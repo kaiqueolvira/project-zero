@@ -64,6 +64,21 @@ name = "toque"
 path = "src/bin/toque.rs"
 test = false
 
+[[bin]]
+name = "arquivos"
+path = "src/bin/arquivos.rs"
+test = false
+
+[[bin]]
+name = "cancelar"
+path = "src/bin/cancelar.rs"
+test = false
+
+[[bin]]
+name = "guarda"
+path = "src/bin/guarda.rs"
+test = false
+
 [lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
 

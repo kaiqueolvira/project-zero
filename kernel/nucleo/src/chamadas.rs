@@ -5,10 +5,12 @@
 use crate::interrupcoes::Quadro;
 use crate::memoria::FIM_DO_USUARIO;
 use crate::processos::{self, agendar, handle, Exec, Opcoes};
+use crate::arquivos::{self, falha, Op as OpArquivo, Pedido};
 use crate::{console, excecoes, memoria, relogio, troca};
 use alloc::string::String;
 use alloc::vec::Vec;
 use basculante_comum::acessos::{Operacao as Op, TUDO};
+use basculante_comum::arquivos::{Disposicao, ACRESCENTAR, EXCLUIR, GRAVAR_DADOS, LER_DADOS};
 use basculante_comum::estado::{Erro, Id, Limites, Tipo, MAXIMO_ESPERA, TEMPO_ESGOTADO};
 use basculante_comum::prioridade::Classe;
 use basculante_comum::regioes::{acesso_aberto, Secao, Situacao, LEITURA};
@@ -318,6 +320,11 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
             4 => troca::livres(),
             5 => processos::com(|x| x.estado.processadores()) as u64,
             6 => crate::interrupcoes::indice() as u64,
+            // Pedidos de arquivo em andamento; arquivos abertos, leituras e gravações no disco e
+            // blocos no cache; bytes que o kernel tem alocados.
+            7 => processos::com(|x| x.arquivos.as_ref().map_or(0, |f| f.total() as u64)),
+            8..=11 => processos::com(|x| x.arquivos.as_ref().map_or(0, |f| f.contas[a as usize - 8])),
+            12 => crate::monte::em_uso(),
             _ => return Err(Erro::Parametro),
         }),
         24 => aqui(|x, p| x.liberar(p, a, b, curto(c)?).map(|_| 0)),
@@ -456,7 +463,97 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
             x.espacos.get_mut(&p).ok_or(Erro::NaoEncontrado)?.tratador = a;
             Ok(0)
         }),
+        49..=56 => arquivo(numero, [a, b, c, d, e]),
         _ => Err(Erro::ChamadaInvalida),
+    }
+}
+
+fn caminho(de: u64, n: u64) -> Result<String, Erro> {
+    let mut b = [0; MAXIMO_TEXTO];
+    let t = core::str::from_utf8(ler(&mut b, de, n)?).map_err(|_| Erro::Parametro)?;
+    Ok(t.into())
+}
+
+/// Chamadas de arquivos (spec K06). Falhas do volume vêm como -(1000 + código do Windows).
+fn arquivo(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
+    let aqui = |h: u64, acesso: u32| aqui(|x, p| x.arquivo(p, handle(h)?, acesso));
+    match numero {
+        // Abrir: caminho, tamanho, acesso e compartilhamento, disposição e opções, 1 para herdar.
+        49 => {
+            let Some(disposicao) = Disposicao::de((d >> 32) as u32) else { return Ok(falha(87)) };
+            arquivos::pedir(Pedido::novo(OpArquivo::Abrir {
+                caminho: caminho(a, b)?,
+                acesso: c as u32,
+                compartilha: (c >> 32) as u32,
+                disposicao,
+                opcoes: d as u32,
+                herda: e & 1 != 0,
+            }))
+        }
+        // Ler e gravar: arquivo, memória, quantos bytes, posição, estrutura do pedido sem espera.
+        50 | 51 => {
+            let (op, acesso) = if numero == 50 { (OpArquivo::Ler, LER_DADOS) } else { (OpArquivo::Gravar, GRAVAR_DADOS | ACRESCENTAR) };
+            let (objeto, aberto, assincrono) = aqui(a, acesso)?;
+            let n = curto(c)?.into();
+            let p = Pedido { objeto, aberto, onde: b, n, pos: d, sobreposto: e, ..Pedido::novo(op) };
+            match (assincrono, e) {
+                (true, 0) => Ok(falha(87)),
+                (true, _) => arquivos::pedir_sem_esperar(p),
+                (false, 0) if !arquivos::posicao_certa(d) => Ok(falha(87)),
+                (false, _) => arquivos::pedir(p),
+            }
+        }
+        // Cancelar: arquivo, um pedido ou zero para todos, 1 para só os desta thread.
+        52 => {
+            let (objeto, ..) = aqui(a, 0)?;
+            let n = processos::com(|x| {
+                let (t, p) = x.quem();
+                x.cancelar_do_arquivo(p, objeto, b, (c != 0).then_some(t))
+            });
+            // Pedir só pela própria thread não falha quando não há nada.
+            Ok(if n == 0 && c == 0 { falha(arquivos::NADA_A_CANCELAR) } else { 0 })
+        }
+        // Cancelar a leitura ou gravação pela qual uma thread espera.
+        53 => {
+            let n = com_id(a, Op::EncerrarThread, |x, t| Ok(x.cancelar_espera(t)))?;
+            Ok(if n == 0 { falha(arquivos::NADA_A_CANCELAR) } else { 0 })
+        }
+        // Coisas de um arquivo aberto; os números estão em `arquivos::atender`.
+        54 => {
+            let acesso = match b {
+                1 => GRAVAR_DADOS,
+                2 => GRAVAR_DADOS | ACRESCENTAR,
+                3 => EXCLUIR,
+                0 | 4..=6 => 0,
+                _ => return Err(Erro::Parametro),
+            };
+            if b == 5 && c > i64::MAX as u64 {
+                return Ok(falha(131));
+            }
+            let (objeto, aberto, _) = aqui(a, acesso)?;
+            arquivos::pedir(Pedido { objeto, aberto, ..Pedido::novo(OpArquivo::NoAberto { qual: b, valor: c }) })
+        }
+        // Coisas de um caminho: qual, texto, tamanho, valor e onde gravar a lista. Ao mover, o texto
+        // tem os dois caminhos, e o tamanho do primeiro vai nos 32 bits altos do valor.
+        55 => {
+            if a > 6 {
+                return Err(Erro::Parametro);
+            }
+            let mut t = caminho(b, c)?;
+            let segundo = if a == 5 {
+                let n = (d >> 32) as usize;
+                if !t.is_char_boundary(n) {
+                    return Err(Erro::Parametro);
+                }
+                t.split_off(n)
+            } else {
+                String::new()
+            };
+            let op = OpArquivo::NoCaminho { qual: a, a: t, b: segundo, valor: d & 0xffff_ffff };
+            arquivos::pedir(Pedido { onde: e, n: if a == 6 { d } else { 0 }, ..Pedido::novo(op) })
+        }
+        // Levar ao disco tudo o que espera.
+        _ => arquivos::pedir(Pedido::novo(OpArquivo::Descarregar)),
     }
 }
 

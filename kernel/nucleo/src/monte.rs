@@ -7,8 +7,16 @@ use crate::memoria;
 use basculante_comum::PAGINA;
 use core::alloc::{GlobalAlloc, Layout};
 use core::ptr::null_mut;
+use core::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
 struct Monte;
+
+static EM_USO: AtomicU64 = AtomicU64::new(0);
+
+/// Bytes entregues e ainda não devolvidos.
+pub fn em_uso() -> u64 {
+    EM_USO.load(Relaxed)
+}
 
 struct Listas([*mut u8; 8]);
 // SAFETY: os ponteiros são blocos livres, usados só através da `Celula`.
@@ -38,6 +46,7 @@ unsafe impl GlobalAlloc for Monte {
             return null_mut();
         }
         let (n, lista) = medida(l);
+        EM_USO.fetch_add(n as u64, Relaxed);
         let Some(lista) = lista else {
             return memoria::com(|g| g.seguidos(n as u64 / PAGINA))
                 .map_or(null_mut(), memoria::espelho);
@@ -62,6 +71,7 @@ unsafe impl GlobalAlloc for Monte {
     }
 
     unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
+        EM_USO.fetch_sub(medida(l).0 as u64, Relaxed);
         match medida(l) {
             // SAFETY: o bloco volta a ser só nosso; cabe nele um ponteiro.
             (_, Some(lista)) => LIVRES.com(|f| unsafe {

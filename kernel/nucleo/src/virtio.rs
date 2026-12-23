@@ -8,8 +8,9 @@ use crate::celula::Celula;
 use crate::interrupcoes::{VETOR_DISCO, VETOR_TOQUE};
 use crate::memoria::{espelho, mapear_dispositivo};
 use crate::pci::{self, Acesso, Funcao, Lugar, Portas};
-use crate::{diga, entrada, memoria, relogio, troca};
+use crate::{diga, entrada, memoria, processos, relogio, troca};
 use basculante_comum::entrada::TelaDeToque;
+use basculante_comum::estado::Id;
 use basculante_comum::PAGINA;
 use core::ptr::NonNull;
 use core::sync::atomic::{fence, AtomicU32, Ordering::*};
@@ -125,6 +126,10 @@ impl Fila {
         self.aviso.gravar(0, self.numero);
     }
 
+    fn pronta(&self) -> bool {
+        self.m.ler::<u16>(USADOS + 2) != self.feitos
+    }
+
     /// Espera o pedido terminar, com limite, e devolve quantos bytes o dispositivo escreveu.
     /// Sem `dormir`, consulta sem parar: é o único jeito com as interrupções desligadas.
     fn terminar(&mut self, dormir: bool) -> Resultado<u32> {
@@ -153,6 +158,8 @@ struct Dispositivo {
     avisos: Registros,
     multiplicador: u32,
     proprio: Option<Registros>,
+    /// Recursos extras combinados.
+    aceitos: u32,
 }
 
 const ESTADO: u64 = 20;
@@ -196,6 +203,7 @@ impl Dispositivo {
             avisos: avisos.ok_or("sem área de avisos")?,
             multiplicador,
             proprio,
+            aceitos: 0,
         };
         let c = d.comum;
         c.gravar(ESTADO, 0u8);
@@ -218,7 +226,7 @@ impl Dispositivo {
         if c.ler::<u8>(ESTADO) & 8 == 0 {
             return Err("recusou os recursos pedidos");
         }
-        Ok(d)
+        Ok(Dispositivo { aceitos: baixos, ..d })
     }
 
     /// `aviso_msix`: usa a entrada 0 da tabela MSI-X para esta fila.
@@ -260,17 +268,25 @@ pub struct Disco {
     fila: Fila,
     m: Troca,
     pub setores: u64,
+    /// Guarda dados em memória própria até receber `BARREIRA`.
+    pub tem_barreira: bool,
+    perdido: bool,
 }
+
+// Tipos de pedido.
+pub const LER: u32 = 0;
+pub const GRAVAR: u32 = 1;
+pub const BARREIRA: u32 = 4;
 
 impl Disco {
     fn abrir(l: Lugar) -> Resultado<Self> {
-        let d = Dispositivo::abrir(l, 0)?;
+        let d = Dispositivo::abrir(l, 1 << 9)?;
         pci::ligar_msix(l, VETOR_DISCO)?;
         let fila = d.fila(0, true)?;
         d.pronto();
         let p = d.proprio.ok_or("sem tamanho do disco")?;
         let setores = u64::from(p.ler::<u32>(0)) | u64::from(p.ler::<u32>(4)) << 32;
-        Ok(Disco { fila, m: Troca::nova(PAGINA as usize)?, setores })
+        Ok(Disco { fila, m: Troca::nova(PAGINA as usize)?, setores, tem_barreira: d.aceitos & 1 << 9 != 0, perdido: false })
     }
 
     /// Dados na posição `DADOS` da memória de troca.
@@ -280,22 +296,62 @@ impl Disco {
 
     /// Lê ou grava `n` bytes direto na memória física dada.
     pub fn pedir_em(&mut self, gravar: bool, setor: u64, onde: u64, n: u32, dormir: bool) -> Resultado<()> {
-        const ESTADO: usize = 16;
-        self.m.gravar(0, u32::from(gravar));
+        self.oferecer(u32::from(gravar), setor, Some((onde, n)));
+        self.fila.terminar(dormir)?;
+        self.resposta()
+    }
+
+    const ESTADO: usize = 16;
+
+    fn oferecer(&mut self, tipo: u32, setor: u64, dados: Option<(u64, u32)>) {
+        self.m.gravar(0, tipo);
         self.m.gravar(4, 0u32);
         self.m.gravar(8, setor);
-        self.m.gravar(ESTADO, 0xffu8);
+        self.m.gravar(Self::ESTADO, 0xffu8);
         let f = self.m.fisico;
-        self.fila.pedir(
-            &[(f, 16, false), (onde, n, !gravar), (f + ESTADO as u64, 1, true)],
-            dormir,
-        )?;
-        match self.m.ler::<u8>(ESTADO) {
+        let (inicio, fim) = ((f, 16, false), (f + Self::ESTADO as u64, 1, true));
+        match dados {
+            Some((onde, n)) => self.fila.oferecer(&[inicio, (onde, n, tipo == LER), fim]),
+            None => self.fila.oferecer(&[inicio, fim]),
+        }
+    }
+
+    fn resposta(&self) -> Resultado<()> {
+        match self.m.ler::<u8>(Self::ESTADO) {
             0 => Ok(()),
             _ => Err("o disco informou erro"),
         }
     }
+
+    /// Faz um pedido com a thread parada até a interrupção ligar `sinal`. Um disco que passa de um
+    /// minuto sem responder não é mais usado, porque ainda pode mexer na memória do pedido.
+    pub fn pedir_dormindo(&mut self, tipo: u32, setor: u64, dados: Option<(u64, u32)>, sinal: Id) -> Resultado<()> {
+        if self.perdido {
+            return Err("o disco parou de responder");
+        }
+        self.oferecer(tipo, setor, dados);
+        let fim = relogio::pulsos() + 60 * relogio::PULSOS_POR_SEGUNDO;
+        while !self.fila.pronta() {
+            if relogio::pulsos() > fim {
+                self.perdido = true;
+                return Err("o disco parou de responder");
+            }
+            processos::dormir(sinal, Some(relogio::PULSOS_POR_SEGUNDO));
+        }
+        self.fila.terminar(false)?;
+        self.resposta()
+    }
     const DADOS: usize = 512;
+}
+
+/// Disco com arquivos, até a thread dona dele o pegar.
+static VOLUME: Celula<Option<Disco>> = Celula::nova(None);
+
+pub fn ha_volume() -> bool {
+    VOLUME.com(|v| v.is_some())
+}
+pub fn tomar_volume() -> Option<Disco> {
+    VOLUME.com(Option::take)
 }
 
 /// Lê o começo, copia o setor 1 para o 2 e confere. Só acontece com o disco de teste, que
@@ -308,6 +364,12 @@ fn testar_disco(l: Lugar) -> Resultado<()> {
     if d.m.igual(Disco::DADOS, troca::MARCA) {
         let n = troca::instalar(d)?;
         diga!("disco: usado para a troca, com {n} páginas");
+        return Ok(());
+    }
+    // Assinatura de boot e o nome do formato. A descrição inteira é conferida ao montar.
+    let formato = d.m.igual(Disco::DADOS + 3, b"EXFAT   ") || d.m.igual(Disco::DADOS + 82, b"FAT32   ");
+    if formato && d.m.igual(Disco::DADOS + 510, &[0x55, 0xaa]) && !ha_volume() {
+        VOLUME.com(|v| *v = Some(d));
         return Ok(());
     }
     if !d.m.igual(Disco::DADOS, b"BASCULANTE DISCO DE TESTE") {

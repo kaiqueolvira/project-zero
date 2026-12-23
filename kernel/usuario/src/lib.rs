@@ -274,3 +274,116 @@ fn panico(i: &core::panic::PanicInfo) -> ! {
     diga!("PÂNICO no programa: {i}");
     sair(101)
 }
+
+// --- arquivos ---
+
+pub const LEITURA: u32 = 0x8000_0000;
+pub const ESCRITA: u32 = 0x4000_0000;
+pub const COMPARTILHA_TUDO: u32 = 7;
+pub const CRIAR_NOVO: u32 = 1;
+pub const CRIAR_SEMPRE: u32 = 2;
+pub const ABRIR_EXISTENTE: u32 = 3;
+pub const ABRIR_SEMPRE: u32 = 4;
+pub const SEM_ESPERAR: u32 = 0x4000_0000;
+/// Posições especiais: o fim do arquivo e a guardada nele.
+pub const NO_FIM: u64 = u64::MAX;
+pub const NA_POSICAO: u64 = u64::MAX - 1;
+
+/// Código de erro do Windows de uma falha de arquivo; zero se deu certo.
+pub fn erro_de_arquivo(r: i64) -> u32 {
+    match r {
+        0.. => 0,
+        -1 | -2 => 6,
+        -3 => 87,
+        -6 => 998,
+        -13 => 5,
+        ..=-1000 => (-r - 1000) as u32,
+        r => panic!("erro inesperado {r}"),
+    }
+}
+
+/// Pedido que não faz a thread esperar. Precisa ficar no lugar até terminar.
+#[repr(C)]
+#[derive(Default)]
+pub struct Sobreposto {
+    pub situacao: u64,
+    pub feitos: u64,
+    pub pos: u64,
+    pub evento: i64,
+}
+pub const PENDENTE: u32 = 997;
+pub const CANCELADO: u32 = 995;
+
+impl Sobreposto {
+    /// Situação e bytes, como o kernel deixou.
+    pub fn ver(&self) -> (u32, u64) {
+        // SAFETY: campos nossos, que o kernel pode mudar a qualquer momento.
+        unsafe { ((&raw const self.situacao).read_volatile() as u32, (&raw const self.feitos).read_volatile()) }
+    }
+}
+
+/// Handle e, no bit 32, se o arquivo já existia.
+pub fn abrir_arquivo(caminho: &str, acesso: u32, compartilha: u32, disposicao: u32, opcoes: u32) -> i64 {
+    chamar5(49, [
+        caminho.as_ptr() as u64,
+        caminho.len() as u64,
+        u64::from(acesso) | u64::from(compartilha) << 32,
+        u64::from(opcoes) | u64::from(disposicao) << 32,
+        0,
+    ])
+}
+pub fn ler_arquivo(h: i64, b: &mut [u8], pos: u64) -> i64 {
+    chamar5(50, [h as u64, b.as_mut_ptr() as u64, b.len() as u64, pos, 0])
+}
+pub fn gravar_arquivo(h: i64, b: &[u8], pos: u64) -> i64 {
+    chamar5(51, [h as u64, b.as_ptr() as u64, b.len() as u64, pos, 0])
+}
+/// # Safety
+/// `b` e `o` precisam continuar no lugar, sem outro uso, até o pedido terminar.
+pub unsafe fn ler_sem_esperar(h: i64, b: *mut u8, n: usize, o: *mut Sobreposto) -> u32 {
+    erro_de_arquivo(chamar5(50, [h as u64, b as u64, n as u64, 0, o as u64]))
+}
+/// # Safety
+/// Como em `ler_sem_esperar`.
+pub unsafe fn gravar_sem_esperar(h: i64, b: *const u8, n: usize, o: *mut Sobreposto) -> u32 {
+    erro_de_arquivo(chamar5(51, [h as u64, b as u64, n as u64, 0, o as u64]))
+}
+/// Cancela um pedido, ou todos com `o` nulo.
+pub fn cancelar(h: i64, o: *const Sobreposto, so_desta_thread: bool) -> u32 {
+    erro_de_arquivo(chamar(52, h as u64, o as u64, so_desta_thread.into(), 0))
+}
+pub fn cancelar_espera(thread: i64) -> u32 {
+    erro_de_arquivo(chamar(53, thread as u64, 0, 0, 0))
+}
+/// 0 tamanho, 1 mudar tamanho, 2 levar ao disco, 3 marcar para sair ao fechar, 4 posição, 5 mudar
+/// posição, 6 atributos.
+pub fn no_arquivo(h: i64, qual: u64, valor: u64) -> i64 {
+    chamar(54, h as u64, qual, valor, 0)
+}
+/// 0 excluir, 1 remover pasta, 2 criar pasta, 3 atributos, 4 mudar atributos.
+pub fn no_caminho(qual: u64, caminho: &str, valor: u64) -> i64 {
+    chamar(55, qual, caminho.as_ptr() as u64, caminho.len() as u64, valor)
+}
+pub fn mover(de: &str, para: &str, substituir: bool) -> i64 {
+    let mut b = [0; 512];
+    let n = de.len() + para.len();
+    b[..de.len()].copy_from_slice(de.as_bytes());
+    b[de.len()..n].copy_from_slice(para.as_bytes());
+    chamar(55, 5, b.as_ptr() as u64, n as u64, (de.len() as u64) << 32 | u64::from(substituir))
+}
+/// Chama `f` com o nome, os atributos e o tamanho de cada item. `b` guarda a lista inteira.
+pub fn listar(caminho: &str, b: &mut [u8], mut f: impl FnMut(&str, u16, u64)) -> i64 {
+    let n = chamar5(55, [6, caminho.as_ptr() as u64, caminho.len() as u64, b.len() as u64, b.as_mut_ptr() as u64]);
+    let mut i = 0;
+    while i < n.max(0) as usize {
+        let campo = |de: usize, n: usize| (0..n).fold(0u64, |v, k| v | u64::from(b[i + de + k]) << (k * 8));
+        let fim = i + 16 + campo(0, 2) as usize;
+        f(core::str::from_utf8(&b[i + 16..fim]).expect("nome"), campo(2, 2) as u16, campo(8, 8));
+        i = fim;
+    }
+    n
+}
+/// Leva ao disco tudo o que o volume tem à espera.
+pub fn descarregar() -> i64 {
+    chamar(56, 0, 0, 0, 0)
+}

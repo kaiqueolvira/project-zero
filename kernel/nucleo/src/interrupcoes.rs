@@ -1,7 +1,7 @@
 //! Segmentos, tabela de interrupções e entrada comum (spec K01).
 
 use crate::celula::Celula;
-use crate::{chamadas, cpu, diga, entrada, excecoes, memoria, processos, relogio, trava, virtio};
+use crate::{arquivos, chamadas, cpu, diga, entrada, excecoes, memoria, processos, relogio, trava, virtio};
 use basculante_comum::estado::MAXIMO_CPUS;
 use core::arch::{asm, global_asm};
 use core::mem::size_of;
@@ -325,6 +325,7 @@ extern "C" fn tratar(q: &mut Quadro) {
         }
         VETOR_DISCO => {
             virtio::interrupcao();
+            arquivos::disco_respondeu();
             relogio::confirmar();
         }
         VETOR_CHAMADA => chamadas::tratar(q),

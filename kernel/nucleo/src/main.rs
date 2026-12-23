@@ -1,10 +1,11 @@
-//! Kernel do Basculante: partes K01 a K05 (processadores, escalonador, memória, objetos e
-//! processos).
+//! Kernel do Basculante: partes K01 a K07 (processadores, escalonador, memória, objetos,
+//! processos, entrada e saída e cache de arquivos).
 #![no_std]
 #![no_main]
 
 extern crate alloc;
 
+mod arquivos;
 mod celula;
 mod chamadas;
 mod console;
@@ -108,6 +109,7 @@ extern "C" fn entrada_kernel(e: *const Entrega) -> ! {
         x.estado.ligar_processadores(ligados);
         x.paginas.medir();
     });
+    arquivos::iniciar();
     if modulos.is_empty() {
         if teste {
             encerrar(true);

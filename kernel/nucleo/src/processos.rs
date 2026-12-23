@@ -1,5 +1,6 @@
 //! Processos e threads de verdade: criação, troca de contexto e fim (specs K02 e K05).
 
+use crate::arquivos::Fila;
 use crate::celula::Celula;
 use crate::espaco::{Espaco, Paginas};
 use crate::interrupcoes::{self, indice, Quadro};
@@ -61,6 +62,8 @@ pub struct Exec {
     pub ponteiro: Ponteiro,
     pub sinal_toques: Id,
     pub toques: VecDeque<Toque>,
+    /// Só existe se há um disco com volume de arquivos.
+    pub arquivos: Option<Fila>,
 }
 
 /// Como um processo novo começa.
@@ -88,6 +91,38 @@ pub fn com<R>(f: impl FnOnce(&mut Exec) -> R) -> R {
         x.estado.no_processador(indice());
         f(x)
     })
+}
+
+/// Como `com`, mas não faz nada se o estado está em uso ou ainda não existe.
+pub fn tentar(f: impl FnOnce(&mut Exec)) {
+    EXEC.tentar(|x| {
+        if let Some(x) = x {
+            f(x);
+        }
+    });
+}
+
+/// Bloqueia a thread atual até o objeto sinalizar ou o limite, em pulsos, passar.
+pub fn dormir(objeto: Id, limite: Option<u64>) -> u64 {
+    let (t, r) = com(|x| {
+        let t = x.estado.atual().expect("só uma thread pode dormir");
+        (t, x.estado.esperar([objeto].into(), false, limite).expect("objeto vivo"))
+    });
+    if let Some(r) = r {
+        return r;
+    }
+    agendar();
+    com(|x| x.estado.resultado(t))
+}
+
+/// Dá uma chance aos outros, no meio de um trabalho longo de uma thread do kernel.
+pub fn respirar() {
+    avisar_e_soltar();
+    cpu::ligar_interrupcoes();
+    core::hint::spin_loop();
+    cpu::desligar_interrupcoes();
+    trava::pegar();
+    trocar_se_convem();
 }
 
 /// Avança a hora.
@@ -157,6 +192,7 @@ pub fn iniciar(modulos: &'static [Modulo], teste: bool) {
             ponteiro: Ponteiro::default(),
             sinal_toques,
             toques: VecDeque::new(),
+            arquivos: None,
         })
     });
 }
@@ -308,6 +344,20 @@ impl Exec {
         Ok(id)
     }
 
+    /// Thread que só roda código do kernel, em um processo sem memória própria. Começa com a trava.
+    pub fn criar_thread_do_kernel(&mut self, f: extern "C" fn() -> !) -> Result<(), Erro> {
+        let topo = self.pegar_pilha().ok_or(Erro::SemMemoria)?;
+        let (p, _) = self.estado.criar_processo(None)?;
+        // Um pouco acima dos programas comuns: quase sempre só dorme e entrega respostas.
+        let id = self.estado.criar_thread(p, 1, false)?.0;
+        // Endereço de partida, com a pilha alinhada como depois de uma chamada, e seis registradores.
+        // SAFETY: a pilha está mapeada e ninguém mais a usa.
+        unsafe { ((topo - 16) as *mut u64).write(f as *const () as u64) };
+        let raiz = memoria::com(|g| g.raiz);
+        self.contextos.insert(id, Box::new(Contexto { sse: sse_inicial(), pilha: topo - 64, raiz, topo, usuario: [0; 2] }));
+        Ok(())
+    }
+
     /// Topo de uma pilha do kernel livre, nova se preciso.
     fn pegar_pilha(&mut self) -> Option<u64> {
         if let Some(t) = self.vagas.pop() {
@@ -412,11 +462,12 @@ pub fn avisar_e_soltar() {
 }
 
 /// Libera a memória de quem terminou, menos a de quem ainda está em algum processador.
-fn recolher() {
+pub fn recolher() {
     let fim = com(|x| {
         let (threads, processos) = x.estado.recolher();
         let mut fim = None;
         for (t, p) in threads {
+            x.cancelar_da_thread(t);
             let c = x.contextos.remove(&t).expect("contexto de thread encerrada");
             x.vagas.push(c.topo);
             // Se o processo também acabou, a pilha vai junto com o resto.
@@ -436,7 +487,11 @@ fn recolher() {
     if let Some((codigo, teste)) = fim {
         diga!("programa inicial terminou com {codigo}");
         if teste {
-            crate::encerrar(codigo == 0);
+            // Com um volume, o fim espera tudo chegar ao disco.
+            let adiar = com(|x| x.arquivos.is_some().then(|| x.desligar(codigo)).is_some());
+            if !adiar {
+                crate::encerrar(codigo == 0);
+            }
         }
     }
 }
