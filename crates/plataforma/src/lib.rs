@@ -23,6 +23,7 @@ extern "C" {
     ) -> *mut c_void;
     fn mprotect(onde: *mut c_void, tamanho: usize, prot: c_int) -> c_int;
     fn munmap(onde: *mut c_void, tamanho: usize) -> c_int;
+    fn mremap(onde: *mut c_void, antes: usize, depois: usize, opcoes: c_int, ...) -> *mut c_void;
     fn syscall(numero: c_long, ...) -> c_long;
     fn pthread_self() -> *mut c_void;
     fn pthread_getattr_np(thread: *mut c_void, atributos: *mut c_void) -> c_int;
@@ -129,6 +130,74 @@ impl Drop for Memoria {
         // SAFETY: a região veio de `mmap` com este tamanho e ninguém mais a possui.
         unsafe { munmap(self.inicio.cast(), self.tamanho) };
     }
+}
+
+/// Reserva páginas zeradas em um endereço múltiplo de `alinhamento`, que é potência de dois.
+/// Só ocupam memória quando usadas.
+pub fn reservar_paginas(tamanho: usize, alinhamento: usize) -> Option<usize> {
+    const LER_GRAVAR: c_int = 1 | 2;
+    const PRIVADA_ANONIMA: c_int = 0x02 | 0x20;
+    let sobra = alinhamento.saturating_sub(PAGINA);
+    let total = tamanho
+        .checked_next_multiple_of(PAGINA)?
+        .checked_add(sobra)?;
+    // SAFETY: pede páginas novas, em lugar escolhido pelo sistema.
+    let r = unsafe {
+        mmap(
+            std::ptr::null_mut(),
+            total,
+            LER_GRAVAR,
+            PRIVADA_ANONIMA,
+            -1,
+            0,
+        )
+    };
+    if r as isize == -1 {
+        return None;
+    }
+    let (bruto, inicio) = (r as usize, (r as usize).next_multiple_of(alinhamento));
+    let fim = inicio + (total - sobra);
+    // SAFETY: as pontas são desta mesma reserva e ninguém as usa.
+    unsafe {
+        devolver_paginas(bruto, inicio - bruto);
+        devolver_paginas(fim, bruto + total - fim);
+    }
+    Some(inicio)
+}
+
+/// # Safety
+/// O trecho precisa ter vindo de `reservar_paginas` e não ser mais usado.
+pub unsafe fn devolver_paginas(inicio: usize, tamanho: usize) {
+    if tamanho > 0 {
+        // SAFETY: garantido por quem chama.
+        unsafe { munmap(inicio as *mut c_void, tamanho) };
+    }
+}
+
+/// Leva o conteúdo para outro lugar, com outro tamanho, sem copiar. O lugar antigo deixa de existir.
+///
+/// # Safety
+/// O trecho antigo precisa ter vindo inteiro de `reservar_paginas`, com `antes` bytes.
+pub unsafe fn mudar_paginas(
+    inicio: usize,
+    antes: usize,
+    depois: usize,
+    alinhamento: usize,
+) -> Option<usize> {
+    const MOVER_PARA_LUGAR_DADO: c_int = 1 | 2;
+    let novo = reservar_paginas(depois, alinhamento)?;
+    let depois = depois.next_multiple_of(PAGINA);
+    // SAFETY: a origem é garantida por quem chama; o destino acabou de ser reservado.
+    let r = unsafe {
+        let (de, para) = (inicio as *mut c_void, novo as *mut c_void);
+        mremap(de, antes, depois, MOVER_PARA_LUGAR_DADO, para)
+    };
+    if r as usize == novo {
+        return Some(novo);
+    }
+    // SAFETY: o destino é nosso e continua sem uso.
+    unsafe { devolver_paginas(novo, depois) };
+    None
 }
 
 /// Entrada, saída e erro do processo.

@@ -117,7 +117,7 @@ static int volta(int v) { RaiseException(0xe0000002, 0, 0, 0); return v; }
 static void excecao(void) {
     __try { estourar(0xe0000005); } __except (printf("  filtro %x\n", (u32)_exception_code()), 1) { puts("  pega"); }
     __try { chamar(volta, 5); } __except (1) { printf("  volta %x\n", (u32)_exception_code()); }
-    for (int i = 0; i < 3; i++) { handle m = LoadLibraryW(L(L"quatro.dll")); __try { ((void (*)(void))((char *)m + 0x100000))(); } __except (1) { printf("  fora %x\n", (u32)_exception_code()); } FreeLibrary(m); }
+    for (int i = 0; i < 3; i++) { handle m = LoadLibraryW(L(L"quatro.dll")); __try { ((void (*)(void))0x1000)(); /* nunca existe nada aí */ } __except (1) { printf("  fora %x\n", (u32)_exception_code()); } FreeLibrary(m); }
 }
 static u32 encerra(void *p) { puts("  outra encerra"); ExitProcess(8); }
 static void fim_noutra(void) { abrir(L"comtls.dll", 0); abrir(L"calada.dll", 0); CreateThread(0, 0, encerra, 0, 0, 0); Sleep(60000); }

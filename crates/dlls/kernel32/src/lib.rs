@@ -7,12 +7,14 @@
 
 mod ambiente;
 mod arquivos;
+mod blocos;
 mod busca;
 mod caminhos;
 mod canais;
 mod criacao;
 mod desenrolar;
 mod excecoes;
+mod globais;
 mod heap;
 mod imagem;
 mod memoria;
@@ -226,6 +228,7 @@ funcoes! {
     b"GetOEMCP" => texto::get_acp,
     b"GetProcAddress" => modulos::get_proc_address,
     b"GetProcessHeap" => heap::get_process_heap,
+    b"GetProcessHeaps" => heap::get_process_heaps,
     b"GetProcessId" => criacao::get_process_id,
     b"GetStartupInfoW" => criacao::get_startup_info,
     b"GetStdHandle" => canais::get_std_handle,
@@ -238,10 +241,27 @@ funcoes! {
     b"GetTickCount" => thread::get_tick_count,
     b"GetTickCount64" => thread::get_tick_count64,
     b"GetTimeZoneInformation" => processo::get_time_zone_information,
+    b"GlobalAlloc" => globais::global_alloc,
+    b"GlobalFlags" => globais::global_flags,
+    b"GlobalFree" => globais::global_free,
+    b"GlobalHandle" => globais::global_handle,
+    b"GlobalLock" => globais::global_lock,
+    b"GlobalReAlloc" => globais::global_realloc,
+    b"GlobalSize" => globais::global_size,
+    b"GlobalUnlock" => globais::global_unlock,
     b"HeapAlloc" => heap::heap_alloc,
+    b"HeapCompact" => heap::heap_compact,
+    b"HeapCreate" => heap::heap_create,
+    b"HeapDestroy" => heap::heap_destroy,
     b"HeapFree" => heap::heap_free,
+    b"HeapLock" => heap::heap_lock,
+    b"HeapQueryInformation" => heap::heap_query_information,
     b"HeapReAlloc" => heap::heap_realloc,
+    b"HeapSetInformation" => heap::heap_set_information,
     b"HeapSize" => heap::heap_size,
+    b"HeapUnlock" => heap::heap_unlock,
+    b"HeapValidate" => heap::heap_validate,
+    b"HeapWalk" => heap::heap_walk,
     b"InitOnceBeginInitialize" => sincronia::init_once_begin_initialize,
     b"InitOnceComplete" => sincronia::init_once_complete,
     b"InitOnceExecuteOnce" => sincronia::init_once_execute_once,
@@ -264,6 +284,14 @@ funcoes! {
     b"LoadLibraryExA" => modulos::load_library_ex_a,
     b"LoadLibraryExW" => modulos::load_library_ex_w,
     b"LoadLibraryW" => modulos::load_library_w,
+    b"LocalAlloc" => globais::local_alloc,
+    b"LocalFlags" => globais::local_flags,
+    b"LocalFree" => globais::global_free,
+    b"LocalHandle" => globais::local_handle,
+    b"LocalLock" => globais::global_lock,
+    b"LocalReAlloc" => globais::local_realloc,
+    b"LocalSize" => globais::global_size,
+    b"LocalUnlock" => globais::local_unlock,
     b"MoveFileExW" => arquivos::move_file_ex,
     b"MultiByteToWideChar" => texto::multi_byte_to_wide_char,
     b"OpenEventW" => objetos::open_event_w,

@@ -224,7 +224,7 @@ pub extern "win64" fn get_environment_strings() -> *mut u16 {
 /// `bloco` precisa ter vindo de `GetEnvironmentStringsW`.
 pub unsafe extern "win64" fn free_environment_strings(bloco: *mut u8) -> i32 {
     // SAFETY: garantido por quem chama.
-    unsafe { heap::liberar(bloco) }
+    unsafe { heap::liberar_do_processo(bloco) }
 }
 
 #[cfg(test)]

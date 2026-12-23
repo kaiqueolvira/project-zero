@@ -39,7 +39,7 @@ DLLs em arquivo (ver [N02](../N02/SPEC.md)), threads (ver [A02](../A02/SPEC.md))
 - **R13** TLS: cópia dos valores iniciais seguida do trecho zerado, no alinhamento pedido; índice 0 gravado onde o diretório manda. As funções de aviso são chamadas em ordem, com motivo 1 antes da entrada e 0 no fim do processo.
 - **R14** No fim normal do processo, primeiro vêm os avisos de `Fls` com valor diferente de zero, depois os do TLS. `TerminateProcess` não avisa ninguém.
 - **R15** `TlsGetValue` e `FlsGetValue` **zeram** o último erro quando dão certo. Índice fora do limite dá erro 87. Liberar duas vezes dá erro 87. Ler ou gravar um índice de `Fls` já liberado funciona.
-- **R16** Heap: blocos alinhados a 16 bytes; `HeapSize` devolve o tamanho pedido, inclusive zero. Sem memória, ou sem espaço para crescer no lugar: nulo e erro 8. Realocar nulo devolve nulo com erro 0.
+- **R16** Heap: ver a [N03](../N03/SPEC.md).
 - **R17** (ampliado pela [N02](../N02/SPEC.md)) Módulos: `kernel32` e `kernel32.dll` são o mesmo, sem diferenciar maiúsculas. Módulo ausente dá erro 126; função ausente, 127; opções em conflito ou saída nula, 87. Função pendente aparece como ausente em `GetProcAddress`.
 - **R18** `GetModuleFileNameW` com espaço insuficiente corta o texto, termina em zero, devolve o espaço dado e deixa erro 122.
 - **R19** Texto: só UTF-8 (65001), que também é a página padrão. Trecho inválido vira U+FFFD; a continuação que torna o caractere inválido entra no mesmo trecho (E3). Com a opção de recusar, erro 1113. Espaço insuficiente dá erro 122; parâmetro ruim, 87; opção ruim, 1004.

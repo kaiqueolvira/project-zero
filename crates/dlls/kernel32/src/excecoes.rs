@@ -371,6 +371,101 @@ unsafe extern "win64" fn lancar(c: &mut Contexto, args: *const u64) -> ! {
     despachar(&mut r, c)
 }
 
+/// Exceção que uma função nossa pede para lançar em quem a chamou.
+#[repr(C)]
+#[derive(Default)]
+pub struct Pedido {
+    codigo: u32,
+    quantos: u32,
+    info: [u64; 2],
+}
+impl Pedido {
+    /// Leitura de um endereço que não existe.
+    pub fn acesso(endereco: usize) -> Self {
+        Self {
+            codigo: ACESSO,
+            quantos: 2,
+            info: [0, endereco as u64],
+        }
+    }
+    pub fn sem_memoria(pedida: usize) -> Self {
+        Self {
+            codigo: SEM_MEMORIA,
+            quantos: 1,
+            info: [pedida as u64, 0],
+        }
+    }
+    pub fn heap_estragado(bloco: usize) -> Self {
+        Self {
+            codigo: HEAP_ESTRAGADO,
+            quantos: 1,
+            info: [bloco as u64, 0],
+        }
+    }
+}
+const SEM_MEMORIA: u32 = 0xc000_0017;
+const HEAP_ESTRAGADO: u32 = 0xc000_0374;
+
+com_contexto! {
+    /// # Safety
+    /// Só para `com_excecao`: código com a quantidade na metade alta, e as duas informações.
+    lancar_em_quem_chamou => lancar_pedido
+}
+unsafe extern "win64" fn lancar_pedido(c: &mut Contexto, args: *const u64) -> ! {
+    // SAFETY: os argumentos foram guardados logo antes da chamada.
+    let [cabeca, a, b] = unsafe { *args.cast::<[u64; 3]>() };
+    let mut r = novo_registro(cabeca as u32, 0, c.rip);
+    r.quantos = (cabeca >> 32) as u32;
+    r.info[..2].copy_from_slice(&[a, b]);
+    match r.codigo {
+        SEM_MEMORIA => r.opcoes = POR_PROGRAMA,
+        HEAP_ESTRAGADO => {
+            // Medido: só os tratadores vetorados são ouvidos, e um deles pode mandar seguir.
+            r.opcoes = POR_PROGRAMA | NAO_CONTINUAVEL;
+            if percorrer(&VETORES, &mut r, c) {
+                continuar(&mut r, c)
+            }
+            basculante_plataforma::encerrar(HEAP_ESTRAGADO)
+        }
+        _ => {}
+    }
+    despachar(&mut r, c)
+}
+
+/// Cria a função do programa a partir de uma nossa com até quatro argumentos e um `Pedido` no
+/// quinto. Se ele voltar preenchido, a exceção nasce em quem chamou; se alguém mandar seguir, a
+/// função devolve zero.
+macro_rules! com_excecao {
+    ($($nome:ident => $destino:path,)*) => { $(
+        /// # Safety
+        /// Argumentos como na documentação da função.
+        #[unsafe(naked)]
+        pub unsafe extern "win64" fn $nome() {
+            std::arch::naked_asm!(
+                "sub rsp, 0x58",
+                "mov dword ptr [rsp + 0x28], 0",
+                "lea rax, [rsp + 0x28]",
+                "mov [rsp + 0x20], rax",
+                "call {destino}",
+                "cmp dword ptr [rsp + 0x28], 0",
+                "jne 2f",
+                "add rsp, 0x58",
+                "ret",
+                "2:",
+                "mov rcx, [rsp + 0x28]",
+                "mov rdx, [rsp + 0x30]",
+                "mov r8, [rsp + 0x38]",
+                "xor eax, eax",
+                "add rsp, 0x58",
+                "jmp {lancar}",
+                destino = sym $destino,
+                lancar = sym $crate::excecoes::lancar_em_quem_chamou,
+            )
+        }
+    )* };
+}
+pub(crate) use com_excecao;
+
 type Lista = Mutex<Vec<(usize, usize)>>;
 static VETORES: Lista = Mutex::new(Vec::new());
 static CONTINUACOES: Lista = Mutex::new(Vec::new());

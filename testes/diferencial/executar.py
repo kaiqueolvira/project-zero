@@ -14,6 +14,8 @@ DISTRO = "Ubuntu-24.04"
 TODOS = ("ola", "retorno", "erros", "sistema", "ola_c", "linguagem", "arquivos", "arquivos_c")
 TODOS += (*(f"dlls:{v}" for v in "ligacao contagem nomes pastas modos falhas threads excecao fim_noutra fim_normal explode programa_tls".split()), "dlls_cpp")
 TODOS += ("excecoes", "excecoes_cpp", "desenrolar", "threads", "threads_cpp", *(f"processos:parte:{v}" for v in "basico suspenso linhas procura heranca padroes ambiente pipes biblioteca".split()), *(f"fatal:{v}" for v in "acesso codigo filtro continua troca abort rapida pilha ilegal parada no_final sair em_thread sair_em_thread principal_sai thread_esquecida".split()))
+HEAP = "criar blocos andar global_ local_ dobro dobro_nao dobro_filtro meio torto vizinho passou valida depois segue de_fora de_outro antes raspao realoca realoca_nao grande heap_nulo heap_solto destroi_dobro destroi_processo destroi_nulo global handle_meio handle_do_handle c_dobro".split()
+TODOS += (*(f"heap:{v}" for v in HEAP), *(f"moveis:{v}" for v in range(1, 5)), "transicoes", "heap_threads")
 # Com a biblioteca C em DLL: no Windows, a dele; no Linux, a nossa.
 FIM = "comum exit _exit quick processo abort abort3 abortsig raise raise2 segv segvdfl ign fpe thread cexit inval args".split()
 TODOS += tuple(f"{t.split(':')[0]}_md{t[len(t.split(':')[0]):]}" for t in TODOS if t.split(":")[0] in ("ola_c", "linguagem", "arquivos_c", "excecoes", "desenrolar", "threads", "processos", "fatal"))
@@ -28,6 +30,7 @@ ARGUMENTOS["linguagem_md"] = ARGUMENTOS["linguagem"]
 ENTRADA = {p: b"um\ndois\nsem quebra" for p in ("arquivos_c", "arquivos_c_md")}
 # Cada programa roda numa pasta nova e vazia, com o mesmo nome nos dois sistemas.
 PASTA = "teste"
+JUNTOS = 6  # programas ao mesmo tempo em cada sistema
 NUMA_PASTA = f'd=$(mktemp -d) && mkdir "$d/{PASTA}" && cd "$d/{PASTA}" && "$@"; r=$?; cd /; rm -rf "$d"; exit $r'
 TESTE = "BASCULANTE_TESTE"; VALOR = "ação €"
 os.environ.pop("NoDefaultCurrentDirectoryInExePath", None)  # muda onde o Windows procura programas
@@ -76,10 +79,11 @@ def main():
     ctypes.windll.kernel32.SetEnvironmentVariableW("=C:", "C:\\")
     binario = RAIZ / "target/x86_64-unknown-linux-musl/release/basculante"
     dlls = [no_linux(p) for p in sorted((RAIZ / "target/sistema/x86_64-pc-windows-msvc/release").glob("*.dll")) if not p.name.startswith("nossa")]
-    with concurrent.futures.ThreadPoolExecutor(3) as fila:
-        windows = dict(zip(ESCOLHIDOS, fila.map(lambda p: no_windows(exe(p), argumentos(p), ENTRADA.get(p, b"")), ESCOLHIDOS)))
+    # Os dois sistemas trabalham ao mesmo tempo.
+    fila_windows = concurrent.futures.ThreadPoolExecutor(JUNTOS)
+    pedidos = {p: fila_windows.submit(no_windows, exe(p), argumentos(p), ENTRADA.get(p, b"")) for p in ESCOLHIDOS}
     if SO_WINDOWS:
-        for p, (c, s, e) in windows.items(): print(f"=== {p}: código {c:#x}\n{s.decode(errors='replace')}{e.decode(errors='replace')}")
+        for p, f in pedidos.items(): c, s, e = f.result(); print(f"=== {p}: código {c:#x}\n{s.decode(errors='replace')}{e.decode(errors='replace')}")
         return
     for _ in range(5):  # com pouca memória, a máquina virtual demora ou desiste de ligar
         r = rodar(["wsl", "-d", DISTRO, "-u", "root", "--cd", "/", "-e", "sh", "-c", 'mkdir -p /root/system32 && install -m 755 "$0" "$1" && shift && install -m 644 -t /root/system32 "$@"', no_linux(binario), NOSSO, *dlls], 400)
@@ -90,11 +94,11 @@ def main():
         nonlocal falhas; falhas += not certo
         print("ok   " if certo else "FALHA", nome, "" if certo else detalhe)
     try:
-        casos = [(p, nome, op) for p in windows for nome, op in (("base preferida", ()), ("outra base", ("--base", OUTRA_BASE)))]
-        with concurrent.futures.ThreadPoolExecutor(3) as fila:
+        casos = [(p, nome, op) for p in pedidos for nome, op in (("base preferida", ()), ("outra base", ("--base", OUTRA_BASE)))]
+        with concurrent.futures.ThreadPoolExecutor(JUNTOS) as fila:
             nossos = fila.map(lambda c: linux(exe(c[0]), *c[2], args=argumentos(c[0]), entrada=ENTRADA.get(c[0], b"")), casos)
             for (p, nome, _), nosso in zip(casos, nossos):
-                c, s, e = windows[p]; esperado = (c & 0xFF, s, e)  # o Linux só entrega 8 bits do código
+                c, s, e = pedidos[p].result(); esperado = (c & 0xFF, s, e)  # o Linux só entrega 8 bits do código
                 conferir(f"{p}, {nome}", nosso == esperado, diferenca(esperado, nosso))
         if PEDIDOS: sys.exit(falhas != 0)
         c, s, e = linux("fixo.exe"); conferir("sem relocações, base preferida", (c, s) == (42, b"Ola, mundo!\n"), (c, s, e))
