@@ -1,0 +1,7 @@
+[build]
+target = "x86_64-pc-windows-msvc"
+target-dir = "../target/sistema"
+
+[target.x86_64-pc-windows-msvc]
+linker = "lld-link"
+rustflags = ["-C", "link-arg=-nodefaultlib", "-C", "link-arg=-entry:entrada", "-C", "link-arg=-debug:none"]

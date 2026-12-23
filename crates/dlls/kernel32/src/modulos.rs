@@ -1,7 +1,7 @@
 //! Módulos: o programa e as DLLs em arquivo. Busca, ligação, avisos e retirada.
 //! Requisitos em `specs/N02/SPEC.md`.
 
-use crate::caminhos::{chave, completar, ler_nome, localizar_completo, Alvo, Local};
+use crate::caminhos::{chave, completar, ler_nome, localizar_completo, Alvo, Local, SISTEMA};
 use crate::desenrolar::Funcao;
 use crate::imagem::{Imagem, Papel};
 use crate::objetos::ler_nome_curto;
@@ -272,6 +272,7 @@ const COMO_DADOS_SO_NOSSOS: u32 = 0x40;
 const BUSCA_NA_DLL: u32 = 0x100;
 const BUSCA_NO_PROGRAMA: u32 = 0x200;
 const BUSCA_NAS_SOMADAS: u32 = 0x400;
+const BUSCA_NO_SISTEMA: u32 = 0x800;
 const BUSCA_PADRAO: u32 = 0x1000;
 const BUSCAS: u32 = 0x1f00;
 const SEM_PASTA_ATUAL: u32 = 0x2000;
@@ -299,10 +300,14 @@ fn pastas(opcoes: u32, da_dll: Option<String>) -> Vec<String> {
             v.extend(p.somadas.iter().map(|(_, s)| s.clone()));
             v.extend(extra);
         }
+        if busca & (BUSCA_NO_SISTEMA | BUSCA_PADRAO) != 0 {
+            v.push(SISTEMA.into());
+        }
         return v;
     }
     v.push(da_dll.unwrap_or(do_programa));
     v.extend(extra);
+    v.push(SISTEMA.into());
     if p.extra.is_none() && opcoes & SEM_PASTA_ATUAL == 0 {
         v.push(caminhos::atual());
     }
@@ -334,6 +339,21 @@ fn nossa(nome: &str) -> bool {
         || nome.eq_ignore_ascii_case(CAMINHO_KERNEL32)
 }
 
+/// Os apelidos `api-ms-win-crt-*` são partes documentadas da biblioteca C.
+fn sem_apelido(nome: &str) -> String {
+    let da_biblioteca_c = nome.get(..15).is_some_and(|n| n.eq_ignore_ascii_case("api-ms-win-crt-"));
+    if da_biblioteca_c {
+        format!("{SISTEMA}\\ucrtbase.dll")
+    } else {
+        nome.into()
+    }
+}
+
+/// Módulo que é parte do nosso sistema.
+fn do_sistema(m: &Modulo) -> bool {
+    chave(&pasta_de(&m.caminho)) == chave(SISTEMA)
+}
+
 fn inteiro(nome: &str) -> bool {
     nome.starts_with('\\') || nome.as_bytes().get(1) == Some(&b':')
 }
@@ -349,6 +369,7 @@ fn carregado(nome: &str, pastas: &[String]) -> Option<Lugar> {
     if nossa(nome) {
         return Some(Lugar::Nosso);
     }
+    let nome = &sem_apelido(nome);
     if !nome.contains(['\\', ':']) {
         return por_arquivo(nome).map(Lugar::Carregado);
     }
@@ -365,6 +386,7 @@ fn procurar_lugar(nome: &str, pastas: &[String]) -> Option<Lugar> {
     if let Some(l) = carregado(nome, pastas) {
         return Some(l);
     }
+    let nome = &sem_apelido(nome);
     let tentar = |n: &str| {
         let completo = completar(n)?;
         if let Some(m) = por_caminho(&completo) {
@@ -495,7 +517,10 @@ impl Carga {
                     let e = self
                         .erro
                         .get_or_insert_with(|| Erro::novo(codigo, saida, ""));
-                    e.nosso |= matches!(fonte, Fonte::Nossa);
+                    e.nosso |= match &fonte {
+                        Fonte::Nossa => true,
+                        Fonte::Modulo(m) => do_sistema(m),
+                    };
                     continue;
                 };
                 if !m.imagem.escrever(i.enderecos as usize + n * 8, endereco) {

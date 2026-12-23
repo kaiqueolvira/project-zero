@@ -1,0 +1,18 @@
+# DLLs do sistema: arquivos PE de verdade, que só usam a `kernel32`. São compiladas para Windows e
+# rodam em qualquer base (Linux, kernel próprio ou o próprio Windows, para comparar).
+[workspace]
+resolver = "2"
+members = ["ucrtbase", "vcruntime140", "vcruntime140_1"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[profile.release]
+panic = "abort"
+debug = false
+[profile.dev]
+panic = "abort"
+opt-level = 1

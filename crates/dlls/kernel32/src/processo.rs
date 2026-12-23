@@ -3,7 +3,7 @@
 use crate::*;
 use basculante_plataforma::{arquivos::Caminho, id_da_thread};
 use std::sync::OnceLock;
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// O que é preciso para abrir um programa.
 pub struct Programa {
@@ -124,6 +124,22 @@ pub fn tempo_de(t: SystemTime) -> u64 {
         Err(e) => -((e.duration().as_nanos() / 100) as i128),
     };
     (DE_1601_A_1970 + desde_1970).max(0) as u64
+}
+
+/// O contrário de `tempo_de`.
+pub fn tempo_para(t: u64) -> SystemTime {
+    const DE_1601_A_1970: u64 = 11_644_473_600;
+    let desde_1601 = Duration::new(t / 10_000_000, (t % 10_000_000) as u32 * 100);
+    UNIX_EPOCH - Duration::from_secs(DE_1601_A_1970) + desde_1601
+}
+
+/// Provisório até a parte A08: a hora local é a de UTC, então serve para as duas funções.
+///
+/// # Safety
+/// `saida` precisa apontar para 16 bytes graváveis.
+pub unsafe extern "win64" fn get_system_time(saida: *mut [u16; 8]) {
+    // SAFETY: garantido por quem chama.
+    unsafe { saida.write_unaligned(separar_tempo(tempo_de(SystemTime::now()))) };
 }
 
 /// Ano, mês, dia da semana, dia, hora, minuto, segundo e milissegundo.

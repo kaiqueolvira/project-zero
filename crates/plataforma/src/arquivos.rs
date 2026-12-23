@@ -2,7 +2,7 @@
 
 use crate::{Falha, Padrao};
 use std::ffi::{c_int, c_short, c_uint, c_ulong, c_void};
-use std::fs::{self, File, Metadata, OpenOptions, Permissions};
+use std::fs::{self, File, FileTimes, Metadata, OpenOptions, Permissions};
 use std::io::{Error, ErrorKind, Seek, SeekFrom};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
@@ -28,6 +28,8 @@ pub struct Dados {
     pub so_leitura: bool,
     /// Identifica o arquivo, qualquer que seja o nome usado para chegar a ele.
     pub identidade: (u64, u64),
+    /// Quantos nomes o arquivo tem.
+    pub ligacoes: u64,
     pub criado: SystemTime,
     pub acessado: SystemTime,
     pub alterado: SystemTime,
@@ -51,6 +53,7 @@ fn dados_de(m: &Metadata) -> Dados {
         tamanho: if t.is_file() { m.len() } else { 0 },
         so_leitura: !t.is_dir() && m.mode() & 0o222 == 0,
         identidade: (m.dev(), m.ino()),
+        ligacoes: m.nlink(),
         criado: m.created().unwrap_or(alterado),
         acessado: m.accessed().unwrap_or(alterado),
         alterado,
@@ -263,6 +266,22 @@ impl Arquivo {
 
     pub fn definir_tamanho(&self, tamanho: u64) -> Result<(), Falha> {
         Ok(self.0.set_len(tamanho)?)
+    }
+
+    /// Muda as datas pedidas. A de criação o hospedeiro não deixa mudar.
+    pub fn datar(
+        &self,
+        acessado: Option<SystemTime>,
+        alterado: Option<SystemTime>,
+    ) -> Result<(), Falha> {
+        let mut t = FileTimes::new();
+        if let Some(a) = acessado {
+            t = t.set_accessed(a);
+        }
+        if let Some(a) = alterado {
+            t = t.set_modified(a);
+        }
+        Ok(self.0.set_times(t)?)
     }
 
     /// Canais e terminais não têm o que descarregar.

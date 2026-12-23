@@ -196,6 +196,13 @@ pub unsafe extern "win64" fn find_first_file_ex(
     PRIMEIRA + i * 16
 }
 
+/// # Safety
+/// Como em `find_first_file_ex`.
+pub unsafe extern "win64" fn find_first_file(padrao: *const u16, saida: *mut Achado) -> usize {
+    // SAFETY: garantido por quem chama.
+    unsafe { find_first_file_ex(padrao, 0, saida, 0, 0, 0) }
+}
+
 fn posicao(handle: usize) -> Option<usize> {
     let i = handle.checked_sub(PRIMEIRA)?;
     i.is_multiple_of(16).then_some(i / 16)

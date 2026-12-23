@@ -1,8 +1,9 @@
 //! Handles abertos, leitura, gravação e posição. O console fica para a parte A04.
 
+use crate::arquivos::resumo;
 use crate::objetos::Objeto;
 use crate::*;
-use basculante_plataforma::arquivos::{remover_arquivo, Arquivo, Caminho, Tipo};
+use basculante_plataforma::arquivos::{remover_arquivo, Arquivo, Caminho, Dados, Tipo};
 use basculante_plataforma::{Falha, Padrao};
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -410,6 +411,61 @@ pub unsafe extern "win64" fn get_file_size_ex(handle: usize, tamanho: *mut u64) 
         unsafe { tamanho.write_unaligned(n) };
     }
     verdade(r.map(drop))
+}
+
+/// Arquivo ou pasta que o handle representa.
+fn do_disco<T>(handle: usize, f: impl Fn(&Arquivo, Dados) -> Result<T, u32>) -> Result<T, u32> {
+    let a = achar(handle)?;
+    let arquivo = a.arquivo.as_ref().ok_or(ERRO_FUNCAO_INVALIDA)?;
+    let d = arquivo.dados().map_err(traduzir)?;
+    match d.tipo {
+        Tipo::Arquivo | Tipo::Pasta => f(arquivo, d),
+        _ => Err(ERRO_FUNCAO_INVALIDA),
+    }
+}
+
+/// # Safety
+/// `ficha` precisa apontar para 52 bytes graváveis.
+pub unsafe extern "win64" fn get_file_information(handle: usize, ficha: *mut [u32; 13]) -> i32 {
+    let r = do_disco(handle, |_, d| {
+        let r = resumo(&d);
+        let (volume, numero) = d.identidade;
+        let mut f = [0; 13];
+        f[..7].copy_from_slice(&r[..7]);
+        f[7..].copy_from_slice(&[
+            volume as u32,
+            r[7],
+            r[8],
+            d.ligacoes as u32,
+            (numero >> 32) as u32,
+            numero as u32,
+        ]);
+        Ok(f)
+    });
+    verdade(r.map(|f| {
+        // SAFETY: garantido por quem chama.
+        unsafe { ficha.write_unaligned(f) }
+    }))
+}
+
+/// Zero, todos os bits ligados ou ponteiro nulo deixam a data como está. A de criação é ignorada.
+///
+/// # Safety
+/// Cada ponteiro precisa ser nulo ou apontar para 8 bytes.
+pub unsafe extern "win64" fn set_file_time(
+    handle: usize,
+    _criado: *const u64,
+    acessado: *const u64,
+    alterado: *const u64,
+) -> i32 {
+    let ler = |p: *const u64| {
+        // SAFETY: não é nulo, e quem chama garante que é legível.
+        let t = (!p.is_null()).then(|| unsafe { p.read_unaligned() });
+        t.filter(|t| *t != 0 && *t != u64::MAX)
+            .map(processo::tempo_para)
+    };
+    let (a, m) = (ler(acessado), ler(alterado));
+    verdade(do_disco(handle, |f, _| f.datar(a, m).map_err(traduzir)))
 }
 
 /// # Safety

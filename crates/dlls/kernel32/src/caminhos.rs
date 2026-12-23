@@ -2,7 +2,7 @@
 
 use crate::*;
 use basculante_plataforma::arquivos::{dados, listar, Caminho, Dados, Tipo};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 /// Com unidade e sem barra no fim, salvo na raiz.
 static ATUAL: Mutex<String> = Mutex::new(String::new());
@@ -160,6 +160,27 @@ pub fn localizar(nome: &str) -> Result<Alvo, u32> {
     localizar_completo(&completo)
 }
 
+/// Como os programas veem a pasta das nossas DLLs.
+pub const SISTEMA: &str = "C:\\Windows\\System32";
+
+/// Pasta `system32` ao lado do carregador.
+fn pasta_do_sistema() -> &'static Caminho {
+    static PASTA: OnceLock<Caminho> = OnceLock::new();
+    PASTA.get_or_init(|| {
+        let nosso = std::env::current_exe().unwrap_or_default();
+        nosso.with_file_name("system32")
+    })
+}
+
+/// O que vem depois da pasta do sistema, se o caminho, já sem a unidade, passa por ela.
+fn no_sistema(resto: &str) -> Option<&str> {
+    let nome = &SISTEMA[3..];
+    let comeco = resto.get(..nome.len())?;
+    let depois = &resto[nome.len()..];
+    (comeco.eq_ignore_ascii_case(nome) && (depois.is_empty() || depois.starts_with('\\')))
+        .then_some(depois)
+}
+
 pub fn localizar_completo(completo: &str) -> Result<Alvo, u32> {
     let mut resto = completo;
     if let Some(n) = completo.strip_prefix("\\\\") {
@@ -181,11 +202,14 @@ pub fn localizar_completo(completo: &str) -> Result<Alvo, u32> {
     if resto.contains(|c: char| c < ' ' || "<>\"|?*:".contains(c)) {
         return Err(ERRO_NOME_INVALIDO);
     }
-    let mut caminho = Caminho::from("/");
+    let (mut caminho, dentro) = match no_sistema(resto) {
+        Some(depois) => (pasta_do_sistema().clone(), depois),
+        None => (Caminho::from("/"), resto),
+    };
     let mut pedido = caminho.clone();
     let falhou = |_| ERRO_CAMINHO_NAO_ACHADO;
     let mut achados = Some(dados(&caminho).map_err(falhou)?);
-    for parte in resto.split('\\').filter(|p| !p.is_empty()) {
+    for parte in dentro.split('\\').filter(|p| !p.is_empty()) {
         if achados.is_none_or(|d| d.tipo != Tipo::Pasta) {
             return Err(ERRO_CAMINHO_NAO_ACHADO);
         }
@@ -283,6 +307,26 @@ pub unsafe extern "win64" fn set_current_directory(nome: *const u16) -> i32 {
         });
         Ok(())
     })())
+}
+
+/// Pasta para arquivos temporários, com a barra no fim: `TMP`, `TEMP` ou, sem elas, `C:\tmp`.
+///
+/// # Safety
+/// `para` precisa ter `cabe` itens graváveis.
+pub unsafe extern "win64" fn get_temp_path(cabe: u32, para: *mut u16) -> u32 {
+    let mut variaveis = ["TMP", "TEMP"].into_iter().filter_map(ambiente::valor);
+    let pasta = variaveis.find(|v| !v.is_empty()).unwrap_or("C:\\tmp".into());
+    let mut completa = completar(&pasta).unwrap_or(pasta);
+    if !completa.ends_with('\\') {
+        completa.push('\\');
+    }
+    // SAFETY: garantido por quem chama.
+    unsafe { devolver(&completa, para, cabe) }
+}
+
+/// Provisório: só existe a unidade C.
+pub extern "win64" fn get_logical_drives() -> u32 {
+    1 << 2
 }
 
 #[cfg(test)]
