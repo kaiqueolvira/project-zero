@@ -40,7 +40,7 @@ O pulso é de 10 ms; o do Windows costuma ser de 15,6 ms e muda a pedido dos pro
 - [x] 100 pulsos levam 1000 ms, com erro de até 1% (caso `inicio`, com o tempo do QEMU contado por instruções).
 - [x] Falha proposital é informada e vira código de erro (caso `falha`).
 - [x] Quatro processadores rodam programas ao mesmo tempo, e tirar o acesso de uma página vale em todos (caso `programas`).
-- [ ] Relógio estável por 1 h, em 4 núcleos (caso `relogio`). Provado só por 40 s, com diferença de 16 ms.
+- [x] Relógio estável por 1 h, em 4 núcleos (caso `relogio`, no processador real): 3665,00 s no computador e 3664,99 s no kernel. Feita com o kernel do commit anterior a `f6b6c4a`, que só mudou "sinalizar e esperar".
 - [ ] Fontes conferidas e spec revisada por uma pessoa.
 
 ## Revisão
