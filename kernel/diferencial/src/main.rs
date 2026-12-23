@@ -5,6 +5,10 @@
 
 #[cfg(windows)]
 mod acessos;
+#[cfg(windows)]
+mod arquivos;
+#[cfg(windows)]
+mod cancelar;
 mod falhas;
 #[cfg(windows)]
 mod afinidade;
@@ -51,6 +55,20 @@ fn main() {
     }
     if std::env::args().nth(3).as_deref() == Some("gravar-processos") {
         return processos::gravar(&a[4], total, semente);
+    }
+    if std::env::args().nth(3).as_deref() == Some("arquivos") {
+        if !arquivos::rodar(total, semente, a.get(4).map(String::as_str)) {
+            std::process::exit(1);
+        }
+        println!("ARQUIVOS IGUAIS AO WINDOWS: {total} sequências sorteadas (semente {semente})");
+        return;
+    }
+    if std::env::args().nth(3).as_deref() == Some("cancelar") {
+        if !cancelar::rodar() {
+            std::process::exit(1);
+        }
+        println!("CANCELAMENTO IGUAL AO WINDOWS");
+        return;
     }
     if std::env::args().nth(3).as_deref() == Some("tempo") {
         return tempo::rodar(total as usize);

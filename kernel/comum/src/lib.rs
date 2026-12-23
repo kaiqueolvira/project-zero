@@ -8,6 +8,10 @@ extern crate alloc;
 
 pub mod acessos;
 pub mod acpi;
+#[cfg(feature = "kernel")]
+pub mod arquivos;
+#[cfg(feature = "kernel")]
+pub mod cache;
 pub mod config;
 pub mod elf;
 pub mod entrada;
@@ -21,9 +25,13 @@ pub mod paginas;
 pub mod pci;
 #[cfg(feature = "kernel")]
 pub mod prioridade;
+#[cfg(feature = "kernel")]
+pub mod formatar;
 pub mod quadros;
 #[cfg(feature = "kernel")]
 pub mod regioes;
+#[cfg(feature = "kernel")]
+pub mod volume;
 
 /// Tamanho da página básica do x86-64.
 pub const PAGINA: u64 = 4096;
