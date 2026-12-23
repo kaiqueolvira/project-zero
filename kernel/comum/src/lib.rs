@@ -33,6 +33,8 @@ pub mod seguranca;
 #[cfg(feature = "kernel")]
 pub mod regioes;
 #[cfg(feature = "kernel")]
+pub mod registro;
+#[cfg(feature = "kernel")]
 pub mod volume;
 
 /// Tamanho da página básica do x86-64.

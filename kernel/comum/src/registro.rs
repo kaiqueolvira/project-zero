@@ -1,0 +1,669 @@
+//! Motor do registro (spec K08): chaves, valores, avisos e transações.
+//!
+//! Os erros são os códigos públicos do Windows. Nomes são UTF-16, como o Windows os guarda, porque
+//! nem todo nome existente é texto válido.
+
+use alloc::collections::{BTreeMap, BTreeSet, VecDeque};
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+
+pub mod disco;
+
+pub type R<T> = Result<T, u32>;
+type No = u64;
+
+pub const NAO_EXISTE: u32 = 2;
+pub const NEGADO: u32 = 5;
+pub const PARAMETRO: u32 = 87;
+pub const CAMINHO_RUIM: u32 = 161;
+pub const FIM_DA_LISTA: u32 = 259;
+pub const CHAVE_APAGADA: u32 = 1018;
+/// Chave que fica, dentro de uma que some ao desligar.
+pub const FILHO_FIXO: u32 = 1021;
+pub const SEM_RECURSOS: u32 = 1450;
+pub const TRANSACAO_ACABOU: u32 = 6701;
+pub const TRANSACAO_EM_CONFLITO: u32 = 6800;
+
+pub const MAXIMO_NOME: usize = 256;
+pub const MAXIMO_NOME_DE_VALOR: usize = 16383;
+/// Medido: um byte a mais dá 1450.
+pub const MAXIMO_VALOR: usize = (1 << 20) - 4;
+/// Níveis abaixo da raiz.
+pub const MAXIMO_FUNDO: usize = 509;
+/// Memória que o registro inteiro pode usar.
+pub const MAXIMO_TOTAL: usize = 16 << 20;
+/// Quanto cada chave ou valor conta além do conteúdo.
+const PESO: usize = 128;
+pub const MAXIMO_TRANSACOES: usize = 16;
+
+/// O que um aviso acompanha.
+pub const AVISA_NOME: u32 = 1;
+pub const AVISA_VALOR: u32 = 4;
+const AVISOS: u32 = 0xf;
+
+const RAIZ: No = 1;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Valor {
+    pub nome: Vec<u16>,
+    pub tipo: u32,
+    pub dados: Vec<u8>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct Chave {
+    nome: Vec<u16>,
+    pai: No,
+    /// Por nome em maiúsculas, que é a ordem em que o Windows lista.
+    filhos: BTreeMap<Vec<u16>, No>,
+    /// Na ordem em que foram criados.
+    valores: Vec<Valor>,
+    volatil: bool,
+    /// Muda a cada alteração, para as transações acharem conflitos.
+    versao: u64,
+    hora: u64,
+    maiores: Maiores,
+}
+
+/// Maiores tamanhos já vistos. Como no Windows, apagar só os diminui quando não sobra nada.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Maiores {
+    /// Em letras.
+    pub nome_de_filho: u32,
+    pub nome_de_valor: u32,
+    /// Em bytes.
+    pub valor: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Resumo {
+    pub filhos: u32,
+    pub valores: u32,
+    pub maiores: Maiores,
+    pub hora: u64,
+}
+
+/// Cada mudança possível. É também o que vai para o disco.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Mudanca {
+    Criar { no: No, pai: No, nome: Vec<u16>, volatil: bool },
+    Por { no: No, valor: Valor },
+    Tirar { no: No, nome: Vec<u16> },
+    Excluir { no: No },
+    Renomear { no: No, nome: Vec<u16> },
+    /// Só em fotos: o que não se deduz das outras.
+    Marcar { no: No, hora: u64, maiores: Maiores },
+}
+
+#[derive(Clone, Default)]
+struct Arvore {
+    /// Copiar a árvore só copia as referências.
+    nos: BTreeMap<No, Arc<Chave>>,
+    bytes: usize,
+}
+
+struct Transacao {
+    arvore: Arvore,
+    feitas: Vec<Mudanca>,
+    criadas: BTreeSet<No>,
+    /// Versão, no começo, das chaves de fora que ela mudou.
+    tocadas: BTreeMap<No, u64>,
+}
+
+struct Aviso {
+    filtro: u32,
+    arvore: bool,
+    /// Algo mudou enquanto ninguém esperava.
+    pendente: bool,
+    esperam: Vec<u32>,
+}
+
+struct Aberta {
+    no: No,
+    transacao: Option<u32>,
+    aviso: Option<Aviso>,
+}
+
+pub struct Registro {
+    base: Arvore,
+    abertas: BTreeMap<u32, Aberta>,
+    transacoes: BTreeMap<u32, Transacao>,
+    proximo: u32,
+    proximo_no: No,
+    versao: u64,
+    /// Mudanças que ainda não foram para o disco, já no formato dele.
+    diario: Vec<u8>,
+    /// Se há disco para onde levar o diário.
+    anota: bool,
+    /// A próxima gravação precisa ser de tudo.
+    refazer: bool,
+    /// Número do último registro do diário.
+    sequencia: u64,
+    /// Soma dele.
+    soma: u64,
+    /// Eventos a sinalizar.
+    sinais: Vec<u32>,
+    /// Hora das próximas mudanças.
+    pub agora: u64,
+}
+
+/// Trechos em que o Windows não iguala maiúsculas e minúsculas, embora o Unicode atual o faça.
+/// Medido com `CompareStringOrdinal`, letra por letra.
+const SEM_PAR: [(u16, u16); 40] = [
+    (0xb5, 0xb5), (0x131, 0x131), (0x17f, 0x17f), (0x19b, 0x19b), (0x1c5, 0x1c5), (0x1c8, 0x1c8),
+    (0x1cb, 0x1cb), (0x1f2, 0x1f2), (0x23f, 0x240), (0x252, 0x252), (0x25c, 0x25c), (0x261, 0x261),
+    (0x264, 0x266), (0x26a, 0x26a), (0x26c, 0x26c), (0x282, 0x282), (0x287, 0x287), (0x29d, 0x29e),
+    (0x345, 0x345), (0x3c2, 0x3c2), (0x3d0, 0x3d1), (0x3d5, 0x3d6), (0x3f0, 0x3f1), (0x3f3, 0x3f3),
+    (0x3f5, 0x3f5), (0x525, 0x52f), (0x10d0, 0x10ff), (0x13f8, 0x13fd), (0x1c80, 0x1c8a),
+    (0x1d8e, 0x1d8e), (0x1e9b, 0x1e9b), (0x1fbe, 0x1fbe), (0x2c5f, 0x2c5f), (0x2cec, 0x2cee),
+    (0x2cf3, 0x2cf3), (0x2d27, 0x2d2d), (0xa661, 0xa661), (0xa699, 0xa69b), (0xa791, 0xa7f6),
+    (0xab53, 0xabbf),
+];
+
+/// Letra que o Windows considera igual, ignorando maiúsculas.
+pub fn maiuscula(c: u16) -> u16 {
+    if c < 0x80 {
+        return if (0x61..=0x7a).contains(&c) { c - 32 } else { c };
+    }
+    let Some(x) = char::from_u32(c.into()) else { return c };
+    if SEM_PAR.iter().any(|(a, b)| (*a..=*b).contains(&c)) {
+        return c;
+    }
+    // Gregas com iota embaixo, que no Unicode viram duas letras.
+    match c {
+        0x1f80..=0x1f87 | 0x1f90..=0x1f97 | 0x1fa0..=0x1fa7 => return c + 8,
+        0x1fb3 | 0x1fc3 | 0x1ff3 => return c + 9,
+        _ => {}
+    }
+    let mut m = x.to_uppercase();
+    match (m.next(), m.next()) {
+        (Some(m), None) => u16::try_from(u32::from(m)).unwrap_or(c),
+        _ => c,
+    }
+}
+
+fn dobrar(nome: &[u16]) -> Vec<u16> {
+    nome.iter().map(|c| maiuscula(*c)).collect()
+}
+
+fn iguais(a: &[u16], b: &[u16]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(a, b)| maiuscula(*a) == maiuscula(*b))
+}
+
+const BARRA: u16 = b'\\' as u16;
+
+/// Partes de um caminho. Barras repetidas ou no fim não contam; no começo são erro.
+fn partes(caminho: &[u16]) -> R<Vec<&[u16]>> {
+    if caminho.first() == Some(&BARRA) {
+        return Err(CAMINHO_RUIM);
+    }
+    let v: Vec<_> = caminho.split(|c| *c == BARRA).filter(|p| !p.is_empty()).collect();
+    if v.iter().any(|p| p.len() > MAXIMO_NOME) { Err(PARAMETRO) } else { Ok(v) }
+}
+
+impl Arvore {
+    fn nova() -> Self {
+        let mut a = Arvore::default();
+        a.nos.insert(RAIZ, Arc::default());
+        a
+    }
+
+    fn chave(&self, no: No) -> R<&Chave> {
+        self.nos.get(&no).map(|c| &**c).ok_or(CHAVE_APAGADA)
+    }
+
+    fn achar(&self, no: No, partes: &[&[u16]]) -> R<No> {
+        self.chave(no)?;
+        partes.iter().try_fold(no, |n, p| self.chave(n)?.filhos.get(&dobrar(p)).copied().ok_or(NAO_EXISTE))
+    }
+
+    /// A chave e tudo o que está acima dela.
+    fn acima(&self, no: No) -> impl Iterator<Item = No> + '_ {
+        core::iter::successors(Some(no), |n| self.nos.get(n).map(|c| c.pai).filter(|p| *p != 0))
+    }
+
+    fn mudar(&mut self, no: No, versao: u64, hora: u64) -> Option<&mut Chave> {
+        let c = Arc::make_mut(self.nos.get_mut(&no)?);
+        (c.versao, c.hora) = (versao, hora);
+        Some(c)
+    }
+
+    /// `None` se a mudança não cabe nesta árvore, o que só acontece com um arquivo estragado.
+    fn aplicar(&mut self, m: &Mudanca, versao: u64, hora: u64) -> Option<()> {
+        match m {
+            Mudanca::Criar { no, pai, nome, volatil } => {
+                if self.nos.contains_key(no) || nome.is_empty() || nome.len() > MAXIMO_NOME || nome.contains(&BARRA) {
+                    return None;
+                }
+                let dobrado = dobrar(nome);
+                if self.nos.get(pai)?.filhos.contains_key(&dobrado) || self.acima(*pai).count() > MAXIMO_FUNDO {
+                    return None;
+                }
+                let p = self.mudar(*pai, versao, hora)?;
+                p.filhos.insert(dobrado, *no);
+                p.maiores.nome_de_filho = p.maiores.nome_de_filho.max(nome.len() as u32);
+                self.bytes += PESO + nome.len() * 4;
+                let nova = Chave { nome: nome.clone(), pai: *pai, volatil: *volatil, versao, hora, ..Default::default() };
+                self.nos.insert(*no, Arc::new(nova));
+            }
+            Mudanca::Por { no, valor } => {
+                let c = self.mudar(*no, versao, hora)?;
+                c.maiores.nome_de_valor = c.maiores.nome_de_valor.max(valor.nome.len() as u32);
+                c.maiores.valor = c.maiores.valor.max(valor.dados.len() as u32);
+                let saiu = match c.valores.iter_mut().find(|v| iguais(&v.nome, &valor.nome)) {
+                    // O nome continua escrito como na primeira vez.
+                    Some(v) => {
+                        let saiu = v.dados.len();
+                        (v.tipo, v.dados) = (valor.tipo, valor.dados.clone());
+                        saiu
+                    }
+                    None => {
+                        c.valores.push(valor.clone());
+                        self.bytes += PESO + valor.nome.len() * 2;
+                        0
+                    }
+                };
+                self.bytes = self.bytes + valor.dados.len() - saiu;
+            }
+            Mudanca::Tirar { no, nome } => {
+                let c = self.mudar(*no, versao, hora)?;
+                let i = c.valores.iter().position(|v| iguais(&v.nome, nome))?;
+                let v = c.valores.remove(i);
+                if c.valores.is_empty() {
+                    (c.maiores.nome_de_valor, c.maiores.valor) = (0, 0);
+                }
+                self.bytes -= PESO + v.nome.len() * 2 + v.dados.len();
+            }
+            Mudanca::Excluir { no } => {
+                let c = self.nos.get(no).filter(|c| c.filhos.is_empty() && c.pai != 0)?.clone();
+                let p = self.mudar(c.pai, versao, hora)?;
+                p.filhos.remove(&dobrar(&c.nome));
+                if p.filhos.is_empty() {
+                    p.maiores.nome_de_filho = 0;
+                }
+                self.nos.remove(no);
+                let valores: usize = c.valores.iter().map(|v| PESO + v.nome.len() * 2 + v.dados.len()).sum();
+                self.bytes -= PESO + c.nome.len() * 4 + valores;
+            }
+            Mudanca::Renomear { no, nome } => {
+                let (pai, velho) = self.nos.get(no).map(|c| (c.pai, c.nome.clone()))?;
+                if nome.is_empty() || nome.len() > MAXIMO_NOME || nome.contains(&BARRA) || self.nos.get(&pai)?.filhos.contains_key(&dobrar(nome)) {
+                    return None;
+                }
+                let p = self.mudar(pai, versao, hora)?;
+                p.filhos.remove(&dobrar(&velho));
+                p.filhos.insert(dobrar(nome), *no);
+                p.maiores.nome_de_filho = p.maiores.nome_de_filho.max(nome.len() as u32);
+                self.mudar(*no, versao, hora)?.nome = nome.clone();
+                self.bytes = self.bytes + nome.len() * 4 - velho.len() * 4;
+            }
+            Mudanca::Marcar { no, hora, maiores } => self.mudar(*no, versao, *hora)?.maiores = *maiores,
+        }
+        Some(())
+    }
+
+    /// A chave e tudo abaixo dela, dos mais fundos para cima.
+    fn abaixo(&self, no: No) -> Vec<No> {
+        let mut v = alloc::vec![no];
+        let mut i = 0;
+        while let Some(n) = v.get(i) {
+            v.extend(self.nos[n].filhos.values());
+            i += 1;
+        }
+        v.reverse();
+        v
+    }
+}
+
+impl Default for Registro {
+    fn default() -> Self {
+        Registro {
+            base: Arvore::nova(), abertas: BTreeMap::new(), transacoes: BTreeMap::new(), proximo: 0,
+            proximo_no: RAIZ + 1, versao: 0, diario: Vec::new(), anota: true, refazer: false, sequencia: 0, soma: 0, sinais: Vec::new(), agora: 0,
+        }
+    }
+}
+
+impl Registro {
+    // --- por dentro ---
+
+    fn arvore(&self, t: Option<u32>) -> R<&Arvore> {
+        match t {
+            None => Ok(&self.base),
+            Some(t) => self.transacoes.get(&t).map(|t| &t.arvore).ok_or(TRANSACAO_ACABOU),
+        }
+    }
+
+    /// Árvore, chave e transação de uma abertura.
+    fn ver(&self, a: u32) -> R<(&Arvore, No, Option<u32>)> {
+        let x = self.abertas.get(&a).ok_or(6u32)?;
+        let arvore = self.arvore(x.transacao)?;
+        arvore.chave(x.no)?;
+        Ok((arvore, x.no, x.transacao))
+    }
+
+    /// Como `ver`, com o caminho já partido. Caminho impossível é erro até em chave excluída.
+    fn ver_caminho<'a>(&self, a: u32, caminho: &'a [u16]) -> R<(&Arvore, No, Option<u32>, Vec<&'a [u16]>)> {
+        if !self.abertas.contains_key(&a) {
+            return Err(6);
+        }
+        let partes = partes(caminho)?;
+        let (arvore, no, t) = self.ver(a)?;
+        Ok((arvore, no, t, partes))
+    }
+
+    /// Faz mudanças já conferidas, que chegam ao disco todas juntas ou nenhuma.
+    fn fazer(&mut self, t: Option<u32>, lista: Vec<Mudanca>) -> R<()> {
+        let soma = |m: &Mudanca| match m {
+            Mudanca::Criar { nome, .. } | Mudanca::Renomear { nome, .. } => PESO + nome.len() * 4,
+            Mudanca::Por { valor, .. } => PESO + valor.nome.len() * 2 + valor.dados.len(),
+            _ => 0,
+        };
+        // As transações também gastam memória, até acabarem.
+        let entra: usize = lista.iter().map(soma).sum();
+        let feitas: usize = self.transacoes.values().flat_map(|t| &t.feitas).map(soma).sum();
+        if entra > 0 && entra + feitas + self.base.bytes > MAXIMO_TOTAL {
+            return Err(SEM_RECURSOS);
+        }
+        self.versao += 1;
+        let (versao, hora) = (self.versao, self.agora);
+        let Some(t) = t else {
+            self.valer(&lista);
+            return Ok(());
+        };
+        let t = self.transacoes.get_mut(&t).ok_or(TRANSACAO_ACABOU)?;
+        for m in lista {
+            let pai = |no: &No| t.arvore.nos[no].pai;
+            let toca = match &m {
+                Mudanca::Criar { pai, .. } => alloc::vec![*pai],
+                Mudanca::Por { no, .. } | Mudanca::Tirar { no, .. } => alloc::vec![*no],
+                Mudanca::Excluir { no } | Mudanca::Renomear { no, .. } => alloc::vec![*no, pai(no)],
+                Mudanca::Marcar { .. } => Vec::new(),
+            };
+            for no in toca {
+                // Só interessam as que já existiam fora.
+                if !t.criadas.contains(&no) {
+                    let v = t.arvore.nos[&no].versao;
+                    t.tocadas.entry(no).or_insert(v);
+                }
+            }
+            if let Mudanca::Criar { no, .. } = m {
+                t.criadas.insert(no);
+            }
+            t.arvore.aplicar(&m, versao, hora).expect("mudança conferida");
+            t.feitas.push(m);
+        }
+        Ok(())
+    }
+
+    /// Muda a árvore de todos, anota no diário e avisa quem acompanha.
+    fn valer(&mut self, lista: &[Mudanca]) {
+        let mut guarda = Vec::new();
+        for m in lista {
+            let (no, tipo) = match m {
+                Mudanca::Criar { pai, .. } => (*pai, AVISA_NOME),
+                Mudanca::Por { no, .. } | Mudanca::Tirar { no, .. } => (*no, AVISA_VALOR),
+                Mudanca::Excluir { no } | Mudanca::Renomear { no, .. } => (self.base.nos[no].pai, AVISA_NOME),
+                Mudanca::Marcar { .. } => continue,
+            };
+            let some = match m {
+                Mudanca::Criar { volatil, .. } => *volatil,
+                Mudanca::Por { no, .. } | Mudanca::Tirar { no, .. } | Mudanca::Excluir { no } | Mudanca::Renomear { no, .. } => {
+                    self.base.nos[no].volatil
+                }
+                Mudanca::Marcar { .. } => true,
+            };
+            if !some && self.anota && !self.refazer {
+                disco::gravar(&mut guarda, m);
+            }
+            let acima: BTreeSet<No> = self.base.acima(no).collect();
+            // Quem acompanha a própria chave sabe quando ela some ou muda de nome, seja qual for o filtro.
+            let ela = match m {
+                Mudanca::Excluir { no } | Mudanca::Renomear { no, .. } => Some(*no),
+                _ => None,
+            };
+            self.base.aplicar(m, self.versao, self.agora).expect("mudança conferida");
+            self.contar(&acima, no, ela, tipo);
+        }
+        if !guarda.is_empty() {
+            self.sequencia += 1;
+            self.soma = disco::fechar_registro(&mut self.diario, self.sequencia, self.agora, self.soma, &guarda);
+            self.limitar_espera();
+        }
+    }
+
+    /// Dispara os avisos de uma mudança em `no`, que está abaixo de `acima`.
+    fn contar(&mut self, acima: &BTreeSet<No>, no: No, ela: Option<No>, tipo: u32) {
+        for x in self.abertas.values_mut().filter(|x| x.transacao.is_none()) {
+            let Some(a) = &mut x.aviso else { continue };
+            let dentro = x.no == no || a.arvore && acima.contains(&x.no);
+            if ela == Some(x.no) {
+                // Além de avisar, acaba o acompanhamento: o próximo pedido começa outro.
+                self.sinais.append(&mut a.esperam);
+                x.aviso = None;
+            } else if dentro && a.filtro & tipo != 0 {
+                a.pendente = a.esperam.is_empty();
+                self.sinais.append(&mut a.esperam);
+            }
+        }
+    }
+
+    fn abrir_no(&mut self, no: No, transacao: Option<u32>) -> u32 {
+        self.proximo += 1;
+        self.abertas.insert(self.proximo, Aberta { no, transacao, aviso: None });
+        self.proximo
+    }
+
+    // --- chaves ---
+
+    /// Abertura da raiz, dentro ou fora de uma transação.
+    pub fn raiz(&mut self, transacao: Option<u32>) -> R<u32> {
+        self.arvore(transacao)?;
+        Ok(self.abrir_no(RAIZ, transacao))
+    }
+
+    pub fn abrir(&mut self, a: u32, caminho: &[u16]) -> R<u32> {
+        let (arvore, no, t, partes) = self.ver_caminho(a, caminho)?;
+        let no = arvore.achar(no, &partes)?;
+        Ok(self.abrir_no(no, t))
+    }
+
+    /// Cria tudo o que falta no caminho. O segundo valor diz se a última já existia.
+    pub fn criar(&mut self, a: u32, caminho: &[u16], volatil: bool) -> R<(u32, bool)> {
+        if !self.abertas.contains_key(&a) {
+            return Err(6);
+        }
+        if caminho.first() == Some(&BARRA) {
+            return Err(CAMINHO_RUIM);
+        }
+        let partes: Vec<&[u16]> = caminho.split(|c| *c == BARRA).filter(|p| !p.is_empty()).collect();
+        if partes.first().is_some_and(|p| p.len() > MAXIMO_NOME) {
+            return Err(PARAMETRO);
+        }
+        let (arvore, mut no, t) = self.ver(a)?;
+        let mut faltam = &partes[..];
+        while let Some((p, resto)) = faltam.split_first() {
+            let Some(f) = arvore.chave(no)?.filhos.get(&dobrar(p)) else { break };
+            (no, faltam) = (*f, resto);
+        }
+        if faltam.is_empty() {
+            return Ok((self.abrir_no(no, t), true));
+        }
+        // Como no Windows, o que vem antes de um nome ou nível impossível é criado mesmo assim.
+        let cabem = (MAXIMO_FUNDO + 1).saturating_sub(arvore.acima(no).count());
+        let bons = faltam.iter().take(cabem).take_while(|p| p.len() <= MAXIMO_NOME).count();
+        if bons > 0 && arvore.chave(no)?.volatil && !volatil {
+            return Err(FILHO_FIXO);
+        }
+        let mut lista = Vec::new();
+        for p in &faltam[..bons] {
+            let novo = self.proximo_no;
+            self.proximo_no += 1;
+            lista.push(Mudanca::Criar { no: novo, pai: no, nome: p.to_vec(), volatil });
+            no = novo;
+        }
+        if !lista.is_empty() {
+            self.fazer(t, lista)?;
+        }
+        if bons < faltam.len() {
+            return Err(PARAMETRO);
+        }
+        // Com vários níveis novos, a função do Windows cria um por vez, e a parte vazia depois da
+        // última barra já existe.
+        let havia = bons > 1 && caminho.last() == Some(&BARRA);
+        Ok((self.abrir_no(no, t), havia))
+    }
+
+    /// Fecha e solta quem esperava um aviso por esta abertura.
+    pub fn fechar(&mut self, a: u32) -> R<()> {
+        let x = self.abertas.remove(&a).ok_or(6u32)?;
+        self.sinais.extend(x.aviso.into_iter().flat_map(|a| a.esperam));
+        Ok(())
+    }
+
+    /// Exclui uma chave sem filhos, mesmo aberta. Caminho vazio é a própria.
+    pub fn excluir(&mut self, a: u32, caminho: &[u16]) -> R<()> {
+        let (arvore, no, t, partes) = self.ver_caminho(a, caminho)?;
+        let no = arvore.achar(no, &partes)?;
+        let c = arvore.chave(no)?;
+        if no == RAIZ || !c.filhos.is_empty() {
+            return Err(NEGADO);
+        }
+        self.fazer(t, alloc::vec![Mudanca::Excluir { no }])
+    }
+
+    /// Exclui tudo o que há em uma chave e, com caminho, ela também.
+    pub fn excluir_arvore(&mut self, a: u32, caminho: Option<&[u16]>) -> R<()> {
+        let (arvore, no, t, partes) = self.ver_caminho(a, caminho.unwrap_or(&[]))?;
+        let no = arvore.achar(no, &partes)?;
+        let fica = caminho.is_none_or(|c| c.is_empty()) || no == RAIZ;
+        let valores = arvore.chave(no)?.valores.iter().map(|v| Mudanca::Tirar { no, nome: v.nome.clone() });
+        let mut lista: Vec<_> = if fica { valores.collect() } else { Vec::new() };
+        lista.extend(arvore.abaixo(no).into_iter().filter(|n| !fica || *n != no).map(|no| Mudanca::Excluir { no }));
+        if lista.is_empty() { Ok(()) } else { self.fazer(t, lista) }
+    }
+
+    pub fn renomear(&mut self, a: u32, caminho: &[u16], nome: &[u16]) -> R<()> {
+        let (arvore, no, t, partes) = self.ver_caminho(a, caminho)?;
+        let no = arvore.achar(no, &partes)?;
+        if nome.is_empty() || nome.contains(&BARRA) || nome.len() > MAXIMO_NOME {
+            return Err(PARAMETRO);
+        }
+        // Nem para mudar só as maiúsculas.
+        if no == RAIZ {
+            return Err(NEGADO);
+        }
+        let pai = arvore.chave(no)?.pai;
+        if arvore.chave(pai)?.filhos.contains_key(&dobrar(nome)) {
+            // Medido: a tentativa avisa como se tivesse dado certo.
+            if t.is_none() {
+                let acima: BTreeSet<No> = arvore.acima(pai).collect();
+                self.contar(&acima, pai, Some(no), AVISA_NOME);
+            }
+            return Err(NEGADO);
+        }
+        self.fazer(t, alloc::vec![Mudanca::Renomear { no, nome: nome.to_vec() }])
+    }
+
+    pub fn resumo(&self, a: u32) -> R<Resumo> {
+        let (arvore, no, _) = self.ver(a)?;
+        let c = arvore.chave(no)?;
+        Ok(Resumo { filhos: c.filhos.len() as u32, valores: c.valores.len() as u32, maiores: c.maiores, hora: c.hora })
+    }
+
+    /// Nome e hora do filho número `i`: em ordem alfabética, primeiro os que ficam e depois os que
+    /// somem ao desligar.
+    pub fn filho(&self, a: u32, i: u32) -> R<(&[u16], u64)> {
+        let (arvore, no, _) = self.ver(a)?;
+        let filhos = &arvore.chave(no)?.filhos;
+        let de = |volatil| filhos.values().filter_map(|f| arvore.nos.get(f)).filter(move |c| c.volatil == volatil);
+        let c = de(false).chain(de(true)).nth(i as usize).ok_or(FIM_DA_LISTA)?;
+        Ok((&c.nome, c.hora))
+    }
+
+    // --- valores ---
+
+    pub fn valor(&self, a: u32, nome: &[u16]) -> R<&Valor> {
+        let (arvore, no, _) = self.ver(a)?;
+        arvore.chave(no)?.valores.iter().find(|v| iguais(&v.nome, nome)).ok_or(NAO_EXISTE)
+    }
+
+    pub fn valor_numero(&self, a: u32, i: u32) -> R<&Valor> {
+        let (arvore, no, _) = self.ver(a)?;
+        arvore.chave(no)?.valores.get(i as usize).ok_or(FIM_DA_LISTA)
+    }
+
+    pub fn por_valor(&mut self, a: u32, nome: &[u16], tipo: u32, dados: &[u8]) -> R<()> {
+        if self.abertas.contains_key(&a) && nome.len() > MAXIMO_NOME_DE_VALOR {
+            return Err(PARAMETRO);
+        }
+        let (_, no, t) = self.ver(a)?;
+        if dados.len() > MAXIMO_VALOR {
+            return Err(SEM_RECURSOS);
+        }
+        // Gravar o que já está lá não é mudança.
+        if self.valor(a, nome).is_ok_and(|v| v.tipo == tipo && v.dados == dados) {
+            return Ok(());
+        }
+        let valor = Valor { nome: nome.to_vec(), tipo, dados: dados.to_vec() };
+        self.fazer(t, alloc::vec![Mudanca::Por { no, valor }])
+    }
+
+    pub fn tirar_valor(&mut self, a: u32, nome: &[u16]) -> R<()> {
+        self.valor(a, nome)?;
+        let (_, no, t) = self.ver(a)?;
+        self.fazer(t, alloc::vec![Mudanca::Tirar { no, nome: nome.to_vec() }])
+    }
+
+    // --- avisos ---
+
+    /// Sinaliza `evento` na próxima mudança, uma vez. O primeiro pedido de cada abertura fixa o que
+    /// ela acompanha, e o que mudou entre dois pedidos sinaliza na hora.
+    pub fn avisar(&mut self, a: u32, arvore: bool, filtro: u32, evento: u32) -> R<()> {
+        if self.abertas.contains_key(&a) && filtro & !AVISOS != 0 {
+            return Err(PARAMETRO);
+        }
+        self.ver(a)?;
+        let x = self.abertas.get_mut(&a).ok_or(6u32)?;
+        let v = x.aviso.get_or_insert(Aviso { filtro, arvore, pendente: false, esperam: Vec::new() });
+        if core::mem::take(&mut v.pendente) {
+            self.sinais.push(evento);
+        } else {
+            v.esperam.push(evento);
+        }
+        Ok(())
+    }
+
+    /// Eventos a sinalizar agora.
+    pub fn recolher_sinais(&mut self) -> Vec<u32> {
+        core::mem::take(&mut self.sinais)
+    }
+
+    // --- transações ---
+
+    /// Começa uma transação, que vê o registro como ele está agora mais as próprias mudanças.
+    pub fn comecar(&mut self) -> R<u32> {
+        if self.transacoes.len() >= MAXIMO_TRANSACOES {
+            return Err(SEM_RECURSOS);
+        }
+        self.proximo += 1;
+        let t = Transacao { arvore: self.base.clone(), feitas: Vec::new(), criadas: BTreeSet::new(), tocadas: BTreeMap::new() };
+        self.transacoes.insert(self.proximo, t);
+        Ok(self.proximo)
+    }
+
+    /// Faz valer tudo de uma vez. Se alguém mudou as mesmas chaves nesse meio tempo, nada vale.
+    pub fn confirmar(&mut self, t: u32) -> R<()> {
+        let t = self.transacoes.remove(&t).ok_or(TRANSACAO_ACABOU)?;
+        if t.tocadas.iter().any(|(no, v)| self.base.nos.get(no).is_none_or(|c| c.versao != *v)) {
+            return Err(TRANSACAO_EM_CONFLITO);
+        }
+        self.versao += 1;
+        self.valer(&t.feitas);
+        Ok(())
+    }
+
+    pub fn desistir(&mut self, t: u32) -> R<()> {
+        self.transacoes.remove(&t).map(|_| ()).ok_or(TRANSACAO_ACABOU)
+    }
+}

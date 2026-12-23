@@ -341,22 +341,33 @@ fn queda_de_energia() {
 fn troca_de_nome_nunca_perde() {
     for (f, g) in TIPOS {
         let mut vistos = [0; 2];
-        for corte in 0..60 {
+        for corte in 0..180 {
             let mut v = montar(vazio(f, 140_000 * u64::from(g.min(2)), g), 256);
-            for (nome, b) in [("/dados.cfg", vec![1u8; 5000]), ("/dados.novo", vec![2u8; 7000])] {
+            // Os dois nomes em qualquer ordem na pasta, e também em pastas diferentes.
+            let novo = if corte % 3 == 2 { "/outra/dados.novo" } else { "/dados.novo" };
+            let n = v.criar("/outra", PASTA).unwrap();
+            v.fechar(n).unwrap();
+            let mut dois = [("/dados.cfg", vec![1u8; 5000]), (novo, vec![2u8; 7000])];
+            if corte % 3 == 1 {
+                dois.reverse();
+            }
+            for (nome, b) in dois {
                 let n = v.criar(nome, ARQUIVO).unwrap();
                 v.gravar(n, 0, &b).unwrap();
                 v.fechar(n).unwrap();
             }
             v.descarregar().unwrap();
-            v.disco().corte = Some(corte);
-            let n = v.abrir("/dados.novo").unwrap();
+            v.disco().corte = Some(corte / 3);
+            let n = v.abrir(novo).unwrap();
             let _ = v.renomear(n, "/dados.cfg", true).and_then(|_| v.descarregar());
             let mut v = montar(v.largar().desligar(&mut Sorte(corte + 5)), 256);
             let t = arvore(&mut v);
             let d = t["/dados.cfg"].clone().unwrap();
-            match t.get("/dados.novo") {
-                Some(_) => assert_eq!(d, vec![1; 5000]),
+            match t.get(novo) {
+                Some(b) => {
+                    assert_eq!(d, vec![1; 5000]);
+                    assert_eq!(b.as_deref(), Some(&[2; 7000][..]));
+                }
                 None => assert_eq!(d, vec![2; 7000]),
             }
             vistos[usize::from(d[0] == 2)] += 1;

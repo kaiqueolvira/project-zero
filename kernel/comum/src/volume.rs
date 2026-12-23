@@ -15,6 +15,9 @@ pub const OCULTO: u16 = 2;
 pub const SISTEMA: u16 = 4;
 pub const PASTA: u16 = 0x10;
 pub const ARQUIVO: u16 = 0x20;
+/// Bit sem uso nos dois formatos: este nome está saindo, e o conteúdo já é de quem ele substitui.
+/// Só existe no disco durante a troca, para o conserto saber qual dos dois nomes fica.
+const SAINDO: u16 = 0x80;
 const ROTULO: u16 = 8;
 const NOME_LONGO: u8 = 0x0f;
 const MAXIMO_NOME: usize = 255;
@@ -750,7 +753,7 @@ impl<D: Disco> Volume<D> {
         if !inteiro {
             r.orfaos.extend(nomes.iter().map(|p| p.0));
         }
-        let atributos = u16::from(s[11] & 0x3f);
+        let atributos = u16::from(s[11] & 0xbf);
         if livre || atributos & ROTULO != 0 || s[0] == b'.' {
             return;
         }
@@ -1567,7 +1570,10 @@ impl<D: Disco> Volume<D> {
             // A descrição do outro passa a apontar para este conteúdo, de uma vez só.
             sobra = self.cadeia(a.primeiro, a.contiguo, a.tamanho)?;
             (item.nome, item.curto, item.caixa, item.lugares) = (a.nome, a.curto, a.caixa, a.lugares);
-            self.levar()?;
+            self.no_saindo(n, true);
+            let foi = self.levar();
+            self.no_saindo(n, false);
+            foi?;
             self.atualizar(&item)?;
         } else {
             self.levar()?;
@@ -1586,6 +1592,12 @@ impl<D: Disco> Volume<D> {
         self.apagar_descricao(&antigo.lugares)?;
         self.largar_grupos(&sobra);
         Ok(())
+    }
+
+    fn no_saindo(&mut self, n: u32, sim: bool) {
+        let no = self.nos.get_mut(&n).expect("nó aberto");
+        no.item.atributos = no.item.atributos & !SAINDO | if sim { SAINDO } else { 0 };
+        no.mudou = true;
     }
 
     // --- ordem das gravações ---
@@ -1713,19 +1725,19 @@ impl<D: Disco> Volume<D> {
             self.ver_tabela(&grupos, &mut vistos)?;
         }
         let mut pastas = vec![grupos];
-        while let Some(grupos) = pastas.pop() {
-            self.zerar_sobras(&grupos)?;
-            let mut c = self.ler_pasta(&grupos)?;
-            r.itens_ruins += c.orfaos.len() as u32;
-            self.apagar_descricao(&c.orfaos)?;
-            // Apagar um e criar outro com o mesmo nome pode ter chegado pela metade: vale o novo.
-            for i in self.repetidos(&c.itens) {
-                self.apagar_descricao(&c.itens[i].lugares)?;
-                c.itens[i].lugares.clear();
-                r.itens_ruins += 1;
-            }
-            c.itens.retain(|i| !i.lugares.is_empty());
-            for mut i in c.itens {
+        // Nomes que estavam saindo ficam para o fim: se outro já tem o conteúdo, são eles que sobram.
+        let mut saindo: Vec<Item> = Vec::new();
+        loop {
+            let itens = match pastas.pop() {
+                Some(grupos) => self.itens_bons(&grupos, &mut r)?,
+                None if saindo.is_empty() => break,
+                None => core::mem::take(&mut saindo).into_iter().map(|i| Item { atributos: i.atributos & !SAINDO, ..i }).collect(),
+            };
+            for mut i in itens {
+                if i.atributos & SAINDO != 0 {
+                    saindo.push(i);
+                    continue;
+                }
                 let precisa = if i.pasta() && !self.exfat_e() { u64::MAX } else { i.tamanho.div_ceil(self.g.grupo) };
                 let repetido = i.primeiro != 0
                     && self.existe(i.primeiro)
@@ -1794,6 +1806,22 @@ impl<D: Disco> Volume<D> {
         }
         self.conserto = r;
         self.descarregar()
+    }
+
+    /// O que há em uma pasta, já sem o que ficou pela metade.
+    fn itens_bons(&mut self, grupos: &[u32], r: &mut Conserto) -> R<Vec<Item>> {
+        self.zerar_sobras(grupos)?;
+        let mut c = self.ler_pasta(grupos)?;
+        r.itens_ruins += c.orfaos.len() as u32;
+        self.apagar_descricao(&c.orfaos)?;
+        // Apagar um e criar outro com o mesmo nome pode ter chegado pela metade: vale o novo.
+        for i in self.repetidos(&c.itens) {
+            self.apagar_descricao(&c.itens[i].lugares)?;
+            c.itens[i].lugares.clear();
+            r.itens_ruins += 1;
+        }
+        c.itens.retain(|i| !i.lugares.is_empty());
+        Ok(c.itens)
     }
 
     /// Depois do fim de uma pasta não vale nada, mas uma queda pode ter deixado itens lá. Eles

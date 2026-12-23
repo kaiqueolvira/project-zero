@@ -19,6 +19,7 @@ mod tempo;
 #[cfg(windows)]
 mod donos;
 #[cfg(windows)]
+mod registro;
 mod seguranca;
 mod nosso;
 mod operacoes;
@@ -71,6 +72,13 @@ fn main() {
             std::process::exit(1);
         }
         println!("ARQUIVOS IGUAIS AO WINDOWS: {total} sequências sorteadas (semente {semente})");
+        return;
+    }
+    if std::env::args().nth(3).as_deref() == Some("registro") {
+        if !registro::rodar(total, semente) {
+            std::process::exit(1);
+        }
+        println!("REGISTRO IGUAL AO DO WINDOWS (semente {semente})");
         return;
     }
     if std::env::args().nth(3).as_deref() == Some("seguranca") {
