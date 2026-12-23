@@ -90,7 +90,7 @@ As cinco specs ainda aguardam revisão humana e fuzzing longo.
 | 1 | Revisão humana das specs [F01](../specs/F01/SPEC.md), [F04](../specs/F04/SPEC.md), [F02](../specs/F02/SPEC.md), [F03](../specs/F03/SPEC.md), [F06](../specs/F06/SPEC.md), [N01](../specs/N01/SPEC.md), [N02](../specs/N02/SPEC.md), [N04](../specs/N04/SPEC.md), [A01](../specs/A01/SPEC.md), [A02](../specs/A02/SPEC.md) e [A07](../specs/A07/SPEC.md) | Estado "aprovada" |
 | 2 | Integração contínua | Testes passam no Windows e no Linux |
 | 3 | F03: ícones, diálogos e menus | Critérios de aceite passam |
-| 4 | Fase 2: N03, carga completa de `.exe` | Critérios de aceite da spec passam |
+| 4 | Fase 2: N03, heap | Testes de estresse em várias threads passam |
 | 5 | F01: destino de rede | Caminho de rede lido e testado |
 
 ## O que esperar
