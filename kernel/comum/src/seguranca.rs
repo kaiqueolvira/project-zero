@@ -1,0 +1,369 @@
+//! Quem pode fazer o quê: identidades, descritores de segurança e a decisão de acesso (spec K09).
+//!
+//! Formatos binários da especificação pública [MS-DTYP]: SID (2.4.2.2), ACE (2.4.4), ACL (2.4.5) e
+//! descritor (2.4.6). A decisão foi medida no Windows com `AccessCheck`.
+
+use alloc::vec::Vec;
+
+/// Pede tudo o que for possível.
+pub const O_MAXIMO: u32 = 0x0200_0000;
+pub const LISTA_DE_AUDITORIA: u32 = 0x0100_0000;
+pub const MUDAR_DONO: u32 = 0x8_0000;
+pub const MUDAR_PERMISSOES: u32 = 0x4_0000;
+pub const LER_CONTROLE: u32 = 0x2_0000;
+pub const ESPERAR: u32 = 0x10_0000;
+pub const EXCLUIR: u32 = 0x1_0000;
+const GENERICOS: u32 = 0xf000_0000;
+
+// Privilégios, pelo número público de cada um.
+pub const PRIVILEGIO_AUDITORIA: u32 = 8;
+pub const PRIVILEGIO_TOMAR_POSSE: u32 = 9;
+pub const PRIVILEGIO_MUDAR_ROTULO: u32 = 32;
+
+// Atributos de grupo.
+pub const LIGADO: u32 = 4;
+pub const SO_PARA_NEGAR: u32 = 0x10;
+
+pub const MEDIO: u32 = 0x2000;
+
+/// Uma identidade, na forma binária.
+#[derive(Clone, PartialEq, Eq, Debug, PartialOrd, Ord)]
+pub struct Sid(Vec<u8>);
+
+impl Sid {
+    pub fn novo(autoridade: u8, partes: &[u32]) -> Self {
+        assert!(partes.len() <= 15);
+        let mut b = alloc::vec![1, partes.len() as u8, 0, 0, 0, 0, 0, autoridade];
+        partes.iter().for_each(|p| b.extend(p.to_le_bytes()));
+        Sid(b)
+    }
+
+    /// O SID no começo de `b`.
+    pub fn ler(b: &[u8]) -> Option<Self> {
+        let n = 8 + usize::from(*b.get(1).filter(|n| **n <= 15)?) * 4;
+        (b[0] == 1).then_some(Sid(b.get(..n)?.to_vec()))
+    }
+
+    pub fn bytes(&self) -> &[u8] {
+        &self.0
+    }
+
+    /// Último número; em um rótulo de integridade, é o nível.
+    pub fn ultimo(&self) -> Option<u32> {
+        (self.0.len() >= 12).then(|| u32_em(&self.0, self.0.len() - 4)).flatten()
+    }
+
+    pub fn todos() -> Self {
+        Self::novo(1, &[0])
+    }
+    /// Ao receber permissões, muda o que o dono pode sem precisar pedir.
+    pub fn direitos_do_dono() -> Self {
+        Self::novo(3, &[4])
+    }
+    pub fn integridade(nivel: u32) -> Self {
+        Self::novo(16, &[nivel])
+    }
+}
+
+fn u16_em(b: &[u8], i: usize) -> Option<u16> {
+    Some(u16::from_le_bytes(b.get(i..i + 2)?.try_into().ok()?))
+}
+fn u32_em(b: &[u8], i: usize) -> Option<u32> {
+    Some(u32::from_le_bytes(b.get(i..i + 4)?.try_into().ok()?))
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Regra {
+    pub tipo: u8,
+    pub sinais: u8,
+    pub acesso: u32,
+    pub quem: Sid,
+}
+
+pub const PERMITE: u8 = 0;
+pub const NEGA: u8 = 1;
+pub const AUDITA: u8 = 2;
+const PERMITE_OBJETO: u8 = 5;
+const NEGA_OBJETO: u8 = 6;
+pub const ROTULO: u8 = 0x11;
+/// A regra vale só para o que for criado dentro.
+pub const SO_HERANCA: u8 = 8;
+
+// Política do rótulo de integridade.
+pub const NAO_GRAVAR_ACIMA: u32 = 1;
+pub const NAO_LER_ACIMA: u32 = 2;
+pub const NAO_EXECUTAR_ACIMA: u32 = 4;
+
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct Descritor {
+    pub dono: Option<Sid>,
+    pub grupo: Option<Sid>,
+    /// `None` libera tudo; uma lista vazia não libera nada.
+    pub permissoes: Option<Vec<Regra>>,
+    pub sistema: Option<Vec<Regra>>,
+}
+
+const TEM_PERMISSOES: u16 = 4;
+const TEM_SISTEMA: u16 = 0x10;
+const RELATIVO: u16 = 0x8000;
+
+impl Descritor {
+    /// Lê a forma binária em que os endereços são distâncias do começo. `None` se está errada.
+    pub fn ler(b: &[u8]) -> Option<Self> {
+        let controle = u16_em(b, 2)?;
+        if b[0] != 1 || controle & RELATIVO == 0 {
+            return None;
+        }
+        let parte = |i: usize| -> Option<Option<&[u8]>> {
+            match u32_em(b, i)? as usize {
+                0 => Some(None),
+                de => b.get(de..).filter(|_| de >= 20).map(Some),
+            }
+        };
+        let sid = |i| match parte(i)? {
+            None => Some(None),
+            Some(p) => Sid::ler(p).map(Some),
+        };
+        let lista = |i, sinal| match parte(i)? {
+            Some(p) if controle & sinal != 0 => ler_lista(p).map(Some),
+            _ => Some(None),
+        };
+        Some(Descritor {
+            dono: sid(4)?, grupo: sid(8)?, sistema: lista(12, TEM_SISTEMA)?, permissoes: lista(16, TEM_PERMISSOES)?,
+        })
+    }
+
+    pub fn gravar(&self) -> Vec<u8> {
+        let mut b = alloc::vec![0; 20];
+        b[0] = 1;
+        let mut controle = RELATIVO;
+        let mut por = |i: usize, dados: Option<Vec<u8>>| {
+            if let Some(d) = dados {
+                let onde = b.len() as u32;
+                b[i..i + 4].copy_from_slice(&onde.to_le_bytes());
+                b.extend(d);
+            }
+        };
+        por(4, self.dono.as_ref().map(|s| s.0.clone()));
+        por(8, self.grupo.as_ref().map(|s| s.0.clone()));
+        por(12, self.sistema.as_deref().map(gravar_lista));
+        por(16, self.permissoes.as_deref().map(gravar_lista));
+        // Presente e sem endereço também quer dizer "libera tudo".
+        controle |= TEM_PERMISSOES;
+        if self.sistema.is_some() {
+            controle |= TEM_SISTEMA;
+        }
+        b[2..4].copy_from_slice(&controle.to_le_bytes());
+        b
+    }
+}
+
+fn ler_lista(b: &[u8]) -> Option<Vec<Regra>> {
+    let (tamanho, quantas) = (usize::from(u16_em(b, 2)?), u16_em(b, 4)?);
+    let b = b.get(..tamanho).filter(|b| b.len() >= 8 && matches!(b[0], 2 | 4))?;
+    let mut v = Vec::new();
+    let mut i = 8;
+    for _ in 0..quantas {
+        let n = usize::from(u16_em(b, i + 2)?);
+        let r = b.get(i..i + n).filter(|_| n >= 8 && n.is_multiple_of(4))?;
+        i += n;
+        let onde = match r[0] {
+            PERMITE_OBJETO | NEGA_OBJETO => {
+                let tem = u32_em(r, 8)?;
+                12 + 16 * (tem & 3).count_ones() as usize
+            }
+            PERMITE | NEGA | AUDITA | ROTULO => 8,
+            // Tipos que não decidem acesso aqui.
+            _ => continue,
+        };
+        v.push(Regra { tipo: r[0], sinais: r[1], acesso: u32_em(r, 4)?, quem: Sid::ler(r.get(onde..)?)? });
+    }
+    Some(v)
+}
+
+fn gravar_lista(v: &[Regra]) -> Vec<u8> {
+    let mut b = alloc::vec![2, 0, 0, 0, 0, 0, 0, 0];
+    for r in v {
+        b.extend([r.tipo, r.sinais]);
+        b.extend((8 + r.quem.0.len() as u16).to_le_bytes());
+        b.extend(r.acesso.to_le_bytes());
+        b.extend(&r.quem.0);
+    }
+    let n = b.len() as u16;
+    b[2..4].copy_from_slice(&n.to_le_bytes());
+    b[4..6].copy_from_slice(&(v.len() as u16).to_le_bytes());
+    b
+}
+
+/// O que cada pedido genérico quer dizer para um tipo de objeto.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Mapa {
+    pub ler: u32,
+    pub gravar: u32,
+    pub executar: u32,
+    pub tudo: u32,
+}
+
+impl Mapa {
+    pub fn traduzir(&self, acesso: u32) -> u32 {
+        let partes = [(0x8000_0000, self.ler), (0x4000_0000, self.gravar), (0x2000_0000, self.executar), (0x1000_0000, self.tudo)];
+        partes.iter().filter(|p| acesso & p.0 != 0).fold(acesso & !GENERICOS, |a, p| a | p.1)
+    }
+}
+
+/// Quem é o programa: vale para tudo o que ele pede.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Ficha {
+    pub usuario: Sid,
+    /// O usuário só conta nas regras que negam.
+    pub usuario_so_nega: bool,
+    /// Grupos e atributos.
+    pub grupos: Vec<(Sid, u32)>,
+    /// Se não está vazia, estes também precisam ter o acesso.
+    pub restritos: Vec<Sid>,
+    /// Os restritos só contam para gravar.
+    pub restringe_so_gravar: bool,
+    /// Privilégios ligados, um bit para cada número.
+    pub privilegios: u64,
+    pub integridade: u32,
+    /// Obedece à regra de não gravar em quem tem integridade maior.
+    pub obedece_integridade: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Recusa {
+    /// 5
+    Negado,
+    /// 1338
+    DescritorInvalido,
+    /// 1360
+    GenericoSemMapa,
+    /// 1314
+    FaltaPrivilegio,
+}
+
+impl Recusa {
+    pub fn codigo(self) -> u32 {
+        match self {
+            Recusa::Negado => 5,
+            Recusa::DescritorInvalido => 1338,
+            Recusa::GenericoSemMapa => 1360,
+            Recusa::FaltaPrivilegio => 1314,
+        }
+    }
+}
+
+fn conceder(r: u32) -> Result<u32, Recusa> {
+    if r == 0 { Err(Recusa::Negado) } else { Ok(r) }
+}
+
+impl Ficha {
+    pub fn tem(&self, privilegio: u32) -> bool {
+        self.privilegios & 1 << privilegio != 0
+    }
+
+    fn e(&self, quem: &Sid, nega: bool) -> bool {
+        (self.usuario == *quem && (nega || !self.usuario_so_nega))
+            || self.grupos.iter().any(|(g, a)| g == quem && (a & LIGADO != 0 || nega && a & SO_PARA_NEGAR != 0))
+    }
+
+    /// Decide um pedido. Devolve o que foi concedido.
+    pub fn decidir(&self, d: &Descritor, pedido: u32, mapa: &Mapa) -> Result<u32, Recusa> {
+        if pedido & GENERICOS != 0 {
+            return Err(Recusa::GenericoSemMapa);
+        }
+        let (Some(dono), Some(_)) = (&d.dono, &d.grupo) else { return Err(Recusa::DescritorInvalido) };
+        let maximo = pedido & O_MAXIMO != 0;
+        let mut falta = pedido & !O_MAXIMO;
+        let mut dado = 0;
+
+        let vetado = self.vetado_pela_integridade(d, mapa);
+        if falta & vetado != 0 {
+            return Err(Recusa::Negado);
+        }
+        if falta & LISTA_DE_AUDITORIA != 0 {
+            if !self.tem(PRIVILEGIO_AUDITORIA) {
+                return Err(Recusa::FaltaPrivilegio);
+            }
+            dado |= LISTA_DE_AUDITORIA;
+            falta &= !LISTA_DE_AUDITORIA;
+        }
+        if self.tem(PRIVILEGIO_TOMAR_POSSE) && (falta & MUDAR_DONO != 0 || maximo) {
+            dado |= MUDAR_DONO;
+            falta &= !MUDAR_DONO;
+        }
+        let Some(regras) = &d.permissoes else {
+            let tudo = if maximo { mapa.tudo & !vetado } else { 0 };
+            return conceder(dado | falta | tudo);
+        };
+        // Quem é restrito só vale como dono se o dono também está entre os restritos.
+        let sou_dono = self.e(dono, false) && (self.restritos.is_empty() || self.restritos.contains(dono));
+        let mut pode = self.percorrer(regras, sou_dono, |quem, nega| self.e(quem, nega));
+        if !self.restritos.is_empty() {
+            let mut outro = self.percorrer(regras, sou_dono, |quem, _| self.restritos.contains(quem));
+            if self.restringe_so_gravar {
+                let gravar = mapa.gravar & !(mapa.ler | LER_CONTROLE | mapa.executar | ESPERAR);
+                outro |= !(gravar | EXCLUIR | MUDAR_PERMISSOES | MUDAR_DONO | LISTA_DE_AUDITORIA);
+            }
+            // Genéricos esquecidos nas regras não passam pelo segundo exame.
+            pode &= outro | GENERICOS;
+        }
+        pode &= !vetado;
+        if falta & !pode != 0 {
+            return Err(Recusa::Negado);
+        }
+        conceder(dado | falta | if maximo { pode } else { 0 })
+    }
+
+    /// Tudo o que as regras concedem: para cada direito, vale a primeira que fala dele.
+    fn percorrer(&self, regras: &[Regra], sou_dono: bool, e: impl Fn(&Sid, bool) -> bool) -> u32 {
+        let direitos_do_dono = Sid::direitos_do_dono();
+        let valem = || regras.iter().filter(|r| r.sinais & SO_HERANCA == 0);
+        let (mut pode, mut nao) = (0, 0);
+        if sou_dono && !valem().any(|r| r.quem == direitos_do_dono) {
+            pode = LER_CONTROLE | MUDAR_PERMISSOES;
+        }
+        for r in valem() {
+            let nega = matches!(r.tipo, NEGA | NEGA_OBJETO);
+            if !nega && !matches!(r.tipo, PERMITE | PERMITE_OBJETO) {
+                continue;
+            }
+            if !(e(&r.quem, nega) || r.quem == direitos_do_dono && sou_dono) {
+                continue;
+            }
+            // O sistema traduz os genéricos ao criar o descritor; aqui eles não querem dizer nada.
+            let acesso = r.acesso;
+            if nega {
+                nao |= acesso & !pode;
+            } else {
+                pode |= acesso & !nao;
+            }
+        }
+        pode
+    }
+
+    /// Direitos fora de alcance porque o objeto tem integridade maior.
+    fn vetado_pela_integridade(&self, d: &Descritor, mapa: &Mapa) -> u32 {
+        let rotulo = d.sistema.iter().flatten().find(|r| r.tipo == ROTULO).filter(|r| r.sinais & SO_HERANCA == 0);
+        let (nivel, politica) = rotulo.map_or((MEDIO, NAO_GRAVAR_ACIMA), |r| (r.quem.ultimo().unwrap_or(MEDIO), r.acesso));
+        if !self.obedece_integridade || self.integridade >= nivel {
+            return 0;
+        }
+        // Medido: gravar fica fora de alcance mesmo se o rótulo não pede. Vetar a leitura tira
+        // também o que é comum a ler e executar; vetar a execução, não.
+        let ler = mapa.ler | LER_CONTROLE;
+        let mut livre = 0;
+        if politica & NAO_EXECUTAR_ACIMA == 0 {
+            livre = mapa.executar;
+        }
+        if politica & NAO_LER_ACIMA == 0 {
+            livre |= ler;
+        } else {
+            livre &= !ler;
+        }
+        if politica & NAO_EXECUTAR_ACIMA == 0 {
+            livre |= ESPERAR;
+        }
+        !livre
+    }
+}

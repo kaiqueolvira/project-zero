@@ -16,6 +16,8 @@ mod afinidade;
 mod memoria;
 #[cfg(windows)]
 mod tempo;
+#[cfg(windows)]
+mod seguranca;
 mod nosso;
 mod operacoes;
 #[cfg(windows)]
@@ -61,6 +63,13 @@ fn main() {
             std::process::exit(1);
         }
         println!("ARQUIVOS IGUAIS AO WINDOWS: {total} sequências sorteadas (semente {semente})");
+        return;
+    }
+    if std::env::args().nth(3).as_deref() == Some("seguranca") {
+        if !seguranca::rodar(total, semente) {
+            std::process::exit(1);
+        }
+        println!("DECISÕES IGUAIS ÀS DO WINDOWS (semente {semente})");
         return;
     }
     if std::env::args().nth(3).as_deref() == Some("cancelar") {

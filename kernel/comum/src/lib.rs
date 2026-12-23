@@ -29,6 +29,8 @@ pub mod prioridade;
 pub mod formatar;
 pub mod quadros;
 #[cfg(feature = "kernel")]
+pub mod seguranca;
+#[cfg(feature = "kernel")]
 pub mod regioes;
 #[cfg(feature = "kernel")]
 pub mod volume;

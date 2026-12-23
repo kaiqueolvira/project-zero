@@ -1,0 +1,253 @@
+//! Sorteia descritores e pedidos e compara nossa decisão com a de `AccessCheck`.
+//!
+//! As fichas são cópias enfraquecidas da ficha deste processo, feitas com funções que qualquer
+//! usuário pode chamar. Nada do sistema é alterado.
+
+use basculante_comum::seguranca::*;
+use std::ffi::c_void;
+use std::ptr::{null, null_mut};
+
+type H = *mut c_void;
+
+#[repr(C)]
+struct SidComAtributos {
+    sid: *const u8,
+    atributos: u32,
+}
+
+#[link(name = "advapi32")]
+extern "system" {
+    fn OpenProcessToken(p: H, acesso: u32, t: *mut H) -> i32;
+    fn DuplicateTokenEx(t: H, acesso: u32, a: *const c_void, nivel: u32, tipo: u32, r: *mut H) -> i32;
+    fn GetTokenInformation(t: H, qual: u32, d: *mut c_void, n: u32, r: *mut u32) -> i32;
+    fn SetTokenInformation(t: H, qual: u32, d: *const c_void, n: u32) -> i32;
+    fn CreateRestrictedToken(
+        t: H, sinais: u32, n: u32, nega: *const SidComAtributos, m: u32, p: *const c_void, k: u32,
+        restritos: *const SidComAtributos, r: *mut H,
+    ) -> i32;
+    fn AdjustTokenPrivileges(t: H, desliga: i32, novo: *const u32, n: u32, a: *mut c_void, r: *mut u32) -> i32;
+    fn AccessCheck(
+        d: *const u8, t: H, pedido: u32, mapa: *const [u32; 4], usados: *mut c_void, n: *mut u32,
+        dado: *mut u32, certo: *mut i32,
+    ) -> i32;
+    fn GetLengthSid(s: *const u8) -> u32;
+}
+#[allow(clashing_extern_declarations)]
+#[link(name = "kernel32")]
+extern "system" {
+    fn GetCurrentProcess() -> H;
+    fn GetLastError() -> u32;
+}
+
+fn informacao(t: H, qual: u32) -> Vec<u64> {
+    let mut n = 0;
+    let mut b = vec![0u64; 4096];
+    // SAFETY: vetor nosso, com o tamanho informado e alinhado para ponteiros.
+    assert_ne!(unsafe { GetTokenInformation(t, qual, b.as_mut_ptr().cast(), b.len() as u32 * 8, &mut n) }, 0, "ficha: {qual}");
+    b
+}
+
+/// SAFETY: `p` precisa apontar para um SID vivo.
+unsafe fn sid(p: *const u8) -> Sid {
+    // SAFETY: garantido por quem chama; o próprio Windows diz o tamanho.
+    Sid::ler(unsafe { std::slice::from_raw_parts(p, GetLengthSid(p) as usize) }).expect("SID do Windows")
+}
+
+fn grupos(t: H, qual: u32) -> Vec<(Sid, u32)> {
+    let b = informacao(t, qual);
+    // SAFETY: a resposta começa com a quantidade, seguida de pares de ponteiro e atributos.
+    unsafe {
+        let n = *b.as_ptr().cast::<u32>() as usize;
+        let lista = std::slice::from_raw_parts(b.as_ptr().add(1).cast::<SidComAtributos>(), n);
+        lista.iter().map(|g| (sid(g.sid), g.atributos)).collect()
+    }
+}
+
+/// A ficha como o Windows a descreve.
+fn ler_ficha(t: H, restringe_so_gravar: bool) -> Ficha {
+    let u = informacao(t, 1);
+    // SAFETY: ponteiro e atributos do usuário; o SID fica no mesmo vetor.
+    let (usuario, atributos) = unsafe { (sid(u[0] as *const u8), u[1] as u32) };
+    let p = informacao(t, 3);
+    // SAFETY: quantidade e, depois, grupos de três números de 32 bits.
+    let p = unsafe {
+        let p = p.as_ptr().cast::<u32>();
+        std::slice::from_raw_parts(p.add(1), *p as usize * 3)
+    };
+    let privilegios = p.chunks(3).filter(|x| x[2] & 2 != 0).fold(0, |v, x| v | 1 << x[0]);
+    let i = informacao(t, 25);
+    // SAFETY: ponteiro para o rótulo, no mesmo vetor.
+    let integridade = unsafe { sid(i[0] as *const u8) }.ultimo().expect("nível");
+    Ficha {
+        usuario, usuario_so_nega: atributos & SO_PARA_NEGAR != 0, grupos: grupos(t, 2),
+        restritos: grupos(t, 11).into_iter().map(|g| g.0).collect(), restringe_so_gravar, privilegios, integridade,
+        obedece_integridade: informacao(t, 27)[0] & 1 != 0,
+    }
+}
+
+fn fichas(sorte: &mut Sorte) -> Vec<(H, Ficha)> {
+    let mut v = Vec::new();
+    // SAFETY: cada chamada recebe vetores vivos com a quantidade certa, e as fichas criadas são
+    // nossas; o processo termina com elas abertas.
+    unsafe {
+        let mut minha = null_mut();
+        assert_ne!(OpenProcessToken(GetCurrentProcess(), 0xf01ff, &mut minha), 0, "abrir a ficha: {}", GetLastError());
+        let base = ler_ficha(minha, false);
+        for k in 0..40u32 {
+            let todos: Vec<&Sid> = base.grupos.iter().map(|g| &g.0).chain([&base.usuario]).collect();
+            let par = |s: &Sid| SidComAtributos { sid: s.bytes().as_ptr(), atributos: 0 };
+            let mut nega: Vec<_> = Vec::new();
+            let mut restritos: Vec<_> = Vec::new();
+            for s in &todos {
+                // O rótulo de integridade está entre os grupos, mas não é um deles.
+                if s.bytes()[7] == 16 {
+                    continue;
+                }
+                if k % 3 != 0 && sorte.ate(4) == 0 {
+                    nega.push(par(s));
+                }
+                if k % 4 >= 2 && sorte.ate(3) == 0 {
+                    restritos.push(par(s));
+                }
+            }
+            let outro = Sid::novo(5, &[21, 1, 2, 3, 1000]);
+            if k % 4 >= 2 {
+                restritos.push(par(&outro));
+            }
+            let so_gravar = k % 8 >= 6;
+            let (mut nova, mut copia) = (null_mut(), null_mut());
+            let sinais = if so_gravar { 8 } else { 0 } | u32::from(k % 5 == 4);
+            assert_ne!(
+                CreateRestrictedToken(
+                    minha, sinais, nega.len() as u32, nega.as_ptr(), 0, null(), restritos.len() as u32, restritos.as_ptr(), &mut nova,
+                ),
+                0, "ficha restrita: {}", GetLastError()
+            );
+            assert_ne!(DuplicateTokenEx(nova, 0xf01ff, null(), 2, 2, &mut copia), 0, "cópia: {}", GetLastError());
+            if k % 5 == 1 {
+                // Liga todos os privilégios que esta ficha tem.
+                let p = informacao(copia, 3);
+                let mut p: Vec<u32> = std::slice::from_raw_parts(p.as_ptr().cast::<u32>(), 1 + 3 * *p.as_ptr().cast::<u32>() as usize).to_vec();
+                p[1..].chunks_mut(3).for_each(|x| x[2] = 2);
+                AdjustTokenPrivileges(copia, 0, p.as_ptr(), 0, null_mut(), null_mut());
+            }
+            if k % 3 == 1 {
+                let nivel = Sid::integridade([0, 0x1000, 0x1500][sorte.ate(3) as usize]);
+                let r = SidComAtributos { sid: nivel.bytes().as_ptr(), atributos: 0x20 };
+                assert_ne!(SetTokenInformation(copia, 25, (&raw const r).cast(), 16), 0, "integridade: {}", GetLastError());
+            }
+            v.push((copia, ler_ficha(copia, so_gravar)));
+        }
+    }
+    v
+}
+
+struct Sorte(u64);
+impl Sorte {
+    fn numero(&mut self) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0
+    }
+    fn ate(&mut self, n: u64) -> u64 {
+        (self.numero() >> 20) % n
+    }
+}
+
+const MAPAS: [Mapa; 3] = [
+    Mapa { ler: 0x12_0089, gravar: 0x12_0116, executar: 0x12_00a0, tudo: 0x1f_01ff },
+    Mapa { ler: 0x2_0019, gravar: 0x2_0006, executar: 0x2_0019, tudo: 0xf_003f },
+    Mapa { ler: 0x2_0001, gravar: 0x2_0002, executar: 0x12_0000, tudo: 0x1f_0003 },
+];
+
+fn acesso(s: &mut Sorte, m: &Mapa) -> u32 {
+    match s.ate(9) {
+        0 => m.ler,
+        1 => m.gravar,
+        2 => m.executar,
+        3 => m.tudo,
+        4 => 1 << s.ate(9),
+        5 => 0x1_0000 << s.ate(5),
+        _ => (s.numero() as u32) & 0x1f_01ff,
+    }
+}
+
+pub fn rodar(total: u64, semente: u64) -> bool {
+    let mut s = Sorte(semente * 0x9e37_79b9_7f4a_7c15 | 1);
+    let fichas = fichas(&mut s);
+    let (mut diferentes, mut dados) = (0, 0);
+    for n in 0..total {
+        let (h, f) = &fichas[s.ate(fichas.len() as u64) as usize];
+        let m = MAPAS[s.ate(3) as usize];
+        let quem = |s: &mut Sorte| match s.ate(10) {
+            0 | 1 => f.usuario.clone(),
+            2 => Sid::todos(),
+            3 => Sid::direitos_do_dono(),
+            4 => Sid::novo(5, &[21, 1, 2, 3, 1000]),
+            5 if !f.restritos.is_empty() => f.restritos[s.ate(f.restritos.len() as u64) as usize].clone(),
+            _ => f.grupos[s.ate(f.grupos.len() as u64) as usize].0.clone(),
+        };
+        let d = Descritor {
+            dono: (s.ate(40) != 0).then(|| quem(&mut s)),
+            grupo: (s.ate(40) != 0).then(|| quem(&mut s)),
+            permissoes: (s.ate(12) != 0).then(|| {
+                (0..s.ate(6)).map(|_| Regra {
+                    tipo: [0, 0, 0, 1, 1, 0][s.ate(6) as usize],
+                    sinais: if s.ate(8) == 0 { 8 } else { s.ate(4) as u8 },
+                    acesso: if s.ate(5) == 0 { 0x1000_0000 << s.ate(4) } else { acesso(&mut s, &m) },
+                    quem: quem(&mut s),
+                }).collect()
+            }),
+            sistema: (s.ate(3) == 0).then(|| {
+                (0..s.ate(3)).map(|_| Regra {
+                    tipo: ROTULO, sinais: if s.ate(6) == 0 { 8 } else { 0 }, acesso: s.ate(8) as u32,
+                    quem: Sid::integridade([0, 0x1000, 0x2000, 0x2100, 0x3000, 0x4000][s.ate(6) as usize]),
+                }).collect()
+            }),
+        };
+        let mut pedido = acesso(&mut s, &m);
+        match s.ate(12) {
+            0..=2 => pedido = O_MAXIMO,
+            3 => pedido |= O_MAXIMO,
+            4 => pedido |= LISTA_DE_AUDITORIA,
+            5 => pedido = 0,
+            6 if s.ate(6) == 0 => pedido |= 0x8000_0000,
+            _ => {}
+        }
+        let b = d.gravar();
+        assert_eq!(Descritor::ler(&b).as_ref(), Some(&d), "ler o que gravamos");
+        let (mut usados, mut quanto, mut dado, mut certo) = ([0u64; 64], 512, 0, 0);
+        let mapa = [m.ler, m.gravar, m.executar, m.tudo];
+        // SAFETY: todos os ponteiros são de variáveis vivas, e o descritor está na forma binária.
+        let windows = unsafe {
+            let r = AccessCheck(b.as_ptr(), *h, pedido, &mapa, usados.as_mut_ptr().cast(), &mut quanto, &mut dado, &mut certo);
+            if r != 0 && certo != 0 { Ok(dado) } else { Err(GetLastError()) }
+        };
+        let nosso = f.decidir(&d, pedido, &m).map_err(Recusa::codigo);
+        dados += u32::from(windows.is_ok());
+        if nosso != windows {
+            diferentes += 1;
+            if diferentes <= 6 {
+                let nome = |x: &Sid| {
+                    let mut t = format!("{}-{:x?}", x.bytes()[7], &x.bytes()[8..x.bytes().len().min(16)]);
+                    if *x == f.usuario {
+                        t += if f.usuario_so_nega { "(eu,nega)" } else { "(eu)" };
+                    }
+                    if let Some(g) = f.grupos.iter().find(|g| g.0 == *x) {
+                        t += &format!("(grupo {:x})", g.1);
+                    }
+                    t + if f.restritos.contains(x) { "(restrito)" } else { "" }
+                };
+                println!("caso {n}: pedido {pedido:#x}, mapa {m:x?}, dono {:?}", d.dono.as_ref().map(nome));
+                for r in d.sistema.iter().flatten().chain(d.permissoes.iter().flatten()) {
+                    println!("   tipo {:x} sinais {} acesso {:#x} {}", r.tipo, r.sinais, r.acesso, nome(&r.quem));
+                }
+                println!("   livre {}, restritos {}, só gravar {}, privilégios {:#x}, integridade {:#x} {}; nosso {nosso:x?}, Windows {windows:x?}",
+                    d.permissoes.is_none(), f.restritos.len(), f.restringe_so_gravar, f.privilegios, f.integridade, f.obedece_integridade);
+            }
+        }
+    }
+    println!("{total} decisões, {dados} concedidas, {diferentes} diferentes, {} fichas", fichas.len());
+    diferentes == 0
+}
