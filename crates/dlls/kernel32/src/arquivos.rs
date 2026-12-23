@@ -36,7 +36,7 @@ pub unsafe extern "win64" fn create_file(
     nome: *const u16,
     acesso: u32,
     partilha: u32,
-    _seguranca: usize,
+    seguranca: *const Seguranca,
     modo: u32,
     opcoes: u32,
     _modelo: usize,
@@ -44,7 +44,8 @@ pub unsafe extern "win64" fn create_file(
     // SAFETY: garantido por quem chama.
     let nome = unsafe { ler_nome(nome) }.unwrap_or_default();
     match abrir(&nome, acesso, partilha, modo, opcoes) {
-        Ok((aberto, aviso)) => falhar(aviso, guardar(aberto)),
+        // SAFETY: garantido por quem chama.
+        Ok((aberto, aviso)) => falhar(aviso, guardar(aberto, unsafe { herdavel(seguranca) })),
         Err(e) => falhar(e, HANDLE_INVALIDO),
     }
 }

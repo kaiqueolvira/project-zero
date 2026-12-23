@@ -10,6 +10,10 @@ mod imagem;
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn main() -> ExitCode {
     let mut args = std::env::args_os().skip(1).peekable();
+    if args.next_if(|a| a == "--filho").is_some() {
+        let numero = args.next().and_then(|a| a.to_str()?.parse().ok());
+        return filho(numero.unwrap_or(-1));
+    }
     let mut base = None;
     if args.next_if(|a| a == "--base").is_some() {
         let texto = args.next().unwrap_or_default();
@@ -36,6 +40,28 @@ fn main() -> ExitCode {
         Err(e) => {
             eprintln!("basculante: {}: {e}", arquivo.to_string_lossy());
             ExitCode::from(127)
+        }
+    }
+}
+
+/// Aberto por outro processo do carregador, a pedido de `CreateProcess`.
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn filho(numero: i32) -> ExitCode {
+    // SAFETY: o número vem de quem nos abriu e só é usado aqui.
+    let Some(r) = (unsafe { basculante_kernel32::receber(numero) }) else {
+        eprintln!("basculante: --filho é só para uso interno");
+        return ExitCode::from(2);
+    };
+    let resultado = std::fs::read(&r.programa)
+        .map_err(|e| e.to_string())
+        .and_then(|dados| imagem::Imagem::carregar(&dados, None))
+        .and_then(|imagem| imagem.executar(r.caminho, r.pasta, r.linha));
+    match resultado {
+        Ok(nunca) => match nunca {},
+        Err(e) => {
+            const FUNCAO_NAO_ACHADA: u32 = 0xc000_0139;
+            eprintln!("basculante: {}: {e}", r.programa.display());
+            basculante_plataforma::encerrar(FUNCAO_NAO_ACHADA)
         }
     }
 }

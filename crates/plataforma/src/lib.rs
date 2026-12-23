@@ -6,6 +6,7 @@
 pub mod arquivos;
 pub mod espera;
 pub mod faltas;
+pub mod processos;
 
 use std::ffi::{c_int, c_long, c_void};
 
@@ -148,6 +149,7 @@ pub unsafe fn proteger(endereco: usize, tamanho: usize, p: Permissao) -> Result<
 
 /// Encerra o processo na hora, com todas as threads.
 pub fn encerrar(codigo: u32) -> ! {
+    processos::anotar_fim(codigo);
     extern "C" {
         fn _exit(codigo: c_int) -> !;
     }

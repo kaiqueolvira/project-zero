@@ -44,7 +44,15 @@ pub enum Coisa {
     Objeto(Arc<Objeto>),
 }
 
-type Tabela = Vec<Option<Coisa>>;
+/// Um handle: o que ele representa e as duas opções de `SetHandleInformation`.
+#[derive(Clone)]
+struct Item {
+    coisa: Coisa,
+    herdavel: bool,
+    protegido: bool,
+}
+
+type Tabela = Vec<Option<Item>>;
 static TABELA: Mutex<Tabela> = Mutex::new(Vec::new());
 static PADROES: [AtomicUsize; 3] = [
     AtomicUsize::new(PRIMEIRO),
@@ -61,7 +69,7 @@ fn tabela() -> MutexGuard<'static, Tabela> {
             (Padrao::Saida, false),
             (Padrao::Erro, false),
         ] {
-            t.push(Some(Coisa::Canal(Arc::new(Aberto {
+            let aberto = Aberto {
                 // SAFETY: a tabela só é preenchida uma vez e nunca volta a ficar vazia.
                 arquivo: Some(unsafe { Arquivo::padrao(p) }),
                 acesso: Acesso {
@@ -71,23 +79,106 @@ fn tabela() -> MutexGuard<'static, Tabela> {
                 },
                 identidade: None,
                 apagar_ao_fechar: None,
-            }))));
+            };
+            t.push(Some(Item {
+                coisa: Coisa::Canal(Arc::new(aberto)),
+                herdavel: true,
+                protegido: false,
+            }));
         }
     }
     t
 }
 
-pub fn guardar(aberto: Aberto) -> usize {
-    por_na_tabela(Coisa::Canal(Arc::new(aberto)))
+pub fn guardar(aberto: Aberto, herdavel: bool) -> usize {
+    por_na_tabela(Coisa::Canal(Arc::new(aberto)), herdavel)
 }
 
-pub fn por_na_tabela(coisa: Coisa) -> usize {
+/// Handle, arquivo, acesso, se entra no controle de partilha e se é herdável.
+pub type Herdado = (usize, Option<Arquivo>, Acesso, bool, bool);
+
+/// Começa com os handles que vieram de outro processo, nos mesmos números.
+pub fn adotar(padroes: [usize; 3], herdados: Vec<Herdado>) {
+    let mut t = TABELA.lock().unwrap_or_else(|e| e.into_inner());
+    // Nunca vazia, para não abrir os canais do hospedeiro.
+    t.resize(3, None);
+    for (handle, arquivo, acesso, tem_identidade, herdavel) in herdados {
+        let Some(i) = posicao(handle).filter(|i| *i < 1 << 24) else {
+            continue;
+        };
+        let dados = arquivo.as_ref().and_then(|a| a.dados().ok());
+        let aberto = Aberto {
+            arquivo,
+            acesso,
+            identidade: dados.filter(|_| tem_identidade).map(|d| d.identidade),
+            apagar_ao_fechar: None,
+        };
+        if t.len() <= i {
+            t.resize(i + 1, None);
+        }
+        t[i] = Some(Item {
+            coisa: Coisa::Canal(Arc::new(aberto)),
+            herdavel,
+            protegido: false,
+        });
+    }
+    for (p, h) in PADROES.iter().zip(padroes) {
+        p.store(h, SeqCst);
+    }
+}
+
+pub fn padroes() -> [usize; 3] {
+    [0, 1, 2].map(|i: usize| PADROES[i].load(SeqCst))
+}
+
+/// Cópias dos canais que `serve` aceitar. Objetos de espera ainda não passam para outro processo.
+pub fn para_o_filho(serve: impl Fn(usize, bool) -> bool) -> Result<Vec<Herdado>, u32> {
+    let mut lista = Vec::new();
+    for (i, item) in tabela().iter().enumerate() {
+        let handle = PRIMEIRO + i * 4;
+        let Some(Item {
+            coisa: Coisa::Canal(a),
+            herdavel,
+            ..
+        }) = item
+        else {
+            continue;
+        };
+        if serve(handle, *herdavel) {
+            let copia = match a.arquivo.as_ref().map(Arquivo::duplicar) {
+                None => None,
+                // Canal padrão que já veio fechado do hospedeiro.
+                Some(Err(Falha::DescritorInvalido)) => continue,
+                Some(r) => Some(r.map_err(traduzir)?),
+            };
+            lista.push((handle, copia, a.acesso, a.identidade.is_some(), *herdavel));
+        }
+    }
+    Ok(lista)
+}
+
+/// No fim do processo: apaga os arquivos abertos com essa opção.
+pub fn encerrar() {
+    for item in tabela().iter().flatten() {
+        if let Coisa::Canal(a) = &item.coisa {
+            if let Some(c) = &a.apagar_ao_fechar {
+                let _ = remover_arquivo(c);
+            }
+        }
+    }
+}
+
+pub fn por_na_tabela(coisa: Coisa, herdavel: bool) -> usize {
     let mut t = tabela();
     let i = t.iter().position(Option::is_none).unwrap_or(t.len());
     if i == t.len() {
         t.push(None);
     }
-    t[i] = Some(coisa);
+    t[i] = Some(Item {
+        coisa,
+        herdavel,
+        protegido: false,
+    });
     PRIMEIRO + i * 4
 }
 
@@ -98,7 +189,7 @@ fn posicao(handle: usize) -> Option<usize> {
 
 fn procurar(handle: usize) -> Result<Coisa, u32> {
     posicao(handle)
-        .and_then(|i| tabela().get(i).cloned().flatten())
+        .and_then(|i| Some(tabela().get(i)?.as_ref()?.coisa.clone()))
         .ok_or(ERRO_HANDLE_INVALIDO)
 }
 
@@ -115,8 +206,10 @@ const ESTE_PROCESSO: usize = usize::MAX;
 
 /// Objeto em que se pode esperar.
 pub fn objeto(handle: usize) -> Result<Arc<Objeto>, u32> {
-    if handle == ESTA_THREAD {
-        return Ok(thread::atual());
+    match handle {
+        ESTA_THREAD => return Ok(thread::atual()),
+        ESTE_PROCESSO => return Ok(criacao::este()),
+        _ => {}
     }
     match procurar(handle)? {
         Coisa::Objeto(o) => Ok(o),
@@ -124,7 +217,7 @@ pub fn objeto(handle: usize) -> Result<Arc<Objeto>, u32> {
     }
 }
 
-/// Só entre handles deste processo, por enquanto o único.
+/// Só entre handles deste processo.
 ///
 /// # Safety
 /// `novo` precisa ser nulo ou gravável.
@@ -134,12 +227,14 @@ pub unsafe extern "win64" fn duplicate_handle(
     para: usize,
     novo: *mut usize,
     _acesso: u32,
-    _herda: i32,
+    herda: i32,
     opcoes: u32,
 ) -> i32 {
     const FECHAR_ORIGEM: u32 = 1;
+    let este = |h| objeto(h).is_ok_and(|o| Arc::ptr_eq(&o, &criacao::este()));
     let coisa = match handle {
-        _ if de != ESTE_PROCESSO || para != ESTE_PROCESSO => Err(ERRO_HANDLE_INVALIDO),
+        _ if !este(de) || !este(para) => Err(ERRO_HANDLE_INVALIDO),
+        ESTE_PROCESSO => Ok(Coisa::Objeto(criacao::este())),
         ESTA_THREAD => Ok(Coisa::Objeto(thread::atual())),
         _ => procurar(handle),
     };
@@ -149,7 +244,7 @@ pub unsafe extern "win64" fn duplicate_handle(
     verdade(coisa.map(|c| {
         if !novo.is_null() {
             // SAFETY: não é nulo, e quem chama garante que é gravável.
-            unsafe { novo.write_unaligned(por_na_tabela(c)) };
+            unsafe { novo.write_unaligned(por_na_tabela(c, herda != 0)) };
         }
     }))
 }
@@ -164,7 +259,7 @@ pub fn conferir_partilha(identidade: (u64, u64), novo: Acesso) -> Result<(), u32
     }
     let usa = |a: Acesso| a.ler || a.gravar || a.acrescentar || a.apagar;
     let conflito = tabela().iter().flatten().any(|c| {
-        let Coisa::Canal(a) = c else {
+        let Coisa::Canal(a) = &c.coisa else {
             return false;
         };
         a.identidade == Some(identidade)
@@ -202,7 +297,10 @@ pub extern "win64" fn set_std_handle(qual: u32, handle: usize) -> i32 {
 }
 
 pub extern "win64" fn close_handle(handle: usize) -> i32 {
-    let tirado = posicao(handle).and_then(|i| tabela().get_mut(i).and_then(Option::take));
+    let tirado = posicao(handle).and_then(|i| {
+        let mut t = tabela();
+        t.get_mut(i)?.take_if(|i| !i.protegido)
+    });
     // A trava já foi solta: descartar pode apagar o arquivo.
     verdade(tirado.map(drop).ok_or(ERRO_HANDLE_INVALIDO))
 }
@@ -381,4 +479,103 @@ pub fn traduzir(falha: Falha) -> u32 {
         Falha::Invalido => ERRO_PARAMETRO_INVALIDO,
         Falha::Outra => ERRO_FALHA_GERAL,
     }
+}
+
+const HERDAVEL: u32 = 1;
+const PROTEGIDO: u32 = 2;
+
+/// # Safety
+/// `opcoes` precisa ser gravável.
+pub unsafe extern "win64" fn get_handle_information(handle: usize, opcoes: *mut u32) -> i32 {
+    let achado = posicao(handle).and_then(|i| {
+        let t = tabela();
+        let item = t.get(i)?.as_ref()?;
+        let herdavel = if item.herdavel { HERDAVEL } else { 0 };
+        Some(herdavel | if item.protegido { PROTEGIDO } else { 0 })
+    });
+    // SAFETY: garantido por quem chama.
+    let anotar = |o| unsafe { opcoes.write_unaligned(o) };
+    verdade(achado.map(anotar).ok_or(ERRO_HANDLE_INVALIDO))
+}
+
+pub extern "win64" fn set_handle_information(handle: usize, mascara: u32, opcoes: u32) -> i32 {
+    let achado = posicao(handle).and_then(|i| {
+        let mut t = tabela();
+        let item = t.get_mut(i)?.as_mut()?;
+        if mascara & HERDAVEL != 0 {
+            item.herdavel = opcoes & HERDAVEL != 0;
+        }
+        if mascara & PROTEGIDO != 0 {
+            item.protegido = opcoes & PROTEGIDO != 0;
+        }
+        Some(())
+    });
+    verdade(achado.ok_or(ERRO_HANDLE_INVALIDO))
+}
+
+/// O tamanho pedido é só uma sugestão, como diz a documentação.
+///
+/// # Safety
+/// `ler` e `gravar` precisam ser graváveis; `seguranca`, nulo ou legível.
+pub unsafe extern "win64" fn create_pipe(
+    ler: *mut usize,
+    gravar: *mut usize,
+    seguranca: *const Seguranca,
+    _tamanho: u32,
+) -> i32 {
+    verdade(Arquivo::canal().map_err(traduzir).map(|(l, g)| {
+        let ponta = |arquivo, le: bool| Aberto {
+            arquivo: Some(arquivo),
+            acesso: Acesso {
+                ler: le,
+                gravar: !le,
+                ..Acesso::default()
+            },
+            identidade: None,
+            apagar_ao_fechar: None,
+        };
+        // SAFETY: garantido por quem chama.
+        unsafe {
+            let herda = herdavel(seguranca);
+            ler.write_unaligned(guardar(ponta(l, true), herda));
+            gravar.write_unaligned(guardar(ponta(g, false), herda));
+        }
+    }))
+}
+
+/// # Safety
+/// `dados` precisa ser nulo ou ter `tamanho` bytes; os outros, ser nulos ou graváveis.
+pub unsafe extern "win64" fn peek_named_pipe(
+    handle: usize,
+    dados: *mut u8,
+    tamanho: u32,
+    lidos: *mut u32,
+    ha: *mut u32,
+    resto: *mut u32,
+) -> i32 {
+    let r = achar(handle).and_then(|a| {
+        let f = a.arquivo.as_ref().ok_or(ERRO_FUNCAO_INVALIDA)?;
+        if f.dados().map_err(traduzir)?.tipo != Tipo::Canal {
+            return Err(ERRO_FUNCAO_INVALIDA);
+        }
+        if !a.acesso.ler {
+            return Err(ERRO_NEGADO);
+        }
+        let cabe = if dados.is_null() { 0 } else { tamanho as usize };
+        // SAFETY: garantido por quem chama.
+        unsafe { f.espiar(dados, cabe) }.map_err(|e| match e {
+            Falha::CanalFechado => ERRO_CANAL_ACABOU,
+            e => traduzir(e),
+        })
+    });
+    verdade(r.map(|(n, total)| {
+        let n = n as u32;
+        // Observado: num canal sem mensagens, o "resto da mensagem" é zero menos o que foi lido.
+        for (onde, valor) in [(lidos, n), (ha, total), (resto, n.wrapping_neg())] {
+            if !onde.is_null() {
+                // SAFETY: não é nulo, e quem chama garante que é gravável.
+                unsafe { onde.write_unaligned(valor) };
+            }
+        }
+    }))
 }

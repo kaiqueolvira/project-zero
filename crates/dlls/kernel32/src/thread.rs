@@ -5,7 +5,9 @@ use crate::excecoes::{chamar, entrar, sair_para, trancar_reserva, RESERVA_DA_PIL
 use crate::objetos::{Estado, Objeto};
 use crate::*;
 use basculante_plataforma::espera::{acordar, esperar, ligado_ha};
-use basculante_plataforma::{definir_gs, faltas, id_da_thread, limites_da_pilha, Memoria, PAGINA};
+use basculante_plataforma::{
+    definir_gs, faltas, id_da_thread, limites_da_pilha, processos, Memoria, PAGINA,
+};
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering::SeqCst};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
@@ -163,6 +165,9 @@ fn criar(
         drop(avisar);
         if certo {
             esperar_retomada(t);
+            if motivo == 1 {
+                processos::comecar(id_da_thread());
+            }
             t.executando.store(true, SeqCst);
             avisar_tls(motivo);
             // SAFETY: a entrada é código do programa, com os mesmos poderes deste processo.
@@ -207,6 +212,7 @@ fn terminar(o: &Arc<Objeto>, codigo: u32) {
     }
     por_thread::encerrar();
     avisar_tls(3);
+    processos::thread_terminou(id_da_thread(), codigo);
     objetos::terminou(o, codigo);
 }
 
@@ -221,9 +227,9 @@ pub fn principal() -> Result<std::convert::Infallible, String> {
 }
 
 /// # Safety
-/// `id` precisa ser nulo ou gravável.
+/// `id` precisa ser nulo ou gravável; `seguranca`, nulo ou legível.
 pub unsafe extern "win64" fn create_thread(
-    _seguranca: usize,
+    seguranca: *const Seguranca,
     pilha: usize,
     entrada: usize,
     dado: usize,
@@ -251,7 +257,8 @@ pub unsafe extern "win64" fn create_thread(
         // SAFETY: não é nulo, e quem chama garante que é gravável.
         unsafe { id.write_unaligned(dados_de(&o).id.load(SeqCst)) };
     }
-    por_na_tabela(Coisa::Objeto(o))
+    // SAFETY: garantido por quem chama.
+    por_na_tabela(Coisa::Objeto(o), unsafe { herdavel(seguranca) })
 }
 
 pub extern "win64" fn exit_thread(codigo: u32) -> ! {
@@ -281,23 +288,36 @@ pub unsafe extern "win64" fn get_exit_code_thread(handle: usize, codigo: *mut u3
     verdade(achado.map(|c| unsafe { codigo.write_unaligned(c) }))
 }
 
+/// Outro processo, se o handle for da thread principal dele.
+fn de_outro(handle: usize) -> Option<Arc<processos::Filho>> {
+    let o = objeto(handle).ok()?;
+    o.codigo_de_saida()?;
+    o.filho.get().cloned()
+}
+
 pub extern "win64" fn get_thread_id(handle: usize) -> u32 {
+    if let Some(f) = de_outro(handle) {
+        return f.thread();
+    }
     da_thread(handle, 0, |t| Ok(t.id.load(SeqCst)))
 }
 
-pub extern "win64" fn open_thread(_acesso: u32, _herda: i32, id: u32) -> usize {
+pub extern "win64" fn open_thread(_acesso: u32, herda: i32, id: u32) -> usize {
     let achada = vivas()
         .iter()
         .find(|o| dados_de(o).id.load(SeqCst) == id)
         .cloned();
     match achada {
-        Some(o) => por_na_tabela(Coisa::Objeto(o)),
+        Some(o) => por_na_tabela(Coisa::Objeto(o), herda != 0),
         None => falhar(ERRO_PARAMETRO_INVALIDO, 0),
     }
 }
 
 /// Devolve a quantidade anterior de suspensões.
 pub extern "win64" fn resume_thread(handle: usize) -> u32 {
+    if let Some(f) = de_outro(handle) {
+        return f.retomar();
+    }
     da_thread(handle, u32::MAX, |t| {
         let tirar = |n: u32| n.checked_sub(1);
         let antes = t.suspensoes.try_update(SeqCst, SeqCst, tirar);
@@ -308,6 +328,10 @@ pub extern "win64" fn resume_thread(handle: usize) -> u32 {
 
 /// Provisório: não interrompe outra thread que já está executando.
 pub extern "win64" fn suspend_thread(handle: usize) -> u32 {
+    if let Some(f) = de_outro(handle) {
+        let r = f.suspender();
+        return r.unwrap_or_else(|| falhar(ERRO_SEM_SUPORTE, u32::MAX));
+    }
     da_thread(handle, u32::MAX, |t| {
         let propria = t.id.load(SeqCst) == id_da_thread();
         if t.executando.load(SeqCst) && !propria {

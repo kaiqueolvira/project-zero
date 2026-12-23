@@ -11,7 +11,7 @@ pub fn iniciar(pasta: &str) {
     *ATUAL.lock().unwrap_or_else(|e| e.into_inner()) = pasta.into();
 }
 
-fn atual() -> String {
+pub fn atual() -> String {
     ATUAL.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 

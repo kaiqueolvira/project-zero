@@ -11,7 +11,7 @@ sys.path.insert(0, str(RAIZ / "testes/programas"))
 import compilar
 DISTRO = "Ubuntu-24.04"
 TODOS = ("ola", "retorno", "erros", "sistema", "ola_c", "linguagem", "arquivos", "arquivos_c")
-TODOS += ("excecoes", "excecoes_cpp", "desenrolar", "threads", "threads_cpp", *(f"fatal:{v}" for v in "acesso codigo filtro continua troca abort rapida pilha ilegal parada no_final sair em_thread sair_em_thread principal_sai thread_esquecida".split()))
+TODOS += ("excecoes", "excecoes_cpp", "desenrolar", "threads", "threads_cpp", *(f"processos:parte:{v}" for v in "basico suspenso linhas procura heranca padroes ambiente pipes biblioteca".split()), *(f"fatal:{v}" for v in "acesso codigo filtro continua troca abort rapida pilha ilegal parada no_final sair em_thread sair_em_thread principal_sai thread_esquecida".split()))
 SO_WINDOWS = "--windows" in sys.argv
 PEDIDOS = [a for a in sys.argv[1:] if a != "--windows"]
 ESCOLHIDOS = [t for p in PEDIDOS for t in ([t for t in TODOS if p in (t, t.split(":")[0])] or [p])] if PEDIDOS else TODOS
@@ -23,6 +23,7 @@ ENTRADA = {"arquivos_c": b"um\ndois\nsem quebra"}
 PASTA = "teste"
 NUMA_PASTA = f'd=$(mktemp -d) && mkdir "$d/{PASTA}" && cd "$d/{PASTA}" && "$@"; r=$?; cd /; rm -rf "$d"; exit $r'
 TESTE = "BASCULANTE_TESTE"; VALOR = "ação €"
+os.environ.pop("NoDefaultCurrentDirectoryInExePath", None)  # muda onde o Windows procura programas
 AMBIENTE = {**os.environ, "WSL_UTF8": "1"}
 
 ctypes.windll.kernel32.SetErrorMode(3)  # programa que cai não abre janela; os filhos herdam
@@ -39,7 +40,7 @@ def no_windows(nome, args=(), entrada=b""):
         for h in (si.hStdInput, si.hStdOutput, si.hStdError): os.set_handle_inheritable(h, True)
         processo, thread, _, _ = _winapi.CreateProcess(str(compilar.SAIDA / nome), subprocess.list2cmdline([nome, *args]), None, None, True, 0, None, str(pasta), si)
         try:
-            if _winapi.WaitForSingleObject(thread, 30000): raise TimeoutError(nome)
+            if _winapi.WaitForSingleObject(thread, 60000): raise TimeoutError(nome)
             codigo = ctypes.c_uint32()
             if "principal_sai" in args:  # quem encerra é outra thread: só o código do processo serve
                 if _winapi.WaitForSingleObject(processo, 30000): raise TimeoutError(nome)

@@ -7,7 +7,7 @@ import concurrent.futures, pathlib, subprocess, sys
 AQUI = pathlib.Path(__file__).resolve().parent
 SAIDA = AQUI.parents[1] / "target/programas"
 PROGRAMAS = ["ola", "retorno", "erros", "falta", "sistema", "arquivos"]
-EM_C = ["ola_c", "linguagem", "arquivos_c", "excecoes", "fatal", "desenrolar", "threads", "excecoes_cpp", "threads_cpp"]
+EM_C = ["ola_c", "linguagem", "arquivos_c", "excecoes", "fatal", "desenrolar", "threads", "processos", "excecoes_cpp", "threads_cpp"]
 
 def rodar(*args): subprocess.run([str(a) for a in args], cwd=AQUI, check=True)
 

@@ -7,9 +7,9 @@
 use crate::caminhos::ler_nome;
 use crate::canais::{objeto, por_na_tabela, Coisa};
 use crate::*;
-use basculante_plataforma::id_da_thread;
+use basculante_plataforma::{id_da_thread, processos::Filho};
 use std::collections::HashMap;
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, Weak};
 use std::time::{Duration, Instant};
 
 #[derive(Debug)]
@@ -31,12 +31,17 @@ pub enum Estado {
     Thread {
         codigo: Option<u32>,
     },
+    Processo {
+        codigo: Option<u32>,
+    },
 }
 
 pub struct Objeto {
     estado: Mutex<Estado>,
     /// Dados que só as threads têm.
     pub thread: Option<thread::Dados>,
+    /// Outro processo, ou o dono da thread, se ela for de outro.
+    pub filho: OnceLock<Arc<Filho>>,
 }
 
 struct Esperador {
@@ -59,6 +64,7 @@ static NUCLEO: Mutex<Nucleo> = Mutex::new(Nucleo {
     nomes: None,
 });
 
+const EXECUTANDO: u32 = 259;
 const PRAZO: u32 = 0x102;
 const ABANDONADO: u32 = 0x80;
 const FALHOU: u32 = u32::MAX;
@@ -73,14 +79,22 @@ impl Objeto {
         Arc::new(Self {
             estado: Mutex::new(estado),
             thread,
+            filho: OnceLock::new(),
         })
     }
 
     /// 259 enquanto a thread executa. `None` se não for thread.
     pub fn codigo_de_saida(&self) -> Option<u32> {
-        const EXECUTANDO: u32 = 259;
         match *travar(&self.estado) {
             Estado::Thread { codigo } => Some(codigo.unwrap_or(EXECUTANDO)),
+            _ => None,
+        }
+    }
+
+    /// 259 enquanto o processo executa. `None` se não for processo.
+    pub fn codigo_do_processo(&self) -> Option<u32> {
+        match *travar(&self.estado) {
+            Estado::Processo { codigo } => Some(codigo.unwrap_or(EXECUTANDO)),
             _ => None,
         }
     }
@@ -90,7 +104,7 @@ impl Objeto {
             Estado::Evento { aceso, .. } => aceso,
             Estado::Mutex { dono, .. } => dono == 0 || dono == eu,
             Estado::Semaforo { quantos, .. } => quantos > 0,
-            Estado::Thread { codigo } => codigo.is_some(),
+            Estado::Thread { codigo } | Estado::Processo { codigo } => codigo.is_some(),
         }
     }
 }
@@ -101,7 +115,7 @@ impl Nucleo {
         match &mut *travar(&o.estado) {
             Estado::Evento { manual, aceso } => *aceso = *manual,
             Estado::Semaforo { quantos, .. } => *quantos -= 1,
-            Estado::Thread { .. } => {}
+            Estado::Thread { .. } | Estado::Processo { .. } => {}
             Estado::Mutex {
                 dono,
                 vezes,
@@ -219,13 +233,13 @@ fn sinalizar(n: &mut Nucleo, o: &Arc<Objeto>) -> Result<(), u32> {
             *dono = 0;
             n.tomados.retain(|(_, m)| !Arc::ptr_eq(m, o));
         }
-        Estado::Thread { .. } => return Err(ERRO_HANDLE_INVALIDO),
+        Estado::Thread { .. } | Estado::Processo { .. } => return Err(ERRO_HANDLE_INVALIDO),
     }
     n.avisar(o);
     Ok(())
 }
 
-/// Marca a thread como terminada e abandona os mutex que ela não soltou.
+/// Marca a thread ou o processo como terminado e abandona os mutex que quem chama não soltou.
 pub fn terminou(o: &Arc<Objeto>, codigo: u32) {
     let eu = id_da_thread();
     let mut n = travar(&NUCLEO);
@@ -240,9 +254,10 @@ pub fn terminou(o: &Arc<Objeto>, codigo: u32) {
         };
         n.avisar(&m);
     }
-    *travar(&o.estado) = Estado::Thread {
-        codigo: Some(codigo),
-    };
+    match &mut *travar(&o.estado) {
+        Estado::Thread { codigo: c } | Estado::Processo { codigo: c } => *c = Some(codigo),
+        _ => {}
+    }
     n.avisar(o);
 }
 
@@ -303,7 +318,7 @@ pub extern "win64" fn signal_object_and_wait(sinal: usize, espera: usize, ms: u3
 }
 
 /// Cria ou, se o nome já existir, abre. O nome só vale dentro deste processo.
-fn criar(nome: Option<String>, estado: Estado) -> usize {
+fn criar(seguranca: *const Seguranca, nome: Option<String>, estado: Estado) -> usize {
     let mut n = travar(&NUCLEO);
     let mut aviso = 0;
     let o = match nome.filter(|n| !n.is_empty()).map(|n| chave(&n)) {
@@ -332,7 +347,9 @@ fn criar(nome: Option<String>, estado: Estado) -> usize {
         n.tomados.push((eu, o.clone()));
     }
     drop(n);
-    falhar(aviso, por_na_tabela(Coisa::Objeto(o)))
+    // SAFETY: as funções públicas exigem que seja nulo ou legível.
+    let herda = unsafe { herdavel(seguranca) };
+    falhar(aviso, por_na_tabela(Coisa::Objeto(o), herda))
 }
 
 fn chave(nome: &str) -> Result<String, u32> {
@@ -348,7 +365,7 @@ fn chave(nome: &str) -> Result<String, u32> {
 
 /// # Safety
 /// `nome` precisa ser nulo ou terminar em zero.
-unsafe fn abrir(nome: *const u16, serve: fn(&Estado) -> bool) -> usize {
+unsafe fn abrir(herda: i32, nome: *const u16, serve: fn(&Estado) -> bool) -> usize {
     // SAFETY: garantido por quem chama.
     let nome = unsafe { ler_nome(nome) }.unwrap_or_default();
     let achado = chave(&nome).and_then(|nome| {
@@ -357,7 +374,7 @@ unsafe fn abrir(nome: *const u16, serve: fn(&Estado) -> bool) -> usize {
         o.ok_or(ERRO_ARQUIVO_NAO_ACHADO)
     });
     match achado {
-        Ok(o) if serve(&travar(&o.estado)) => por_na_tabela(Coisa::Objeto(o)),
+        Ok(o) if serve(&travar(&o.estado)) => por_na_tabela(Coisa::Objeto(o), herda != 0),
         Ok(_) => falhar(ERRO_HANDLE_INVALIDO, 0),
         Err(e) => falhar(e, 0),
     }
@@ -365,7 +382,7 @@ unsafe fn abrir(nome: *const u16, serve: fn(&Estado) -> bool) -> usize {
 
 /// # Safety
 /// `nome` precisa ser nulo ou terminar em zero.
-unsafe fn ler_nome_curto(nome: *const u8) -> Option<String> {
+pub unsafe fn ler_nome_curto(nome: *const u8) -> Option<String> {
     if nome.is_null() {
         return None;
     }
@@ -381,46 +398,50 @@ fn evento(manual: bool, aceso: bool) -> Estado {
 /// # Safety
 /// `nome` precisa ser nulo ou terminar em zero.
 pub unsafe extern "win64" fn create_event_w(
-    _: usize,
+    seguranca: *const Seguranca,
     manual: i32,
     aceso: i32,
     nome: *const u16,
 ) -> usize {
     // SAFETY: garantido por quem chama.
-    criar(unsafe { ler_nome(nome) }, evento(manual != 0, aceso != 0))
+    criar(
+        seguranca,
+        unsafe { ler_nome(nome) },
+        evento(manual != 0, aceso != 0),
+    )
 }
 
 /// # Safety
 /// `nome` precisa ser nulo ou terminar em zero.
 pub unsafe extern "win64" fn create_event_a(
-    _: usize,
+    seguranca: *const Seguranca,
     manual: i32,
     aceso: i32,
     nome: *const u8,
 ) -> usize {
     // SAFETY: garantido por quem chama.
     let nome = unsafe { ler_nome_curto(nome) };
-    criar(nome, evento(manual != 0, aceso != 0))
+    criar(seguranca, nome, evento(manual != 0, aceso != 0))
 }
 
 /// # Safety
 /// `nome` precisa ser nulo ou terminar em zero.
 pub unsafe extern "win64" fn create_event_ex_w(
-    _: usize,
+    seguranca: *const Seguranca,
     nome: *const u16,
     opcoes: u32,
     _acesso: u32,
 ) -> usize {
     // SAFETY: garantido por quem chama.
     let nome = unsafe { ler_nome(nome) };
-    criar(nome, evento(opcoes & 1 != 0, opcoes & 2 != 0))
+    criar(seguranca, nome, evento(opcoes & 1 != 0, opcoes & 2 != 0))
 }
 
 /// # Safety
 /// `nome` precisa ser nulo ou terminar em zero.
-pub unsafe extern "win64" fn open_event_w(_: u32, _: i32, nome: *const u16) -> usize {
+pub unsafe extern "win64" fn open_event_w(_: u32, herda: i32, nome: *const u16) -> usize {
     // SAFETY: garantido por quem chama.
-    unsafe { abrir(nome, |e| matches!(e, Estado::Evento { .. })) }
+    unsafe { abrir(herda, nome, |e| matches!(e, Estado::Evento { .. })) }
 }
 
 /// Executa `f` com o estado do objeto, sob a trava geral.
@@ -457,35 +478,47 @@ fn mutex(tomado: bool) -> Estado {
 
 /// # Safety
 /// `nome` precisa ser nulo ou terminar em zero.
-pub unsafe extern "win64" fn create_mutex_w(_: usize, tomado: i32, nome: *const u16) -> usize {
+pub unsafe extern "win64" fn create_mutex_w(
+    seguranca: *const Seguranca,
+    tomado: i32,
+    nome: *const u16,
+) -> usize {
     // SAFETY: garantido por quem chama.
-    criar(unsafe { ler_nome(nome) }, mutex(tomado != 0))
+    criar(seguranca, unsafe { ler_nome(nome) }, mutex(tomado != 0))
 }
 
 /// # Safety
 /// `nome` precisa ser nulo ou terminar em zero.
-pub unsafe extern "win64" fn create_mutex_a(_: usize, tomado: i32, nome: *const u8) -> usize {
+pub unsafe extern "win64" fn create_mutex_a(
+    seguranca: *const Seguranca,
+    tomado: i32,
+    nome: *const u8,
+) -> usize {
     // SAFETY: garantido por quem chama.
-    criar(unsafe { ler_nome_curto(nome) }, mutex(tomado != 0))
+    criar(
+        seguranca,
+        unsafe { ler_nome_curto(nome) },
+        mutex(tomado != 0),
+    )
 }
 
 /// # Safety
 /// `nome` precisa ser nulo ou terminar em zero.
 pub unsafe extern "win64" fn create_mutex_ex_w(
-    _: usize,
+    seguranca: *const Seguranca,
     nome: *const u16,
     opcoes: u32,
     _acesso: u32,
 ) -> usize {
     // SAFETY: garantido por quem chama.
-    criar(unsafe { ler_nome(nome) }, mutex(opcoes & 1 != 0))
+    criar(seguranca, unsafe { ler_nome(nome) }, mutex(opcoes & 1 != 0))
 }
 
 /// # Safety
 /// `nome` precisa ser nulo ou terminar em zero.
-pub unsafe extern "win64" fn open_mutex_w(_: u32, _: i32, nome: *const u16) -> usize {
+pub unsafe extern "win64" fn open_mutex_w(_: u32, herda: i32, nome: *const u16) -> usize {
     // SAFETY: garantido por quem chama.
-    unsafe { abrir(nome, |e| matches!(e, Estado::Mutex { .. })) }
+    unsafe { abrir(herda, nome, |e| matches!(e, Estado::Mutex { .. })) }
 }
 
 pub extern "win64" fn release_mutex(handle: usize) -> i32 {
@@ -500,7 +533,7 @@ pub extern "win64" fn release_mutex(handle: usize) -> i32 {
 /// # Safety
 /// `nome` precisa ser nulo ou terminar em zero.
 pub unsafe extern "win64" fn create_semaphore_w(
-    _: usize,
+    seguranca: *const Seguranca,
     quantos: i32,
     maximo: i32,
     nome: *const u16,
@@ -510,13 +543,13 @@ pub unsafe extern "win64" fn create_semaphore_w(
     }
     // SAFETY: garantido por quem chama.
     let nome = unsafe { ler_nome(nome) };
-    criar(nome, Estado::Semaforo { quantos, maximo })
+    criar(seguranca, nome, Estado::Semaforo { quantos, maximo })
 }
 
 /// # Safety
 /// `nome` precisa ser nulo ou terminar em zero.
 pub unsafe extern "win64" fn create_semaphore_ex_w(
-    seguranca: usize,
+    seguranca: *const Seguranca,
     quantos: i32,
     maximo: i32,
     nome: *const u16,

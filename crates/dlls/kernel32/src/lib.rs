@@ -1,14 +1,15 @@
 //! Nossa implementação de `kernel32`, pelo comportamento documentado e observado.
-//! Requisitos em `specs/N01/SPEC.md` (R8 a R22), `specs/A01`, `specs/A02` e
-//! `specs/N04`.
+//! Requisitos em `specs/N01/SPEC.md` (R8 a R22), `specs/A01`, `specs/A02` e `specs/N04`.
 //!
 //! As funções recebem ponteiros do programa. Como no Windows, ponteiro inválido derruba o processo.
 #![cfg(all(target_os = "linux", target_arch = "x86_64"))]
 
+mod ambiente;
 mod arquivos;
 mod busca;
 mod caminhos;
 mod canais;
+mod criacao;
 mod desenrolar;
 mod excecoes;
 mod heap;
@@ -20,6 +21,7 @@ mod sincronia;
 mod texto;
 mod thread;
 
+pub use criacao::{receber, Recebido};
 pub use processo::{executar, Processo};
 pub use thread::Tls;
 
@@ -36,6 +38,7 @@ const ERRO_HANDLE_INVALIDO: u32 = 6;
 const ERRO_SEM_MEMORIA: u32 = 8;
 const ERRO_OUTRO_VOLUME: u32 = 17;
 const ERRO_ACABARAM_OS_ARQUIVOS: u32 = 18;
+const ERRO_TAMANHO_ERRADO: u32 = 24;
 const ERRO_FALHA_GERAL: u32 = 31;
 const ERRO_PARTILHA: u32 = 32;
 const ERRO_REDE_NAO_ACHADA: u32 = 53;
@@ -51,7 +54,10 @@ const ERRO_SEM_SUPORTE: u32 = 120;
 const ERRO_POSICAO_NEGATIVA: u32 = 131;
 const ERRO_PASTA_NAO_VAZIA: u32 = 145;
 const ERRO_JA_EXISTE: u32 = 183;
+const ERRO_NAO_E_PROGRAMA: u32 = 193;
+const ERRO_VARIAVEL_NAO_ACHADA: u32 = 203;
 const ERRO_NOME_LONGO: u32 = 206;
+const ERRO_PROGRAMA_DE_OUTRO_TIPO: u32 = 216;
 const ERRO_CANAL_FECHANDO: u32 = 232;
 const ERRO_PASTA_INVALIDA: u32 = 267;
 const ERRO_NAO_E_O_DONO: u32 = 288;
@@ -85,6 +91,23 @@ fn verdade(r: Result<(), u32>) -> i32 {
         Ok(()) => VERDADEIRO,
         Err(e) => falhar(e, FALSO),
     }
+}
+
+/// `SECURITY_ATTRIBUTES`. Só a herança é usada: o hospedeiro cuida das permissões.
+#[repr(C)]
+pub struct Seguranca {
+    tamanho: u32,
+    descritor: usize,
+    herda: i32,
+}
+
+/// Se o handle a criar pode passar para outros processos.
+///
+/// # Safety
+/// `s` precisa ser nulo ou apontar para a estrutura.
+unsafe fn herdavel(s: *const Seguranca) -> bool {
+    // SAFETY: garantido por quem chama.
+    unsafe { s.as_ref() }.is_some_and(|s| s.herda != 0)
 }
 
 macro_rules! funcoes {
@@ -128,17 +151,22 @@ funcoes! {
     b"CreateMutexA" => objetos::create_mutex_a,
     b"CreateMutexExW" => objetos::create_mutex_ex_w,
     b"CreateMutexW" => objetos::create_mutex_w,
+    b"CreatePipe" => canais::create_pipe,
+    b"CreateProcessA" => criacao::create_process_a,
+    b"CreateProcessW" => criacao::create_process_w,
     b"CreateSemaphoreExW" => objetos::create_semaphore_ex_w,
     b"CreateSemaphoreW" => objetos::create_semaphore_w,
     b"CreateThread" => thread::create_thread,
     b"DecodePointer" => processo::encode_pointer,
     b"DeleteCriticalSection" => sincronia::delete_critical_section,
     b"DeleteFileW" => arquivos::delete_file,
+    b"DeleteProcThreadAttributeList" => criacao::delete_attribute_list,
     b"DuplicateHandle" => canais::duplicate_handle,
     b"EncodePointer" => processo::encode_pointer,
     b"EnterCriticalSection" => sincronia::enter_critical_section,
     b"ExitProcess" => processo::exit_process,
     b"ExitThread" => thread::exit_thread,
+    b"ExpandEnvironmentStringsW" => ambiente::expand_environment_strings,
     b"FileTimeToSystemTime" => processo::file_time_to_system_time,
     b"FindClose" => busca::find_close,
     b"FindFirstFileExW" => busca::find_first_file_ex,
@@ -148,7 +176,7 @@ funcoes! {
     b"FlsGetValue" => por_thread::fls_get_value,
     b"FlsSetValue" => por_thread::fls_set_value,
     b"FlushFileBuffers" => canais::flush_file_buffers,
-    b"FreeEnvironmentStringsW" => processo::free_environment_strings,
+    b"FreeEnvironmentStringsW" => ambiente::free_environment_strings,
     b"FreeLibrary" => processo::free_library,
     b"FreeLibraryAndExitThread" => thread::free_library_and_exit_thread,
     b"GetACP" => texto::get_acp,
@@ -162,13 +190,17 @@ funcoes! {
     b"GetCurrentProcessId" => processo::get_current_process_id,
     b"GetCurrentThread" => thread::get_current_thread,
     b"GetCurrentThreadId" => processo::get_current_thread_id,
-    b"GetEnvironmentStringsW" => processo::get_environment_strings,
+    b"GetEnvironmentStringsW" => ambiente::get_environment_strings,
+    b"GetEnvironmentVariableA" => ambiente::get_environment_variable_a,
+    b"GetEnvironmentVariableW" => ambiente::get_environment_variable_w,
+    b"GetExitCodeProcess" => criacao::get_exit_code_process,
     b"GetExitCodeThread" => thread::get_exit_code_thread,
     b"GetFileAttributesExW" => arquivos::get_file_attributes_ex,
     b"GetFileAttributesW" => arquivos::get_file_attributes,
     b"GetFileSizeEx" => canais::get_file_size_ex,
     b"GetFileType" => canais::get_file_type,
     b"GetFullPathNameW" => caminhos::get_full_path_name,
+    b"GetHandleInformation" => canais::get_handle_information,
     b"GetLastError" => get_last_error,
     b"GetModuleFileNameW" => processo::get_module_file_name,
     b"GetModuleHandleExW" => processo::get_module_handle_ex,
@@ -176,7 +208,8 @@ funcoes! {
     b"GetOEMCP" => texto::get_acp,
     b"GetProcAddress" => processo::get_proc_address,
     b"GetProcessHeap" => heap::get_process_heap,
-    b"GetStartupInfoW" => processo::get_startup_info,
+    b"GetProcessId" => criacao::get_process_id,
+    b"GetStartupInfoW" => criacao::get_startup_info,
     b"GetStdHandle" => canais::get_std_handle,
     b"GetSystemTimeAsFileTime" => processo::get_system_time_as_file_time,
     b"GetThreadId" => thread::get_thread_id,
@@ -196,6 +229,7 @@ funcoes! {
     b"InitializeCriticalSection" => sincronia::initialize_critical_section,
     b"InitializeCriticalSectionAndSpinCount" => sincronia::initialize_critical_section,
     b"InitializeCriticalSectionEx" => sincronia::initialize_critical_section,
+    b"InitializeProcThreadAttributeList" => criacao::initialize_attribute_list,
     b"InitializeSListHead" => sincronia::initialize_slist_head,
     b"InitializeSRWLock" => sincronia::initialize_srw_lock,
     b"InterlockedFlushSList" => sincronia::flush_slist,
@@ -210,7 +244,9 @@ funcoes! {
     b"MultiByteToWideChar" => texto::multi_byte_to_wide_char,
     b"OpenEventW" => objetos::open_event_w,
     b"OpenMutexW" => objetos::open_mutex_w,
+    b"OpenProcess" => criacao::open_process,
     b"OpenThread" => thread::open_thread,
+    b"PeekNamedPipe" => canais::peek_named_pipe,
     b"QueryDepthSList" => sincronia::query_depth_slist,
     b"QueryPerformanceCounter" => processo::query_performance_counter,
     b"QueryPerformanceFrequency" => processo::query_performance_frequency,
@@ -235,9 +271,12 @@ funcoes! {
     b"SetConsoleCtrlHandler" => processo::set_console_ctrl_handler,
     b"SetCurrentDirectoryW" => caminhos::set_current_directory,
     b"SetEndOfFile" => canais::set_end_of_file,
+    b"SetEnvironmentVariableA" => ambiente::set_environment_variable_a,
+    b"SetEnvironmentVariableW" => ambiente::set_environment_variable_w,
     b"SetEvent" => objetos::set_event,
     b"SetFileAttributesW" => arquivos::set_file_attributes,
     b"SetFilePointerEx" => canais::set_file_pointer_ex,
+    b"SetHandleInformation" => canais::set_handle_information,
     b"SetLastError" => set_last_error,
     b"SetStdHandle" => canais::set_std_handle,
     b"SetThreadPriority" => thread::set_thread_priority,
@@ -250,7 +289,7 @@ funcoes! {
     b"SuspendThread" => thread::suspend_thread,
     b"SwitchToThread" => thread::switch_to_thread,
     b"SystemTimeToTzSpecificLocalTime" => processo::system_time_to_tz_specific_local_time,
-    b"TerminateProcess" => processo::terminate_process,
+    b"TerminateProcess" => criacao::terminate_process,
     b"TlsAlloc" => por_thread::tls_alloc,
     b"TlsFree" => por_thread::tls_free,
     b"TlsGetValue" => por_thread::tls_get_value,
@@ -259,6 +298,7 @@ funcoes! {
     b"TryAcquireSRWLockShared" => sincronia::try_acquire_srw_lock_shared,
     b"TryEnterCriticalSection" => sincronia::try_enter_critical_section,
     b"UnhandledExceptionFilter" => excecoes::unhandled_exception_filter,
+    b"UpdateProcThreadAttribute" => criacao::update_attribute,
     b"VirtualProtect" => memoria::virtual_protect,
     b"WaitForMultipleObjects" => objetos::wait_for_multiple_objects,
     b"WaitForMultipleObjectsEx" => objetos::wait_for_multiple_objects_ex,
@@ -276,5 +316,5 @@ funcoes! {
 pendentes! {
     "CompareStringW" "EnumSystemLocalesW" "GetDateFormatW" "GetLocaleInfoW" "GetStringTypeW"
     "GetTimeFormatW" "GetUserDefaultLCID" "IsValidLocale" "LCMapStringW" "ReadConsoleW"
-    "SetEnvironmentVariableW" "WriteConsoleW"
+    "WriteConsoleW"
 }

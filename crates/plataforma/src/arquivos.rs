@@ -1,10 +1,10 @@
 //! Arquivos e pastas do hospedeiro.
 
 use crate::{Falha, Padrao};
-use std::ffi::c_void;
+use std::ffi::{c_int, c_short, c_uint, c_ulong, c_void};
 use std::fs::{self, File, Metadata, OpenOptions, Permissions};
 use std::io::{Error, ErrorKind, Seek, SeekFrom};
-use std::os::fd::{AsRawFd, FromRawFd};
+use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
 use std::path::Path;
 use std::time::SystemTime;
@@ -81,11 +81,24 @@ impl From<Error> for Falha {
 extern "C" {
     fn write(fd: i32, dados: *const c_void, tamanho: usize) -> isize;
     fn read(fd: i32, dados: *mut c_void, tamanho: usize) -> isize;
+    fn fcntl(fd: c_int, pedido: c_int, ...) -> c_int;
+    fn ioctl(fd: c_int, pedido: c_ulong, ...) -> c_int;
+    fn tee(de: c_int, para: c_int, tamanho: usize, opcoes: c_uint) -> isize;
+    fn poll(lista: *mut Vigiado, quantos: c_ulong, prazo: c_int) -> c_int;
 }
+
+#[repr(C)]
+struct Vigiado {
+    fd: c_int,
+    pedido: c_short,
+    visto: c_short,
+}
+/// Com esta opção, o descritor some quando o processo vira outro programa.
+const FECHAR_AO_TROCAR: c_int = 1;
 
 /// Arquivo, pasta ou canal aberto. Fecha quando descartado.
 #[derive(Debug)]
-pub struct Arquivo(File);
+pub struct Arquivo(pub(crate) File);
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Abertura {
@@ -116,6 +129,84 @@ impl Arquivo {
     pub unsafe fn padrao(p: Padrao) -> Self {
         // SAFETY: garantido por quem chama. Se estiver fechado, os usos devolvem erro.
         Self(unsafe { File::from_raw_fd(p as i32) })
+    }
+
+    /// Descritor que outro processo do carregador deixou aberto para este.
+    ///
+    /// # Safety
+    /// O número precisa ter vindo do outro processo e ser usado uma vez só.
+    pub unsafe fn herdado(fd: i32) -> Self {
+        const DEFINIR: c_int = 2;
+        // SAFETY: garantido por quem chama. Descritor inválido só devolve erro.
+        unsafe {
+            fcntl(fd, DEFINIR, FECHAR_AO_TROCAR);
+            Self(File::from_raw_fd(fd))
+        }
+    }
+
+    pub fn numero(&self) -> i32 {
+        self.0.as_raw_fd()
+    }
+
+    /// Outro descritor para o mesmo arquivo aberto, fora dos números dos canais padrão.
+    pub fn duplicar(&self) -> Result<Self, Falha> {
+        const DUPLICAR_E_FECHAR_AO_TROCAR: c_int = 1030;
+        const PRIMEIRO: c_int = 10;
+        // SAFETY: a chamada só cria um descritor.
+        let fd = unsafe { fcntl(self.numero(), DUPLICAR_E_FECHAR_AO_TROCAR, PRIMEIRO) };
+        if fd < 0 {
+            return Err(Error::last_os_error().into());
+        }
+        // SAFETY: o descritor acabou de ser criado e só é usado aqui.
+        Ok(Self(unsafe { File::from_raw_fd(fd) }))
+    }
+
+    /// Canal novo: ponta de leitura e ponta de gravação.
+    pub fn canal() -> Result<(Self, Self), Falha> {
+        let (ler, gravar) = std::io::pipe()?;
+        let novo = |fd: OwnedFd| Self(fd.into());
+        Ok((novo(ler.into()), novo(gravar.into())))
+    }
+
+    /// Copia o começo do que espera leitura num canal, sem tirar nada. Devolve quanto copiou e
+    /// quanto há. `CanalFechado` se não há nada e ninguém mais pode gravar.
+    ///
+    /// # Safety
+    /// `dados` precisa ter `tamanho` bytes graváveis.
+    pub unsafe fn espiar(&self, dados: *mut u8, tamanho: usize) -> Result<(usize, u32), Falha> {
+        const QUANTOS_HA: c_ulong = 0x541b;
+        const SEM_ESPERAR: c_uint = 2;
+        const SEM_GRAVADOR: c_short = 0x10;
+        let fd = self.numero();
+        let mut ha: c_int = 0;
+        let mut v = Vigiado {
+            fd,
+            pedido: 1,
+            visto: 0,
+        };
+        // SAFETY: os dois destinos são variáveis locais.
+        unsafe {
+            // A ordem importa: depois que o gravador saiu, a quantidade não cresce mais.
+            poll(&mut v, 1, 0);
+            if ioctl(fd, QUANTOS_HA, &mut ha) < 0 {
+                return Err(Error::last_os_error().into());
+            }
+        }
+        if ha == 0 && v.visto & SEM_GRAVADOR != 0 {
+            return Err(Falha::CanalFechado);
+        }
+        if ha == 0 || tamanho == 0 {
+            return Ok((0, ha as u32));
+        }
+        let (ler, gravar) = Self::canal()?;
+        // SAFETY: os dois descritores são canais abertos.
+        let n = unsafe { tee(fd, gravar.numero(), tamanho, SEM_ESPERAR) };
+        if n <= 0 {
+            return Ok((0, ha as u32));
+        }
+        // SAFETY: garantido por quem chama; `n` não passa de `tamanho`.
+        let n = unsafe { ler.ler(dados, n as usize) }?;
+        Ok((n, ha as u32))
     }
 
     pub fn dados(&self) -> Result<Dados, Falha> {

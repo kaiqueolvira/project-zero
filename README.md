@@ -2,7 +2,7 @@
 
 Implementação independente e open source de um sistema compatível com programas Win32, feita por clean-room, com nome e visual próprios.
 
-**Estado:** fases 1 e 2, em andamento. Leitores de `.lnk`, `.reg`, `.exe`/`.dll`, recursos e arquivos compostos OLE prontos, sem divergência nas comparações com o Windows. O carregador já executa no Linux programas de console simples de 64 bits, inclusive em C e C++ com a biblioteca C embutida no `.exe`. Eles podem usar arquivos, threads e exceções. Ainda não há DLLs, janelas nem criação de processos, então a maioria dos programas não roda.
+**Estado:** fases 1 e 2, em andamento. Leitores de `.lnk`, `.reg`, `.exe`/`.dll`, recursos e arquivos compostos OLE prontos, sem divergência nas comparações com o Windows. O carregador já executa no Linux programas de console simples de 64 bits, inclusive em C e C++ com a biblioteca C embutida no `.exe`. Eles podem usar arquivos, threads e exceções, abrir outros programas e ler a saída deles. Ainda não há DLLs em arquivo nem janelas, então a maioria dos programas não roda.
 
 Tudo é escrito do zero. O projeto não se baseia em Wine, ReactOS nem em código da Microsoft.
 

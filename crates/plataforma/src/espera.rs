@@ -17,6 +17,8 @@ extern "C" {
 const FUTEX: c_long = 202;
 const ESPERAR: c_int = 128;
 const ACORDAR: c_int = 129;
+/// Tirando este bit, a espera vale entre processos.
+const SO_AQUI: c_int = 128;
 
 /// Dorme enquanto `onde` valer `valor`. Pode acordar à toa. Falso se o prazo acabou.
 pub fn esperar(onde: &AtomicU32, valor: u32, prazo: Option<Duration>) -> bool {
@@ -36,6 +38,21 @@ pub fn esperar(onde: &AtomicU32, valor: u32, prazo: Option<Duration>) -> bool {
 pub fn acordar(onde: *const AtomicU32, quantos: i32) {
     // SAFETY: o sistema só usa o endereço como nome da fila.
     unsafe { syscall(FUTEX, onde.cast::<c_void>(), ACORDAR, quantos) };
+}
+
+/// Dorme enquanto `onde`, em memória comum a outro processo, valer `valor`. Pode acordar à toa.
+pub fn esperar_comum(onde: &AtomicU32, valor: u32) {
+    let sem_prazo = std::ptr::null::<Tempo>();
+    let endereco = onde.as_ptr().cast::<c_void>();
+    // SAFETY: o endereço é de um valor vivo, e não há prazo.
+    unsafe { syscall(FUTEX, endereco, ESPERAR & !SO_AQUI, valor, sem_prazo) };
+}
+
+/// Como `acordar`, para quem espera em `esperar_comum`.
+pub fn acordar_comum(onde: &AtomicU32, quantos: i32) {
+    let endereco = onde.as_ptr().cast::<c_void>();
+    // SAFETY: o sistema só usa o endereço como nome da fila.
+    unsafe { syscall(FUTEX, endereco, ACORDAR & !SO_AQUI, quantos) };
 }
 
 /// Há quanto tempo o computador está ligado.

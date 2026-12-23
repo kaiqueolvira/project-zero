@@ -90,19 +90,12 @@ pub fn funcao_em(rip: u64) -> Option<(u64, &'static Funcao)> {
 pub fn encerrar(codigo: u32) -> ! {
     por_thread::encerrar();
     thread::avisar_tls(0);
+    canais::encerrar();
     basculante_plataforma::encerrar(codigo)
 }
 
 pub extern "win64" fn exit_process(codigo: u32) -> ! {
     encerrar(codigo)
-}
-
-/// Só o próprio processo existe por enquanto. Encerra sem avisar ninguém.
-pub extern "win64" fn terminate_process(processo: usize, codigo: u32) -> i32 {
-    if processo == usize::MAX {
-        basculante_plataforma::encerrar(codigo);
-    }
-    falhar(ERRO_HANDLE_INVALIDO, FALSO)
 }
 
 pub extern "win64" fn get_current_process() -> usize {
@@ -123,41 +116,6 @@ pub extern "win64" fn get_command_line_w() -> *const u16 {
 
 pub extern "win64" fn get_command_line_a() -> *const u8 {
     guardados().linha_curta.as_ptr()
-}
-
-/// # Safety
-/// `info` precisa apontar para 104 bytes graváveis.
-pub unsafe extern "win64" fn get_startup_info(info: *mut [u32; 26]) {
-    let mut dados = [0; 26];
-    dados[0] = 104;
-    // SAFETY: garantido por quem chama.
-    unsafe { info.write_unaligned(dados) };
-}
-
-/// Pares `nome=valor`, cada um terminado em zero, e mais um zero no fim.
-pub extern "win64" fn get_environment_strings() -> *mut u16 {
-    let mut texto: Vec<u16> = Vec::new();
-    for (nome, valor) in std::env::vars_os() {
-        let par = format!("{}={}", nome.to_string_lossy(), valor.to_string_lossy());
-        texto.extend(par.encode_utf16().chain([0]));
-    }
-    texto.push(0);
-    if texto.len() == 1 {
-        texto.push(0);
-    }
-    let bloco = heap::alocar(texto.len() * 2, false).cast::<u16>();
-    if !bloco.is_null() {
-        // SAFETY: o bloco acabou de ser criado com este tamanho.
-        unsafe { bloco.copy_from_nonoverlapping(texto.as_ptr(), texto.len()) };
-    }
-    bloco
-}
-
-/// # Safety
-/// `bloco` precisa ter vindo de `GetEnvironmentStringsW`.
-pub unsafe extern "win64" fn free_environment_strings(bloco: *mut u8) -> i32 {
-    // SAFETY: garantido por quem chama.
-    unsafe { heap::liberar(bloco) }
 }
 
 /// # Safety
