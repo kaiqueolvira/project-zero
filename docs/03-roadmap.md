@@ -81,7 +81,7 @@ As cinco specs ainda aguardam revisão humana e fuzzing longo.
 | K4 | K11, D03, D04, D06, R01, R03, S05 | Boot em um PC real, com disco, USB e rede |
 | K5 | B03, K12, K13, D07, D09, D10, R07 | Boot seguro, NTFS com gravação e vídeo acelerado em um PC real |
 
-**Estado em 23/12/2026:** as provas da K1 e da K2 passam no QEMU, com teste automático ([como rodar](../kernel/README.md)). As dez partes continuam *parciais*: faltam a revisão humana das specs e, na K04, os testes da N05, que ainda não existe. Da K3, K06, K07 e D05 já funcionam no QEMU, com FAT32 e exFAT; falta passar o disco gravado no `chkdsk`.
+**Estado em 23/12/2026:** as provas da K1 e da K2 passam no QEMU, com teste automático ([como rodar](../kernel/README.md)). As dez partes continuam *parciais*: faltam a revisão humana das specs e, na K04, os testes da N05, que ainda não existe. Da K3, K06, K07 e D05 já funcionam no QEMU, com FAT32 e exFAT e o disco gravado passa no `chkdsk`; falta a revisão humana das specs.
 
 **Encontro das trilhas:** K3 depende da fase 2. K1 e K2 podem andar em paralelo com ela.
 
