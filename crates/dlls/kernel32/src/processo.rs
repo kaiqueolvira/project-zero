@@ -75,6 +75,7 @@ pub fn encerrar(codigo: u32) -> ! {
     por_thread::encerrar();
     modulos::encerrar();
     canais::encerrar();
+    console::encerrar();
     basculante_plataforma::encerrar(codigo)
 }
 
@@ -230,11 +231,6 @@ pub unsafe extern "win64" fn query_performance_counter(valor: *mut u64) -> i32 {
 pub unsafe extern "win64" fn query_performance_frequency(valor: *mut u64) -> i32 {
     // SAFETY: garantido por quem chama.
     unsafe { valor.write_unaligned(10_000_000) };
-    VERDADEIRO
-}
-
-/// Nenhum evento de console chega ainda: só aceita o pedido.
-pub extern "win64" fn set_console_ctrl_handler(_: usize, _: i32) -> i32 {
     VERDADEIRO
 }
 

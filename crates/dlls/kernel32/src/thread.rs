@@ -213,7 +213,7 @@ pub fn atual() -> Arc<Objeto> {
 }
 
 /// Cria a thread e espera ela ficar pronta para executar `entrada`.
-fn criar(
+pub fn criar(
     entrada: usize,
     dado: usize,
     pilha: usize,

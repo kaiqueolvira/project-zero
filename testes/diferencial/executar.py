@@ -24,6 +24,9 @@ TODOS += tuple(f"{t.split(':')[0]}_md{t[len(t.split(':')[0]):]}" for t in TODOS 
 TODOS += (*(f"fim_md:{v}" for v in FIM), "gerados_md", "biblio_md", "fluxos_md")
 SO_WINDOWS = "--windows" in sys.argv
 PEDIDOS = [a for a in sys.argv[1:] if a != "--windows"]
+# Estes rodam dentro de um terminal, nos dois sistemas.
+TODOS += tuple(f"console:{v}" for v in "geral escrever bytes blocos buffers sequencias:1 sequencias:2 sequencias:3 sequencias:4 dobras evento linha editar teclas ctrl filho".split())
+NO_TERMINAL = RAIZ / "testes/diferencial/terminal.py"
 ESCOLHIDOS = [t for p in PEDIDOS for t in ([t for t in TODOS if p in (t, t.split(":")[0])] or [p])] if PEDIDOS else TODOS
 NOSSO = "/root/basculante"  # o /tmp é apagado quando a máquina virtual desliga por ociosidade
 OUTRA_BASE = "0x7e0000000000"
@@ -45,6 +48,7 @@ def no_linux(p): p = str(p); return f"/mnt/{p[0].lower()}{p[2:]}".replace("\\", 
 def rodar(cmd, prazo=60, entrada=b""): r = subprocess.run(cmd, input=entrada, capture_output=True, timeout=prazo, env=AMBIENTE); return r.returncode, r.stdout, r.stderr
 def no_windows(nome, args=(), entrada=b""):
     """Código da thread principal, saída e erro. O do processo varia quando a entrada devolve (E1 da N01)."""
+    if nome == "console.exe": return rodar([sys.executable, str(NO_TERMINAL), "50", str(compilar.SAIDA / nome), *args])
     # O Windows às vezes demora a encerrar um processo, que segura a pasta; isso não muda o resultado.
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as raiz, tempfile.TemporaryFile() as s, tempfile.TemporaryFile() as e, tempfile.TemporaryFile() as i:
         i.write(entrada); i.seek(0); pasta = pathlib.Path(raiz, PASTA); pasta.mkdir()
@@ -67,7 +71,7 @@ def no_windows(nome, args=(), entrada=b""):
             _winapi.CloseHandle(thread); _winapi.CloseHandle(processo)
         s.seek(0); e.seek(0); return codigo.value, s.read(), e.read()
 def linux(arquivo, *op, args=(), entrada=b""):
-    return rodar(["wsl", "-d", DISTRO, "-u", "root", "--cd", "/", "-e", "/usr/bin/env", f"{TESTE}={VALOR}", "LANG=pt_BR.UTF-8", "sh", "-c", NUMA_PASTA, "sh", NOSSO, *op, no_linux(compilar.SAIDA / arquivo), *args], entrada=entrada)
+    return rodar(["wsl", "-d", DISTRO, "-u", "root", "--cd", "/", "-e", "/usr/bin/env", f"{TESTE}={VALOR}", "LANG=pt_BR.UTF-8", "sh", "-c", NUMA_PASTA, "sh", *(["python3", no_linux(NO_TERMINAL), "50"] if arquivo == "console.exe" else []), NOSSO, *op, no_linux(compilar.SAIDA / arquivo), *args], entrada=entrada)
 
 def diferenca(w, l):
     linhas = [f"\n   código: windows {w[0]}, linux {l[0]}"] if w[0] != l[0] else []

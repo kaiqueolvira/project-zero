@@ -147,6 +147,10 @@ impl Arquivo {
         }
     }
 
+    pub fn e_terminal(&self) -> bool {
+        crate::terminal::e_terminal(self.numero())
+    }
+
     pub fn numero(&self) -> i32 {
         self.0.as_raw_fd()
     }

@@ -12,7 +12,7 @@
 Um programa com várias threads, ou que abre outros programas e conversa com eles, roda no Linux com os mesmos retornos, códigos de erro e resultados que no Windows.
 
 ## Fora do escopo destas etapas
-Pipes com nome, grupos de processos (jobs), abrir `.bat`, consoles, fibras, grupos de threads (thread pool), temporizadores, chamadas assíncronas à thread (APC) e `TerminateThread`.
+Pipes com nome, grupos de processos (jobs), abrir `.bat`, consoles (ver [A04](../A04/SPEC.md)), fibras, grupos de threads (thread pool), temporizadores, chamadas assíncronas à thread (APC) e `TerminateThread`.
 
 ## Fontes
 - Páginas das funções citadas, "Synchronization" e "Processes and Threads", Microsoft Learn.

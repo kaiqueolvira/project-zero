@@ -1,4 +1,4 @@
-//! Handles abertos, leitura, gravação e posição. O console fica para a parte A04.
+//! Handles abertos, leitura, gravação e posição.
 
 use crate::arquivos::resumo;
 use crate::objetos::Objeto;
@@ -51,6 +51,7 @@ pub enum Coisa {
     Objeto(Arc<Objeto>, u32),
     /// Mapeamento e o que este handle permite fazer com ele.
     Mapa(Arc<Objeto>, u32),
+    Console(console::Ponta),
 }
 
 /// Um handle: o que ele representa e as duas opções de `SetHandleInformation`.
@@ -78,9 +79,11 @@ fn tabela() -> MutexGuard<'static, Tabela> {
             (Padrao::Saida, false),
             (Padrao::Erro, false),
         ] {
+            // SAFETY: a tabela só é preenchida uma vez e nunca volta a ficar vazia.
+            let arquivo = unsafe { Arquivo::padrao(p) };
+            let no_terminal = arquivo.e_terminal() && console::existe();
             let aberto = Aberto {
-                // SAFETY: a tabela só é preenchida uma vez e nunca volta a ficar vazia.
-                arquivo: Some(unsafe { Arquivo::padrao(p) }),
+                arquivo: Some(arquivo),
                 acesso: Acesso {
                     ler,
                     gravar: !ler,
@@ -90,7 +93,11 @@ fn tabela() -> MutexGuard<'static, Tabela> {
                 apagar_ao_fechar: None,
             };
             t.push(Some(Item {
-                coisa: Coisa::Canal(Arc::new(aberto)),
+                coisa: if no_terminal {
+                    Coisa::Console(console::padrao(ler))
+                } else {
+                    Coisa::Canal(Arc::new(aberto))
+                },
                 herdavel: true,
                 protegido: false,
             }));
@@ -115,6 +122,7 @@ pub fn adotar(padroes: [usize; 3], herdados: Vec<Herdado>) {
         let Some(i) = posicao(handle).filter(|i| *i < 1 << 24) else {
             continue;
         };
+        let no_terminal = arquivo.as_ref().is_some_and(Arquivo::e_terminal) && console::existe();
         let dados = arquivo.as_ref().and_then(|a| a.dados().ok());
         let aberto = Aberto {
             arquivo,
@@ -126,7 +134,15 @@ pub fn adotar(padroes: [usize; 3], herdados: Vec<Herdado>) {
             t.resize(i + 1, None);
         }
         t[i] = Some(Item {
-            coisa: Coisa::Canal(Arc::new(aberto)),
+            coisa: if no_terminal {
+                Coisa::Console(console::Ponta {
+                    ler: acesso.ler,
+                    gravar: acesso.gravar,
+                    ..console::padrao(acesso.partilha == ENTRADA_DO_CONSOLE)
+                })
+            } else {
+                Coisa::Canal(Arc::new(aberto))
+            },
             herdavel,
             protegido: false,
         });
@@ -146,12 +162,24 @@ pub fn para_o_filho(serve: impl Fn(usize, bool) -> bool) -> Result<Vec<Herdado>,
     for (i, item) in tabela().iter().enumerate() {
         let handle = PRIMEIRO + i * 4;
         let Some(Item {
-            coisa: Coisa::Canal(a),
-            herdavel,
-            ..
+            coisa, herdavel, ..
         }) = item
         else {
             continue;
+        };
+        let a = match coisa {
+            Coisa::Canal(a) => a,
+            Coisa::Console(p) if serve(handle, *herdavel) => {
+                let acesso = Acesso {
+                    ler: p.ler,
+                    gravar: p.gravar,
+                    partilha: if p.entrada() { ENTRADA_DO_CONSOLE } else { 0 },
+                    ..Acesso::default()
+                };
+                lista.push((handle, console::arquivo(), acesso, false, *herdavel));
+                continue;
+            }
+            _ => continue,
         };
         if serve(handle, *herdavel) {
             let copia = match a.arquivo.as_ref().map(Arquivo::duplicar) {
@@ -165,6 +193,9 @@ pub fn para_o_filho(serve: impl Fn(usize, bool) -> bool) -> Result<Vec<Herdado>,
     }
     Ok(lista)
 }
+
+/// Marca, no lugar da partilha, o handle herdado que é a entrada do console.
+const ENTRADA_DO_CONSOLE: u32 = 1 << 16;
 
 /// No fim do processo: apaga os arquivos abertos com essa opção.
 pub fn encerrar() {
@@ -209,6 +240,14 @@ pub fn achar(handle: usize) -> Result<Arc<Aberto>, u32> {
     }
 }
 
+/// Ponta do console que o handle representa.
+pub fn console(handle: usize) -> Result<console::Ponta, u32> {
+    match procurar(handle)? {
+        Coisa::Console(p) => Ok(p),
+        _ => Err(ERRO_HANDLE_INVALIDO),
+    }
+}
+
 /// Representa sempre a thread que o usa.
 pub const ESTA_THREAD: usize = usize::MAX - 1;
 const ESTE_PROCESSO: usize = usize::MAX;
@@ -238,6 +277,7 @@ pub fn permitido(handle: usize) -> u32 {
 pub fn para_esperar(handle: usize) -> Result<Arc<Objeto>, u32> {
     match procurar(handle) {
         Ok(Coisa::Mapa(..)) => Err(ERRO_NEGADO),
+        Ok(Coisa::Console(_)) => Ok(console::para_esperar()),
         _ => objeto(handle),
     }
 }
@@ -279,6 +319,11 @@ pub unsafe extern "win64" fn duplicate_handle(
         _ => procurar(handle).map(|c| match c {
             Coisa::Mapa(o, _) if opcoes & MESMO_ACESSO == 0 => Coisa::Mapa(o, pedido),
             Coisa::Objeto(o, _) if opcoes & MESMO_ACESSO == 0 => Coisa::Objeto(o, acesso),
+            Coisa::Console(p) if opcoes & MESMO_ACESSO == 0 => Coisa::Console(console::Ponta {
+                ler: pedido & 0x9000_0000 != 0,
+                gravar: pedido & 0x5000_0000 != 0,
+                ..p
+            }),
             c => c,
         }),
     };
@@ -362,6 +407,10 @@ pub unsafe extern "win64" fn write_file(
         if sobreposto != 0 {
             return Err((0, ERRO_PARAMETRO_INVALIDO));
         }
+        if console(handle).is_ok() {
+            // SAFETY: garantido por quem chama.
+            return unsafe { console::gravar(handle, dados, tamanho) }.map_err(|e| (0, e));
+        }
         let a = achar(handle).map_err(|e| (0, e))?;
         if !(a.acesso.gravar || a.acesso.acrescentar) {
             return Err((0, ERRO_NEGADO));
@@ -397,6 +446,12 @@ pub unsafe extern "win64" fn read_file(
         if sobreposto != 0 {
             return Err(ERRO_PARAMETRO_INVALIDO);
         }
+        if console(handle).is_ok() {
+            let b = console::ler_como_arquivo(handle, tamanho as usize)?;
+            // SAFETY: garantido por quem chama; não vem mais do que foi pedido.
+            unsafe { dados.copy_from_nonoverlapping(b.as_ptr(), b.len()) };
+            return Ok(b.len() as u32);
+        }
         let a = achar(handle)?;
         if !a.acesso.ler {
             return Err(ERRO_NEGADO);
@@ -420,6 +475,9 @@ pub unsafe extern "win64" fn read_file(
 }
 
 pub extern "win64" fn get_file_type(handle: usize) -> u32 {
+    if console(handle).is_ok() {
+        return 2;
+    }
     let tipo = achar(handle).and_then(|a| match &a.arquivo {
         Some(f) => f.dados().map(|d| d.tipo).map_err(traduzir),
         None => Ok(Tipo::Terminal),
@@ -604,11 +662,6 @@ pub extern "win64" fn flush_file_buffers(handle: usize) -> i32 {
         Some(f) => f.descarregar().map_err(traduzir),
         None => Ok(()),
     }))
-}
-
-/// Nenhum canal é console ainda: o programa cai no caminho de `WriteFile`.
-pub extern "win64" fn get_console_mode(_: usize, _: *mut u32) -> i32 {
-    falhar(ERRO_HANDLE_INVALIDO, FALSO)
 }
 
 pub fn traduzir(falha: Falha) -> u32 {

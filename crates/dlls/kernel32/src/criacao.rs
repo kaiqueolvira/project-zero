@@ -159,6 +159,15 @@ pub unsafe fn receber(fd: i32) -> Option<Recebido> {
     Some(recebido)
 }
 
+/// Título com que o console começa: o que o pai pediu ou o caminho do programa.
+pub fn titulo() -> Vec<u16> {
+    match INICIO.get().map_or(0, |i| i.titulo) as *const u16 {
+        // SAFETY: `receber` deixou ali um texto terminado em zero que dura até o fim.
+        t if !t.is_null() => unsafe { std::slice::from_raw_parts(t, texto::tamanho(t)) }.to_vec(),
+        _ => processo::dados().caminho.encode_utf16().collect(),
+    }
+}
+
 /// # Safety
 /// `info` precisa apontar para 104 bytes graváveis.
 pub unsafe extern "win64" fn get_startup_info(info: *mut Inicio) {
@@ -302,6 +311,14 @@ struct Pedido {
     herdaveis: [bool; 2],
 }
 
+/// Números dos processos que este abriu e que ainda executam.
+pub fn filhos_vivos() -> Vec<u32> {
+    let abertos = ABERTOS.lock().unwrap_or_else(|e| e.into_inner());
+    let vivos = abertos.iter().filter_map(Weak::upgrade);
+    let vivos = vivos.filter(|o| o.codigo_de_saida().is_none_or(|c| c == 259));
+    vivos.filter_map(|o| o.filho.get().map(|f| f.id)).collect()
+}
+
 /// Processos abertos por este, para `OpenProcess`.
 static ABERTOS: Mutex<Vec<Weak<Objeto>>> = Mutex::new(Vec::new());
 
@@ -409,6 +426,7 @@ fn criar(mut p: Pedido) -> Result<Criado, u32> {
     abertos.retain(|a| a.strong_count() > 0);
     abertos.push(Arc::downgrade(&processo));
     drop(abertos);
+    console::abriu_filho();
     Ok(Criado {
         processo: por_na_tabela(Coisa::Objeto(processo, canais::TUDO), p.herdaveis[0]),
         thread: por_na_tabela(Coisa::Objeto(thread, canais::TUDO), p.herdaveis[1]),

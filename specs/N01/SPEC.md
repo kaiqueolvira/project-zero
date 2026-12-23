@@ -12,7 +12,7 @@
 Executar no Linux, usando só as nossas implementações das APIs, um programa de console de 64 bits: na etapa 1, sem biblioteca C; na etapa 2, em C comum, com a biblioteca C embutida no `.exe`. A etapa 2 inclui o mínimo de outras partes (N03, N05, A02, A03, A06), que continuam abertas.
 
 ## Fora do escopo destas etapas
-DLLs em arquivo (ver [N02](../N02/SPEC.md)), threads (ver [A02](../A02/SPEC.md)), exceções (ver [N04](../N04/SPEC.md)), arquivos (ver [A01](../A01/SPEC.md)), console, outras páginas de código, programas de 32 bits e recursos.
+DLLs em arquivo (ver [N02](../N02/SPEC.md)), threads (ver [A02](../A02/SPEC.md)), exceções (ver [N04](../N04/SPEC.md)), arquivos (ver [A01](../A01/SPEC.md)), console (ver [A04](../A04/SPEC.md)), outras páginas de código, programas de 32 bits e recursos.
 
 ## Fontes
 - "PE Format" e "x64 calling convention", Microsoft Learn.
@@ -45,7 +45,7 @@ DLLs em arquivo (ver [N02](../N02/SPEC.md)), threads (ver [A02](../A02/SPEC.md))
 - **R19** Texto: só UTF-8 (65001), que também é a página padrão. Trecho inválido vira U+FFFD; a continuação que torna o caractere inválido entra no mesmo trecho (E3). Com a opção de recusar, erro 1113. Espaço insuficiente dá erro 122; parâmetro ruim, 87; opção ruim, 1004.
 - **R20** `VirtualProtect` vale para as páginas da imagem. Fora delas, erro 487; saída nula, 998; tamanho zero ou proteção inválida, 87. Página de dados ainda não escrita informa 8, e 4 depois (ver a [A03](../A03/SPEC.md)).
 - **R21** A linha de comando protege os argumentos de modo que a separação documentada devolva os mesmos.
-- **R22** Nenhum canal é console ainda: `GetConsoleMode` falha com erro 6 e a biblioteca C usa `WriteFile`.
+- **R22** Canal ligado a um terminal é console (ver [A04](../A04/SPEC.md)). Nos outros, `GetConsoleMode` falha com erro 6.
 - **R23** `VirtualQuery` devolve 48 e descreve o trecho a partir da página pedida, até onde a proteção muda. Em um módulo: dono igual à base, proteção original 0x80, estado 0x1000, tipo 0x1000000. Endereço livre: estado 0x10000, proteção 1, o resto zero. Espaço menor que 48 dá erro 24; saída nula, 998; endereço acima de 0x7ffffffeffff, 87. Fora dos módulos, por enquanto, vale o que o hospedeiro informa, então o tamanho e o dono do trecho podem diferir.
 - **R24** `GetSystemInfo`: tipo 9, páginas de 4096, endereços de 0x10000 a 0x7ffffffeffff em passos de 0x10000, modelo 8664; família e modelo vêm da assinatura do processador.
 

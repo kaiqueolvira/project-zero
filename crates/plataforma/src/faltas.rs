@@ -33,11 +33,11 @@ pub type Tratador = fn(&Falta, &Estado) -> [u64; 4];
 static TRATADOR: OnceLock<Tratador> = OnceLock::new();
 
 #[repr(C)]
-struct Acao {
-    tratador: usize,
-    mascara: [u64; 16],
-    opcoes: c_int,
-    restaurador: usize,
+pub(crate) struct Acao {
+    pub tratador: usize,
+    pub mascara: [u64; 16],
+    pub opcoes: c_int,
+    pub restaurador: usize,
 }
 
 #[repr(C)]
@@ -48,7 +48,7 @@ struct Pilha {
 }
 
 extern "C" {
-    fn sigaction(sinal: c_int, nova: *const Acao, antiga: *mut Acao) -> c_int;
+    pub(crate) fn sigaction(sinal: c_int, nova: *const Acao, antiga: *mut Acao) -> c_int;
     fn sigaltstack(nova: *const Pilha, antiga: *mut Pilha) -> c_int;
     static __executable_start: u8;
     static etext: u8;

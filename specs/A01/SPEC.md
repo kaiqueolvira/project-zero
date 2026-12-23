@@ -12,7 +12,7 @@
 Um programa de console lê, grava, lista, move e apaga arquivos no Linux com os mesmos retornos e códigos de erro que no Windows.
 
 ## Fora do escopo desta etapa
-E/S assíncrona, trava de trechos, mapeamento em memória, fluxos alternativos, links, permissões (ACL), nomes curtos 8.3, caminhos de rede, console, vigiar pastas, as versões `A` das funções e alterar datas.
+E/S assíncrona, trava de trechos, mapeamento em memória, fluxos alternativos, links, permissões (ACL), nomes curtos 8.3, caminhos de rede, console (ver [A04](../A04/SPEC.md)), vigiar pastas, as versões `A` das funções e alterar datas.
 
 ## Fontes
 - Páginas das funções citadas, "Naming Files, Paths, and Namespaces", "File path formats on Windows systems" e a descrição pública dos curingas em `FsRtlIsNameInExpression`, Microsoft Learn.

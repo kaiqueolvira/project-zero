@@ -30,7 +30,7 @@ Uma linha por parte do [mapa](01-mapa-do-sistema.md). Quando a parte começa, as
 | A01 | Arquivos, diretórios e caminhos | N01 | Trava de trechos; datas; versões `A`; partilha entre processos | Mesmos retornos e códigos de erro | parcial |
 | A02 | Processos, threads e ambiente | N01 | Herdar eventos e mutex; pipes com nome; suspender thread em execução | Um programa inicia outro e lê sua saída | parcial |
 | A03 | Memória e módulos | N01 | Memória de outro processo; Toolhelp; `.mui` | Mesmos retornos e códigos de erro | parcial |
-| A04 | Console e pseudoconsole | A02 | Saída; entrada; modos; pseudoconsole | Programa interativo de console funciona | a fazer |
+| A04 | Console e pseudoconsole | A02 | Pseudoconsole; console partilhado entre processos | Programa interativo de console funciona | parcial |
 | A05 | Registro (API) | F04, F05, N01 | Abrir; ler; gravar; enumerar | Mesmos retornos que a API real | a fazer |
 | A06 | Texto, locale e conversões | F10, N01 | Conversões; comparação; formatos regionais | Mesmo resultado para lista ampla de idiomas | a fazer |
 | A07 | Biblioteca C universal | A01, A02, A03, A06 | Memória; texto; arquivos; matemática; início | Programa C comum roda sem mudança | parcial |

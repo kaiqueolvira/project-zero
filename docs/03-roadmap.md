@@ -43,7 +43,7 @@ As cinco specs ainda aguardam revisão humana e fuzzing longo.
 ### Fase 2 · Primeiro `.exe`
 1. Camada de plataforma no Linux
 2. **N01** (etapas 1 e 2 prontas: [spec](../specs/N01/SPEC.md)), **N03** (primeira etapa pronta: [spec](../specs/N03/SPEC.md)), **A03** (primeira etapa pronta: [spec](../specs/A03/SPEC.md)): carregar um executável sem importações externas
-3. **A04** mínimo: escrever no console
+3. **A04** (primeira etapa pronta: [spec](../specs/A04/SPEC.md)): console completo no terminal, sem o pseudoconsole
 4. **A01** (primeira etapa pronta: [spec](../specs/A01/SPEC.md)), **A02** (threads, processos e pipes prontos: [spec](../specs/A02/SPEC.md)), **A08**, **N05**
 5. **A07** (primeira etapa pronta: [spec](../specs/A07/SPEC.md)), **N02** (primeira etapa pronta: [spec](../specs/N02/SPEC.md)), **N04** (primeira etapa pronta: [spec](../specs/N04/SPEC.md))
 6. **F05**, **A05**, **F10**, **A06**
@@ -87,10 +87,10 @@ As cinco specs ainda aguardam revisão humana e fuzzing longo.
 
 | # | Tarefa | Pronto quando |
 |---|---|---|
-| 1 | Revisão humana das specs [F01](../specs/F01/SPEC.md), [F04](../specs/F04/SPEC.md), [F02](../specs/F02/SPEC.md), [F03](../specs/F03/SPEC.md), [F06](../specs/F06/SPEC.md), [N01](../specs/N01/SPEC.md), [N02](../specs/N02/SPEC.md), [N03](../specs/N03/SPEC.md), [N04](../specs/N04/SPEC.md), [A01](../specs/A01/SPEC.md), [A02](../specs/A02/SPEC.md), [A03](../specs/A03/SPEC.md) e [A07](../specs/A07/SPEC.md) | Estado "aprovada" |
+| 1 | Revisão humana das specs [F01](../specs/F01/SPEC.md), [F04](../specs/F04/SPEC.md), [F02](../specs/F02/SPEC.md), [F03](../specs/F03/SPEC.md), [F06](../specs/F06/SPEC.md), [N01](../specs/N01/SPEC.md), [N02](../specs/N02/SPEC.md), [N03](../specs/N03/SPEC.md), [N04](../specs/N04/SPEC.md), [A01](../specs/A01/SPEC.md), [A02](../specs/A02/SPEC.md), [A03](../specs/A03/SPEC.md), [A04](../specs/A04/SPEC.md) e [A07](../specs/A07/SPEC.md) | Estado "aprovada" |
 | 2 | Integração contínua | Testes passam no Windows e no Linux |
 | 3 | F03: ícones, diálogos e menus | Critérios de aceite passam |
-| 4 | Fase 2: A04, console e pseudoconsole | Programa interativo de console funciona |
+| 4 | Fase 2: A08, tempo e fusos horários | Datas iguais de 1601 a 2100 |
 | 5 | F01: destino de rede | Caminho de rede lido e testado |
 
 ## O que esperar

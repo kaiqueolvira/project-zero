@@ -176,6 +176,27 @@ pub fn prazo(ms: u32) -> Option<Duration> {
 }
 
 fn esperar(objetos: Vec<Arc<Objeto>>, todos: bool, ms: u32, sinal: Option<&Arc<Objeto>>) -> u32 {
+    const FATIA: u32 = 5;
+    let limite = prazo(ms).map(|p| Instant::now() + p);
+    let mut sinal = sinal;
+    // Esperar pelo teclado é ir buscar as teclas de tempos em tempos.
+    while console::buscar_teclas(&objetos) {
+        let falta = limite.map(|l| l.saturating_duration_since(Instant::now()));
+        let falta = falta.map_or(FATIA, |f| f.as_millis().min(FATIA.into()) as u32);
+        let r = esperar_uma_vez(objetos.clone(), todos, falta, sinal.take());
+        if r != PRAZO || limite.is_some_and(|l| Instant::now() >= l) {
+            return r;
+        }
+    }
+    esperar_uma_vez(objetos, todos, ms, sinal)
+}
+
+fn esperar_uma_vez(
+    objetos: Vec<Arc<Objeto>>,
+    todos: bool,
+    ms: u32,
+    sinal: Option<&Arc<Objeto>>,
+) -> u32 {
     let eu = id_da_thread();
     let limite = prazo(ms).map(|p| Instant::now() + p);
     let mut n = travar(&NUCLEO);
@@ -266,6 +287,15 @@ pub fn terminou(o: &Arc<Objeto>, codigo: u32) {
     match &mut *travar(&o.estado) {
         Estado::Thread { codigo: c } | Estado::Processo { codigo: c } => *c = Some(codigo),
         _ => {}
+    }
+    n.avisar(o);
+}
+
+/// Muda um evento de fora das funções do programa.
+pub fn acender(o: &Arc<Objeto>, sim: bool) {
+    let mut n = travar(&NUCLEO);
+    if let Estado::Evento { aceso, .. } = &mut *travar(&o.estado) {
+        *aceso = sim;
     }
     n.avisar(o);
 }

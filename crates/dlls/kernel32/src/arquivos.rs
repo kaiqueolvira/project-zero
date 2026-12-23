@@ -44,6 +44,16 @@ pub unsafe extern "win64" fn create_file(
 ) -> usize {
     // SAFETY: garantido por quem chama.
     let nome = unsafe { ler_nome(nome) }.unwrap_or_default();
+    if let Some(r) = console::abrir(&nome, acesso, modo) {
+        return match r {
+            // SAFETY: garantido por quem chama.
+            Ok(p) => falhar(
+                0,
+                canais::por_na_tabela(canais::Coisa::Console(p), unsafe { herdavel(seguranca) }),
+            ),
+            Err(e) => falhar(e, HANDLE_INVALIDO),
+        };
+    }
     match abrir(&nome, acesso, partilha, modo, opcoes) {
         // SAFETY: garantido por quem chama.
         Ok((aberto, aviso)) => falhar(aviso, guardar(aberto, unsafe { herdavel(seguranca) })),

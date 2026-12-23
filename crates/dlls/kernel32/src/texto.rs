@@ -17,7 +17,7 @@ pub extern "win64" fn is_valid_code_page(pagina: u32) -> i32 {
 
 /// Lê UTF-8 trocando cada trecho inválido por U+FFFD, com o agrupamento do Windows: a continuação
 /// que torna o caractere inválido (longo demais, substituto ou acima de U+10FFFF) entra no trecho.
-fn ler_utf8(texto: &[u8]) -> (String, bool) {
+pub fn ler_utf8(texto: &[u8]) -> (String, bool) {
     let mut saida = String::with_capacity(texto.len());
     let mut trocou = false;
     let mut resto = texto.iter().copied().peekable();
@@ -56,6 +56,18 @@ fn ler_utf8(texto: &[u8]) -> (String, bool) {
         saida.push(c.unwrap_or(char::REPLACEMENT_CHARACTER));
     }
     (saida, trocou)
+}
+
+/// Quantos bytes do fim são só o começo de um caractere.
+pub fn comeco_no_fim(texto: &[u8]) -> usize {
+    let e_comeco = |t: &[u8]| {
+        std::str::from_utf8(t).is_err_and(|e| e.valid_up_to() == 0 && e.error_len().is_none())
+    };
+    let maior = texto.len().min(3);
+    (1..=maior)
+        .rev()
+        .find(|n| e_comeco(&texto[texto.len() - n..]))
+        .unwrap_or(0)
 }
 
 /// 0 e 1 são as páginas padrão do sistema; 3 é a da thread.

@@ -1,6 +1,6 @@
 //! Nossa implementação de `kernel32`, pelo comportamento documentado e observado.
-//! Requisitos em `specs/N01/SPEC.md` (R8 a R24), `specs/A01`, `specs/A02`,
-//! `specs/N02` e `specs/N04`.
+//! Requisitos em `specs/N01/SPEC.md` (R8 a R24), `specs/N02` a `specs/N04` e `specs/A01` a
+//! `specs/A04`.
 //!
 //! As funções recebem ponteiros do programa. Como no Windows, ponteiro inválido derruba o processo.
 #![cfg(all(target_os = "linux", target_arch = "x86_64"))]
@@ -11,6 +11,7 @@ mod blocos;
 mod busca;
 mod caminhos;
 mod canais;
+mod console;
 mod criacao;
 mod desenrolar;
 mod excecoes;
@@ -25,8 +26,11 @@ mod por_thread;
 mod processo;
 mod recursos;
 mod sincronia;
+mod teclado;
+mod tela;
 mod texto;
 mod thread;
+mod vidro;
 mod vizinhos;
 
 pub use criacao::{receber, Recebido};
@@ -166,7 +170,10 @@ funcoes! {
     b"AddDllDirectory" => modulos::add_dll_directory,
     b"AddVectoredContinueHandler" => excecoes::add_vectored_continue_handler,
     b"AddVectoredExceptionHandler" => excecoes::add_vectored_exception_handler,
+    b"AllocConsole" => console::alloc_console,
+    b"AttachConsole" => console::attach_console,
     b"CloseHandle" => canais::close_handle,
+    b"CreateConsoleScreenBuffer" => console::create_screen_buffer,
     b"CreateDirectoryW" => arquivos::create_directory,
     b"CreateEventA" => objetos::create_event_a,
     b"CreateEventExW" => objetos::create_event_ex_w,
@@ -207,6 +214,9 @@ funcoes! {
     b"ExitThread" => thread::exit_thread,
     b"ExpandEnvironmentStringsW" => ambiente::expand_environment_strings,
     b"FileTimeToSystemTime" => processo::file_time_to_system_time,
+    b"FillConsoleOutputAttribute" => console::fill_output_attribute,
+    b"FillConsoleOutputCharacterA" => console::fill_output_character_a,
+    b"FillConsoleOutputCharacterW" => console::fill_output_character_w,
     b"FindClose" => busca::find_close,
     b"FindFirstFileExW" => busca::find_first_file_ex,
     b"FindFirstFileW" => busca::find_first_file,
@@ -219,19 +229,29 @@ funcoes! {
     b"FlsFree" => por_thread::fls_free,
     b"FlsGetValue" => por_thread::fls_get_value,
     b"FlsSetValue" => por_thread::fls_set_value,
+    b"FlushConsoleInputBuffer" => console::flush_input_buffer,
     b"FlushFileBuffers" => canais::flush_file_buffers,
     b"FlushInstructionCache" => memoria::flush_instruction_cache,
     b"FlushViewOfFile" => mapas::flush_view_of_file,
+    b"FreeConsole" => console::free_console,
     b"FreeEnvironmentStringsW" => ambiente::free_environment_strings,
     b"FreeLibrary" => modulos::free_library,
     b"FreeLibraryAndExitThread" => modulos::free_library_and_exit_thread,
     b"FreeResource" => recursos::free_resource,
+    b"GenerateConsoleCtrlEvent" => console::generate_ctrl_event,
     b"GetACP" => texto::get_acp,
     b"GetCPInfo" => texto::get_cp_info,
     b"GetCommandLineA" => processo::get_command_line_a,
     b"GetCommandLineW" => processo::get_command_line_w,
-    b"GetConsoleMode" => canais::get_console_mode,
-    b"GetConsoleOutputCP" => texto::get_acp,
+    b"GetConsoleCP" => console::get_console_cp,
+    b"GetConsoleCursorInfo" => console::get_cursor_info,
+    b"GetConsoleMode" => console::get_console_mode,
+    b"GetConsoleOutputCP" => console::get_console_output_cp,
+    b"GetConsoleProcessList" => console::get_process_list,
+    b"GetConsoleScreenBufferInfo" => console::get_screen_buffer_info,
+    b"GetConsoleTitleA" => console::get_title_a,
+    b"GetConsoleTitleW" => console::get_title_w,
+    b"GetConsoleWindow" => console::get_window,
     b"GetCurrentDirectoryW" => caminhos::get_current_directory,
     b"GetCurrentProcess" => processo::get_current_process,
     b"GetCurrentProcessId" => processo::get_current_process_id,
@@ -251,6 +271,7 @@ funcoes! {
     b"GetFullPathNameW" => caminhos::get_full_path_name,
     b"GetHandleInformation" => canais::get_handle_information,
     b"GetLargePageMinimum" => vizinhos::get_large_page_minimum,
+    b"GetLargestConsoleWindowSize" => console::get_largest_window_size,
     b"GetLastError" => get_last_error,
     b"GetLocalTime" => processo::get_system_time,
     b"GetLogicalDrives" => caminhos::get_logical_drives,
@@ -261,6 +282,8 @@ funcoes! {
     b"GetModuleHandleExW" => modulos::get_module_handle_ex_w,
     b"GetModuleHandleW" => modulos::get_module_handle_w,
     b"GetNativeSystemInfo" => memoria::get_system_info,
+    b"GetNumberOfConsoleInputEvents" => console::get_number_of_input_events,
+    b"GetNumberOfConsoleMouseButtons" => console::get_number_of_mouse_buttons,
     b"GetOEMCP" => texto::get_acp,
     b"GetPhysicallyInstalledSystemMemory" => vizinhos::get_physically_installed_memory,
     b"GetProcAddress" => modulos::get_proc_address,
@@ -356,11 +379,22 @@ funcoes! {
     b"OpenMutexW" => objetos::open_mutex_w,
     b"OpenProcess" => criacao::open_process,
     b"OpenThread" => thread::open_thread,
+    b"PeekConsoleInputA" => console::peek_input_a,
+    b"PeekConsoleInputW" => console::peek_input_w,
     b"PeekNamedPipe" => canais::peek_named_pipe,
     b"QueryDepthSList" => sincronia::query_depth_slist,
     b"QueryPerformanceCounter" => processo::query_performance_counter,
     b"QueryPerformanceFrequency" => processo::query_performance_frequency,
     b"RaiseException" => excecoes::raise_exception,
+    b"ReadConsoleA" => console::read_console_a,
+    b"ReadConsoleInputA" => console::read_input_a,
+    b"ReadConsoleInputW" => console::read_input_w,
+    b"ReadConsoleOutputA" => console::read_output_a,
+    b"ReadConsoleOutputAttribute" => console::read_output_attribute,
+    b"ReadConsoleOutputCharacterA" => console::read_output_character_a,
+    b"ReadConsoleOutputCharacterW" => console::read_output_character_w,
+    b"ReadConsoleOutputW" => console::read_output_w,
+    b"ReadConsoleW" => console::read_console_w,
     b"ReadFile" => canais::read_file,
     b"ReadProcessMemory" => vizinhos::read_process_memory,
     b"ReleaseMutex" => objetos::release_mutex,
@@ -380,7 +414,20 @@ funcoes! {
     b"RtlUnwind" => excecoes::rtl_unwind,
     b"RtlUnwindEx" => excecoes::rtl_unwind_ex,
     b"RtlVirtualUnwind" => excecoes::virtual_unwind,
-    b"SetConsoleCtrlHandler" => processo::set_console_ctrl_handler,
+    b"ScrollConsoleScreenBufferA" => console::scroll_screen_buffer_a,
+    b"ScrollConsoleScreenBufferW" => console::scroll_screen_buffer_w,
+    b"SetConsoleActiveScreenBuffer" => console::set_active_screen_buffer,
+    b"SetConsoleCP" => console::set_console_cp,
+    b"SetConsoleCtrlHandler" => console::set_ctrl_handler,
+    b"SetConsoleCursorInfo" => console::set_cursor_info,
+    b"SetConsoleCursorPosition" => console::set_cursor_position,
+    b"SetConsoleMode" => console::set_console_mode,
+    b"SetConsoleOutputCP" => console::set_console_output_cp,
+    b"SetConsoleScreenBufferSize" => console::set_screen_buffer_size,
+    b"SetConsoleTextAttribute" => console::set_text_attribute,
+    b"SetConsoleTitleA" => console::set_title_a,
+    b"SetConsoleTitleW" => console::set_title_w,
+    b"SetConsoleWindowInfo" => console::set_window_info,
     b"SetCurrentDirectoryW" => caminhos::set_current_directory,
     b"SetDefaultDllDirectories" => modulos::set_default_dll_directories,
     b"SetDllDirectoryW" => modulos::set_dll_directory,
@@ -437,12 +484,20 @@ funcoes! {
     b"WakeByAddressSingle" => sincronia::wake_by_address,
     b"WakeConditionVariable" => sincronia::wake_condition_variable,
     b"WideCharToMultiByte" => texto::wide_char_to_multi_byte,
+    b"WriteConsoleA" => console::write_console_a,
+    b"WriteConsoleInputA" => console::write_input_a,
+    b"WriteConsoleInputW" => console::write_input_w,
+    b"WriteConsoleOutputA" => console::write_output_a,
+    b"WriteConsoleOutputAttribute" => console::write_output_attribute,
+    b"WriteConsoleOutputCharacterA" => console::write_output_character_a,
+    b"WriteConsoleOutputCharacterW" => console::write_output_character_w,
+    b"WriteConsoleOutputW" => console::write_output_w,
+    b"WriteConsoleW" => console::write_console_w,
     b"WriteFile" => canais::write_file,
     b"WriteProcessMemory" => vizinhos::write_process_memory,
 }
 
 pendentes! {
     "CompareStringW" "EnumSystemLocalesW" "GetDateFormatW" "GetLocaleInfoW" "GetStringTypeW"
-    "GetTimeFormatW" "GetUserDefaultLCID" "IsValidLocale" "LCMapStringW" "ReadConsoleW"
-    "WriteConsoleW"
+    "GetTimeFormatW" "GetUserDefaultLCID" "IsValidLocale" "LCMapStringW"
 }
