@@ -41,7 +41,7 @@ No Windows, o pulso muda a pedido dos programas; aqui ainda não. Se a máquina 
 - [x] Falha proposital é informada e vira código de erro (caso `falha`).
 - [x] Quatro processadores rodam programas ao mesmo tempo, e tirar o acesso de uma página vale em todos (caso `programas`).
 - [x] Esperas de 1, 16, 20 e 50 ms na faixa medida no Windows (caso `programas`).
-- [ ] Relógio estável por 1 h, em 4 núcleos (caso `relogio`). Passou com o pulso antigo, de 10 ms (3665,00 s no computador e 3664,99 s no kernel); em repetição com o de 15,625 ms.
+- [x] Relógio estável por 1 h, em 4 núcleos (caso `relogio`, no processador real, com o pulso de 15,625 ms): 3664,97 s no computador e 3665,00 s no kernel; pior diferença momentânea de 250 ms.
 - [ ] Fontes conferidas e spec revisada por uma pessoa.
 
 ## Revisão
