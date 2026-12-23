@@ -17,6 +17,14 @@ CERTO, ERRADO = 0x21, 0x23
 # Multiplica todos os limites de tempo, para computadores muito ocupados.
 FOLGA = float(os.environ.get("BASCULANTE_FOLGA", "1"))
 
+# Com BASCULANTE_HARDWARE=1, usa o processador de verdade, pelo recurso de virtualização do Windows.
+HARDWARE = os.environ.get("BASCULANTE_HARDWARE") == "1"
+ACELERACAO = (
+    ["-accel", "whpx,kernel-irqchip=off", "-cpu", "max"]
+    if HARDWARE
+    else ["-accel", "tcg", "-cpu", "qemu64,+smep,+smap"]
+)
+
 
 def achar_qemu():
     lugares = [os.environ.get("QEMU"), shutil.which("qemu-system-x86_64")]
@@ -46,7 +54,7 @@ class Maquina:
         # Caminhos relativos à pasta de trabalho evitam vírgulas e espaços nas opções.
         shutil.copyfile(achar_firmware(qemu), self.pasta / "code.fd")
         comando = [
-            str(qemu), "-machine", "q35", "-accel", "tcg", "-cpu", "qemu64,+smep,+smap", "-m", str(memoria), "-smp", "2",
+            str(qemu), "-machine", "q35", *ACELERACAO, "-m", str(memoria), "-smp", "4",
             "-display", "none", "-no-reboot", "-nic", "none",
             "-serial", "file:serial.txt", "-qmp", "stdio",
             "-device", "isa-debug-exit,iobase=0xf4,iosize=0x04",

@@ -1,9 +1,11 @@
 //! Segmentos, tabela de interrupções e entrada comum (spec K01).
 
 use crate::celula::Celula;
-use crate::{chamadas, cpu, diga, entrada, processos, relogio, virtio};
+use crate::{chamadas, cpu, diga, entrada, excecoes, memoria, processos, relogio, trava, virtio};
+use basculante_comum::estado::MAXIMO_CPUS;
 use core::arch::{asm, global_asm};
 use core::mem::size_of;
+use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 pub const CODIGO_KERNEL: u16 = 0x08;
 pub const DADOS_KERNEL: u16 = 0x10;
@@ -16,12 +18,17 @@ pub const VETOR_RELOGIO: u8 = 0x40;
 pub const VETOR_TECLADO: u8 = 0x41;
 pub const VETOR_MOUSE: u8 = 0x42;
 pub const VETOR_DISCO: u8 = 0x43;
+/// Outro processador pede para trocar de thread ou esquecer traduções.
+pub const VETOR_AVISO: u8 = 0x44;
+/// O programa pede para ser encerrado na hora.
+pub const VETOR_PARADA: u8 = 0x29;
 /// Por aqui os programas chamam o kernel.
 const VETOR_CHAMADA: u8 = 0x80;
 pub const VETOR_ESPURIO: u8 = 0xff;
 
 /// Registradores na ordem em que a entrada comum os empilha.
 #[repr(C)]
+#[derive(Clone, Copy)]
 pub struct Quadro {
     pub r15: u64,
     pub r14: u64,
@@ -78,10 +85,10 @@ global_asm!(
     // Primeira vez de uma thread: a pilha já tem o quadro com que ela começa.
     ".globl partida_thread",
     "partida_thread:",
-    "call {recolher}",
+    "call {comecar}",
     "jmp saida_comum",
     tratar = sym tratar,
-    recolher = sym processos::recolher,
+    comecar = sym processos::comecar,
 );
 
 extern "C" {
@@ -103,7 +110,7 @@ impl Quadro {
         q
     }
 
-    fn de_programa(&self) -> bool {
+    pub fn de_programa(&self) -> bool {
         self.cs & 3 == 3
     }
 }
@@ -120,41 +127,53 @@ struct Tarefa {
     mapa_portas: u16,
 }
 
-#[repr(C, align(16))]
-struct Pilha([u8; 16384]);
+const PRIMEIRA_TAREFA: usize = 5;
+const PAGINAS_EMERGENCIA: u64 = 4;
 
 struct Tabelas {
-    segmentos: [u64; 7],
-    tarefa: Tarefa,
+    /// Nulo, código e dados do kernel, dados e código de usuário, e uma tarefa (2 posições) por
+    /// processador.
+    segmentos: [u64; PRIMEIRA_TAREFA + 2 * MAXIMO_CPUS],
+    tarefas: [Tarefa; MAXIMO_CPUS],
     portas: [[u64; 2]; 256],
-    dupla: Pilha,
-    nmi: Pilha,
 }
 
+const TAREFA_VAZIA: Tarefa = Tarefa {
+    _r0: 0,
+    pilhas: [0; 3],
+    _r1: 0,
+    emergencia: [0; 7],
+    _r2: 0,
+    _r3: 0,
+    mapa_portas: size_of::<Tarefa>() as u16,
+};
+
 static TABELAS: Celula<Tabelas> = Celula::nova(Tabelas {
-    // Nulo, código e dados do kernel, dados e código de usuário, tarefa (2 posições).
-    segmentos: [
-        0,
-        0x00af_9b00_0000_ffff,
-        0x00cf_9300_0000_ffff,
-        0x00cf_f300_0000_ffff,
-        0x00af_fb00_0000_ffff,
-        0,
-        0,
-    ],
-    tarefa: Tarefa {
-        _r0: 0,
-        pilhas: [0; 3],
-        _r1: 0,
-        emergencia: [0; 7],
-        _r2: 0,
-        _r3: 0,
-        mapa_portas: size_of::<Tarefa>() as u16,
+    segmentos: {
+        let mut s = [0; PRIMEIRA_TAREFA + 2 * MAXIMO_CPUS];
+        s[1] = 0x00af_9b00_0000_ffff;
+        s[2] = 0x00cf_9300_0000_ffff;
+        s[3] = 0x00cf_f300_0000_ffff;
+        s[4] = 0x00af_fb00_0000_ffff;
+        s
     },
+    tarefas: [TAREFA_VAZIA; MAXIMO_CPUS],
     portas: [[0; 2]; 256],
-    dupla: Pilha([0; 16384]),
-    nmi: Pilha([0; 16384]),
 });
+
+/// Verdadeiro depois que todo processador ligado tem a sua tarefa carregada.
+static VARIOS: AtomicBool = AtomicBool::new(false);
+
+/// Número deste processador, contado a partir de zero.
+pub fn indice() -> usize {
+    if !VARIOS.load(Relaxed) {
+        return 0;
+    }
+    let t: u64;
+    // SAFETY: só lê qual é a tarefa carregada.
+    unsafe { asm!("str {}", out(reg) t, options(nomem, nostack, preserves_flags)) };
+    (t as usize - usize::from(TAREFA)) / 16
+}
 
 #[repr(C, packed)]
 struct Registro {
@@ -162,20 +181,19 @@ struct Registro {
     base: u64,
 }
 
+/// Monta as tabelas e as carrega no primeiro processador.
 pub fn iniciar() {
     TABELAS.com(|t| {
-        t.tarefa.emergencia[0] = &raw const t.dupla as u64 + size_of::<Pilha>() as u64;
-        t.tarefa.emergencia[1] = &raw const t.nmi as u64 + size_of::<Pilha>() as u64;
-
-        let base = &raw const t.tarefa as u64;
-        let limite = size_of::<Tarefa>() as u64 - 1;
-        // Descritor de tarefa de 64 bits livre (tipo 9), com a base espalhada.
-        t.segmentos[5] = limite & 0xffff
-            | (base & 0xff_ffff) << 16
-            | 0x89 << 40
-            | (base >> 24 & 0xff) << 56;
-        t.segmentos[6] = base >> 32;
-
+        for n in 0..MAXIMO_CPUS {
+            let base = &raw const t.tarefas[n] as u64;
+            let limite = size_of::<Tarefa>() as u64 - 1;
+            // Descritor de tarefa de 64 bits livre (tipo 9), com a base espalhada.
+            t.segmentos[PRIMEIRA_TAREFA + 2 * n] = limite & 0xffff
+                | (base & 0xff_ffff) << 16
+                | 0x89 << 40
+                | (base >> 24 & 0xff) << 56;
+            t.segmentos[PRIMEIRA_TAREFA + 2 * n + 1] = base >> 32;
+        }
         let inicio = &raw const entradas_interrupcao as u64;
         for (v, p) in t.portas.iter_mut().enumerate() {
             let e = inicio + v as u64 * 16;
@@ -185,54 +203,80 @@ pub fn iniciar() {
                 2 => 2,
                 _ => 0,
             };
+            // Só estas podem ser pedidas por um programa.
+            let livre = v == 3 || v == usize::from(VETOR_CHAMADA) || v == usize::from(VETOR_PARADA);
             p[0] = e & 0xffff
                 | u64::from(CODIGO_KERNEL) << 16
                 | pilha << 32
-                | (if v == usize::from(VETOR_CHAMADA) { 0xee } else { 0x8e }) << 40
+                | (if livre { 0xee } else { 0x8e }) << 40
                 | (e >> 16 & 0xffff) << 48;
             p[1] = e >> 32;
         }
-
-        let segmentos = Registro {
-            limite: size_of::<[u64; 7]>() as u16 - 1,
-            base: t.segmentos.as_ptr() as u64,
-        };
-        let portas = Registro {
-            limite: size_of::<[[u64; 2]; 256]>() as u16 - 1,
-            base: t.portas.as_ptr() as u64,
-        };
-        // SAFETY: as tabelas são estáticas e completas. Recarrega o segmento de código com um
-        // retorno distante para a linha seguinte e depois os de dados e a tarefa.
-        unsafe {
-            asm!(
-                "lgdt [{seg}]",
-                "push {cod}",
-                "lea {tmp}, [rip + 2f]",
-                "push {tmp}",
-                "retfq",
-                "2:",
-                "mov ds, {dados:x}",
-                "mov es, {dados:x}",
-                "mov ss, {dados:x}",
-                "mov fs, {zero:x}",
-                "mov gs, {zero:x}",
-                "ltr {tarefa:x}",
-                "lidt [{int}]",
-                seg = in(reg) &segmentos,
-                int = in(reg) &portas,
-                cod = in(reg) u64::from(CODIGO_KERNEL),
-                dados = in(reg) u32::from(DADOS_KERNEL),
-                zero = in(reg) 0u32,
-                tarefa = in(reg) u32::from(TAREFA),
-                tmp = out(reg) _,
-            );
-        }
     });
+    // SAFETY: tabelas estáticas e completas; este é o processador 0.
+    unsafe { carregar(0) };
 }
 
-/// Pilha que o processador usa ao sair de um programa para o kernel.
+/// Pilhas para falhas em que a pilha atual pode estar ruim. Antes delas, uma falha dupla no
+/// início do kernel apenas reinicia a máquina.
+pub fn preparar_emergencia(n: usize) -> bool {
+    let Some(e) = memoria::com(|g| g.seguidos(PAGINAS_EMERGENCIA * 2)) else { return false };
+    let base = memoria::espelho(e) as u64;
+    TABELAS.com(|t| {
+        let meia = PAGINAS_EMERGENCIA * basculante_comum::PAGINA;
+        t.tarefas[n].emergencia[0] = base + meia;
+        t.tarefas[n].emergencia[1] = base + 2 * meia;
+    });
+    true
+}
+
+pub fn permitir_varios() {
+    VARIOS.store(true, Relaxed);
+}
+
+/// # Safety
+/// `iniciar` já montou as tabelas e nenhum outro processador usa o número `n`. Não pega a trava:
+/// antes disto o processador nem sabe quem é.
+pub unsafe fn carregar(n: usize) {
+    let t = TABELAS.lugar();
+    // SAFETY: as tabelas são estáticas; só pegamos os endereços delas.
+    let (seg, int) = unsafe { (&raw const (*t).segmentos, &raw const (*t).portas) };
+    let segmentos = Registro {
+        limite: size_of::<[u64; PRIMEIRA_TAREFA + 2 * MAXIMO_CPUS]>() as u16 - 1,
+        base: seg as u64,
+    };
+    let portas = Registro { limite: size_of::<[[u64; 2]; 256]>() as u16 - 1, base: int as u64 };
+    // SAFETY: recarrega o segmento de código com um retorno distante para a linha seguinte e
+    // depois os de dados e a tarefa, que só este processador usa.
+    unsafe {
+        asm!(
+            "lgdt [{seg}]",
+            "push {cod}",
+            "lea {tmp}, [rip + 2f]",
+            "push {tmp}",
+            "retfq",
+            "2:",
+            "mov ds, {dados:x}",
+            "mov es, {dados:x}",
+            "mov ss, {dados:x}",
+            "mov fs, {zero:x}",
+            "mov gs, {zero:x}",
+            "ltr {tarefa:x}",
+            "lidt [{int}]",
+            seg = in(reg) &segmentos,
+            int = in(reg) &portas,
+            cod = in(reg) u64::from(CODIGO_KERNEL),
+            dados = in(reg) u32::from(DADOS_KERNEL),
+            zero = in(reg) 0u32,
+            tarefa = in(reg) u32::from(TAREFA) + 16 * n as u32,
+            tmp = out(reg) _,
+        );
+    }
+}
+
+/// Pilha que este processador usa ao sair de um programa para o kernel.
 pub fn definir_pilha(topo: u64) {
-    TABELAS.com(|t| t.tarefa.pilhas[0] = topo);
+    TABELAS.com(|t| t.tarefas[indice()].pilhas[0] = topo);
 }
 
 const EXCECOES: [&str; 22] = [
@@ -243,26 +287,33 @@ const EXCECOES: [&str; 22] = [
 ];
 
 extern "C" fn tratar(q: &mut Quadro) {
-    match q.vetor as u8 {
+    let vetor = q.vetor as u8;
+    if vetor == VETOR_AVISO {
+        processos::atender_limpeza();
+    }
+    // Durante o início, e só nele, interrupções chegam com a trava já na mão.
+    let ja_tinha = trava::minha();
+    if !ja_tinha {
+        trava::pegar();
+    }
+    let de_programa = q.de_programa();
+    // Outro processador pode ter encerrado ou suspendido esta thread antes de pegarmos a trava.
+    if de_programa && (vetor < 32 || matches!(vetor, VETOR_CHAMADA | VETOR_PARADA)) {
+        processos::seguir_se_pode();
+    }
+    match vetor {
+        // NMI, falha dupla e erro de máquina não são culpa do programa.
+        0..=31 | VETOR_PARADA if de_programa && !matches!(vetor, 2 | 8 | 18) => excecoes::tratar(q),
         v @ 0..=31 => {
             let nome = EXCECOES.get(usize::from(v)).unwrap_or(&"reservada");
-            // NMI, falha dupla e erro de máquina não são culpa do programa.
-            if q.de_programa() && !matches!(v, 2 | 8 | 18) {
-                let endereco = if v == 14 { cpu::endereco_da_falha() } else { 0 };
-                processos::falha_do_programa(nome, q.rip, endereco);
-                return;
-            }
             diga!("FALHA no kernel: {nome} (vetor {v}, erro {:#x})", q.erro);
-            diga!("  instrução {:#x}, pilha {:#x}", q.rip, q.rsp);
+            diga!("  processador {}, instrução {:#x}, pilha {:#x}", indice(), q.rip, q.rsp);
             if v == 14 {
                 diga!("  endereço {:#x}", cpu::endereco_da_falha());
             }
             crate::encerrar(false)
         }
-        VETOR_RELOGIO => {
-            relogio::pulso();
-            processos::pulso();
-        }
+        VETOR_RELOGIO => processos::avancar(relogio::pulso()),
         VETOR_TECLADO | VETOR_MOUSE => {
             entrada::atender();
             relogio::confirmar();
@@ -272,12 +323,15 @@ extern "C" fn tratar(q: &mut Quadro) {
             relogio::confirmar();
         }
         VETOR_CHAMADA => chamadas::tratar(q),
-        // O espúrio não recebe confirmação; os demais não têm quem os use ainda.
+        // O espúrio não recebe confirmação; os demais só acordam o processador.
         VETOR_ESPURIO => {}
         _ => relogio::confirmar(),
     }
     // O kernel não é interrompido no meio: só troca de thread ao voltar para um programa.
-    if q.de_programa() {
+    if de_programa {
         processos::trocar_se_convem();
+    }
+    if !ja_tinha {
+        processos::avisar_e_soltar();
     }
 }

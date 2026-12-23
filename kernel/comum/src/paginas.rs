@@ -8,7 +8,9 @@ pub const USUARIO: u64 = 1 << 2;
 pub const SEM_CACHE: u64 = (1 << 3) | (1 << 4);
 pub const GRANDE: u64 = 1 << 7;
 pub const NAO_EXECUTAVEL: u64 = 1 << 63;
-const ENDERECO: u64 = 0x000f_ffff_ffff_f000;
+/// O processador liga este bit ao usar a página.
+pub const USADA: u64 = 1 << 5;
+pub const ENDERECO: u64 = 0x000f_ffff_ffff_f000;
 
 /// Tamanho da página grande.
 pub const PAGINA_GRANDE: u64 = 2 << 20;
@@ -83,6 +85,25 @@ pub fn mapear(
     }
     m.gravar(tabela, i, fisico | opcoes | PRESENTE);
     Ok(())
+}
+
+/// Lugar do item de uma página de 4 KiB: tabela e índice. Com `criar`, faz as tabelas que faltam.
+pub fn folha(m: &mut impl Memoria, raiz: u64, virtual_: u64, criar: bool) -> Option<(u64, usize)> {
+    let mut tabela = raiz;
+    for nivel in (1..4).rev() {
+        let i = indice(virtual_, nivel);
+        let e = m.ler(tabela, i);
+        tabela = if e & PRESENTE != 0 {
+            e & ENDERECO
+        } else if criar {
+            let nova = m.nova_tabela()?;
+            m.gravar(tabela, i, nova | PRESENTE | GRAVAVEL | USUARIO);
+            nova
+        } else {
+            return None;
+        };
+    }
+    Some((tabela, indice(virtual_, 0)))
 }
 
 /// Desfaz uma página de 4 KiB e devolve o quadro. Quem chama limpa o cache de tradução.

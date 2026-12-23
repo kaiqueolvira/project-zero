@@ -1,15 +1,27 @@
-//! Controlador de interrupções do processador e seu relógio (spec K01).
+//! Controlador de interrupções de cada processador, seu relógio e a hora do kernel (spec K01).
 
 use crate::cpu::*;
-use crate::interrupcoes::{VETOR_ESPURIO, VETOR_RELOGIO};
+use crate::interrupcoes::{indice, VETOR_AVISO, VETOR_ESPURIO, VETOR_RELOGIO};
 use crate::memoria;
 use basculante_comum::acpi::{Cronometro, CRONOMETRO_HZ};
-use core::sync::atomic::{AtomicU64, Ordering::Relaxed};
+use basculante_comum::estado::MAXIMO_CPUS;
+use core::sync::atomic::{AtomicU32, AtomicU64, AtomicU8, Ordering::Relaxed};
 
 pub const PULSOS_POR_SEGUNDO: u64 = 100;
 
 static PULSOS: AtomicU64 = AtomicU64::new(0);
 static LOCAL: AtomicU64 = AtomicU64::new(0);
+/// Contagem do relógio local em um pulso; os processadores usam a mesma fonte.
+static POR_PULSO: AtomicU32 = AtomicU32::new(0);
+/// Número do controlador local de cada processador.
+static LOCAIS: [AtomicU8; MAXIMO_CPUS] = [const { AtomicU8::new(0) }; MAXIMO_CPUS];
+
+/// Cronômetro da ACPI: porta, ou zero sem ele, e os bits que ele conta.
+static PORTA: AtomicU32 = AtomicU32::new(0);
+static MASCARA: AtomicU32 = AtomicU32::new(0);
+/// Última leitura e o que sobrou dela, em centésimos de pulso do cronômetro.
+static ANTERIOR: AtomicU32 = AtomicU32::new(0);
+static RESTO: AtomicU64 = AtomicU64::new(0);
 
 // Posições dos registradores (manual da Intel, volume 3, capítulo do APIC).
 const FIM: u64 = 0xb0;
@@ -20,6 +32,8 @@ const LINHA_1: u64 = 0x360;
 const INICIAL: u64 = 0x380;
 const ATUAL: u64 = 0x390;
 const DIVISOR: u64 = 0x3e0;
+const COMANDO: u64 = 0x300;
+const DESTINO: u64 = 0x310;
 const MASCARADO: u32 = 1 << 16;
 const PERIODICO: u32 = 1 << 17;
 
@@ -42,9 +56,103 @@ pub fn identidade() -> u8 {
     (ler(0x20) >> 24) as u8
 }
 
-pub fn pulso() {
-    PULSOS.fetch_add(1, Relaxed);
+/// Trata o pulso deste processador e devolve quantos pulsos de tempo se passaram desde o último
+/// de qualquer um. Precisa da trava.
+///
+/// A hora vem do cronômetro da ACPI, que é um só: pulsos perdidos ou de processadores diferentes
+/// não a atrasam nem adiantam.
+pub fn pulso() -> u64 {
+    let primeiro = indice() == 0;
+    if primeiro {
+        PULSOS.fetch_add(1, Relaxed);
+    }
     confirmar();
+    let Some(agora) = cronometro() else { return primeiro.into() };
+    let passou = agora.wrapping_sub(ANTERIOR.swap(agora, Relaxed)) & MASCARA.load(Relaxed);
+    let total = RESTO.load(Relaxed) + u64::from(passou) * PULSOS_POR_SEGUNDO;
+    RESTO.store(total % CRONOMETRO_HZ, Relaxed);
+    total / CRONOMETRO_HZ
+}
+
+fn cronometro() -> Option<u32> {
+    let porta = PORTA.load(Relaxed) as u16;
+    // SAFETY: a ACPI informou esta porta, e ler não tem efeito.
+    (porta != 0).then(|| unsafe { entrar32(porta) })
+}
+
+/// Passa a contar a hora por este cronômetro.
+pub fn usar(c: Cronometro) {
+    MASCARA.store(if c.de_32_bits { u32::MAX } else { 0xff_ffff }, Relaxed);
+    PORTA.store(c.porta.into(), Relaxed);
+    ANTERIOR.store(cronometro().unwrap_or(0), Relaxed);
+}
+
+/// Espera, sem depender de interrupções, até `pronto` ou o fim do limite.
+pub fn aguardar(ms: u64, mut pronto: impl FnMut() -> bool) -> bool {
+    let limite = ms * CRONOMETRO_HZ / 1000;
+    let (mut antes, mut total, mut voltas) = (cronometro(), 0u64, 0u64);
+    loop {
+        if pronto() {
+            return true;
+        }
+        core::hint::spin_loop();
+        match (antes, cronometro()) {
+            (Some(a), Some(b)) => {
+                total += u64::from(b.wrapping_sub(a) & MASCARA.load(Relaxed));
+                antes = Some(b);
+            }
+            // Sem cronômetro, um limite grosseiro.
+            _ => {
+                voltas += 1;
+                total = voltas / 100;
+            }
+        }
+        if total > limite {
+            return pronto();
+        }
+    }
+}
+
+fn comandar(local: u8, comando: u32) {
+    while ler(COMANDO) & 1 << 12 != 0 {
+        core::hint::spin_loop();
+    }
+    gravar(DESTINO, u32::from(local) << 24);
+    gravar(COMANDO, comando);
+}
+
+/// Interrompe outro processador.
+pub fn avisar(n: usize) {
+    comandar(LOCAIS[n].load(Relaxed), 1 << 14 | u32::from(VETOR_AVISO));
+}
+
+/// Manda um processador parado começar na página dada, abaixo de 1 MiB. Fonte: manual da Intel,
+/// volume 3, "MP Initialization".
+pub fn acordar(n: usize, local: u8, pagina: u8) {
+    LOCAIS[n].store(local, Relaxed);
+    comandar(local, 5 << 8 | 1 << 14);
+    esperar_10_ms();
+    for _ in 0..2 {
+        comandar(local, 6 << 8 | 1 << 14 | u32::from(pagina));
+        aguardar(1, || false);
+    }
+}
+
+/// Liga o controlador e o relógio de um processador que não é o primeiro.
+pub fn iniciar_local() {
+    // SAFETY: o registrador 0x1b existe em todo x86-64; liga o controlador no mesmo endereço.
+    unsafe { gravar_msr(0x1b, ler_msr(0x1b) | 1 << 11) };
+    preparar();
+    gravar(TEMPORIZADOR, PERIODICO | u32::from(VETOR_RELOGIO));
+    gravar(INICIAL, POR_PULSO.load(Relaxed));
+}
+
+fn preparar() {
+    gravar(LINHA_0, MASCARADO);
+    gravar(LINHA_1, MASCARADO);
+    gravar(TEMPORIZADOR, MASCARADO);
+    gravar(ESPURIO, 1 << 8 | u32::from(VETOR_ESPURIO));
+    gravar(DIVISOR, 3); // divide por 16
 }
 
 pub fn pulsos() -> u64 {
@@ -96,11 +204,8 @@ pub fn iniciar(endereco: u64) -> Result<(), &'static str> {
         .map_err(|_| "não mapeou o controlador local")?;
     LOCAL.store(v, Relaxed);
 
-    gravar(LINHA_0, MASCARADO);
-    gravar(LINHA_1, MASCARADO);
-    gravar(TEMPORIZADOR, MASCARADO);
-    gravar(ESPURIO, 1 << 8 | u32::from(VETOR_ESPURIO));
-    gravar(DIVISOR, 3); // divide por 16
+    preparar();
+    LOCAIS[0].store(identidade(), Relaxed);
     // Qualquer atraso nosso só aumenta a contagem, então a menor medida é a mais certa.
     let mut em_10_ms = u32::MAX;
     for _ in 0..8 {
@@ -113,6 +218,7 @@ pub fn iniciar(endereco: u64) -> Result<(), &'static str> {
     if em_10_ms == 0 {
         return Err("o relógio local não anda");
     }
+    POR_PULSO.store(em_10_ms, Relaxed);
     gravar(TEMPORIZADOR, PERIODICO | u32::from(VETOR_RELOGIO));
     // A referência dura 10 ms, justamente um pulso.
     gravar(INICIAL, em_10_ms);

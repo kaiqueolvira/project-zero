@@ -369,13 +369,18 @@ impl Estado {
     /// Objeto do handle, se ele é da espécie certa e tem permissão para a operação.
     pub fn para(&self, processo: Id, handle: u32, op: Operacao) -> Result<Id, Erro> {
         let h = self.handle(processo, handle)?;
-        if !self.objetos[&h.objeto].tipo.aceita(op) {
+        self.conferir(h.objeto, h.acesso, op)
+    }
+
+    /// O mesmo, para um objeto alcançado sem handle, com as permissões dadas.
+    pub fn conferir(&self, objeto: Id, acesso: u32, op: Operacao) -> Result<Id, Erro> {
+        if !self.tipo(objeto).is_some_and(|t| t.aceita(op)) {
             return Err(Erro::TipoErrado);
         }
-        if !op.permite(h.acesso) {
+        if !op.permite(acesso) {
             return Err(Erro::AcessoNegado);
         }
-        Ok(h.objeto)
+        Ok(objeto)
     }
 
     /// Objeto que pode ser sinalizado por `sinalizar_e_esperar`.
@@ -850,6 +855,11 @@ impl Estado {
         self.threads_do(processo).into_iter().for_each(|t| self.encerrar_thread(t, codigo));
     }
 
+    /// Se o processo ainda tem ou pode ter threads.
+    pub fn vivo(&self, processo: Id) -> bool {
+        self.processos.contains_key(&processo)
+    }
+
     pub fn processo_da(&self, thread: Id) -> Option<Id> {
         self.threads.get(&thread).map(|t| t.processo)
     }
@@ -1061,9 +1071,9 @@ impl Estado {
         }
     }
 
-    /// Threads e processos (com o código) encerrados, para o kernel liberar a memória. Quem ainda
+    /// Threads (com o processo) e processos (com o código) encerrados, para o kernel liberar a memória. Quem ainda
     /// está em algum processador fica para depois.
-    pub fn recolher(&mut self) -> (Vec<Id>, Vec<(Id, u32)>) {
+    pub fn recolher(&mut self) -> (Vec<(Id, Id)>, Vec<(Id, u32)>) {
         let presas: Vec<Id> = self.cpus.iter().filter_map(|c| c.fisica).collect();
         let (ficam, saem): (Vec<_>, Vec<_>) =
             core::mem::take(&mut self.threads_mortas).into_iter().partition(|t| presas.contains(&t.0));
@@ -1071,7 +1081,7 @@ impl Estado {
             .into_iter()
             .partition(|p| ficam.iter().any(|t| t.1 == p.0));
         (self.threads_mortas, self.processos_mortos) = (ficam, esperam);
-        (saem.into_iter().map(|t| t.0).collect(), fim)
+        (saem, fim)
     }
 
     /// Seções que ninguém mais usa, para o kernel devolver as páginas.
@@ -1114,7 +1124,8 @@ impl Estado {
         self.atual().is_some_and(|t| self.rodavel(t))
     }
 
-    fn rodavel(&self, thread: Id) -> bool {
+    /// Se a thread existe, não está suspensa e não espera nada.
+    pub fn rodavel(&self, thread: Id) -> bool {
         self.threads.get(&thread).is_some_and(|t| t.espera.is_none() && t.suspensa == 0)
     }
 

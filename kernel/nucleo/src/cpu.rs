@@ -96,6 +96,21 @@ pub unsafe fn trocar_tabela(raiz: u64) {
     unsafe { asm!("mov cr3, {}", in(reg) raiz, options(nostack)) }
 }
 
+/// Erros de conta marcados e com aviso ligado: SSE e x87. Os do x87 são apagados, para não
+/// aparecerem de novo.
+pub fn erros_de_conta() -> (u32, u32) {
+    let (mut sse, mut controle, mut estado) = (0u32, 0u16, 0u16);
+    // SAFETY: grava nas três variáveis e só mexe no estado de ponto flutuante do programa, que o
+    // kernel não usa.
+    unsafe {
+        asm!(
+            "stmxcsr [{}]", "fnstcw [{}]", "fnstsw [{}]", "fnclex",
+            in(reg) &mut sse, in(reg) &mut controle, in(reg) &mut estado,
+        )
+    }
+    (sse & !(sse >> 7) & 0x3f, u32::from(estado & !controle) & 0x3f)
+}
+
 /// Esquece a tradução guardada de um endereço.
 pub fn esquecer_pagina(e: u64) {
     // SAFETY: só limpa o cache de tradução.
@@ -109,12 +124,13 @@ pub fn proteger_do_usuario() -> (bool, bool) {
     let b = if __cpuid(0).eax >= 7 { __cpuid_count(7, 0).ebx } else { 0 };
     let (smep, smap) = (b & (1 << 7) != 0, b & (1 << 20) != 0);
     // SAFETY: liga só o que o processador informou ter. O kernel nunca usa endereço de programa.
-    // Bits 9 e 10 permitem SSE; em CR0, tira a emulação (2) e liga o acompanhamento (1).
+    // Bits 9 e 10 permitem SSE; em CR0, tira a emulação (2), liga o acompanhamento (1) e faz os
+    // erros de conta virarem exceção (5).
     unsafe {
         let (mut c4, mut c0): (u64, u64);
         asm!("mov {}, cr4", "mov {}, cr0", out(reg) c4, out(reg) c0, options(nomem, nostack));
         c4 |= 1 << 9 | 1 << 10 | u64::from(smep) << 20 | u64::from(smap) << 21;
-        c0 = c0 & !(1 << 2 | 1 << 3) | 1 << 1;
+        c0 = c0 & !(1 << 2 | 1 << 3) | 1 << 1 | 1 << 5;
         asm!("mov cr0, {}", "mov cr4, {}", in(reg) c0, in(reg) c4, options(nostack));
     }
     (smep, smap)

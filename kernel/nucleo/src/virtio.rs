@@ -1,12 +1,12 @@
 //! Dispositivos virtio 1.x por PCI: bloco, rede e vídeo (spec D02).
 //!
-//! Etapa básica: um pedido por vez em cada fila, só durante o início do kernel.
+//! Etapa básica: um pedido por vez em cada fila. Depois do início, só o disco da troca é usado.
 
 use crate::cpu;
 use crate::interrupcoes::VETOR_DISCO;
 use crate::memoria::{espelho, mapear_dispositivo};
 use crate::pci::{self, Acesso, Funcao, Lugar, Portas};
-use crate::{diga, memoria, relogio};
+use crate::{diga, memoria, relogio, troca};
 use basculante_comum::PAGINA;
 use core::ptr::NonNull;
 use core::sync::atomic::{fence, AtomicU32, Ordering::*};
@@ -45,6 +45,9 @@ struct Troca {
     p: NonNull<u8>,
     tamanho: usize,
 }
+
+// SAFETY: a memória é só deste valor (e do dispositivo); o ponteiro não é de nenhum processador.
+unsafe impl Send for Troca {}
 
 impl Troca {
     fn nova(tamanho: usize) -> Resultado<Self> {
@@ -120,13 +123,15 @@ impl Fila {
     }
 
     /// Espera o pedido terminar, com limite, e devolve quantos bytes o dispositivo escreveu.
-    fn terminar(&mut self) -> Resultado<u32> {
+    /// Sem `dormir`, consulta sem parar: é o único jeito com as interrupções desligadas.
+    fn terminar(&mut self, dormir: bool) -> Resultado<u32> {
+        let pronto = || self.m.ler::<u16>(USADOS + 2) != self.feitos;
         let fim = relogio::pulsos() + 2 * relogio::PULSOS_POR_SEGUNDO;
-        while self.m.ler::<u16>(USADOS + 2) == self.feitos {
-            if relogio::pulsos() >= fim {
-                return Err("o dispositivo não respondeu");
-            }
+        while dormir && !pronto() && relogio::pulsos() < fim {
             cpu::esperar_interrupcao();
+        }
+        if !relogio::aguardar(if dormir { 0 } else { 30_000 }, pronto) {
+            return Err("o dispositivo não respondeu");
         }
         fence(SeqCst);
         let n = self.m.ler(USADOS + 4 + usize::from(self.feitos % ITENS) * 8 + 4);
@@ -134,9 +139,9 @@ impl Fila {
         Ok(n)
     }
 
-    fn pedir(&mut self, pedacos: &[Pedaco]) -> Resultado<u32> {
+    fn pedir(&mut self, pedacos: &[Pedaco], dormir: bool) -> Resultado<u32> {
         self.oferecer(pedacos);
-        self.terminar()
+        self.terminar(dormir)
     }
 }
 
@@ -243,10 +248,10 @@ impl Dispositivo {
 
 const SETOR: usize = 512;
 
-struct Disco {
+pub struct Disco {
     fila: Fila,
     m: Troca,
-    setores: u64,
+    pub setores: u64,
 }
 
 impl Disco {
@@ -262,17 +267,21 @@ impl Disco {
 
     /// Dados na posição `DADOS` da memória de troca.
     fn pedir(&mut self, gravar: bool, setor: u64) -> Resultado<()> {
+        self.pedir_em(gravar, setor, self.m.fisico + Self::DADOS as u64, SETOR as u32, true)
+    }
+
+    /// Lê ou grava `n` bytes direto na memória física dada.
+    pub fn pedir_em(&mut self, gravar: bool, setor: u64, onde: u64, n: u32, dormir: bool) -> Resultado<()> {
         const ESTADO: usize = 16;
         self.m.gravar(0, u32::from(gravar));
         self.m.gravar(4, 0u32);
         self.m.gravar(8, setor);
         self.m.gravar(ESTADO, 0xffu8);
         let f = self.m.fisico;
-        self.fila.pedir(&[
-            (f, 16, false),
-            (f + Self::DADOS as u64, SETOR as u32, !gravar),
-            (f + ESTADO as u64, 1, true),
-        ])?;
+        self.fila.pedir(
+            &[(f, 16, false), (onde, n, !gravar), (f + ESTADO as u64, 1, true)],
+            dormir,
+        )?;
         match self.m.ler::<u8>(ESTADO) {
             0 => Ok(()),
             _ => Err("o disco informou erro"),
@@ -288,6 +297,11 @@ fn testar_disco(l: Lugar) -> Resultado<()> {
     let antes = INTERRUPCOES.load(Relaxed);
     d.pedir(false, 0)?;
     diga!("disco: {} setores, setor 0 lido", d.setores);
+    if d.m.igual(Disco::DADOS, troca::MARCA) {
+        let n = troca::instalar(d)?;
+        diga!("disco: usado para a troca, com {n} páginas");
+        return Ok(());
+    }
     if !d.m.igual(Disco::DADOS, b"BASCULANTE DISCO DE TESTE") {
         return Ok(());
     }
@@ -327,10 +341,10 @@ fn testar_rede(l: Lugar) -> Resultado<()> {
     e.por(quadro + 22, &mac);
     e.por(quadro + 28, &EU);
     e.por(quadro + 38, &ELE);
-    saida.pedir(&[(e.fisico, CABECALHO as u32 + 60, false)])?;
+    saida.pedir(&[(e.fisico, CABECALHO as u32 + 60, false)], true)?;
     diga!("rede: pacote enviado");
     for _ in 0..8 {
-        let n = chegada.terminar()? as usize;
+        let n = chegada.terminar(true)? as usize;
         // Resposta ARP vinda de quem perguntamos.
         if n >= quadro + 42 && r.igual(quadro + 12, &[8, 6]) && r.igual(quadro + 20, &[0, 2])
             && r.igual(quadro + 28, &ELE)
@@ -364,7 +378,7 @@ fn testar_video(l: Lugar) -> Resultado<()> {
         corpo.iter().enumerate().for_each(|(i, v)| m.gravar(24 + i * 4, *v));
         m.gravar(2048, 0u32);
         let n = 24 + corpo.len() as u32 * 4;
-        fila.pedir(&[(m.fisico, n, false), (m.fisico + 2048, 24, true)])?;
+        fila.pedir(&[(m.fisico, n, false), (m.fisico + 2048, 24, true)], true)?;
         // 0x1100 = "certo, sem dados".
         if m.ler::<u32>(2048) == 0x1100 { Ok(()) } else { Err("a placa recusou um comando") }
     };

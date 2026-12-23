@@ -1,37 +1,50 @@
 //! Chamadas dos programas ao kernel (spec K05). Interface nossa e provisória.
 //!
-//! Número em RAX; argumentos em RDI, RSI, RDX e R10. Resultado em RAX; negativo é erro.
+//! Número em RAX; argumentos em RDI, RSI, RDX, R10 e R8. Resultado em RAX; negativo é erro.
 
 use crate::interrupcoes::Quadro;
-use crate::processos::{self, agendar};
-use crate::{console, memoria, relogio};
+use crate::memoria::FIM_DO_USUARIO;
+use crate::processos::{self, agendar, handle, Exec, Opcoes};
+use crate::{console, excecoes, memoria, relogio, troca};
 use alloc::string::String;
 use alloc::vec::Vec;
-use basculante_comum::estado::{Erro, Id, Tipo, MAXIMO_ESPERA, TEMPO_ESGOTADO};
+use basculante_comum::acessos::{Operacao as Op, TUDO};
+use basculante_comum::estado::{Erro, Id, Limites, Tipo, MAXIMO_ESPERA, TEMPO_ESGOTADO};
+use basculante_comum::prioridade::Classe;
+use basculante_comum::regioes::{acesso_aberto, Secao, Situacao, LEITURA};
 
 const MAXIMO_TEXTO: usize = 1024;
 const MAXIMO_NOME: usize = 64;
+/// Código, dado pelo Windows, de quem ainda não terminou.
+const RODANDO: u64 = 259;
+/// Handles que valem sempre: o processo e a thread de quem chama.
+const ESTE_PROCESSO: u64 = u64::MAX;
+const ESTA_THREAD: u64 = u64::MAX - 1;
 
 pub fn tratar(q: &mut Quadro) {
-    let r = atender(q.rax, [q.rdi, q.rsi, q.rdx, q.r10]);
+    let r = if q.rax == 47 {
+        // Se der certo, todos os registradores mudaram, inclusive o do resultado.
+        match excecoes::continuar(q, q.rdi) {
+            Ok(()) => return,
+            Err(e) => Err(e),
+        }
+    } else {
+        atender(q.rax, [q.rdi, q.rsi, q.rdx, q.r10, q.r8])
+    };
     q.rax = match r {
         Ok(v) => v,
         Err(e) => e as i64 as u64,
     };
 }
 
-fn raiz() -> u64 {
-    processos::com(|x| {
-        let (_, p) = x.quem();
-        x.raiz(p).expect("processo sem memória")
-    })
-}
-
 /// Bytes de um programa em um pedaço de `b`.
 fn ler(b: &mut [u8], de: u64, n: u64) -> Result<&mut [u8], Erro> {
     let n = usize::try_from(n).ok().filter(|n| *n <= b.len()).ok_or(Erro::Parametro)?;
     let b = &mut b[..n];
-    memoria::copiar_do_usuario(raiz(), de, b).ok_or(Erro::MemoriaInvalida)?;
+    processos::com(|x| {
+        let (_, p) = x.quem();
+        x.copiar_do_usuario(p, de, b)
+    })?;
     Ok(b)
 }
 
@@ -44,6 +57,10 @@ fn nome(de: u64, n: u64) -> Result<Option<String>, Erro> {
     Ok(Some(t.into()))
 }
 
+fn curto(v: u64) -> Result<u32, Erro> {
+    u32::try_from(v).map_err(|_| Erro::Parametro)
+}
+
 /// Milissegundos para pulsos, sem encurtar a espera. Tudo ligado quer dizer "sem limite".
 fn limite(ms: u64) -> Option<u64> {
     const MS: u64 = 1000 / relogio::PULSOS_POR_SEGUNDO;
@@ -51,12 +68,12 @@ fn limite(ms: u64) -> Option<u64> {
     (ms != u64::MAX).then(|| if ms == 0 { 0 } else { ms.div_ceil(MS).saturating_add(1) })
 }
 
-/// Bloqueia a thread atual até a espera terminar. Quem chama não pode ter memória alocada
-/// pendente na pilha: a thread pode ser encerrada aqui dentro.
-fn esperar(objetos: Vec<Id>, todos: bool, limite: Option<u64>) -> Result<u64, Erro> {
+/// Bloqueia a thread atual até a espera que `f` começou terminar. Quem chama não pode ter
+/// memória alocada pendente na pilha: a thread pode ser encerrada aqui dentro.
+fn esperar(f: impl FnOnce(&mut Exec, Id) -> Result<Option<u64>, Erro>) -> Result<u64, Erro> {
     let (t, r) = processos::com(|x| {
-        let (t, _) = x.quem();
-        (t, x.estado.esperar(objetos, todos, limite))
+        let (t, p) = x.quem();
+        (t, f(x, p))
     });
     if let Some(r) = r? {
         return Ok(r);
@@ -65,35 +82,69 @@ fn esperar(objetos: Vec<Id>, todos: bool, limite: Option<u64>) -> Result<u64, Er
     Ok(processos::com(|x| x.estado.resultado(t)))
 }
 
-/// Aplica `f` ao objeto de um handle do processo atual.
-fn com_objeto<R>(
-    h: u64,
-    f: impl FnOnce(&mut processos::Exec, Id, Id) -> Result<R, Erro>,
-) -> Result<R, Erro> {
+/// Objeto de um handle do processo atual, conferido para a operação.
+fn objeto(x: &Exec, h: u64, op: Op) -> Result<Id, Erro> {
+    let (t, p) = x.quem();
+    let sem_handle = match h {
+        ESTE_PROCESSO => x.estado.objeto_do_processo(p),
+        ESTA_THREAD => x.estado.objeto_da_thread(t),
+        _ => return x.estado.para(p, handle(h)?, op),
+    };
+    x.estado.conferir(sem_handle.ok_or(Erro::HandleInvalido)?, TUDO, op)
+}
+
+/// Aplica `f` ao objeto de um handle.
+fn com<R>(h: u64, op: Op, f: impl FnOnce(&mut Exec, Id) -> Result<R, Erro>) -> Result<R, Erro> {
     processos::com(|x| {
-        let (t, p) = x.quem();
-        let h = u32::try_from(h).map_err(|_| Erro::HandleInvalido)?;
-        let o = x.estado.objeto(p, h)?;
-        f(x, t, o)
+        let o = objeto(x, h, op)?;
+        f(x, o)
     })
 }
 
-fn criar(nome: Option<String>, tipo: Tipo) -> Result<u64, Erro> {
+/// O mesmo, com o número da thread ou do processo que o objeto representa.
+fn com_id<R>(h: u64, op: Op, f: impl FnOnce(&mut Exec, Id) -> Result<R, Erro>) -> Result<R, Erro> {
+    com(h, op, |x, o| match x.estado.tipo(o) {
+        Some(&Tipo::Processo { id, .. } | &Tipo::Thread { id, .. }) => f(x, id),
+        _ => Err(Erro::TipoErrado),
+    })
+}
+
+/// Aplica `f` ao processo atual.
+fn aqui<R>(f: impl FnOnce(&mut Exec, Id) -> Result<R, Erro>) -> Result<R, Erro> {
     processos::com(|x| {
         let (_, p) = x.quem();
-        // Bit 32: já existia.
-        x.estado.criar(p, nome, tipo).map(|(h, e)| u64::from(h) | u64::from(e) << 32)
+        f(x, p)
     })
 }
 
-fn atender(numero: u64, [a, b, c, d]: [u64; 4]) -> Result<u64, Erro> {
+/// Handle e, no bit 32, se o objeto já existia.
+fn novo((h, existia): (u32, bool)) -> u64 {
+    u64::from(h) | u64::from(existia) << 32
+}
+
+/// `opcoes`, bit 8: o handle pode ser herdado.
+fn criar(nome: Option<String>, tipo: Tipo, opcoes: u64) -> Result<u64, Erro> {
+    aqui(|x, p| x.estado.criar(p, nome, tipo, TUDO, opcoes & 0x100 != 0).map(novo))
+}
+
+/// Uma thread que se suspendeu ou se encerrou só segue quando puder.
+fn talvez_parar(r: Result<u64, Erro>) -> Result<u64, Erro> {
+    processos::seguir_se_pode();
+    r
+}
+
+fn classe(n: u64) -> Result<Classe, Erro> {
+    Classe::TODAS.into_iter().find(|c| *c as u64 == n).ok_or(Erro::Parametro)
+}
+
+fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
     match numero {
         // Encerrar o processo atual.
         0 => {
-            processos::com(|x| {
-                let (_, p) = x.quem();
-                x.estado.encerrar_processo(p, a as i64);
-            });
+            aqui(|x, p| {
+                x.estado.encerrar_processo(p, a as u32);
+                Ok(0)
+            })?;
             agendar();
             unreachable!("a thread encerrada voltou a rodar")
         }
@@ -109,21 +160,19 @@ fn atender(numero: u64, [a, b, c, d]: [u64; 4]) -> Result<u64, Erro> {
             agendar();
             Ok(0)
         }
-        // Dormir.
+        // Dormir. Zero só dá a vez; "sem limite" não faz sentido sem objeto.
         3 => {
-            // Zero só dá a vez; "sem limite" não faz sentido sem objeto.
             match limite(a).ok_or(Erro::Parametro)? {
                 0 => agendar(),
                 l => {
-                    esperar(Vec::new(), false, Some(l))?;
+                    esperar(|x, _| x.estado.esperar(Vec::new(), false, Some(l)))?;
                 }
             }
             Ok(0)
         }
         // Ler uma tecla.
         4 => {
-            let sinal = processos::com(|x| x.sinal_teclas);
-            let r = esperar([sinal].into(), false, limite(a))?;
+            let r = esperar(|x, _| x.estado.esperar([x.sinal_teclas].into(), false, limite(a)))?;
             if r == TEMPO_ESGOTADO {
                 return Err(Erro::NaoTerminou);
             }
@@ -132,105 +181,111 @@ fn atender(numero: u64, [a, b, c, d]: [u64; 4]) -> Result<u64, Erro> {
             Ok(t.numero())
         }
         // Criar evento, mutex e semáforo.
-        5 => criar(nome(a, b)?, Tipo::Evento { sinal: c & 2 != 0, manual: c & 1 != 0 }),
-        6 => criar(nome(a, b)?, Tipo::Mutex { dono: None, vezes: 0, abandonado: false }),
-        7 => {
-            let n = |v| u32::try_from(v).map_err(|_| Erro::Parametro);
-            criar(nome(a, b)?, Tipo::Semaforo { atual: n(c)?, maximo: n(d)? })
+        5 => criar(nome(a, b)?, Tipo::Evento { sinal: c & 2 != 0, manual: c & 1 != 0 }, c),
+        6 => {
+            let dono = (c & 1 != 0).then(|| processos::com(|x| x.quem().0));
+            criar(nome(a, b)?, Tipo::Mutex { dono, vezes: dono.is_some().into(), abandonado: false }, c)
         }
-        // Ligar ou desligar evento.
-        8 => com_objeto(a, |x, _, o| x.estado.mudar_evento(o, b != 0)).map(|_| 0),
-        9 => com_objeto(a, |x, t, o| x.estado.soltar_mutex(t, o)).map(|_| 0),
+        7 => criar(nome(a, b)?, Tipo::Semaforo { atual: curto(c)?, maximo: curto(d)? }, 0),
+        // Evento: 0 desliga, 1 liga, 2 pulsa.
+        8 => match b {
+            0 => com(a, Op::LimparEvento, |x, o| x.estado.mudar_evento(o, false)),
+            1 => com(a, Op::MudarEvento, |x, o| x.estado.mudar_evento(o, true)),
+            2 => com(a, Op::PulsarEvento, |x, o| x.estado.pulsar_evento(o)),
+            _ => Err(Erro::Parametro),
+        }
+        .map(|_| 0),
+        9 => com(a, Op::SoltarMutex, |x, o| {
+            let (t, _) = x.quem();
+            x.estado.soltar_mutex(t, o).map(|_| 0)
+        }),
         10 => {
-            let n = u32::try_from(b).map_err(|_| Erro::Limite)?;
-            com_objeto(a, |x, _, o| x.estado.soltar_semaforo(o, n)).map(u64::from)
+            let n = curto(b).ok().filter(|n| *n > 0).ok_or(Erro::Parametro)?;
+            com(a, Op::SoltarSemaforo, |x, o| x.estado.soltar_semaforo(o, n)).map(u64::from)
         }
-        // Esperar por objetos.
+        // Esperar por objetos: lista de handles de 8 bytes, quantos, todos, limite.
         11 => {
             if b == 0 || b > MAXIMO_ESPERA as u64 {
                 return Err(Erro::Parametro);
             }
-            let mut buf = [0; MAXIMO_ESPERA * 4];
-            let bytes = ler(&mut buf, a, b * 4)?;
-            let objetos = processos::com(|x| {
-                let (_, p) = x.quem();
-                bytes
-                    .as_chunks::<4>()
-                    .0
-                    .iter()
-                    .map(|h| x.estado.objeto(p, u32::from_le_bytes(*h)))
-                    .collect::<Result<Vec<_>, _>>()
-            })?;
-            esperar(objetos, c != 0, limite(d))
-        }
-        12 => processos::com(|x| {
-            let (_, p) = x.quem();
-            let h = u32::try_from(a).map_err(|_| Erro::HandleInvalido)?;
-            x.estado.fechar(p, h).map(|_| 0)
-        }),
-        // Criar thread: entrada, argumento, topo da pilha, prioridade.
-        13 => {
-            // Endereço fora da faixa faria o retorno ao programa falhar dentro do kernel.
-            if a >= memoria::FIM_DO_USUARIO || !(16..memoria::FIM_DO_USUARIO).contains(&c) {
-                return Err(Erro::Parametro);
-            }
-            let prioridade = u8::try_from(d).map_err(|_| Erro::Parametro)?;
-            processos::com(|x| {
-                let (_, p) = x.quem();
-                x.criar_thread(p, Quadro::de_usuario(a, b, c), prioridade, true).map(u64::from)
+            let mut buf = [0; MAXIMO_ESPERA * 8];
+            let bytes = ler(&mut buf, a, b * 8)?;
+            esperar(|x, _| {
+                let lista = bytes.as_chunks::<8>().0.iter();
+                let objetos = lista
+                    .map(|h| objeto(x, u64::from_le_bytes(*h), Op::Esperar))
+                    .collect::<Result<Vec<_>, _>>()?;
+                x.estado.esperar(objetos, c != 0, limite(d))
             })
         }
-        // Criar processo a partir de um módulo.
+        12 => aqui(|x, p| {
+            // Fechar os que valem sempre não faz nada.
+            if a < ESTA_THREAD {
+                x.estado.fechar(p, handle(a)?)?;
+                x.recolher_secoes();
+            }
+            Ok(0)
+        }),
+        // Criar thread: entrada, argumento, tamanho da pilha, 1 para nascer suspensa.
+        13 => {
+            // Endereço fora da faixa faria o retorno ao programa falhar dentro do kernel.
+            if a >= FIM_DO_USUARIO {
+                return Err(Erro::Parametro);
+            }
+            aqui(|x, p| {
+                let t = x.criar_thread(p, a, b, c, d & 1 != 0)?;
+                x.estado.abrir_thread(p, t).map(u64::from).inspect_err(|_| x.estado.encerrar_thread(t, 0))
+            })
+        }
+        // Criar processo a partir de um módulo. Opções: 1 suspenso, 2 sair do job, 4 herdar
+        // handles; a classe, se houver, no segundo byte. Devolve os handles dele e da thread.
         14 => {
             let mut n = [0; 16];
             ler(&mut n, a, b)?;
-            processos::com(|x| {
-                let (_, p) = x.quem();
-                x.criar_processo(&n, c, Some(p)).map(|(_, h)| u64::from(h))
+            let o = Opcoes {
+                suspenso: d & 1 != 0,
+                sair_do_job: d & 2 != 0,
+                herdar_handles: d & 4 != 0,
+                classe: if d >> 8 == 0 { None } else { Some(classe(d >> 8)?) },
+            };
+            aqui(|x, p| {
+                let (_, h, t) = x.criar_processo(&n, c, Some(p), o)?;
+                Ok(u64::from(h) | u64::from(t) << 32)
             })
         }
-        // Código de saída, gravado no endereço dado.
+        // Código de saída de processo ou thread.
         15 => {
-            let codigo = com_objeto(a, |x, _, o| match x.estado.tipo(o) {
+            let codigo = |x: &mut Exec, o| match x.estado.tipo(o) {
                 Some(Tipo::Processo { codigo, .. } | Tipo::Thread { codigo, .. }) => {
-                    codigo.ok_or(Erro::NaoTerminou)
+                    Ok(codigo.map_or(RODANDO, u64::from))
                 }
                 _ => Err(Erro::TipoErrado),
-            })?;
-            memoria::copiar_ao_usuario(raiz(), b, &codigo.to_le_bytes())
-                .ok_or(Erro::MemoriaInvalida)?;
-            Ok(0)
+            };
+            match com(a, Op::CodigoProcesso, codigo) {
+                Err(Erro::TipoErrado) => com(a, Op::CodigoThread, codigo),
+                r => r,
+            }
         }
-        // Encerrar outro processo, pelo handle.
-        16 => {
-            com_objeto(a, |x, _, o| match x.estado.tipo(o) {
-                Some(&Tipo::Processo { id, .. }) => {
-                    x.estado.encerrar_processo(id, b as i64);
-                    Ok(())
-                }
-                _ => Err(Erro::TipoErrado),
-            })?;
-            // Pode ter sido o próprio.
-            agendar();
+        16 => talvez_parar(com_id(a, Op::EncerrarProcesso, |x, id| {
+            x.estado.encerrar_processo(id, b as u32);
             Ok(0)
-        }
+        })),
         // Encerrar a thread atual.
         17 => {
             processos::com(|x| {
                 let (t, _) = x.quem();
-                x.estado.encerrar_thread(t, a as i64);
+                x.estado.encerrar_thread(t, a as u32);
             });
             agendar();
             unreachable!("a thread encerrada voltou a rodar")
         }
-        18 => processos::com(|x| {
-            let p = u8::try_from(a).map_err(|_| Erro::Parametro)?;
-            x.estado.mudar_prioridade(p).map(|_| 0)
-        }),
-        19 => processos::com(|x| {
-            let (_, p) = x.quem();
-            x.alocar(p, a)
-        }),
+        // Encerrar outra thread.
+        18 => talvez_parar(com_id(a, Op::EncerrarThread, |x, id| {
+            x.estado.encerrar_thread(id, b as u32);
+            Ok(0)
+        })),
+        // Memória: endereço (zero deixa escolher), tamanho, tipo e proteção.
+        19 => aqui(|x, p| x.alocar(p, (a != 0).then_some(a), b, curto(c)?, curto(d)?)),
         // Milissegundos desde o início.
         20 => Ok(processos::com(|x| x.estado.agora()) * 1000 / relogio::PULSOS_POR_SEGUNDO),
         // Processo e thread atuais.
@@ -243,8 +298,172 @@ fn atender(numero: u64, [a, b, c, d]: [u64; 4]) -> Result<u64, Erro> {
             let p = &x.ponteiro;
             u64::from(p.x) | u64::from(p.y) << 16 | u64::from(p.botoes) << 32
         })),
-        // Quadros livres, para os testes de vazamento.
-        23 => Ok(memoria::com(|g| g.livres())),
+        // Números do sistema, para os testes.
+        23 => Ok(match a {
+            0 => memoria::com(|g| g.livres()),
+            1 => processos::com(|x| x.paginas.limite - x.paginas.efetivadas.min(x.paginas.limite)),
+            2 => processos::com(|x| x.paginas.saidas),
+            3 => processos::com(|x| x.paginas.entradas),
+            4 => troca::livres(),
+            5 => processos::com(|x| x.estado.processadores()) as u64,
+            6 => crate::interrupcoes::indice() as u64,
+            _ => return Err(Erro::Parametro),
+        }),
+        24 => aqui(|x, p| x.liberar(p, a, b, curto(c)?).map(|_| 0)),
+        25 => aqui(|x, p| x.proteger(p, a, b, curto(c)?).map(u64::from)),
+        // Consultar memória: grava sete números em `b`.
+        26 => aqui(|x, p| {
+            let c = x.espacos[&p].regioes.consultar(a).map_err(crate::espaco::erro)?;
+            let situacao = match c.situacao {
+                Situacao::Livre => 0x1_0000,
+                Situacao::Reservada => 0x2000,
+                Situacao::Efetivada => 0x1000,
+            };
+            let tipo = match c.situacao {
+                Situacao::Livre => 0,
+                _ if c.visao.is_some() => 0x4_0000,
+                _ => 0x2_0000,
+            };
+            let v = [c.inicio, c.reserva, c.protecao_reserva.into(), c.tamanho, situacao, c.protecao.into(), tipo];
+            let mut bytes = [0; 56];
+            v.iter().zip(bytes.chunks_mut(8)).for_each(|(v, b)| b.copy_from_slice(&v.to_le_bytes()));
+            x.copiar_ao_usuario(p, b, &bytes).map(|_| 0)
+        }),
+        // Seção: nome, tamanho e proteção.
+        27 => {
+            let n = nome(a, b)?;
+            aqui(|x, p| x.criar_secao(p, n, c, curto(d)?).map(novo))
+        }
+        // Abrir pelo nome: nome, espécie e acesso.
+        28 => {
+            let n = nome(a, b)?.ok_or(Erro::Parametro)?;
+            let mut acesso = curto(d)?;
+            let especie = match c {
+                0 => Tipo::Evento { sinal: false, manual: false },
+                1 => Tipo::Mutex { dono: None, vezes: 0, abandonado: false },
+                2 => Tipo::Semaforo { atual: 0, maximo: 1 },
+                3 => Tipo::Job(Default::default()),
+                4 => {
+                    acesso = acesso_aberto(acesso);
+                    Tipo::Secao(Secao { tamanho: 0, protecao: LEITURA })
+                }
+                _ => return Err(Erro::Parametro),
+            };
+            aqui(|x, p| x.estado.abrir_nome(p, &n, &especie, acesso, e & 1 != 0).map(u64::from))
+        }
+        // Pôr uma seção na memória: seção, acesso, posição, tamanho e endereço.
+        29 => aqui(|x, p| x.mapear(p, handle(a)?, curto(b)?, c, d, (e != 0).then_some(e))),
+        30 => aqui(|x, p| x.desmapear(p, a).map(|_| 0)),
+        // Duplicar: processo e handle de origem, processo de destino, acesso (todo ligado mantém)
+        // e 1 para poder ser herdado.
+        31 => {
+            let de = com_id(a, Op::CodigoProcesso, |_, id| Ok(id))?;
+            let para = com_id(c, Op::CodigoProcesso, |_, id| Ok(id))?;
+            processos::com(|x| {
+                let acesso = (d != u64::MAX).then_some(d as u32);
+                let herda = e & 1 != 0;
+                let r = match b {
+                    ESTE_PROCESSO | ESTA_THREAD => {
+                        let o = objeto(x, b, Op::Esperar)?;
+                        x.estado.abrir(para, o, acesso.unwrap_or(TUDO), herda)
+                    }
+                    _ => x.estado.duplicar(de, handle(b)?, para, acesso, herda),
+                };
+                r.map(u64::from)
+            })
+        }
+        // Marcas do handle: quais mudar e o valor; 1 herdado, 2 protegido.
+        32 => aqui(|x, p| {
+            let m = |bit| (b & bit != 0).then_some(c & bit != 0);
+            x.estado.marcar_handle(p, handle(a)?, m(1), m(2)).map(|_| 0)
+        }),
+        33 => aqui(|x, p| {
+            let h = x.estado.handle(p, handle(a)?)?;
+            Ok(u64::from(h.herda) | u64::from(h.protegido) << 1)
+        }),
+        // Sinalizar um objeto e esperar outro.
+        34 => esperar(|x, p| {
+            let s = x.estado.para_sinalizar(p, handle(a)?)?;
+            let o = objeto(x, b, Op::Esperar)?;
+            x.estado.sinalizar_e_esperar(s, o, limite(c))
+        }),
+        35 => talvez_parar(com_id(a, Op::Suspender, |x, id| x.estado.suspender(id).map(u64::from))),
+        36 => com_id(a, Op::Retomar, |x, id| x.estado.retomar(id).map(u64::from)),
+        37 => propriedade(a, b),
+        38 => mudar_propriedade(a, b, c),
+        // Jobs.
+        39 => criar(nome(a, b)?, Tipo::Job(Default::default()), c),
+        40 => aqui(|x, _| {
+            let j = objeto(x, a, Op::AssociarJob)?;
+            let o = objeto(x, b, Op::AssociarProcesso)?;
+            let Some(&Tipo::Processo { id, .. }) = x.estado.tipo(o) else { return Err(Erro::TipoErrado) };
+            x.estado.associar(j, id).map(|_| 0)
+        }),
+        41 => talvez_parar(com(a, Op::TerminarJob, |x, j| x.estado.terminar_job(j, b as u32).map(|_| 0))),
+        // Limites: máximo de processos no número baixo; bit 32 liga esse limite, 33 encerra tudo
+        // ao fechar, 34 deixa sair, 35 deixa os filhos sempre de fora.
+        42 => com(a, Op::MudarLimites, |x, j| {
+            let bit = |n: u32| b & 1 << n != 0;
+            let l = Limites {
+                ativos: bit(32).then_some(b as u32),
+                matar_ao_fechar: bit(33),
+                pode_sair: bit(34),
+                sempre_sai: bit(35),
+            };
+            x.estado.mudar_limites(j, l).map(|_| 0)
+        }),
+        // Processos ativos e, na metade alta, quantos já passaram.
+        43 => com(a, Op::ConsultarJob, |x, j| {
+            x.estado.job(j).map(|j| u64::from(j.ativos) | u64::from(j.total) << 32)
+        }),
+        // Se o processo está no job, ou em algum quando `b` é zero.
+        44 => processos::com(|x| {
+            let o = objeto(x, a, Op::ProcessoNoJob)?;
+            let j = if b == 0 { None } else { Some(objeto(x, b, Op::JobTemProcesso)?) };
+            let Some(&Tipo::Processo { id, .. }) = x.estado.tipo(o) else { return Err(Erro::TipoErrado) };
+            Ok(x.estado.no_job(id, j).into())
+        }),
+        // Quem recebe as falhas deste programa; zero desliga.
+        46 => aqui(|x, p| {
+            if a >= FIM_DO_USUARIO {
+                return Err(Erro::Parametro);
+            }
+            x.espacos.get_mut(&p).ok_or(Erro::NaoEncontrado)?.tratador = a;
+            Ok(0)
+        }),
         _ => Err(Erro::ChamadaInvalida),
+    }
+}
+
+/// Lê uma propriedade: 0 classe, 1 nível, 2 afinidade do processo e 3 a do sistema, 4 e 5 se o
+/// aumento está desligado no processo ou na thread.
+fn propriedade(h: u64, qual: u64) -> Result<u64, Erro> {
+    match qual {
+        0 => com(h, Op::LerClasse, |x, o| x.estado.classe(o).map(|c| c as u64)),
+        // Pode ser negativo, então vai em 32 bits.
+        1 => com(h, Op::LerNivel, |x, o| x.estado.nivel(o).map(|n| u64::from(n as u32))),
+        2 => com_id(h, Op::LerAfinidade, |x, p| x.estado.afinidade(p).map(|a| a.0)),
+        3 => com_id(h, Op::LerAfinidade, |x, p| x.estado.afinidade(p).map(|a| a.1)),
+        4 => com_id(h, Op::LerAumentoProcesso, |x, p| x.estado.processo_sem_aumento(p).map(u64::from)),
+        5 => com_id(h, Op::LerAumentoThread, |x, t| x.estado.sem_aumento(t).map(u64::from)),
+        // Para os testes: se a thread não pode rodar agora.
+        6 => com_id(h, Op::CodigoThread, |x, t| Ok((!x.estado.rodavel(t)).into())),
+        _ => Err(Erro::Parametro),
+    }
+}
+
+/// Muda uma propriedade, com os mesmos números; 3 é a afinidade da thread e devolve a anterior.
+fn mudar_propriedade(h: u64, qual: u64, v: u64) -> Result<u64, Erro> {
+    match qual {
+        0 => {
+            let c = classe(v)?;
+            com(h, Op::MudarClasse, |x, o| x.estado.mudar_classe(o, c)).map(|_| 0)
+        }
+        1 => com(h, Op::MudarNivel, |x, o| x.estado.mudar_nivel(o, v as i32)).map(|_| 0),
+        2 => com_id(h, Op::MudarAfinidade, |x, p| x.estado.mudar_afinidade(p, v)).map(|_| 0),
+        3 => com_id(h, Op::AfinidadeThread, |x, t| x.estado.mudar_afinidade_da_thread(t, v)),
+        4 => com_id(h, Op::MudarAumentoProcesso, |x, p| x.estado.mudar_aumento_do_processo(p, v != 0)).map(|_| 0),
+        5 => com_id(h, Op::MudarAumentoThread, |x, t| x.estado.mudar_aumento(t, v != 0)).map(|_| 0),
+        _ => Err(Erro::Parametro),
     }
 }

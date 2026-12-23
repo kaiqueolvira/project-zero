@@ -1,4 +1,5 @@
-//! Kernel do Basculante: fases K1 (início, memória e relógio) e K2 (processos e dispositivos).
+//! Kernel do Basculante: partes K01 a K05 (processadores, escalonador, memória, objetos e
+//! processos).
 #![no_std]
 #![no_main]
 
@@ -9,14 +10,19 @@ mod chamadas;
 mod console;
 mod cpu;
 mod entrada;
+mod espaco;
+mod excecoes;
 mod firmware;
 mod fonte;
 mod interrupcoes;
 mod memoria;
 mod monte;
+mod partida;
 mod pci;
 mod processos;
 mod relogio;
+mod trava;
+mod troca;
 mod virtio;
 
 use basculante_comum::entrega::*;
@@ -30,6 +36,8 @@ const NOME: &str = match option_env!("BASCULANTE_NOME") {
 /// Entrada dada pelo boot, com a pilha pronta e interrupções desligadas.
 #[no_mangle]
 extern "C" fn entrada_kernel(e: *const Entrega) -> ! {
+    // Fica com este processador durante todo o início.
+    trava::pegar();
     console::iniciar_serial();
     // SAFETY: o boot passa um endereço do espelho, em memória que ninguém reutiliza.
     let e = unsafe { &*e };
@@ -39,6 +47,9 @@ extern "C" fn entrada_kernel(e: *const Entrega) -> ! {
     interrupcoes::iniciar();
     if let Err(m) = memoria::iniciar(e) {
         panic!("memória: {m}");
+    }
+    if !interrupcoes::preparar_emergencia(0) {
+        panic!("sem memória para as pilhas de emergência");
     }
     if e.tela.endereco != 0 {
         // SAFETY: o boot conferiu o tamanho e incluiu a tela no espelho.
@@ -62,7 +73,6 @@ extern "C" fn entrada_kernel(e: *const Entrega) -> ! {
 
     let a = firmware::ler(e.rsdp, e.limite_espelho);
     let Some(c) = a.controladores else { panic!("a ACPI não descreveu os controladores") };
-    diga!("processadores: {} (usando 1)", c.processadores);
     if let Err(m) = relogio::iniciar(c.local) {
         panic!("relógio: {m}");
     }
@@ -78,6 +88,7 @@ extern "C" fn entrada_kernel(e: *const Entrega) -> ! {
     cpu::ligar_interrupcoes();
     match a.cronometro {
         Some(cr) => {
+            relogio::usar(cr);
             let (ms, maior) = relogio::medir(cr, relogio::PULSOS_POR_SEGUNDO);
             diga!(
                 "relógio: {} pulsos em {ms} ms, maior intervalo {maior} us",
@@ -91,6 +102,12 @@ extern "C" fn entrada_kernel(e: *const Entrega) -> ! {
         encerrar(false);
     }
     cpu::desligar_interrupcoes();
+    let ligados = partida::ligar_outros(e, &c);
+    diga!("processadores: {} ligados de {}", ligados, c.processadores);
+    processos::com(|x| {
+        x.estado.ligar_processadores(ligados);
+        x.paginas.medir();
+    });
     if modulos.is_empty() {
         if teste {
             encerrar(true);
@@ -113,6 +130,8 @@ pub fn encerrar(certo: bool) -> ! {
 #[panic_handler]
 fn panico(i: &core::panic::PanicInfo) -> ! {
     cpu::desligar_interrupcoes();
+    // Outro processador pode estar com a trava, e não vai mais importar.
+    trava::tomar();
     diga!("PÂNICO: {i}");
     encerrar(false)
 }

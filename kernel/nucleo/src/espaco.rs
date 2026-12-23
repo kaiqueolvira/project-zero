@@ -1,0 +1,566 @@
+//! Memória dos programas (spec K03): páginas trazidas só quando usadas, cópia ao gravar, seções
+//! compartilhadas e paginação em disco. As regras vêm de `Regioes`; aqui elas viram tabelas.
+//!
+//! Cada item de tabela de um programa está em um destes estados:
+//! - zero: a página nunca foi usada, ou é de uma seção e ainda não foi vista por aqui;
+//! - presente: ligada a um quadro, que é da seção se tiver `DA_SECAO`;
+//! - `GUARDADA`: o quadro existe, mas a proteção atual não deixa ninguém usá-lo;
+//! - `EM_TROCA`: o conteúdo está no disco, no lugar dado pelo endereço.
+
+use crate::memoria::{self, espelho, FIM_DO_USUARIO, INICIO_DO_USUARIO, RESERVA};
+use crate::processos::{limpar, Exec};
+use crate::troca;
+use alloc::collections::BTreeMap;
+use alloc::vec::Vec;
+use basculante_comum::estado::{Erro, Id, Tipo};
+use basculante_comum::falhas;
+use basculante_comum::paginas::*;
+use basculante_comum::regioes::*;
+use basculante_comum::PAGINA;
+
+// Bits que o processador ignora.
+const DA_SECAO: u64 = 1 << 9;
+const EM_TROCA: u64 = 1 << 10;
+const GUARDADA: u64 = 1 << 11;
+
+pub struct Espaco {
+    pub raiz: u64,
+    pub regioes: Regioes,
+    pub nome: [u8; 16],
+    /// Endereço que o programa quer que receba as falhas dele, ou zero.
+    pub tratador: u64,
+}
+
+/// De quem é o conteúdo de um quadro. Só quadros com dono podem ir para o disco.
+#[derive(Clone, Copy, PartialEq)]
+enum Dono {
+    Ninguem,
+    /// Processo e endereço.
+    Processo(Id, u64),
+    /// Seção e posição nela.
+    Secao(Id, u64),
+}
+
+#[derive(Clone, Copy)]
+enum Lugar {
+    Quadro(u64),
+    Troca(u64),
+}
+
+struct Conteudo {
+    paginas: u64,
+    lugares: BTreeMap<u64, Lugar>,
+}
+
+pub struct Paginas {
+    donos: Vec<Dono>,
+    /// Próximo quadro a examinar quando faltar memória.
+    ponteiro: usize,
+    secoes: BTreeMap<Id, Conteudo>,
+    /// Páginas prometidas aos programas e quantas cabem, somando memória e disco.
+    pub efetivadas: u64,
+    pub limite: u64,
+    /// Quantas foram para o disco e voltaram.
+    pub saidas: u64,
+    pub entradas: u64,
+}
+
+impl Paginas {
+    pub fn nova() -> Self {
+        let total = memoria::com(|g| g.total) as usize;
+        Paginas {
+            donos: alloc::vec![Dono::Ninguem; total],
+            ponteiro: 0,
+            secoes: BTreeMap::new(),
+            efetivadas: 0,
+            limite: 0,
+            saidas: 0,
+            entradas: 0,
+        }
+    }
+
+    /// Chamada quando já se sabe quanta memória e quanto disco há.
+    pub fn medir(&mut self) {
+        let livres = memoria::com(|g| g.livres()).saturating_sub(RESERVA);
+        // Uma parte fica para as tabelas de páginas.
+        self.limite = livres - livres / 32 + troca::lugares();
+    }
+}
+
+fn numero(quadro: u64) -> usize {
+    (quadro / PAGINA) as usize
+}
+
+/// Bits da tabela para uma proteção, ou `None` se nenhum acesso é permitido.
+fn bits(protecao: u32) -> Option<u64> {
+    if protecao & GUARDA != 0 || protecao & 0xff <= NADA {
+        return None;
+    }
+    let grava = protecao & (ESCRITA | EXECUCAO_ESCRITA) != 0;
+    Some(
+        PRESENTE
+            | USUARIO
+            | if grava { GRAVAVEL } else { 0 }
+            | if protecao & 0xff < EXECUCAO { NAO_EXECUTAVEL } else { 0 },
+    )
+}
+
+/// Tira uma página que já não vale e devolve o que ela ocupava.
+fn soltar_item(g: &mut memoria::Gerente, donos: &mut [Dono], item: u64) {
+    let onde = item & ENDERECO;
+    if item & DA_SECAO != 0 {
+        return;
+    }
+    if item & EM_TROCA != 0 {
+        troca::liberar(onde / PAGINA);
+    } else {
+        donos[numero(onde)] = Dono::Ninguem;
+        g.devolver(onde);
+    }
+}
+
+pub fn erro(f: Falha) -> Erro {
+    match f {
+        Falha::Parametro => Erro::Parametro,
+        Falha::Endereco => Erro::Endereco,
+        Falha::NaoSuportado => Erro::NaoSuportado,
+        Falha::Ocupado => Erro::Ocupado,
+        Falha::Acesso => Erro::AcessoNegado,
+        Falha::Alinhamento => Erro::Alinhamento,
+        Falha::HandleInvalido => Erro::HandleInvalido,
+    }
+}
+
+impl Exec {
+    fn espaco(&mut self, p: Id) -> Result<&mut Espaco, Erro> {
+        self.espacos.get_mut(&p).ok_or(Erro::NaoEncontrado)
+    }
+
+    pub fn novo_espaco(&mut self, p: Id, nome: [u8; 16]) -> Result<(), Erro> {
+        self.garantir_folga().ok_or(Erro::SemMemoria)?;
+        let raiz = memoria::com(|g| g.novo_espaco()).ok_or(Erro::SemMemoria)?;
+        let regioes = Regioes::nova(INICIO_DO_USUARIO, FIM_DO_USUARIO);
+        self.espacos.insert(p, Espaco { raiz, regioes, nome, tratador: 0 });
+        Ok(())
+    }
+
+    /// Desfaz a memória de um processo que já não tem threads.
+    pub fn liberar_espaco(&mut self, p: Id) {
+        let Some(e) = self.espacos.remove(&p) else { return };
+        self.paginas.efetivadas -= e.regioes.total_cobradas();
+        let donos = &mut self.paginas.donos;
+        memoria::com(|g| {
+            g.percorrer(e.raiz, 0, FIM_DO_USUARIO, &mut |g, _, item| {
+                soltar_item(g, donos, item);
+                0
+            });
+            g.liberar_tabelas(e.raiz);
+        });
+        for (_, _, v) in e.regioes.reservas() {
+            if let Some(v) = v {
+                self.estado.soltar(v.secao);
+            }
+        }
+        self.recolher_secoes();
+    }
+
+    /// Devolve o que ocupavam as seções que ninguém mais usa.
+    pub fn recolher_secoes(&mut self) {
+        for s in self.estado.recolher_secoes() {
+            let Some(c) = self.paginas.secoes.remove(&s) else { continue };
+            self.paginas.efetivadas -= c.paginas;
+            for l in c.lugares.into_values() {
+                match l {
+                    Lugar::Troca(t) => troca::liberar(t),
+                    Lugar::Quadro(q) => {
+                        self.paginas.donos[numero(q)] = Dono::Ninguem;
+                        memoria::com(|g| g.devolver(q));
+                    }
+                }
+            }
+        }
+    }
+
+    // --- quadros ---
+
+    /// Garante quadros para uma página e as tabelas dela, mandando outras páginas ao disco.
+    fn garantir_folga(&mut self) -> Option<()> {
+        while memoria::com(|g| g.livres()) <= RESERVA {
+            self.despejar()?;
+        }
+        Some(())
+    }
+
+    /// Quadro zerado e ainda sem dono, que por isso não vai para o disco.
+    fn quadro(&mut self) -> Option<u64> {
+        self.garantir_folga()?;
+        memoria::com(|g| g.quadro())
+    }
+
+    /// Manda ao disco uma página pouco usada. A escolha dá uma segunda chance: quem foi usada
+    /// desde a última passagem fica.
+    fn despejar(&mut self) -> Option<()> {
+        if troca::livres() == 0 {
+            return None;
+        }
+        let n = self.paginas.donos.len();
+        for _ in 0..n * 2 + 1 {
+            let i = self.paginas.ponteiro;
+            self.paginas.ponteiro = (i + 1) % n;
+            let dono = self.paginas.donos[i];
+            if dono == Dono::Ninguem || self.usada(dono) {
+                continue;
+            }
+            let quadro = i as u64 * PAGINA;
+            let lugar = troca::reservar()?;
+            // Primeiro ninguém mais alcança o quadro; só depois ele é copiado.
+            match dono {
+                Dono::Processo(p, e) => {
+                    let raiz = self.espacos[&p].raiz;
+                    memoria::com(|g| g.por_item(raiz, e, lugar * PAGINA | EM_TROCA));
+                    limpar(raiz, Some(e));
+                }
+                Dono::Secao(s, de) => self.esconder(s, de),
+                Dono::Ninguem => unreachable!(),
+            }
+            if troca::gravar(lugar, quadro).is_none() {
+                // O disco falhou: tudo volta a ser como era.
+                troca::liberar(lugar);
+                if let Dono::Processo(p, e) = dono {
+                    let raiz = self.espacos[&p].raiz;
+                    memoria::com(|g| g.por_item(raiz, e, quadro | GUARDADA));
+                }
+                return None;
+            }
+            if let Dono::Secao(s, de) = dono {
+                let c = self.paginas.secoes.get_mut(&s).expect("seção dona de quadro");
+                c.lugares.insert(de, Lugar::Troca(lugar));
+            }
+            self.paginas.donos[i] = Dono::Ninguem;
+            self.paginas.saidas += 1;
+            memoria::com(|g| g.devolver(quadro));
+            return Some(());
+        }
+        None
+    }
+
+    /// Endereços em que uma página de seção está à vista.
+    fn vistas(&self, secao: Id, de: u64) -> Vec<(u64, u64)> {
+        let mut v = Vec::new();
+        for e in self.espacos.values() {
+            v.extend(e.regioes.onde(secao, de).into_iter().map(|x| (e.raiz, x)));
+        }
+        v
+    }
+
+    /// Diz se a página foi usada desde a última pergunta.
+    fn usada(&mut self, dono: Dono) -> bool {
+        let lugares = match dono {
+            Dono::Processo(p, e) => alloc::vec![(self.espacos[&p].raiz, e)],
+            Dono::Secao(s, de) => self.vistas(s, de),
+            Dono::Ninguem => return true,
+        };
+        memoria::com(|g| {
+            let mut usada = false;
+            for (raiz, e) in lugares {
+                let item = g.item(raiz, e);
+                if item & PRESENTE != 0 && item & USADA != 0 {
+                    // Sem limpar o cache de tradução: um uso não visto só erra a escolha.
+                    g.por_item(raiz, e, item & !USADA);
+                    usada = true;
+                }
+            }
+            usada
+        })
+    }
+
+    fn esconder(&mut self, secao: Id, de: u64) {
+        for (raiz, e) in self.vistas(secao, de) {
+            if memoria::com(|g| g.item(raiz, e) != 0 && g.por_item(raiz, e, 0)) {
+                limpar(raiz, Some(e));
+            }
+        }
+    }
+
+    /// Quadro de uma página de seção, criado ou trazido do disco se preciso.
+    fn quadro_da_secao(&mut self, v: Visao) -> Option<u64> {
+        let antes = self.paginas.secoes.get(&v.secao)?.lugares.get(&v.de).copied();
+        if let Some(Lugar::Quadro(q)) = antes {
+            return Some(q);
+        }
+        let q = self.quadro()?;
+        if let Some(Lugar::Troca(t)) = antes {
+            if !self.trazer_do_disco(t, q) {
+                return None;
+            }
+        }
+        self.paginas.donos[numero(q)] = Dono::Secao(v.secao, v.de);
+        self.paginas.secoes.get_mut(&v.secao)?.lugares.insert(v.de, Lugar::Quadro(q));
+        Some(q)
+    }
+
+    /// Lê e libera o lugar no disco. Se falhar, devolve o quadro.
+    fn trazer_do_disco(&mut self, lugar: u64, quadro: u64) -> bool {
+        if troca::ler(lugar, quadro).is_none() {
+            memoria::com(|g| g.devolver(quadro));
+            return false;
+        }
+        troca::liberar(lugar);
+        self.paginas.entradas += 1;
+        true
+    }
+
+    // --- páginas ---
+
+    /// Põe na tabela a página que contém `e`, com a proteção atual. Devolve o quadro.
+    pub fn trazer(&mut self, p: Id, e: u64) -> Option<u64> {
+        let e = e / PAGINA * PAGINA;
+        self.garantir_folga()?;
+        let x = self.espacos.get(&p)?;
+        let (raiz, visao) = (x.raiz, x.regioes.compartilhada(e));
+        let bits = bits(x.regioes.consultar(e).ok()?.protecao);
+        let antes = memoria::com(|g| g.item(raiz, e));
+        let (quadro, novo) = if let Some(v) = visao {
+            let q = self.quadro_da_secao(v)?;
+            (q, bits.map_or(0, |b| q | b | DA_SECAO))
+        } else {
+            let q = if antes == 0 || antes & DA_SECAO != 0 {
+                self.quadro()?
+            } else if antes & EM_TROCA != 0 {
+                let q = self.quadro()?;
+                if !self.trazer_do_disco((antes & ENDERECO) / PAGINA, q) {
+                    return None;
+                }
+                q
+            } else {
+                antes & ENDERECO
+            };
+            self.paginas.donos[numero(q)] = Dono::Processo(p, e);
+            (q, q | bits.unwrap_or(GUARDADA))
+        };
+        self.por(raiz, e, antes, novo).then_some(quadro)
+    }
+
+    fn por(&mut self, raiz: u64, e: u64, antes: u64, novo: u64) -> bool {
+        let certo = memoria::com(|g| g.por_item(raiz, e, novo));
+        if antes & PRESENTE != 0 {
+            limpar(raiz, Some(e));
+        }
+        certo
+    }
+
+    /// O programa quer usar o endereço. `pilha` é a da thread que toca, que pode crescer.
+    /// O erro é o código da falha.
+    pub fn tocar(
+        &mut self,
+        p: Id,
+        pilha: Option<(u64, u64)>,
+        e: u64,
+        acesso: Acesso,
+    ) -> Result<(), u32> {
+        let (estado, secoes) = (&self.estado, &self.paginas.secoes);
+        let x = self.espacos.get_mut(&p).ok_or(falhas::ACESSO)?;
+        let visao = x.regioes.compartilhada(e);
+        let toque = x.regioes.tocar(e, acesso, |v| {
+            let fixa = matches!(estado.tipo(v.secao), Some(Tipo::Secao(s)) if !s.gravavel());
+            fixa && secoes.get(&v.secao).is_some_and(|c| !c.lugares.contains_key(&v.de))
+        });
+        match toque {
+            Toque::Violacao => Err(falhas::ACESSO),
+            Toque::Certo => self.trazer(p, e).map(|_| ()).ok_or(falhas::SEM_MEMORIA),
+            Toque::Copia => {
+                let v = visao.expect("só visão tem cópia");
+                self.copiar_pagina(p, e / PAGINA * PAGINA, v).ok_or(falhas::SEM_MEMORIA)
+            }
+            Toque::Guarda => {
+                let Some((base, _)) = pilha.filter(|(b, t)| (*b..*t).contains(&e)) else {
+                    return Err(falhas::GUARDA);
+                };
+                let pagina = e / PAGINA * PAGINA;
+                let coube = self.cabe(3).is_ok()
+                    && self.mudar(p, |r| Ok((r.descer_pilha(base, pagina), base, pagina))) == Ok(true);
+                if !coube {
+                    return Err(falhas::PILHA);
+                }
+                self.trazer(p, e).map(|_| ()).ok_or(falhas::SEM_MEMORIA)
+            }
+        }
+    }
+
+    /// Dá ao processo a sua própria página, igual à da seção.
+    fn copiar_pagina(&mut self, p: Id, e: u64, v: Visao) -> Option<()> {
+        // O novo vem antes: sem dono, ele não sai da memória enquanto o outro é trazido.
+        let novo = self.quadro()?;
+        if self.paginas.secoes.get(&v.secao)?.lugares.contains_key(&v.de) {
+            let Some(origem) = self.quadro_da_secao(v) else {
+                memoria::com(|g| g.devolver(novo));
+                return None;
+            };
+            // SAFETY: dois quadros inteiros e diferentes, no espelho.
+            unsafe {
+                core::ptr::copy_nonoverlapping(espelho(origem), espelho(novo), PAGINA as usize)
+            };
+        }
+        let x = self.espacos.get(&p)?;
+        let (raiz, protecao) = (x.raiz, x.regioes.consultar(e).ok()?.protecao);
+        self.paginas.donos[numero(novo)] = Dono::Processo(p, e);
+        let antes = memoria::com(|g| g.item(raiz, e));
+        self.por(raiz, e, antes, novo | bits(protecao).unwrap_or(GUARDADA)).then_some(())
+    }
+
+    /// Aplica uma mudança que devolve o trecho afetado, acerta as tabelas e a conta.
+    fn mudar<R>(
+        &mut self,
+        p: Id,
+        f: impl FnOnce(&mut Regioes) -> Result<(R, u64, u64), Falha>,
+    ) -> Result<R, Erro> {
+        let x = self.espacos.get_mut(&p).ok_or(Erro::NaoEncontrado)?;
+        let antes = x.regioes.total_cobradas();
+        let (r, inicio, fim) = f(&mut x.regioes).map_err(erro)?;
+        self.paginas.efetivadas = self.paginas.efetivadas + x.regioes.total_cobradas() - antes;
+        let (raiz, regioes, donos) = (x.raiz, &x.regioes, &mut self.paginas.donos);
+        let mut mudou = false;
+        memoria::com(|g| {
+            g.percorrer(raiz, inicio, fim, &mut |g, e, item| {
+                let protecao = regioes.consultar(e).map_or(0, |c| c.protecao);
+                let novo = if protecao == 0 {
+                    soltar_item(g, donos, item);
+                    0
+                } else if item & DA_SECAO != 0 {
+                    // Volta sozinha no próximo uso.
+                    0
+                } else if item & EM_TROCA != 0 {
+                    item
+                } else {
+                    item & ENDERECO | bits(protecao).unwrap_or(GUARDADA)
+                };
+                mudou |= item & PRESENTE != 0 && novo != item;
+                novo
+            });
+        });
+        // Nada foi alocado desde que os quadros voltaram, então ninguém os reusou ainda.
+        if mudou {
+            limpar(raiz, None);
+        }
+        Ok(r)
+    }
+
+    fn cabe(&self, paginas: u64) -> Result<(), Erro> {
+        if self.paginas.efetivadas + paginas > self.paginas.limite {
+            return Err(Erro::SemMemoria);
+        }
+        Ok(())
+    }
+
+    pub fn alocar(&mut self, p: Id, e: Option<u64>, n: u64, tipo: u32, protecao: u32) -> Result<u64, Erro> {
+        let novas = self.espaco(p)?.regioes.novas(e, n, tipo);
+        // Pedido errado tem o seu próprio erro, que vem antes da falta de memória.
+        let falta = self.cabe(novas);
+        if falta.is_err() && conferir(protecao).is_ok() {
+            falta?;
+        }
+        self.mudar(p, |r| r.alocar(e, n, tipo, protecao).map(|(i, f)| (i, i, f)))
+    }
+
+    pub fn liberar(&mut self, p: Id, e: u64, n: u64, tipo: u32) -> Result<(), Erro> {
+        self.mudar(p, |r| r.liberar(e, n, tipo).map(|(i, f)| ((), i, f)))
+    }
+
+    pub fn proteger(&mut self, p: Id, e: u64, n: u64, protecao: u32) -> Result<u32, Erro> {
+        self.mudar(p, |r| r.proteger(e, n, protecao))
+    }
+
+    pub fn nova_pilha(&mut self, p: Id, tamanho: u64) -> Result<(u64, u64), Erro> {
+        self.cabe(5)?;
+        self.mudar(p, |r| r.nova_pilha(tamanho).map(|(b, t)| ((b, t), b, t)))
+    }
+
+    // --- seções ---
+
+    /// Devolve o handle e se a seção já existia.
+    pub fn criar_secao(&mut self, p: Id, nome: Option<alloc::string::String>, tamanho: u64, protecao: u32) -> Result<(u32, bool), Erro> {
+        let s = Secao::nova(protecao, tamanho).map_err(erro)?;
+        let paginas = tamanho.div_ceil(PAGINA);
+        self.cabe(paginas)?;
+        let (h, existia) = self.estado.criar(p, nome, Tipo::Secao(s), s.acesso(), false)?;
+        if !existia {
+            let id = self.estado.objeto(p, h)?;
+            self.paginas.secoes.insert(id, Conteudo { paginas, lugares: BTreeMap::new() });
+            self.paginas.efetivadas += paginas;
+        }
+        Ok((h, existia))
+    }
+
+    pub fn mapear(&mut self, p: Id, handle: u32, acesso: u32, de: u64, n: u64, onde: Option<u64>) -> Result<u64, Erro> {
+        let h = self.estado.handle(p, handle)?;
+        let Some(&Tipo::Secao(s)) = self.estado.tipo(h.objeto) else { return Err(Erro::HandleInvalido) };
+        let (protecao, n) = s.visao(h.acesso, acesso, de, n).map_err(erro)?;
+        if protecao & (COPIA | EXECUCAO_COPIA) != 0 {
+            self.cabe(n.div_ceil(PAGINA))?;
+        }
+        let v = Visao { secao: h.objeto, de };
+        let r = self.mudar(p, |r| r.mapear(onde, v, n, protecao).map(|e| (e, e, e)))?;
+        self.estado.segurar(h.objeto);
+        Ok(r)
+    }
+
+    pub fn desmapear(&mut self, p: Id, e: u64) -> Result<(), Erro> {
+        let v = self.mudar(p, |r| r.desmapear(e).map(|(i, f, v)| (v, i, f)))?;
+        self.estado.soltar(v.secao);
+        self.recolher_secoes();
+        Ok(())
+    }
+
+    // --- cópias entre o kernel e os programas ---
+
+    /// Chama `f` para cada pedaço de um trecho que o programa pode acessar. Nunca toca no
+    /// endereço do programa: usa o espelho.
+    fn pedacos(
+        &mut self,
+        p: Id,
+        inicio: u64,
+        tamanho: usize,
+        acesso: Acesso,
+        mut f: impl FnMut(*mut u8, usize, usize),
+    ) -> Result<(), Erro> {
+        let ruim = |_| Erro::MemoriaInvalida;
+        let fim = inicio.checked_add(tamanho as u64).ok_or(Erro::MemoriaInvalida)?;
+        let pilha = self.pilha_atual();
+        let paginas = || (inicio / PAGINA * PAGINA..fim).step_by(PAGINA as usize);
+        // Confere tudo antes, para nunca copiar só uma parte.
+        paginas().try_for_each(|e| self.tocar(p, pilha, e.max(inicio), acesso).map_err(ruim))?;
+        for e in paginas() {
+            let de = e.max(inicio);
+            let n = (e + PAGINA).min(fim) - de;
+            // As primeiras páginas podem ter ido ao disco enquanto as últimas vinham.
+            let q = self.trazer(p, e).ok_or(Erro::SemMemoria)?;
+            f(espelho(q + de - e), (de - inicio) as usize, n as usize);
+        }
+        Ok(())
+    }
+
+    pub fn copiar_do_usuario(&mut self, p: Id, de: u64, para: &mut [u8]) -> Result<(), Erro> {
+        let destino = para.as_mut_ptr();
+        self.pedacos(p, de, para.len(), Acesso::Ler, |o, i, n| {
+            // SAFETY: `o` tem `n` bytes no espelho e `i + n` cabe em `para`.
+            unsafe { core::ptr::copy_nonoverlapping(o, destino.add(i), n) }
+        })
+    }
+
+    pub fn copiar_ao_usuario(&mut self, p: Id, para: u64, de: &[u8]) -> Result<(), Erro> {
+        self.pedacos(p, para, de.len(), Acesso::Gravar, |o, i, n| {
+            // SAFETY: como acima, no sentido contrário.
+            unsafe { core::ptr::copy_nonoverlapping(de.as_ptr().add(i), o, n) }
+        })
+    }
+
+    /// Escreve em uma página de um programa ainda parado, sem olhar a proteção.
+    pub fn preencher(&mut self, p: Id, e: u64, dados: &[u8]) -> Option<()> {
+        for (i, b) in dados.chunks(PAGINA as usize).enumerate() {
+            let q = self.trazer(p, e + i as u64 * PAGINA)?;
+            // SAFETY: o quadro inteiro está no espelho, e cada pedaço cabe nele.
+            unsafe { core::ptr::copy_nonoverlapping(b.as_ptr(), espelho(q), b.len()) };
+        }
+        Some(())
+    }
+}

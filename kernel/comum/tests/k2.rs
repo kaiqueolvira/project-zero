@@ -131,7 +131,7 @@ fn varios_processadores() {
     e.no_processador(0);
     assert!(!e.pode_seguir() && e.convem_trocar() && e.fisica() == Some(t[0]));
     assert_eq!(e.trocar(), Some(t[2]));
-    assert_eq!(e.recolher(), (vec![t[0]], vec![]));
+    assert_eq!(e.recolher(), (vec![(t[0], p)], vec![]));
     // Suspensa e retomada antes de o outro perceber: segue lá, sem entrar na fila.
     e.suspender(t[1]).unwrap();
     assert_eq!(e.avisos(), 0b10);

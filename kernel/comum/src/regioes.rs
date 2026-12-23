@@ -10,6 +10,11 @@ use alloc::vec::Vec;
 /// Reservas começam em múltiplos disto.
 pub const GRANULO: u64 = 0x1_0000;
 
+/// Pilha de uma thread que não pede tamanho.
+pub const PILHA_COMUM: u64 = 1 << 20;
+const TOPO_DA_PILHA: u64 = 2;
+const GUARDAS: u64 = 3;
+
 pub const EFETIVAR: u32 = 0x1000;
 pub const RESERVAR: u32 = 0x2000;
 pub const DESFAZER: u32 = 0x4000;
@@ -491,6 +496,10 @@ impl Regioes {
         r.pedacos(inicio, fim).iter().filter(|p| p.2 != 0).map(|p| (p.1 - p.0) / PAGINA).sum()
     }
 
+    pub fn total_cobradas(&self) -> u64 {
+        self.reservas.iter().map(|(i, r)| self.cobradas(*i, r.fim)).sum()
+    }
+
     /// Reservas e visões: início e fim de cada uma.
     pub fn reservas(&self) -> Vec<(u64, u64, Option<Visao>)> {
         self.reservas.iter().map(|(i, r)| (*i, r.fim, r.visao)).collect()
@@ -506,6 +515,38 @@ impl Regioes {
                 (e < r.fim && !r.particulares.contains(&e)).then_some(e)
             })
             .collect()
+    }
+
+    // --- pilhas ---
+
+    /// Pilha de uma thread: reservada inteira, com o topo efetivado e a guarda logo abaixo.
+    pub fn nova_pilha(&mut self, tamanho: u64) -> Result<(u64, u64), Falha> {
+        // Medido no Windows: pedido que cabe em uma página recebe o tamanho comum.
+        let n = if tamanho <= PAGINA {
+            PILHA_COMUM
+        } else {
+            tamanho.checked_next_multiple_of(GRANULO).ok_or(Falha::Parametro)?
+        };
+        let (base, topo) = self.alocar(None, n, RESERVAR, ESCRITA)?;
+        let guarda = topo - (TOPO_DA_PILHA + GUARDAS) * PAGINA;
+        self.alocar(Some(guarda), (TOPO_DA_PILHA + GUARDAS) * PAGINA, EFETIVAR, ESCRITA)?;
+        self.proteger(guarda, GUARDAS * PAGINA, ESCRITA | GUARDA)?;
+        Ok((base, topo))
+    }
+
+    /// A thread dona da pilha tocou em `pagina`, que era de guarda. A guarda desce; falso quer
+    /// dizer que não cabe mais e a pilha estourou, com o que restava já liberado para uso.
+    pub fn descer_pilha(&mut self, base: u64, pagina: u64) -> bool {
+        // A última página nunca é efetivada.
+        let ultima = base + PAGINA;
+        let de = pagina.saturating_sub(GUARDAS * PAGINA);
+        if de >= ultima {
+            return self.alocar(Some(de), pagina - de, EFETIVAR, ESCRITA | GUARDA).is_ok();
+        }
+        if pagina > ultima {
+            _ = self.alocar(Some(ultima), pagina - ultima, EFETIVAR, ESCRITA);
+        }
+        false
     }
 
     // --- visões de seções ---

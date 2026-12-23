@@ -9,15 +9,18 @@ use basculante_comum::PAGINA;
 
 /// Área em que ficam os registradores dos dispositivos, sem cache.
 const DISPOSITIVOS: u64 = 0xffff_d000_0000_0000;
-/// Pilhas do kernel, uma por thread, com espaço vazio entre elas.
+/// Pilhas do kernel, uma por thread, com espaço vazio entre elas. Nunca são desfeitas: quem
+/// termina deixa a sua para a próxima.
 pub const PILHAS: u64 = 0xffff_c000_0000_0000;
-/// Primeiro endereço que nunca pertence a um programa.
-pub const FIM_DO_USUARIO: u64 = 0x7fff_ffff_f000;
+/// Programas usam endereços deste até antes de `FIM_DO_USUARIO`.
+pub const INICIO_DO_USUARIO: u64 = 0x1_0000;
+pub const FIM_DO_USUARIO: u64 = 0x7fff_ffff_0000;
 /// Quadros que programas não podem gastar, para o kernel continuar funcionando.
-const RESERVA: u64 = 1024;
+pub const RESERVA: u64 = 1024;
 
 pub struct Gerente {
     quadros: Quadros<'static>,
+    pub total: u64,
     pub raiz: u64,
 }
 
@@ -84,8 +87,8 @@ impl Gerente {
         Some(r)
     }
 
-    /// Devolve toda a memória da metade baixa e a própria tabela, que não pode estar em uso.
-    pub fn liberar_espaco(&mut self, raiz: u64) {
+    /// Devolve as tabelas da metade baixa, que não podem estar em uso nem ter mais páginas.
+    pub fn liberar_tabelas(&mut self, raiz: u64) {
         assert!(raiz != self.raiz && raiz != cpu::tabela_de_paginas(), "espaço em uso");
         for i in 0..256 {
             self.liberar_ramo(raiz, i, 3);
@@ -93,54 +96,74 @@ impl Gerente {
         self.devolver(raiz);
     }
 
-    /// `nivel` é o da tabela que contém o item; programas só têm páginas de 4 KiB.
+    /// `nivel` é o da tabela que contém o item.
     fn liberar_ramo(&mut self, tabela: u64, i: usize, nivel: u32) {
         let e = self.ler(tabela, i);
+        if nivel == 0 {
+            assert!(e == 0, "página esquecida em um espaço liberado");
+            return;
+        }
         if e & PRESENTE == 0 {
             return;
         }
-        let abaixo = e & 0x000f_ffff_ffff_f000;
-        if nivel > 0 {
-            for j in 0..512 {
-                self.liberar_ramo(abaixo, j, nivel - 1);
-            }
+        let abaixo = e & ENDERECO;
+        for j in 0..512 {
+            self.liberar_ramo(abaixo, j, nivel - 1);
         }
         self.devolver(abaixo);
     }
 
-    /// Página nova e zerada em um programa. Devolve o endereço físico.
-    pub fn pagina_de_usuario(&mut self, raiz: u64, e: u64, opcoes: u64) -> Option<u64> {
-        let q = self.quadro_de_usuario()?;
-        if e >= FIM_DO_USUARIO || mapear(self, raiz, e, q, opcoes | USUARIO).is_err() {
-            self.devolver(q);
-            return None;
-        }
-        Some(q)
+    /// Item da tabela de um programa; zero se nunca foi escrito.
+    pub fn item(&mut self, raiz: u64, e: u64) -> u64 {
+        folha(self, raiz, e, false).map_or(0, |(t, i)| self.ler(t, i))
     }
 
-    /// Chama `f` para cada pedaço, já traduzido, de um trecho que o programa pode acessar.
-    /// Nunca toca no endereço do programa: usa o espelho.
-    fn pedacos(
-        &self,
+    /// Grava o item, criando as tabelas que faltarem. Quem chama limpa o cache de tradução.
+    pub fn por_item(&mut self, raiz: u64, e: u64, v: u64) -> bool {
+        let Some((t, i)) = folha(self, raiz, e, true) else { return false };
+        self.gravar(t, i, v);
+        true
+    }
+
+    /// Passa por todos os itens não vazios do trecho e grava o que `f` devolver.
+    pub fn percorrer(
+        &mut self,
         raiz: u64,
         inicio: u64,
-        tamanho: usize,
-        gravar: bool,
-        mut f: impl FnMut(*mut u8, usize, usize),
-    ) -> Option<()> {
-        let fim = inicio.checked_add(tamanho as u64).filter(|f| *f <= FIM_DO_USUARIO)?;
-        let traduz = |e| {
-            traduzir(self, raiz, e).filter(|t| t.usuario && (t.gravavel || !gravar))
-        };
-        // Confere tudo antes, para nunca copiar só uma parte.
-        let paginas = || (inicio / PAGINA * PAGINA..fim).step_by(PAGINA as usize);
-        paginas().try_for_each(|p| traduz(p).map(|_| ()))?;
-        for p in paginas() {
-            let de = p.max(inicio);
-            let n = (p + PAGINA).min(fim) - de;
-            f(espelho(traduz(de)?.fisico), (de - inicio) as usize, n as usize);
+        fim: u64,
+        f: &mut dyn FnMut(&mut Self, u64, u64) -> u64,
+    ) {
+        self.percorrer_ramo(raiz, 3, 0, inicio, fim, f);
+    }
+
+    fn percorrer_ramo(
+        &mut self,
+        tabela: u64,
+        nivel: u32,
+        base: u64,
+        inicio: u64,
+        fim: u64,
+        f: &mut dyn FnMut(&mut Self, u64, u64) -> u64,
+    ) {
+        let cobre = PAGINA << (9 * nivel);
+        let de = (inicio.max(base) - base) / cobre;
+        for i in de..512 {
+            let aqui = base + i * cobre;
+            if aqui >= fim {
+                break;
+            }
+            let e = self.ler(tabela, i as usize);
+            if nivel > 0 {
+                if e & PRESENTE != 0 {
+                    self.percorrer_ramo(e & ENDERECO, nivel - 1, aqui, inicio, fim, f);
+                }
+            } else if e != 0 {
+                let novo = f(self, aqui, e);
+                if novo != e {
+                    self.gravar(tabela, i as usize, novo);
+                }
+            }
         }
-        Some(())
     }
 }
 
@@ -177,7 +200,7 @@ pub fn iniciar(e: &Entrega) -> Result<(), &'static str> {
         quadros.ocupar(q);
     }
 
-    let mut g = Gerente { quadros, raiz: cpu::tabela_de_paginas() };
+    let mut g = Gerente { quadros, total, raiz: cpu::tabela_de_paginas() };
     g.gravar(g.raiz, 0, 0);
     // SAFETY: mesma tabela; recarregar esquece as traduções baixas. Kernel, pilha e entrega
     // estão na metade alta.
@@ -205,27 +228,6 @@ pub fn mapear_dispositivo(fisico: u64, tamanho: u64) -> Result<u64, paginas::Err
             }
         }
         Ok(DISPOSITIVOS + fisico)
-    })
-}
-
-/// Copia de um programa. `None` se ele não pode ler o trecho inteiro.
-pub fn copiar_do_usuario(raiz: u64, de: u64, para: &mut [u8]) -> Option<()> {
-    let destino = para.as_mut_ptr();
-    com(|g| {
-        g.pedacos(raiz, de, para.len(), false, |p, i, n| {
-            // SAFETY: `p` tem `n` bytes no espelho e `i + n` cabe em `para`.
-            unsafe { core::ptr::copy_nonoverlapping(p, destino.add(i), n) }
-        })
-    })
-}
-
-/// Copia para um programa. `None` se ele não pode gravar no trecho inteiro.
-pub fn copiar_ao_usuario(raiz: u64, para: u64, de: &[u8]) -> Option<()> {
-    com(|g| {
-        g.pedacos(raiz, para, de.len(), true, |p, i, n| {
-            // SAFETY: como acima, no sentido contrário.
-            unsafe { core::ptr::copy_nonoverlapping(de.as_ptr().add(i), p, n) }
-        })
     })
 }
 

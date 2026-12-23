@@ -37,6 +37,44 @@ fn paginas_de_secao() {
     assert_eq!(m.reservas().len(), 1);
 }
 
+/// Sequência medida no Windows com uma pilha de 1 MiB, tocando fora de ordem.
+#[test]
+fn pilha_que_cresce() {
+    let mut m = Regioes::nova(BASE, 1 << 40);
+    let (base, topo) = m.nova_pilha(0).unwrap();
+    assert_eq!((base, topo - base), (BASE, 0x10_0000));
+    let mapa = |m: &Regioes| {
+        let (mut e, mut v) = (base, Vec::new());
+        while e < topo {
+            let c = m.consultar(e).unwrap();
+            v.push(((e - base) >> 12, c.protecao));
+            e += c.tamanho;
+        }
+        v
+    };
+    assert_eq!(mapa(&m), [(0, 0), (0xfb, 0x104), (0xfe, 4)]);
+    let mut tocar = |n: u64| {
+        let p = topo - (n + 1) * 0x1000;
+        assert_eq!(m.tocar(p, Acesso::Ler, |_| false), Toque::Guarda);
+        let r = m.descer_pilha(base, p);
+        (r, mapa(&m))
+    };
+    assert_eq!(tocar(4), (true, vec![(0, 0), (0xf8, 0x104), (0xfb, 4), (0xfc, 0x104), (0xfe, 4)]));
+    assert_eq!(tocar(3), (true, vec![(0, 0), (0xf8, 0x104), (0xfc, 4), (0xfd, 0x104), (0xfe, 4)]));
+    assert_eq!(tocar(2), (true, vec![(0, 0), (0xf8, 0x104), (0xfd, 4)]));
+    assert_eq!(tocar(7).1, [(0, 0), (0xf5, 0x104), (0xf8, 4), (0xf9, 0x104), (0xfd, 4)]);
+    for n in 8..=0xfb {
+        assert!(tocar(n).0, "{n:#x}");
+    }
+    let (coube, m2) = tocar(0xfc);
+    assert!(!coube);
+    assert_eq!(m2[..2], [(0, 0), (1, 4)]);
+    for (pedido, real) in [(1, 0x10_0000), (0x1000, 0x10_0000), (0x1001, 0x1_0000), (0x1_4000, 0x2_0000), (0x20_0001, 0x21_0000)] {
+        let (b, t) = m.nova_pilha(pedido).unwrap();
+        assert_eq!(t - b, real, "{pedido:#x}");
+    }
+}
+
 /// Linhas medidas no Windows: que pedidos de visão cada handle aceita.
 #[test]
 fn permissoes_de_secao() {

@@ -11,7 +11,7 @@ extern "C" fn inicio(_: u64) -> ! {
     assert_eq!(esperar(&h, true, SEM_LIMITE), 0);
     let c = h.map(codigo);
     diga!("[duplas] códigos {c:?}");
-    assert_eq!(c, [Some(0); 2]);
+    assert_eq!(c, [0; 2]);
     diga!("[duplas] mexa o mouse");
     let fim = agora() + 60_000;
     loop {

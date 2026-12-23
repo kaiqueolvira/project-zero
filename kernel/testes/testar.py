@@ -12,7 +12,7 @@ import time
 import traceback
 from pathlib import Path
 
-from maquina import CERTO, ERRADO, Maquina
+from maquina import CERTO, ERRADO, HARDWARE, Maquina
 
 RAIZ = Path(__file__).resolve().parent.parent
 ALVO = RAIZ / "target"
@@ -79,12 +79,16 @@ def caso_inicio(pasta):
     """Boot, memória, relógio e fim com código certo."""
     # O tempo da máquina virtual segue as instruções, não o relógio do computador. Sem isso, uma
     # pausa do QEMU em computador ocupado perde pulsos e reprova um kernel certo.
-    tempo = ["-icount", "shift=2,sleep=off"]
+    tempo = [] if HARDWARE else ["-icount", "shift=2,sleep=off"]
     with Maquina(pasta, disco(config()), tempo) as m:
         assert m.esperar_fim() == CERTO, "código de saída errado"
         t = m.texto()
-    tem(t, "kernel principal no ar", "memória virtual: ok", "processadores: 2", "RESULTADO: certo")
+    tem(t, "kernel principal no ar", "memória virtual: ok", "processadores: 4 ligados de 4", "RESULTADO: certo")
     ms, maior = map(int, re.search(r"100 pulsos em (\d+) ms, maior intervalo (\d+) us", t).groups())
+    if HARDWARE:
+        # O Windows pode pausar a máquina virtual, então só dá para conferir o grosso.
+        assert ms >= 950, f"100 pulsos deveriam levar 1000 ms, levaram {ms}"
+        return
     assert 990 <= ms <= 1010, f"100 pulsos deveriam levar 1000 ms, levaram {ms}"
     assert maior <= 10_100, f"algum pulso atrasou: {maior} us entre dois deles"
 
@@ -147,7 +151,8 @@ def caso_programas(pasta):
         assert m.esperar_fim(150) == CERTO
         t = m.texto()
     tem(t, "acesso true", "execução true", "[geral] tudo certo", "terminou com 0")
-    assert t.count("[kernel] invalido (") >= 15, "faltou informar programas encerrados"
+    # O processador imitado não gera os 5 erros de SSE; o de verdade precisa gerar todos.
+    tem(t, "36 ações proibidas" if HARDWARE else "31 ações proibidas")
     print("   ", *re.findall(r"\[geral\] (.*)", t), sep="\n    ")
 
 

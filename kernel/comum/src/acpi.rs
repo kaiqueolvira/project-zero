@@ -57,6 +57,7 @@ pub fn itens(tabela: &[u8], itens_de_8: bool) -> impl Iterator<Item = u64> + '_ 
 }
 
 pub const MAXIMO_TROCAS: usize = 16;
+pub const MAXIMO_PROCESSADORES: usize = 16;
 
 /// Um pedido ISA que chega ao controlador por outra entrada.
 #[derive(Debug, Default, PartialEq, Eq, Clone, Copy)]
@@ -72,6 +73,8 @@ pub struct Troca {
 pub struct Controladores {
     pub local: u64,
     pub processadores: u32,
+    /// Número do controlador local de cada um.
+    pub locais: [u8; MAXIMO_PROCESSADORES],
     /// Endereço e primeira entrada do primeiro controlador de E/S.
     pub entrada_saida: Option<(u64, u32)>,
     pub trocas: [Troca; MAXIMO_TROCAS],
@@ -95,7 +98,12 @@ pub fn controladores(t: &[u8]) -> Option<Controladores> {
         }
         match item[0] {
             // Processador: bit 0 = ligado.
-            0 if u32::from_le_bytes(campo(item, 4)?) & 1 != 0 => c.processadores += 1,
+            0 if u32::from_le_bytes(campo(item, 4)?) & 1 != 0 => {
+                if let Some(l) = c.locais.get_mut(c.processadores as usize) {
+                    *l = item[3];
+                }
+                c.processadores += 1;
+            }
             1 if c.entrada_saida.is_none() => {
                 c.entrada_saida = Some((
                     u64::from(u32::from_le_bytes(campo(item, 4)?)),
