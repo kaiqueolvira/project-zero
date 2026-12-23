@@ -1,7 +1,7 @@
 //! Threads do programa: bloco de dados, pilha e começo da execução.
 
 use crate::canais::{objeto, por_na_tabela, Coisa, ESTA_THREAD};
-use crate::excecoes::{chamar, entrar, sair_para, trancar_reserva, RESERVA_DA_PILHA};
+use crate::excecoes::{entrar, sair_para, trancar_reserva, RESERVA_DA_PILHA};
 use crate::objetos::{Estado, Objeto};
 use crate::*;
 use basculante_plataforma::espera::{acordar, esperar, ligado_ha};
@@ -44,6 +44,57 @@ pub fn abrir_reserva(endereco: u64) -> bool {
     trancar_reserva(baixo as usize, false)
 }
 
+/// Quantos módulos podem ter variáveis por thread ao mesmo tempo: o vetor ocupa uma página.
+pub const TLS_DE_MODULOS: usize = PAGINA / 8;
+
+/// Variáveis dos módulos em uma thread.
+struct TlsDaThread {
+    thread: u32,
+    /// Endereço do vetor que o programa acha pelo GS.
+    vetor: usize,
+    dados: Vec<(u32, Memoria)>,
+}
+static TLS_DAS_THREADS: Mutex<Vec<TlsDaThread>> = Mutex::new(Vec::new());
+
+fn tls_das_threads() -> MutexGuard<'static, Vec<TlsDaThread>> {
+    TLS_DAS_THREADS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+impl TlsDaThread {
+    fn anotar(&self, indice: u32, endereco: usize) {
+        let onde = self.vetor + indice as usize * 8;
+        // SAFETY: o vetor dura mais que este registro, e o índice é menor que `TLS_DE_MODULOS`.
+        unsafe { (onde as *mut usize).write_volatile(endereco) };
+    }
+
+    fn dar(&mut self, indice: u32, tls: &Tls) -> Option<()> {
+        if self.dados.iter().any(|(i, _)| *i == indice) {
+            return Some(());
+        }
+        let mut dados = Memoria::reservar(None, (tls.modelo.len() + tls.alinhamento).max(1))?;
+        let desvio = dados.endereco().next_multiple_of(tls.alinhamento) - dados.endereco();
+        dados.bytes()[desvio..desvio + tls.modelo.len()].copy_from_slice(&tls.modelo);
+        self.anotar(indice, dados.endereco() + desvio);
+        self.dados.push((indice, dados));
+        Some(())
+    }
+}
+
+/// Dá as variáveis de um módulo novo às threads que já existem. Falso se faltar memória.
+pub fn dar_tls(indice: u32, tls: &Tls) -> bool {
+    tls_das_threads()
+        .iter_mut()
+        .all(|t| t.dar(indice, tls).is_some())
+}
+
+/// O módulo saiu.
+pub fn tirar_tls(indice: u32) {
+    for t in tls_das_threads().iter_mut() {
+        t.anotar(indice, 0);
+        t.dados.retain(|(i, _)| *i != indice);
+    }
+}
+
 /// Bloco do processo, igual para todas as threads.
 fn bloco_do_processo() -> Option<usize> {
     const BASE: usize = 0x10;
@@ -84,12 +135,20 @@ fn preparar() -> Option<()> {
     escrever(VETOR_TLS, inicio + POSICAO_VETOR);
     escrever(PROCESSO, bloco_do_processo()?);
     let mut blocos = Vec::new();
-    if let Some(tls) = &processo::dados().tls {
-        let mut dados = Memoria::reservar(None, (tls.modelo.len() + tls.alinhamento).max(1))?;
-        let desvio = dados.endereco().next_multiple_of(tls.alinhamento) - dados.endereco();
-        dados.bytes()[desvio..desvio + tls.modelo.len()].copy_from_slice(&tls.modelo);
-        escrever(POSICAO_VETOR, dados.endereco() + desvio);
-        blocos.push(dados);
+    {
+        // Com a trava, uma DLL que chega agora ou já está na lista ou nos acha registrados.
+        let mut todas = tls_das_threads();
+        let mut desta = TlsDaThread {
+            thread: id_da_thread(),
+            vetor: inicio + POSICAO_VETOR,
+            dados: Vec::new(),
+        };
+        for m in modulos::lista() {
+            if let Some((i, tls)) = m.tls() {
+                desta.dar(*i, tls)?;
+            }
+        }
+        todas.push(desta);
     }
     blocos.push(bloco);
     blocos.push(faltas::pilha_de_sinais()?);
@@ -97,15 +156,6 @@ fn preparar() -> Option<()> {
     PILHA.set((baixo as u64, alto as u64, !trancar_reserva(baixo, true)));
     // SAFETY: o bloco fica guardado até o fim da thread.
     unsafe { definir_gs(inicio) }.ok()
-}
-
-/// Avisa as funções do diretório TLS: 1 e 0 no processo, 2 e 3 nas threads.
-pub fn avisar_tls(motivo: u32) {
-    let p = processo::dados();
-    for aviso in p.tls.iter().flat_map(|t| &t.avisos) {
-        // SAFETY: endereço de código do programa, lido do diretório TLS pelo carregador.
-        unsafe { chamar(*aviso, [p.base, motivo as usize, 0]) };
-    }
 }
 
 /// O que só as threads têm, além do estado comum aos objetos.
@@ -169,11 +219,16 @@ fn criar(
                 processos::comecar(id_da_thread());
             }
             t.executando.store(true, SeqCst);
-            avisar_tls(motivo);
+            match motivo {
+                1 => modulos::comecar(),
+                _ => modulos::avisar_thread(motivo),
+            }
             // SAFETY: a entrada é código do programa, com os mesmos poderes deste processo.
             let codigo = unsafe { entrar(entrada, dado, SAIDA.with(Cell::as_ptr)) };
             terminar(&minha, codigo);
         }
+        let eu = id_da_thread();
+        tls_das_threads().retain(|t| t.thread != eu);
         faltas::soltar_pilha_de_sinais();
     };
     std::thread::Builder::new()
@@ -198,6 +253,7 @@ fn esperar_retomada(t: &Dados) {
 
 /// Fim da thread. A última encerra o processo com o código dela.
 fn terminar(o: &Arc<Objeto>, codigo: u32) {
+    modulos::soltar_tranca();
     let ultima = {
         let mut v = vivas();
         if v.len() == 1 {
@@ -211,16 +267,16 @@ fn terminar(o: &Arc<Objeto>, codigo: u32) {
         processo::encerrar(codigo);
     }
     por_thread::encerrar();
-    avisar_tls(3);
+    modulos::avisar_thread(3);
     processos::thread_terminou(id_da_thread(), codigo);
     objetos::terminou(o, codigo);
 }
 
 /// Executa o programa, já descrito em `processo::dados()`.
-pub fn principal() -> Result<std::convert::Infallible, String> {
+pub fn principal() -> Result<std::convert::Infallible, modulos::Erro> {
     let p = processo::dados();
     faltas::capturar(excecoes::receber_falta);
-    criar(p.entrada, 0, p.pilha, 1, false).ok_or("sem memória para a thread")?;
+    criar(p.entrada, 0, p.pilha, 1, false).ok_or_else(modulos::Erro::memoria)?;
     loop {
         std::thread::park();
     }
@@ -264,10 +320,6 @@ pub unsafe extern "win64" fn create_thread(
 pub extern "win64" fn exit_thread(codigo: u32) -> ! {
     // SAFETY: toda thread do programa passa por `entrar`, e aqui não há nada a soltar.
     unsafe { sair_para(SAIDA.get(), codigo) }
-}
-
-pub extern "win64" fn free_library_and_exit_thread(_: usize, codigo: u32) -> ! {
-    exit_thread(codigo)
 }
 
 pub extern "win64" fn get_current_thread() -> usize {

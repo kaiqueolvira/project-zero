@@ -44,4 +44,6 @@ API void *SetUnhandledExceptionFilter(void *f);
 API int IsProcessorFeaturePresent(u32 qual);
 API int IsDebuggerPresent(void);
 API int VirtualProtect(void *p, u64 n, u32 nova, u32 *antiga);
+API u64 VirtualQuery(const void *p, void *info, u64 n);
+API void GetSystemInfo(void *info);
 API void InitializeSListHead(void *lista);

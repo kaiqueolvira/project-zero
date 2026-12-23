@@ -315,3 +315,8 @@ pub fn copiar(de: &Path, para: &Path) -> Result<(), Falha> {
     fs::copy(de, para)?;
     Ok(())
 }
+
+/// Conteúdo inteiro de um arquivo.
+pub fn ler_tudo(caminho: &Caminho) -> Result<Vec<u8>, Falha> {
+    Ok(std::fs::read(caminho)?)
+}

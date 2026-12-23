@@ -1,8 +1,11 @@
-use basculante_formatos::pe::DIRETORIO_EXCECOES;
-use basculante_formatos::pe::{Executavel, Simbolo};
-use basculante_kernel32::{Processo, Tls};
+//! Imagem de um `.exe` ou `.dll` na memória. Requisitos em `specs/N01/SPEC.md`.
+
+use crate::modulos::Erro;
+use crate::Tls;
+use basculante_formatos::pe::{
+    Destino, Executavel, Exportacao, Importacao, Secao, DIRETORIO_EXCECOES,
+};
 use basculante_plataforma::{Memoria, Permissao, PAGINA};
-use std::convert::Infallible;
 
 const X86_64: u16 = 0x8664;
 const SEM_RELOCACOES: u16 = 0x0001;
@@ -11,45 +14,89 @@ const DLL: u16 = 0x2000;
 const TAMANHO_MAXIMO: usize = 1 << 31;
 const DIRETORIO_TLS: usize = 9;
 
-/// Programa pronto para executar.
+/// Para que a imagem serve.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Papel {
+    Programa,
+    /// Ligada e avisada.
+    Dll,
+    /// Só fica na memória: programa aberto como DLL, ou DLL aberta sem ligar.
+    SoMapear,
+}
+
+/// Imagem relocada, ainda sem os endereços das funções importadas.
 pub struct Imagem {
     memoria: Memoria,
-    protecoes: Vec<u32>,
-    entrada: usize,
-    pilha: usize,
-    funcoes: (usize, usize),
-    tls: Option<Tls>,
+    tamanho: usize,
+    cabecalhos: usize,
+    secoes: Vec<Secao>,
+    pub papel: Papel,
+    /// Zero se não houver.
+    pub entrada: usize,
+    pub pilha: usize,
+    pub funcoes: (usize, usize),
+    /// Índice e variáveis por thread.
+    pub tls: Option<(u32, Tls)>,
+    pub importacoes: Vec<Importacao>,
+    pub exportacoes: Vec<Exportacao>,
 }
 
 impl Imagem {
-    /// `base` força um endereço, para testar a relocação.
-    pub fn carregar(dados: &[u8], base: Option<usize>) -> Result<Self, String> {
-        let texto = |e: basculante_formatos::Erro| e.to_string();
-        let e = Executavel::ler(dados).map_err(texto)?;
+    /// Cabeçalhos de um arquivo que sabemos usar.
+    pub fn conferir(dados: &[u8]) -> Result<Executavel<'_>, Erro> {
+        let e = Executavel::ler(dados).map_err(|e| Erro::formato(e.to_string()))?;
         if e.maquina != X86_64 || !e.largo {
-            return Err("só programas x86-64 são aceitos".into());
+            return Err(Erro::formato("só programas x86-64 são aceitos"));
         }
-        if e.caracteristicas & EXECUTAVEL == 0 || e.caracteristicas & DLL != 0 {
-            return Err("não é um programa executável".into());
+        Ok(e)
+    }
+
+    /// `base` força um endereço, para testar a relocação.
+    pub fn carregar(
+        dados: &[u8],
+        base: Option<usize>,
+        papel: Papel,
+        indice_tls: u32,
+    ) -> Result<Self, Erro> {
+        let e = Self::conferir(dados)?;
+        Self::montar(&e, dados, base, papel, indice_tls)
+    }
+
+    fn montar(
+        e: &Executavel,
+        dados: &[u8],
+        base: Option<usize>,
+        papel: Papel,
+        indice_tls: u32,
+    ) -> Result<Self, Erro> {
+        let texto = |e: basculante_formatos::Erro| Erro::formato(e.to_string());
+        let dll = e.caracteristicas & DLL != 0;
+        if e.caracteristicas & EXECUTAVEL == 0 || papel == Papel::Programa && dll {
+            return Err(Erro::formato("não é um programa executável"));
         }
+        let papel = match papel {
+            Papel::Dll if !dll => Papel::SoMapear,
+            p => p,
+        };
         let tamanho = e.tamanho_imagem as usize;
         if tamanho == 0
             || tamanho > TAMANHO_MAXIMO
-            || e.entrada == 0
+            || e.entrada == 0 && papel == Papel::Programa
             || e.entrada as usize >= tamanho
         {
-            return Err("tamanho ou entrada da imagem inválidos".into());
+            return Err(Erro::formato("tamanho ou entrada da imagem inválidos"));
         }
-        let ligacoes = ligar(&e)?;
 
         let preferida = e.base as usize;
         let fixa = e.caracteristicas & SEM_RELOCACOES != 0;
         let memoria = Memoria::reservar(Some(base.unwrap_or(preferida)), tamanho)
             .or_else(|| Memoria::reservar(None, tamanho));
-        let mut memoria = memoria.ok_or("sem memória para a imagem")?;
+        let mut memoria = memoria.ok_or_else(Erro::memoria)?;
         let diferenca = memoria.endereco().wrapping_sub(preferida);
         if diferenca != 0 && fixa {
-            return Err("programa sem relocações não pode sair da base preferida".into());
+            return Err(Erro::formato(
+                "programa sem relocações não pode sair da base preferida",
+            ));
         }
 
         let inicio = memoria.endereco();
@@ -75,12 +122,11 @@ impl Imagem {
                 relocar(imagem, r.endereco as usize, r.tipo, diferenca)?;
             }
         }
-        for (posicao, endereco) in ligacoes {
-            copiar(imagem, posicao, &endereco.to_le_bytes())?;
-        }
-
         let tls = match e.diretorio(DIRETORIO_TLS) {
-            Some(d) if d.endereco != 0 => Some(ler_tls(imagem, d.endereco as usize, inicio)?),
+            Some(d) if d.endereco != 0 && papel != Papel::SoMapear => {
+                let tls = ler_tls(imagem, d.endereco as usize, inicio, indice_tls)?;
+                Some((indice_tls, tls))
+            }
             _ => None,
         };
 
@@ -89,7 +135,7 @@ impl Imagem {
             Some(d) if d.tamanho >= 12 => {
                 let fim = d.endereco as usize + d.tamanho as usize;
                 if fim > tamanho || !d.endereco.is_multiple_of(4) {
-                    return Err("tabela de exceções fora da imagem".into());
+                    return Err(Erro::formato("tabela de exceções fora da imagem"));
                 }
                 (inicio + d.endereco as usize, d.tamanho as usize / 12)
             }
@@ -98,81 +144,74 @@ impl Imagem {
         // Um pedido absurdo não pode impedir o programa de abrir.
         let pilha = (e.pilha as usize).clamp(256 << 10, 1 << 30);
 
-        let protecoes = proteger(&memoria, &e, tamanho)?;
-        let entrada = memoria.endereco() + e.entrada as usize;
+        let entrada = match e.entrada {
+            0 => 0,
+            e => inicio + e as usize,
+        };
+        let importacoes = match papel {
+            Papel::SoMapear => Vec::new(),
+            _ => e.importacoes().map_err(texto)?,
+        };
+        let exportacoes = e.exportacoes().map_err(texto)?;
+        let fora =
+            |x: &Exportacao| matches!(x.destino, Destino::Endereco(p) if p as usize >= tamanho);
+        if exportacoes.iter().any(fora) {
+            return Err(Erro::formato("exportação fora da imagem"));
+        }
         Ok(Self {
             memoria,
-            protecoes,
+            tamanho,
+            cabecalhos: e.tamanho_cabecalhos as usize,
+            secoes: e.secoes.clone(),
+            papel,
             entrada,
             pilha,
             funcoes,
             tls,
+            importacoes,
+            exportacoes,
         })
     }
 
-    /// Passa o controle ao programa, que termina por `ExitProcess` ou devolvendo da entrada.
-    pub fn executar(
-        self,
-        caminho: String,
-        pasta: String,
-        linha_de_comando: String,
-    ) -> Result<Infallible, String> {
-        let processo = Processo {
-            base: self.memoria.endereco(),
-            protecoes: self.protecoes,
-            caminho,
-            pasta,
-            linha_de_comando,
-            entrada: self.entrada,
-            pilha: self.pilha,
-            funcoes: self.funcoes,
-            tls: self.tls,
-        };
-        // A imagem precisa existir até o fim: funções dela ainda podem ser chamadas.
-        std::mem::forget(self.memoria);
-        // SAFETY: a imagem está ligada, protegida e nunca será devolvida.
-        unsafe { basculante_kernel32::executar(processo) }
+    pub fn base(&self) -> usize {
+        self.memoria.endereco()
     }
-}
 
-/// Resolve todas as importações antes de reservar memória: posição na imagem e endereço.
-fn ligar(e: &Executavel) -> Result<Vec<(usize, usize)>, String> {
-    let mut ligacoes = Vec::new();
-    let mut faltam = Vec::new();
-    for i in e.importacoes().map_err(|e| e.to_string())? {
-        // Os nomes `api-ms-win-core-*` são apelidos documentados de partes da mesma biblioteca.
-        let dll = i.dll.to_ascii_lowercase();
-        let nossa = dll == b"kernel32.dll" || dll.starts_with(b"api-ms-win-core-");
-        for (n, simbolo) in i.simbolos.iter().enumerate() {
-            let achado = match simbolo {
-                Simbolo::Nome(nome) if nossa => basculante_kernel32::procurar(nome)
-                    .or_else(|| basculante_kernel32::procurar_pendente(nome)),
-                _ => None,
-            };
-            match achado {
-                Some(endereco) => ligacoes.push((i.enderecos as usize + n * 8, endereco)),
-                None => {
-                    let nome = match simbolo {
-                        Simbolo::Nome(nome) => nome.escape_ascii().to_string(),
-                        Simbolo::Ordinal(n) => format!("#{n}"),
-                    };
-                    faltam.push(format!("{}!{nome}", i.dll.escape_ascii()));
-                }
-            }
-        }
+    pub fn tamanho(&self) -> usize {
+        self.tamanho
     }
-    if faltam.is_empty() {
-        Ok(ligacoes)
-    } else {
-        Err(format!(
-            "funções ainda não implementadas: {}",
-            faltam.join(", ")
-        ))
+
+    /// Grava um endereço na imagem, antes de `proteger`. Falso se cair fora.
+    pub fn escrever(&self, posicao: usize, valor: usize) -> bool {
+        let cabe = posicao.checked_add(8).is_some_and(|f| f <= self.tamanho);
+        if cabe {
+            // SAFETY: a posição foi conferida; antes de `proteger`, tudo é gravável e só a carga,
+            // que é feita por uma thread de cada vez, usa a imagem.
+            unsafe { ((self.base() + posicao) as *mut usize).write_unaligned(valor) };
+        }
+        cabe
+    }
+
+    /// Dá a cada seção só as permissões que ela declara. Devolve a proteção de cada página.
+    pub fn proteger(&self) -> Result<Vec<u32>, Erro> {
+        proteger(&self.memoria, &self.secoes, self.cabecalhos, self.tamanho).map_err(Erro::formato)
+    }
+
+    /// Só a memória, sem permissão de gravar nem executar.
+    pub fn so_leitura(self) -> Result<Memoria, Erro> {
+        let ler = Permissao {
+            ler: true,
+            gravar: false,
+            executar: false,
+        };
+        let r = self.memoria.proteger(0, self.tamanho, ler);
+        r.map_err(|_| Erro::memoria())?;
+        Ok(self.memoria)
     }
 }
 
 /// Lê o diretório TLS da imagem já relocada, onde os endereços são absolutos.
-fn ler_tls(imagem: &mut [u8], posicao: usize, base: usize) -> Result<Tls, String> {
+fn ler_tls(imagem: &mut [u8], posicao: usize, base: usize, numero: u32) -> Result<Tls, String> {
     const FORA: &str = "diretório TLS fora da imagem";
     let ler = |imagem: &[u8], posicao: usize| -> Result<usize, String> {
         let b = imagem.get(posicao..posicao.saturating_add(8)).ok_or(FORA)?;
@@ -195,8 +234,7 @@ fn ler_tls(imagem: &mut [u8], posicao: usize, base: usize) -> Result<Tls, String
         Vec::new()
     };
     modelo.resize(modelo.len() + zeros, 0);
-    // Só existe um módulo com TLS, então o índice dele é zero.
-    copiar(imagem, indice.wrapping_sub(base), &[0; 4])?;
+    copiar(imagem, indice.wrapping_sub(base), &numero.to_le_bytes())?;
 
     let mut lista = Vec::new();
     if avisos != 0 {
@@ -251,7 +289,12 @@ fn relocar(imagem: &mut [u8], posicao: usize, tipo: u8, diferenca: usize) -> Res
 }
 
 /// Devolve a proteção de cada página, com os números do Windows.
-fn proteger(memoria: &Memoria, e: &Executavel, tamanho: usize) -> Result<Vec<u32>, String> {
+fn proteger(
+    memoria: &Memoria,
+    secoes: &[Secao],
+    cabecalhos: usize,
+    tamanho: usize,
+) -> Result<Vec<u32>, String> {
     let nada = Permissao {
         ler: false,
         gravar: false,
@@ -277,13 +320,9 @@ fn proteger(memoria: &Memoria, e: &Executavel, tamanho: usize) -> Result<Vec<u32
         }
     };
     aplicar(0, tamanho, nada)?;
-    aplicar(
-        0,
-        (e.tamanho_cabecalhos as usize).min(tamanho),
-        Permissao { ler: true, ..nada },
-    )?;
+    aplicar(0, cabecalhos.min(tamanho), Permissao { ler: true, ..nada })?;
     let mut livre = PAGINA;
-    for s in &e.secoes {
+    for s in secoes {
         let ocupado = if s.tamanho_memoria != 0 {
             s.tamanho_memoria
         } else {

@@ -1,11 +1,11 @@
 //! N01: executa um programa Win32 de console. Requisitos em `specs/N01/SPEC.md`.
 //! Uso: `basculante [--base <hexadecimal>] <programa.exe> [argumentos]`
 
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+use basculante_kernel32::{executar, Programa};
 use std::process::ExitCode;
 
 mod comando;
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-mod imagem;
 
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn main() -> ExitCode {
@@ -28,17 +28,18 @@ fn main() -> ExitCode {
         eprintln!("uso: basculante [--base <hexadecimal>] <programa.exe> [argumentos]");
         return ExitCode::from(2);
     };
-    let carregada = std::fs::read(&arquivo)
-        .map_err(|e| e.to_string())
-        .and_then(|dados| imagem::Imagem::carregar(&dados, base));
-    let linha = comando::linha(std::iter::once(arquivo.clone()).chain(args));
-    let caminho = comando::caminho(arquivo.as_ref());
-    match carregada
-        .and_then(|imagem| imagem.executar(caminho, comando::caminho(".".as_ref()), linha))
-    {
+    let programa = Programa {
+        base,
+        caminho: comando::caminho(arquivo.as_ref()),
+        pasta: comando::caminho(".".as_ref()),
+        linha_de_comando: comando::linha(std::iter::once(arquivo.clone()).chain(args)),
+        arquivo: arquivo.clone().into(),
+    };
+    // SAFETY: é a única chamada, e quem usa o comando pediu para executar este programa.
+    match unsafe { executar(programa) } {
         Ok(nunca) => match nunca {},
         Err(e) => {
-            eprintln!("basculante: {}: {e}", arquivo.to_string_lossy());
+            eprintln!("basculante: {}: {}", arquivo.to_string_lossy(), e.texto);
             ExitCode::from(127)
         }
     }
@@ -52,16 +53,21 @@ fn filho(numero: i32) -> ExitCode {
         eprintln!("basculante: --filho é só para uso interno");
         return ExitCode::from(2);
     };
-    let resultado = std::fs::read(&r.programa)
-        .map_err(|e| e.to_string())
-        .and_then(|dados| imagem::Imagem::carregar(&dados, None))
-        .and_then(|imagem| imagem.executar(r.caminho, r.pasta, r.linha));
-    match resultado {
+    let programa = Programa {
+        arquivo: r.programa.clone(),
+        base: None,
+        caminho: r.caminho,
+        linha_de_comando: r.linha,
+        pasta: r.pasta,
+    };
+    // SAFETY: é a única chamada, e o programa que nos abriu pediu para executar este.
+    match unsafe { executar(programa) } {
         Ok(nunca) => match nunca {},
         Err(e) => {
-            const FUNCAO_NAO_ACHADA: u32 = 0xc000_0139;
-            eprintln!("basculante: {}: {e}", r.programa.display());
-            basculante_plataforma::encerrar(FUNCAO_NAO_ACHADA)
+            if e.nosso {
+                eprintln!("basculante: {}: {}", r.programa.display(), e.texto);
+            }
+            basculante_plataforma::encerrar(e.saida)
         }
     }
 }

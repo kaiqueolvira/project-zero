@@ -166,6 +166,22 @@ void inicio(void) {
     VERBOOL(VirtualProtect((void *)paginas, 1, 2, 0));
     PROTEGER(paginas, 1, 4);
 
+    escrever("-- consulta\n");
+    struct { u64 inicio, dono; u32 original, parte; u64 tamanho; u32 estado, protecao, tipo, sobra; } r;
+    u64 base = (u64)GetModuleHandleW(0);
+#define CONSULTAR(p, com_tamanho) do { u64 onde = (u64)(p); numero("consulta", (u32)VirtualQuery((void *)onde, &r, sizeof r)); numero("  pagina", r.inicio == (onde & ~4095ull)); \
+    numero("  do programa", r.dono == base); numero("  original", r.original); numero("  estado", r.estado); numero("  protecao", r.protecao == 8 ? 4 : r.protecao); numero("  tipo", r.tipo); \
+    if (com_tamanho) numero("  tamanho", (u32)r.tamanho); } while (0)
+    CONSULTAR(base, 1); CONSULTAR(base + 100, 1); CONSULTAR(&inicio, 1); CONSULTAR("texto", 1); CONSULTAR(paginas, 0);
+    PROTEGER(paginas + 4096, 1, 2); CONSULTAR(paginas + 4096, 1); PROTEGER(paginas + 4096, 1, 1); CONSULTAR(paginas + 5000, 1); PROTEGER(paginas + 4096, 1, 4);
+    CONSULTAR(&r, 0); CONSULTAR(HeapAlloc(GetProcessHeap(), 0, 10), 0);
+    r.dono = 5; r.original = 5; VERBOOL(VirtualQuery((void *)16, &r, sizeof r)); numero("  estado", r.estado); numero("  protecao", r.protecao); numero("  tipo", r.tipo); numero("  dono", (u32)r.dono); numero("  original", r.original); numero("  inicio", (u32)r.inicio);
+    VER(VirtualQuery(&inicio, &r, sizeof r - 1)); VER(VirtualQuery(&inicio, &r, 100)); VER(VirtualQuery(&inicio, 0, sizeof r)); VER(VirtualQuery((void *)~0ull, &r, sizeof r)); VER(VirtualQuery((void *)0x800000000000ull, &r, sizeof r)); VER(VirtualQuery((void *)0x7ffffffeffffull, &r, sizeof r)); VER(VirtualQuery((void *)0x7fffffff0000ull, &r, sizeof r));
+    struct { u16 tipo, nada; u32 pagina; u64 menor, maior, mascara; u32 quantos, modelo, passo; u16 nivel, revisao; } maquina;
+    GetSystemInfo(&maquina); u32 bits = 0; for (u64 b = maquina.mascara; b; b &= b - 1) bits++;
+    numero("tipo", maquina.tipo); numero("pagina", maquina.pagina); numero("menor", (u32)maquina.menor); numero("maior", maquina.maior == 0x7ffffffeffffull); numero("quantos", bits == maquina.quantos && bits > 0);
+    numero("modelo", maquina.modelo); numero("passo", maquina.passo); numero("nivel", maquina.nivel); numero("revisao", maquina.revisao);
+
     escrever("-- diversos\n");
     _Alignas(16) u64 secao[5], lista[2] = {1, 2}, t1, t2, info[13];
     VER(InitializeCriticalSectionAndSpinCount(secao, 4000));

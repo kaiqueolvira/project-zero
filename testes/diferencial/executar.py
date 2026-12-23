@@ -11,6 +11,7 @@ sys.path.insert(0, str(RAIZ / "testes/programas"))
 import compilar
 DISTRO = "Ubuntu-24.04"
 TODOS = ("ola", "retorno", "erros", "sistema", "ola_c", "linguagem", "arquivos", "arquivos_c")
+TODOS += (*(f"dlls:{v}" for v in "ligacao contagem nomes pastas modos falhas threads excecao fim_noutra fim_normal explode programa_tls".split()), "dlls_cpp")
 TODOS += ("excecoes", "excecoes_cpp", "desenrolar", "threads", "threads_cpp", *(f"processos:parte:{v}" for v in "basico suspenso linhas procura heranca padroes ambiente pipes biblioteca".split()), *(f"fatal:{v}" for v in "acesso codigo filtro continua troca abort rapida pilha ilegal parada no_final sair em_thread sair_em_thread principal_sai thread_esquecida".split()))
 SO_WINDOWS = "--windows" in sys.argv
 PEDIDOS = [a for a in sys.argv[1:] if a != "--windows"]
@@ -33,7 +34,8 @@ def no_linux(p): p = str(p); return f"/mnt/{p[0].lower()}{p[2:]}".replace("\\", 
 def rodar(cmd, prazo=60, entrada=b""): r = subprocess.run(cmd, input=entrada, capture_output=True, timeout=prazo, env=AMBIENTE); return r.returncode, r.stdout, r.stderr
 def no_windows(nome, args=(), entrada=b""):
     """Código da thread principal, saída e erro. O do processo varia quando a entrada devolve (E1 da N01)."""
-    with tempfile.TemporaryDirectory() as raiz, tempfile.TemporaryFile() as s, tempfile.TemporaryFile() as e, tempfile.TemporaryFile() as i:
+    # O Windows às vezes demora a encerrar um processo, que segura a pasta; isso não muda o resultado.
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as raiz, tempfile.TemporaryFile() as s, tempfile.TemporaryFile() as e, tempfile.TemporaryFile() as i:
         i.write(entrada); i.seek(0); pasta = pathlib.Path(raiz, PASTA); pasta.mkdir()
         si = subprocess.STARTUPINFO(); si.dwFlags = subprocess.STARTF_USESTDHANDLES
         si.hStdInput, si.hStdOutput, si.hStdError = (msvcrt.get_osfhandle(f.fileno()) for f in (i, s, e))
@@ -50,6 +52,7 @@ def no_windows(nome, args=(), entrada=b""):
             if _winapi.WaitForSingleObject(processo, 1000):
                 try: _winapi.TerminateProcess(processo, 1)
                 except PermissionError: pass  # já estava encerrando
+                _winapi.WaitForSingleObject(processo, 5000)
             _winapi.CloseHandle(thread); _winapi.CloseHandle(processo)
         s.seek(0); e.seek(0); return codigo.value, s.read(), e.read()
 def linux(arquivo, *op, args=(), entrada=b""):

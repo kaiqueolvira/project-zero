@@ -6,6 +6,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+basculante-formatos = { path = "../../formatos" }
 basculante-plataforma = { path = "../../plataforma" }
 
 [lints.rust]

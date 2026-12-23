@@ -1,5 +1,6 @@
 //! Nossa implementação de `kernel32`, pelo comportamento documentado e observado.
-//! Requisitos em `specs/N01/SPEC.md` (R8 a R22), `specs/A01`, `specs/A02` e `specs/N04`.
+//! Requisitos em `specs/N01/SPEC.md` (R8 a R24), `specs/A01`, `specs/A02`,
+//! `specs/N02` e `specs/N04`.
 //!
 //! As funções recebem ponteiros do programa. Como no Windows, ponteiro inválido derruba o processo.
 #![cfg(all(target_os = "linux", target_arch = "x86_64"))]
@@ -13,7 +14,9 @@ mod criacao;
 mod desenrolar;
 mod excecoes;
 mod heap;
+mod imagem;
 mod memoria;
+mod modulos;
 mod objetos;
 mod por_thread;
 mod processo;
@@ -22,8 +25,10 @@ mod texto;
 mod thread;
 
 pub use criacao::{receber, Recebido};
-pub use processo::{executar, Processo};
-pub use thread::Tls;
+pub use modulos::Erro;
+pub use processo::{executar, Programa};
+
+use thread::Tls;
 
 use std::cell::Cell;
 
@@ -53,6 +58,7 @@ const ERRO_FUNCAO_NAO_ACHADA: u32 = 127;
 const ERRO_SEM_SUPORTE: u32 = 120;
 const ERRO_POSICAO_NEGATIVA: u32 = 131;
 const ERRO_PASTA_NAO_VAZIA: u32 = 145;
+const ERRO_ORDINAL_INVALIDO: u32 = 182;
 const ERRO_JA_EXISTE: u32 = 183;
 const ERRO_NAO_E_PROGRAMA: u32 = 193;
 const ERRO_VARIAVEL_NAO_ACHADA: u32 = 203;
@@ -65,7 +71,9 @@ const ERRO_SEMAFORO_CHEIO: u32 = 298;
 const ERRO_ACESSO_A_MEMORIA: u32 = 998;
 const ERRO_OPCOES_INVALIDAS: u32 = 1004;
 const ERRO_TEXTO_INVALIDO: u32 = 1113;
+const ERRO_ENTRADA_FALHOU: u32 = 1114;
 const ERRO_PRAZO_ACABOU: u32 = 1460;
+const ERRO_PEDIDO_INVALIDO: u32 = 15700;
 
 thread_local! {
     static ULTIMO_ERRO: Cell<u32> = const { Cell::new(0) };
@@ -140,6 +148,7 @@ macro_rules! pendentes {
 funcoes! {
     b"AcquireSRWLockExclusive" => sincronia::acquire_srw_lock_exclusive,
     b"AcquireSRWLockShared" => sincronia::acquire_srw_lock_shared,
+    b"AddDllDirectory" => modulos::add_dll_directory,
     b"AddVectoredContinueHandler" => excecoes::add_vectored_continue_handler,
     b"AddVectoredExceptionHandler" => excecoes::add_vectored_exception_handler,
     b"CloseHandle" => canais::close_handle,
@@ -161,6 +170,7 @@ funcoes! {
     b"DeleteCriticalSection" => sincronia::delete_critical_section,
     b"DeleteFileW" => arquivos::delete_file,
     b"DeleteProcThreadAttributeList" => criacao::delete_attribute_list,
+    b"DisableThreadLibraryCalls" => modulos::disable_thread_library_calls,
     b"DuplicateHandle" => canais::duplicate_handle,
     b"EncodePointer" => processo::encode_pointer,
     b"EnterCriticalSection" => sincronia::enter_critical_section,
@@ -177,8 +187,8 @@ funcoes! {
     b"FlsSetValue" => por_thread::fls_set_value,
     b"FlushFileBuffers" => canais::flush_file_buffers,
     b"FreeEnvironmentStringsW" => ambiente::free_environment_strings,
-    b"FreeLibrary" => processo::free_library,
-    b"FreeLibraryAndExitThread" => thread::free_library_and_exit_thread,
+    b"FreeLibrary" => modulos::free_library,
+    b"FreeLibraryAndExitThread" => modulos::free_library_and_exit_thread,
     b"GetACP" => texto::get_acp,
     b"GetCPInfo" => texto::get_cp_info,
     b"GetCommandLineA" => processo::get_command_line_a,
@@ -190,6 +200,7 @@ funcoes! {
     b"GetCurrentProcessId" => processo::get_current_process_id,
     b"GetCurrentThread" => thread::get_current_thread,
     b"GetCurrentThreadId" => processo::get_current_thread_id,
+    b"GetDllDirectoryW" => modulos::get_dll_directory,
     b"GetEnvironmentStringsW" => ambiente::get_environment_strings,
     b"GetEnvironmentVariableA" => ambiente::get_environment_variable_a,
     b"GetEnvironmentVariableW" => ambiente::get_environment_variable_w,
@@ -202,15 +213,19 @@ funcoes! {
     b"GetFullPathNameW" => caminhos::get_full_path_name,
     b"GetHandleInformation" => canais::get_handle_information,
     b"GetLastError" => get_last_error,
-    b"GetModuleFileNameW" => processo::get_module_file_name,
-    b"GetModuleHandleExW" => processo::get_module_handle_ex,
-    b"GetModuleHandleW" => processo::get_module_handle,
+    b"GetModuleFileNameA" => modulos::get_module_file_name_a,
+    b"GetModuleFileNameW" => modulos::get_module_file_name_w,
+    b"GetModuleHandleA" => modulos::get_module_handle_a,
+    b"GetModuleHandleExA" => modulos::get_module_handle_ex_a,
+    b"GetModuleHandleExW" => modulos::get_module_handle_ex_w,
+    b"GetModuleHandleW" => modulos::get_module_handle_w,
     b"GetOEMCP" => texto::get_acp,
-    b"GetProcAddress" => processo::get_proc_address,
+    b"GetProcAddress" => modulos::get_proc_address,
     b"GetProcessHeap" => heap::get_process_heap,
     b"GetProcessId" => criacao::get_process_id,
     b"GetStartupInfoW" => criacao::get_startup_info,
     b"GetStdHandle" => canais::get_std_handle,
+    b"GetSystemInfo" => memoria::get_system_info,
     b"GetSystemTimeAsFileTime" => processo::get_system_time_as_file_time,
     b"GetThreadId" => thread::get_thread_id,
     b"GetThreadPriority" => thread::get_thread_priority,
@@ -239,7 +254,10 @@ funcoes! {
     b"IsProcessorFeaturePresent" => processo::is_processor_feature_present,
     b"IsValidCodePage" => texto::is_valid_code_page,
     b"LeaveCriticalSection" => sincronia::leave_critical_section,
-    b"LoadLibraryExW" => processo::load_library_ex,
+    b"LoadLibraryA" => modulos::load_library_a,
+    b"LoadLibraryExA" => modulos::load_library_ex_a,
+    b"LoadLibraryExW" => modulos::load_library_ex_w,
+    b"LoadLibraryW" => modulos::load_library_w,
     b"MoveFileExW" => arquivos::move_file_ex,
     b"MultiByteToWideChar" => texto::multi_byte_to_wide_char,
     b"OpenEventW" => objetos::open_event_w,
@@ -257,6 +275,7 @@ funcoes! {
     b"ReleaseSRWLockShared" => sincronia::release_srw_lock_shared,
     b"ReleaseSemaphore" => objetos::release_semaphore,
     b"RemoveDirectoryW" => arquivos::remove_directory,
+    b"RemoveDllDirectory" => modulos::remove_dll_directory,
     b"RemoveVectoredContinueHandler" => excecoes::remove_vectored_continue_handler,
     b"RemoveVectoredExceptionHandler" => excecoes::remove_vectored_exception_handler,
     b"ResetEvent" => objetos::reset_event,
@@ -270,6 +289,8 @@ funcoes! {
     b"RtlVirtualUnwind" => excecoes::virtual_unwind,
     b"SetConsoleCtrlHandler" => processo::set_console_ctrl_handler,
     b"SetCurrentDirectoryW" => caminhos::set_current_directory,
+    b"SetDefaultDllDirectories" => modulos::set_default_dll_directories,
+    b"SetDllDirectoryW" => modulos::set_dll_directory,
     b"SetEndOfFile" => canais::set_end_of_file,
     b"SetEnvironmentVariableA" => ambiente::set_environment_variable_a,
     b"SetEnvironmentVariableW" => ambiente::set_environment_variable_w,
@@ -300,6 +321,7 @@ funcoes! {
     b"UnhandledExceptionFilter" => excecoes::unhandled_exception_filter,
     b"UpdateProcThreadAttribute" => criacao::update_attribute,
     b"VirtualProtect" => memoria::virtual_protect,
+    b"VirtualQuery" => memoria::virtual_query,
     b"WaitForMultipleObjects" => objetos::wait_for_multiple_objects,
     b"WaitForMultipleObjectsEx" => objetos::wait_for_multiple_objects_ex,
     b"WaitForSingleObject" => objetos::wait_for_single_object,

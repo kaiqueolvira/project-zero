@@ -6,7 +6,6 @@ version = 4
 name = "basculante-carregador"
 version = "0.1.0"
 dependencies = [
- "basculante-formatos",
  "basculante-kernel32",
  "basculante-plataforma",
 ]
@@ -26,6 +25,7 @@ version = "0.1.0"
 name = "basculante-kernel32"
 version = "0.1.0"
 dependencies = [
+ "basculante-formatos",
  "basculante-plataforma",
 ]
 

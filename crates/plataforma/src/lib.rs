@@ -71,6 +71,12 @@ pub struct Memoria {
     tamanho: usize,
 }
 
+// SAFETY: a região tem um só dono e não depende da thread que a criou.
+unsafe impl Send for Memoria {}
+// SAFETY: por referência comum só se lê o endereço e se troca a permissão, e o conteúdo exige
+// acesso único.
+unsafe impl Sync for Memoria {}
+
 impl Memoria {
     /// Reserva para leitura e gravação. Só fica em `onde` se o lugar estiver livre.
     pub fn reservar(onde: Option<usize>, tamanho: usize) -> Option<Self> {
@@ -147,6 +153,63 @@ pub unsafe fn proteger(endereco: usize, tamanho: usize, p: Permissao) -> Result<
     }
 }
 
+/// Trecho do espaço de endereços com o mesmo uso.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Regiao {
+    pub inicio: usize,
+    pub fim: usize,
+    /// `None` se o trecho estiver livre.
+    pub permissao: Option<Permissao>,
+}
+
+/// Trecho que contém o endereço, na lista `/proc/self/maps`: `inicio-fim rwxp ...`, em ordem.
+fn regiao_na_lista(lista: &str, endereco: usize) -> Regiao {
+    let mut livre = 0;
+    for linha in lista.lines() {
+        let mut campos = linha.split(' ');
+        let faixa = campos.next().and_then(|f| f.split_once('-'));
+        let numero = |t| usize::from_str_radix(t, 16).ok();
+        let Some((inicio, fim)) = faixa.and_then(|(i, f)| Some((numero(i)?, numero(f)?))) else {
+            continue;
+        };
+        if endereco < inicio {
+            return Regiao {
+                inicio: livre,
+                fim: inicio,
+                permissao: None,
+            };
+        }
+        if endereco < fim {
+            let letras = campos.next().unwrap_or("");
+            return Regiao {
+                inicio,
+                fim,
+                permissao: Some(Permissao {
+                    ler: letras.contains('r'),
+                    gravar: letras.contains('w'),
+                    executar: letras.contains('x'),
+                }),
+            };
+        }
+        livre = fim;
+    }
+    Regiao {
+        inicio: livre,
+        fim: usize::MAX,
+        permissao: None,
+    }
+}
+
+pub fn regiao(endereco: usize) -> Option<Regiao> {
+    let lista = std::fs::read_to_string("/proc/self/maps").ok()?;
+    Some(regiao_na_lista(&lista, endereco))
+}
+
+/// Quantos processadores este processo pode usar.
+pub fn processadores() -> usize {
+    std::thread::available_parallelism().map_or(1, |n| n.get())
+}
+
 /// Encerra o processo na hora, com todas as threads.
 pub fn encerrar(codigo: u32) -> ! {
     processos::anotar_fim(codigo);
@@ -192,5 +255,25 @@ pub fn limites_da_pilha() -> Option<(usize, usize)> {
         let r = pthread_attr_getstack(a, &mut inicio, &mut tamanho);
         pthread_attr_destroy(a);
         (r == 0).then_some((inicio as usize, inicio as usize + tamanho))
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn acha_regiao_na_lista() {
+        let lista = "1000-3000 r-xp 00000000 08:01 1 /x\n5000-6000 rw-p 00000000 00:00 0\n";
+        let ver = |e| {
+            let r = regiao_na_lista(lista, e);
+            let p = r.permissao.map(|p| (p.ler, p.gravar, p.executar));
+            (r.inicio, r.fim, p)
+        };
+        assert_eq!(ver(0), (0, 0x1000, None));
+        assert_eq!(ver(0x2fff), (0x1000, 0x3000, Some((true, false, true))));
+        assert_eq!(ver(0x3000), (0x3000, 0x5000, None));
+        assert_eq!(ver(0x5000), (0x5000, 0x6000, Some((true, true, false))));
+        assert_eq!(ver(0x6000), (0x6000, usize::MAX, None));
     }
 }

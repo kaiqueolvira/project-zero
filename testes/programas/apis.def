@@ -5,6 +5,7 @@ CreateDirectoryW
 CreateFileW
 DeleteCriticalSection
 DeleteFileW
+DisableThreadLibraryCalls
 EncodePointer
 EnterCriticalSection
 ExitProcess
@@ -35,6 +36,7 @@ GetProcAddress
 GetProcessHeap
 GetStartupInfoW
 GetStdHandle
+GetSystemInfo
 GetSystemTimeAsFileTime
 HeapAlloc
 HeapFree
@@ -50,6 +52,7 @@ LoadLibraryExW
 MoveFileExW
 MultiByteToWideChar
 QueryPerformanceCounter
+RaiseException
 ReadFile
 RemoveDirectoryW
 SetCurrentDirectoryW
@@ -64,5 +67,6 @@ TlsFree
 TlsGetValue
 TlsSetValue
 VirtualProtect
+VirtualQuery
 WideCharToMultiByte
 WriteFile

@@ -113,7 +113,7 @@ pub unsafe extern "win64" fn set_environment_variable_a(nome: *const u8, v: *con
 ///
 /// # Safety
 /// `para` precisa ter `cabe` itens graváveis.
-unsafe fn entregar<T: Copy + Default>(texto: &[T], para: *mut T, cabe: u32) -> u32 {
+pub unsafe fn entregar<T: Copy + Default>(texto: &[T], para: *mut T, cabe: u32) -> u32 {
     let cabe = if para.is_null() { 0 } else { cabe as usize };
     // SAFETY: garantido por quem chama.
     unsafe {

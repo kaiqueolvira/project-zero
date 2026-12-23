@@ -494,7 +494,7 @@ fn passo(tipo: u32, c: &mut Contexto, antes: &mut Contexto) -> Passo {
         }
     }
     let rip = c.rip;
-    let Some((base, funcao)) = processo::funcao_em(rip) else {
+    let Some((base, funcao)) = modulos::funcao_em(rip) else {
         // Função sem tabela não mexe na pilha: o topo é o endereço de retorno.
         // SAFETY: a pilha foi conferida.
         c.rip = unsafe { *(rsp as *const u64) };
@@ -747,7 +747,7 @@ pub unsafe extern "win64" fn lookup_function_entry(
     base: *mut u64,
     _historico: usize,
 ) -> *const Funcao {
-    match processo::funcao_em(rip) {
+    match modulos::funcao_em(rip) {
         Some((b, f)) => {
             // SAFETY: garantido por quem chama.
             unsafe { base.write(b) };
@@ -755,7 +755,7 @@ pub unsafe extern "win64" fn lookup_function_entry(
         }
         None => {
             // SAFETY: garantido por quem chama.
-            unsafe { base.write(processo::imagem_em(rip as usize).unwrap_or(0) as u64) };
+            unsafe { base.write(modulos::imagem_em(rip as usize).unwrap_or(0) as u64) };
             std::ptr::null()
         }
     }
@@ -789,7 +789,7 @@ pub unsafe extern "win64" fn virtual_unwind(
 /// # Safety
 /// `base` precisa ser gravável.
 pub unsafe extern "win64" fn pc_to_file_header(rip: usize, base: *mut usize) -> usize {
-    let achada = processo::imagem_em(rip).unwrap_or(0);
+    let achada = modulos::imagem_em(rip).unwrap_or(0);
     // SAFETY: garantido por quem chama.
     unsafe { base.write(achada) };
     achada

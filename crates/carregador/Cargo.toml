@@ -10,7 +10,6 @@ name = "basculante"
 path = "src/main.rs"
 
 [dependencies]
-basculante-formatos = { path = "../formatos" }
 basculante-kernel32 = { path = "../dlls/kernel32" }
 basculante-plataforma = { path = "../plataforma" }
 
