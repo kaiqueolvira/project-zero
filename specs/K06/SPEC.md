@@ -31,7 +31,7 @@ Microsoft Learn: `CreateFileW`, `ReadFile`, `WriteFile`, `CancelIo`, `CancelIoEx
 - **R11** Um disco sem resposta por um minuto não é mais usado, e os pedidos falham. O resto do sistema continua.
 
 ## Experimentos
-- `basculante-diferencial <n> <semente> arquivos`: operações sorteadas com 12 nomes, acesso, compartilhamento e opções variados. 30.000 sequências em duas sementes, comparadas em FAT32 e exFAT.
+- `basculante-diferencial <n> <semente> arquivos`: operações sorteadas com 12 nomes, acesso, compartilhamento e opções variados. 30.000 sequências em duas sementes serviram para achar e corrigir diferenças; depois, 6.000 de outra semente saíram iguais. Sequências alternadas em FAT32 e exFAT.
 - `basculante-diferencial 1 1 cancelar`: 22 regras de pedidos pendentes e cancelamento, medidas com pipes, porque uma leitura de arquivo termina antes de dar tempo de cancelar.
 
 Diferenças conhecidas:
