@@ -563,7 +563,7 @@ pub unsafe extern "win64" fn set_file_time(
         // SAFETY: não é nulo, e quem chama garante que é legível.
         let t = (!p.is_null()).then(|| unsafe { p.read_unaligned() });
         t.filter(|t| *t != 0 && *t != u64::MAX)
-            .map(processo::tempo_para)
+            .map(tempo::tempo_para)
     };
     let (a, m) = (ler(acessado), ler(alterado));
     verdade(do_disco(handle, |f, _| f.datar(a, m).map_err(traduzir)))

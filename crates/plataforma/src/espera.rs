@@ -55,14 +55,18 @@ pub fn acordar_comum(onde: &AtomicU32, quantos: i32) {
     unsafe { syscall(FUTEX, endereco, ACORDAR & !SO_AQUI, quantos) };
 }
 
-/// Há quanto tempo o computador está ligado.
-pub fn ligado_ha() -> Duration {
-    const DESDE_O_INICIO: c_int = 7;
+/// Um dos relógios do hospedeiro.
+pub(crate) fn relogio(qual: c_int) -> Duration {
     let mut t = Tempo {
         segundos: 0,
         nanos: 0,
     };
     // SAFETY: a estrutura é local e gravável.
-    unsafe { clock_gettime(DESDE_O_INICIO, &mut t) };
+    unsafe { clock_gettime(qual, &mut t) };
     Duration::new(t.segundos as u64, t.nanos as u32)
+}
+
+/// Há quanto tempo o computador está ligado.
+pub fn ligado_ha() -> Duration {
+    relogio(7)
 }

@@ -57,7 +57,6 @@ E/S assíncrona, trava de trechos, mapeamento em memória, fluxos alternativos, 
 - Caminhos de rede dão sempre erro 53.
 - A partilha só é controlada dentro do processo.
 - Dos atributos, só existem pasta, comum e só leitura, este último em arquivos. Pedir só leitura em pasta dá sucesso sem efeito.
-- Datas locais são tratadas como UTC até a parte A08.
 - Nomes que não são UTF-8 válido não aparecem na busca.
 
 ## Critérios de aceite

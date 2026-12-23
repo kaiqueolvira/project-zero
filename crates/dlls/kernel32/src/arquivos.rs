@@ -298,7 +298,7 @@ pub unsafe extern "win64" fn get_file_attributes(nome: *const u16) -> u32 {
 
 /// Atributos, três datas e tamanho: o começo comum às estruturas de atributos e de busca.
 pub fn resumo(d: &Dados) -> [u32; 9] {
-    let datas = [d.criado, d.acessado, d.alterado].map(processo::tempo_de);
+    let datas = [d.criado, d.acessado, d.alterado].map(tempo::tempo_de);
     let mut r = [0; 9];
     r[0] = atributos(d);
     for (i, t) in datas.into_iter().enumerate() {

@@ -414,7 +414,8 @@ fn criar(mut p: Pedido) -> Result<Criado, u32> {
         &arquivos,
         erro,
         p.opcoes & SUSPENSO != 0,
-        move |codigo, da_thread| {
+        move |codigo, da_thread, tempos| {
+            tempo::terminou([&t2, &p2], tempos);
             objetos::terminou(&t2, da_thread);
             objetos::terminou(&p2, codigo);
         },

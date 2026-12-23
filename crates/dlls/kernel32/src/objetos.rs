@@ -47,6 +47,10 @@ pub struct Objeto {
     /// Outro processo, ou o dono da thread, se ela for de outro.
     pub filho: OnceLock<Arc<Filho>>,
     pub mapa: OnceLock<Arc<mapas::Mapa>>,
+    /// Quando a thread ou o processo começou, depois que alguém perguntou.
+    pub criado: OnceLock<u64>,
+    /// Tempos da thread ou do processo, depois que termina.
+    pub fim: OnceLock<tempo::Tempos>,
 }
 
 struct Esperador {
@@ -86,6 +90,8 @@ impl Objeto {
             thread,
             filho: OnceLock::new(),
             mapa: OnceLock::new(),
+            criado: OnceLock::new(),
+            fim: OnceLock::new(),
         })
     }
 

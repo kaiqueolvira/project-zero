@@ -1,6 +1,6 @@
 //! Nossa implementação de `kernel32`, pelo comportamento documentado e observado.
-//! Requisitos em `specs/N01/SPEC.md` (R8 a R24), `specs/N02` a `specs/N04` e `specs/A01` a
-//! `specs/A04`.
+//! Requisitos em `specs/N01/SPEC.md` (R8 a R24), `specs/N02` a `specs/N04`, `specs/A01` a
+//! `specs/A04` e `specs/A08`.
 //!
 //! As funções recebem ponteiros do programa. Como no Windows, ponteiro inválido derruba o processo.
 #![cfg(all(target_os = "linux", target_arch = "x86_64"))]
@@ -15,6 +15,7 @@ mod console;
 mod criacao;
 mod desenrolar;
 mod excecoes;
+mod fusos;
 mod globais;
 mod heap;
 mod imagem;
@@ -28,6 +29,7 @@ mod recursos;
 mod sincronia;
 mod teclado;
 mod tela;
+mod tempo;
 mod texto;
 mod thread;
 mod vidro;
@@ -173,6 +175,7 @@ funcoes! {
     b"AllocConsole" => console::alloc_console,
     b"AttachConsole" => console::attach_console,
     b"CloseHandle" => canais::close_handle,
+    b"CompareFileTime" => tempo::compare_file_time,
     b"CreateConsoleScreenBuffer" => console::create_screen_buffer,
     b"CreateDirectoryW" => arquivos::create_directory,
     b"CreateEventA" => objetos::create_event_a,
@@ -195,6 +198,7 @@ funcoes! {
     b"DeleteFileW" => arquivos::delete_file,
     b"DeleteProcThreadAttributeList" => criacao::delete_attribute_list,
     b"DisableThreadLibraryCalls" => modulos::disable_thread_library_calls,
+    b"DosDateTimeToFileTime" => tempo::dos_date_time_to_file_time,
     b"DuplicateHandle" => canais::duplicate_handle,
     b"EncodePointer" => processo::encode_pointer,
     b"EnterCriticalSection" => sincronia::enter_critical_section,
@@ -213,7 +217,9 @@ funcoes! {
     b"ExitProcess" => processo::exit_process,
     b"ExitThread" => thread::exit_thread,
     b"ExpandEnvironmentStringsW" => ambiente::expand_environment_strings,
-    b"FileTimeToSystemTime" => processo::file_time_to_system_time,
+    b"FileTimeToDosDateTime" => tempo::file_time_to_dos_date_time,
+    b"FileTimeToLocalFileTime" => tempo::file_time_to_local_file_time,
+    b"FileTimeToSystemTime" => tempo::file_time_to_system_time,
     b"FillConsoleOutputAttribute" => console::fill_output_attribute,
     b"FillConsoleOutputCharacterA" => console::fill_output_character_a,
     b"FillConsoleOutputCharacterW" => console::fill_output_character_w,
@@ -258,6 +264,7 @@ funcoes! {
     b"GetCurrentThread" => thread::get_current_thread,
     b"GetCurrentThreadId" => processo::get_current_thread_id,
     b"GetDllDirectoryW" => modulos::get_dll_directory,
+    b"GetDynamicTimeZoneInformation" => tempo::get_dynamic_time_zone_information,
     b"GetEnvironmentStringsW" => ambiente::get_environment_strings,
     b"GetEnvironmentVariableA" => ambiente::get_environment_variable_a,
     b"GetEnvironmentVariableW" => ambiente::get_environment_variable_w,
@@ -273,7 +280,7 @@ funcoes! {
     b"GetLargePageMinimum" => vizinhos::get_large_page_minimum,
     b"GetLargestConsoleWindowSize" => console::get_largest_window_size,
     b"GetLastError" => get_last_error,
-    b"GetLocalTime" => processo::get_system_time,
+    b"GetLocalTime" => tempo::get_local_time,
     b"GetLogicalDrives" => caminhos::get_logical_drives,
     b"GetModuleFileNameA" => modulos::get_module_file_name_a,
     b"GetModuleFileNameW" => modulos::get_module_file_name_w,
@@ -290,17 +297,23 @@ funcoes! {
     b"GetProcessHeap" => heap::get_process_heap,
     b"GetProcessHeaps" => heap::get_process_heaps,
     b"GetProcessId" => criacao::get_process_id,
+    b"GetProcessTimes" => tempo::get_process_times,
     b"GetStartupInfoW" => criacao::get_startup_info,
     b"GetStdHandle" => canais::get_std_handle,
     b"GetSystemInfo" => memoria::get_system_info,
-    b"GetSystemTime" => processo::get_system_time,
-    b"GetSystemTimeAsFileTime" => processo::get_system_time_as_file_time,
+    b"GetSystemTime" => tempo::get_system_time,
+    b"GetSystemTimeAdjustment" => tempo::get_system_time_adjustment,
+    b"GetSystemTimeAsFileTime" => tempo::get_system_time_as_file_time,
+    b"GetSystemTimePreciseAsFileTime" => tempo::get_system_time_as_file_time,
+    b"GetSystemTimes" => tempo::get_system_times,
     b"GetTempPathW" => caminhos::get_temp_path,
     b"GetThreadId" => thread::get_thread_id,
     b"GetThreadPriority" => thread::get_thread_priority,
-    b"GetTickCount" => thread::get_tick_count,
-    b"GetTickCount64" => thread::get_tick_count64,
-    b"GetTimeZoneInformation" => processo::get_time_zone_information,
+    b"GetThreadTimes" => tempo::get_thread_times,
+    b"GetTickCount" => tempo::get_tick_count,
+    b"GetTickCount64" => tempo::get_tick_count64,
+    b"GetTimeZoneInformation" => tempo::get_time_zone_information,
+    b"GetTimeZoneInformationForYear" => tempo::get_time_zone_information_for_year,
     b"GlobalAlloc" => globais::global_alloc,
     b"GlobalFlags" => globais::global_flags,
     b"GlobalFree" => globais::global_free,
@@ -361,6 +374,7 @@ funcoes! {
     b"LoadLibraryW" => modulos::load_library_w,
     b"LoadResource" => recursos::load_resource,
     b"LocalAlloc" => globais::local_alloc,
+    b"LocalFileTimeToFileTime" => tempo::local_file_time_to_file_time,
     b"LocalFlags" => globais::local_flags,
     b"LocalFree" => globais::global_free,
     b"LocalHandle" => globais::local_handle,
@@ -383,8 +397,11 @@ funcoes! {
     b"PeekConsoleInputW" => console::peek_input_w,
     b"PeekNamedPipe" => canais::peek_named_pipe,
     b"QueryDepthSList" => sincronia::query_depth_slist,
-    b"QueryPerformanceCounter" => processo::query_performance_counter,
-    b"QueryPerformanceFrequency" => processo::query_performance_frequency,
+    b"QueryPerformanceCounter" => tempo::query_performance_counter,
+    b"QueryPerformanceFrequency" => tempo::query_performance_frequency,
+    b"QueryProcessCycleTime" => tempo::query_process_cycle_time,
+    b"QueryThreadCycleTime" => tempo::query_thread_cycle_time,
+    b"QueryUnbiasedInterruptTime" => tempo::query_unbiased_interrupt_time,
     b"RaiseException" => excecoes::raise_exception,
     b"ReadConsoleA" => console::read_console_a,
     b"ReadConsoleInputA" => console::read_input_a,
@@ -431,6 +448,7 @@ funcoes! {
     b"SetCurrentDirectoryW" => caminhos::set_current_directory,
     b"SetDefaultDllDirectories" => modulos::set_default_dll_directories,
     b"SetDllDirectoryW" => modulos::set_dll_directory,
+    b"SetDynamicTimeZoneInformation" => tempo::set_time_zone_information,
     b"SetEndOfFile" => canais::set_end_of_file,
     b"SetEnvironmentVariableA" => ambiente::set_environment_variable_a,
     b"SetEnvironmentVariableW" => ambiente::set_environment_variable_w,
@@ -441,8 +459,11 @@ funcoes! {
     b"SetFileTime" => canais::set_file_time,
     b"SetHandleInformation" => canais::set_handle_information,
     b"SetLastError" => set_last_error,
+    b"SetLocalTime" => tempo::set_system_time,
     b"SetStdHandle" => canais::set_std_handle,
+    b"SetSystemTime" => tempo::set_system_time,
     b"SetThreadPriority" => thread::set_thread_priority,
+    b"SetTimeZoneInformation" => tempo::set_time_zone_information,
     b"SetUnhandledExceptionFilter" => excecoes::set_unhandled_exception_filter,
     b"SignalObjectAndWait" => objetos::signal_object_and_wait,
     b"SizeofResource" => recursos::sizeof_resource,
@@ -452,7 +473,9 @@ funcoes! {
     b"SleepEx" => thread::sleep_ex,
     b"SuspendThread" => thread::suspend_thread,
     b"SwitchToThread" => thread::switch_to_thread,
-    b"SystemTimeToTzSpecificLocalTime" => processo::system_time_to_tz_specific_local_time,
+    b"SystemTimeToFileTime" => tempo::system_time_to_file_time,
+    b"SystemTimeToTzSpecificLocalTime" => tempo::system_time_to_tz_specific_local_time,
+    b"SystemTimeToTzSpecificLocalTimeEx" => tempo::system_time_to_tz_specific_local_time_ex,
     b"TerminateProcess" => criacao::terminate_process,
     b"TlsAlloc" => por_thread::tls_alloc,
     b"TlsFree" => por_thread::tls_free,
@@ -461,6 +484,8 @@ funcoes! {
     b"TryAcquireSRWLockExclusive" => sincronia::try_acquire_srw_lock_exclusive,
     b"TryAcquireSRWLockShared" => sincronia::try_acquire_srw_lock_shared,
     b"TryEnterCriticalSection" => sincronia::try_enter_critical_section,
+    b"TzSpecificLocalTimeToSystemTime" => tempo::tz_specific_local_time_to_system_time,
+    b"TzSpecificLocalTimeToSystemTimeEx" => tempo::tz_specific_local_time_to_system_time_ex,
     b"UnhandledExceptionFilter" => excecoes::unhandled_exception_filter,
     b"UnmapViewOfFile" => mapas::unmap_view_of_file,
     b"UpdateProcThreadAttribute" => criacao::update_attribute,

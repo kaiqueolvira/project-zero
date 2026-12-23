@@ -4,7 +4,8 @@ use crate::canais::{objeto, por_na_tabela, Coisa, ESTA_THREAD};
 use crate::excecoes::{entrar, sair_para, trancar_reserva, RESERVA_DA_PILHA};
 use crate::objetos::{Estado, Objeto};
 use crate::*;
-use basculante_plataforma::espera::{acordar, esperar, ligado_ha};
+use basculante_plataforma::espera::{acordar, esperar};
+use basculante_plataforma::relogio;
 use basculante_plataforma::{
     definir_gs, faltas, id_da_thread, limites_da_pilha, processos, Memoria, PAGINA,
 };
@@ -295,6 +296,7 @@ fn terminar(o: &Arc<Objeto>, codigo: u32) {
     por_thread::encerrar();
     modulos::avisar_thread(3);
     processos::thread_terminou(id_da_thread(), codigo);
+    tempo::terminou([o], relogio::de_outro(id_da_thread(), true));
     objetos::terminou(o, codigo);
 }
 
@@ -366,6 +368,19 @@ pub unsafe extern "win64" fn get_exit_code_thread(handle: usize, codigo: *mut u3
     let achado = objeto(handle).and_then(|o| o.codigo_de_saida().ok_or(ERRO_HANDLE_INVALIDO));
     // SAFETY: garantido por quem chama.
     verdade(achado.map(|c| unsafe { codigo.write_unaligned(c) }))
+}
+
+/// A thread do handle, o número dela e se é deste processo. De outro processo só se conhece a
+/// principal, que o hospedeiro acha pelo número do processo.
+pub fn identificar(handle: usize) -> Result<(Arc<Objeto>, u32, bool), u32> {
+    let o = objeto(handle)?;
+    o.codigo_de_saida().ok_or(ERRO_HANDLE_INVALIDO)?;
+    let (id, daqui) = match (o.filho.get(), &o.thread) {
+        (Some(f), _) => (f.id, false),
+        (None, Some(t)) => (t.id.load(SeqCst), true),
+        _ => return Err(ERRO_HANDLE_INVALIDO),
+    };
+    Ok((o, id, daqui))
 }
 
 /// Outro processo, se o handle for da thread principal dele.
@@ -458,12 +473,4 @@ pub extern "win64" fn sleep_ex(ms: u32, _alerta: i32) -> u32 {
 pub extern "win64" fn switch_to_thread() -> i32 {
     std::thread::yield_now();
     VERDADEIRO
-}
-
-pub extern "win64" fn get_tick_count64() -> u64 {
-    ligado_ha().as_millis() as u64
-}
-
-pub extern "win64" fn get_tick_count() -> u32 {
-    get_tick_count64() as u32
 }

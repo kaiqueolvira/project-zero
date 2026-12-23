@@ -4,6 +4,7 @@
 
 use crate::arquivos::Arquivo;
 use crate::espera::{acordar_comum, esperar_comum};
+use crate::relogio::Tempos;
 use crate::{ultima_falha, Falha, Memoria, PAGINA};
 use std::ffi::{c_char, c_int, c_long, c_uint, c_void};
 use std::fs::File;
@@ -145,8 +146,8 @@ impl Filho {
             .ok()
     }
 
-    /// Espera o processo sumir e devolve os códigos dele e da thread principal.
-    fn aguardar(&self) -> (u32, u32) {
+    /// Espera o processo sumir e devolve os códigos dele e da thread principal, e os tempos.
+    fn aguardar(&self) -> (u32, u32, Option<Tempos>) {
         const POR_ID: c_int = 1;
         const TERMINADO: c_int = 4;
         const SEM_RECOLHER: c_int = 0x0100_0000;
@@ -162,6 +163,8 @@ impl Filho {
         } != 0
             && std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted
         {}
+        // Só dá para ler antes de recolher.
+        let tempos = crate::relogio::de_outro(self.id, false);
         let status = self.vivo().take().and_then(|mut f| f.wait().ok());
         let c = self.controle();
         c.terminar(match status.map(|s| (s.code(), s.signal())) {
@@ -173,14 +176,14 @@ impl Filho {
         c.mudar_estado(MORREU);
         let codigo = c.codigo.load(SeqCst);
         match c.thread_saiu.load(SeqCst) {
-            0 => (codigo, codigo),
-            _ => (codigo, c.thread_codigo.load(SeqCst)),
+            0 => (codigo, codigo, tempos),
+            _ => (codigo, c.thread_codigo.load(SeqCst), tempos),
         }
     }
 }
 
 /// Abre outro processo do carregador e espera ele preparar o programa. `ao_terminar` recebe os
-/// códigos do processo e da thread principal, em outra thread.
+/// códigos do processo e da thread principal e os tempos do processo, em outra thread.
 ///
 /// `herdados` ficam abertos no filho com os mesmos números.
 pub fn abrir(
@@ -188,7 +191,7 @@ pub fn abrir(
     herdados: &[Arquivo],
     erro: Option<Arquivo>,
     suspenso: bool,
-    ao_terminar: impl FnOnce(u32, u32) + Send + 'static,
+    ao_terminar: impl FnOnce(u32, u32, Option<Tempos>) + Send + 'static,
 ) -> Result<Arc<Filho>, Falha> {
     const FECHAR_AO_TROCAR: c_uint = 1;
     // SAFETY: o nome é um texto constante.
@@ -241,8 +244,8 @@ pub fn abrir(
     });
     let vigiado = filho.clone();
     let vigia = move || {
-        let (codigo, thread) = vigiado.aguardar();
-        ao_terminar(codigo, thread);
+        let (codigo, thread, tempos) = vigiado.aguardar();
+        ao_terminar(codigo, thread, tempos);
     };
     if let Err(e) = std::thread::Builder::new()
         .stack_size(128 << 10)

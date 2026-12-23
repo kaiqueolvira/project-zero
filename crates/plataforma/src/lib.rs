@@ -8,6 +8,7 @@ pub mod espera;
 pub mod faltas;
 pub mod paginas;
 pub mod processos;
+pub mod relogio;
 pub mod terminal;
 
 use std::ffi::{c_int, c_long, c_void};
