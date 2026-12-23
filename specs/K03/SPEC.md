@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | rascunho, etapa K1 escrita; código em `kernel/comum/src/{paginas,quadros}.rs` e `kernel/nucleo/src/memoria.rs` |
+| Estado | rascunho, etapa K1 implementada; código em `kernel/comum/src/{paginas,quadros}.rs` e `kernel/nucleo/src/memoria.rs` |
 | Analista | sessão assistida por IA, 22/12/2026 |
 | Revisor | pendente |
 | Exceção da seção 4 usada? | não |
@@ -28,8 +28,8 @@ Processos separados (K2), paginação em disco, memória compartilhada e página
 
 ## Critérios de aceite
 - [x] R1 a R3 testados no computador comum, com tabelas simuladas.
-- [ ] R4 e R5 e a ida e volta de uma página conferidos dentro do kernel (caso `inicio`).
-- [ ] Processo inválido morre sem derrubar o sistema (K2).
+- [x] R4 e R5 e a ida e volta de uma página conferidos dentro do kernel (caso `inicio`).
+- [x] Processo inválido morre sem derrubar o sistema (K2).
 - [ ] Fontes conferidas e spec revisada por uma pessoa.
 
 ## Revisão

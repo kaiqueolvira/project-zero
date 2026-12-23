@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | rascunho, etapa K1 escrita; código em `kernel/boot` |
+| Estado | rascunho, etapa K1 implementada; código em `kernel/boot` |
 | Analista | sessão assistida por IA, 22/12/2026 |
 | Revisor | pendente |
 | Exceção da seção 4 usada? | não |
@@ -25,8 +25,8 @@ O boot e o kernel são nossos dos dois lados, então nada aqui imita o Windows.
 - **R1** O arquivo fica em `\EFI\BOOT\BOOTX64.EFI`, o caminho padrão de mídia. Configuração e kernels vêm da mesma partição.
 - **R2** O kernel é um ELF64 executável de endereço fixo, para x86-64, com todos os trechos a partir de `0xffffffff80000000`. É recusado, antes de executar qualquer instrução, se estiver cortado ou tiver trecho desalinhado, sobreposto, fora da faixa ou ao mesmo tempo gravável e executável, ou entrada fora de trecho executável.
 - **R3** Cada trecho recebe só as permissões que declara, e o que não está no arquivo fica zerado.
-- **R4** Toda a memória física (no mínimo 4 GiB, e a tela) aparece também a partir de `0xffff800000000000`, sem permissão de executar.
-- **R5** O kernel começa com interrupções desligadas, pilha de 64 KiB alinhada e, no primeiro argumento, o endereço da entrega: marca, versão, opções, tela, raiz da ACPI e mapa de memória. Outra marca ou versão faz o kernel parar.
+- **R4** Toda a memória física usável (no mínimo 4 GiB, e a tela) aparece também a partir de `0xffff800000000000`, sem permissão de executar.
+- **R5** O kernel começa com interrupções desligadas, pilha de 64 KiB alinhada e, no primeiro argumento, o endereço da entrega: marca, versão, opções, tela, raiz da ACPI, programas e mapa de memória. Outra marca ou versão faz o kernel parar.
 - **R6** O mapa tem três tipos: livre, reservado e "do boot" (kernel, tabelas, pilha e entrega). Trecho que não couber na lista fica de fora e não é usado.
 - **R7** Só são aceitas telas de 32 bits com memória direta. Sem isso, o kernel segue só pela porta serial.
 - **R8** Se o mapa mudar antes de o firmware liberar a máquina, é lido de novo, até 5 vezes.
@@ -37,8 +37,8 @@ O boot e o kernel são nossos dos dois lados, então nada aqui imita o Windows.
 
 ## Critérios de aceite
 - [x] Arquivos ELF hostis recusados sem pânico (`kernel/comum/tests/k1.rs`).
-- [ ] O QEMU mostra texto do nosso kernel, na tela e na serial (casos `inicio` e `tela`).
-- [ ] Kernel inválido gera mensagem e não executa (caso `disco_ruim`).
+- [x] O QEMU mostra texto do nosso kernel, na tela e na serial (casos `inicio` e `tela`).
+- [x] Kernel inválido gera mensagem e não executa (caso `disco_ruim`).
 - [ ] Fontes conferidas e spec revisada por uma pessoa.
 
 ## Revisão

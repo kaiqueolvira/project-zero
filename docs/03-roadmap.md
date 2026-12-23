@@ -81,6 +81,8 @@ As cinco specs ainda aguardam revisão humana e fuzzing longo.
 | K4 | K11, D03, D04, D06, R01, R03, S05 | Boot em um PC real, com disco, USB e rede |
 | K5 | B03, K12, K13, D07, D09, D10, R07 | Boot seguro, NTFS com gravação e vídeo acelerado em um PC real |
 
+**Estado em 22/12/2026:** as provas da K1 e da K2 passam no QEMU, com teste automático ([como rodar](../kernel/README.md)). As dez partes continuam *parciais*: faltam, por exemplo, vários processadores, 1 h de relógio, jobs, toque e a revisão humana das specs.
+
 **Encontro das trilhas:** K3 depende da fase 2. K1 e K2 podem andar em paralelo com ela.
 
 ## Próximas cinco tarefas
@@ -99,4 +101,4 @@ As fases 0 e 1 são viáveis para uma pessoa. A fase 2 já é um projeto grande.
 
 ## Ferramentas
 
-Já presentes na máquina usada em 22/12/2026: git, Rust, clang, gcc, nasm, cmake, Python e o comando `wsl` com a distribuição Ubuntu-24.04, usada só para executar os testes. O QEMU não foi encontrado, mas só será necessário na K1.
+Já presentes na máquina usada em 22/12/2026: git, Rust, clang, gcc, nasm, cmake, Python e o comando `wsl` com a distribuição Ubuntu-24.04, usada só para executar os testes. Para a trilha K foram instalados depois o QEMU 11.2.0 (Scoop) e os alvos `x86_64-unknown-uefi` e `x86_64-unknown-none` do Rust.

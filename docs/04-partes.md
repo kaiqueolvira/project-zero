@@ -106,21 +106,21 @@ Uma linha por parte do [mapa](01-mapa-do-sistema.md). Quando a parte começa, as
 
 | ID | Parte | Depende de | Tarefas | Prova | Estado |
 |---|---|---|---|---|---|
-| B01 | Aplicativo de boot UEFI | — | Aplicativo UEFI; mapa de memória; carregar kernel | QEMU mostra texto do nosso kernel | a fazer |
-| B02 | Configuração de boot (formato próprio) | B01 | Formato de configuração; menu | Escolhe entre dois kernels | a fazer |
-| K01 | HAL e plataforma | B01 | Interrupções; relógio; ACPI; vários núcleos | Relógio estável por 1 h, em 4 núcleos | a fazer |
-| K03 | Memória virtual | K01 | Páginas; isolamento; mapeamento; paginação em disco | Processo inválido morre sem derrubar o sistema | a fazer |
+| B01 | Aplicativo de boot UEFI | — | Aplicativo UEFI; mapa de memória; carregar kernel | QEMU mostra texto do nosso kernel | parcial |
+| B02 | Configuração de boot (formato próprio) | B01 | Formato de configuração; menu | Escolhe entre dois kernels | parcial |
+| K01 | HAL e plataforma | B01 | Interrupções; relógio; ACPI; vários núcleos | Relógio estável por 1 h, em 4 núcleos | parcial |
+| K03 | Memória virtual | K01 | Páginas; isolamento; mapeamento; paginação em disco | Processo inválido morre sem derrubar o sistema | parcial |
 
 ## Fase K2 · Processos
 
 | ID | Parte | Depende de | Tarefas | Prova | Estado |
 |---|---|---|---|---|---|
-| K02 | Escalonador | K01, K03 | Troca de contexto; prioridades; espera | Teste de carga sem fome nem travamento | a fazer |
-| K04 | Gerenciador de objetos | K02 | Handles; nomes; eventos, mutex, semáforos | Testes de N05 passam no kernel próprio | a fazer |
-| K05 | Processos e threads | K02, K03, K04 | Criar e encerrar; modo usuário; jobs | Dois processos isolados alternando | a fazer |
-| D01 | PCI/PCIe | K01 | Enumerar; configurar; MSI | Lista igual à do QEMU | a fazer |
-| D02 | virtio (bloco, rede, vídeo) para máquina virtual | D01 | Bloco; rede; vídeo | Lê disco, envia pacote e desenha | a fazer |
-| D08 | Entrada: teclado, mouse, toque | K01 | Teclado; mouse; toque | Digitação e ponteiro no QEMU | a fazer |
+| K02 | Escalonador | K01, K03 | Troca de contexto; prioridades; espera | Teste de carga sem fome nem travamento | parcial |
+| K04 | Gerenciador de objetos | K02 | Handles; nomes; eventos, mutex, semáforos | Testes de N05 passam no kernel próprio | parcial |
+| K05 | Processos e threads | K02, K03, K04 | Criar e encerrar; modo usuário; jobs | Dois processos isolados alternando | parcial |
+| D01 | PCI/PCIe | K01 | Enumerar; configurar; MSI | Lista igual à do QEMU | parcial |
+| D02 | virtio (bloco, rede, vídeo) para máquina virtual | D01 | Bloco; rede; vídeo | Lê disco, envia pacote e desenha | parcial |
+| D08 | Entrada: teclado, mouse, toque | K01 | Teclado; mouse; toque | Digitação e ponteiro no QEMU | parcial |
 
 ## Fase K3 · Arquivos e registro
 
