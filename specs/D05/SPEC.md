@@ -33,7 +33,8 @@ FAT12 e FAT16 (só o boot os lê), partições (o volume ocupa o disco inteiro),
 - [x] Imagens gravadas pelo kernel passam em `testes/volume.py`, um verificador rigoroso feito só pelas especificações, sem código em comum com o kernel (casos `arquivos`, `cancelar`, `desligar` e `energia`).
 - [x] O kernel lê volumes criados por esse outro programa (mesmos casos).
 - [x] FAT32 trocado com o Linux (`vfat`, no WSL, sobre cópias das imagens): ele leu 28 arquivos do kernel com as mesmas somas SHA-256; mudou o volume, e o kernel continuou nele com os 60 arquivos do Linux intactos. O 7-Zip também leu a imagem sem erro. Prova feita à mão em 23/12/2026; não está no teste automático.
-- [ ] exFAT conferido por outro sistema. O Linux desta máquina e o 7-Zip não leem exFAT.
+- [x] Imagens gravadas pelo kernel passam sem nenhum defeito em `fsck.fat -n` (dosfstools 4.2) e `fsck.exfat -n` (exfatprogs 1.2.2): 16 imagens, 12 delas de energia cortada e consertadas. Prova feita à mão em 23/12/2026.
+- [x] O kernel usa volumes criados por `mkfs.fat` e `mkfs.exfat`, também depois de uma queda, e eles continuam sem defeito nas mesmas ferramentas.
 - [ ] **Disco gravado passa no `chkdsk`**, em FAT32 e exFAT. É a prova pedida em `docs/04-partes.md`. Falta rodar, porque exige montar a imagem no Windows como administrador.
 - [ ] Fontes conferidas e spec revisada por uma pessoa.
 

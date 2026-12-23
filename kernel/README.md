@@ -44,7 +44,7 @@ Casos de arquivos:
 | `desligar` | A máquina é morta no meio das gravações e religada |
 | `energia` | O disco é refeito como ficaria com a energia cortada em pontos sorteados |
 
-`BASCULANTE_SEMENTE` muda o sorteio, `BASCULANTE_QUEDAS` e `BASCULANTE_CORTES` a quantidade, e `BASCULANTE_GUARDAR=pasta` guarda as imagens de `desligar` e as que falharem. `python testes/volume.py conferir <imagem>` confere uma imagem FAT32 ou exFAT com um verificador que não usa código do kernel.
+`BASCULANTE_SEMENTE` muda o sorteio, `BASCULANTE_QUEDAS` e `BASCULANTE_CORTES` a quantidade, e `BASCULANTE_GUARDAR=pasta` guarda as imagens de `arquivos`, `desligar` e `energia`, inclusive as que falharem. As imagens guardadas também podem ser conferidas no Linux com `fsck.fat -n` e `fsck.exfat -n`. `python testes/volume.py conferir <imagem>` confere uma imagem FAT32 ou exFAT com um verificador que não usa código do kernel.
 
 O kernel usa como volume o primeiro disco virtio que comece com FAT32 ou exFAT, sem partições.
 

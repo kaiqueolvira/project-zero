@@ -84,7 +84,16 @@ def criar(destino, formato, mib, por_grupo, arquivos=None):
             for c in range(0x10000):
                 m = chr(c).upper() if not 0xD800 <= c < 0xE000 else chr(c)
                 letras.append(ord(m) if len(m) == 1 and ord(m) < 0x10000 else c)
-            letras = struct.pack("<65536H", *letras)
+            # 0xFFFF e um número: tantas letras seguidas que não mudam. Sem resumir, o valor da última
+            # letra, que é 0xFFFF, seria lido como uma dessas marcas.
+            resumo, c = [], 0
+            while c < 0x10000:
+                n = 0
+                while c + n < 0x10000 and n < 0xFFFF and letras[c + n] == c + n:
+                    n += 1
+                resumo += [0xFFFF, n] if n else [letras[c]]
+                c += n or 1
+            letras = struct.pack(f"<{len(resumo)}H", *resumo)
             soma = 0
             for b in letras:
                 soma = _gira(soma, b)

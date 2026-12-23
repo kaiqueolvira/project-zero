@@ -324,6 +324,7 @@ def caso_arquivos(pasta):
         with Maquina(pasta, com_programas("arquivos"), disco_de_arquivos()) as m:
             assert m.esperar_fim(150) == CERTO, formato
             t = m.texto()
+        guardar_imagem(onde, f"{formato[0]}-arquivos.img")
         # O programa esvazia o disco entre as sequências; no fim não sobra nada.
         assert conferir_volume(onde) == {}, conferir_volume(onde).keys()
         print("   ", formato[0], re.search(r"\[arquivos\] (.*)", t)[1])
@@ -458,6 +459,7 @@ def caso_energia(pasta):
                     onde.write_bytes(d)
                     subprocess.run([VOLUME, "consertar", onde], check=True, stdout=subprocess.DEVNULL)
                     assert conferir_passos(conferir_volume(onde)) == passos[-1], "o conserto perdeu um passo"
+                    guardar_imagem(onde, f"{formato[0]}-corte{len(passos)}.img")
             except AssertionError:
                 onde.write_bytes(d)
                 guardar_imagem(onde, f"ruim-{formato[0]}.img")
