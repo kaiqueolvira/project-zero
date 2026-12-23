@@ -267,6 +267,9 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
             }
         }
         16 => talvez_parar(com_id(a, Op::EncerrarProcesso, |x, id| {
+            if !x.estado.vivo(id) {
+                return Err(Erro::Terminou);
+            }
             x.estado.encerrar_processo(id, b as u32);
             Ok(0)
         })),
@@ -412,9 +415,9 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
             };
             x.estado.mudar_limites(j, l).map(|_| 0)
         }),
-        // Processos ativos e, na metade alta, quantos já passaram.
+        // Processos encerrados pelo job, ativos (bit 16) e quantos já passaram (bit 32).
         43 => com(a, Op::ConsultarJob, |x, j| {
-            x.estado.job(j).map(|j| u64::from(j.ativos) | u64::from(j.total) << 32)
+            x.estado.job(j).map(|j| u64::from(j.total) << 32 | u64::from(j.ativos) << 16 | u64::from(j.terminados))
         }),
         // Se o processo está no job, ou em algum quando `b` é zero.
         44 => processos::com(|x| {
@@ -423,6 +426,17 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
             let Some(&Tipo::Processo { id, .. }) = x.estado.tipo(o) else { return Err(Erro::TipoErrado) };
             Ok(x.estado.no_job(id, j).into())
         }),
+        // Números dos processos do job, 8 bytes cada: job, onde gravar, quantos cabem.
+        45 => {
+            let lista = com(a, Op::ConsultarJob, |x, j| Ok(x.estado.processos_do_job(j)))?;
+            aqui(|x, p| {
+                for (i, id) in lista.iter().enumerate().take(c as usize) {
+                    let onde = b.checked_add(i as u64 * 8).ok_or(Erro::MemoriaInvalida)?;
+                    x.copiar_ao_usuario(p, onde, &u64::from(*id).to_le_bytes())?;
+                }
+                Ok(lista.len() as u64)
+            })
+        }
         // Quem recebe as falhas deste programa; zero desliga.
         46 => aqui(|x, p| {
             if a >= FIM_DO_USUARIO {
@@ -447,6 +461,8 @@ fn propriedade(h: u64, qual: u64) -> Result<u64, Erro> {
         4 => com_id(h, Op::LerAumentoProcesso, |x, p| x.estado.processo_sem_aumento(p).map(u64::from)),
         5 => com_id(h, Op::LerAumentoThread, |x, t| x.estado.sem_aumento(t).map(u64::from)),
         // Para os testes: se a thread não pode rodar agora.
+        7 => com_id(h, Op::CodigoProcesso, |_, p| Ok(p.into())),
+        8 => com_id(h, Op::CodigoThread, |x, t| Ok(x.estado.prioridade(t).unwrap_or(0).into())),
         6 => com_id(h, Op::CodigoThread, |x, t| Ok((!x.estado.rodavel(t)).into())),
         _ => Err(Erro::Parametro),
     }

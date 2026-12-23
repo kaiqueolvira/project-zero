@@ -156,6 +156,72 @@ def caso_programas(pasta):
     print("   ", *re.findall(r"\[geral\] (.*)", t), sep="\n    ")
 
 
+def caso_rastro(pasta):
+    """Milhares de operações de memória dão as respostas que o Windows deu."""
+    with Maquina(pasta, com_programas("rastro")) as m:
+        assert m.esperar_fim(100) == CERTO
+        t = m.texto()
+    print("   ", re.search(r"\[rastro\] (.*)", t)[1])
+
+
+def caso_objetos(pasta):
+    """Eventos, mutex, semáforos, threads e handles respondem como o Windows respondeu."""
+    with Maquina(pasta, com_programas("objetos")) as m:
+        assert m.esperar_fim(100) == CERTO
+        t = m.texto()
+    print("   ", re.search(r"\[objetos\] (.*)", t)[1])
+
+
+def caso_familia(pasta):
+    """Processos que criam processos, jobs e prioridades respondem como no Windows."""
+    with Maquina(pasta, com_programas("familia")) as m:
+        assert m.esperar_fim(100) == CERTO
+        t = m.texto()
+    print("   ", re.search(r"\[familia\] (.*)", t)[1])
+
+
+def caso_relogio(pasta):
+    """O relógio do kernel acompanha o do computador, com todos os processadores conferindo.
+
+    BASCULANTE_MINUTOS muda a duração; a prova de K01 pede 60."""
+    minutos = float(os.environ.get("BASCULANTE_MINUTOS", "0.6"))
+    pontos, atrasos = [], []
+    with Maquina(pasta, com_programas("relogio")) as m:
+        fim = time.monotonic() + minutos * 60 + 15
+        while time.monotonic() < fim:
+            assert m.processo.poll() is None, m.texto()[-1500:]
+            achados = re.findall(r"\[relogio\] (\d+) ms, 4 processadores, maior atraso (\d+)", m.texto())
+            if len(achados) > len(pontos):
+                pontos.append((time.monotonic(), int(achados[-1][0]) / 1000))
+                atrasos.append(int(achados[-1][1]))
+                assert len(achados) == len(pontos), "o teste perdeu uma linha"
+            time.sleep(0.02)
+    durou, contou = (pontos[-1][i] - pontos[0][i] for i in (0, 1))
+    # Cada ponto pode chegar um pouco depois; o erro não pode crescer com o tempo.
+    pior = max(abs((h - pontos[0][0]) - (k - pontos[0][1])) for h, k in pontos)
+    assert contou >= minutos * 60 - 15, f"só {contou} s"
+    print(
+        f"    {durou:.2f} s no computador, {contou:.2f} s no kernel; pior diferença {pior * 1000:.0f} ms"
+        f" em {len(pontos)} pontos; maior atraso ao acordar {max(atrasos)} ms"
+    )
+    assert abs(durou - contou) <= 0.2 and pior <= 1, "o relógio se afastou"
+
+
+def caso_troca(pasta):
+    """Dois processos usam mais memória do que existe; as páginas vão ao disco e voltam iguais."""
+    with open(Path(pasta) / "troca.img", "wb") as f:
+        f.write(b"BASCULANTE TROCA")
+        f.truncate(96 << 20)
+    extras = [
+        "-drive", "if=none,id=troca,format=raw,file=troca.img",
+        "-device", "virtio-blk-pci,drive=troca",
+    ]
+    with Maquina(pasta, com_programas("troca"), extras) as m:
+        assert m.esperar_fim(240) == CERTO
+        t = m.texto()
+    print("   ", re.search(r"\[troca\] (.*)", t)[1])
+
+
 def caso_duplas(pasta):
     """Dois processos isolados se alternam e leem o teclado; o ponteiro segue o mouse."""
     with Maquina(pasta, com_programas("duplas", "alterna")) as m:

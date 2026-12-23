@@ -55,7 +55,7 @@ fn resolver(x: &mut Exec, q: &mut Quadro, vetor: u8, endereco: u64, sse: u32, x8
         _ => {
             let mut b = [0; 15];
             // Os últimos bytes podem estar em uma página que o programa não tem.
-            let n = (1..=b.len()).rev().find(|n| x.copiar_do_usuario(p, q.rip, &mut b[..*n]).is_ok());
+            let n = (1..=b.len()).rev().find(|n| x.espiar(p, q.rip, &mut b[..*n]).is_ok());
             let r = Registradores {
                 gerais: [
                     q.rax, q.rcx, q.rdx, q.rbx, q.rsp, q.rbp, q.rsi, q.rdi, q.r8, q.r9, q.r10,
@@ -66,7 +66,7 @@ fn resolver(x: &mut Exec, q: &mut Quadro, vetor: u8, endereco: u64, sse: u32, x8
             let x = core::cell::RefCell::new(&mut *x);
             let ler = |e, n: usize| {
                 let mut b = [0; 8];
-                x.borrow_mut().copiar_do_usuario(p, e, &mut b[..n]).ok()?;
+                x.borrow_mut().espiar(p, e, &mut b[..n]).ok()?;
                 Some(u64::from_le_bytes(b))
             };
             da_excecao(vetor, &b[..n.unwrap_or(0)], &r, ler, sse, x87)

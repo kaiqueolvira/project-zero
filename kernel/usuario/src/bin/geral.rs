@@ -253,7 +253,7 @@ fn controle() {
     let novo = || criar_processo_com("alterna", b'X'.into(), SUSPENSO).expect("processo do job");
     let v = [novo(), novo(), novo()];
     assert_eq!(v.map(|(p, _)| job(40, j, p as u64)), [0, 0, -12]);
-    assert_eq!((job(43, j, 0), job(44, v[0].0 as u64, j), job(44, v[2].0 as u64, j)), (2 << 32 | 2, 1, 0));
+    assert_eq!((job(43, j, 0), job(44, v[0].0 as u64, j), job(44, v[2].0 as u64, j)), (2 << 32 | 2 << 16, 1, 0));
     assert_eq!(fechar(j as i64), 0);
     assert_eq!(esperar(&[v[0].0, v[1].0], true, 5000), 0);
     assert_eq!((codigo(v[0].0), codigo(v[2].0)), (0, RODANDO));

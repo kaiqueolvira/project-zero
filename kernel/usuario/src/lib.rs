@@ -141,7 +141,8 @@ pub fn encerrar(h: i64, codigo: u32) -> i64 {
 }
 
 /// Propriedades: 0 classe, 1 nível, 2 afinidade do processo, 3 do sistema (ou, ao mudar, da
-/// thread), 4 e 5 aumento desligado no processo ou na thread; 6 se a thread está parada.
+/// thread), 4 e 5 aumento desligado no processo ou na thread; 6 se a thread está parada, 7 número
+/// do processo, 8 prioridade base da thread.
 pub fn propriedade(h: i64, qual: u64) -> i64 {
     chamar(37, h as u64, qual, 0, 0)
 }

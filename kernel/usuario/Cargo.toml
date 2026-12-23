@@ -34,6 +34,31 @@ name = "invalido"
 path = "src/bin/invalido.rs"
 test = false
 
+[[bin]]
+name = "rastro"
+path = "src/bin/rastro.rs"
+test = false
+
+[[bin]]
+name = "troca"
+path = "src/bin/troca.rs"
+test = false
+
+[[bin]]
+name = "objetos"
+path = "src/bin/objetos.rs"
+test = false
+
+[[bin]]
+name = "familia"
+path = "src/bin/familia.rs"
+test = false
+
+[[bin]]
+name = "relogio"
+path = "src/bin/relogio.rs"
+test = false
+
 [lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
 

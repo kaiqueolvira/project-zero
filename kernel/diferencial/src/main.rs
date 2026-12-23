@@ -43,6 +43,15 @@ fn main() {
         println!("PROCESSOS IGUAIS AO WINDOWS: roteiros e {total} sequências sorteadas (semente {semente})");
         return;
     }
+    if std::env::args().nth(3).as_deref() == Some("gravar-memoria") {
+        return memoria::gravar(&a[4], total, semente);
+    }
+    if std::env::args().nth(3).as_deref() == Some("gravar-objetos") {
+        return gravar_objetos(&a[4], total, semente);
+    }
+    if std::env::args().nth(3).as_deref() == Some("gravar-processos") {
+        return processos::gravar(&a[4], total, semente);
+    }
     if std::env::args().nth(3).as_deref() == Some("tempo") {
         return tempo::rodar(total as usize);
     }
@@ -95,7 +104,10 @@ fn main() {
 
 #[cfg(windows)]
 fn comparar(nome: &str, ops: &[(usize, operacoes::Op)]) -> bool {
-    let Err(diferenca) = tentar(nome, ops) else { return true };
+    let diferenca = match tentar(nome, ops) {
+        Ok(_) => return true,
+        Err(d) => d,
+    };
     // Threads que disputam os mesmos objetos podem ganhar em ordem diferente a cada vez. Só vale
     // como igual se o próprio Windows também chegar ao nosso resultado.
     for vez in 1..=12 {
@@ -109,12 +121,81 @@ fn comparar(nome: &str, ops: &[(usize, operacoes::Op)]) -> bool {
 }
 
 #[cfg(windows)]
-fn tentar(nome: &str, ops: &[(usize, operacoes::Op)]) -> Result<(), String> {
+type Passo = (usize, operacoes::Op, [Option<operacoes::Resultado>; operacoes::THREADS]);
+
+/// Grava operações e respostas do Windows para o nosso kernel repetir. Formato: `usuario/src/bin/objetos.rs`.
+#[cfg(windows)]
+fn gravar_objetos(arquivo: &str, total: u64, semente: u64) {
+    use operacoes::Op::*;
+    let mut saida = Vec::new();
+    let mut por = |v: u32| {
+        let mut v = v;
+        while v > 127 {
+            saida.push(v as u8 | 128);
+            v >>= 7;
+        }
+        saida.push(v as u8);
+    };
+    let sorteios = (0..total).map(|i| (format!("sorteio {i}"), operacoes::sortear(semente * 1_000_003 + i)));
+    let mut n = 0;
+    for (nome, ops) in operacoes::roteiros().into_iter().chain(sorteios) {
+        // Quando a ordem varia no próprio Windows, guarda uma das ordens possíveis.
+        let passos = (0..12).find_map(|_| tentar(&nome, &ops).ok()).expect("sequência diferente do Windows");
+        por(255);
+        for (quem, op, visto) in passos {
+            let marca = |m: Option<bool>| m.map_or(2, u32::from);
+            por(quem as u32);
+            let a: Vec<u32> = match op {
+                Evento { nome, manual, sinal } => vec![0, nome.into(), manual.into(), sinal.into()],
+                Mutex { nome, dono } => vec![1, nome.into(), dono.into(), 0],
+                Semaforo { nome, atual, maximo } => vec![2, nome.into(), atual as u32, maximo as u32],
+                AbrirEvento(n) => vec![3, n.into(), 0, 0],
+                AbrirMutex(n) => vec![3, n.into(), 1, 0],
+                AbrirSemaforo(n) => vec![3, n.into(), 2, 0],
+                Duplicar(o) => vec![4, o as u32, 0, 0],
+                DuplicarCom(o, a) => vec![5, o as u32, a, 0],
+                Marcar(o, x, y) => vec![6, o as u32, marca(x), marca(y)],
+                LerMarca(o) => vec![7, o as u32, 0, 0],
+                Fechar(o) => vec![8, o as u32, 0, 0],
+                Ligar(o) => vec![9, o as u32, 1, 0],
+                Desligar(o) => vec![9, o as u32, 0, 0],
+                Pulsar(o) => vec![9, o as u32, 2, 0],
+                SoltarMutex(o) => vec![10, o as u32, 0, 0],
+                SoltarSemaforo(o, n) => vec![11, o as u32, n as u32, 0],
+                SinalizarEEsperar { sinal, em, sempre } => vec![12, sinal as u32, em as u32, sempre.into()],
+                Suspender(o) => vec![13, o as u32, 0, 0],
+                Retomar(o) => vec![14, o as u32, 0, 0],
+                Sair(c) => vec![15, c, 0, 0],
+                Encerrar(o, c) => vec![16, o as u32, c, 0],
+                Codigo(o) => vec![17, o as u32, 0, 0],
+                Esperar { em, todos, sempre } => {
+                    let mut v = vec![18, em.len() as u32, todos.into(), sempre.into()];
+                    v.extend(em.iter().map(|o| *o as u32));
+                    v
+                }
+            };
+            a.into_iter().for_each(&mut por);
+            for r in visto {
+                match r {
+                    None => por(0),
+                    Some(Ok(v)) => [1, v].into_iter().for_each(&mut por),
+                    Some(Err(v)) => [2, v].into_iter().for_each(&mut por),
+                }
+            }
+            n += 1;
+        }
+    }
+    std::fs::write(arquivo, &saida).expect("gravar o arquivo");
+    println!("{n} operações gravadas em {arquivo} ({} bytes)", saida.len());
+}
+
+#[cfg(windows)]
+fn tentar(nome: &str, ops: &[(usize, operacoes::Op)]) -> Result<Vec<Passo>, String> {
     use operacoes::THREADS;
     let mut n = nosso::Nosso::novo();
     let mut w = windows::Windows::novo();
     let mostrar = std::env::var_os("MOSTRAR").is_some();
-    let mut historia = Vec::new();
+    let (mut historia, mut passos) = (Vec::new(), Vec::new());
     for (quem, op) in ops {
         // Quem está bloqueado, suspenso ou encerrado não executa nada.
         if !n.livre(*quem) {
@@ -134,6 +215,7 @@ fn tentar(nome: &str, ops: &[(usize, operacoes::Op)]) -> Result<(), String> {
                 historia.join("\n")
             ));
         }
+        passos.push((*quem, op.clone(), visto));
     }
-    Ok(())
+    Ok(passos)
 }

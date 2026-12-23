@@ -416,6 +416,56 @@ pub fn tabela() {
     }
 }
 
+/// Grava o que o Windows responde às sequências, para o nosso kernel repetir. Cada linha é uma
+/// operação: tipo, cinco argumentos e a resposta (0 e sete números, ou o erro). O tipo 255 começa
+/// outra sequência. Números de tamanho variável, sete bits por byte.
+pub fn gravar(arquivo: &str, total: u64, semente: u64) {
+    // SAFETY: o tratador só age sobre os toques desta comparação.
+    unsafe { AddVectoredExceptionHandler(1, tratar) };
+    let mut saida = Vec::new();
+    let mut por = |v: u64| {
+        let mut v = v;
+        while v > 127 {
+            saida.push(v as u8 | 128);
+            v >>= 7;
+        }
+        saida.push(v as u8);
+    };
+    let sorteios = (0..total).map(|i| sortear(semente * 1_000_003 + i));
+    let mut n = 0;
+    for ops in roteiros().into_iter().map(|r| r.1).chain(sorteios) {
+        limpar();
+        por(255);
+        let mut secoes = Vec::new();
+        for op in ops {
+            let a = match op {
+                Alocar(e, n, t, p) => [0, e, n, t.into(), p.into(), 0],
+                Liberar(e, n, t) => [1, e, n, t.into(), 0, 0],
+                Proteger(e, n, p) => [2, e, n, p.into(), 0, 0],
+                Consultar(e) => [3, e, 0, 0, 0, 0],
+                Tocar(e, a) => [4, e, a as u64, 0, 0, 0],
+                Criar(p, t) => [5, p.into(), t, 0, 0, 0],
+                Mapear(s, a, de, t, e) => [6, s as u64, a.into(), de, t, e],
+                Desmapear(e) => [7, e, 0, 0, 0, 0],
+            };
+            a.into_iter().for_each(&mut por);
+            match windows(&mut secoes, op) {
+                Ok(r) => {
+                    por(0);
+                    r.into_iter().for_each(&mut por);
+                }
+                Err(e) => por(e.into()),
+            }
+            n += 1;
+        }
+        limpar();
+        // SAFETY: seções criadas acima.
+        secoes.iter().filter(|h| **h != 0).for_each(|h| unsafe { _ = CloseHandle(*h) });
+    }
+    std::fs::write(arquivo, &saida).expect("gravar o arquivo");
+    println!("{n} operações gravadas em {arquivo} ({} bytes)", saida.len());
+}
+
 pub fn rodar(total: u64, semente: u64) -> bool {
     // SAFETY: o tratador só age sobre os toques desta comparação.
     unsafe { AddVectoredExceptionHandler(1, tratar) };

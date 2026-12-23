@@ -541,7 +541,7 @@ fn consulta(op: &Op) -> bool {
     matches!(op, Membro(..) | Contas(_) | Lista(_) | Codigo(_) | CodigoThread(_) | Acabou(_) | LerClasse(_) | LerNivel(_) | Base(_))
 }
 
-fn comparar(nome: &str, i: u64, ops: &[Op]) -> bool {
+fn comparar(nome: &str, i: u64, ops: &[Op], passos: &mut Vec<(Op, Resultado)>) -> bool {
     let (mut n, mut w) = (Nosso::novo(), Windows::novo(i));
     let mut historia = String::new();
     for op in ops {
@@ -576,6 +576,7 @@ fn comparar(nome: &str, i: u64, ops: &[Op]) -> bool {
             println!("DIFERENÇA em {nome}\n{historia}  Windows: {deles:x?}");
             return false;
         }
+        passos.push((op.clone(), deles));
     }
     true
 }
@@ -659,16 +660,85 @@ fn sortear(semente: u64) -> Vec<Op> {
     ops
 }
 
+fn em_bits(l: Limites) -> u64 {
+    u64::from(l.ativos.unwrap_or(0))
+        | u64::from(l.ativos.is_some()) << 32
+        | u64::from(l.matar_ao_fechar) << 33
+        | u64::from(l.pode_sair) << 34
+        | u64::from(l.sempre_sai) << 35
+}
+
+/// Grava operações e respostas do Windows para o nosso kernel repetir. Começa com o job em que o
+/// comparador já estava. Formato: `usuario/src/bin/familia.rs`.
+pub fn gravar(arquivo: &str, total: u64, semente: u64) {
+    let mut saida = Vec::new();
+    let mut por = |v: u64| {
+        let mut v = v;
+        while v > 127 {
+            saida.push(v as u8 | 128);
+            v >>= 7;
+        }
+        saida.push(v as u8);
+    };
+    por(job_de_fora().map_or(0, |l| 1 << 40 | em_bits(l)));
+    let sorteios = (0..total).map(|i| (format!("sorteio {i}"), sortear(semente * 1_000_003 + i)));
+    let mut n = 0;
+    for (i, (nome, ops)) in roteiros().into_iter().map(|(n, o)| (n.to_string(), o)).chain(sorteios).enumerate() {
+        let mut passos = Vec::new();
+        assert!(comparar(&nome, 2000 + i as u64, &ops, &mut passos), "sequência diferente do Windows");
+        por(255);
+        for (op, r) in passos {
+            let x = |v: usize| v as u64;
+            let talvez = |v: Option<usize>| v.map_or(0, |v| v as u64 + 1);
+            let a = match op {
+                Processo { pai, sair } => [0, talvez(pai), sair.into()],
+                Job(n) => [1, n.into(), 0],
+                AbrirJob(n) => [2, n.into(), 0],
+                Associar(j, p) => [3, x(j), x(p)],
+                TerminarJob(j, c) => [4, x(j), c.into()],
+                Limitar(j, l) => [5, x(j), em_bits(l)],
+                Membro(p, j) => [6, x(p), talvez(j)],
+                Contas(j) => [7, x(j), 0],
+                Lista(j) => [8, x(j), 0],
+                FecharJob(j) => [9, x(j), 0],
+                Terminar(p, c) => [10, x(p), c.into()],
+                Codigo(p) => [11, x(p), 0],
+                CodigoThread(p) => [12, x(p), 0],
+                Acabou(p) => [13, x(p), 0],
+                // A classe vai com o nosso número; o do Windows só aparece nas respostas.
+                MudarClasse(p, c) => [14, x(p), c as u64],
+                LerClasse(p) => [15, x(p), 0],
+                MudarNivel(p, n) => [16, x(p), n as u32 as u64],
+                LerNivel(p) => [17, x(p), 0],
+                Base(p) => [18, x(p), 0],
+                Pausa(_) => continue,
+            };
+            a.into_iter().for_each(&mut por);
+            let r = match r {
+                Ok(v) if matches!(op, LerClasse(_)) => {
+                    [0, Classe::TODAS.into_iter().find(|c| u64::from(numero(*c)) == v).expect("classe") as u64]
+                }
+                Ok(v) => [0, v],
+                Err(e) => [1, e.into()],
+            };
+            r.into_iter().for_each(&mut por);
+            n += 1;
+        }
+    }
+    std::fs::write(arquivo, &saida).expect("gravar o arquivo");
+    println!("{n} operações gravadas em {arquivo} ({} bytes)", saida.len());
+}
+
 pub fn rodar(total: u64, semente: u64) -> bool {
     if let Some(l) = job_de_fora() {
         println!("aviso: este programa já está em um job, representado também no nosso lado: {l:?}");
     }
     let mut certo = true;
     for (i, (nome, ops)) in roteiros().into_iter().enumerate() {
-        certo &= comparar(nome, i as u64, &ops);
+        certo &= comparar(nome, i as u64, &ops, &mut Vec::new());
     }
     for i in 0..total {
-        if !comparar(&format!("sorteio {i}"), 1000 + i, &sortear(semente * 1_000_003 + i)) {
+        if !comparar(&format!("sorteio {i}"), 1000 + i, &sortear(semente * 1_000_003 + i), &mut Vec::new()) {
             return false;
         }
     }

@@ -547,6 +547,21 @@ impl Exec {
         })
     }
 
+    /// Lê sem nenhum efeito: só páginas que o programa já usa e pode ler agora. Assim o kernel não
+    /// gasta a guarda de uma página nem adianta uma cópia.
+    pub fn espiar(&mut self, p: Id, de: u64, para: &mut [u8]) -> Result<(), Erro> {
+        let ultimo = de.checked_add(para.len() as u64 - 1).ok_or(Erro::MemoriaInvalida)?;
+        for e in [de, ultimo] {
+            let x = self.espacos.get(&p).ok_or(Erro::NaoEncontrado)?;
+            let c = x.regioes.consultar(e).map_err(erro)?;
+            let raiz = x.raiz;
+            if bits(c.protecao).is_none() || memoria::com(|g| g.item(raiz, e)) == 0 {
+                return Err(Erro::MemoriaInvalida);
+            }
+        }
+        self.copiar_do_usuario(p, de, para)
+    }
+
     pub fn copiar_ao_usuario(&mut self, p: Id, para: u64, de: &[u8]) -> Result<(), Erro> {
         self.pedacos(p, para, de.len(), Acesso::Gravar, |o, i, n| {
             // SAFETY: como acima, no sentido contrário.
