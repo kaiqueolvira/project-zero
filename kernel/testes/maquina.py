@@ -151,6 +151,16 @@ class Maquina:
             eventos.append({"type": "btn", "data": {"down": True, "button": botao}})
         self.controle("input-send-event", events=eventos)
 
+    def toque(self, tipo, dedo, contato, x=None, y=None):
+        """Um dedo na tela, com posição de 0 a 0x7fff."""
+        def aviso(t, eixo="x", valor=0):
+            d = {"type": t, "slot": dedo, "tracking-id": contato, "axis": eixo, "value": valor}
+            return {"type": "mtt", "data": d}
+
+        eventos = [aviso(tipo)]
+        eventos += [aviso("data", e, v) for e, v in (("x", x), ("y", y)) if v is not None]
+        self.controle("input-send-event", events=eventos)
+
     def foto(self, nome="tela.ppm", **onde):
         """Imagem da tela: (largura, altura, bytes RGB)."""
         self.controle("screendump", filename=nome, **onde)

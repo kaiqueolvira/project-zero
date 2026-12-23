@@ -188,10 +188,15 @@ pub fn desmapear(e: u64) -> i64 {
 pub fn agora() -> u64 {
     chamar(20, 0, 0, 0, 0) as u64
 }
-/// (x, y, botões).
-pub fn ponteiro() -> (u32, u32, u8) {
+/// (x, y, botões, soma dos passos da roda).
+pub fn ponteiro() -> (u32, u32, u8, i16) {
     let v = chamar(22, 0, 0, 0, 0);
-    (v as u32 & 0xffff, (v >> 16) as u32 & 0xffff, (v >> 32) as u8)
+    (v as u32 & 0xffff, (v >> 16) as u32 & 0xffff, (v >> 32) as u8, (v >> 48) as i16)
+}
+/// Próximo toque: (dedo, fase, x, y). Fases: 0 baixou, 1 moveu, 2 subiu.
+pub fn ler_toque(limite: u64) -> Option<(u8, u8, u32, u32)> {
+    let v = chamar(48, limite, 0, 0, 0);
+    (v >= 0).then_some(((v >> 32) as u8, (v >> 40) as u8, v as u32 & 0xffff, (v >> 16) as u32 & 0xffff))
 }
 /// Números do kernel: 0 quadros livres, 1 páginas que ainda podem ser prometidas, 2 e 3 páginas
 /// que foram ao disco e voltaram, 4 lugares livres no disco, 5 processadores, 6 processador atual.

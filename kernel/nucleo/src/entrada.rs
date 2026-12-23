@@ -1,4 +1,4 @@
-//! Teclado e mouse PS/2 (spec D08).
+//! Teclado e mouse PS/2 (spec D08). A tela de toque chega por `virtio`.
 
 use crate::celula::Celula;
 use crate::cpu::{entrar8, sair8};
@@ -7,7 +7,7 @@ use crate::memoria;
 use crate::processos;
 use crate::relogio;
 use basculante_comum::acpi::Controladores;
-use basculante_comum::entrada::{Mouse, Movimento, Teclado, Tecla};
+use basculante_comum::entrada::{Fase, Mouse, Movimento, Teclado, Tecla, Toque};
 
 const DADOS: u16 = 0x60;
 const COMANDO: u16 = 0x64;
@@ -60,6 +60,13 @@ fn mandar_ao_mouse(b: u8) -> bool {
     enviar(COMANDO, 0xd4) && enviar(DADOS, b) && (0..4).any(|_| receber() == Some(0xfa))
 }
 
+/// Pede o quarto byte: três ritmos nesta ordem, e o mouse que tem roda passa a dizer que é o 3.
+fn pedir_roda() -> bool {
+    [200, 100, 80].iter().all(|n| mandar_ao_mouse(0xf3) && mandar_ao_mouse(*n))
+        && mandar_ao_mouse(0xf2)
+        && receber() == Some(3)
+}
+
 /// Devolve (teclado, mouse). Chamada com interrupções desligadas.
 pub fn iniciar(c: &Controladores, largura: u32, altura: u32) -> Result<(bool, bool), &'static str> {
     if estado() == 0xff {
@@ -78,14 +85,16 @@ pub fn iniciar(c: &Controladores, largura: u32, altura: u32) -> Result<(bool, bo
     enviar(DADOS, nova);
     enviar(COMANDO, 0xae);
     enviar(COMANDO, 0xa8);
-    let mouse = mandar_ao_mouse(0xf6) && mandar_ao_mouse(0xf4);
+    let padrao = mandar_ao_mouse(0xf6);
+    let com_roda = padrao && pedir_roda();
+    let mouse = padrao && mandar_ao_mouse(0xf4);
     enviar(DADOS, 0xf4);
     let teclado = receber() == Some(0xfa);
     esvaziar();
     ENTRADA.com(|e| {
         *e = Some(Entrada {
             teclado: Teclado::default(),
-            mouse: Mouse::default(),
+            mouse: Mouse::novo(com_roda),
             largura: largura.max(1),
             altura: altura.max(1),
         })
@@ -149,4 +158,21 @@ pub fn atender() {
             None => {}
         }
     }
+}
+
+/// Entrega um toque aos programas. Movimento ainda não lido do mesmo dedo é trocado pelo novo.
+pub fn toque(t: Toque) {
+    processos::com(|x| {
+        if t.fase == Fase::Moveu {
+            let ultimo = x.toques.iter_mut().rev().find(|u| u.dedo == t.dedo);
+            if let Some(u) = ultimo.filter(|u| u.fase == Fase::Moveu) {
+                *u = t;
+                return;
+            }
+        }
+        x.toques.push_back(t);
+        if x.estado.soltar_semaforo(x.sinal_toques, 1).is_err() {
+            x.toques.pop_back();
+        }
+    });
 }

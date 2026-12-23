@@ -63,9 +63,7 @@ fn curto(v: u64) -> Result<u32, Erro> {
 
 /// Milissegundos para pulsos, sem encurtar a espera. Tudo ligado quer dizer "sem limite".
 fn limite(ms: u64) -> Option<u64> {
-    const MS: u64 = 1000 / relogio::PULSOS_POR_SEGUNDO;
-    // O pulso atual já começou, então soma um.
-    (ms != u64::MAX).then(|| if ms == 0 { 0 } else { ms.div_ceil(MS).saturating_add(1) })
+    (ms != u64::MAX).then(|| if ms == 0 { 0 } else { relogio::pulsos_ate(ms) })
 }
 
 /// Bloqueia a thread atual até a espera que `f` começou terminar. Quem chama não pode ter
@@ -178,6 +176,16 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
             }
             // O semáforo garantiu uma tecla para esta thread.
             let t = processos::com(|x| x.teclas.pop_front()).expect("tecla contada");
+            Ok(t.numero())
+        }
+        // Ler um toque: x, y, dedo e fase.
+        48 => {
+            let r = esperar(|x, _| x.estado.esperar([x.sinal_toques].into(), false, limite(a)))?;
+            if r == TEMPO_ESGOTADO {
+                return Err(Erro::NaoTerminou);
+            }
+            // O semáforo garantiu um toque para esta thread.
+            let t = processos::com(|x| x.toques.pop_front()).expect("toque contado");
             Ok(t.numero())
         }
         // Criar evento, mutex e semáforo.
@@ -296,10 +304,10 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
             let (t, p) = processos::com(|x| x.quem());
             Ok(u64::from(p) << 32 | u64::from(t))
         }
-        // Ponteiro: x, y e botões.
+        // Ponteiro: x, y, botões e soma da roda.
         22 => Ok(processos::com(|x| {
             let p = &x.ponteiro;
-            u64::from(p.x) | u64::from(p.y) << 16 | u64::from(p.botoes) << 32
+            u64::from(p.x) | u64::from(p.y) << 16 | u64::from(p.botoes) << 32 | u64::from(p.roda as u16) << 48
         })),
         // Números do sistema, para os testes.
         23 => Ok(match a {

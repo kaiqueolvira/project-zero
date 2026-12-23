@@ -97,7 +97,7 @@ extern "C" fn entrada_kernel(e: *const Entrega) -> ! {
         }
         None => diga!("relógio: sem segunda medida"),
     }
-    let dispositivos = virtio::iniciar();
+    let dispositivos = virtio::iniciar((e.tela.largura, e.tela.altura));
     if teste && !dispositivos {
         encerrar(false);
     }

@@ -59,6 +59,11 @@ name = "relogio"
 path = "src/bin/relogio.rs"
 test = false
 
+[[bin]]
+name = "toque"
+path = "src/bin/toque.rs"
+test = false
+
 [lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
 

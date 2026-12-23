@@ -82,8 +82,8 @@ fn interrompida_volta_a_frente() {
     assert_eq!(e.trocar(), Some(alta));
     assert_eq!(e.esperar(vec![o], false, None), Ok(None));
     assert_eq!(e.trocar(), Some(t[0]));
-    // Só resta o que faltava da fatia.
-    assert!(!e.pulso());
+    // Só resta o que faltava da fatia, sem o pulso já gasto.
+    (1..FATIA - 1).for_each(|_| assert!(!e.pulso()));
     assert!(e.pulso());
     assert_eq!(e.trocar(), Some(t[1]));
 }
@@ -445,12 +445,42 @@ fn teclado() {
 fn mouse() {
     let mut m = Mouse::default();
     assert_eq!(m.byte(0), None);
-    assert_eq!([0x09, 5, 3].map(|b| m.byte(b))[2], Some(Movimento { x: 5, y: -3, botoes: 1 }));
-    assert_eq!([0x38, 0xff, 0xfe].map(|b| m.byte(b))[2], Some(Movimento { x: -1, y: 2, botoes: 0 }));
-    assert_eq!([0x48, 9, 0].map(|b| m.byte(b))[2], Some(Movimento { x: 0, y: 0, botoes: 0 }));
+    assert_eq!([0x09, 5, 3].map(|b| m.byte(b))[2], Some(Movimento { x: 5, y: -3, botoes: 1, roda: 0 }));
+    assert_eq!([0x38, 0xff, 0xfe].map(|b| m.byte(b))[2], Some(Movimento { x: -1, y: 2, botoes: 0, roda: 0 }));
+    assert_eq!([0x48, 9, 0].map(|b| m.byte(b))[2], Some(Movimento { x: 0, y: 0, botoes: 0, roda: 0 }));
+    // Com roda, são quatro bytes; para o lado da pessoa é negativo.
+    let mut r = Mouse::novo(true);
+    assert_eq!([0x08, 1, 0, 1].map(|b| r.byte(b))[3], Some(Movimento { x: 1, y: 0, botoes: 0, roda: -1 }));
+    assert_eq!([0x08, 0, 0, 0xff].map(|b| r.byte(b))[3], Some(Movimento { x: 0, y: 0, botoes: 0, roda: 1 }));
     let mut p = Ponteiro::default();
-    p.mover(Movimento { x: -5, y: 700, botoes: 2 }, 800, 600);
-    assert_eq!((p.x, p.y, p.botoes), (0, 599, 2));
+    p.mover(Movimento { x: -5, y: 700, botoes: 2, roda: 3 }, 800, 600);
+    assert_eq!((p.x, p.y, p.botoes, p.roda), (0, 599, 2, 3));
+}
+
+#[test]
+fn toque() {
+    let mut t = TelaDeToque::nova([(0, 0x7fff); 2], 800, 600);
+    let mut mandar = |avisos: &[(u16, u16, u32)]| {
+        let mut v = vec![];
+        avisos.iter().for_each(|a| t.aviso(a.0, a.1, a.2, |x| v.push(x)));
+        v
+    };
+    const FIM: (u16, u16, u32) = (0, 0, 0);
+    let um = |dedo, fase, x, y| Toque { dedo, fase, x, y };
+    // Nada sai antes do fim do conjunto.
+    assert!(mandar(&[(3, 0x2f, 0), (3, 0x39, 5), (3, 0x35, 0x4000), (3, 0x36, 0x7fff)]).is_empty());
+    assert_eq!(mandar(&[FIM, FIM]), [um(0, Fase::Baixou, 400, 599)]);
+    // Dois dedos no mesmo conjunto.
+    let v = mandar(&[(3, 0x36, 0), (3, 0x2f, 1), (3, 0x39, 6), (3, 0x35, 0), (3, 0x36, 0), FIM]);
+    assert_eq!(v, [um(0, Fase::Moveu, 400, 0), um(1, Fase::Baixou, 0, 0)]);
+    // Contato trocado sem aviso de que o anterior subiu.
+    assert_eq!(mandar(&[(3, 0x39, 7), FIM]), [um(1, Fase::Subiu, 0, 0), um(1, Fase::Baixou, 0, 0)]);
+    // Posição que não acompanhamos, tecla e valor fora da faixa não estragam nada.
+    let v = mandar(&[(3, 0x2f, 99), (3, 0x39, 8), (1, 0x14a, 1), (3, 0x2f, 0), (3, 0x35, 0xffff_0000), FIM]);
+    assert_eq!(v, [um(0, Fase::Moveu, 0, 0)]);
+    let v = mandar(&[(3, 0x39, u32::MAX), (3, 0x2f, 1), (3, 0x39, u32::MAX), FIM, FIM]);
+    assert_eq!(v, [um(0, Fase::Subiu, 0, 0), um(1, Fase::Subiu, 0, 0)]);
+    assert_eq!(um(3, Fase::Subiu, 5, 6).numero(), 0x203_0006_0005);
 }
 
 // --- D01 ---

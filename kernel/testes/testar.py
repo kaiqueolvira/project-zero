@@ -84,13 +84,13 @@ def caso_inicio(pasta):
         assert m.esperar_fim() == CERTO, "código de saída errado"
         t = m.texto()
     tem(t, "kernel principal no ar", "memória virtual: ok", "processadores: 4 ligados de 4", "RESULTADO: certo")
-    ms, maior = map(int, re.search(r"100 pulsos em (\d+) ms, maior intervalo (\d+) us", t).groups())
+    ms, maior = map(int, re.search(r"64 pulsos em (\d+) ms, maior intervalo (\d+) us", t).groups())
     if HARDWARE:
         # O Windows pode pausar a máquina virtual, então só dá para conferir o grosso.
-        assert ms >= 950, f"100 pulsos deveriam levar 1000 ms, levaram {ms}"
+        assert ms >= 950, f"64 pulsos deveriam levar 1000 ms, levaram {ms}"
         return
-    assert 990 <= ms <= 1010, f"100 pulsos deveriam levar 1000 ms, levaram {ms}"
-    assert maior <= 10_100, f"algum pulso atrasou: {maior} us entre dois deles"
+    assert 990 <= ms <= 1010, f"64 pulsos deveriam levar 1000 ms, levaram {ms}"
+    assert 15_450 <= maior <= 15_800, f"algum pulso atrasou: {maior} us entre dois deles"
 
 
 def caso_tela(pasta):
@@ -250,6 +250,9 @@ def caso_duplas(pasta):
         m.esperar_texto("[duplas] mexa o mouse")
         m.mouse(x=40, y=25)
         time.sleep(0.3)
+        for botao in ("wheel-up", "wheel-up", "wheel-up", "wheel-down"):
+            m.mouse(botao=botao)
+            time.sleep(0.1)
         m.mouse(botao="left")
         assert m.esperar_fim() == CERTO
         t = m.texto()
@@ -261,8 +264,34 @@ def caso_duplas(pasta):
     assert len(enderecos) == 1, f"deveriam usar o mesmo endereço: {enderecos}"
     quem = re.findall(r"\[([AB])\] leu", t)
     assert quem.count("A") == quem.count("B") == 3, f"teclas mal divididas: {quem}"
-    tem(t, "ponteiro em 40, 25, botões 1")
+    tem(t, "ponteiro em 40, 25, botões 1, roda 2")
     print(f"    {trocas} trocas em 24 voltas; teclas lidas por {''.join(quem)}")
+
+
+def caso_toque(pasta):
+    """Dois dedos ao mesmo tempo e um terceiro contato chegam ao programa, em pixels."""
+    with Maquina(pasta, com_programas("toque"), ["-device", "virtio-multitouch-pci"]) as m:
+        m.esperar_texto("[toque] toque a tela")
+        largura, altura = map(int, re.search(r"tela: (\d+) x (\d+)", m.texto()).groups())
+        passos = [
+            ("begin", 0, 10, 0x4000, 0x4000, "baixou"),
+            ("begin", 1, 11, 0, 0x7FFF, "baixou"),
+            ("update", 0, 10, 0x2000, 0x6000, "moveu"),
+            ("end", 0, -1, None, None, "subiu"),
+            ("begin", 0, 12, 0x7FFF, 0, "baixou"),
+            ("end", 1, -1, None, None, "subiu"),
+            ("end", 0, -1, None, None, "subiu"),
+        ]
+        esperado, onde = [], {}
+        for tipo, dedo, contato, x, y, nome in passos:
+            m.toque(tipo, dedo, contato, x, y)
+            if x is not None:
+                onde[dedo] = (x * largura // 0x8000, y * altura // 0x8000)
+            esperado.append(f"[toque] dedo {dedo} {nome} em {onde[dedo][0]}, {onde[dedo][1]}")
+            m.esperar_texto(esperado[-1])
+        assert m.esperar_fim() == CERTO
+        visto = re.findall(r"^\[toque\] dedo.*", m.texto(), re.M)
+    assert visto == esperado, visto
 
 
 def lista_pci(barramentos):

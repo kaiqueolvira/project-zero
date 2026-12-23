@@ -15,9 +15,9 @@ extern "C" fn inicio(_: u64) -> ! {
     diga!("[duplas] mexa o mouse");
     let fim = agora() + 60_000;
     loop {
-        let (x, y, b) = ponteiro();
+        let (x, y, b, r) = ponteiro();
         if b != 0 {
-            diga!("[duplas] ponteiro em {x}, {y}, botões {b}");
+            diga!("[duplas] ponteiro em {x}, {y}, botões {b}, roda {r}");
             sair(0);
         }
         if agora() > fim {

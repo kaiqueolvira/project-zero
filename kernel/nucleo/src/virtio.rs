@@ -1,12 +1,15 @@
-//! Dispositivos virtio 1.x por PCI: bloco, rede e vídeo (spec D02).
+//! Dispositivos virtio 1.x por PCI: bloco, rede e vídeo (spec D02) e tela de toque (spec D08).
 //!
-//! Etapa básica: um pedido por vez em cada fila. Depois do início, só o disco da troca é usado.
+//! Etapa básica: um pedido por vez em cada fila. Depois do início, só o disco da troca e a tela de toque são
+//! usados.
 
 use crate::cpu;
-use crate::interrupcoes::VETOR_DISCO;
+use crate::celula::Celula;
+use crate::interrupcoes::{VETOR_DISCO, VETOR_TOQUE};
 use crate::memoria::{espelho, mapear_dispositivo};
 use crate::pci::{self, Acesso, Funcao, Lugar, Portas};
-use crate::{diga, memoria, relogio, troca};
+use crate::{diga, entrada, memoria, relogio, troca};
+use basculante_comum::entrada::TelaDeToque;
 use basculante_comum::PAGINA;
 use core::ptr::NonNull;
 use core::sync::atomic::{fence, AtomicU32, Ordering::*};
@@ -220,12 +223,17 @@ impl Dispositivo {
 
     /// `aviso_msix`: usa a entrada 0 da tabela MSI-X para esta fila.
     fn fila(&self, numero: u16, aviso_msix: bool) -> Resultado<Fila> {
+        self.fila_de(numero, aviso_msix, ITENS, OFERTA, USADOS)
+    }
+
+    /// Fila com o tamanho e as posições dadas, que precisam caber em uma página.
+    fn fila_de(&self, numero: u16, aviso_msix: bool, itens: u16, oferta: usize, usados: usize) -> Resultado<Fila> {
         let c = self.comum;
         c.gravar(22, numero);
-        if numero >= c.ler::<u16>(18) || c.ler::<u16>(24) < ITENS {
+        if numero >= c.ler::<u16>(18) || c.ler::<u16>(24) < itens {
             return Err("fila ausente ou pequena");
         }
-        c.gravar(24, ITENS);
+        c.gravar(24, itens);
         if aviso_msix {
             c.gravar(26, 0u16);
             if c.ler::<u16>(26) != 0 {
@@ -234,8 +242,8 @@ impl Dispositivo {
         }
         let m = Troca::nova(PAGINA as usize)?;
         c.gravar64(32, m.fisico);
-        c.gravar64(40, m.fisico + OFERTA as u64);
-        c.gravar64(48, m.fisico + USADOS as u64);
+        c.gravar64(40, m.fisico + oferta as u64);
+        c.gravar64(48, m.fisico + usados as u64);
         let posicao = u64::from(c.ler::<u16>(30)) * u64::from(self.multiplicador);
         c.gravar(28, 1u16);
         Ok(Fila { m, aviso: Registros(self.avisos.0 + posicao), numero, feitos: 0 })
@@ -393,8 +401,101 @@ fn testar_video(l: Lugar) -> Resultado<()> {
     Ok(())
 }
 
+/// Tela de toque: o aparelho enche os espaços da fila com avisos de 8 bytes.
+struct TelaVirtio {
+    fila: Fila,
+    toque: TelaDeToque,
+}
+
+static TELA: Celula<Option<TelaVirtio>> = Celula::nova(None);
+
+impl TelaVirtio {
+    const ITENS: u16 = 64;
+    const OFERTA: usize = 1024;
+    const USADOS: usize = 2048;
+    const AVISOS: usize = 3072;
+
+    fn abrir(l: Lugar, largura: u32, altura: u32) -> Resultado<Option<Self>> {
+        let d = Dispositivo::abrir(l, 0)?;
+        let p = d.proprio.ok_or("sem descrição do aparelho")?;
+        // Pergunta um dado da descrição e devolve quantos bytes ele tem.
+        let perguntar = |qual: u8, parte: u8| {
+            p.gravar(0, qual);
+            p.gravar(1, parte);
+            p.ler::<u8>(2)
+        };
+        // Faixa dos eixos X e Y de vários toques. Quem não tem é outro tipo de aparelho.
+        let mut faixa = [(0, 0); 2];
+        for (f, eixo) in faixa.iter_mut().zip([0x35, 0x36]) {
+            if perguntar(0x12, eixo) < 8 {
+                return Ok(None);
+            }
+            *f = (p.ler::<u32>(8) as i32, p.ler::<u32>(12) as i32);
+        }
+        pci::ligar_msix(l, VETOR_TOQUE)?;
+        let fila = d.fila_de(0, true, Self::ITENS, Self::OFERTA, Self::USADOS)?;
+        d.pronto();
+        let mut t = TelaVirtio { fila, toque: TelaDeToque::nova(faixa, largura, altura) };
+        for i in 0..Self::ITENS {
+            let m = &t.fila.m;
+            let n = usize::from(i);
+            m.gravar(n * 16, m.fisico + (Self::AVISOS + n * 8) as u64);
+            m.gravar(n * 16 + 8, 8u32);
+            // O aparelho é quem escreve.
+            m.gravar(n * 16 + 12, 2u16);
+            t.oferecer(i);
+        }
+        t.fila.aviso.gravar(0, t.fila.numero);
+        Ok(Some(t))
+    }
+
+    fn oferecer(&mut self, item: u16) {
+        let m = &self.fila.m;
+        let vez: u16 = m.ler(Self::OFERTA + 2);
+        m.gravar(Self::OFERTA + 4 + usize::from(vez % Self::ITENS) * 2, item);
+        fence(SeqCst);
+        m.gravar(Self::OFERTA + 2, vez.wrapping_add(1));
+        fence(SeqCst);
+    }
+
+    fn atender(&mut self) {
+        let mut algum = false;
+        while self.fila.m.ler::<u16>(Self::USADOS + 2) != self.fila.feitos {
+            fence(SeqCst);
+            let feito = usize::from(self.fila.feitos % Self::ITENS);
+            let item = self.fila.m.ler::<u32>(Self::USADOS + 4 + feito * 8) as u16 % Self::ITENS;
+            let onde = Self::AVISOS + usize::from(item) * 8;
+            let m = &self.fila.m;
+            let (tipo, codigo, valor) = (m.ler(onde), m.ler(onde + 2), m.ler(onde + 4));
+            self.toque.aviso(tipo, codigo, valor, entrada::toque);
+            self.fila.feitos = self.fila.feitos.wrapping_add(1);
+            self.oferecer(item);
+            algum = true;
+        }
+        if algum {
+            self.fila.aviso.gravar(0, self.fila.numero);
+        }
+    }
+}
+
+pub fn atender_toque() {
+    TELA.com(|t| {
+        if let Some(t) = t {
+            t.atender();
+        }
+    });
+}
+
+fn ligar_toque(l: Lugar, (largura, altura): (u32, u32)) -> Resultado<()> {
+    if let Some(t) = TelaVirtio::abrir(l, largura, altura)? {
+        TELA.com(|x| *x = Some(t));
+        diga!("tela de toque: pronta");
+    }
+    Ok(())
+}
+
 /// Lista o barramento e usa os dispositivos virtio que achar. Devolve se todos funcionaram.
-pub fn iniciar() -> bool {
+pub fn iniciar(tela: (u32, u32)) -> bool {
     let mut achados = [None::<Funcao>; 32];
     let mut n = 0;
     pci::enumerar(&mut Portas, |_, f| {
@@ -413,6 +514,7 @@ pub fn iniciar() -> bool {
             0x1042 | 0x1001 => ("disco", testar_disco(f.lugar)),
             0x1041 | 0x1000 => ("rede", testar_rede(f.lugar)),
             0x1050 => ("vídeo", testar_video(f.lugar)),
+            0x1052 => ("tela de toque", ligar_toque(f.lugar, tela)),
             _ => continue,
         };
         if let (nome, Err(m)) = r {

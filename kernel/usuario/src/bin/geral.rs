@@ -169,6 +169,41 @@ fn carga() {
     mudar_nivel(ESTA_THREAD, 0);
 }
 
+/// Contador do processador, para medir mais fino do que a hora do kernel.
+fn contador() -> u64 {
+    // SAFETY: só lê o contador, que o kernel deixa aberto aos programas.
+    unsafe { core::arch::x86_64::_rdtsc() }
+}
+
+/// Uma espera nunca encurta e atrasa menos de um pulso, como medimos no Windows.
+fn esperas() {
+    let virada = || {
+        let h = agora();
+        while agora() == h {}
+        (agora(), contador())
+    };
+    let (h0, c0) = virada();
+    dormir(500);
+    let (h1, c1) = virada();
+    let por_ms = (c1 - c0) / (h1 - h0);
+    for ms in [1, 16, 20, 50] {
+        // Começa em pontos diferentes do pulso.
+        let mut v: [u64; 15] = core::array::from_fn(|i| {
+            let c = contador();
+            while contador() - c < por_ms * i as u64 {}
+            let c = contador();
+            dormir(ms);
+            (contador() - c) * 10 / por_ms
+        });
+        v.sort_unstable();
+        // A folga de 2% é do ajuste entre os dois relógios.
+        diga!("[geral] espera de {ms} ms: de {} a {} décimos, metade até {}", v[0], v[14], v[7]);
+        assert!(v[0] * 102 >= ms * 1000, "a espera encurtou");
+        // Pela metade, porque o computador ocupado pode atrasar uma ou outra.
+        assert!(v[7] <= ms * 10 + 160, "a espera passou de um pulso");
+    }
+}
+
 static ONDE: AtomicU64 = AtomicU64::new(0);
 
 /// Conta em quais processadores já rodou.
@@ -354,6 +389,7 @@ extern "C" fn inicio(argumento: u64) -> ! {
     argumentos_ruins();
     objetos();
     processadores();
+    esperas();
     carga();
     controle();
     heranca();

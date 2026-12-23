@@ -14,7 +14,7 @@ pub type Id = u32;
 
 /// Pulsos que uma thread roda antes de dar a vez a outra de mesma prioridade. No Windows, medimos
 /// 32 ms.
-pub const FATIA: u64 = 3;
+pub const FATIA: u64 = 2;
 pub const MAXIMO_CPUS: usize = 16;
 /// Maior prioridade que não é de tempo real; o aumento por acordar não passa dela.
 const MAIOR_COMUM: u8 = 15;

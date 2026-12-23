@@ -24,7 +24,7 @@ x2APIC, economia de energia, data e hora, computador real.
 - **R1** Falha do processador dentro do kernel informa nome, código, processador, instrução e, na falha de página, o endereço. O kernel para, com resultado de erro.
 - **R2** Falha dupla e NMI usam pilhas próprias em cada processador.
 - **R3** Os controladores antigos ficam mascarados e fora dos números das exceções.
-- **R4** Cada processador tem um relógio que dispara 100 vezes por segundo, calibrado pelo 8254. Ele só acorda o processador: a hora vem do relógio da ACPI, então pulsos perdidos não atrasam o sistema. A hora nunca volta, em nenhum processador.
+- **R4** Cada processador tem um relógio que dispara 64 vezes por segundo (15,625 ms, como medido no Windows), calibrado pelo 8254. Ele só acorda o processador: a hora vem do relógio da ACPI, então pulsos perdidos não atrasam o sistema. A hora nunca volta, em nenhum processador. Uma espera nunca encurta e acaba no primeiro pulso depois do prazo (medido).
 - **R5** Tabela ACPI com tamanho impossível ou soma errada é ignorada. Item de tamanho zero não prende o leitor.
 - **R6** Todos os processadores que a ACPI informa são ligados, até 16. Um que não responda fica de fora, sem impedir o início.
 - **R7** Só um processador por vez roda código do kernel (trava única). Os programas rodam em todos ao mesmo tempo.
@@ -33,14 +33,15 @@ x2APIC, economia de energia, data e hora, computador real.
 - **R10** Controlador em modo x2APIC é recusado com mensagem.
 
 ## Diferenças conhecidas para o Windows
-O pulso é de 10 ms; o do Windows costuma ser de 15,6 ms e muda a pedido dos programas. Se a máquina ficar parada por mais de 4 s sem ler o relógio da ACPI, a parte que passar disso se perde.
+No Windows, o pulso muda a pedido dos programas; aqui ainda não. Se a máquina ficar parada por mais de 4 s sem ler o relógio da ACPI, a parte que passar disso se perde.
 
 ## Critérios de aceite
 - [x] Leitura da ACPI testada com tabelas boas e ruins.
-- [x] 100 pulsos levam 1000 ms, com erro de até 1% (caso `inicio`, com o tempo do QEMU contado por instruções).
+- [x] 64 pulsos levam 1000 ms, com erro de até 1% (caso `inicio`, com o tempo do QEMU contado por instruções).
 - [x] Falha proposital é informada e vira código de erro (caso `falha`).
 - [x] Quatro processadores rodam programas ao mesmo tempo, e tirar o acesso de uma página vale em todos (caso `programas`).
-- [x] Relógio estável por 1 h, em 4 núcleos (caso `relogio`, no processador real): 3665,00 s no computador e 3664,99 s no kernel. Feita com o kernel do commit anterior a `f6b6c4a`, que só mudou "sinalizar e esperar".
+- [x] Esperas de 1, 16, 20 e 50 ms na faixa medida no Windows (caso `programas`).
+- [ ] Relógio estável por 1 h, em 4 núcleos (caso `relogio`). Passou com o pulso antigo, de 10 ms (3665,00 s no computador e 3664,99 s no kernel); em repetição com o de 15,625 ms.
 - [ ] Fontes conferidas e spec revisada por uma pessoa.
 
 ## Revisão

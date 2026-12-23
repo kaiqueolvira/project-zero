@@ -18,6 +18,7 @@ pub const VETOR_RELOGIO: u8 = 0x40;
 pub const VETOR_TECLADO: u8 = 0x41;
 pub const VETOR_MOUSE: u8 = 0x42;
 pub const VETOR_DISCO: u8 = 0x43;
+pub const VETOR_TOQUE: u8 = 0x45;
 /// Outro processador pede para trocar de thread ou esquecer traduções.
 pub const VETOR_AVISO: u8 = 0x44;
 /// O programa pede para ser encerrado na hora.
@@ -316,6 +317,10 @@ extern "C" fn tratar(q: &mut Quadro) {
         VETOR_RELOGIO => processos::avancar(relogio::pulso()),
         VETOR_TECLADO | VETOR_MOUSE => {
             entrada::atender();
+            relogio::confirmar();
+        }
+        VETOR_TOQUE => {
+            virtio::atender_toque();
             relogio::confirmar();
         }
         VETOR_DISCO => {

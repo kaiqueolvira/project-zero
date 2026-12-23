@@ -19,7 +19,7 @@ Microsoft Learn: "Scheduling Priorities", "Priority Boosts", "Context Switches",
 
 ## Comportamento
 - **R1** São 32 prioridades. A de cada thread vem da classe do processo e do nível da thread, com a tabela pública do Windows. Roda sempre a maior que estiver pronta e puder usar o processador.
-- **R2** Entre iguais, cada uma roda 30 ms e vai para o fim da fila (medido: cerca de 32 ms). Interrompida por outra mais importante, volta à frente da fila com o tempo que restava.
+- **R2** Entre iguais, cada uma roda 2 pulsos (31,25 ms) e vai para o fim da fila (medido: cerca de 32 ms). Interrompida por outra mais importante, volta à frente da fila com o tempo que restava.
 - **R3** Thread pronta que não roda há muito tempo ganha uma vez. Medido: entre 2,4 e 2,5 s.
 - **R4** Ao acordar de uma espera, a thread ganha 1 de prioridade, que some com o uso. Isso pode ser desligado por thread ou por processo.
 - **R5** A afinidade limita os processadores da thread e do processo. Valor sem processador válido é recusado.
@@ -28,7 +28,7 @@ Microsoft Learn: "Scheduling Priorities", "Priority Boosts", "Context Switches",
 - **R8** A troca preserva os registradores gerais e os de SSE. Sem thread pronta, o processador dorme.
 
 ## Diferenças conhecidas para o Windows
-A fatia é de 30 ms e não 32, por causa do pulso de 10 ms.
+Nenhuma medida nos casos comparados. Programas ainda não podem mudar o pulso, o que no Windows encurta as esperas.
 
 ## Critérios de aceite
 - [x] Regras testadas no computador comum e comparadas com o Windows (`diferencial`, modos `processos`, `afinidade` e `tempo`).

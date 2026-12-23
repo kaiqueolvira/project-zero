@@ -7,7 +7,8 @@ use basculante_comum::acpi::{Cronometro, CRONOMETRO_HZ};
 use basculante_comum::estado::MAXIMO_CPUS;
 use core::sync::atomic::{AtomicU32, AtomicU64, AtomicU8, Ordering::Relaxed};
 
-pub const PULSOS_POR_SEGUNDO: u64 = 100;
+/// Um pulso a cada 15,625 ms, como o Windows costuma usar.
+pub const PULSOS_POR_SEGUNDO: u64 = 64;
 
 static PULSOS: AtomicU64 = AtomicU64::new(0);
 static LOCAL: AtomicU64 = AtomicU64::new(0);
@@ -72,6 +73,20 @@ pub fn pulso() -> u64 {
     let total = RESTO.load(Relaxed) + u64::from(passou) * PULSOS_POR_SEGUNDO;
     RESTO.store(total % CRONOMETRO_HZ, Relaxed);
     total / CRONOMETRO_HZ
+}
+
+/// Quantos pulsos faltam até o primeiro que acontece depois de `ms`, contando o que já passou do
+/// atual. No Windows, medimos o mesmo: a espera nunca encurta e atrasa menos de um pulso.
+/// Precisa da trava.
+pub fn pulsos_ate(ms: u64) -> u64 {
+    // Sem cronômetro não dá para saber: conta o pulso atual como já gasto.
+    let deste = cronometro().map_or(CRONOMETRO_HZ, |c| {
+        let passou = c.wrapping_sub(ANTERIOR.load(Relaxed)) & MASCARA.load(Relaxed);
+        RESTO.load(Relaxed) + u64::from(passou) * PULSOS_POR_SEGUNDO
+    });
+    let total = u128::from(ms) * u128::from(PULSOS_POR_SEGUNDO * CRONOMETRO_HZ) / 1000 + u128::from(deste);
+    // O pulso conta a partir do último atendido, por isso o que já passou entra na soma.
+    total.div_ceil(CRONOMETRO_HZ.into()).try_into().unwrap_or(u64::MAX)
 }
 
 fn cronometro() -> Option<u32> {
@@ -218,10 +233,10 @@ pub fn iniciar(endereco: u64) -> Result<(), &'static str> {
     if em_10_ms == 0 {
         return Err("o relógio local não anda");
     }
-    POR_PULSO.store(em_10_ms, Relaxed);
+    let por_pulso = (u64::from(em_10_ms) * 100 / PULSOS_POR_SEGUNDO).min(u32::MAX.into()) as u32;
+    POR_PULSO.store(por_pulso, Relaxed);
     gravar(TEMPORIZADOR, PERIODICO | u32::from(VETOR_RELOGIO));
-    // A referência dura 10 ms, justamente um pulso.
-    gravar(INICIAL, em_10_ms);
+    gravar(INICIAL, por_pulso);
     Ok(())
 }
 

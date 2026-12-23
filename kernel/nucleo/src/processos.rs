@@ -9,7 +9,7 @@ use alloc::boxed::Box;
 use alloc::collections::{BTreeMap, VecDeque};
 use alloc::vec::Vec;
 use basculante_comum::elf::Elf;
-use basculante_comum::entrada::{Ponteiro, Tecla};
+use basculante_comum::entrada::{Ponteiro, Tecla, Toque};
 use basculante_comum::entrega::Modulo;
 use basculante_comum::estado::{Erro, Estado, Id, Tipo, MAXIMO_CPUS};
 use basculante_comum::paginas::{mapear, GRAVAVEL, NAO_EXECUTAVEL};
@@ -22,6 +22,7 @@ use core::sync::atomic::{AtomicU64, Ordering::*};
 const PAGINAS_PILHA: u64 = 8;
 /// Distância entre pilhas do kernel; o que sobra fica sem mapear e apanha estouros.
 const PASSO_PILHA: u64 = 16 * PAGINA;
+/// Avisos de tecla, e de toque, à espera de leitura.
 const MAXIMO_TECLAS: u32 = 256;
 
 /// O que se guarda de uma thread parada. A troca em assembly usa as duas primeiras posições.
@@ -58,6 +59,8 @@ pub struct Exec {
     pub sinal_teclas: Id,
     pub teclas: VecDeque<Tecla>,
     pub ponteiro: Ponteiro,
+    pub sinal_toques: Id,
+    pub toques: VecDeque<Toque>,
 }
 
 /// Como um processo novo começa.
@@ -132,6 +135,7 @@ fn contexto_ocioso(raiz: u64, topo: u64) -> Box<Contexto> {
 
 pub fn iniciar(modulos: &'static [Modulo], teste: bool) {
     let mut estado = Estado::default();
+    let sinal_toques = estado.criar_solto(Tipo::Semaforo { atual: 0, maximo: MAXIMO_TECLAS });
     let sinal_teclas = estado.criar_solto(Tipo::Semaforo { atual: 0, maximo: MAXIMO_TECLAS });
     let raiz = memoria::com(|g| g.raiz);
     let paginas = Paginas::nova();
@@ -151,6 +155,8 @@ pub fn iniciar(modulos: &'static [Modulo], teste: bool) {
             sinal_teclas,
             teclas: VecDeque::new(),
             ponteiro: Ponteiro::default(),
+            sinal_toques,
+            toques: VecDeque::new(),
         })
     });
 }
