@@ -1,6 +1,6 @@
 # Kernel próprio (trilha K)
 
-Boot UEFI, kernel e programas de teste para x86-64. As fases K1 e K2 rodam no QEMU; **nada foi testado em um PC real**.
+Boot UEFI, kernel e programas de teste para x86-64. As partes K01 a K05 rodam no QEMU, com até 16 processadores (provado com 4); **nada foi testado iniciando um PC real**.
 
 | Pasta | O que é |
 |---|---|
@@ -9,6 +9,7 @@ Boot UEFI, kernel e programas de teste para x86-64. As fases K1 e K2 rodam no QE
 | `nucleo/` | O kernel |
 | `usuario/` | Programas de teste em modo usuário |
 | `testes/` | Prova automática no QEMU |
+| `diferencial/` | Comparador: faz o mesmo no Windows e na nossa lógica e mostra diferenças |
 
 É um workspace separado porque usa alvos sem sistema operacional.
 
@@ -31,5 +32,24 @@ python testes/testar.py --sem-compilar duplas
 ```
 
 O segundo comando compila tudo, liga uma máquina virtual de 128 MB por caso e sai com 0 se tudo passou ou 1 se algo falhou. Cada espera tem limite de tempo; em computador muito ocupado, `BASCULANTE_FOLGA=4` multiplica os limites por 4. Só são usadas imagens de disco em arquivo temporário.
+
+No Windows com a "Plataforma do Hipervisor do Windows" ligada, `BASCULANTE_HARDWARE=1` usa o processador de verdade em vez do imitado. É mais rápido e é o único modo que prova os erros de conta do SSE, que o processador imitado não gera.
+
+A prova de uma hora do relógio (K01):
+
+```powershell
+$env:BASCULANTE_HARDWARE=1; $env:BASCULANTE_MINUTOS=61; python testes/testar.py relogio
+```
+
+## Comparar com o Windows
+
+```
+cargo build --release -p basculante-diferencial
+target/release/basculante-diferencial.exe <sorteios> <semente> <modo>
+```
+
+Modos: `objetos`, `processos`, `memoria`, `falhas`, `acessos`, `afinidade` e `tempo`. O comparador só usa funções públicas do Windows.
+
+Os modos `gravar-memoria`, `gravar-objetos` e `gravar-processos` recebem também um arquivo e guardam as respostas do Windows. Os programas `rastro`, `objetos` e `familia` repetem os arquivos de `usuario/src/*.bin` dentro do nosso kernel e exigem as mesmas respostas. Para testar com outra semente, grave por cima do arquivo e rode o caso de mesmo nome.
 
 Rode de dentro de `kernel/`: o endereço do kernel depende de `kernel/.cargo/config.toml`.

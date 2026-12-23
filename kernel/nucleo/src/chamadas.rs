@@ -386,8 +386,11 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
         }),
         // Sinalizar um objeto e esperar outro.
         34 => esperar(|x, p| {
-            let s = x.estado.para_sinalizar(p, handle(a)?)?;
+            // Ordem medida no Windows: os dois existem, o segundo pode ser esperado, e só então o
+            // primeiro é conferido.
+            x.estado.handle(p, handle(a)?)?;
             let o = objeto(x, b, Op::Esperar)?;
+            let s = x.estado.para_sinalizar(p, handle(a)?)?;
             x.estado.sinalizar_e_esperar(s, o, limite(c))
         }),
         35 => talvez_parar(com_id(a, Op::Suspender, |x, id| x.estado.suspender(id).map(u64::from))),

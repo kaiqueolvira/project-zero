@@ -95,6 +95,21 @@ pub fn roteiros() -> Vec<(String, Vec<(usize, Op)>)> {
         ("permissões", vec![(0, ev(true, false)), (0, DuplicarCom(T, 2)), (0, DuplicarCom(T, 0x10_0000)), (0, DuplicarCom(T, 0)), (0, Ligar(T + 1)), (0, um(T + 1, false)), (0, Ligar(T + 2)), (0, um(T + 2, false)), (0, Ligar(T + 3)), (0, um(T + 3, false)), (0, DuplicarCom(T + 3, 0x1f_ffff)), (0, um(T + 4, false)), (0, varios(&[T, T + 1], false, false)), (0, varios(&[T + 1, 99], false, false)), (0, SinalizarEEsperar { sinal: T + 1, em: T + 2, sempre: false }), (0, SinalizarEEsperar { sinal: T + 2, em: T + 2, sempre: false }), (0, SinalizarEEsperar { sinal: T + 1, em: T + 1, sempre: false }), (0, Duplicar(T + 1)), (0, um(T + 5, false))]),
         ("permissões de thread", vec![(0, DuplicarCom(1, 2)), (0, Suspender(T)), (0, Retomar(T)), (0, Codigo(T)), (0, um(T, false)), (0, Encerrar(T, 3)), (0, DuplicarCom(1, 0x1000)), (0, Suspender(T + 1)), (0, Retomar(T + 1)), (0, DuplicarCom(1, 1)), (0, Encerrar(T + 2, 3)), (0, Codigo(1))]),
         ("marcas", vec![(0, ev(true, true)), (0, LerMarca(T)), (0, Marcar(T, None, Some(true))), (0, LerMarca(T)), (0, Duplicar(T)), (0, LerMarca(T + 1)), (0, Marcar(T, Some(true), None)), (0, LerMarca(T)), (0, Marcar(T, None, Some(false))), (0, LerMarca(T)), (0, Fechar(T)), (0, LerMarca(T)), (0, Marcar(T, Some(true), None))]),
+        // Cada jeito de o primeiro handle falhar com cada jeito de o segundo falhar, vendo depois se
+        // o primeiro chegou a ser sinalizado.
+        ("sinalizar e esperar com erros nos dois", {
+            let mut v = vec![
+                (0, ev(true, false)), (0, DuplicarCom(T, 0)), (0, DuplicarCom(T, 0x10_0000)), (0, DuplicarCom(T, 2)),
+                (1, mx(true)), (0, Semaforo { nome: 0, atual: 1, maximo: 1 }), (0, ev(true, true)), (0, mx(false)),
+                (0, DuplicarCom(T + 4, 0)), (0, DuplicarCom(T + 5, 0)), (0, DuplicarCom(1, 0)),
+            ];
+            for sinal in [T, T + 1, T + 2, T + 3, T + 4, T + 5, T + 7, T + 8, T + 9, T + 10, 1, 99] {
+                for em in [T + 6, T + 1, T + 3, T + 10, 99] {
+                    v.extend([(0, SinalizarEEsperar { sinal, em, sempre: false }), (0, um(T, false)), (0, Desligar(T))]);
+                }
+            }
+            v
+        }),
         ("esperar em nada", vec![(0, varios(&[], false, false)), (0, varios(&[], true, false))]),
         ("evento manual com vários", vec![(0, ev(true, false)), (1, um(T, true)), (2, um(T, true)), (3, varios(&[0, T], false, true)), (0, Ligar(T)), (0, Desligar(T)), (0, um(T, false))]),
         ("semáforo solta vários", vec![(0, Semaforo { nome: 0, atual: 0, maximo: 5 }), (1, um(T, true)), (2, um(T, true)), (3, um(T, true)), (0, SoltarSemaforo(T, 2)), (0, SoltarSemaforo(T, 5)), (0, um(T, false))]),

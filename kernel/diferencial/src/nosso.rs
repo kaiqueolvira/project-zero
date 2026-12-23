@@ -128,7 +128,9 @@ impl Nosso {
                 return Ok(e.esperar(o, *todos, limite(*sempre))?.map(|r| r as u32));
             }
             Op::SinalizarEEsperar { sinal, em, sempre } => {
-                let (a, b) = (e.para_sinalizar(p, h(*sinal))?, e.para(p, h(*em), Operacao::Esperar)?);
+                e.handle(p, h(*sinal))?;
+                let b = e.para(p, h(*em), Operacao::Esperar)?;
+                let a = e.para_sinalizar(p, h(*sinal))?;
                 return Ok(e.sinalizar_e_esperar(a, b, limite(*sempre))?.map(|r| r as u32));
             }
             Op::Suspender(o) => {

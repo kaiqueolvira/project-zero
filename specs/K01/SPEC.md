@@ -1,43 +1,46 @@
-# K01 · Plataforma: interrupções, relógio e ACPI
+# K01 · Plataforma: interrupções, relógio, ACPI e vários processadores
 
 | Campo | Valor |
 |---|---|
-| Estado | rascunho, etapa K1 implementada; código em `kernel/nucleo` |
+| Estado | rascunho; código em `kernel/nucleo/src/{interrupcoes,relogio,partida,trava}.rs` e `kernel/comum/src/acpi.rs` |
 | Analista | sessão assistida por IA, 22/12/2026 |
 | Revisor | pendente |
 | Exceção da seção 4 usada? | não |
 | Depende de | B01 |
 
 ## Objetivo
-O kernel recebe falhas do processador e interrupções, e conta o tempo.
+O kernel recebe falhas do processador e interrupções, conta o tempo e usa todos os processadores.
 
-## Fora do escopo da K1
-Uso de mais de um processador, x2APIC, economia de energia, data e hora.
+## Fora do escopo
+x2APIC, economia de energia, data e hora, computador real.
 
 ## Fontes
-- Intel SDM, volume 3: capítulos de interrupções, gerenciamento de tarefas e APIC.
+- Intel SDM, volume 3: interrupções, gerenciamento de tarefas, APIC e início de vários processadores.
 - ACPI Specification 6.5: raiz (5.2.5), FADT (5.2.9), MADT (5.2.12) e relógio de energia (4.8.3.3).
 - Folhas de dados do 8254, do 8259A e do 16550.
 - Escrita de conhecimento prévio; **falta conferir com os documentos na revisão**.
 
 ## Comportamento
-- **R1** Falha do processador dentro do kernel informa nome, código, instrução e, na falha de página, o endereço. O kernel para, com resultado de erro.
-- **R2** Falha dupla e NMI usam pilhas próprias, para informar mesmo com a pilha normal estragada.
+- **R1** Falha do processador dentro do kernel informa nome, código, processador, instrução e, na falha de página, o endereço. O kernel para, com resultado de erro.
+- **R2** Falha dupla e NMI usam pilhas próprias em cada processador.
 - **R3** Os controladores antigos ficam mascarados e fora dos números das exceções.
-- **R4** O relógio dispara 100 vezes por segundo, calibrado pelo temporizador 8254: a menor de 8 medidas de 10 ms, porque atrasos só aumentam a contagem. O tempo do sistema é a soma dos pulsos: se a máquina virtual for pausada, ele se atrasa, porque os pulsos perdidos não são recuperados. Em tempo real, com o computador ocupado, 100 pulsos já levaram 3147 ms; com o tempo do QEMU contado por instruções, levam 1000 ms. Corrigir isso com um relógio de referência fica para a prova de 1 h.
+- **R4** Cada processador tem um relógio que dispara 100 vezes por segundo, calibrado pelo 8254. Ele só acorda o processador: a hora vem do relógio da ACPI, então pulsos perdidos não atrasam o sistema. A hora nunca volta, em nenhum processador.
 - **R5** Tabela ACPI com tamanho impossível ou soma errada é ignorada. Item de tamanho zero não prende o leitor.
-- **R6** O kernel informa quantos processadores existem, mas usa um.
-- **R7** O texto sai pela serial COM1 (115200, 8 bits, sem paridade) e pela tela, com letras desenhadas para o projeto. Porta serial com defeito não prende o kernel.
-- **R8** Controlador em modo x2APIC é recusado com mensagem.
+- **R6** Todos os processadores que a ACPI informa são ligados, até 16. Um que não responda fica de fora, sem impedir o início.
+- **R7** Só um processador por vez roda código do kernel (trava única). Os programas rodam em todos ao mesmo tempo.
+- **R8** Mudar a memória de um processo só termina quando todos os processadores que o rodam esqueceram a tradução antiga.
+- **R9** O texto sai pela serial COM1 e pela tela, com letras desenhadas para o projeto. Porta serial com defeito não prende o kernel.
+- **R10** Controlador em modo x2APIC é recusado com mensagem.
 
-## Dúvidas abertas
-- Estabilidade por 1 h e com 4 núcleos: a prova completa da parte fica para depois da K2.
+## Diferenças conhecidas para o Windows
+O pulso é de 10 ms; o do Windows costuma ser de 15,6 ms e muda a pedido dos programas. Se a máquina ficar parada por mais de 4 s sem ler o relógio da ACPI, a parte que passar disso se perde.
 
 ## Critérios de aceite
 - [x] Leitura da ACPI testada com tabelas boas e ruins.
-- [x] 100 pulsos levam 1000 ms, com erro de até 1% e sem intervalo acima de 10,1 ms, com o tempo do QEMU contado por instruções, medidos pelo relógio da ACPI, que não participa da calibração (caso `inicio`).
+- [x] 100 pulsos levam 1000 ms, com erro de até 1% (caso `inicio`, com o tempo do QEMU contado por instruções).
 - [x] Falha proposital é informada e vira código de erro (caso `falha`).
-- [ ] Relógio estável por 1 h, em 4 núcleos.
+- [x] Quatro processadores rodam programas ao mesmo tempo, e tirar o acesso de uma página vale em todos (caso `programas`).
+- [ ] Relógio estável por 1 h, em 4 núcleos (caso `relogio`). Provado só por 40 s, com diferença de 16 ms.
 - [ ] Fontes conferidas e spec revisada por uma pessoa.
 
 ## Revisão

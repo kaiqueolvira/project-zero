@@ -2,33 +2,38 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | rascunho, etapa K2 implementada; código em `kernel/comum/src/escala.rs`, `kernel/comum/src/estado.rs` e `kernel/nucleo/src/processos.rs` |
+| Estado | rascunho; código em `kernel/comum/src/{escala,estado,prioridade}.rs` e `kernel/nucleo/src/processos.rs` |
 | Analista | sessão assistida por IA, 22/12/2026 |
 | Revisor | pendente |
 | Exceção da seção 4 usada? | não |
 | Depende de | K01, K03 |
 
 ## Objetivo
-Dividir um processador entre várias threads, com prioridades, sem que nenhuma passe fome.
+Dividir os processadores entre as threads, com as prioridades do Windows, sem que nenhuma passe fome.
 
-## Fora do escopo da K2
-Vários processadores, prioridade que sobe sozinha após E/S, herança de prioridade em mutex e suspensão.
+## Fora do escopo
+Classe de tempo real (o modelo a aceita, mas nada foi medido, porque ela pode travar o computador), grupos de mais de 64 processadores e modo de economia.
 
 ## Fontes
-Política própria. Intel SDM, volume 3: segmento de tarefa e guarda dos registradores SSE (`FXSAVE`). As 32 prioridades têm a mesma faixa que o Microsoft Learn descreve em "Scheduling Priorities", para facilitar a K3; o resto não tenta imitar o Windows. **Falta conferir as fontes na revisão.**
+Microsoft Learn: "Scheduling Priorities", "Priority Boosts", "Context Switches", "Processor Affinity" e `SetThreadPriority`. Intel SDM, volume 3: segmento de tarefa e `FXSAVE`. "Medido" quer dizer observado no Windows 11 (compilação 26300) por `kernel/diferencial`, que só usa funções públicas e só olha o que elas devolvem. **Falta conferir as fontes na revisão.**
 
 ## Comportamento
-- **R1** São 32 prioridades, de 0 a 31. Roda sempre a maior que estiver pronta.
-- **R2** Entre iguais, cada uma roda 20 ms (2 pulsos) e vai para o fim da fila.
-- **R3** Thread pronta que espera há 300 ms ganha uma vez, mesmo com outras de prioridade maior. Nunca há duas vezes dessas seguidas enquanto existir prioridade maior à espera.
-- **R4** Um programa pode ser interrompido em qualquer instrução. O kernel não: a troca acontece na volta para o programa ou quando a thread espera.
-- **R5** A troca preserva todos os registradores gerais e os de SSE.
-- **R6** Sem thread pronta, o processador dorme até a próxima interrupção.
+- **R1** São 32 prioridades. A de cada thread vem da classe do processo e do nível da thread, com a tabela pública do Windows. Roda sempre a maior que estiver pronta e puder usar o processador.
+- **R2** Entre iguais, cada uma roda 30 ms e vai para o fim da fila (medido: cerca de 32 ms). Interrompida por outra mais importante, volta à frente da fila com o tempo que restava.
+- **R3** Thread pronta que não roda há muito tempo ganha uma vez. Medido: entre 2,4 e 2,5 s.
+- **R4** Ao acordar de uma espera, a thread ganha 1 de prioridade, que some com o uso. Isso pode ser desligado por thread ou por processo.
+- **R5** A afinidade limita os processadores da thread e do processo. Valor sem processador válido é recusado.
+- **R6** Suspender conta quantas vezes, até 127, e devolve a contagem anterior. Thread suspensa sai da fila de quem espera e volta ao fim dela ao ser retomada (medido).
+- **R7** Um programa pode ser interrompido em qualquer instrução. O kernel não: a troca acontece na volta para o programa ou quando a thread espera.
+- **R8** A troca preserva os registradores gerais e os de SSE. Sem thread pronta, o processador dorme.
+
+## Diferenças conhecidas para o Windows
+A fatia é de 30 ms e não 32, por causa do pulso de 10 ms.
 
 ## Critérios de aceite
-- [x] R1 a R3 testados no computador comum.
-- [x] Carga com três threads ocupadas: divisão justa entre iguais, avanço da baixa e resposta da alta (caso `programas`).
-- [ ] Teste longo de carga, com vários processadores.
+- [x] Regras testadas no computador comum e comparadas com o Windows (`diferencial`, modos `processos`, `afinidade` e `tempo`).
+- [x] Carga com mais threads do que processadores: divisão justa entre iguais, avanço da baixa e resposta da alta (caso `programas`).
+- [x] Todos os processadores trabalham, e a afinidade é respeitada (casos `programas` e `relogio`).
 - [ ] Fontes conferidas e spec revisada por uma pessoa.
 
 ## Revisão

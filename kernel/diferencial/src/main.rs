@@ -209,6 +209,11 @@ fn tentar(nome: &str, ops: &[(usize, operacoes::Op)]) -> Result<Vec<Passo>, Stri
         if mostrar && esperado == visto {
             println!("{nome}: t{quem} {op:?} -> {visto:?}");
         }
+        // Só mostra o que o Windows faz, para descobrir uma regra.
+        if std::env::var("MEDIR").is_ok_and(|m| nome.contains(&m)) {
+            println!("t{quem} {op:?} -> {visto:?}{}", if esperado == visto { "" } else { " <<<" });
+            continue;
+        }
         if esperado != visto {
             return Err(format!(
                 "DIFERENÇA em {nome}\n{}\n  nosso:   {esperado:?}\n  Windows: {visto:?}",
