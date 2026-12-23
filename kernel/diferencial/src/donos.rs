@@ -2,6 +2,8 @@
 //! Os objetos são deste processo e somem ao fechar.
 
 use crate::seguranca::{fichas, Sorte, H};
+use basculante_comum::estado::{Erro, Estado, Id, Tipo};
+use basculante_comum::regioes::Secao;
 use basculante_comum::seguranca::*;
 use std::ptr::{null, null_mut};
 
@@ -30,6 +32,7 @@ extern "system" {
     fn GetCurrentThreadId() -> u32;
     fn GetCurrentProcess() -> H;
     fn GetCurrentThread() -> H;
+    fn DuplicateHandle(p: H, h: H, q: H, r: *mut H, acesso: u32, herda: i32, opcoes: u32) -> i32;
     fn CloseHandle(h: H) -> i32;
     fn GetLastError() -> u32;
     fn SetLastError(e: u32);
@@ -37,6 +40,7 @@ extern "system" {
 #[link(name = "advapi32")]
 extern "system" {
     fn SetThreadToken(t: *const H, ficha: H) -> i32;
+    fn SetKernelObjectSecurity(h: H, quais: u32, d: *const u8) -> i32;
     fn GetKernelObjectSecurity(h: H, quais: u32, d: *mut u8, n: u32, r: *mut u32) -> i32;
 }
 #[link(name = "ntdll")]
@@ -46,13 +50,7 @@ extern "system" {
 }
 
 /// Evento, mutex, semáforo, job e seção, com a ordem de `especie`.
-pub const MAPAS: [Mapa; 5] = [
-    Mapa { ler: 0x2_0001, gravar: 0x2_0002, executar: 0x12_0000, tudo: 0x1f_0003 },
-    Mapa { ler: 0x2_0001, gravar: 0x2_0000, executar: 0x12_0000, tudo: 0x1f_0001 },
-    Mapa { ler: 0x2_0001, gravar: 0x2_0002, executar: 0x12_0000, tudo: 0x1f_0003 },
-    Mapa { ler: 0x2_0004, gravar: 0x2_000b, executar: 0x12_0000, tudo: 0x1f_003f },
-    Mapa { ler: 0x2_0005, gravar: 0x2_0002, executar: 0x2_0008, tudo: 0xf_001f },
-];
+const MAPAS: [Mapa; 5] = [DE_EVENTO, DE_MUTEX, DE_SEMAFORO, DE_JOB, DE_SECAO];
 
 type Resposta = Result<(u32, bool), u32>;
 
@@ -122,6 +120,38 @@ fn fechar(h: H) {
     }
 }
 
+fn codigo(e: Erro) -> u32 {
+    match e {
+        Erro::AcessoNegado => 5,
+        Erro::FaltaPrivilegio => 1314,
+        Erro::DonoInvalido => 1307,
+        Erro::DescritorInvalido => 1338,
+        Erro::RotuloInvalido => 1299,
+        e => panic!("erro inesperado {e:?}"),
+    }
+}
+
+fn tipo(especie: usize) -> Tipo {
+    match especie {
+        0 => Tipo::Evento { sinal: false, manual: false },
+        1 => Tipo::Mutex { dono: None, vezes: 0, abandonado: false },
+        2 => Tipo::Semaforo { atual: 0, maximo: 1 },
+        3 => Tipo::Job(Default::default()),
+        _ => Tipo::Secao(Secao::nova(4, 4096).expect("seção")),
+    }
+}
+
+/// Outro handle com o acesso pedido; os handles são da mesma ficha.
+fn duplicar(h: H, acesso: u32) -> (H, Resposta) {
+    // SAFETY: handle nosso, no próprio processo.
+    resposta(unsafe {
+        SetLastError(0);
+        let mut r = null_mut();
+        DuplicateHandle(GetCurrentProcess(), h, GetCurrentProcess(), &mut r, acesso, 0, 0);
+        r
+    })
+}
+
 pub fn rodar(total: u64, semente: u64) -> bool {
     let mut s = Sorte(semente * 0x9e37_79b9_7f4a_7c15 | 1);
     let nome = |n: u64| -> Vec<u16> { format!("Local\\basculante-{}-{n}\0", std::process::id()).encode_utf16().collect() };
@@ -166,16 +196,19 @@ pub fn rodar(total: u64, semente: u64) -> bool {
             6 => 0x1_0000 << s.ate(5),
             _ => s.numero() as u32 & 0x1f_003f,
         };
-        let dado = (s.ate(3) != 0).then(|| Descritor {
-            dono: (s.ate(4) == 0).then(|| quem(&mut s)),
-            grupo: (s.ate(4) == 0).then(|| quem(&mut s)),
+        let um_descritor = |s: &mut Sorte| Descritor {
+            dono: (s.ate(4) == 0).then(|| quem(s)),
+            grupo: (s.ate(4) == 0).then(|| quem(s)),
             permissoes: (s.ate(5) != 0).then(|| (0..s.ate(4)).map(|_| Regra {
-                tipo: u8::from(s.ate(4) == 0), sinais: if s.ate(6) == 0 { 8 } else { 0 }, acesso: acesso(&mut s) & !O_MAXIMO, quem: quem(&mut s),
+                tipo: u8::from(s.ate(4) == 0), sinais: if s.ate(6) == 0 { 8 } else { 0 }, acesso: acesso(s) & !O_MAXIMO, quem: quem(s),
             }).collect()),
             sistema: (s.ate(4) == 0).then(|| vec![Regra {
                 tipo: ROTULO, sinais: 0, acesso: s.ate(8) as u32, quem: Sid::integridade([0, 0x1000, 0x2000, 0x3000][s.ate(4) as usize]),
             }]),
-        });
+        };
+        let dado = (s.ate(3) != 0).then(|| um_descritor(&mut s));
+        let troca = um_descritor(&mut s);
+        let quais = [1, 2, 4, 0x10, 7, 0x17][s.ate(6) as usize];
         let bytes = dado.as_ref().map(Descritor::gravar);
         let nome = nome(n);
         let pedido = acesso(&mut s);
@@ -186,20 +219,48 @@ pub fn rodar(total: u64, semente: u64) -> bool {
         let (h1, criado) = criar(especie, &nome, bytes.as_deref());
         usar(*hb);
         let (h2, aberto) = if especie < 4 && !h1.is_null() { abrir(especie, &nome, pedido) } else { (null_mut(), Err(0)) };
+        let segundo = acesso(&mut s);
+        let (h4, dobrado) = if h2.is_null() { (null_mut(), Err(0)) } else { duplicar(h2, segundo) };
         let (h3, de_novo) = if h1.is_null() { (null_mut(), Err(0)) } else { criar(especie, &nome, None) };
+        let guardado = criado.is_ok().then(|| { usar(null_mut()); descritor(h1) });
+        // Troca partes pelo handle de quem criou, que tem todos os direitos.
+        usar(*ha);
+        let bytes = troca.gravar();
+        let trocado = guardado.is_some().then(|| {
+            // SAFETY: descritor na forma binária, vivo durante a chamada.
+            let r = unsafe { if SetKernelObjectSecurity(h1, quais, bytes.as_ptr()) != 0 { Ok(()) } else { Err(GetLastError()) } };
+            usar(null_mut());
+            r.map(|()| descritor(h1))
+        });
         usar(null_mut());
-        let guardado = criado.is_ok().then(|| descritor(h1));
-        [h1, h2, h3].into_iter().for_each(fechar);
+        [h1, h2, h3, h4].into_iter().for_each(fechar);
 
-        let modelo = a.novo_descritor(dado.as_ref(), Some(&herdadas), m, (especie == 3).then_some(1)).map_err(Recusa::codigo);
-        let nosso_criado = modelo.as_ref().map(|_| (pedido_ao_criar, false)).map_err(|e| *e);
-        let decidir = |pedido: u32| modelo.as_ref().map_or(Err(0), |d| b.abrir(d, pedido, m).map_err(Recusa::codigo));
-        let nosso_aberto = if especie < 4 && modelo.is_ok() { decidir(pedido).map(|a| (a, false)) } else { Err(0) };
-        let nosso_de_novo = decidir(pedido_ao_criar).map(|a| (a, true));
+        let mut e = Estado::default();
+        e.mudar_herdadas(Some(herdadas.clone()));
+        let [pa, pb] = [a, b].map(|f| {
+            let p = e.criar_processo(None).expect("processo").0;
+            e.dar_ficha(p, f.clone()).expect("ficha");
+            p
+        });
+        let nome = || Some(String::from("nome"));
+        let ver = |e: &Estado, p: Id, r: Result<(u32, bool), Erro>| r.map(|(h, ja)| (e.handle(p, h).expect("handle").acesso, ja)).map_err(codigo);
+        let r = e.criar_guardado(pa, nome(), tipo(especie), pedido_ao_criar, false, dado.as_ref());
+        let nosso_criado = ver(&e, pa, r);
+        let meu = r.map(|r| r.0).ok();
+        // Lê direto, porque o handle pode não ter direito de ler.
+        let modelo = meu.map(|h| e.descritor(pa, h, 0x17).expect("ler"));
+        let nosso_aberto = if especie < 4 && meu.is_some() { Some(e.abrir_nome(pb, "nome", &tipo(especie), pedido, false).map(|h| (h, false))) } else { None };
+        let nosso_dobrado = nosso_aberto.and_then(Result::ok).map_or(Err(0), |(h, _)| {
+            let r = e.duplicar(pb, h, pb, Some(segundo), false).map(|h| (h, false));
+            ver(&e, pb, r)
+        });
+        let nosso_aberto = nosso_aberto.map_or(Err(0), |r| ver(&e, pb, r));
+        let nosso_de_novo = if meu.is_some() { let r = e.criar(pb, nome(), tipo(especie), pedido_ao_criar, false); ver(&e, pb, r) } else { Err(0) };
+        let nosso_trocado = meu.map(|h| e.mudar_descritor(pa, h, quais, &troca).map(|()| e.descritor(pa, h, 0x17).expect("ler")).map_err(codigo));
         contas[0] += u32::from(criado.is_ok());
         contas[1] += u32::from(aberto.is_ok());
         contas[2] += u32::from(de_novo.is_ok());
-        let igual = criado == nosso_criado && guardado == modelo.clone().ok() && aberto == nosso_aberto && de_novo == nosso_de_novo;
+        let igual = trocado == nosso_trocado && criado == nosso_criado && dobrado == nosso_dobrado && guardado == modelo && aberto == nosso_aberto && de_novo == nosso_de_novo;
         if !igual {
             diferentes += 1;
             if diferentes <= 6 {
@@ -211,9 +272,11 @@ pub fn rodar(total: u64, semente: u64) -> bool {
                 };
                 println!("caso {n}, espécie {especie}, pedido {pedido:#x}, integridades {:#x} {:#x}, restritos {} {}", a.integridade, b.integridade, a.restritos.len(), b.restritos.len());
                 println!("   dado {:?}", dado.as_ref().map(ver));
+                if trocado != nosso_trocado { println!("   trocar {quais:#x} por {}:\n nosso {:?}\n Windows {:?}", ver(&troca), nosso_trocado.as_ref().map(|r| r.as_ref().map(ver)), trocado.as_ref().map(|r| r.as_ref().map(ver))); }
                 if criado != nosso_criado { println!("   criar: nosso {nosso_criado:x?}, Windows {criado:x?}"); }
-                if guardado != modelo.clone().ok() { println!("   descritor: nosso {:?}\n           Windows {:?}", modelo.as_ref().map(ver), guardado.as_ref().map(ver)); }
+                if guardado != modelo { println!("   descritor: nosso {:?}\n           Windows {:?}", modelo.as_ref().map(ver), guardado.as_ref().map(ver)); }
                 if aberto != nosso_aberto { println!("   abrir: nosso {nosso_aberto:x?}, Windows {aberto:x?}"); }
+                if dobrado != nosso_dobrado { println!("   duplicar {aberto:x?} com {segundo:#x}: nosso {nosso_dobrado:x?}, Windows {dobrado:x?}"); }
                 if de_novo != nosso_de_novo { println!("   criar de novo: nosso {nosso_de_novo:x?}, Windows {de_novo:x?}"); }
             }
         }
@@ -222,9 +285,6 @@ pub fn rodar(total: u64, semente: u64) -> bool {
     diferentes == 0 && de_processos(&mut s, &fichas, total / 4)
 }
 
-/// Processo e thread.
-pub const DE_PROCESSO: Mapa = Mapa { ler: 0x2_0410, gravar: 0x2_0bea, executar: 0x12_1001, tudo: 0x1f_ffff };
-pub const DE_THREAD: Mapa = Mapa { ler: 0x2_0048, gravar: 0x2_0437, executar: 0x12_1800, tudo: 0x1f_ffff };
 
 extern "system" fn nada(_: H) -> u32 {
     0

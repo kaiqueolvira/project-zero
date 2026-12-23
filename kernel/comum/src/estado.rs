@@ -6,9 +6,14 @@ use crate::acessos::{Operacao, TUDO};
 use crate::escala::Escala;
 use crate::prioridade::{ajustar_nivel, base, Classe, NIVEL_CRITICO};
 use crate::regioes::Secao;
+use crate::seguranca::{Descritor, Ficha, Regra};
+use alloc::boxed::Box;
 use alloc::collections::{BTreeMap, VecDeque};
 use alloc::string::String;
 use alloc::vec::Vec;
+
+mod guarda;
+pub use guarda::Aviso;
 
 pub type Id = u32;
 
@@ -53,6 +58,14 @@ pub enum Erro {
     NaoSuportado = -15,
     Ocupado = -16,
     Alinhamento = -17,
+    /// Falta um privilégio; no Windows, 1314.
+    FaltaPrivilegio = -18,
+    /// O descritor dá o objeto a quem não pode ser dono; 1307.
+    DonoInvalido = -19,
+    /// Falta dono ou grupo, ou o descritor não se lê; 1338.
+    DescritorInvalido = -20,
+    /// Rótulo de integridade acima do permitido; 1299.
+    RotuloInvalido = -21,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -73,6 +86,8 @@ pub enum Tipo {
     },
     Job(Job),
     Secao(Secao),
+    /// Quem um programa é (spec K09).
+    Ficha(Box<Ficha>),
     /// `aberto` é o número da abertura no volume. O sinal diz se não há pedido em andamento.
     Arquivo { sinal: bool, aberto: u32, assincrono: bool },
 }
@@ -144,6 +159,8 @@ struct Objeto {
     /// Referências que vêm de handles. Sem nenhuma, o nome já fica livre.
     handles: u32,
     nome: Option<String>,
+    /// Sem ele, abrir é livre.
+    descritor: Option<Descritor>,
     /// Ordem de chegada.
     fila: VecDeque<Id>,
 }
@@ -167,6 +184,8 @@ struct Thread {
     sem_aumento: bool,
     /// Processadores em que pode rodar, um por bit.
     afinidade: u64,
+    /// Ficha emprestada, que vale no lugar da do processo.
+    representa: Option<Id>,
     /// Pulsos já gastos da vez, quando foi interrompida no meio dela.
     gastos: u64,
 }
@@ -194,6 +213,8 @@ struct Processo {
     codigo: Option<u32>,
     /// Job mais interno.
     job: Option<Id>,
+    /// Sem ficha, nada é conferido.
+    ficha: Option<Id>,
     afinidade: u64,
     sem_aumento: bool,
 }
@@ -219,6 +240,10 @@ pub struct Estado {
     secoes_mortas: Vec<Id>,
     /// Objeto e abertura dos arquivos que perderam o último handle.
     arquivos_fechados: Vec<(Id, u32)>,
+    /// Regras que os objetos com nome ganham quando ninguém diz outras.
+    herdadas: Option<Vec<Regra>>,
+    /// Tentativas que alguma regra mandou anotar.
+    anotadas: VecDeque<Aviso>,
 }
 
 impl Estado {
@@ -233,7 +258,7 @@ impl Estado {
     pub fn criar_solto(&mut self, tipo: Tipo) -> Id {
         let id = self.novo_id();
         self.objetos
-            .insert(id, Objeto { tipo, referencias: 1, handles: 0, nome: None, fila: VecDeque::new() });
+            .insert(id, Objeto { tipo, referencias: 1, handles: 0, nome: None, descritor: None, fila: VecDeque::new() });
         id
     }
 
@@ -307,6 +332,19 @@ impl Estado {
         acesso: u32,
         herda: bool,
     ) -> Result<(u32, bool), Erro> {
+        self.criar_guardado(processo, nome, tipo, acesso, herda, None)
+    }
+
+    /// O mesmo, com o descritor de segurança escolhido.
+    pub fn criar_guardado(
+        &mut self,
+        processo: Id,
+        nome: Option<String>,
+        tipo: Tipo,
+        acesso: u32,
+        herda: bool,
+        descritor: Option<&Descritor>,
+    ) -> Result<(u32, bool), Erro> {
         if matches!(tipo, Tipo::Semaforo { atual, maximo } if maximo == 0 || atual > maximo) {
             return Err(Erro::Parametro);
         }
@@ -314,9 +352,12 @@ impl Estado {
             if !self.objetos[&id].tipo.mesmo(&tipo) {
                 return Err(Erro::TipoErrado);
             }
+            let acesso = self.acesso_permitido(processo, id, acesso)?;
             return Ok((self.abrir(processo, id, acesso, herda)?, true));
         }
+        let descritor = self.descritor_novo(processo, &tipo, nome.is_some(), descritor)?;
         let id = self.criar_solto(tipo);
+        self.objetos.get_mut(&id).expect("recém-criado").descritor = descritor;
         let h = self.abrir(processo, id, acesso, herda);
         if let (Ok(_), Some(n)) = (&h, nome) {
             self.nomes.insert(n.clone(), id);
@@ -342,6 +383,7 @@ impl Estado {
         if acesso == 0 {
             return Err(Erro::AcessoNegado);
         }
+        let acesso = self.acesso_permitido(processo, id, acesso)?;
         self.abrir(processo, id, acesso, herda)
     }
 
@@ -356,7 +398,12 @@ impl Estado {
         herda: bool,
     ) -> Result<u32, Erro> {
         let h = self.handle(de, handle)?;
-        self.abrir(para, h.objeto, acesso.unwrap_or(h.acesso), herda)
+        let acesso = match acesso {
+            None => h.acesso,
+            // Direitos que o handle já tem não são conferidos de novo.
+            Some(a) => self.acesso_alem(de, h.objeto, a, h.acesso)?,
+        };
+        self.abrir(para, h.objeto, acesso, herda)
     }
 
     /// Dá a um processo novo cópias, com os mesmos números, dos handles que podem ser herdados.
@@ -514,7 +561,7 @@ impl Estado {
             Tipo::Mutex { dono, .. } => dono.is_none_or(|d| d == thread),
             Tipo::Semaforo { atual, .. } => *atual > 0,
             Tipo::Processo { codigo, .. } | Tipo::Thread { codigo, .. } => codigo.is_some(),
-            Tipo::Job(_) | Tipo::Secao(_) => false,
+            Tipo::Job(_) | Tipo::Secao(_) | Tipo::Ficha(_) => false,
         }
     }
 
@@ -528,7 +575,7 @@ impl Estado {
                 *vezes += 1;
                 return core::mem::take(abandonado);
             }
-            Tipo::Processo { .. } | Tipo::Thread { .. } | Tipo::Job(_) | Tipo::Secao(_) | Tipo::Arquivo { .. } => {}
+            Tipo::Processo { .. } | Tipo::Thread { .. } | Tipo::Job(_) | Tipo::Secao(_) | Tipo::Ficha(_) | Tipo::Arquivo { .. } => {}
         }
         false
     }
@@ -745,7 +792,7 @@ impl Estado {
         let afinidade = pai.map_or(u64::MAX, |p| p.afinidade);
         self.processos.insert(
             id,
-            Processo { objeto, handles: Vec::new(), threads: 0, codigo: None, job: None, afinidade, sem_aumento: false },
+            Processo { objeto, handles: Vec::new(), threads: 0, codigo: None, job: None, ficha: None, afinidade, sem_aumento: false },
         );
         Ok((id, h))
     }
@@ -792,7 +839,7 @@ impl Estado {
             id,
             Thread {
                 processo, objeto, prioridade, espera: None, resultado: 0, suspensa: 0, aumento: 0,
-                sem_aumento, afinidade, gastos: 0,
+                sem_aumento, afinidade, gastos: 0, representa: None,
             },
         );
         self.escala.por(id, prioridade, self.agora);
@@ -807,6 +854,7 @@ impl Estado {
         self.largar_espera(thread);
         self.escala.tirar(thread);
         let t = self.threads.remove(&thread).expect("conferida");
+        t.representa.into_iter().for_each(|f| self.soltar(f));
         for c in self.cpus.iter_mut().filter(|c| c.atual == Some(thread)) {
             c.atual = None;
         }
@@ -831,6 +879,7 @@ impl Estado {
             let codigo = p.codigo.unwrap_or(codigo);
             let p = self.processos.remove(&t.processo).expect("conferido");
             self.sair_do_job(p.job);
+            p.ficha.into_iter().for_each(|f| self.soltar(f));
             p.handles.into_iter().flatten().for_each(|h| self.soltar_handle(h.objeto));
             self.terminar_objeto(p.objeto, codigo);
             self.processos_mortos.push((t.processo, codigo));
@@ -856,6 +905,7 @@ impl Estado {
             // Ainda em construção: não há thread cuja saída o encerre.
             let p = self.processos.remove(&processo).expect("conferido");
             self.sair_do_job(p.job);
+            p.ficha.into_iter().for_each(|f| self.soltar(f));
             p.handles.into_iter().flatten().for_each(|h| self.soltar_handle(h.objeto));
             self.terminar_objeto(p.objeto, codigo);
             self.processos_mortos.push((processo, codigo));

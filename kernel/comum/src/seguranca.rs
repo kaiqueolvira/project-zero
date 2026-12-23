@@ -20,6 +20,7 @@ pub const PRIVILEGIO_CRIAR_FICHA: u32 = 2;
 pub const PRIVILEGIO_AUDITORIA: u32 = 8;
 pub const PRIVILEGIO_TOMAR_POSSE: u32 = 9;
 pub const PRIVILEGIO_RESTAURAR: u32 = 18;
+pub const PRIVILEGIO_DEPURAR: u32 = 20;
 pub const PRIVILEGIO_ATRAVESSAR: u32 = 23;
 pub const PRIVILEGIO_MUDAR_ROTULO: u32 = 32;
 /// Os que ficam ligados quando a integridade cai abaixo da comum: atravessar pastas, desencaixar e
@@ -97,6 +98,9 @@ pub const AUDITA: u8 = 2;
 const PERMITE_OBJETO: u8 = 5;
 const NEGA_OBJETO: u8 = 6;
 pub const ROTULO: u8 = 0x11;
+/// Quando uma regra de auditoria anota.
+pub const AO_PERMITIR: u8 = 0x40;
+pub const AO_NEGAR: u8 = 0x80;
 /// A regra vale só para o que for criado dentro.
 pub const SO_HERANCA: u8 = 8;
 
@@ -113,6 +117,13 @@ pub struct Descritor {
     pub permissoes: Option<Vec<Regra>>,
     pub sistema: Option<Vec<Regra>>,
 }
+
+/// Partes de um descritor, com os números públicos.
+pub const DONO: u32 = 1;
+pub const GRUPO: u32 = 2;
+pub const PERMISSOES: u32 = 4;
+pub const AUDITORIA: u32 = 8;
+pub const ROTULO_DO_OBJETO: u32 = 0x10;
 
 const TEM_PERMISSOES: u16 = 4;
 const TEM_SISTEMA: u16 = 0x10;
@@ -216,11 +227,30 @@ pub struct Mapa {
 }
 
 impl Mapa {
+    /// Regras como ficam no objeto: traduzidas e só com direitos que o tipo tem.
+    fn guardar(&self, v: &[Regra]) -> Vec<Regra> {
+        let acesso = |r: &Regra| if r.sinais & SO_HERANCA == 0 { self.traduzir(r.acesso) & self.tudo } else { r.acesso };
+        v.iter().map(|r| Regra { acesso: acesso(r), ..r.clone() }).collect()
+    }
+
     pub fn traduzir(&self, acesso: u32) -> u32 {
         let partes = [(0x8000_0000, self.ler), (0x4000_0000, self.gravar), (0x2000_0000, self.executar), (0x1000_0000, self.tudo)];
         partes.iter().filter(|p| acesso & p.0 != 0).fold(acesso & !GENERICOS, |a, p| a | p.1)
     }
 }
+
+/// O que os pedidos genéricos querem dizer em cada tipo, medido no Windows.
+const fn mapa(ler: u32, gravar: u32, executar: u32, tudo: u32) -> Mapa {
+    Mapa { ler, gravar, executar, tudo }
+}
+pub const DE_EVENTO: Mapa = mapa(0x2_0001, 0x2_0002, 0x12_0000, 0x1f_0003);
+pub const DE_MUTEX: Mapa = mapa(0x2_0001, 0x2_0000, 0x12_0000, 0x1f_0001);
+pub const DE_SEMAFORO: Mapa = DE_EVENTO;
+pub const DE_JOB: Mapa = mapa(0x2_0004, 0x2_000b, 0x12_0000, 0x1f_003f);
+pub const DE_SECAO: Mapa = mapa(0x2_0005, 0x2_0002, 0x2_0008, 0xf_001f);
+pub const DE_PROCESSO: Mapa = mapa(0x2_0410, 0x2_0bea, 0x12_1001, 0x1f_ffff);
+pub const DE_THREAD: Mapa = mapa(0x2_0048, 0x2_0437, 0x12_1800, 0x1f_ffff);
+pub const DE_FICHA: Mapa = mapa(0x2_001a, 0x2_01e0, 0x2_0005, 0xf_01ff);
 
 /// Direitos completos de processo e de thread que trazem junto a versão limitada. Medido: mexer na
 /// memória e gravar nela, juntos, também deixam consultar o processo.
@@ -267,6 +297,8 @@ pub enum Recusa {
     FaltaPrivilegio,
     /// 1307
     DonoInvalido,
+    /// 1299
+    RotuloInvalido,
 }
 
 impl Recusa {
@@ -277,6 +309,7 @@ impl Recusa {
             Recusa::GenericoSemMapa => 1360,
             Recusa::FaltaPrivilegio => 1314,
             Recusa::DonoInvalido => 1307,
+            Recusa::RotuloInvalido => 1299,
         }
     }
 }
@@ -351,10 +384,6 @@ impl Ficha {
         let falta_lista = dado.is_none();
         let dado = dado.unwrap_or(&vazio);
         let dono = dado.dono.clone().unwrap_or_else(|| self.dono.clone());
-        let traduzir = |v: &[Regra]| {
-            let acesso = |r: &Regra| if r.sinais & SO_HERANCA == 0 { mapa.traduzir(r.acesso) & mapa.tudo } else { r.acesso };
-            v.iter().map(|r| Regra { acesso: acesso(r), ..r.clone() }).collect()
-        };
         let mut sistema = dado.sistema.clone();
         let rotula = rotulo.is_some() || self.integridade < MEDIO;
         if rotula && !sistema.iter().flatten().any(|r| r.tipo == ROTULO) {
@@ -372,15 +401,61 @@ impl Ficha {
                 r.acesso = NAO_GRAVAR_ACIMA;
             }
         }
-        let pode = dono == self.usuario || self.grupos.iter().any(|(g, a)| *g == dono && a & PODE_SER_DONO != 0);
-        if !pode && !self.tem(PRIVILEGIO_RESTAURAR) {
-            return Err(Recusa::DonoInvalido);
-        }
+        self.pode_dar_dono(&dono)?;
         Ok(Descritor {
             dono: Some(dono),
             grupo: Some(dado.grupo.clone().unwrap_or_else(|| self.grupo.clone())),
-            permissoes: if falta_lista { herdadas.or(self.permissoes.as_deref()) } else { dado.permissoes.as_deref() }.map(traduzir),
+            permissoes: if falta_lista { herdadas.or(self.permissoes.as_deref()) } else { dado.permissoes.as_deref() }.map(|v| mapa.guardar(v)),
             sistema,
+        })
+    }
+
+    fn pode_dar_dono(&self, dono: &Sid) -> Result<(), Recusa> {
+        let pode = *dono == self.usuario || self.grupos.iter().any(|(g, a)| g == dono && a & PODE_SER_DONO != 0);
+        if pode || self.tem(PRIVILEGIO_RESTAURAR) { Ok(()) } else { Err(Recusa::DonoInvalido) }
+    }
+
+    /// Troca partes de um descritor (bits `DONO`, `GRUPO`...). O direito de trocar vem do handle.
+    pub fn trocar_partes(&self, atual: &Descritor, novo: &Descritor, quais: u32, mapa: &Mapa) -> Result<Descritor, Recusa> {
+        if quais & DONO != 0 && novo.dono.is_none() || quais & GRUPO != 0 && novo.grupo.is_none() {
+            return Err(Recusa::DescritorInvalido);
+        }
+        let mut d = atual.clone();
+        if quais & DONO != 0 {
+            d.dono = novo.dono.clone();
+            self.pode_dar_dono(d.dono.as_ref().expect("conferido"))?;
+        }
+        if quais & ROTULO_DO_OBJETO != 0 {
+            let rotulo = novo.sistema.iter().flatten().find(|r| r.tipo == ROTULO).cloned();
+            // Tirar o rótulo é o mesmo que pôr o comum.
+            let nivel = rotulo.as_ref().map_or(MEDIO, |r| r.quem.ultimo().unwrap_or(u32::MAX));
+            if nivel > self.integridade && !self.tem(PRIVILEGIO_MUDAR_ROTULO) {
+                return Err(Recusa::RotuloInvalido);
+            }
+            let mut v = d.sistema.take().unwrap_or_default();
+            v.retain(|r| r.tipo != ROTULO);
+            v.extend(rotulo);
+            d.sistema = (atual.sistema.is_some() || novo.sistema.is_some()).then_some(v);
+        }
+        if quais & AUDITORIA != 0 {
+            let mut v: Vec<Regra> = novo.sistema.iter().flatten().filter(|r| r.tipo != ROTULO).cloned().collect();
+            v.extend(d.sistema.iter().flatten().filter(|r| r.tipo == ROTULO).cloned());
+            d.sistema = (!v.is_empty()).then_some(v);
+        }
+        if quais & GRUPO != 0 {
+            d.grupo = novo.grupo.clone();
+        }
+        if quais & PERMISSOES != 0 {
+            d.permissoes = novo.permissoes.as_deref().map(|v| mapa.guardar(v));
+        }
+        Ok(d)
+    }
+
+    /// Se alguma regra manda anotar esta tentativa.
+    pub fn audita(&self, d: &Descritor, pedido: u32, dado: Option<u32>) -> bool {
+        let (sinal, acesso) = dado.map_or((AO_NEGAR, pedido), |a| (AO_PERMITIR, a));
+        d.sistema.iter().flatten().any(|r| {
+            r.tipo == AUDITA && r.sinais & SO_HERANCA == 0 && r.sinais & sinal != 0 && r.acesso & acesso != 0 && self.e(&r.quem, true)
         })
     }
 
