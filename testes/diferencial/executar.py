@@ -102,6 +102,11 @@ def registro_nosso():
     texto = "".join(l + "\n" for l in texto.splitlines() if not l.startswith("novas ")) + f"novas {novas}\n"
     return texto == esperado, "\n" + texto
 
+def desligar():
+    """Devolve a memória, mas só se ninguém mais usa a distribuição; na dúvida, deixa o WSL desligar sozinho."""
+    r = rodar(["wsl", "-d", DISTRO, "-u", "root", "--cd", "/", "-e", "ps", "-eo", "comm="])
+    if r[0] == 0 and r[1].decode(errors="replace").split().count("SessionLeader") == 1: rodar(["wsl", "--terminate", DISTRO])  # a única sessão é a do ps
+
 def diferenca(w, l):
     linhas = [f"\n   código: windows {w[0]}, linux {l[0]}"] if w[0] != l[0] else []
     for canal, a, b in (("saída", w[1], l[1]), ("erro", w[2], l[2])):
@@ -146,7 +151,7 @@ def main():
             c, s, e = linux(arq, *op)
             conferir(f"recusa: {nome}", c == 127 and s == b"" and all(t in e.decode() for t in textos), (c, s, e.decode()))
     finally:
-        rodar(["wsl", "--terminate", DISTRO])
+        desligar()
         print(f"{falhas} falhas")
     sys.exit(falhas != 0)
 if __name__ == "__main__": main()
