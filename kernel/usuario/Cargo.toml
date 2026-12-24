@@ -115,6 +115,16 @@ path = "src/bin/botao.rs"
 test = false
 
 [[bin]]
+name = "horario"
+path = "src/bin/horario.rs"
+test = false
+
+[[bin]]
+name = "teclas"
+path = "src/bin/teclas.rs"
+test = false
+
+[[bin]]
 name = "ntfs"
 path = "src/bin/ntfs.rs"
 test = false

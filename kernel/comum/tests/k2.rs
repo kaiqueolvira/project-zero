@@ -1,4 +1,4 @@
-use basculante_comum::acessos::TUDO;
+use basculante_comum::acessos::{Operacao, TUDO};
 use basculante_comum::entrada::*;
 use basculante_comum::escala::{Escala, FOME};
 use basculante_comum::estado::*;
@@ -293,6 +293,85 @@ fn semaforo_limites() {
 }
 
 #[test]
+fn temporizador_avisa_na_hora() {
+    let (mut e, p, t) = com_threads(2);
+    let (_, o) = criar(&mut e, p, Tipo::temporizador(false));
+    rodar(&mut e, t[0]);
+    e.armar(o, 3 * PULSO, 0).unwrap();
+    assert_eq!(e.esperar(vec![o], false, None), Ok(None));
+    e.avancar(2);
+    assert!(e.esperando(t[0]));
+    e.avancar(1);
+    assert!(!e.esperando(t[0]));
+    rodar(&mut e, t[0]);
+    assert_eq!(e.resultado(t[0]), 0);
+    // Automático: um sinal, uma espera.
+    assert_eq!(e.esperar(vec![o], false, Some(0)), Ok(Some(TEMPO_ESGOTADO)));
+    e.avancar(100);
+    assert_eq!(e.esperar(vec![o], false, Some(0)), Ok(Some(TEMPO_ESGOTADO)));
+    // Vence no mesmo pulso em que a espera acabaria: vale o sinal.
+    e.armar(o, 2 * PULSO, 0).unwrap();
+    assert_eq!(e.esperar(vec![o], false, Some(2)), Ok(None));
+    e.avancar(2);
+    rodar(&mut e, t[0]);
+    assert_eq!(e.resultado(t[0]), 0);
+}
+
+#[test]
+fn temporizador_periodico_nao_atrasa() {
+    let (mut e, p, t) = com_threads(1);
+    let (h, o) = criar(&mut e, p, Tipo::temporizador(false));
+    rodar(&mut e, t[0]);
+    // 20 ms não é múltiplo do pulso; em 10 s ainda são 500 sinais.
+    e.armar(o, 200_000, 20).unwrap();
+    let mut sinais = 0;
+    for _ in 0..640 {
+        e.avancar(1);
+        sinais += u32::from(e.esperar(vec![o], false, Some(0)) == Ok(Some(0)));
+    }
+    assert_eq!(sinais, 500);
+    // Períodos perdidos de uma vez valem um sinal só.
+    e.avancar(640);
+    assert_eq!(e.esperar(vec![o], false, Some(0)), Ok(Some(0)));
+    assert_eq!(e.esperar(vec![o], false, Some(0)), Ok(Some(TEMPO_ESGOTADO)));
+    e.cancelar_temporizador(o).unwrap();
+    e.avancar(640);
+    assert_eq!(e.esperar(vec![o], false, Some(0)), Ok(Some(TEMPO_ESGOTADO)));
+    assert_eq!(e.armar(o, 0, u32::MAX), Err(Erro::Parametro));
+    // Fechar um armado não deixa nada, mesmo com a hora no fim da conta.
+    let vivos = e.objetos_vivos();
+    e.armar(o, u64::MAX, 1).unwrap();
+    e.fechar(p, h).unwrap();
+    assert_eq!(e.objetos_vivos(), vivos - 1);
+    e.avancar(1000);
+}
+
+#[test]
+fn temporizador_em_espera_de_todos() {
+    let (mut e, p, t) = com_threads(1);
+    let (_, a) = criar(&mut e, p, Tipo::temporizador(true));
+    let (_, b) = criar(&mut e, p, Tipo::temporizador(false));
+    let (_, ev) = criar(&mut e, p, EVENTO);
+    rodar(&mut e, t[0]);
+    e.armar(a, PULSO, 0).unwrap();
+    e.armar(b, 2 * PULSO, 0).unwrap();
+    assert_eq!(e.esperar(vec![a, b], true, None), Ok(None));
+    e.avancar(1);
+    assert!(e.esperando(t[0]));
+    e.avancar(1);
+    assert!(!e.esperando(t[0]));
+    assert_eq!(e.esperar(vec![a], false, Some(0)), Ok(Some(0)));
+    assert_eq!(e.esperar(vec![b], false, Some(0)), Ok(Some(TEMPO_ESGOTADO)));
+    assert_eq!(e.armar(ev, 0, 0), Err(Erro::TipoErrado));
+    // Sem permissão, o erro é de permissão mesmo na espécie errada.
+    for (acesso, erro) in [(1, Erro::AcessoNegado), (2, Erro::TipoErrado)] {
+        assert_eq!(e.conferir(ev, acesso, Operacao::ArmarTemporizador), Err(erro));
+        assert_eq!(e.conferir(ev, acesso, Operacao::CancelarTemporizador), Err(erro));
+    }
+    assert_eq!(e.cancelar_temporizador(ev), Err(Erro::TipoErrado));
+}
+
+#[test]
 fn tempo_de_espera() {
     let (mut e, p, t) = com_threads(1);
     let (_, o) = criar(&mut e, p, EVENTO);
@@ -426,7 +505,7 @@ fn sorteio_longo() {
 fn teclado() {
     let mut t = Teclado::default();
     let mut letras = |b: &[u8]| -> String {
-        b.iter().filter_map(|b| t.byte(*b)).filter(|k| !k.solta).filter_map(|k| k.letra).map(char::from).collect()
+        b.iter().filter_map(|b| t.byte(*b)).filter(|k| !k.solta).filter_map(|k| k.letra).collect()
     };
     assert_eq!(letras(&[0x1e, 0x9e, 0x02, 0x82, 0x39, 0x1c]), "a1 \n");
     assert_eq!(letras(&[0x2a, 0x1e, 0x02, 0xaa, 0x1e]), "A!a");
@@ -437,8 +516,34 @@ fn teclado() {
     assert_eq!(letras(&[0xe1, 0x1d, 0x45, 0xe1, 0x9d, 0xc5, 0x1e]), "a");
     let mut t = Teclado::default();
     assert_eq!((t.byte(0xe0), t.byte(0xfa)), (None, None));
-    assert_eq!(t.byte(0x48), Some(Tecla { codigo: 0xc8, solta: false, letra: None }));
-    assert_eq!(t.byte(0x9e).unwrap().numero(), 0x1_1e61);
+    assert_eq!(t.byte(0x48), Some(Tecla { codigo: 0xc8, solta: false, acento: None, letra: None }));
+    assert_eq!(t.byte(0x9e).unwrap().numero(), 0x61_0001_1e61);
+}
+
+#[test]
+fn teclado_brasileiro() {
+    let mut t = Teclado::default();
+    assert_eq!(t.mudar_disposicao(Disposicao::Brasileira), Disposicao::Americana);
+    let mut letras = |b: &[u8]| -> String {
+        b.iter().filter_map(|b| t.byte(*b)).filter(|k| !k.solta).flat_map(|k| k.acento.into_iter().chain(k.letra)).collect()
+    };
+    // Soltar o acento, ou a tecla anterior, não o perde.
+    assert_eq!(letras(&[0x1e, 0x27, 0x28, 0x9e, 0xa8, 0x1e, 0x18]), "ação");
+    assert_eq!(letras(&[0x3a, 0xba, 0x27, 0x1a, 0x12, 0x3a, 0xba]), "ÇÉ");
+    // Sem combinação, os dois aparecem; espaço dá só o acento.
+    assert_eq!(letras(&[0x1a, 0x14, 0x1a, 0x39, 0x1a, 0x1a, 0x1e]), "´t´´´a");
+    assert_eq!(letras(&[0x73, 0x2a, 0x73, 0x07, 0xaa, 0x16, 0x7e, 0x56]), "/?ü.\\");
+    assert_eq!(letras(&[0xe0, 0x38, 0x2e, 0x03, 0x1f, 0xe0, 0x1c, 0xe0, 0x35, 0xe0, 0xb8, 0x03, 0xe0, 0x35]), "₢²2/");
+    let mut t = Teclado::default();
+    // Na americana, o Alt da direita não muda as letras.
+    assert_eq!([0xe0, 0x38, 0x03].map(|b| t.byte(b))[2].unwrap().letra, Some('2'));
+    t.mudar_disposicao(Disposicao::Brasileira);
+    t.byte(0x1a);
+    // Trocar a disposição esquece o acento.
+    t.mudar_disposicao(Disposicao::Brasileira);
+    assert_eq!(t.byte(0x1e).unwrap().acento, None);
+    let k = Tecla { codigo: 0x14, solta: false, acento: Some('´'), letra: Some('₢') };
+    assert_eq!(k.numero(), 0x20a2_b400_1400);
 }
 
 #[test]
@@ -481,6 +586,42 @@ fn toque() {
     let v = mandar(&[(3, 0x39, u32::MAX), (3, 0x2f, 1), (3, 0x39, u32::MAX), FIM, FIM]);
     assert_eq!(v, [um(0, Fase::Subiu, 0, 0), um(1, Fase::Subiu, 0, 0)]);
     assert_eq!(um(3, Fase::Subiu, 5, 6).numero(), 0x203_0006_0005);
+}
+
+#[test]
+fn quem_viu_o_dedo_baixar_o_ve_subir() {
+    let mut s = 7u64;
+    let mut sorte = move |n: u64| {
+        s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (s >> 33) % n
+    };
+    let (mut f, mut contados, mut maior) = (FilaDeToques::default(), 0, 0);
+    let (mut na_tela, mut vistos) = ([false; DEDOS], [false; DEDOS]);
+    let (mut lidos, mut perdeu) = (0, false);
+    for i in 0..200_000u32 {
+        // Em ondas: ora ninguém lê, ora só se lê.
+        if i / 1000 % 2 == 0 {
+            let d = sorte(DEDOS as u64) as usize;
+            let fase = if !na_tela[d] { Fase::Baixou } else if sorte(3) == 0 { Fase::Moveu } else { Fase::Subiu };
+            na_tela[d] = fase != Fase::Subiu;
+            let entrou = f.por(Toque { dedo: d as u8, fase, x: i, y: 0 });
+            contados += usize::from(entrou);
+            perdeu |= !entrou && fase == Fase::Baixou;
+            maior = maior.max(contados);
+        } else if let Some(t) = f.tirar() {
+            contados -= 1;
+            lidos += 1;
+            let d = usize::from(t.dedo);
+            assert_eq!(vistos[d], t.fase != Fase::Baixou, "{t:?}");
+            vistos[d] = t.fase != Fase::Subiu;
+        }
+    }
+    assert!(perdeu && lidos > 10_000 && maior <= FilaDeToques::CABEM, "{lidos} {maior}");
+    while f.tirar().is_some() {
+        contados -= 1;
+    }
+    assert_eq!(contados, 0);
+    assert!(!f.por(Toque { dedo: 99, fase: Fase::Baixou, x: 0, y: 0 }));
 }
 
 // --- D01 ---

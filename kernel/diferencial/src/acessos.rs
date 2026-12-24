@@ -23,6 +23,9 @@ extern "system" {
     fn PulseEvent(h: H) -> i32;
     fn ReleaseMutex(h: H) -> i32;
     fn ReleaseSemaphore(h: H, n: i32, antes: *mut i32) -> i32;
+    fn CreateWaitableTimerW(a: *const c_void, manual: i32, nome: *const u16) -> H;
+    fn SetWaitableTimer(h: H, quando: *const i64, periodo: i32, f: *const c_void, x: *const c_void, acordar: i32) -> i32;
+    fn CancelWaitableTimer(h: H) -> i32;
     fn TerminateProcess(h: H, c: u32) -> i32;
     fn GetExitCodeProcess(h: H, c: *mut u32) -> i32;
     fn GetPriorityClass(h: H) -> u32;
@@ -74,6 +77,7 @@ fn alvo(op: Operacao) -> Alvo {
             Esperar | MudarEvento | PulsarEvento | LimparEvento => so(CreateEventW(std::ptr::null(), 1, 1, std::ptr::null())),
             SoltarMutex => so(CreateMutexW(std::ptr::null(), 1, std::ptr::null())),
             SoltarSemaforo => so(CreateSemaphoreW(std::ptr::null(), 0, 9, std::ptr::null())),
+            ArmarTemporizador | CancelarTemporizador => so(CreateWaitableTimerW(std::ptr::null(), 0, std::ptr::null())),
             TerminarJob | MudarLimites | ConsultarJob | AssociarJob | JobTemProcesso => {
                 so(CreateJobObjectW(std::ptr::null(), std::ptr::null()))
             }
@@ -103,6 +107,8 @@ fn fazer(op: Operacao, h: H) -> u32 {
             PulsarEvento => PulseEvent(h) != 0,
             SoltarMutex => ReleaseMutex(h) != 0,
             SoltarSemaforo => ReleaseSemaphore(h, 1, std::ptr::null_mut()) != 0,
+            ArmarTemporizador => SetWaitableTimer(h, &-10_000_000, 0, std::ptr::null(), std::ptr::null(), 0) != 0,
+            CancelarTemporizador => CancelWaitableTimer(h) != 0,
             EncerrarProcesso => TerminateProcess(h, 1) != 0,
             CodigoProcesso => GetExitCodeProcess(h, &mut c) != 0,
             LerClasse => GetPriorityClass(h) != 0,
@@ -180,10 +186,11 @@ fn tentar(op: Operacao, acesso: u32) -> u32 {
     r
 }
 
-pub fn rodar() -> bool {
+/// `so` limita às operações com esse trecho no nome.
+pub fn rodar(so: &str) -> bool {
     let bits = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 16, 17, 18, 19, 20];
     let mut certo = true;
-    for op in OPERACOES {
+    for op in OPERACOES.into_iter().filter(|o| format!("{o:?}").contains(so)) {
         let sozinhos: Vec<(u32, u32)> = bits.iter().map(|b| (1 << b, tentar(op, 1 << b))).collect();
         let bons: Vec<u32> = sozinhos.iter().filter(|x| x.1 == 0).map(|x| x.0).collect();
         let mut pares = Vec::new();

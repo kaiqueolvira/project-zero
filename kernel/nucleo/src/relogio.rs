@@ -4,7 +4,7 @@ use crate::cpu::*;
 use crate::interrupcoes::{indice, VETOR_AVISO, VETOR_ESPURIO, VETOR_RELOGIO};
 use crate::memoria;
 use basculante_comum::acpi::{Cronometro, CRONOMETRO_HZ};
-use basculante_comum::estado::MAXIMO_CPUS;
+use basculante_comum::estado::{MAXIMO_CPUS, PULSO};
 use basculante_comum::volume::Hora;
 use core::sync::atomic::{AtomicU32, AtomicU64, AtomicU8, Ordering::Relaxed};
 
@@ -80,14 +80,24 @@ pub fn pulso() -> u64 {
 /// atual. No Windows, medimos o mesmo: a espera nunca encurta e atrasa menos de um pulso.
 /// Precisa da trava.
 pub fn pulsos_ate(ms: u64) -> u64 {
-    // Sem cronômetro não dá para saber: conta o pulso atual como já gasto.
-    let deste = cronometro().map_or(CRONOMETRO_HZ, |c| {
-        let passou = c.wrapping_sub(ANTERIOR.load(Relaxed)) & MASCARA.load(Relaxed);
-        RESTO.load(Relaxed) + u64::from(passou) * PULSOS_POR_SEGUNDO
-    });
-    let total = u128::from(ms) * u128::from(PULSOS_POR_SEGUNDO * CRONOMETRO_HZ) / 1000 + u128::from(deste);
+    let total = u128::from(ms) * u128::from(PULSOS_POR_SEGUNDO * CRONOMETRO_HZ) / 1000 + u128::from(deste_pulso());
     // O pulso conta a partir do último atendido, por isso o que já passou entra na soma.
     total.div_ceil(CRONOMETRO_HZ.into()).try_into().unwrap_or(u64::MAX)
+}
+
+/// O que já passou desde o último pulso atendido; `CRONOMETRO_HZ` é um pulso inteiro.
+fn deste_pulso() -> u64 {
+    // Sem cronômetro não dá para saber: conta o pulso atual como já gasto.
+    cronometro().map_or(CRONOMETRO_HZ, |c| {
+        let passou = c.wrapping_sub(ANTERIOR.load(Relaxed)) & MASCARA.load(Relaxed);
+        RESTO.load(Relaxed) + u64::from(passou) * PULSOS_POR_SEGUNDO
+    })
+}
+
+/// O mesmo, em unidades de 100 ns. Precisa da trava.
+pub fn passou_do_pulso() -> u64 {
+    const { assert!(PULSO * PULSOS_POR_SEGUNDO == 10_000_000) };
+    (deste_pulso() * PULSO).div_ceil(CRONOMETRO_HZ)
 }
 
 fn cronometro() -> Option<u32> {
@@ -265,6 +275,21 @@ pub fn medir(c: Cronometro, n: u64) -> (u64, u64) {
         anterior = a;
     }
     (total * 1000 / CRONOMETRO_HZ, maior * 1_000_000 / CRONOMETRO_HZ)
+}
+
+/// Hora em que o kernel ligou, em unidades de 100 ns desde 1601. O relógio com bateria só é lido
+/// na primeira vez, para a hora nunca pular. Precisa da trava.
+pub fn partida_em_1601(pulsos: u64) -> u64 {
+    static PARTIDA: AtomicU64 = AtomicU64::new(0);
+    if PARTIDA.load(Relaxed) == 0 {
+        PARTIDA.store(hora().desde_1601().saturating_sub(pulsos * PULSO), Relaxed);
+    }
+    PARTIDA.load(Relaxed)
+}
+
+/// Hora do pulso `pulsos`, nas mesmas unidades.
+pub fn desde_1601(pulsos: u64) -> u64 {
+    partida_em_1601(pulsos) + pulsos * PULSO
 }
 
 /// Data e hora do relógio com bateria do computador.

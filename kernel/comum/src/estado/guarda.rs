@@ -35,6 +35,7 @@ impl Tipo {
             Tipo::Evento { .. } | Tipo::Arquivo { .. } | Tipo::Soquete(_) => &DE_EVENTO,
             Tipo::Mutex { .. } => &DE_MUTEX,
             Tipo::Semaforo { .. } => &DE_SEMAFORO,
+            Tipo::Temporizador { .. } => &DE_TEMPORIZADOR,
             Tipo::Processo { .. } => &DE_PROCESSO,
             Tipo::Thread { .. } => &DE_THREAD,
             Tipo::Job(_) => &DE_JOB,

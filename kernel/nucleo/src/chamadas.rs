@@ -6,11 +6,12 @@ use crate::interrupcoes::Quadro;
 use crate::memoria::FIM_DO_USUARIO;
 use crate::processos::{self, agendar, handle, Exec, Opcoes};
 use crate::arquivos::{self, falha, Op as OpArquivo, Pedido};
-use crate::{canais, console, despejo, energia, excecoes, fichas, memoria, rastro, rede, registro, relogio, troca};
+use crate::{canais, console, despejo, energia, entrada, excecoes, fichas, memoria, rastro, rede, registro, relogio, troca};
 use alloc::string::String;
 use alloc::vec::Vec;
 use basculante_comum::acessos::{Operacao as Op, TUDO};
 use basculante_comum::arquivos::{Disposicao, ACRESCENTAR, EXCLUIR, GRAVAR_DADOS, LER_DADOS};
+use basculante_comum::entrada::Disposicao as Impressas;
 use basculante_comum::estado::{Erro, Id, Limites, Tipo, MAXIMO_ESPERA, TEMPO_ESGOTADO};
 use basculante_comum::prioridade::Classe;
 use basculante_comum::seguranca::PRIVILEGIO_DAR_FICHA;
@@ -203,7 +204,7 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
                 return Err(Erro::NaoTerminou);
             }
             // O semáforo garantiu um toque para esta thread.
-            let t = processos::com(|x| x.toques.pop_front()).expect("toque contado");
+            let t = processos::com(|x| x.toques.tirar()).expect("toque contado");
             Ok(t.numero())
         }
         // Criar evento, mutex e semáforo.
@@ -503,6 +504,42 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
         91..=93 => rastro::atender(numero, [a, b, c, d, e]),
         // Falha proposital do kernel; só existe com a opção de teste.
         94 if processos::com(|x| x.teste) => despejo::provocar(a),
+        // Criar temporizador: nome, opções (1 manual) e descritor.
+        120 => criar(nome(a, b)?, Tipo::temporizador(c & 1 != 0), c, e),
+        // Armar: quando, em unidades de 100 ns (negativo é a partir de agora; os outros são uma
+        // hora do relógio), e período em milissegundos.
+        121 => {
+            // Período ruim é recusado antes do handle, como no Windows.
+            let periodo = curto(c).ok().filter(|p| *p <= i32::MAX as u32).ok_or(Erro::Parametro)?;
+            com(a, Op::ArmarTemporizador, |x, o| {
+                let quando = b as i64;
+                let atraso = if quando < 0 {
+                    // O pulso atual já começou; sem somar o que passou dele, venceria antes.
+                    quando.unsigned_abs().saturating_add(relogio::passou_do_pulso())
+                } else {
+                    b.saturating_sub(relogio::desde_1601(x.estado.agora()))
+                };
+                x.estado.armar(o, atraso, periodo).map(|_| 0)
+            })
+        }
+        122 => com(a, Op::CancelarTemporizador, |x, o| x.estado.cancelar_temporizador(o).map(|_| 0)),
+        // Abrir temporizador: nome, acesso e 1 para poder ser herdado.
+        123 => {
+            let n = nome(a, b)?.ok_or(Erro::Parametro)?;
+            let acesso = curto(c)?;
+            aqui(|x, p| x.estado.abrir_nome(p, &n, &Tipo::temporizador(false), acesso, d & 1 != 0).map(u64::from))
+        }
+        // Hora do relógio, em unidades de 100 ns desde 1601.
+        124 => Ok(processos::com(|x| relogio::desde_1601(x.estado.agora()))),
+        // Disposição do teclado: 0 americana, 1 brasileira. Devolve a anterior.
+        125 => {
+            let nova = match a {
+                0 => Impressas::Americana,
+                1 => Impressas::Brasileira,
+                _ => return Err(Erro::Parametro),
+            };
+            entrada::mudar_disposicao(nova).map(|d| d as u64).ok_or(Erro::NaoSuportado)
+        }
         _ => Err(Erro::ChamadaInvalida),
     }
 }
