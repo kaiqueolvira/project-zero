@@ -264,7 +264,7 @@ type Tentativa = Result<DaRede<u64>, Erro>;
 
 /// Repete `f` até ela não pedir mais para esperar. O que deu certo pode ter mudado a pilha.
 fn insistir(ms: u64, mut f: impl FnMut(&mut Exec, Id, u64) -> Tentativa) -> Result<u64, Erro> {
-    let fim = limite(ms).map(|p| processos::com(|x| x.estado.agora()) + p);
+    let fim = processos::com(|x| limite(x.quem().1, ms).map(|l| x.estado.agora().saturating_add(l)));
     loop {
         let mut saida = None;
         esperar(|x, p| {

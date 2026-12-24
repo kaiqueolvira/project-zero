@@ -319,7 +319,12 @@ pub mod teclado {
                 return;
             }
             let antes = core::mem::replace(&mut self.antes, r);
-            let codigo = |u: &u8| TABELA.get(usize::from(*u)).copied().filter(|c| *c != 0);
+            let codigo = |u: &u8| match u {
+                // As duas teclas a mais do teclado brasileiro.
+                0x85 => Some(0x7e),
+                0x87 => Some(0x73),
+                _ => TABELA.get(usize::from(*u)).copied().filter(|c| *c != 0),
+            };
             for (i, c) in JUNTO.iter().enumerate() {
                 if (antes[0] ^ r[0]) >> i & 1 != 0 {
                     sai(*c, r[0] >> i & 1 == 0);

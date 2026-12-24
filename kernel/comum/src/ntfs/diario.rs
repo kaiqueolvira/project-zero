@@ -1,0 +1,235 @@
+//! Diário das gravações em NTFS (spec D07): cada mudança do que descreve o volume vale por inteiro
+//! ou não vale.
+//!
+//! O formato do diário do Windows não é público. Este é nosso e só existe enquanto o volume está
+//! aberto para gravar: fica na segunda metade do arquivo de diário, que precisa estar em branco, e
+//! some ao fechar. A primeira metade nunca é tocada.
+//!
+//! Ordem de uma mudança, com uma barreira entre os passos: conteúdo novo e cópia dos setores;
+//! aviso de que a cópia vale; os setores no lugar definitivo, e por último os da cópia da tabela de
+//! registros; aviso de que acabou.
+
+use crate::cache::{Disco, FalhaDeDisco, SETOR};
+use alloc::collections::BTreeMap;
+use alloc::vec;
+use alloc::vec::Vec;
+
+type Setor = [u8; SETOR];
+const MARCA: &[u8; 16] = b"BASCULANTE-D07-1";
+/// Cada setor mudado ocupa três números na lista: onde, a soma de antes e a de depois.
+const POR_SETOR: usize = SETOR / 24;
+
+/// FNV-1a. Só precisa notar um setor diferente, não resistir a quem queira enganar.
+fn soma(b: &[u8]) -> u64 {
+    b.iter().fold(0xcbf2_9ce4_8422_2325, |s, x| (s ^ u64::from(*x)).wrapping_mul(0x100_0000_01b3))
+}
+fn numero(b: &[u8], i: usize) -> u64 {
+    b[i..].first_chunk().map_or(0, |b| u64::from_le_bytes(*b))
+}
+
+/// O disco, com as mudanças de uma operação guardadas à parte até ela terminar.
+pub struct Pendente<D> {
+    pub disco: D,
+    pub novos: Option<BTreeMap<u64, Setor>>,
+    /// O conteúdo dos arquivos vai direto: só ocupa grupos que nada no disco usa ainda.
+    pub direto: bool,
+}
+
+impl<D: Disco> Disco for Pendente<D> {
+    fn ler(&mut self, setor: u64, b: &mut [u8]) -> Result<(), FalhaDeDisco> {
+        self.disco.ler(setor, b)?;
+        if let Some(novos) = &self.novos {
+            for (s, dados) in novos.range(setor..setor + (b.len() / SETOR) as u64) {
+                b[(s - setor) as usize * SETOR..][..SETOR].copy_from_slice(dados);
+            }
+        }
+        Ok(())
+    }
+    fn gravar(&mut self, setor: u64, b: &[u8]) -> Result<(), FalhaDeDisco> {
+        match &mut self.novos {
+            Some(novos) if !self.direto => {
+                novos.extend((setor..).zip(b.as_chunks::<SETOR>().0.iter().copied()));
+                Ok(())
+            }
+            _ => self.disco.gravar(setor, b),
+        }
+    }
+    fn barreira(&mut self) -> Result<(), FalhaDeDisco> {
+        self.disco.barreira()
+    }
+    fn setores(&self) -> u64 {
+        self.disco.setores()
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Achado {
+    /// Nunca usado, ou fechado direito.
+    Branco,
+    /// Ficou aberto, sem mudança pela metade.
+    Aberto,
+    /// Ficou aberto com uma mudança copiada, talvez já aplicada em parte.
+    Cheio,
+    /// Outro sistema escreveu ali.
+    Alheio,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Erro {
+    Disco,
+    /// A mudança não cabe no diário. Nada foi gravado.
+    NaoCabe,
+    /// Alguém mudou o volume depois da queda: aplicar a cópia o estragaria.
+    Mudado,
+}
+
+impl From<FalhaDeDisco> for Erro {
+    fn from(_: FalhaDeDisco) -> Self {
+        Erro::Disco
+    }
+}
+
+pub struct Diario {
+    /// Setores do disco, na ordem do arquivo. O primeiro é o aviso.
+    setores: Vec<u64>,
+    /// Quantos já não estão em branco.
+    usados: usize,
+    /// Setores da cópia da tabela de registros. Mudam depois dos outros: o primeiro registro é
+    /// preciso para chegar ao diário, e assim um dos dois está sempre inteiro.
+    pub copia: Vec<u64>,
+}
+
+impl Diario {
+    pub fn novo(setores: Vec<u64>) -> Self {
+        Diario { setores, usados: 0, copia: Vec::new() }
+    }
+
+    fn aviso(&self, d: &mut impl Disco, quantos: usize, copia: u64) -> Result<(), FalhaDeDisco> {
+        let mut b = [0; SETOR];
+        b[..16].copy_from_slice(MARCA);
+        b[16..24].copy_from_slice(&(quantos as u64).to_le_bytes());
+        b[24..32].copy_from_slice(&copia.to_le_bytes());
+        let s = soma(&b[..32]);
+        b[32..40].copy_from_slice(&s.to_le_bytes());
+        d.gravar(self.setores[0], &b)?;
+        d.barreira()
+    }
+
+    /// Põe os setores no lugar definitivo.
+    fn aplicar(&self, d: &mut impl Disco, v: &[(u64, &[u8])]) -> Result<(), FalhaDeDisco> {
+        for depois in [false, true] {
+            for (s, b) in v.iter().filter(|x| self.copia.contains(&x.0) == depois) {
+                d.gravar(*s, b)?;
+            }
+            d.barreira()?;
+        }
+        self.aviso(d, 0, 0)
+    }
+
+    fn ler(&self, d: &mut impl Disco, de: usize, n: usize) -> Result<Vec<u8>, FalhaDeDisco> {
+        let mut b = vec![0; n * SETOR];
+        for (s, b) in self.setores[de..de + n].iter().zip(b.chunks_mut(SETOR)) {
+            d.ler(*s, b)?;
+        }
+        Ok(b)
+    }
+
+    pub fn ver(&mut self, d: &mut impl Disco) -> Result<Achado, FalhaDeDisco> {
+        let b = self.ler(d, 0, 1)?;
+        if b.starts_with(MARCA) && soma(&b[..32]) == numero(&b, 32) {
+            self.usados = self.setores.len();
+            return Ok(if numero(&b, 16) == 0 { Achado::Aberto } else { Achado::Cheio });
+        }
+        for i in 0..self.setores.len() {
+            if self.ler(d, i, 1)?.iter().any(|x| *x != 0xff) {
+                return Ok(Achado::Alheio);
+            }
+        }
+        Ok(Achado::Branco)
+    }
+
+    pub fn abrir(&mut self, d: &mut impl Disco) -> Result<(), FalhaDeDisco> {
+        self.usados = self.usados.max(1);
+        self.aviso(d, 0, 0)
+    }
+
+    /// Termina a mudança que a queda interrompeu.
+    pub fn refazer(&self, d: &mut impl Disco) -> Result<(), Erro> {
+        let b = self.ler(d, 0, 1)?;
+        let (n, copia) = (numero(&b, 16) as usize, numero(&b, 24));
+        let lista = n.div_ceil(POR_SETOR);
+        if n.checked_add(lista).is_none_or(|t| t >= self.setores.len()) {
+            return Err(Erro::Mudado);
+        }
+        let b = self.ler(d, 1, lista + n)?;
+        if soma(&b) != copia {
+            return Err(Erro::Mudado);
+        }
+        let (lista, novos) = b.split_at(lista * SETOR);
+        let mut v = Vec::new();
+        for (i, novo) in novos.chunks(SETOR).enumerate() {
+            let p = i / POR_SETOR * SETOR + i % POR_SETOR * 24;
+            let (onde, antes, depois) = (numero(lista, p), numero(lista, p + 8), numero(lista, p + 16));
+            let mut agora = [0; SETOR];
+            if onde >= d.setores() || soma(novo) != depois {
+                return Err(Erro::Mudado);
+            }
+            d.ler(onde, &mut agora)?;
+            if ![antes, depois].contains(&soma(&agora)) {
+                return Err(Erro::Mudado);
+            }
+            v.push((onde, novo));
+        }
+        Ok(self.aplicar(d, &v)?)
+    }
+
+    /// Grava a mudança inteira. Se falhar com `NaoCabe`, o volume continua como estava.
+    pub fn efetivar(&mut self, d: &mut impl Disco, novos: BTreeMap<u64, Setor>) -> Result<(), Erro> {
+        let mut v = Vec::new();
+        for (s, novo) in novos {
+            let mut antes = [0; SETOR];
+            d.ler(s, &mut antes)?;
+            if antes != novo {
+                v.push((s, soma(&antes), novo));
+            }
+        }
+        // O conteúdo dos arquivos, gravado antes, também precisa estar guardado.
+        if v.is_empty() {
+            return Ok(d.barreira()?);
+        }
+        let lista = v.len().div_ceil(POR_SETOR);
+        if 1 + lista + v.len() > self.setores.len() {
+            return Err(Erro::NaoCabe);
+        }
+        let mut b = vec![0; lista * SETOR];
+        for (i, (s, antes, novo)) in v.iter().enumerate() {
+            let p = i / POR_SETOR * SETOR + i % POR_SETOR * 24;
+            for (j, x) in [*s, *antes, soma(novo)].into_iter().enumerate() {
+                b[p + j * 8..][..8].copy_from_slice(&x.to_le_bytes());
+            }
+        }
+        v.iter().for_each(|x| b.extend(x.2));
+        self.usados = self.usados.max(1 + b.len() / SETOR);
+        for (s, b) in self.setores[1..].iter().zip(b.chunks(SETOR)) {
+            d.gravar(*s, b)?;
+        }
+        d.barreira()?;
+        self.aviso(d, v.len(), soma(&b))?;
+        let v: Vec<(u64, &[u8])> = v.iter().map(|x| (x.0, &x.2[..])).collect();
+        Ok(self.aplicar(d, &v)?)
+    }
+
+    /// Deixa em branco tudo menos o aviso.
+    pub fn limpar(&mut self, d: &mut impl Disco) -> Result<(), FalhaDeDisco> {
+        for s in &self.setores[1..self.usados.max(1)] {
+            d.gravar(*s, &[0xff; SETOR])?;
+        }
+        d.barreira()
+    }
+
+    pub fn encerrar(&mut self, d: &mut impl Disco) -> Result<(), FalhaDeDisco> {
+        d.gravar(self.setores[0], &[0xff; SETOR])?;
+        self.usados = 0;
+        d.barreira()
+    }
+}

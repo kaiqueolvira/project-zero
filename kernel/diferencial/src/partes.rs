@@ -42,7 +42,12 @@ fn codigo(ok: i32) -> u32 {
 }
 
 /// O outro processo, com uma cópia herdada do handle. Sai com o que viu, em base 256.
-pub fn filho(h: H) -> ! {
+pub fn filho(h: H, qual: u64) -> ! {
+    if qual == 2 {
+        // Só segura o handle até o pai mandar sair.
+        _ = std::io::stdin().read_line(&mut String::new());
+        std::process::exit(0);
+    }
     let mut o = Sobreposto::default();
     let mut b = [0u8; 8];
     // SAFETY: handle herdado e síncrono; as estruturas vivem até o fim de cada chamada.
@@ -83,11 +88,12 @@ pub fn rodar() -> bool {
         let mut ver = |n, v| visto.push((n, v));
 
         let (a, b, c) = (abrir(true), abrir(true), abrir(true));
-        travar(a, 0, EXCLUSIVA, 0, 100);
+        ver("travar", travar(a, 0, EXCLUSIVA, 0, 100));
         ver("travar o que é de outro fica pendente", travar(b, 1, EXCLUSIVA, 50, 100));
         ver("o evento é desligado ao pedir", WaitForSingleObject((*o.add(1)).evento, 0));
         ver("sem esperar, falha", travar(c, 2, EXCLUSIVA | JA, 50, 10));
         ver("quem espera não trava nada ainda", travar(c, 2, EXCLUSIVA | JA, 120, 10));
+        ver("soltar o teste", soltar(c, 120, 10));
         ver("cancelar a espera", codigo(CancelIoEx(b, o.add(1))));
         logo(1);
         ver("resultado do cancelado", resultado(b, 1));
@@ -100,40 +106,43 @@ pub fn rodar() -> bool {
         // Dois à espera do mesmo trecho.
         travar(a, 0, EXCLUSIVA, 0, 100);
         travar(c, 2, EXCLUSIVA, 0, 100);
-        soltar(b, 0, 100);
+        ver("soltar com dois à espera", soltar(b, 0, 100));
         ver("o primeiro da fila recebe", logo(0));
         ver("o segundo continua", resultado(c, 2));
         CloseHandle(a);
         ver("fechar o arquivo solta para o segundo", logo(2));
-        soltar(c, 0, 100);
+        ver("ele tem mesmo a trava", resultado(c, 2));
+        ver("e a solta", soltar(c, 0, 100));
 
         // A fila não para em quem ainda não pode.
         let a = abrir(true);
-        travar(a, 0, EXCLUSIVA, 0, 100);
-        travar(a, 3, EXCLUSIVA, 200, 100);
-        travar(b, 1, EXCLUSIVA, 0, 300);
-        travar(c, 2, EXCLUSIVA, 200, 100);
-        soltar(a, 200, 100);
+        ver("primeiro trecho", travar(a, 0, EXCLUSIVA, 0, 100));
+        ver("segundo trecho", travar(a, 3, EXCLUSIVA, 200, 100));
+        ver("quem quer os dois espera", travar(b, 1, EXCLUSIVA, 0, 300));
+        ver("quem quer o segundo espera", travar(c, 2, EXCLUSIVA, 200, 100));
+        ver("soltar o segundo trecho", soltar(a, 200, 100));
         ver("quem já pode passa na frente", logo(2));
         ver("e o da frente continua", resultado(b, 1));
-        soltar(a, 0, 100);
-        soltar(c, 200, 100);
-        logo(1);
-        ver("até tudo ficar livre", resultado(b, 1));
-        soltar(b, 0, 300);
+        ver("soltar o primeiro trecho", soltar(a, 0, 100));
+        ver("soltar o de quem passou", soltar(c, 200, 100));
+        ver("tudo livre, o da frente é avisado", logo(1));
+        ver("e recebe", resultado(b, 1));
+        ver("e solta", soltar(b, 0, 300));
 
         // Dividida por uns, pedida só para si por outro.
-        travar(a, 0, 0, 0, 100);
-        travar(b, 1, EXCLUSIVA, 0, 100);
+        ver("dividida", travar(a, 0, 0, 0, 100));
+        ver("exclusiva espera a dividida", travar(b, 1, EXCLUSIVA, 0, 100));
         ver("uma dividida nova passa por quem espera", travar(c, 2, JA, 0, 100));
-        soltar(a, 0, 100);
+        ver("soltar a primeira dividida", soltar(a, 0, 100));
         ver("exclusiva espera todas as divididas", logo(1));
-        soltar(c, 0, 100);
+        ver("soltar a segunda", soltar(c, 0, 100));
         ver("e então vale", logo(1));
+        ver("de verdade", resultado(b, 1));
         // O dono espera por si mesmo.
         ver("travar de novo o que é meu fica pendente", travar(b, 3, EXCLUSIVA, 0, 100));
         CloseHandle(b);
         logo(3);
+        // 0xc000007e, o que o Windows deixa na estrutura: intervalo não travado.
         ver("fechar com a própria espera no ar", (*o.add(3)).situacao as u32);
 
         // Outra abertura e uma cópia do handle.
@@ -157,14 +166,34 @@ pub fn rodar() -> bool {
         CloseHandle(copia);
         ver("fechar uma cópia não solta", ler(e));
 
+        // O filho fica com o arquivo aberto depois que fechamos os nossos.
+        let mut filho = std::process::Command::new(std::env::current_exe().expect("próprio caminho"))
+            .args([d.to_string(), "2".into(), "partes-filho".into()]).stdin(std::process::Stdio::piped()).spawn().expect("filho");
+        CloseHandle(d);
+        ver("fechar o último handle deste processo, com outro usando", ler(e));
+        drop(filho.stdin.take());
+        filho.wait().expect("filho");
+
+        // Os extremos: começo, tamanho, travar e soltar.
+        let max = u64::MAX;
+        for (i, n) in [(max, 1), (max, 2), (max, 0), (max - 1, 1), (max - 1, 2), (max - 1, 3), (0, max), (1, max), (2, max),
+            (1 << 63, 1 << 63), (1 << 63, (1 << 63) - 1), (1 << 63, (1 << 63) + 1), (i64::MAX as u64, 1), (i64::MAX as u64 + 1, 0)] {
+            let mut p = Sobreposto { pos: i, ..Default::default() };
+            let t = codigo(LockFileEx(e, JA | EXCLUSIVA, 0, n as u32, (n >> 32) as u32, &mut p));
+            let s = codigo(UnlockFileEx(e, 0, n as u32, (n >> 32) as u32, &mut p));
+            println!("limite {i:#x} + {n:#x}: {t} {s}");
+        }
+
         // Espera comum, em outra thread.
+        let dona = abrir(false);
+        ver("travar para a espera comum", codigo(LockFileEx(dona, JA | EXCLUSIVA, 0, 100, 0, &mut Sobreposto::default())));
         let t = std::thread::spawn(move || codigo(LockFileEx(e, EXCLUSIVA, 0, 10, 0, &mut Sobreposto::default())));
         use std::os::windows::io::AsRawHandle;
         while CancelSynchronousIo(t.as_raw_handle() as H) == 0 {
             std::thread::yield_now();
         }
         ver("espera comum cancelada por outra thread", t.join().expect("thread"));
-        for h in [a, c, d, e] {
+        for h in [a, c, e, dona] {
             CloseHandle(h);
         }
         _ = null_mut::<u8>();

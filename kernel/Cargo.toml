@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["comum", "boot", "nucleo", "usuario", "diferencial"]
+members = ["comum", "boot", "nucleo", "usuario", "contas", "diferencial"]
 # Sem isto, `cargo build` puro tentaria gerar para o Windows o que só existe sem sistema.
 default-members = ["comum"]
 

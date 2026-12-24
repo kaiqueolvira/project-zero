@@ -9,6 +9,7 @@ autobins = false
 
 [dependencies]
 basculante-comum = { path = "../comum", default-features = false }
+basculante-contas = { path = "../contas" }
 
 [lib]
 test = false
@@ -115,6 +116,16 @@ path = "src/bin/botao.rs"
 test = false
 
 [[bin]]
+name = "horario"
+path = "src/bin/horario.rs"
+test = false
+
+[[bin]]
+name = "teclas"
+path = "src/bin/teclas.rs"
+test = false
+
+[[bin]]
 name = "ntfs"
 path = "src/bin/ntfs.rs"
 test = false
@@ -133,4 +144,14 @@ undocumented_unsafe_blocks = "deny"
 [[bin]]
 name = "rede"
 path = "src/bin/rede.rs"
+test = false
+
+[[bin]]
+name = "sessoes"
+path = "src/bin/sessoes.rs"
+test = false
+
+[[bin]]
+name = "pulso"
+path = "src/bin/pulso.rs"
 test = false

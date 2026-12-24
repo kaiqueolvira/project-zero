@@ -6,11 +6,12 @@ use crate::interrupcoes::Quadro;
 use crate::memoria::FIM_DO_USUARIO;
 use crate::processos::{self, agendar, handle, Exec, Opcoes};
 use crate::arquivos::{self, falha, Op as OpArquivo, Pedido};
-use crate::{canais, console, despejo, energia, excecoes, fichas, memoria, rastro, rede, registro, relogio, troca};
+use crate::{canais, console, despejo, energia, entrada, excecoes, fichas, memoria, rastro, rede, registro, relogio, troca};
 use alloc::string::String;
 use alloc::vec::Vec;
 use basculante_comum::acessos::{Operacao as Op, TUDO};
 use basculante_comum::arquivos::{Disposicao, ACRESCENTAR, EXCLUIR, GRAVAR_DADOS, LER_DADOS};
+use basculante_comum::entrada::Disposicao as Impressas;
 use basculante_comum::estado::{Erro, Id, Limites, Tipo, MAXIMO_ESPERA, TEMPO_ESGOTADO};
 use basculante_comum::prioridade::Classe;
 use basculante_comum::seguranca::PRIVILEGIO_DAR_FICHA;
@@ -76,9 +77,10 @@ pub fn curto(v: u64) -> Result<u32, Erro> {
     u32::try_from(v).map_err(|_| Erro::Parametro)
 }
 
-/// Milissegundos para pulsos, sem encurtar a espera. Tudo ligado quer dizer "sem limite".
-pub fn limite(ms: u64) -> Option<u64> {
-    (ms != u64::MAX).then(|| if ms == 0 { 0 } else { relogio::pulsos_ate(ms) })
+/// Milissegundos para partes de tempo, sem encurtar a espera do processo `p`. Tudo ligado quer
+/// dizer "sem limite".
+pub fn limite(p: Id, ms: u64) -> Option<u64> {
+    (ms != u64::MAX).then(|| if ms == 0 { 0 } else { relogio::espera_de(p, ms) })
 }
 
 /// Bloqueia a thread atual até a espera que `f` começou terminar. Quem chama não pode ter
@@ -178,7 +180,7 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
         }
         // Dormir. Zero só dá a vez; "sem limite" não faz sentido sem objeto.
         3 => {
-            match limite(a).ok_or(Erro::Parametro)? {
+            match limite(processos::com(|x| x.quem().1), a).ok_or(Erro::Parametro)? {
                 0 => agendar(),
                 l => {
                     esperar(|x, _| x.estado.esperar(Vec::new(), false, Some(l)))?;
@@ -188,7 +190,7 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
         }
         // Ler uma tecla.
         4 => {
-            let r = esperar(|x, _| x.estado.esperar([x.sinal_teclas].into(), false, limite(a)))?;
+            let r = esperar(|x, p| x.estado.esperar([x.sinal_teclas].into(), false, limite(p, a)))?;
             if r == TEMPO_ESGOTADO {
                 return Err(Erro::NaoTerminou);
             }
@@ -198,12 +200,12 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
         }
         // Ler um toque: x, y, dedo e fase.
         48 => {
-            let r = esperar(|x, _| x.estado.esperar([x.sinal_toques].into(), false, limite(a)))?;
+            let r = esperar(|x, p| x.estado.esperar([x.sinal_toques].into(), false, limite(p, a)))?;
             if r == TEMPO_ESGOTADO {
                 return Err(Erro::NaoTerminou);
             }
             // O semáforo garantiu um toque para esta thread.
-            let t = processos::com(|x| x.toques.pop_front()).expect("toque contado");
+            let t = processos::com(|x| x.toques.tirar()).expect("toque contado");
             Ok(t.numero())
         }
         // Criar evento, mutex e semáforo.
@@ -236,12 +238,12 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
             }
             let mut buf = [0; MAXIMO_ESPERA * 8];
             let bytes = ler(&mut buf, a, b * 8)?;
-            esperar(|x, _| {
+            esperar(|x, p| {
                 let lista = bytes.as_chunks::<8>().0.iter();
                 let objetos = lista
                     .map(|h| objeto(x, u64::from_le_bytes(*h), Op::Esperar))
                     .collect::<Result<Vec<_>, _>>()?;
-                x.estado.esperar(objetos, c != 0, limite(d))
+                x.estado.esperar(objetos, c != 0, limite(p, d))
             })
         }
         12 => aqui(|x, p| {
@@ -437,7 +439,7 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
             x.estado.handle(p, handle(a)?)?;
             let o = objeto(x, b, Op::Esperar)?;
             let s = x.estado.para_sinalizar(p, handle(a)?)?;
-            x.estado.sinalizar_e_esperar(s, o, limite(c))
+            x.estado.sinalizar_e_esperar(s, o, limite(p, c))
         }),
         35 => talvez_parar(com_id(a, Op::Suspender, |x, id| x.estado.suspender(id).map(u64::from))),
         36 => com_id(a, Op::Retomar, |x, id| x.estado.retomar(id).map(u64::from)),
@@ -499,10 +501,72 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
         70..=77 => canais::atender(numero, [a, b, c, d, e]),
         78..=90 => registro::atender(numero, [a, b, c, d, e]),
         97..=105 => rede::atender_chamada(numero, [a, b, c, d, e]),
+        // Pedir um pulso de até tantos milissegundos, desistir dele e ler o atual, em 100 ns.
+        110 => aqui(|_, p| relogio::pedir(p, curto(a)?)),
+        111 => aqui(|_, p| relogio::desistir(p, curto(a)?)),
+        112 => Ok(basculante_comum::pulso::em_100_ns(relogio::pulso_atual())),
         95 | 96 => energia::atender_chamada(numero, a),
+        // Sessões: nova (0), a do processo de número `b` (1) e encerrar a `b` (2).
+        106 => {
+            let r = aqui(|x, p| match a {
+                0 => x.estado.nova_sessao(p).map(u64::from),
+                1 => {
+                    let id = curto(b)?;
+                    x.estado.objeto_do_processo(id).ok_or(Erro::Parametro)?;
+                    Ok(x.estado.sessao(id).into())
+                }
+                2 => {
+                    let s = u16::try_from(b).map_err(|_| Erro::Parametro)?;
+                    x.estado.encerrar_sessao(p, s, curto(c)?).map(|n| n as u64)
+                }
+                _ => Err(Erro::Parametro),
+            });
+            talvez_parar(r)
+        }
+        // Oito bytes sorteados.
+        107 => {
+            let v = crate::cpu::sortear().to_le_bytes();
+            aqui(|x, p| x.copiar_ao_usuario(p, a, &v).map(|_| 0))
+        }
         91..=93 => rastro::atender(numero, [a, b, c, d, e]),
         // Falha proposital do kernel; só existe com a opção de teste.
         94 if processos::com(|x| x.teste) => despejo::provocar(a),
+        // Criar temporizador: nome, opções (1 manual) e descritor.
+        120 => criar(nome(a, b)?, Tipo::temporizador(c & 1 != 0), c, e),
+        // Armar: quando, em unidades de 100 ns (negativo é a partir de agora; os outros são uma
+        // hora do relógio), e período em milissegundos.
+        121 => {
+            // Período ruim é recusado antes do handle, como no Windows.
+            let periodo = curto(c).ok().filter(|p| *p <= i32::MAX as u32).ok_or(Erro::Parametro)?;
+            com(a, Op::ArmarTemporizador, |x, o| {
+                let quando = b as i64;
+                let atraso = if quando < 0 {
+                    // O pulso atual já começou; sem somar o que passou dele, venceria antes.
+                    quando.unsigned_abs().saturating_add(relogio::passou_do_pulso())
+                } else {
+                    b.saturating_sub(relogio::desde_1601(x.estado.agora()))
+                };
+                x.estado.armar(o, atraso, periodo).map(|_| 0)
+            })
+        }
+        122 => com(a, Op::CancelarTemporizador, |x, o| x.estado.cancelar_temporizador(o).map(|_| 0)),
+        // Abrir temporizador: nome, acesso e 1 para poder ser herdado.
+        123 => {
+            let n = nome(a, b)?.ok_or(Erro::Parametro)?;
+            let acesso = curto(c)?;
+            aqui(|x, p| x.estado.abrir_nome(p, &n, &Tipo::temporizador(false), acesso, d & 1 != 0).map(u64::from))
+        }
+        // Hora do relógio, em unidades de 100 ns desde 1601.
+        124 => Ok(processos::com(|x| relogio::desde_1601(x.estado.agora()))),
+        // Disposição do teclado: 0 americana, 1 brasileira. Devolve a anterior.
+        125 => {
+            let nova = match a {
+                0 => Impressas::Americana,
+                1 => Impressas::Brasileira,
+                _ => return Err(Erro::Parametro),
+            };
+            entrada::mudar_disposicao(nova).map(|d| d as u64).ok_or(Erro::NaoSuportado)
+        }
         _ => Err(Erro::ChamadaInvalida),
     }
 }

@@ -14,14 +14,16 @@ use alloc::vec::Vec;
 
 mod canais;
 mod guarda;
+mod sessoes;
+mod temporizador;
 pub use canais::*;
 pub use guarda::Aviso;
 
 pub type Id = u32;
 
-/// Pulsos que uma thread roda antes de dar a vez a outra de mesma prioridade. No Windows, medimos
-/// 32 ms.
-pub const FATIA: u64 = 2;
+/// Partes de 1/1024 s que uma thread roda antes de dar a vez a outra de mesma prioridade. No
+/// Windows, medimos 32 ms: dois pulsos comuns.
+pub const FATIA: u64 = 2 * crate::pulso::COMUM;
 pub const MAXIMO_CPUS: usize = 16;
 /// Maior prioridade que não é de tempo real; o aumento por acordar não passa dela.
 const MAIOR_COMUM: u8 = 15;
@@ -76,6 +78,8 @@ pub enum Tipo {
     Evento { sinal: bool, manual: bool },
     Mutex { dono: Option<Id>, vezes: u32, abandonado: bool },
     Semaforo { atual: u32, maximo: u32 },
+    /// `vence` é a hora do próximo sinal, em unidades de 100 ns; `periodo`, em milissegundos.
+    Temporizador { sinal: bool, manual: bool, vence: Option<u64>, periodo: u32 },
     Processo { id: Id, codigo: Option<u32>, classe: Classe },
     Thread {
         id: Id,
@@ -141,6 +145,7 @@ impl Tipo {
             MudarEvento | LimparEvento | PulsarEvento => matches!(self, Tipo::Evento { .. }),
             SoltarMutex => matches!(self, Tipo::Mutex { .. }),
             SoltarSemaforo => matches!(self, Tipo::Semaforo { .. }),
+            ArmarTemporizador | CancelarTemporizador => matches!(self, Tipo::Temporizador { .. }),
             EncerrarProcesso | CodigoProcesso | LerClasse | MudarClasse | LerAfinidade
             | MudarAfinidade | LerAumentoProcesso | MudarAumentoProcesso | AssociarProcesso
             | ProcessoNoJob => matches!(self, Tipo::Processo { .. }),
@@ -170,7 +175,7 @@ struct Objeto {
     referencias: u32,
     /// Referências que vêm de handles. Sem nenhuma, o nome já fica livre.
     handles: u32,
-    nome: Option<String>,
+    nome: Option<(u16, String)>,
     /// Sem ele, abrir é livre.
     descritor: Option<Descritor>,
     /// Ordem de chegada.
@@ -238,7 +243,9 @@ pub struct Estado {
     agora: u64,
     proximo_id: Id,
     objetos: BTreeMap<Id, Objeto>,
-    nomes: BTreeMap<String, Id>,
+    /// Pela sessão e pelo nome dentro dela.
+    nomes: BTreeMap<(u16, String), Id>,
+    ultima_sessao: u16,
     processos: BTreeMap<Id, Processo>,
     threads: BTreeMap<Id, Thread>,
     escala: Escala,
@@ -263,6 +270,8 @@ pub struct Estado {
     herdadas: Option<Vec<Regra>>,
     /// Tentativas que alguma regra mandou anotar.
     anotadas: VecDeque<Aviso>,
+    /// Temporizadores com hora marcada.
+    armados: Vec<Id>,
 }
 
 impl Estado {
@@ -295,6 +304,7 @@ impl Estado {
                     self.soltar(outro);
                 }
                 Some(Tipo::Secao(_)) => self.secoes_mortas.push(id),
+                Some(Tipo::Temporizador { .. }) => self.armados.retain(|a| *a != id),
                 _ => {}
             }
         }
@@ -374,6 +384,7 @@ impl Estado {
         herda: bool,
         descritor: Option<&Descritor>,
     ) -> Result<(u32, bool), Erro> {
+        let nome = nome.map(|n| self.lugar_do_nome(processo, &n));
         if matches!(tipo, Tipo::Semaforo { atual, maximo } if maximo == 0 || atual > maximo) {
             return Err(Erro::Parametro);
         }
@@ -384,6 +395,7 @@ impl Estado {
             let acesso = self.acesso_permitido(processo, id, acesso)?;
             return Ok((self.abrir(processo, id, acesso, herda)?, true));
         }
+        self.pode_nomear(processo, &tipo, nome.as_ref())?;
         let descritor = self.descritor_novo(processo, &tipo, nome.is_some(), descritor)?;
         let id = self.criar_solto(tipo);
         self.objetos.get_mut(&id).expect("recém-criado").descritor = descritor;
@@ -405,7 +417,7 @@ impl Estado {
         acesso: u32,
         herda: bool,
     ) -> Result<u32, Erro> {
-        let id = *self.nomes.get(nome).ok_or(Erro::NaoEncontrado)?;
+        let id = *self.nomes.get(&self.lugar_do_nome(processo, nome)).ok_or(Erro::NaoEncontrado)?;
         if !self.objetos[&id].tipo.mesmo(tipo) {
             return Err(Erro::TipoErrado);
         }
@@ -463,6 +475,10 @@ impl Estado {
 
     /// O mesmo, para um objeto alcançado sem handle, com as permissões dadas.
     pub fn conferir(&self, objeto: Id, acesso: u32, op: Operacao) -> Result<Id, Erro> {
+        // Nos temporizadores, o Windows confere a permissão antes da espécie (medido).
+        if matches!(op, Operacao::ArmarTemporizador | Operacao::CancelarTemporizador) && !op.permite(acesso) {
+            return Err(Erro::AcessoNegado);
+        }
         if !self.tipo(objeto).is_some_and(|t| t.aceita(op)) {
             return Err(Erro::TipoErrado);
         }
@@ -596,7 +612,7 @@ impl Estado {
 
     fn pronto(&self, objeto: Id, thread: Id) -> bool {
         match &self.objetos[&objeto].tipo {
-            Tipo::Evento { sinal, .. } | Tipo::Arquivo { sinal, .. } => *sinal,
+            Tipo::Evento { sinal, .. } | Tipo::Arquivo { sinal, .. } | Tipo::Temporizador { sinal, .. } => *sinal,
             Tipo::Mutex { dono, .. } => dono.is_none_or(|d| d == thread),
             Tipo::Semaforo { atual, .. } => *atual > 0,
             Tipo::Processo { codigo, .. } | Tipo::Thread { codigo, .. } => codigo.is_some(),
@@ -609,7 +625,7 @@ impl Estado {
     /// Fica com o objeto. Diz se era um mutex abandonado.
     fn tomar(&mut self, objeto: Id, thread: Id) -> bool {
         match &mut self.objetos.get_mut(&objeto).expect("em espera").tipo {
-            Tipo::Evento { sinal, manual } => *sinal &= *manual,
+            Tipo::Evento { sinal, manual } | Tipo::Temporizador { sinal, manual, .. } => *sinal &= *manual,
             Tipo::Semaforo { atual, .. } => *atual -= 1,
             Tipo::Mutex { dono, vezes, abandonado } => {
                 *dono = Some(thread);
@@ -1264,7 +1280,7 @@ impl Estado {
         }
     }
 
-    /// Avança o relógio em um pulso. Verdadeiro se convém trocar de thread.
+    /// Avança o relógio em 1/1024 s. Verdadeiro se convém trocar de thread.
     pub fn pulso(&mut self) -> bool {
         self.avancar(1);
         self.convem_trocar()
@@ -1273,6 +1289,8 @@ impl Estado {
     /// Avança o relógio e acorda quem cansou de esperar.
     pub fn avancar(&mut self, pulsos: u64) {
         self.agora += pulsos;
+        // Antes das esperas: quem recebe o sinal no último instante não esgotou o tempo.
+        self.vencer_todos();
         let vencidas: Vec<Id> = self
             .threads
             .iter()

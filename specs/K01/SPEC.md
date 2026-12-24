@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | rascunho; código em `kernel/nucleo/src/{interrupcoes,relogio,partida,trava}.rs` e `kernel/comum/src/acpi.rs` |
+| Estado | rascunho; código em `kernel/nucleo/src/{interrupcoes,relogio,partida,trava}.rs` e `kernel/comum/src/{acpi,pulso}.rs` |
 | Analista | sessão assistida por IA, 22/12/2026 |
 | Revisor | pendente |
 | Exceção da seção 4 usada? | não |
@@ -18,6 +18,7 @@ x2APIC, economia de energia, data e hora, computador real.
 - Intel SDM, volume 3: interrupções, gerenciamento de tarefas, APIC e início de vários processadores.
 - ACPI Specification 6.5: raiz (5.2.5), FADT (5.2.9), MADT (5.2.12) e relógio de energia (4.8.3.3).
 - Folhas de dados do 8254, do 8259A e do 16550.
+- Microsoft Learn: `timeBeginPeriod`, `timeEndPeriod` e `Sleep`. "Medido", no pulso ajustável, quer dizer observado no Windows 11 por `kernel/testes/pulso.py`, que só usa essas funções.
 - Escrita de conhecimento prévio; **falta conferir com os documentos na revisão**.
 
 ## Comportamento
@@ -31,9 +32,13 @@ x2APIC, economia de energia, data e hora, computador real.
 - **R8** Mudar a memória de um processo só termina quando todos os processadores que o rodam esqueceram a tradução antiga.
 - **R9** O texto sai pela serial COM1 e pela tela, com letras desenhadas para o projeto. Porta serial com defeito não prende o kernel.
 - **R10** Controlador em modo x2APIC é recusado com mensagem.
+- **R11** Um programa pode pedir um pulso mais curto, em milissegundos inteiros a partir de 1. O sistema usa o menor pedido em vigor; de 16 ms para cima, vale o pulso comum. O tempo é contado em partes de 1/1024 s, então 1 ms vira 0,977 ms.
+- **R12** Pedidos contam por programa e por valor. Desistir de um valor que não está pedido é erro, assim como pedir zero (medido). Os pedidos acabam com o programa.
+- **R13** Só as esperas de quem pediu ficam mais precisas (medido). As dos outros continuam no ritmo do pulso comum.
+- **R14** Mudar o pulso não atrasa nem adianta a hora, não muda a fatia de tempo das threads e não deixa um programa prender o processador.
 
 ## Diferenças conhecidas para o Windows
-No Windows, o pulso muda a pedido dos programas; aqui ainda não. Se a máquina ficar parada por mais de 4 s sem ler o relógio da ACPI, a parte que passar disso se perde.
+Cada programa pode ter até 32 valores diferentes pedidos ao mesmo tempo; o Windows não documenta um limite. A hora em milissegundos do kernel fica mais fina com o pulso curto. No Windows, `GetTickCount` continua a andar de 16 em 16 ms mesmo com o pulso de 1 ms (medido); a camada que o implementar deve arredondar. Se a máquina ficar parada por mais de 4 s sem ler o relógio da ACPI, a parte que passar disso se perde.
 
 ## Critérios de aceite
 - [x] Leitura da ACPI testada com tabelas boas e ruins.
@@ -41,7 +46,8 @@ No Windows, o pulso muda a pedido dos programas; aqui ainda não. Se a máquina 
 - [x] Falha proposital é informada e vira código de erro (caso `falha`).
 - [x] Quatro processadores rodam programas ao mesmo tempo, e tirar o acesso de uma página vale em todos (caso `programas`).
 - [x] Esperas de 1, 16, 20 e 50 ms na faixa medida no Windows (caso `programas`).
-- [x] Relógio estável por 1 h, em 4 núcleos (caso `relogio`, no processador real, com o pulso de 15,625 ms): 3664,97 s no computador e 3665,00 s no kernel; pior diferença momentânea de 250 ms.
+- [x] Relógio estável por 1 h, em 4 núcleos (caso `relogio`, no processador real, com o pulso de 15,625 ms): 3664,97 s no computador e 3665,00 s no kernel; pior diferença momentânea de 250 ms. Feita antes do pulso ajustável; falta repetir.
+- [x] Pulso de 1 ms: esperas de 1, 5 e 20 ms atrasam menos de 2 ms, e outro programa segue no ritmo comum, com o processador imitado (caso `pulso`). Falta provar no processador real.
 - [ ] Fontes conferidas e spec revisada por uma pessoa.
 
 ## Revisão

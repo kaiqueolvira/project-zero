@@ -9,7 +9,7 @@
 
 use crate::memoria::{self, espelho, FIM_DO_USUARIO, INICIO_DO_USUARIO, RESERVA};
 use crate::processos::{limpar, Exec};
-use crate::troca;
+use crate::{relogio, troca};
 use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 use basculante_comum::estado::{Erro, Id, Tipo};
@@ -148,6 +148,7 @@ impl Exec {
     /// Desfaz a memória de um processo que já não tem threads.
     pub fn liberar_espaco(&mut self, p: Id) {
         let Some(e) = self.espacos.remove(&p) else { return };
+        relogio::acabou(p);
         self.paginas.efetivadas -= e.regioes.total_cobradas();
         let donos = &mut self.paginas.donos;
         memoria::com(|g| {

@@ -6,8 +6,8 @@
 use alloc::collections::VecDeque;
 
 pub const PRIORIDADES: usize = 32;
-/// Pulsos de espera até ganhar a vez. No Windows, medimos de 2,4 a 2,5 segundos.
-pub const FOME: u64 = 156;
+/// Espera até ganhar a vez, em partes de 1/1024 s. No Windows, medimos de 2,4 a 2,5 segundos.
+pub const FOME: u64 = 156 * crate::pulso::COMUM;
 /// Acima disto ficam as prioridades de tempo real, que o socorro nunca interrompe.
 const MAIOR_COMUM: usize = 15;
 

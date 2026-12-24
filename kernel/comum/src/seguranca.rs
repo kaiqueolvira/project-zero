@@ -28,6 +28,7 @@ const TODOS_OS_PRIVILEGIOS: u64 = (1 << 37) - 4;
 pub const PRIVILEGIO_DAR_FICHA: u32 = 3;
 pub const PRIVILEGIO_SISTEMA: u32 = 7;
 pub const PRIVILEGIO_REPRESENTAR: u32 = 29;
+pub const PRIVILEGIO_CRIAR_GLOBAL: u32 = 30;
 /// Os que ficam ligados quando a integridade cai abaixo da comum: atravessar pastas, desencaixar e
 /// aumentar o conjunto de trabalho.
 const PRIVILEGIOS_INOFENSIVOS: u64 = 1 << 23 | 1 << 25 | 1 << 33;
@@ -368,6 +369,7 @@ const fn mapa(ler: u32, gravar: u32, executar: u32, tudo: u32) -> Mapa {
 pub const DE_EVENTO: Mapa = mapa(0x2_0001, 0x2_0002, 0x12_0000, 0x1f_0003);
 pub const DE_MUTEX: Mapa = mapa(0x2_0001, 0x2_0000, 0x12_0000, 0x1f_0001);
 pub const DE_SEMAFORO: Mapa = DE_EVENTO;
+pub const DE_TEMPORIZADOR: Mapa = DE_EVENTO;
 pub const DE_JOB: Mapa = mapa(0x2_0004, 0x2_000b, 0x12_0000, 0x1f_003f);
 pub const DE_SECAO: Mapa = mapa(0x2_0005, 0x2_0002, 0x2_0008, 0xf_001f);
 pub const DE_PROCESSO: Mapa = mapa(0x2_0410, 0x2_0bea, 0x12_1001, 0x1f_ffff);
@@ -406,6 +408,8 @@ pub struct Ficha {
     pub integridade: u32,
     /// Obedece à regra de não gravar em quem tem integridade maior.
     pub obedece_integridade: bool,
+    /// Cada sessão tem seus nomes de objetos; a zero é a dos serviços (spec S05).
+    pub sessao: u16,
     /// O que ganha um objeto criado sem dizer dono, grupo ou permissões.
     pub dono: Sid,
     pub grupo: Sid,
@@ -461,7 +465,7 @@ impl Ficha {
             ],
             restritos: Vec::new(), restringe_so_gravar: false,
             privilegios: TODOS_OS_PRIVILEGIOS, privilegios_que_tem: TODOS_OS_PRIVILEGIOS,
-            integridade: 0x4000, obedece_integridade: true,
+            integridade: 0x4000, obedece_integridade: true, sessao: 0,
             permissoes: Some(alloc::vec![regra(0x1000_0000, &eu), regra(0xa002_0000, &administradores)]),
             dono: administradores, grupo: eu,
         }
@@ -469,7 +473,7 @@ impl Ficha {
 
     /// Forma em bytes, nossa: oito números, as listas de identidades e o descritor padrão.
     pub fn gravar(&self) -> Vec<u8> {
-        let sinais = u32::from(self.usuario_so_nega) | u32::from(self.restringe_so_gravar) << 1 | u32::from(self.obedece_integridade) << 2;
+        let sinais = u32::from(self.usuario_so_nega) | u32::from(self.restringe_so_gravar) << 1 | u32::from(self.obedece_integridade) << 2 | u32::from(self.sessao) << 16;
         let mut b = Vec::new();
         for v in [
             sinais, self.integridade, self.privilegios as u32, (self.privilegios >> 32) as u32,
@@ -507,7 +511,7 @@ impl Ficha {
         let d = Descritor::ler(b.get(i..)?)?;
         let sinais = n(0)?;
         Some(Ficha {
-            usuario, usuario_so_nega: sinais & 1 != 0, restringe_so_gravar: sinais & 2 != 0, obedece_integridade: sinais & 4 != 0,
+            usuario, usuario_so_nega: sinais & 1 != 0, restringe_so_gravar: sinais & 2 != 0, obedece_integridade: sinais & 4 != 0, sessao: (sinais >> 16) as u16,
             grupos, restritos, integridade: n(1)?, privilegios: duplo(2)?, privilegios_que_tem: duplo(4)?,
             dono: d.dono?, grupo: d.grupo?, permissoes: d.permissoes,
         })
@@ -526,6 +530,7 @@ impl Ficha {
                 && self.restritos.iter().all(|r| outra.restritos.contains(r))
                 && (!self.restringe_so_gravar || outra.restringe_so_gravar);
         self.usuario == outra.usuario
+            && self.sessao == outra.sessao
             && (self.usuario_so_nega || !outra.usuario_so_nega)
             && self.grupos.iter().all(grupo)
             && outra.grupos.iter().all(nega)

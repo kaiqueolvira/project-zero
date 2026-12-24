@@ -55,7 +55,7 @@ impl NoKernel {
 
     pub fn entregar(&mut self, estado: &mut Estado, mut r: Registro) {
         r.raiz_padrao(Descritor::da_raiz());
-        self.base = relogio::hora().desde_1601().saturating_sub(decorrido(estado));
+        self.base = relogio::partida_em_1601(estado.agora());
         self.r = Some(r);
         let _ = estado.mudar_evento(self.pronto, true);
     }
@@ -82,7 +82,7 @@ impl NoKernel {
 
 /// Tempo desde que o kernel ligou, em unidades de 100 ns.
 fn decorrido(estado: &Estado) -> u64 {
-    estado.agora() * (10_000_000 / relogio::PULSOS_POR_SEGUNDO)
+    basculante_comum::pulso::em_100_ns(estado.agora())
 }
 
 fn codigo(e: Erro) -> u32 {

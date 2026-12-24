@@ -261,4 +261,10 @@ impl<D: Disco> Cache<D> {
     pub fn barreira(&mut self) -> Resultado<()> {
         self.disco.barreira()
     }
+
+    /// Desiste do que ainda não foi ao disco e volta a ler tudo dele.
+    pub fn esquecer(&mut self) {
+        self.blocos.clear();
+        self.sujos = 0;
+    }
 }

@@ -28,6 +28,9 @@ Microsoft Learn: "Processes and Threads", "Job Objects", "Nested Jobs", "Termina
 - **R8** Jobs limitam processos ativos, contam, terminam todos de uma vez, encerram ao fechar e podem ficar um dentro do outro. Quem é criado dentro do job fica nele, salvo quando os limites deixam sair.
 - **R9** O fim de um processo devolve toda a memória dele, mesmo com threads rodando em outros processadores.
 
+## Experimentos
+24/12/2026, Windows 11 compilação 26300, comparador `processos` em partes (`0 11 processos n/4`): as partes 0 e 1, com 13 dos 25 roteiros e 427 operações, foram iguais. As outras partes e os sorteios da semente 11 não chegaram a rodar.
+
 ## Critérios de aceite
 - [x] Dois processos no mesmo endereço, com valores diferentes, se alternam sem ceder a vez (caso `duplas`).
 - [x] As 36 ações proibidas matam só quem as fez, com o código do Windows (caso `programas` com `BASCULANTE_HARDWARE=1`). O processador imitado pelo QEMU não gera os 5 erros de SSE; nele são 31.

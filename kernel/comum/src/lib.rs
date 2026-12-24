@@ -16,6 +16,7 @@ pub mod config;
 pub mod despejo;
 pub mod discos;
 pub mod elf;
+#[cfg(feature = "kernel")]
 pub mod entrada;
 pub mod entrega;
 #[cfg(feature = "kernel")]
@@ -33,6 +34,8 @@ pub mod pci;
 pub mod prioridade;
 #[cfg(feature = "kernel")]
 pub mod formatar;
+#[cfg(feature = "kernel")]
+pub mod pulso;
 pub mod quadros;
 pub mod rastro;
 #[cfg(feature = "kernel")]
