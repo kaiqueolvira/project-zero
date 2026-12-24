@@ -154,6 +154,7 @@ impl<D: Disco> Arquivos<D> {
                     return Err(Falha::AcessoNegado);
                 }
                 let no = self.v.criar(caminho, atributos | ARQUIVO)?;
+                self.contado.insert(no, 0);
                 self.avisar(no, avisos::NOME, Acao::Entrou);
                 return Ok((self.registrar(no, acesso, compartilha, opcoes), false));
             }
@@ -170,8 +171,16 @@ impl<D: Disco> Arquivos<D> {
                 Err(Falha::Parametro)
             }
             Err(e) => {
-                // Medido: abrir para gravar, barrado por outra abertura, já conta o tamanho novo.
-                if e == Falha::EmUso && (matches!(d, CriarSempre | Esvaziar) || acesso & (GRAVAR_DADOS | ACRESCENTAR) != 0) {
+                // Medido: já conta o tamanho novo a abertura que gravaria, refaria ou excluiria o arquivo,
+                // barrada por outra ou pelos atributos; não a que nem poderia gravar nele.
+                let item = self.v.item(no);
+                let grava = acesso & (GRAVAR_DADOS | ACRESCENTAR) != 0;
+                let conta = match e {
+                    Falha::EmUso => grava || ao_fechar || matches!(d, CriarSempre | Esvaziar),
+                    Falha::AcessoNegado => (ao_fechar || d == CriarSempre) && !(grava && item.atributos & SO_LEITURA != 0),
+                    _ => false,
+                };
+                if conta && !item.pasta() && !self.v.condenado(no) {
                     self.avisar_tamanho(no);
                 }
                 if !self.usado(no) {
@@ -228,12 +237,11 @@ impl<D: Disco> Arquivos<D> {
             self.v.mudar_atributos(no, mantem | ARQUIVO)?;
             // Conta como gravação até quando já estava vazio.
             self.v.gravado_agora(no);
-            // Medido: criar por cima avisa sempre; esvaziar o que já está vazio, nunca.
-            let tamanho = self.tamanho_novo(no);
-            if d == CriarSempre || tinha > 0 {
-                let mudou = tamanho | avisos::GRAVACAO | avisos::ACESSO | if d == CriarSempre { avisos::ATRIBUTOS } else { 0 };
-                self.avisar(no, mudou, Acao::Mudou);
-            }
+            // Medido: criar por cima avisa sempre; esvaziar o que já está vazio, só o bit que volta.
+            let atributos = if d == CriarSempre || self.v.item(no).atributos != antes { avisos::ATRIBUTOS } else { 0 };
+            let gravou = if d == CriarSempre || tinha > 0 { avisos::GRAVACAO | avisos::ACESSO } else { 0 };
+            let mudou = self.tamanho_novo(no) | gravou | atributos;
+            self.avisar(no, mudou, Acao::Mudou);
         }
         Ok(())
     }
@@ -248,12 +256,17 @@ impl<D: Disco> Arquivos<D> {
     }
 
     pub fn fechar(&mut self, a: u32) -> R<()> {
-        self.avisar_guardado(a)?;
+        // Do que vai sumir agora só se avisa que saiu.
+        let (no, sai) = (self.aberto(a)?.no, self.aberto(a)?.excluir_ao_fechar);
+        let some = self.v.condenado(no) || sai && self.v.pode_apagar(no).is_ok();
+        if !some || self.abertos.values().filter(|o| o.no == no).count() > 1 {
+            self.avisar_guardado(a)?;
+        }
         let x = self.abertos.remove(&a).ok_or(Falha::NaoExiste)?;
         self.avisos.esquecer(a);
         self.partes.soltar_todas(|d| d.aberto == a);
         if x.excluir_ao_fechar && self.v.pode_apagar(x.no).is_ok() {
-            self.v.condenar(x.no, true);
+            self.marcar(x.no, true);
         }
         let ultimo = !self.usado(x.no);
         if ultimo && self.v.condenado(x.no) {
@@ -268,6 +281,14 @@ impl<D: Disco> Arquivos<D> {
             self.partes.esquecer(x.no);
         }
         self.v.fechar(x.no)
+    }
+
+    /// Marca ou desmarca para sair. Quem acompanha uma pasta marcada já recebe o fim.
+    fn marcar(&mut self, no: u32, sim: bool) {
+        self.v.condenar(no, sim);
+        if sim {
+            self.avisos.removida(no);
+        }
     }
 
     /// Tira o nome e avisa.
@@ -370,15 +391,12 @@ impl<D: Disco> Arquivos<D> {
         }
         let ditas = novas.map(|t| (t != 0 && t != u64::MAX).then_some(t));
         if ditas != [None; 3] {
-            let antes = self.v.item(no).datas;
             self.v.mudar_datas(no, ditas)?;
-            let depois = self.v.item(no).datas;
+            // Dizer a mesma data de novo também é avisado.
             let que = [(CRIADO, avisos::CRIACAO), (ACESSADO, avisos::ACESSO), (GRAVADO, avisos::GRAVACAO)];
-            let mudou = que.iter().filter(|(q, _)| ditas[*q].is_some() && antes[*q] != depois[*q]).fold(0, |m, q| m | q.1);
-            if mudou != 0 {
-                let adiado = self.tamanho_novo(no) | self.gravado(a);
-                self.avisar(no, adiado | mudou, Acao::Mudou);
-            }
+            let ditas = que.iter().filter(|(q, _)| ditas[*q].is_some()).fold(0, |m, q| m | q.1);
+            let adiado = self.tamanho_novo(no) | self.gravado(a);
+            self.avisar(no, adiado | ditas, Acao::Mudou);
         }
         let x = self.abertos.get_mut(&a).expect("conferida");
         novas.iter().zip(&mut x.datas_fixas).for_each(|(t, f)| *f |= *t != 0);
@@ -524,7 +542,8 @@ impl<D: Disco> Arquivos<D> {
         self.sem_mudar_fixas(a, no, |x| x.v.gravar(no, pos, b))?;
         self.anotar_mudanca(a);
         if let Some(x) = self.abertos.get_mut(&a).filter(|_| !b.is_empty()) {
-            x.gravou = true;
+            // Sem mudar a data de gravação, só o tamanho é avisado.
+            x.gravou |= !x.datas_fixas[GRAVADO];
         }
         Ok(b.len())
     }
@@ -538,7 +557,8 @@ impl<D: Disco> Arquivos<D> {
         let antes = self.v.item(no).atributos;
         self.v.mudar_atributos(no, antes | ARQUIVO)?;
         self.gravado(a);
-        let que = self.tamanho_novo(no) | avisos::GRAVACAO | avisos::ACESSO;
+        let gravou = if self.aberto(a)?.datas_fixas[GRAVADO] { 0 } else { avisos::GRAVACAO | avisos::ACESSO };
+        let que = self.tamanho_novo(no) | gravou;
         self.avisar(no, que, Acao::Mudou);
         Ok(())
     }
@@ -575,7 +595,7 @@ impl<D: Disco> Arquivos<D> {
         if sim {
             self.pode_excluir(no)?;
         }
-        self.v.condenar(no, sim);
+        self.marcar(no, sim);
         Ok(())
     }
 

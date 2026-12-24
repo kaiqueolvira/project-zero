@@ -43,16 +43,18 @@ Microsoft Learn: `CreateFileW`, `ReadFile`, `WriteFile`, `CancelIo`, `CancelIoEx
 - **R19** O pedido vale em uma pasta aberta com direito de listar (senão 5). Filtro vazio ou desconhecido, ou um arquivo no lugar da pasta, é 87.
 - **R20** O primeiro pedido fixa, para aquela abertura, o filtro, se as pastas de dentro contam e quanto se junta entre dois pedidos. O que muda entre pedidos chega no seguinte. Se não coube, o pedido dá certo com zero bytes: o programa deve listar a pasta de novo.
 - **R21** Criar avisa 1; excluir, 2, na hora em que o nome some; mudar de nome na mesma pasta, 4 e 5 juntos; mudar de pasta, 2 na origem e 1 no destino. Se havia um alvo substituído, ele avisa 2 antes.
-- **R22** O que uma abertura gravou só é avisado quando ela é fechada ou descarregada. Um tamanho novo é avisado também quando qualquer outra abertura do arquivo é fechada, ou quando uma abertura para gravar é barrada por outra (32). Mudar o tamanho avisa na hora, tamanho e gravação, até quando ele fica igual. Criar por cima avisa sempre; esvaziar um arquivo já vazio, nunca. Mudar atributos ou datas avisa só se algo mudou.
-- **R22a** O Windows também conta o tamanho novo quando guarda o arquivo por conta própria, em um momento que o programa não controla.
-- **R23** A pasta acompanhada não avisa de si mesma. Se troca de nome, continua acompanhada; se é removida, o pedido no ar e os seguintes dão 5.
+- **R22** O que uma abertura gravou só é avisado quando ela é fechada ou descarregada. Um tamanho novo é avisado também quando qualquer outra abertura do arquivo é fechada, mesmo a que dura um instante para ver ou mudar atributos, e quando é barrada uma abertura que ia gravar, refazer ou excluir ao fechar (32, ou 5 pelos atributos; não se ele é só leitura e ela pedia para gravar). Abrir com sucesso não avisa.
+- **R22a** Mudar o tamanho avisa na hora, tamanho e gravação, até quando ele fica igual. Criar por cima avisa sempre. Esvaziar um arquivo já vazio avisa só atributos, e só se o bit de arquivo mudado volta.
+- **R22b** Dizer uma data avisa mesmo que seja a que já estava, junto com o que faltava avisar daquela abertura. Depois de dizer ou congelar a data de gravação, a abertura avisa só o tamanho. Mudar atributos avisa só se algo mudou.
+- **R22c** Se o arquivo some quando a última abertura fecha, só se avisa que ele saiu.
+- **R23** A pasta acompanhada não avisa de si mesma. Se troca de nome, continua acompanhada; se é removida ou marcada para sair, o pedido no ar e os seguintes dão 5, mesmo que depois seja desmarcada.
 - **R24** Fechar com um pedido no ar o termina sem erro e com zero bytes. Cancelar dá 995, e o que mudar depois continua sendo juntado.
 
 ## Experimentos
 - `basculante-diferencial <n> <semente> arquivos`: operações sorteadas com 12 nomes, acesso, compartilhamento e opções variados. 30.000 sequências em duas sementes serviram para achar e corrigir diferenças; depois, 6.000 de outra semente saíram iguais. Sequências alternadas em FAT32 e exFAT.
 - `basculante-diferencial 1 1 cancelar`: 22 regras de pedidos pendentes e cancelamento, medidas com pipes, porque uma leitura de arquivo termina antes de dar tempo de cancelar.
 - `basculante-diferencial 1 1 partes`: 51 respostas de trava, com cópias de handle, outro processo, esperas e fechamentos.
-- `basculante-diferencial <n> <semente> avisos`: mudanças sorteadas em uma árvore de pastas, comparando a lista de avisos. Uma sequência diferente é repetida três vezes, e só conta se a diferença não some, por causa de R22a. O filtro de data de acesso fica de fora: o Windows ora avisa, ora não. Com `0`, mostra 222 casos curtos de gravação pendente.
+- `basculante-diferencial <n> <semente> avisos`: mudanças sorteadas em uma árvore de pastas, comparando a lista de avisos. Entre os passos o comparador só lista pastas: até perguntar os atributos de um arquivo solta um aviso. O filtro de data de acesso fica de fora: o Windows ora avisa, ora não. Com `0`, compara 348 casos curtos. Resultado: casos iguais, e 500 sequências (24.866 operações) em duas sementes sem diferença.
 
 Diferenças conhecidas:
 - Fechar o último handle de um pipe termina o pedido com 109, específico de pipes. Em arquivos usamos 995; não há como medir isso no Windows de forma confiável.
@@ -62,7 +64,9 @@ Diferenças conhecidas:
 ## Critérios de aceite
 - [x] 1.200 leituras em um disco lento, canceladas de três jeitos: nenhum pedido, página ou arquivo aberto sobra, e a memória reusada não é tocada (caso `cancelar`).
 - [x] Processos que terminam com pedidos em andamento não deixam nada (caso `cancelar`).
-- [x] 4.200 operações com arquivos dão as respostas gravadas no Windows, em FAT32 e exFAT, dentro do kernel (caso `arquivos`).
+- [x] 9.600 operações com arquivos dão as respostas gravadas no Windows, em FAT32 e exFAT, dentro do kernel (caso `arquivos`).
+- [x] Travas de partes: 51 respostas iguais às do Windows (`partes`), sorteios conferidos byte a byte com um modelo (`cargo test`, `partes`) e, dentro do kernel, espera, cancelamento e fim de processo (caso `cancelar`).
+- [x] Avisos de pasta iguais aos do Windows em 348 casos curtos e 500 sequências sorteadas (`avisos`; `cargo test`, `avisos`); dentro do kernel, os principais (caso `cancelar`).
 - [ ] Fontes conferidas e spec revisada por uma pessoa.
 
 ## Revisão

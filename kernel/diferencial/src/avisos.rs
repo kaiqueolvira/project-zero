@@ -167,6 +167,17 @@ type Lista = Vec<(u32, String)>;
 /// Pasta, com subpastas ou não, e filtro.
 type Quem = (&'static str, bool, u32);
 
+/// As pastas que há, em minúsculas, só listando: perguntar por um arquivo o abre por um instante, e
+/// isso já solta o aviso do tamanho dele.
+fn pastas(raiz: &str, dentro: &str, v: &mut Vec<String>) {
+    let Ok(lista) = std::fs::read_dir(format!("{raiz}\\{dentro}")) else { return };
+    for i in lista.flatten().filter(|i| i.file_type().is_ok_and(|t| t.is_dir())) {
+        let c = format!("{dentro}{}{}", if dentro.is_empty() { "" } else { "\\" }, i.file_name().to_string_lossy().to_lowercase());
+        pastas(raiz, &c, v);
+        v.push(c);
+    }
+}
+
 /// Faz as operações nos dois lados até os avisos ou as respostas serem diferentes.
 fn comparar(pasta: &str, quem: &[Quem], ops: &[Op]) -> (usize, Option<String>) {
     let (mut w, mut n) = (Windows::novo(pasta), Nosso::novo(Formato::ExFat));
@@ -183,15 +194,16 @@ fn comparar(pasta: &str, quem: &[Quem], ops: &[Op]) -> (usize, Option<String>) {
     let mut r = None;
     let mut feitas = 0;
     for o in ops {
-        let eram: Vec<String> = ["p", "p\\q", "r", "a.txt", "b", "p\\a.txt", "p\\q\\fundo.txt", "r\\b", "nome comprido.dados"]
-            .iter().filter(|n| std::path::Path::new(&format!("{pasta}\\{n}")).is_dir()).map(|n| n.to_string()).collect();
+        let mut eram = Vec::new();
+        pastas(pasta, "", &mut eram);
         let (nosso, dele): (Resposta, Resposta) = (n.fazer(o), w.fazer(o));
         if nosso != dele {
             // As respostas são comparadas no modo `arquivos`; aqui só interessam os avisos.
             break;
         }
         feitas += 1;
-        let e_pasta = |c: &str| std::path::Path::new(&format!("{pasta}\\{c}")).is_dir();
+        // As de antes e as de agora.
+        pastas(pasta, "", &mut eram);
         for (i, q) in quem.iter().enumerate() {
             // Uma pasta em FAT32 ou exFAT não tem data nem tamanho que mudem com o que há dentro.
             let vale = |(a, c): &(u32, String)| {
@@ -199,7 +211,7 @@ fn comparar(pasta: &str, quem: &[Quem], ops: &[Op]) -> (usize, Option<String>) {
                 // Com a data de criação no filtro, trocar de nome avisa quando o Windows devolve ao
                 // arquivo a data de outro que tinha este nome há pouco.
                 *a != 3 || o[0] == MUDAR_ATRIBUTOS && q.2 == 4
-                    || !(o[0] == MOVER && q.2 & 0x40 != 0) && o[0] != REMOVER_PASTA && !eram.contains(&inteiro.to_lowercase()) && !e_pasta(&inteiro)
+                    || !(o[0] == MOVER && q.2 & 0x40 != 0) && o[0] != REMOVER_PASTA && !eram.contains(&inteiro.to_lowercase())
             };
             let mut meu: Lista = Vec::new();
             loop {
@@ -240,7 +252,7 @@ fn comparar(pasta: &str, quem: &[Quem], ops: &[Op]) -> (usize, Option<String>) {
 pub fn rodar(total: u64, semente: u64) -> bool {
     let pasta = std::env::temp_dir().join(format!("basculante-avisos-{}", std::process::id()));
     let pasta = pasta.to_str().expect("caminho comum");
-    let (mut diferentes, mut feitas, mut passageiras) = (0, 0, 0);
+    let (mut diferentes, mut feitas) = (0, 0);
     for i in 0..total {
         let mut s = Sorte(semente * 1_000_003 + i);
         let filtro = |s: &mut Sorte| if s.ate(2) == 0 { 0x15f } else { [1, 2, 4, 8, 0x10][s.ate(5)] };
@@ -255,12 +267,6 @@ pub fn rodar(total: u64, semente: u64) -> bool {
         let (n, r) = comparar(pasta, &quem, &ops);
         feitas += n;
         if r.is_none() {
-            continue;
-        }
-        // O Windows conta o tamanho também quando guarda o arquivo por conta própria, cerca de uma
-        // vez por segundo. Isso cai em qualquer ponto; só vale o que se repete.
-        if (0..3).any(|_| comparar(pasta, &quem, &ops).1.is_none()) {
-            passageiras += 1;
             continue;
         }
         // Tira o que não faz falta; uma abertura vira uma que nunca dá certo.
@@ -282,7 +288,7 @@ pub fn rodar(total: u64, semente: u64) -> bool {
         }
     }
     _ = std::fs::remove_dir_all(pasta);
-    println!("{feitas} operações; {passageiras} sequências só saíram iguais ao repetir");
+    println!("{feitas} operações");
     diferentes == 0
 }
 
@@ -356,14 +362,131 @@ fn demora(pasta: &str) {
     }
 }
 
+const RW: u32 = 0xc000_0000;
+const R: u32 = 0x8000_0000;
+const FECHA: fn(u32) -> Op = |h| [1, h, 0, 0, 0, 0];
+const GRAVA: Op = [3, 0, 0, 200, 1, 0];
+const AO_FECHAR: u32 = 0x0400_0080;
+
+/// Abre "b": acesso, divisão, disposição e opções.
+fn abre(a: u32, c: u32, d: u32, f: u32) -> Op {
+    [ABRIR, 1, a, c, d, f]
+}
+
+/// Aberturas que dão certo ou são barradas com uma gravação ainda por avisar, e arquivos que saem.
+fn de_abertura() -> Vec<(String, Vec<Op>)> {
+    let mut v: Vec<(String, Vec<Op>)> = Vec::new();
+    // Como o arquivo nasce, e a segunda abertura.
+    for (nome, primeira, outras) in [
+        ("comum", abre(RW, 7, 1, 0x80), vec![
+            abre(R, 7, 3, 0x2000_0080), abre(RW, 7, 3, 0x2000_0080), abre(0x100, 7, 3, 0x2000_0080), abre(R, 7, 3, 0x8000_0080),
+            abre(RW, 7, 3, 0x8000_0080), abre(R, 7, 3, AO_FECHAR), abre(0x1_0001, 1, 3, 0x80), abre(0x1_0000, 1, 3, 0x80),
+            abre(0x20, 0, 3, 0x80), abre(0x100, 0, 3, 0x80), abre(1, 1, 3, AO_FECHAR), abre(R, 1, 3, 0x2000_0080), abre(0x4_0001, 1, 3, 0x80),
+            abre(R, 1, 4, 0x80),
+        ]),
+        ("não divide exclusão", abre(RW, 3, 1, 0x80), vec![abre(0x1_0000, 7, 3, 0x80), abre(0x1_0001, 7, 3, 0x80), abre(1, 7, 3, AO_FECHAR), abre(R, 7, 3, 0x80)]),
+        ("não divide leitura", abre(RW, 2, 1, 0x80), vec![abre(R, 7, 3, 0x80), abre(RW, 7, 3, 0x80)]),
+        ("oculto", abre(RW, 7, 1, 0x82), vec![abre(R, 7, 2, 0x80), abre(RW, 7, 2, 0x80), abre(R, 7, 2, 0x82), abre(R, 1, 2, 0x80), abre(RW, 7, 5, 0x80)]),
+        ("só leitura", abre(RW, 7, 1, 0x81), vec![
+            abre(RW, 7, 3, 0x80), abre(R, 7, 3, 0x80), abre(R, 7, 2, 0x80), abre(RW, 7, 5, 0x80), abre(R, 7, 3, AO_FECHAR), abre(0x1_0000, 7, 3, 0x80),
+        ]),
+    ] {
+        for o in outras {
+            v.push((format!("{nome}, {}", mostrar(&o)), vec![primeira, GRAVA, o, FECHA(0), FECHA(1)]));
+        }
+    }
+    let (some, le) = (abre(RW, 7, 1, AO_FECHAR), abre(R, 7, 3, 0x80));
+    let (marca, desmarca): (Op, Op) = ([12, 0, 1, 0, 0, 0], [12, 0, 0, 0, 0, 0]);
+    let mais: Op = [3, 0, 200, 300, 1, 0];
+    let guarda: Op = [14, 0, 0, 0, 0, 0];
+    let (a, b) = (abre(RW | 0x1_0000, 7, 1, 0x80), abre(R, 7, 3, AO_FECHAR));
+    for (nome, ops) in [
+        ("some ao fechar", vec![some, GRAVA, FECHA(0)]),
+        ("some ao fechar, com outra", vec![some, le, GRAVA, FECHA(0), FECHA(1)]),
+        ("some ao fechar, outra antes", vec![some, le, GRAVA, FECHA(1), FECHA(0)]),
+        ("outra some, esta gravou", vec![a, b, GRAVA, FECHA(1), FECHA(0)]),
+        ("outra some, esta fecha antes", vec![a, b, GRAVA, FECHA(0), FECHA(1)]),
+        ("some, guarda e fecha", vec![some, GRAVA, guarda, mais, FECHA(0)]),
+        ("marca, grava, fecha", vec![a, marca, GRAVA, FECHA(0)]),
+        ("grava, marca, fecha", vec![a, GRAVA, marca, FECHA(0)]),
+        ("grava, marca, guarda, fecha", vec![a, GRAVA, marca, guarda, FECHA(0)]),
+        ("grava, marca, desmarca, fecha", vec![a, GRAVA, marca, desmarca, FECHA(0)]),
+        ("grava, marca, outra fecha", vec![a, le, GRAVA, marca, FECHA(1), FECHA(0)]),
+        ("grava, marca, fecha, outra fecha", vec![a, le, GRAVA, marca, FECHA(0), FECHA(1)]),
+        ("marca, tamanho", vec![a, marca, [4, 0, 100, 0, 0, 0], FECHA(0)]),
+        ("marca, atributos", vec![a, marca, [7, 1, 2, 0, 0, 0], FECHA(0)]),
+        ("marca, datas", vec![a, marca, [18, 0, 1, 1, 1, 0], FECHA(0)]),
+        ("esvazia o vazio", vec![a, FECHA(0), abre(RW, 7, 5, 0x80), FECHA(1)]),
+        ("esvazia o vazio sem o bit", vec![a, FECHA(0), [7, 1, 0, 0, 0, 0], abre(RW, 7, 5, 0x80), FECHA(1)]),
+        ("esvazia o cheio sem o bit", vec![a, GRAVA, FECHA(0), [7, 1, 0, 0, 0, 0], abre(RW, 7, 5, 0x80), FECHA(1)]),
+    ] {
+        v.push((nome.into(), ops));
+    }
+    v
+}
+
+/// Datas ditas, repetidas e congeladas.
+fn de_datas() -> Vec<(String, Vec<Op>)> {
+    let (a, b) = (abre(RW, 7, 1, 0x80), abre(RW, 7, 3, 0x80));
+    let datas = |h: u32, d: [u32; 3]| -> Op { [18, h, d[0], d[1], d[2], 0] };
+    let mut v = Vec::new();
+    for d in [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 1], [4, 0, 0], [0, 4, 0], [0, 0, 4], [0, 0, 0], [4, 4, 4], [1, 0, 4], [1, 4, 0]] {
+        v.push((format!("datas {d:?} duas vezes"), vec![a, datas(0, d), datas(0, d), FECHA(0)]));
+        v.push((format!("datas {d:?} por duas aberturas"), vec![a, b, datas(0, d), datas(1, d), FECHA(0), FECHA(1)]));
+        v.push((format!("datas {d:?}, grava"), vec![a, datas(0, d), GRAVA, FECHA(0)]));
+        v.push((format!("grava, datas {d:?}"), vec![a, GRAVA, datas(0, d), FECHA(0)]));
+        v.push((format!("datas {d:?}, grava, as mesmas"), vec![a, datas(0, d), GRAVA, datas(0, d), FECHA(0)]));
+        v.push((format!("datas {d:?}, a outra grava"), vec![a, b, datas(1, d), GRAVA, FECHA(0), FECHA(1)]));
+        v.push((format!("datas {d:?}, tamanho"), vec![a, datas(0, d), [4, 0, 300, 0, 0, 0], FECHA(0)]));
+    }
+    v
+}
+
+/// O que recebe quem acompanha uma pasta que é marcada para sair.
+fn pasta_marcada(pasta: &str) {
+    let largo: Vec<u16> = format!("{pasta}\\m").encode_utf16().chain([0]).collect();
+    for passos in ["marca", "marca desmarca", "marca desmarca marca", "marca fecha", "com-aviso marca", "some fecha", "marca desmarca nada nada com-aviso"] {
+        std::fs::create_dir_all(format!("{pasta}\\m")).expect("pasta");
+        let mut v = Vigia::novo(&largo, true, 0x15f, 4096);
+        assert_eq!(v.pedir(), 0);
+        print!("pasta marcada:");
+        // SAFETY: caminho e handle nossos.
+        unsafe {
+            let f = if passos.starts_with("some") { 0x0600_0000 } else { 0x0200_0000 };
+            let h = CreateFileW(largo.as_ptr(), 0x1_0001, 7, null(), 3, f, 0);
+            for p in passos.split(' ') {
+                let r = match p {
+                    "marca" | "desmarca" => codigo(SetFileInformationByHandle(h, 4, (&u8::from(p == "marca") as *const u8).cast(), 1)),
+                    "fecha" => codigo(CloseHandle(h)),
+                    "com-aviso" => {
+                        let c = format!("{pasta}\\m\\x");
+                        std::fs::write(&c, "").and_then(|()| std::fs::remove_file(&c)).expect("arquivo");
+                        0
+                    }
+                    _ => 0,
+                };
+                std::thread::sleep(std::time::Duration::from_millis(5));
+                print!(" {p} {r} {:?};", v.esvaziar());
+            }
+            let outra = CreateFileW(largo.as_ptr(), 1, 7, null(), 3, 0x4200_0000, 0);
+            println!(" abrir de novo {}", if outra == usize::MAX { GetLastError() } else { 0 });
+            if outra != usize::MAX {
+                CloseHandle(outra);
+            }
+            if !passos.ends_with("fecha") {
+                CloseHandle(h);
+            }
+        }
+        drop(v);
+        _ = std::fs::remove_dir_all(format!("{pasta}\\m"));
+    }
+}
+
 /// Mostra os avisos de casos curtos, cada um repetido, para achar o que decide cada aviso.
 pub fn casos() {
     let pasta = std::env::temp_dir().join(format!("basculante-avisos-{}", std::process::id()));
     let pasta = pasta.to_str().expect("caminho comum");
     let largo: Vec<u16> = pasta.encode_utf16().chain([0]).collect();
-    const RW: u32 = 0xc000_0000;
-    // Abrir "b", com acesso, divisão, disposição e opções.
-    let abre = |a, c, d, f| -> Op { [ABRIR, 1, a, c, d, f] };
     let (tam, gravar, fechar): (Op, Op, Op) = ([4, 0, 300, 0, 0, 0], [3, 0, 200, 78, 1, 0], [1, 0, 0, 0, 0, 0]);
     let mut casos: Vec<(String, Vec<Op>)> = Vec::new();
     let no_comeco: Op = [3, 0, 0, 200, 1, 0];
@@ -421,6 +544,9 @@ pub fn casos() {
             casos.push((format!("{nome}, {outra}"), ops));
         }
     }
+    for (nome, ops) in de_abertura().into_iter().chain(de_datas()) {
+        casos.push((nome, ops));
+    }
     // O acesso é avisado ou não conforme o relógio do Windows: não serve para comparar.
     let filtros = || FILTROS.iter().filter(|f| f.1 != 0x20).map(|f| (f.0, f.1 & !0x20));
     let mut iguais = 0;
@@ -474,6 +600,7 @@ pub fn casos() {
         println!("{nome}{deles}\n    nosso     {nosso}");
     }
     println!("{iguais} de {} casos iguais", casos.len());
+    pasta_marcada(pasta);
     demora(pasta);
     _ = std::fs::remove_dir_all(pasta);
 }

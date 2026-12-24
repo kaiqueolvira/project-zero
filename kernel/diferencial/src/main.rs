@@ -131,7 +131,7 @@ fn main() {
     if std::env::args().nth(3).as_deref() == Some("avisos") {
         // Sem sorteios, só mostra o que o Windows faz.
         if total == 0 {
-            return if semente == 0 { avisos::medir() } else { avisos::casos() };
+return if semente == 0 { avisos::medir() } else { avisos::casos() };
         }
         if !avisos::rodar(total, semente) {
             std::process::exit(1);
