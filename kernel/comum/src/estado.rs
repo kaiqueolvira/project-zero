@@ -100,6 +100,8 @@ pub enum Tipo {
     Chave { aberta: u32 },
     /// Mudanças do registro que valem juntas.
     Transacao(u32),
+    /// Ponto de conversa da rede, com o número dele na pilha (spec R01).
+    Soquete(u32),
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -255,7 +257,7 @@ pub struct Estado {
     terminando: bool,
     /// Objeto e abertura dos arquivos que perderam o último handle.
     arquivos_fechados: Vec<(Id, u32)>,
-    /// Chaves e transações que perderam o último handle.
+    /// Chaves, transações e soquetes que perderam o último handle.
     chaves_fechadas: Vec<Tipo>,
     /// Regras que os objetos com nome ganham quando ninguém diz outras.
     herdadas: Option<Vec<Regra>>,
@@ -309,7 +311,7 @@ impl Estado {
             if let Some(&Tipo::Arquivo { aberto, .. }) = self.tipo(id) {
                 self.arquivos_fechados.push((id, aberto));
             }
-            if let Some(t @ (Tipo::Chave { .. } | Tipo::Transacao(_))) = self.tipo(id) {
+            if let Some(t @ (Tipo::Chave { .. } | Tipo::Transacao(_) | Tipo::Soquete(_))) = self.tipo(id) {
                 let t = t.clone();
                 self.chaves_fechadas.push(t);
             }
@@ -600,7 +602,7 @@ impl Estado {
             Tipo::Processo { codigo, .. } | Tipo::Thread { codigo, .. } => codigo.is_some(),
             Tipo::Porta(p) => p.pronta(),
             Tipo::Canal(c) => c.pronto(),
-            Tipo::Job(_) | Tipo::Secao(_) | Tipo::Ficha(_) | Tipo::Chave { .. } | Tipo::Transacao(_) => false,
+            Tipo::Job(_) | Tipo::Secao(_) | Tipo::Ficha(_) | Tipo::Chave { .. } | Tipo::Transacao(_) | Tipo::Soquete(_) => false,
         }
     }
 
@@ -1205,7 +1207,7 @@ impl Estado {
         core::mem::take(&mut self.arquivos_fechados)
     }
 
-    /// Chaves e transações a fechar no registro.
+    /// Chaves e transações a fechar no registro, e soquetes a fechar na rede.
     pub fn recolher_chaves(&mut self) -> Vec<Tipo> {
         core::mem::take(&mut self.chaves_fechadas)
     }

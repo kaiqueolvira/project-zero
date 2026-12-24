@@ -161,3 +161,31 @@ pub fn proteger_escrita() {
         asm!("mov cr0, {}", in(reg) v, options(nostack));
     }
 }
+
+/// Um número difícil de adivinhar: o do gerador do processador, se houver, e o contador de
+/// ciclos em momentos que dependem da memória e das interrupções.
+pub fn sortear() -> u64 {
+    use core::arch::x86_64::{__cpuid, _rdtsc};
+    let mut s = 0x9e37_79b9_7f4a_7c15u64;
+    let mut juntar = |v: u64| {
+        s = (s ^ v).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        s ^= s >> 29;
+    };
+    for _ in 0..64 {
+        // SAFETY: ler o contador não tem efeito.
+        juntar(unsafe { _rdtsc() });
+        // Esta instrução leva um tempo que varia de uma vez para outra.
+        core::hint::black_box(__cpuid(0));
+    }
+    if __cpuid(1).ecx & 1 << 30 != 0 {
+        for _ in 0..16 {
+            let (v, certo): (u64, u8);
+            // SAFETY: o processador disse que tem a instrução; ela só muda os dois registradores.
+            unsafe { asm!("rdrand {v}", "setc {c}", v = out(reg) v, c = out(reg_byte) certo, options(nomem, nostack)) };
+            if certo != 0 {
+                juntar(v);
+            }
+        }
+    }
+    s
+}

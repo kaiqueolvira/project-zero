@@ -32,7 +32,7 @@ impl From<Recusa> for Erro {
 impl Tipo {
     pub fn mapa(&self) -> &'static Mapa {
         match self {
-            Tipo::Evento { .. } | Tipo::Arquivo { .. } => &DE_EVENTO,
+            Tipo::Evento { .. } | Tipo::Arquivo { .. } | Tipo::Soquete(_) => &DE_EVENTO,
             Tipo::Mutex { .. } => &DE_MUTEX,
             Tipo::Semaforo { .. } => &DE_SEMAFORO,
             Tipo::Processo { .. } => &DE_PROCESSO,

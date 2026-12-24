@@ -36,10 +36,11 @@ pub mod rastro;
 #[cfg(feature = "kernel")]
 pub mod seguranca;
 #[cfg(feature = "kernel")]
+pub mod rede;
+#[cfg(feature = "kernel")]
 pub mod regioes;
 #[cfg(feature = "kernel")]
 pub mod registro;
-#[cfg(feature = "kernel")]
 #[cfg(feature = "kernel")]
 pub mod usb;
 #[cfg(feature = "kernel")]

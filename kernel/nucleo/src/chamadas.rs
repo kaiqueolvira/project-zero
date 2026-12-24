@@ -6,7 +6,7 @@ use crate::interrupcoes::Quadro;
 use crate::memoria::FIM_DO_USUARIO;
 use crate::processos::{self, agendar, handle, Exec, Opcoes};
 use crate::arquivos::{self, falha, Op as OpArquivo, Pedido};
-use crate::{canais, console, despejo, energia, excecoes, fichas, memoria, rastro, registro, relogio, troca};
+use crate::{canais, console, despejo, energia, excecoes, fichas, memoria, rastro, rede, registro, relogio, troca};
 use alloc::string::String;
 use alloc::vec::Vec;
 use basculante_comum::acessos::{Operacao as Op, TUDO};
@@ -77,13 +77,13 @@ pub fn curto(v: u64) -> Result<u32, Erro> {
 }
 
 /// Milissegundos para pulsos, sem encurtar a espera. Tudo ligado quer dizer "sem limite".
-fn limite(ms: u64) -> Option<u64> {
+pub fn limite(ms: u64) -> Option<u64> {
     (ms != u64::MAX).then(|| if ms == 0 { 0 } else { relogio::pulsos_ate(ms) })
 }
 
 /// Bloqueia a thread atual até a espera que `f` começou terminar. Quem chama não pode ter
 /// memória alocada pendente na pilha: a thread pode ser encerrada aqui dentro.
-fn esperar(f: impl FnOnce(&mut Exec, Id) -> Result<Option<u64>, Erro>) -> Result<u64, Erro> {
+pub fn esperar(f: impl FnOnce(&mut Exec, Id) -> Result<Option<u64>, Erro>) -> Result<u64, Erro> {
     let (t, r) = processos::com(|x| {
         let (t, p) = x.quem();
         (t, f(x, p))
@@ -353,6 +353,8 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
             14 => processos::com(|x| x.registro.abertas()) as u64,
             // Volumes que existem, um bit por letra.
             15 => processos::com(|x| x.arquivos.as_ref().map_or(0, |f| f.letras.into())),
+            // Soquetes que algum programa ainda usa.
+            16 => processos::com(|x| x.rede.r.em_uso()) as u64,
             _ => return Err(Erro::Parametro),
         }),
         24 => aqui(|x, p| x.liberar(p, a, b, curto(c)?).map(|_| 0)),
@@ -496,6 +498,7 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
         57..=69 => fichas::atender(numero, [a, b, c, d, e]),
         70..=77 => canais::atender(numero, [a, b, c, d, e]),
         78..=90 => registro::atender(numero, [a, b, c, d, e]),
+        97..=105 => rede::atender_chamada(numero, [a, b, c, d, e]),
         95 | 96 => energia::atender_chamada(numero, a),
         91..=93 => rastro::atender(numero, [a, b, c, d, e]),
         // Falha proposital do kernel; só existe com a opção de teste.
@@ -504,7 +507,7 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
     }
 }
 
-fn caminho(de: u64, n: u64) -> Result<String, Erro> {
+pub fn caminho(de: u64, n: u64) -> Result<String, Erro> {
     let mut b = [0; MAXIMO_TEXTO];
     let t = core::str::from_utf8(ler(&mut b, de, n)?).map_err(|_| Erro::Parametro)?;
     Ok(t.into())

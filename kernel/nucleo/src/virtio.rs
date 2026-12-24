@@ -1,15 +1,16 @@
 //! Dispositivos virtio 1.x por PCI: bloco, rede e vídeo (spec D02) e tela de toque (spec D08).
 //!
-//! Etapa básica: um pedido por vez em cada fila. A rede e o vídeo só são testados no início.
+//! O disco faz um pedido por vez. O vídeo só é testado no início.
 
 use crate::celula::Celula;
 use crate::cpu;
 use crate::disco::{self, Disco, Meio};
 use crate::dispositivo::{Registros, Resultado, Troca};
-use crate::interrupcoes::{VETOR_DISCO, VETOR_TOQUE};
+use crate::interrupcoes::{VETOR_DISCO, VETOR_REDE, VETOR_TOQUE};
 use crate::memoria::mapear_dispositivo;
 use crate::pci::{self, Acesso, Funcao, Lugar, Portas};
-use crate::{diga, entrada, relogio};
+use crate::{diga, entrada, rede, relogio};
+use alloc::vec::Vec;
 use basculante_comum::discos::Pedido;
 use basculante_comum::entrada::TelaDeToque;
 use basculante_comum::PAGINA;
@@ -237,40 +238,108 @@ impl Bloco {
     }
 }
 
-/// Pergunta, por ARP, quem é 10.0.2.2, o roteador da rede interna do QEMU.
-fn testar_rede(l: Lugar) -> Resultado<()> {
+/// Placa de rede: uma fila de vagas para o que chega e outra para o que sai.
+pub struct PlacaVirtio {
+    chegada: Fila,
+    saida: Fila,
+    quadros: Troca,
+    mandados: Troca,
+    comum: Registros,
+    proprio: Registros,
+    pub mac: [u8; 6],
+    diz_o_cabo: bool,
+    /// Pedidos entregues à fila de saída.
+    foram: u16,
+}
+
+impl PlacaVirtio {
+    const ITENS: u16 = 64;
+    const OFERTA: usize = 1024;
+    const USADOS: usize = 2048;
+    const CADA: usize = 2048;
+    /// O que o padrão põe antes de cada quadro.
     const CABECALHO: usize = 12;
-    const EU: [u8; 4] = [10, 0, 2, 15];
-    const ELE: [u8; 4] = [10, 0, 2, 2];
-    let d = Dispositivo::abrir(l, 1 << 5)?;
-    let (mut chegada, mut saida) = (d.fila(0, false)?, d.fila(1, false)?);
-    d.pronto();
-    let p = d.proprio.ok_or("sem endereço de rede")?;
-    let mac: [u8; 6] = core::array::from_fn(|i| p.ler(i as u64));
-    let (r, e) = (Troca::nova(PAGINA as usize)?, Troca::nova(PAGINA as usize)?);
-    chegada.oferecer(&[(r.fisico, 2048, true)]);
-    let quadro = CABECALHO;
-    e.por(quadro, &[0xff; 6]);
-    e.por(quadro + 6, &mac);
-    // Tipo ARP; Ethernet e IPv4; pergunta.
-    e.por(quadro + 12, &[8, 6, 0, 1, 8, 0, 6, 4, 0, 1]);
-    e.por(quadro + 22, &mac);
-    e.por(quadro + 28, &EU);
-    e.por(quadro + 38, &ELE);
-    saida.pedir(&[(e.fisico, CABECALHO as u32 + 60, false)], true)?;
-    diga!("rede: pacote enviado");
-    for _ in 0..8 {
-        let n = chegada.terminar(true)? as usize;
-        // Resposta ARP vinda de quem perguntamos.
-        if n >= quadro + 42 && r.igual(quadro + 12, &[8, 6]) && r.igual(quadro + 20, &[0, 2])
-            && r.igual(quadro + 28, &ELE)
-        {
-            diga!("rede: resposta recebida");
-            return Ok(());
+
+    pub fn abrir(l: Lugar) -> Resultado<Self> {
+        // Endereço próprio e situação do cabo.
+        let d = Dispositivo::abrir(l, 1 << 5 | 1 << 16)?;
+        let proprio = d.proprio.filter(|_| d.aceitos & 1 << 5 != 0).ok_or("sem endereço de rede")?;
+        pci::ligar_msix(l, VETOR_REDE)?;
+        // Mudanças do cabo avisam pelo mesmo caminho.
+        d.comum.gravar(16, 0u16);
+        let chegada = d.fila_de(0, true, Self::ITENS, Self::OFERTA, Self::USADOS)?;
+        let saida = d.fila_de(1, false, Self::ITENS, Self::OFERTA, Self::USADOS)?;
+        let memoria = || Troca::nova(usize::from(Self::ITENS) * Self::CADA);
+        let (quadros, mandados) = (memoria()?, memoria()?);
+        for i in 0..usize::from(Self::ITENS) {
+            for (f, m, marca) in [(&chegada.m, &quadros, 2u16), (&saida.m, &mandados, 0)] {
+                f.gravar(i * 16, m.fisico + (i * Self::CADA) as u64);
+                f.gravar(i * 16 + 8, Self::CADA as u32);
+                f.gravar(i * 16 + 12, marca);
+            }
         }
-        chegada.oferecer(&[(r.fisico, 2048, true)]);
+        // Do que saiu ninguém precisa ser avisado.
+        saida.m.gravar(Self::OFERTA, 1u16);
+        d.pronto();
+        let mut p = PlacaVirtio {
+            mac: core::array::from_fn(|i| proprio.ler(i as u64)), diz_o_cabo: d.aceitos & 1 << 16 != 0,
+            chegada, saida, quadros, mandados, comum: d.comum, proprio, foram: 0,
+        };
+        (0..Self::ITENS).for_each(|i| Self::oferecer(&mut p.chegada, i));
+        p.chegada.aviso.gravar(0, p.chegada.numero);
+        Ok(p)
     }
-    Err("nenhuma resposta ARP")
+
+    fn oferecer(f: &mut Fila, item: u16) {
+        let vez: u16 = f.m.ler(Self::OFERTA + 2);
+        f.m.gravar(Self::OFERTA + 4 + usize::from(vez % Self::ITENS) * 2, item);
+        fence(SeqCst);
+        f.m.gravar(Self::OFERTA + 2, vez.wrapping_add(1));
+        fence(SeqCst);
+    }
+
+    pub fn cabo(&self) -> bool {
+        // Só vale se a descrição não mudou no meio da leitura.
+        let _: u8 = self.comum.ler(21);
+        !self.diz_o_cabo || self.proprio.ler::<u16>(6) & 1 != 0
+    }
+
+    pub fn receber(&mut self) -> Option<Vec<u8>> {
+        let f = &mut self.chegada;
+        if f.m.ler::<u16>(Self::USADOS + 2) == f.feitos {
+            return None;
+        }
+        fence(SeqCst);
+        let onde = Self::USADOS + 4 + usize::from(f.feitos % Self::ITENS) * 8;
+        let item = f.m.ler::<u32>(onde) as u16 % Self::ITENS;
+        let n = (f.m.ler::<u32>(onde + 4) as usize).clamp(Self::CABECALHO, Self::CADA);
+        let b = self.quadros.copiar(usize::from(item) * Self::CADA + Self::CABECALHO, n - Self::CABECALHO);
+        f.feitos = f.feitos.wrapping_add(1);
+        Self::oferecer(f, item);
+        f.aviso.gravar(0, f.numero);
+        Some(b)
+    }
+
+    /// `false` se não há vaga agora.
+    pub fn mandar(&mut self, b: &[u8]) -> bool {
+        // A placa termina os pedidos na ordem em que os recebe, então cada vaga tem sua vez.
+        let feitos: u16 = self.saida.m.ler(Self::USADOS + 2);
+        if self.foram.wrapping_sub(feitos) >= Self::ITENS {
+            return false;
+        }
+        if b.len() > Self::CADA - Self::CABECALHO {
+            return true;
+        }
+        let i = self.foram % Self::ITENS;
+        let onde = usize::from(i) * Self::CADA;
+        self.mandados.por(onde, &[0; Self::CABECALHO]);
+        self.mandados.por(onde + Self::CABECALHO, b);
+        self.saida.m.gravar(usize::from(i) * 16 + 8, (Self::CABECALHO + b.len()) as u32);
+        self.foram = self.foram.wrapping_add(1);
+        Self::oferecer(&mut self.saida, i);
+        self.saida.aviso.gravar(0, self.saida.numero);
+        true
+    }
 }
 
 /// Mostra quatro faixas de cor na placa de vídeo virtio.
@@ -407,7 +476,7 @@ pub fn iniciar(f: &Funcao, tela: (u32, u32)) -> Option<(&'static str, Resultado<
     // Modelos novos são 0x1040 + tipo; os antigos têm número próprio.
     Some(match f.modelo {
         0x1042 | 0x1001 => ("disco", Bloco::abrir(f.lugar).and_then(|d| disco::estrear(d, "virtio"))),
-        0x1041 | 0x1000 => ("rede", testar_rede(f.lugar)),
+        0x1041 | 0x1000 => ("rede", PlacaVirtio::abrir(f.lugar).and_then(|p| rede::estrear(rede::Aparelho::Virtio(p)))),
         0x1050 => ("vídeo", testar_video(f.lugar)),
         0x1052 => ("tela de toque", ligar_toque(f.lugar, tela)),
         _ => return None,

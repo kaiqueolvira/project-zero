@@ -1,6 +1,7 @@
 //! O que todo dispositivo usa: registradores mapeados e memória dividida com ele.
 
 use crate::memoria::{self, espelho};
+use alloc::vec::Vec;
 use basculante_comum::PAGINA;
 use core::ptr::NonNull;
 
@@ -77,5 +78,9 @@ impl Troca {
 
     pub fn igual(&self, pos: usize, b: &[u8]) -> bool {
         b.iter().enumerate().all(|(i, x)| self.ler::<u8>(pos + i) == *x)
+    }
+
+    pub fn copiar(&self, pos: usize, n: usize) -> Vec<u8> {
+        (pos..pos + n).map(|i| self.ler(i)).collect()
     }
 }

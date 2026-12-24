@@ -4,7 +4,7 @@ use crate::diga;
 use crate::disco;
 use crate::nvme::Nvme;
 use crate::pci::{self, Funcao, Lugar, Portas};
-use crate::{ahci, usb, virtio};
+use crate::{ahci, e1000, rede, usb, virtio};
 
 /// Devolve se todos os dispositivos conhecidos funcionaram.
 pub fn iniciar(tela: (u32, u32)) -> bool {
@@ -25,6 +25,9 @@ pub fn iniciar(tela: (u32, u32)) -> bool {
             (0x1af4, _) => virtio::iniciar(&f, tela),
             (_, [1, 8, 2]) => Some(("disco", Nvme::abrir(f.lugar).and_then(|d| disco::estrear(d, "NVMe")))),
             (_, [1, 6, 1]) => Some(("disco", ahci::iniciar(f.lugar))),
+            (0x8086, [2, 0, 0]) if e1000::serve(f.modelo) => {
+                Some(("rede", e1000::Intel::abrir(f.lugar, f.modelo).and_then(|p| rede::estrear(rede::Aparelho::Intel(p)))))
+            }
             (_, [0x0c, 3, 0x30]) => Some(("USB", usb::abrir(f.lugar))),
             _ => None,
         };

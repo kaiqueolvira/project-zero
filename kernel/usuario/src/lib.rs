@@ -3,6 +3,7 @@
 
 use core::arch::asm;
 use core::fmt::{self, Write};
+use core::net::{IpAddr, SocketAddr};
 
 pub const SEM_LIMITE: u64 = u64::MAX;
 pub const TEMPO_ESGOTADO: i64 = 0x102;
@@ -619,4 +620,107 @@ pub fn anotar(a: u64, b: u64) -> i64 {
 /// Derruba o kernel, se ele estiver em teste.
 pub fn derrubar(como: u64) -> i64 {
     chamar(94, como, 0, 0, 0)
+}
+
+// --- rede ---
+
+pub const TCP: u64 = 0;
+pub const UDP: u64 = 1;
+pub const ECO: u64 = 2;
+
+fn por_endereco(a: SocketAddr) -> [u8; 20] {
+    let mut b = [0; 20];
+    b[2..4].copy_from_slice(&a.port().to_le_bytes());
+    match a.ip() {
+        IpAddr::V4(i) => {
+            b[0] = 4;
+            b[4..8].copy_from_slice(&i.octets());
+        }
+        IpAddr::V6(i) => {
+            b[0] = 6;
+            b[4..].copy_from_slice(&i.octets());
+        }
+    }
+    b
+}
+fn tirar_endereco(b: &[u8]) -> SocketAddr {
+    let mut o = [0; 16];
+    o.copy_from_slice(&b[4..20]);
+    let ip = if b[0] == 4 { IpAddr::from([o[0], o[1], o[2], o[3]]) } else { IpAddr::from(o) };
+    SocketAddr::new(ip, u16::from_le_bytes([b[2], b[3]]))
+}
+
+pub fn soquete(especie: u64, v6: bool) -> i64 {
+    chamar(97, especie, v6.into(), 0, 0)
+}
+/// Escolhe o endereço daqui e devolve qual ficou.
+pub fn prender(h: i64, a: SocketAddr) -> Result<SocketAddr, i64> {
+    let mut b = por_endereco(a);
+    match chamar(98, h as u64, 0, b.as_mut_ptr() as u64, 0) {
+        0 => Ok(tirar_endereco(&b)),
+        e => Err(e),
+    }
+}
+pub fn ligar_a(h: i64, a: SocketAddr, limite: u64) -> i64 {
+    chamar(98, h as u64, 1, por_endereco(a).as_ptr() as u64, limite)
+}
+/// O endereço daqui, ou o de lá.
+pub fn endereco(h: i64, de_la: bool) -> Result<SocketAddr, i64> {
+    let mut b = [0; 20];
+    match chamar(98, h as u64, 2 + u64::from(de_la), b.as_mut_ptr() as u64, 0) {
+        0 => Ok(tirar_endereco(&b)),
+        e => Err(e),
+    }
+}
+pub fn escutar(h: i64, cabem: u64) -> i64 {
+    chamar(102, h as u64, 0, cabem, 0)
+}
+pub fn terminar(h: i64, qual: u64) -> i64 {
+    chamar(102, h as u64, 1, qual, 0)
+}
+pub fn aceitar(h: i64, limite: u64) -> Result<(i64, SocketAddr), i64> {
+    let mut b = [0; 20];
+    match chamar(99, h as u64, b.as_mut_ptr() as u64, limite, 0) {
+        e @ ..0 => Err(e),
+        n => Ok((n, tirar_endereco(&b))),
+    }
+}
+pub fn mandar(h: i64, b: &[u8], limite: u64) -> i64 {
+    chamar5(100, [h as u64, b.as_ptr() as u64, b.len() as u64, 0, limite])
+}
+pub fn mandar_para(h: i64, b: &[u8], a: SocketAddr) -> i64 {
+    chamar5(100, [h as u64, b.as_ptr() as u64, b.len() as u64, por_endereco(a).as_ptr() as u64, 0])
+}
+pub fn receber_ate(h: i64, b: &mut [u8], limite: u64) -> i64 {
+    chamar5(101, [h as u64, b.as_mut_ptr() as u64, b.len() as u64, 0, limite])
+}
+pub fn receber_de(h: i64, b: &mut [u8], limite: u64) -> Result<(usize, SocketAddr), i64> {
+    let mut a = [0; 20];
+    match chamar5(101, [h as u64, b.as_mut_ptr() as u64, b.len() as u64, a.as_mut_ptr() as u64, limite]) {
+        e @ ..0 => Err(e),
+        n => Ok((n as usize, tirar_endereco(&a))),
+    }
+}
+/// Troca cada interesse (1 ler, 2 gravar) pelo que há, com 4 para falha.
+pub fn esperar_soquetes(v: &mut [[u64; 2]], limite: u64) -> i64 {
+    chamar(103, v.as_mut_ptr() as u64, v.len() as u64, limite, 0)
+}
+/// Endereços de um nome; devolve quantos há.
+pub fn procurar_nome(nome: &str, v: &mut [IpAddr], limite: u64) -> i64 {
+    let mut b = [0; 20 * 16];
+    let cabem = v.len().min(16);
+    let r = chamar5(104, [nome.as_ptr() as u64, nome.len() as u64, b.as_mut_ptr() as u64, cabem as u64, limite]);
+    b.chunks(20).zip(v).take(r.max(0) as usize).for_each(|(b, v)| *v = tirar_endereco(b).ip());
+    r
+}
+/// Itens da configuração de uma placa: o que é, bits da rede, pronto, escolhido por nós e o
+/// endereço. Devolve se há cabo.
+pub fn ver_placa(n: u64, mut f: impl FnMut(u8, u8, bool, bool, IpAddr)) -> bool {
+    let mut b = [0; 24 * 32];
+    let r = chamar(105, n, b.as_mut_ptr() as u64, 32, 0);
+    if r < 0 {
+        return false;
+    }
+    b.chunks(24).take((r as u32) as usize).for_each(|b| f(b[0], b[1], b[2] != 0, b[3] != 0, tirar_endereco(&b[4..]).ip()));
+    r >> 32 != 0
 }

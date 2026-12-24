@@ -17,6 +17,7 @@ mod despejo;
 mod disco;
 mod dispositivo;
 mod dispositivos;
+mod e1000;
 mod energia;
 mod entrada;
 mod espaco;
@@ -32,6 +33,7 @@ mod partida;
 mod pci;
 mod processos;
 mod rastro;
+mod rede;
 mod registro;
 mod relogio;
 mod trava;
@@ -128,6 +130,7 @@ extern "C" fn entrada_kernel(e: *const Entrega) -> ! {
     });
     arquivos::iniciar();
     processos::com(usb::iniciar);
+    processos::com(rede::iniciar);
     if modulos.is_empty() {
         if teste {
             encerrar(true);

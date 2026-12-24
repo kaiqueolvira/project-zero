@@ -68,6 +68,7 @@ pub struct Exec {
     /// Só existe se há um disco com volume de arquivos.
     pub arquivos: Option<Fila>,
     pub registro: NoKernel,
+    pub rede: crate::rede::NoKernel,
 }
 
 /// Como um processo novo começa.
@@ -184,6 +185,7 @@ pub fn iniciar(modulos: &'static [Modulo], teste: bool) {
     let registro = NoKernel::novo(&mut estado);
     let sinal_toques = estado.criar_solto(Tipo::Semaforo { atual: 0, maximo: MAXIMO_TECLAS });
     let sinal_teclas = estado.criar_solto(Tipo::Semaforo { atual: 0, maximo: MAXIMO_TECLAS });
+    let rede = crate::rede::NoKernel::novo(&mut estado);
     let raiz = memoria::com(|g| g.raiz);
     let paginas = Paginas::nova();
     let ociosos = alloc::vec![contexto_ocioso(raiz, 0)];
@@ -206,6 +208,7 @@ pub fn iniciar(modulos: &'static [Modulo], teste: bool) {
             toques: VecDeque::new(),
             arquivos: None,
             registro,
+            rede,
         })
     });
 }

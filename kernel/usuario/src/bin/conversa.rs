@@ -259,6 +259,8 @@ extern "C" fn inicio(papel: u64) -> ! {
         ELO.. => elo(papel),
         _ => { eco(ligar("eco", ANONIMO)); sair(0) }
     }
+    // Este e as threads do próprio kernel.
+    let sempre = sistema(13);
     let mensagens = servidor();
     diga!("[conversa] {mensagens} mensagens de {} processos, com 2 MiB por cliente em memória compartilhada", CLIENTES + 2);
 
@@ -283,8 +285,8 @@ extern "C" fn inicio(papel: u64) -> ! {
     assert_eq!(esperar_um(pronta, 60_000), 0, "a corrente não ficou pronta");
     encerrar(p, 0);
     let fim = agora() + 20_000;
-    while sistema(13) > 1 {
-        assert!(agora() < fim, "sobraram {} processos", sistema(13));
+    while sistema(13) > sempre {
+        assert!(agora() < fim, "sobraram {} processos", sistema(13) - sempre);
         dormir(10);
     }
     diga!("[conversa] corrente de 41 processos encerrada de uma vez");

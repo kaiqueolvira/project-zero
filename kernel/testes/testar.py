@@ -7,10 +7,12 @@ import hashlib
 import os
 import random
 import re
+import socket
 import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import traceback
 from pathlib import Path
@@ -836,8 +838,133 @@ def caso_ntfs(pasta):
         print(f"    grupos de {grupo}: {certo}")
 
 
+PLACAS_DE_REDE = ["virtio-net-pci", "e1000e", "e1000"]
+
+
+def caso_rede(pasta):
+    """Cada placa se configura sozinha, baixa uma página, perde o cabo e volta."""
+    pagina = b"HTTP/1.0 200 OK\r\n\r\n" + os.urandom(300_000)
+    soma = 0
+    for x in pagina:
+        soma = (soma * 31 + x) & 0xFFFFFFFFFFFFFFFF
+
+    def atender(s):
+        while True:
+            try:
+                c, _ = s.accept()
+            except OSError:
+                return
+            with c:
+                c.settimeout(20)
+                b = b""
+                while not b.endswith(b"\r\n\r\n") and (p := c.recv(4096)):
+                    b += p
+                if b:
+                    c.sendall(pagina)
+
+    for placa in PLACAS_DE_REDE:
+        with socket.create_server(("127.0.0.1", 47123)) as s:
+            threading.Thread(target=atender, args=(s,), daemon=True).start()
+            # O programa só fala com 10.0.2.2, que é este computador: nada vai para fora.
+            extras = ["-netdev", "user,id=fio", "-device", f"{placa},netdev=fio,id=placa"]
+            sub = Path(pasta) / placa
+            sub.mkdir()
+            with Maquina(sub, com_programas("rede"), extras) as m:
+                m.esperar_texto("pode tirar o cabo", 120)
+                m.controle("set_link", name="placa", up=False)
+                m.esperar_texto("pode ligar o cabo", 60)
+                m.controle("set_link", name="placa", up=True)
+                assert m.esperar_fim(120) == CERTO, m.texto()[-1500:]
+                t = m.texto()
+        tem(t, "conversa consigo certa, 0 soquetes", f"baixou {len(pagina)} bytes, soma {soma}", "[rede] certo", "cabo retirado")
+        print(f"    {placa}: " + ", ".join(re.findall(r"configurada em \d+ ms", t)))
+
+
+def caso_rede_linux(pasta):
+    """Conversa com o TCP/IP do Linux, no WSL, com e sem perda (BASCULANTE_LINUX diz qual)."""
+    linux = os.environ.get("BASCULANTE_LINUX")
+    if not linux:
+        print("    pulado: defina BASCULANTE_LINUX com o nome de uma distribuição do WSL")
+        return
+    programa = subprocess.run(
+        ["wsl", "-d", linux, "-u", "root", "-e", "wslpath", "-a", str(Path(__file__).with_name("linux.py")).replace("\\", "/")],
+        capture_output=True, timeout=90, check=True,
+    ).stdout.decode().strip()
+    perdas = [float(x) for x in os.environ.get("BASCULANTE_PERDA", "0 3").split()]
+    for perda in perdas:
+        for placa in PLACAS_DE_REDE[:2]:
+            com_linux(Path(pasta) / f"{placa}-{perda}", linux, programa, placa, perda)
+
+
+def com_linux(pasta, linux, programa, placa, perda):
+    pasta.mkdir()
+    recados = open(pasta / "linux.txt", "wb")
+    outro = subprocess.Popen(
+        ["wsl", "-d", linux, "-u", "root", "-e", "unshare", "-n", "python3", "-B", programa, str(perda), "77"],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=recados, bufsize=0,
+    )
+    try:
+        ouvir = lambda: (pasta / "linux.txt").read_text("utf-8", "replace")
+        aguardar(lambda: "linux: pronto" in ouvir(), 60, "o Linux não ficou pronto", ouvir)
+        with socket.create_server(("127.0.0.1", 0)) as s:
+            fio = f"stream,id=fio,server=off,addr.type=inet,addr.host=127.0.0.1,addr.port={s.getsockname()[1]}"
+            # Com BASCULANTE_GUARDAR, o tráfego fica gravado lá.
+            copia = os.environ.get("BASCULANTE_GUARDAR")
+            gravar = ["-object", f"filter-dump,id=copia,netdev=fio,file={Path(copia).as_posix()}/{pasta.name}.pcap"] if copia else []
+            with Maquina(pasta, com_programas("rede"), ["-netdev", fio, "-device", f"{placa},netdev=fio", *gravar]) as m:
+                s.settimeout(30)
+                c, _ = s.accept()
+                c.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                trava = threading.Lock()
+
+                def ida():
+                    # Quadros inteiros, para o recado não cair no meio de um.
+                    f = c.makefile("rb")
+                    try:
+                        while len(t := f.read(4)) == 4:
+                            b = f.read(int.from_bytes(t, "big"))
+                            with trava:
+                                outro.stdin.write(t + b)
+                    except OSError:
+                        pass
+
+                def volta():
+                    try:
+                        while b := outro.stdout.read(65536):
+                            c.sendall(b)
+                    except OSError:
+                        pass
+
+                for f in (ida, volta):
+                    threading.Thread(target=f, daemon=True).start()
+                m.esperar_texto("[rede] escutando", 240)
+                with trava:
+                    outro.stdin.write(bytes(4))
+                assert m.esperar_fim(200) == CERTO, m.texto()[-1500:] + ouvir()[-1500:]
+                t = m.texto()
+                c.close()
+        r = ouvir()
+        tem(t, "nomes certos", "atendeu o Linux", "[rede] certo")
+        tem(r, "nomes: resposta cortada", "nomes: perguntado por TCP", "linux: 6 conversas certas")
+        tempos = re.findall(r"(IPv\d): \d+ bytes de ida e volta em (\d+) ms", t)
+        ecos = re.findall(r"(\d+) received", r)
+        assert perda or ecos == ["10", "10"], r
+        print(f"    {placa}, perda {perda}%: " + ", ".join(f"{a} {b} ms" for a, b in tempos) + f", ecos {ecos}")
+    finally:
+        outro.kill()
+        outro.wait()
+        recados.close()
+
+
+def aguardar(f, limite, falha, detalhe=lambda: ""):
+    fim = time.monotonic() + limite
+    while not f():
+        assert time.monotonic() < fim, f"{falha}: {detalhe()[-1000:]}"
+        time.sleep(0.1)
+
+
 def caso_dispositivos(pasta):
-    """PCI igual ao do QEMU; disco lido e gravado; pacote enviado e recebido; imagem mostrada."""
+    """PCI igual ao do QEMU; disco lido e gravado; placa de rede aberta; imagem mostrada."""
     pasta = Path(pasta)
     segundo = os.urandom(512)
     marca = b"BASCULANTE DISCO DE TESTE".ljust(512, b"\0")
@@ -846,7 +973,6 @@ def caso_dispositivos(pasta):
         "-drive", "if=none,id=dados,format=raw,file=dados.img",
         "-device", "virtio-blk-pci,drive=dados",
         "-netdev", "user,id=rede,restrict=on", "-device", "virtio-net-pci,netdev=rede",
-        "-object", "filter-dump,id=copia,netdev=rede,file=rede.pcap",
         "-device", "virtio-gpu-pci,id=placa",
         # Uma ponte com um dispositivo atrás, para provar a busca em outros barramentos.
         "-device", "pcie-root-port,id=ponte,chassis=1", "-device", "virtio-rng-pci,bus=ponte",
@@ -861,13 +987,11 @@ def caso_dispositivos(pasta):
     assert "FALHOU" not in t, re.search(r".*FALHOU.*", t)[0]
     visto = sorted(x[:-2] for x in re.findall(r"^pci (.*)$", t, re.M))
     assert visto == esperado, f"\nkernel: {visto}\nQEMU:   {esperado}"
-    tem(t, "disco: 2048 setores", "leitura e gravação certas", "rede: resposta recebida")
+    tem(t, "disco: 2048 setores", "leitura e gravação certas", "rede: placa 52:54:00")
     assert int(re.search(r"certas, (\d+) interrup", t)[1]) >= 5, "o disco não interrompeu"
     dados = (pasta / "dados.img").read_bytes()
     assert dados[:512] == marca and dados[512:1024] == segundo == dados[1024:1536]
     assert not any(dados[1536:]), "gravou onde não devia"
-    pergunta = bytes.fromhex("0806000108000604 0001".replace(" ", ""))
-    assert pergunta in (pasta / "rede.pcap").read_bytes(), "o pacote não saiu"
     assert (largura, altura) == (640, 480), (largura, altura)
     cores = [p[(y * 640 + 320) * 3 :][:3].hex() for y in (60, 180, 300, 420)]
     assert cores == ["d04a3a", "3aa85a", "3a6ad0", "e0b830"], cores
@@ -893,7 +1017,7 @@ def principal(argumentos):
                 r = f"FALHOU: {e or type(e).__name__}"
                 if not isinstance(e, AssertionError):
                     traceback.print_exc()
-                for s in [*Path(pasta).rglob("serial.txt"), *Path(pasta).rglob("qemu.txt")]:
+                for s in [*Path(pasta).rglob("serial.txt"), *Path(pasta).rglob("qemu.txt"), *Path(pasta).rglob("linux.txt")]:
                     print(f"--- {s.name}\n{s.read_bytes().decode('utf-8', 'replace')[-3000:]}\n---")
             print(f"{nome}: {r} ({time.monotonic() - inicio:.1f} s)", flush=True)
     print("TUDO CERTO" if not falhas else f"{falhas} caso(s) com falha")

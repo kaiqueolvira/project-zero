@@ -1,6 +1,6 @@
 # Kernel próprio (trilha K)
 
-Boot UEFI, kernel e programas de teste para x86-64. As partes K01 a K12 e D03 a D06 rodam no QEMU, com até 16 processadores (provado com 4); **nada foi testado iniciando um PC real**.
+Boot UEFI, kernel e programas de teste para x86-64. As partes K01 a K12, D03 a D06, R01 e R03 rodam no QEMU, com até 16 processadores (provado com 4); **nada foi testado iniciando um PC real**.
 
 | Pasta | O que é |
 |---|---|
@@ -91,3 +91,15 @@ python testes/ntfs.py pasta
 ```
 
 compara cada arquivo com a soma que o `ntfs-3g` calculou, e a variável `BASCULANTE_NTFS=pasta` liga o caso. Sem ela, ele é pulado e avisa. O kernel só lê NTFS.
+
+## Rede
+
+O caso `rede` liga as placas virtio e Intel à rede simulada do QEMU; o programa só fala com o próprio computador. O caso `rede_linux` põe do outro lado o TCP/IP de um Linux do WSL, em uma rede isolada que some no fim. Ele precisa de root e de `python3`, `ip` e `tc` nessa distribuição, e só roda se você disser qual é:
+
+```
+$env:BASCULANTE_LINUX = 'Ubuntu-24.04'
+$env:BASCULANTE_PERDA = '0 3'
+python testes/testar.py rede_linux
+```
+
+`BASCULANTE_PERDA` lista as porcentagens de pacotes perdidos em cada sentido. Sem `BASCULANTE_LINUX`, o caso é pulado e avisa.
