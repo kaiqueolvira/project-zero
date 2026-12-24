@@ -57,7 +57,38 @@ static void aos_poucos(void) {
     CloseHandle(esc1); k = 0; printf("fim %d\n", ReadFile(le2, b, 99, &k, NULL)); WaitForSingleObject(p.hProcess, INFINITE); GetExitCodeProcess(p.hProcess, &k); printf("codigo %lu\n", k);
 }
 #define ARQ(n, t) grava(n, t, sizeof t - 1)
-int main(void) {
+// Dos avisos do `attrib` e do `tree` fica só o nome citado; do cabeçalho do `tree`, nada.
+static void roda_pastas(const wchar_t *linha) {
+    HANDLE e = abre(L"entrada.bin", GENERIC_READ, OPEN_EXISTING), s = abre(L"saida.bin", GENERIC_WRITE, CREATE_ALWAYS); PROCESS_INFORMATION p; DWORD c = 0; int n = 0, arvore = !wcsncmp(linha, L"tree.com", 4);
+    printf("> %ls\n", linha); if (!cria(linha, e, s, s, &p)) { printf("nao criou %lu\n", GetLastError()); return; }
+    WaitForSingleObject(p.hProcess, INFINITE); GetExitCodeProcess(p.hProcess, &c); CloseHandle(p.hProcess); CloseHandle(p.hThread); CloseHandle(e); CloseHandle(s); printf("codigo %lu\n", c);
+    DWORD tem = le(L"saida.bin"); if (wcsstr(linha, L"/?")) { printf("mostrou %d\n", tem > 100); return; } sem_a_pasta(tem);
+    // A página do sistema é a 1252 aqui e a UTF-8 no Basculante: iguala os traços.
+    static const char *de[] = {"\u2500", "\u2502", "\u251c", "\u2514", "\xa6"}, para[] = "-!++!";
+    for (int i = 0; i < 5; i++) for (char *a; (a = strstr(lido, de[i]));) { *a = para[i]; memmove(a + 1, a + strlen(de[i]), strlen(a + strlen(de[i])) + 1); }
+    char grande[300]; WCHAR w[300]; GetCurrentDirectoryW(300, w); for (WCHAR *c = w; *c; c++) if (*c >= 'a' && *c <= 'z') *c -= 32; WideCharToMultiByte(CP_ACP, 0, w, -1, grande, 300, NULL, NULL);
+    for (char *l = strtok(lido, "\n"); l; l = strtok(NULL, "\n"), n++) {
+        char *a = strstr(l, " - "); size_t t = strlen(l); if (t && l[t - 1] == '\r') l[t - 1] = 0; char *g = strstr(l, grande); if (!g) g = strstr(l, grande + 2);
+        if (g) printf("aqui%s\n", g + strlen(g == strstr(l, grande) ? grande : grande + 2)); else if (a) printf("aviso%s\n", a + 2); else if (arvore && n < 2) continue; else if (t > 2 && l[t - 2] == '-') puts("aviso"); else if ((*l == 'N' && strstr(l, " pastas ")) || strstr(l, "subpastas") || strstr(l, "folders here")) puts("sem pastas"); else printf("|%s|\n", l);
+    }
+}
+static void pastas(void) {
+    static const wchar_t *m[] = {L"t\\a.txt", L"t\\b.txt", L"t\\sub", L"t\\sub\\c.txt", L"t\\oculta", L"t\\sub\\fundo\\e.log"}; static const DWORD v[] = {32, 0x23, 0, 0x24, 2, 128};
+    static const wchar_t *l[] = {L"attrib", L"attrib /s", L"attrib /s /d", L"attrib /d", L"attrib a.txt", L"attrib nada", L"attrib nada\\x", L"attrib oculta", L"attrib sub\\* /s /d", L"attrib *.txt /s", L"attrib +r", L"attrib +r /s /d", L"attrib -r -h b.txt", L"attrib +h +s sub", L"attrib +i /s", L"attrib -a a.txt", L"attrib +x +o a.txt",
+        L"attrib +p +u a.txt", L"attrib +r -r a.txt", L"attrib +r +r a.txt", L"attrib +z a.txt", L"attrib a b", L"attrib /s /s", L"attrib /?", L"attrib \"com esp\"", L"attrib \"com esp\\*\"", L"attrib \"a", L"attrib -h oculta /s /d", L"attrib -s -h -r /s /d", L"attrib nul", L"attrib \\", L"attrib .",
+        L"tree.com", L"tree.com /f", L"tree.com /a", L"tree.com /f /a", L"tree.com sub", L"tree.com sub\\fundo /f", L"tree.com oculta /f", L"tree.com nada", L"tree.com /x", L"tree.com a b", L"tree.com /f/a", L"tree.com /?", L"tree.com \"com esp\" /f", L"tree.com nul", L"tree.com vazia", L"tree.com ..\\t /a", L"tree.com X:"};
+    CreateDirectoryW(L"t", NULL); CreateDirectoryW(L"t\\sub", NULL); CreateDirectoryW(L"t\\sub\\fundo", NULL); CreateDirectoryW(L"t\\oculta", NULL); CreateDirectoryW(L"t\\oculta\\k", NULL); CreateDirectoryW(L"t\\com esp", NULL); CreateDirectoryW(L"t\\vazia", NULL); CreateDirectoryW(L"t\\Zeta", NULL);
+    ARQ(L"t\\a.txt", "1"); ARQ(L"t\\b.txt", "1"); ARQ(L"t\\sub\\c.txt", "1"); ARQ(L"t\\sub\\fundo\\e.log", "1"); ARQ(L"t\\sub\\fundo\\d.txt", "1"); ARQ(L"t\\oculta\\h.txt", "1"); ARQ(L"t\\com esp\\i j.txt", "1"); ARQ(L"t\\Zeta\\z.txt", "1"); ARQ(L"t\\entrada.bin", ""); SetFileAttributesW(L"t\\entrada.bin", 128);
+    WCHAR volta[300]; GetCurrentDirectoryW(300, volta);
+    for (int i = 0; i < sizeof l / sizeof *l; i++) {
+        for (int j = 0; j < 6; j++) SetFileAttributesW(m[j], v[j]);
+        SetCurrentDirectoryW(L"t"); roda_pastas(l[i]); SetFileAttributesW(L"entrada.bin", 128); SetFileAttributesW(L"saida.bin", 128); SetCurrentDirectoryW(volta);
+        if (wcsstr(l[i], L"+") || wcsstr(l[i], L"-")) { for (int j = 0; j < 6; j++) printf(" %lx", GetFileAttributesW(m[j])); puts(""); }
+    }
+}
+int main(int n, char **v) {
+    if (n > 1) { ARQ(L"entrada.bin", ""); pastas(); return 0; }
+    (void)v;
     static char g[60000]; int t = 0; unsigned x = 7;
     ARQ(L"a.txt", "um\r\ndois\r\nTres um\r\n\r\nquatro"); ARQ(L"b.txt", "UM\nx\ty\nz um\r\num\r"); ARQ(L"vazio.txt", ""); ARQ(L"n.txt", "b\na\r\nc\rd\n");
     ARQ(L"s.txt", "banana\r\nAbacate\r\nabacate\r\n10\r\n9\r\n\r\nzebra\r\nBanana\r\na b\r\na-b\r\nab"); grava(L"u16.txt", L"\xfeffum\r\ndois\r\noutro um\r\n", 40);

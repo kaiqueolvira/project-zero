@@ -10,6 +10,9 @@ test = false
 doctest = false
 
 [[bin]]
+name = "attrib"
+test = false
+[[bin]]
 name = "find"
 test = false
 [[bin]]
@@ -17,6 +20,9 @@ name = "hostname"
 test = false
 [[bin]]
 name = "sort"
+test = false
+[[bin]]
+name = "tree"
 test = false
 [[bin]]
 name = "where"

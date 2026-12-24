@@ -28,6 +28,7 @@ extern "system" {
     pub fn GetConsoleCP() -> u32;
     pub fn GetConsoleOutputCP() -> u32;
     pub fn GetOEMCP() -> u32;
+    fn GetACP() -> u32;
     pub fn GetUserDefaultUILanguage() -> u16;
     pub fn GetFileType(h: Handle) -> u32;
     pub fn CreateFileW(
@@ -53,6 +54,7 @@ extern "system" {
 
 /// O que `FindFirstFileW` conta de um arquivo.
 #[repr(C)]
+#[derive(Clone)]
 pub struct Achado {
     pub atributos: u32,
     pub datas: [u32; 6],
@@ -76,8 +78,14 @@ impl Achado {
         let n = self.nome.iter().position(|&c| c == 0);
         &self.nome[..n.unwrap_or(self.nome.len())]
     }
+    /// É `.` ou `..`, que toda pasta tem.
+    pub fn so_pontos(&self) -> bool {
+        matches!(self.nome(), [46] | [46, 46])
+    }
 }
 
+pub const OCULTO: u32 = 2;
+pub const SISTEMA: u32 = 4;
 pub const PASTA: u32 = 0x10;
 pub const DESVIO: u32 = 0x400;
 pub const FORA_DO_AR: u32 = 0x1000;
@@ -139,6 +147,32 @@ pub fn completo(nome: &[u16]) -> Vec<u16> {
     let nome = com_zero(nome);
     // SAFETY: o nome termina em zero, e o destino tem o tamanho dito.
     colher(|p, n| unsafe { GetFullPathNameW(nome.as_ptr(), n, p, 0) })
+}
+
+pub fn com_barra(mut pasta: Vec<u16>) -> Vec<u16> {
+    if pasta.last() != Some(&92) {
+        pasta.push(92)
+    }
+    pasta
+}
+
+/// Chama `f` para cada item que combina com o caminho, que pode ter `*` e `?` no último trecho.
+pub fn listar(modelo: &[u16], mut f: impl FnMut(&Achado)) {
+    let mut a = Achado::novo();
+    // SAFETY: o nome termina em zero, e `a` recebe o achado.
+    let h = unsafe { FindFirstFileW(com_zero(modelo).as_ptr(), &mut a) };
+    if h == INVALIDO {
+        return;
+    }
+    loop {
+        f(&a);
+        // SAFETY: busca aberta por nós.
+        if unsafe { FindNextFileW(h, &mut a) } == 0 {
+            break;
+        }
+    }
+    // SAFETY: busca aberta por nós.
+    unsafe { FindClose(h) };
 }
 
 /// Lê até `v.len()` bytes. No fim da entrada, ou num pipe que se fechou, devolve 0.
@@ -226,6 +260,19 @@ pub fn fala(portugues: &'static str, ingles: &'static str) -> &'static str {
     }
 }
 
+/// Página dos programas que escrevem letras largas: a do terminal ou, fora dele, a do sistema.
+pub fn pagina_da_saida() -> u32 {
+    const DE_LETRAS: u32 = 2;
+    // SAFETY: valores documentados.
+    unsafe {
+        if GetFileType(GetStdHandle(-11i32 as u32)) == DE_LETRAS {
+            pagina_do_terminal(true)
+        } else {
+            GetACP()
+        }
+    }
+}
+
 /// Página do terminal; sem terminal, a antiga do sistema.
 pub fn pagina_do_terminal(da_saida: bool) -> u32 {
     // SAFETY: sem argumentos.
@@ -256,9 +303,13 @@ pub fn reclamar(mensagem: &str, nome: Option<&[u16]>) {
 
 /// Escreve a ajuda na saída.
 pub fn ajudar(t: &str) {
+    ajudar_na(pagina_do_terminal(true), t)
+}
+
+pub fn ajudar_na(pagina: u32, t: &str) {
     let t: Vec<u16> = t.replace('\n', "\r\n").encode_utf16().collect();
     let mut s = Saida::padrao();
-    s.por(&texto::codificar(pagina_do_terminal(true), &t));
+    s.por(&texto::codificar(pagina, &t));
     s.gravar()
 }
 

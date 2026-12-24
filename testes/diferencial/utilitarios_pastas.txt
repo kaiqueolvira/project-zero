@@ -1,0 +1,255 @@
+attrib 
+attrib a.txt
+attrib *.txt
+attrib nada.txt
+attrib sub
+attrib sub\*
+attrib /s
+attrib /s /d
+attrib *.txt /s
+attrib +r a.txt
+attrib +r +h *.txt
+attrib -r b.txt
+attrib -h b.txt
+attrib -r -h b.txt
+attrib +s c.txt /s
+attrib +r /s /d
+attrib +z a.txt
+attrib a.txt b.txt
+attrib /x
+attrib +a -a a.txt
+attrib +i a.txt
+attrib +h sub /d
+attrib +h sub
+attrib "com esp\i j.txt"
+attrib sub\
+attrib nada\*
+attrib .
+attrib /l a.txt
+attrib -s c.txt /s
+attrib +ra a.txt
+attrib +R A.TXT
+attrib -a sub\fundo\*
+attrib /s nada.txt
+attrib /d
+attrib /d *
+attrib * 
+attrib *.*
+attrib *.
+attrib s*
+attrib s* /d
+attrib sub /s
+attrib sub /s /d
+attrib sub\* /s /d
+attrib fundo /s /d
+attrib fundo /s
+attrib /s /s
+attrib +r
+attrib +r /s
+attrib +r +r a.txt
+attrib -r +h a.txt
+attrib a.txt +r
+attrib /s +r c.txt
+attrib +x a.txt
+attrib +v a.txt
+attrib +o a.txt
+attrib +u a.txt
+attrib +p a.txt
+attrib +b a.txt
+attrib +u
+attrib - a.txt
+attrib + a.txt
+attrib / a.txt
+attrib "a.txt
+attrib "a.txt"
+attrib a.txt /q
+attrib /S/D
+attrib /?
+attrib a.txt /?
+attrib /? /x
+attrib c:a.txt
+attrib @\a.txt
+attrib \\?\@\a.txt
+attrib sub/c.txt
+attrib .\a.txt
+attrib sub\..\a.txt
+attrib a.txt nada
+attrib nul
+attrib con
+attrib C:\
+attrib \
+attrib a?txt
+attrib ?.txt
+attrib <.txt
+attrib a.txt+r
+attrib -s -h +r c.txt /s
+attrib -s c.txt
+attrib +r sub\c.txt
+attrib +s +h sub
+attrib -h oculta /s /d
+attrib -h oculta
+attrib oculta
+attrib +r sub\fundo
+attrib +a *
+attrib -a *
+attrib -a b.txt
+attrib +n a.txt
+attrib -i a.txt
+attrib +i /s /d
+attrib /l
+attrib /l /s
+attrib /l /s /d
+attrib +r a.txt b.txt
+attrib ""
+attrib "+r" a.txt
+attrib +R"" a.txt
+attrib com esp\*
+attrib "com esp"\*
+attrib "com esp"
+attrib SUB\C.TXT
+attrib A.TXT
+attrib Sub
+attrib desvio
+attrib desvio /s
+attrib desvio\* /s
+attrib +r desvio
+attrib ambos.txt
+attrib +r ambos.txt
+attrib +r -h ambos.txt
+attrib +r -s ambos.txt
+attrib -r -s -h ambos.txt
+attrib +r -h -s +a ambos.txt
+attrib -r -s -h -a ambos.txt
+attrib nada\x
+attrib nada\x /s
+attrib sub\nada
+attrib -r *
+attrib +h /s /d
+attrib -h -s /s /d
+attrib ação*
+attrib +r pé
+attrib pé\* /s /d
+attrib +o +i +x +p +u a.txt
+attrib -o b.txt
+attrib +h a.txt
+attrib +rh a.txt
+attrib /s sub\c*
+attrib *.txt /d
+attrib *.log /s /d
+attrib f* /s /d
+attrib +r +r +r
+attrib +r +r +h +h
+attrib +r +r a.txt +h +h
+attrib +r +r a.txt +h
+attrib /s /s +r +r
+attrib /s /s /d /d
+attrib +z /s /s
+attrib a b +z
+attrib +r -r +h +h
+attrib +a +a +p Zeta /d +p
+attrib +p +a +a +p
+attrib /x /y
+attrib /? +z
+attrib +r +R +r +h +r
+attrib -z +y
+attrib +y -z
+attrib -z -y
+attrib -z -y -w
+attrib -z +y -w
+attrib +z -y -w
+attrib -z +y a
+attrib -z -y a
+attrib -z a
+attrib -z a b
+attrib +z a
+attrib +z +y a
+attrib /x +z +y +w
+attrib /x +z +y
+attrib /x a b
+attrib /x -z +y
+attrib /x -z -y a
+attrib a -z
+attrib +r -r +r -r
+attrib /x a
+attrib /x a -z -y
+attrib -r -r -h -h -s -s
+attrib -r -r -h -h
+attrib +r +r -h -h
+attrib +z +y -x -w
+attrib +z -x -w
+attrib +z +y -w
+attrib - +
+attrib + -
+attrib -z /x
+attrib +r +r +h +h +s
+attrib -r -r a /s /s
+attrib +zz -r
+attrib -r -r +zz
+attrib /x -r -r +h +h +s +s
+attrib +z +y +w
+attrib -r +r -r a
+tree 
+tree /f
+tree /a
+tree /f /a
+tree sub
+tree sub /f
+tree nada
+tree /x
+tree sub vazia
+tree vazia
+tree a.txt
+tree /F /A Sub
+tree . /a
+tree /a/f
+tree sub\ /a
+tree /f oculta
+tree oculta
+tree /?
+tree nul
+tree C:\nada
+tree c:
+tree C:sub
+tree ..\arvore
+tree sub\fundo
+tree sub\fundo /f
+tree "com esp"
+tree com esp
+tree "com esp
+tree /f "com esp"
+tree / f
+tree /
+tree -f
+tree /f /f
+tree /a /a
+tree /?x
+tree /F/A
+tree sub/f
+tree sub /a /f
+tree sub\..
+tree *
+tree s*
+tree sub /x
+tree /x sub
+tree /f nada
+tree SUB
+tree sub\\fundo
+tree \\?\@
+tree a b c
+tree "/f"
+tree pé /f
+tree desvio
+tree desvio /f /a
+tree sub /?
+tree /? /x
+tree a b
+tree "/a" sub
+tree sub "/a"
+tree c:\nada /f
+tree X:
+tree X:\
+tree x:sub
+tree PÉ /a
+tree "sub"\fundo
+tree sub/ /a
+tree sub\fundo\ /f

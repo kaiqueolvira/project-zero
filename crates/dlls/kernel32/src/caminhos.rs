@@ -510,3 +510,73 @@ mod testes {
         }
     }
 }
+
+/// Confere a raiz pedida: precisa terminar em barra e ser mesmo uma raiz.
+fn conferir_raiz(nome: Option<String>) -> Result<(), u32> {
+    const NAO_E_RAIZ: u32 = 144;
+    let nome = nome.unwrap_or("\\".into()).replace('/', "\\");
+    if nome.is_empty() {
+        return Err(ERRO_CAMINHO_NAO_ACHADO);
+    }
+    if !nome.ends_with('\\') {
+        return Err(ERRO_NOME_INVALIDO);
+    }
+    let direto = ["\\\\?\\", "\\\\.\\"]
+        .iter()
+        .find_map(|p| nome.strip_prefix(p));
+    let raiz = direto.unwrap_or(&nome);
+    if raiz == "\\" || raiz.eq_ignore_ascii_case("c:\\") {
+        return Ok(());
+    }
+    match localizar(&nome)? {
+        Alvo::Local(Local { dados: Some(_), .. }) => Err(NAO_E_RAIZ),
+        _ => Err(ERRO_ARQUIVO_NAO_ACHADO),
+    }
+}
+
+/// O volume não tem nome. O número de série vem do disco do hospedeiro.
+///
+/// # Safety
+/// `raiz` precisa ser nulo ou terminar em zero; os outros, nulos ou graváveis no tamanho dito.
+pub unsafe extern "win64" fn get_volume_information(
+    raiz: *const u16,
+    nome: *mut u16,
+    cabe: u32,
+    serie: *mut u32,
+    maior_nome: *mut u32,
+    opcoes: *mut u32,
+    sistema: *mut u16,
+    cabe_sistema: u32,
+) -> i32 {
+    const ERRO_HA_MAIS: u32 = 234;
+    // Guarda a caixa dos nomes e aceita qualquer letra.
+    const GUARDA_CAIXA_E_UNICODE: u32 = 0x6;
+    // SAFETY: garantido por quem chama.
+    unsafe {
+        if let Err(e) = conferir_raiz(ler_nome(raiz)) {
+            return falhar(e, FALSO);
+        }
+        let quer_sistema = !sistema.is_null() && cabe_sistema > 0;
+        if quer_sistema && cabe_sistema == 1 {
+            return falhar(ERRO_HA_MAIS, FALSO);
+        }
+        if !nome.is_null() && cabe > 0 {
+            nome.write_unaligned(0)
+        }
+        if !serie.is_null() {
+            let disco = dados(&Caminho::from("/")).map_or(0, |d| d.identidade.0);
+            serie.write_unaligned((disco as u32 + 1).wrapping_mul(0x9e37_79b1))
+        }
+        const TIPO: &str = "NTFS";
+        if quer_sistema && devolver(TIPO, sistema, cabe_sistema) > TIPO.len() as u32 {
+            return falhar(ERRO_TAMANHO_ERRADO, FALSO);
+        }
+        if !maior_nome.is_null() {
+            maior_nome.write_unaligned(255)
+        }
+        if !opcoes.is_null() {
+            opcoes.write_unaligned(GUARDA_CAIXA_E_UNICODE)
+        }
+    }
+    VERDADEIRO
+}

@@ -6,19 +6,60 @@ use crate::*;
 use basculante_plataforma::arquivos::{self as disco, Abertura, Arquivo, Dados, Tipo};
 
 const SO_LEITURA: u32 = 0x01;
+const OCULTO_E_SISTEMA: u32 = 0x06;
 const PASTA: u32 = 0x10;
-const COMUM: u32 = 0x20;
+/// Todo arquivo novo ou mudado fica marcado para cópia de segurança.
+pub const ARQUIVAR: u32 = 0x20;
+const NENHUM: u32 = 0x80;
+const TEMPORARIO: u32 = 0x100;
+/// Os que se pode mudar. Observado: os outros são ignorados sem erro.
+const MUDAVEIS: u32 = 0x1a_3127;
+/// Os que valem na criação.
+const NA_CRIACAO: u32 = 0x127;
 const SEM_ATRIBUTOS: u32 = u32::MAX;
 
 pub fn atributos(d: &Dados) -> u32 {
     match d.tipo {
-        Tipo::Pasta => PASTA,
-        _ => COMUM | if d.so_leitura { SO_LEITURA } else { 0 },
+        Tipo::Pasta => PASTA | d.marcas.unwrap_or(0),
+        _ => match d.marcas.unwrap_or(ARQUIVAR) | d.so_leitura as u32 {
+            0 => NENHUM,
+            a => a,
+        },
     }
+}
+
+/// Muda os atributos de um arquivo aberto. Zero não muda nada.
+pub fn mudar_atributos(f: &Arquivo, d: &Dados, novos: u32) -> Result<(), u32> {
+    if novos == 0 {
+        return Ok(());
+    }
+    if novos & PASTA != 0 && d.tipo != Tipo::Pasta {
+        return Err(ERRO_PARAMETRO_INVALIDO);
+    }
+    definir_atributos(&f.caminho(), d, novos)
+}
+
+fn so_leitura(d: &Dados) -> bool {
+    atributos(d) & SO_LEITURA != 0
+}
+
+/// Guarda os atributos que podem ser mudados.
+fn definir_atributos(nome: &std::path::Path, d: &Dados, novos: u32) -> Result<(), u32> {
+    let (novos, pasta) = (novos & MUDAVEIS, d.tipo == Tipo::Pasta);
+    if pasta && novos & TEMPORARIO != 0 {
+        return Err(ERRO_PARAMETRO_INVALIDO);
+    }
+    if novos == atributos(d) & MUDAVEIS {
+        return Ok(());
+    }
+    // Num arquivo, só leitura é a permissão do hospedeiro.
+    let guardar = if pasta { novos } else { novos & !SO_LEITURA };
+    disco::definir_atributos(nome, guardar, novos & SO_LEITURA != 0).map_err(traduzir)
 }
 
 fn traduzir_acesso(pedido: u32, partilha: u32, opcoes: u32) -> Acesso {
     const TUDO: u32 = 0x1000_0000;
+    const MAXIMO: u32 = 0x0200_0000;
     const APAGAR_AO_FECHAR: u32 = 0x0400_0000;
     let gravar = pedido & (0x4000_0000 | TUDO | 0x2) != 0;
     Acesso {
@@ -27,6 +68,7 @@ fn traduzir_acesso(pedido: u32, partilha: u32, opcoes: u32) -> Acesso {
         acrescentar: !gravar && pedido & 0x4 != 0,
         apagar: pedido & (TUDO | 0x1_0000) != 0 || opcoes & APAGAR_AO_FECHAR != 0,
         executar: pedido & (0x2000_0000 | TUDO | 0x20) != 0,
+        datar: pedido & (0x4000_0000 | TUDO | MAXIMO | 0x100) != 0,
         partilha,
     }
 }
@@ -119,15 +161,18 @@ fn abrir(
         None if !cria => return Err(ERRO_ARQUIVO_NAO_ACHADO),
         None => {
             let a = Arquivo::abrir(&local.caminho, abertura).map_err(traduzir)?;
-            if opcoes & SO_LEITURA != 0 {
-                disco::definir_so_leitura(&local.caminho, true).map_err(traduzir)?;
-            }
+            let novos = opcoes & NA_CRIACAO | ARQUIVAR;
+            definir_atributos(&local.caminho, &a.dados().map_err(traduzir)?, novos)?;
             a
         }
         Some(_) if modo == CRIAR_NOVO => return Err(ERRO_ARQUIVO_EXISTE),
         Some(d) => {
             let esvazia = matches!(modo, CRIAR_SEMPRE | ESVAZIAR);
-            if d.so_leitura && (acesso.gravar || acesso.acrescentar || acesso.apagar || esvazia) {
+            if so_leitura(&d) && (acesso.gravar || acesso.acrescentar || acesso.apagar || esvazia) {
+                return Err(ERRO_NEGADO);
+            }
+            // Recriar um arquivo oculto ou de sistema exige pedir os mesmos atributos.
+            if modo == CRIAR_SEMPRE && atributos(&d) & OCULTO_E_SISTEMA & !opcoes != 0 {
                 return Err(ERRO_NEGADO);
             }
             conferir_partilha(d.identidade, acesso)?;
@@ -142,6 +187,12 @@ fn abrir(
             let a = Arquivo::abrir(&local.caminho, abertura).map_err(traduzir)?;
             if esvazia {
                 a.definir_tamanho(0).map_err(traduzir)?;
+                let base = if modo == CRIAR_SEMPRE {
+                    opcoes & NA_CRIACAO
+                } else {
+                    atributos(&d)
+                };
+                definir_atributos(&local.caminho, &d, base | ARQUIVAR)?;
             }
             if cria {
                 aviso = ERRO_JA_EXISTE;
@@ -243,7 +294,7 @@ pub unsafe extern "win64" fn delete_file(nome: *const u16) -> i32 {
     let nome = unsafe { ler_nome(nome) }.unwrap_or_default();
     verdade((|| {
         let (l, d) = existente(&nome)?;
-        if d.tipo == Tipo::Pasta || d.so_leitura {
+        if d.tipo == Tipo::Pasta || so_leitura(&d) {
             return Err(ERRO_NEGADO);
         }
         conferir_remocao(&d)?;
@@ -272,9 +323,20 @@ pub unsafe extern "win64" fn remove_directory(nome: *const u16) -> i32 {
         if d.tipo != Tipo::Pasta {
             return Err(ERRO_PASTA_INVALIDA);
         }
+        if so_leitura(&d) {
+            return Err(ERRO_NEGADO);
+        }
         conferir_remocao(&d)?;
         disco::remover_pasta(&l.caminho).map_err(traduzir)
     })())
+}
+
+/// # Safety
+/// Os nomes precisam ser nulos ou terminar em zero.
+pub unsafe extern "win64" fn move_file(de: *const u16, para: *const u16) -> i32 {
+    const PODE_COPIAR: u32 = 2;
+    // SAFETY: garantido por quem chama.
+    unsafe { move_file_ex(de, para, PODE_COPIAR) }
 }
 
 /// # Safety
@@ -307,7 +369,7 @@ fn mover(de: &str, para: &str, opcoes: u32) -> Result<(), u32> {
         if opcoes & SUBSTITUIR == 0 {
             return Err(ERRO_JA_EXISTE);
         }
-        if alvo.tipo == Tipo::Pasta || alvo.so_leitura {
+        if alvo.tipo == Tipo::Pasta || so_leitura(&alvo) {
             return Err(ERRO_NEGADO);
         }
         conferir_remocao(&alvo)?;
@@ -316,25 +378,32 @@ fn mover(de: &str, para: &str, opcoes: u32) -> Result<(), u32> {
             disco::remover_arquivo(&destino.caminho).map_err(traduzir)?;
         } else if destino.caminho != destino.pedido {
             // Substitui de uma vez e só depois ajusta a caixa do nome.
-            passar(&origem, &destino.caminho, opcoes & PODE_COPIAR != 0)?;
+            passar(&origem, &d, &destino.caminho, opcoes & PODE_COPIAR != 0)?;
             return disco::renomear(&destino.caminho, &destino.pedido).map_err(traduzir);
         }
     }
     passar(
         &origem,
+        &d,
         &destino.pedido,
         !de_pasta && opcoes & PODE_COPIAR != 0,
     )
 }
 
-fn passar(origem: &Local, para: &std::path::Path, pode_copiar: bool) -> Result<(), u32> {
+fn passar(origem: &Local, d: &Dados, para: &std::path::Path, pode_copiar: bool) -> Result<(), u32> {
     match disco::renomear(&origem.caminho, para).map_err(traduzir) {
         Err(ERRO_OUTRO_VOLUME) if pode_copiar => {
             disco::copiar(&origem.caminho, para).map_err(traduzir)?;
             disco::remover_arquivo(&origem.caminho).map_err(traduzir)
         }
         r => r,
+    }?;
+    // Observado: um arquivo que muda de nome fica marcado para cópia de segurança.
+    if d.tipo == Tipo::Pasta || d.marcas.is_none() {
+        return Ok(());
     }
+    let agora = disco::dados(para).map_err(traduzir)?;
+    definir_atributos(para, &agora, atributos(d) | ARQUIVAR)
 }
 
 /// # Safety
@@ -342,7 +411,6 @@ fn passar(origem: &Local, para: &std::path::Path, pode_copiar: bool) -> Result<(
 pub unsafe extern "win64" fn get_file_attributes(nome: *const u16) -> u32 {
     // SAFETY: garantido por quem chama.
     let nome = unsafe { ler_nome(nome) }.unwrap_or_default();
-    const ARQUIVAR: u32 = 0x20;
     match consultar(&nome) {
         Ok(Some(d)) => atributos(&d),
         Ok(None) => ARQUIVAR,
@@ -391,8 +459,6 @@ pub unsafe extern "win64" fn get_file_attributes_ex(
     }))
 }
 
-/// Só guarda o atributo de só leitura, e só em arquivos.
-///
 /// # Safety
 /// `nome` precisa ser nulo ou terminar em zero.
 pub unsafe extern "win64" fn set_file_attributes(nome: *const u16, novos: u32) -> i32 {
@@ -400,9 +466,6 @@ pub unsafe extern "win64" fn set_file_attributes(nome: *const u16, novos: u32) -
     let nome = unsafe { ler_nome(nome) }.unwrap_or_default();
     verdade((|| {
         let (l, d) = existente(&nome)?;
-        if d.tipo == Tipo::Pasta {
-            return Ok(());
-        }
-        disco::definir_so_leitura(&l.caminho, novos & SO_LEITURA != 0).map_err(traduzir)
+        definir_atributos(&l.caminho, &d, novos)
     })())
 }

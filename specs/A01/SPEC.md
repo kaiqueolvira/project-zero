@@ -51,12 +51,23 @@ E/S assíncrona, trava de trechos, mapeamento em memória, fluxos alternativos, 
 - **R20** `.` e `..` vêm primeiro e obedecem ao padrão. Os outros vêm na ordem do nome em maiúsculas (`_` depois de `Z`).
 - **R21** Nada achado: 2. Fim: 18. Padrão terminado em barra: 87. Pasta que é arquivo: 267.
 
+## Atributos e volume
+Medidos com `testes/programas/atributos.c` e `testes/programas/computador.c` (`volume`), em 24/12/2026.
+- **R22** `SetFileAttributes` guarda os bits de `0x1A3127` e ignora os outros sem erro. Sem nenhum deles, um arquivo fica com `0x80` e uma pasta com `0x10`. Temporário (`0x100`) numa pasta é erro 87, e nada muda.
+- **R23** Arquivo novo: `0x20` e os pedidos entre só leitura, oculto, sistema e temporário. Criar sempre sobre um existente troca os atributos por esses, mas dá erro 5 se ele é só leitura, ou é oculto ou de sistema e o pedido não traz o mesmo atributo. Abrir sempre não muda nada; esvaziar acrescenta `0x20`.
+- **R24** Gravar ao menos um byte, `SetEndOfFile` e mudar de nome acrescentam `0x20` a um arquivo. Abrir, ler, gravar zero bytes e mudar a data, não. Pasta que muda de nome fica como estava.
+- **R25** Pasta só leitura não pode ser removida (erro 5); oculta ou de sistema, pode. O que se cria dentro de uma pasta não herda os atributos dela.
+- **R26** `SetFileInformationByHandle`, classe 0, muda datas e atributos. Exige o direito de gravar atributos (5) e 40 bytes (24); dados nulos, 998. Atributos zero não mudam nada; o bit de pasta num arquivo é erro 87.
+- **R27** `GetVolumeInformation` exige a raiz terminada em barra: sem ela, 123; pasta que não é raiz, 144; ausente, 2; unidade ausente ou texto vazio, 3. Raiz nula é a da pasta atual. Nome do sistema de arquivos que não cabe: 24, ou 234 com espaço para uma só letra.
+
 ## Escolhas nossas, provisórias
 - Só existe a unidade `C:`, que é a raiz do Linux. O programa vê todos os arquivos que quem o executa pode ver.
 - `\\?\` ainda passa pela normalização; no Windows, não passa.
 - Caminhos de rede dão sempre erro 53.
 - A partilha só é controlada dentro do processo.
-- Dos atributos, só existem pasta, comum e só leitura, este último em arquivos. Pedir só leitura em pasta dá sucesso sem efeito.
+- Os atributos do Windows ficam num atributo estendido do hospedeiro, `user.basculante.atributos`, gravado só quando saem do comum. Só leitura num arquivo é a permissão de gravar do hospedeiro. Num sistema de arquivos sem esse recurso, mudar os outros atributos falha.
+- De `SetFileInformationByHandle` só existe a classe 0; as outras dão erro 87.
+- O volume se apresenta como NTFS, sem nome, com só duas das opções. O número de série vem do disco do hospedeiro.
 - Nomes que não são UTF-8 válido não aparecem na busca.
 
 ## Critérios de aceite

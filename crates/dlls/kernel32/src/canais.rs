@@ -20,6 +20,8 @@ pub struct Acesso {
     pub apagar: bool,
     /// Só importa para mapear o arquivo como código.
     pub executar: bool,
+    /// Pode mudar datas e atributos.
+    pub datar: bool,
     pub partilha: u32,
 }
 
@@ -445,6 +447,11 @@ pub unsafe extern "win64" fn write_file(
         match &a.arquivo {
             Some(f) => f
                 .gravar(dados, tamanho as usize)
+                .map(|()| {
+                    if tamanho > 0 {
+                        f.marcar(arquivos::ARQUIVAR)
+                    }
+                })
                 .map_err(|(n, f)| (n, traduzir(f))),
             None => Ok(()),
         }
@@ -576,6 +583,43 @@ pub unsafe extern "win64" fn get_file_information(handle: usize, ficha: *mut [u3
     }))
 }
 
+/// Só datas e atributos. As datas seguem as regras de `set_file_time`; atributos zero não mudam.
+///
+/// # Safety
+/// `dados` precisa ser nulo ou legível no tamanho dito.
+pub unsafe extern "win64" fn set_file_information_by_handle(
+    handle: usize,
+    classe: i32,
+    dados: *const u64,
+    tamanho: u32,
+) -> i32 {
+    const BASICOS: i32 = 0;
+    const PALAVRAS: usize = 5;
+    const ERRO_ENDERECO_INVALIDO: u32 = 998;
+    verdade((|| {
+        if classe != BASICOS {
+            return Err(ERRO_PARAMETRO_INVALIDO);
+        }
+        if (tamanho as usize) < PALAVRAS * 8 {
+            return Err(ERRO_TAMANHO_ERRADO);
+        }
+        if dados.is_null() {
+            return Err(ERRO_ENDERECO_INVALIDO);
+        }
+        if !achar(handle)?.acesso.datar {
+            return Err(ERRO_NEGADO);
+        }
+        // SAFETY: não é nulo, e o tamanho foi conferido.
+        let [_, acessado, alterado, _, novos] =
+            unsafe { dados.cast::<[u64; PALAVRAS]>().read_unaligned() };
+        let data = |t: u64| (t != 0 && t != u64::MAX).then(|| tempo::tempo_para(t));
+        do_disco(handle, |f, d| {
+            arquivos::mudar_atributos(f, &d, novos as u32)?;
+            f.datar(data(acessado), data(alterado)).map_err(traduzir)
+        })
+    })())
+}
+
 /// Zero, todos os bits ligados ou ponteiro nulo deixam a data como está. A de criação é ignorada.
 ///
 /// # Safety
@@ -679,7 +723,9 @@ pub extern "win64" fn set_end_of_file(handle: usize) -> i32 {
         if posicao < dados.tamanho && mapas::em_uso(dados.identidade) {
             return Err(ERRO_ARQUIVO_MAPEADO);
         }
-        f.definir_tamanho(posicao).map_err(traduzir)
+        f.definir_tamanho(posicao).map_err(traduzir)?;
+        f.marcar(arquivos::ARQUIVAR);
+        Ok(())
     }))
 }
 

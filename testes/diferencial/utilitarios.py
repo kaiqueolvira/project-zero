@@ -1,6 +1,6 @@
 """Compara os nossos utilitários com os do Windows, os dois rodando no Windows.
 
-Uso: python utilitarios.py [find|sort|where|hostname] [quantos sorteios]
+Uso: python utilitarios.py [find|sort|where|hostname|attrib|tree] [quantos sorteios]
 Antes: cargo build --release, em sistema/. A saída e o código têm de ser iguais. As mensagens têm
 texto nosso (regra 1 do projeto): do canal de erro só se compara se houve mensagem, e os nomes nela.
 """
@@ -50,6 +50,47 @@ def preparar_onde(raiz):
     dica = ctypes.windll.kernel32.SetFileAttributesW
     dica(str(raiz / "p3/oculto.exe"), 2); dica(str(raiz / "p3/oculta"), 6)
     subprocess.run(["cmd", "/c", "mklink", "/J", str(raiz / "p2/desvio"), str(raiz / "sub")], capture_output=True, check=True)
+
+
+PASTAS = [l.split(" ", 1) for l in (AQUI / "utilitarios_pastas.txt").read_text(encoding="utf-8").splitlines()]
+MARCADOS = {"b.txt": 0x23, "ambos.txt": 0x27, "sub/c.txt": 0x24, "sub/fundo/e.log": 0x80, "oculta": 2, "Zeta/s": 4}
+
+
+def rodar_pastas(pasta, exe, nome, args):
+    """`attrib` e `tree` mudam e mostram atributos: cada chamada tem a sua pasta, sempre com o mesmo nome."""
+    kernel = ctypes.windll.kernel32
+    with tempfile.TemporaryDirectory(dir=pasta, ignore_cleanup_errors=True) as unica:
+        raiz = pathlib.Path(unica, "arvore")
+        for n in "a.txt b.txt ambos.txt sub/c.txt sub/fundo/d.txt sub/fundo/e.log vazia/ Zeta/z.txt Zeta/s/ oculta/h.txt oculta/dentro/k.txt com_esp/i_j.txt pé/ação.txt pé/x/ sub/meio/y.txt".split():
+            f = raiz / n.replace("_", " "); f.parent.mkdir(parents=True, exist_ok=True)
+            f.mkdir() if n[-1] == "/" else f.write_bytes(b"1")
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(raiz / "desvio"), str(raiz / "sub")], capture_output=True, check=True)
+        for n, v in MARCADOS.items(): kernel.SetFileAttributesW(str(raiz / n), v)
+        r = subprocess.run(f"{exe} {args.replace('@', str(raiz))}", cwd=raiz, timeout=60, capture_output=True, stdin=subprocess.DEVNULL)
+        todos = sorted(raiz.rglob("*")); ficou = " ".join(f"{f.relative_to(raiz)}={kernel.GetFileAttributesW(str(f)):x}" for f in todos)
+        for f in todos: kernel.SetFileAttributesW(str(f), 128)
+        os.rmdir(raiz / "desvio")
+        limpo = lambda b: b.replace(str(raiz).encode("cp1252"), b"@").replace(str(raiz).upper().encode("cp1252"), b"@").replace(str(raiz)[2:].upper().encode("cp1252"), b"@")
+        return r.returncode, limpo(r.stdout), r.stderr, ficou
+
+
+def iguais_pastas(nome, args, w, n):
+    if "/?" in args and len(w[1]) > 200: return len(n[1]) > 100 and w[0] == n[0]
+    def linhas(b):
+        l = b.split(b"\r\n")
+        if nome == "tree" and len(l) > 3: l[0] = b""; l[1] = l[1][-9:]  # o cabeçalho é nosso; o número de série, não
+        # Dos avisos, só o nome citado.
+        return [b"aviso" + x.split(b" -", 1)[1].strip() if b" - " in x or x.endswith(b" -") else b"aviso" if re.match(rb"(N.o |Especifica|There|Unidade)", x) else x for x in l]
+    return w[0] == n[0] and w[2:] == n[2:] and linhas(w[1]) == linhas(n[1])
+
+
+def sorteio_pastas(nome, s):
+    a = random.Random(s)
+    alvo = a.choice(["", "", "*", "*.txt", "sub", "sub\\*", "s*", "?.txt", "oculta", "Zeta\\*", "*.log", "b.txt", "ambos.txt", "pé\\*", '"com esp\\*"', "f*", "nada", "sub\\fundo", "a*", "*o*", "sub\\fundo\\e.log", "."])
+    if nome == "tree": partes = [a.choice(["", "sub", "Zeta", "oculta", "PÉ", '"com esp"', "sub\\", ".", "@", "vazia", "nada\\x"])] + [x for x in ("/f", "/a") if a.random() < 0.6]
+    else: partes = [alvo] + [x for x in ("/s", "/d", "/l") if a.random() < 0.4] + ([a.choice("+-") + a.choice("rashoixpu") for _ in range(a.choice([1, 1, 2, 3, 4]))] if a.random() < 0.7 else [])
+    a.shuffle(partes)
+    return " ".join(x for x in partes if x)
 
 
 def ambiente_onde(raiz, extra):
@@ -141,7 +182,7 @@ def repetidas(args, w, n):
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    quais = [a for a in sys.argv[1:] if not a.isdigit()] or ["find", "sort", "where", "hostname"]
+    quais = [a for a in sys.argv[1:] if not a.isdigit()] or ["find", "sort", "where", "hostname", "attrib", "tree"]
     sorteios = next((int(a) for a in sys.argv[1:] if a.isdigit()), 400)
     falhas = 0
     with tempfile.TemporaryDirectory() as raiz:
@@ -169,7 +210,16 @@ def main():
                 o = pasta / f"o{nome_s[0]}{e == NOSSOS}.txt"; c = rodar(pasta, e, "sort", f"{nome_s[1]} /o {o.name}"); r.append((c[0], o.read_bytes() if o.exists() else None, c[2]))
             return "sort", nome_s[1] + " /o", b"", *r
         with concurrent.futures.ThreadPoolExecutor(JUNTOS) as fila:
-            for nome in quais:
+            for nome in [q for q in quais if q in ("attrib", "tree")]:
+                original = WINDOWS / ("tree.com" if nome == "tree" else "attrib.exe")
+                casos = [a for q, a in PASTAS if q == nome] + [sorteio_pastas(nome, s) for s in range(DESDE, DESDE + sorteios)]
+                ambos = lambda c: (c, *(rodar_pastas(pasta, e, nome, c) for e in (original, NOSSOS / f"{nome}.exe")))
+                feitos = list(fila.map(ambos, casos)); ruins = [f for f in feitos if not iguais_pastas(nome, *f)]; falhas += len(ruins)
+                for c, w, n in ruins[:12]:
+                    print(f"FALHA {nome} {c}\n   windows {w[0]} {w[1][:400]}\n   nosso   {n[0]} {n[1][:400]}")
+                    if w[3] != n[3]: print("   ficou  ", [x for x in zip(w[3].split(), n[3].split()) if x[0] != x[1]][:6])
+                print(f"{nome}: {len(feitos)} casos, {len(ruins)} diferenças")
+            for nome in [q for q in quais if q not in ("attrib", "tree")]:
                 casos = [a for l in {"find": FIND, "sort": SORT, "where": "", "hostname": "|x|/?|-?|-s nome|/x|\"\"|/? x|x /?"}[nome].split("\n") for a in l.split("|")]
                 if nome == "where": casos = ONDE
                 feitos = list(fila.map(fixo, [(nome, a) for a in casos])) + list(fila.map(sorteado, [(nome, s) for s in range(DESDE, DESDE + sorteios * (nome != "hostname"))]))

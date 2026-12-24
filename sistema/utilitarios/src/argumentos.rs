@@ -93,3 +93,26 @@ pub fn abrevia(t: &[u16], nome: &str, minimo: usize) -> bool {
             .zip(nome.bytes())
             .all(|(&a, b)| a < 128 && (a as u8).eq_ignore_ascii_case(&b))
 }
+
+/// Separa nos espaços fora de aspas, sem tirar as aspas. `None` se elas não têm par.
+pub fn crus(t: &[u16]) -> Option<Vec<&[u16]>> {
+    let mut aspas = false;
+    let lista = t.split(|&c| {
+        aspas ^= c == 34;
+        !aspas && branco(c)
+    });
+    let lista = lista.filter(|a| !a.is_empty()).collect();
+    (!aspas).then_some(lista)
+}
+
+pub fn sem_aspas(t: &[u16]) -> Vec<u16> {
+    t.iter().copied().filter(|&c| c != 34).collect()
+}
+
+/// A letra, em maiúscula, de uma opção de uma letra só: `/s`, `+r`.
+pub fn letra_da_opcao(t: &[u16]) -> Option<u8> {
+    match t {
+        [_, c] if *c < 128 => Some((*c as u8).to_ascii_uppercase()),
+        _ => None,
+    }
+}

@@ -45,7 +45,17 @@ static void longos(void) {
     r = GetLongPathNameW(L"SUBA", NULL, 0); printf("sem destino %lu\n", r);
     char a[60]; r = GetLongPathNameA("SUBA\\CURTO.TXT", a, 60); printf("A %lu %s\n", r, r ? a : ""); r = GetLongPathNameA("SUBA\\CURTO.TXT", a, 5); printf("A curto %lu\n", r);
 }
+// Dados do volume. O número de série e as opções mudam de um disco para o outro.
+static void volume(void) {
+    static const WCHAR *r[] = {L"C:\\", L"c:\\", L"C:", L"C:/", NULL, L"", L"\\", L"C:\\Windows\\System32", L"C:\\Windows\\System32\\", L"C:\\nada\\", L"C:\\nada", L"X:\\", L"\\\\?\\C:\\", L".", L"nul", L"\\\\.\\C:\\", L"C:\\nada\\x\\"};
+    for (int i = 0; i < 17 + 7; i++) {
+        static const int t[][2] = {{1, 100}, {0, 100}, {100, 0}, {100, 4}, {100, 5}, {100, 1}, {100, 2}}; int a = i < 17 ? 100 : t[i - 17][0], b = i < 17 ? 100 : t[i - 17][1];
+        WCHAR n[101] = L"??", f[101] = L"??"; DWORD s = 7, m = 7, o = 7; SetLastError(77); int d = GetVolumeInformationW(i < 17 ? r[i] : L"C:\\", a ? n : NULL, a, &s, &m, &o, b ? f : NULL, b);
+        printf("%ls %d %d: %d %lu nome %d serie %d maior %lu opcoes %d tipo %ls\n", i < 17 ? r[i] ? r[i] : L"nulo" : L"C:\\", a, b, d, d ? 0 : GetLastError(), n[0] == '?', s != 7, m, o == 7 ? 7 : (int)(o & 6), f);
+    }
+    printf("tudo nulo %d\n", GetVolumeInformationW(L"C:\\", NULL, 0, NULL, NULL, NULL, NULL, 0));
+}
 int main(int n, char **v) {
     SetConsoleOutputCP(65001);
-    if (n > 1 && !strcmp(v[1], "longos")) longos(); else nomes();
+    if (n > 1 && !strcmp(v[1], "longos")) longos(); else if (n > 1 && !strcmp(v[1], "volume")) volume(); else nomes();
 }

@@ -149,6 +149,7 @@ pub unsafe fn receber(fd: i32) -> Option<Recebido> {
             acrescentar: bits & 4 != 0,
             apagar: bits & 8 != 0,
             executar: bits & 64 != 0,
+            datar: bits & 128 != 0,
             partilha: (bits >> 32) as u32,
         };
         // SAFETY: o pai abriu este descritor só para nós, e cada um aparece uma vez.
@@ -395,6 +396,7 @@ fn criar(mut p: Pedido) -> Result<Criado, u32> {
             tem_identidade,
             herdavel,
             a.executar,
+            a.datar,
         ];
         let bits = bits.iter().rev().fold(0, |v, b| v << 1 | u64::from(*b));
         pacote.numero(bits | u64::from(a.partilha) << 32);

@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | rascunho, duas etapas implementadas (`find` e `sort`; `where` e `hostname`); código em `sistema/utilitarios/` |
+| Estado | rascunho, três etapas implementadas (`find` e `sort`; `where` e `hostname`; `attrib` e `tree`); código em `sistema/utilitarios/` |
 | Analista | sessão assistida por IA, 24/12/2026 |
 | Revisor | pendente |
 | Exceção da seção 4 usada? | não |
@@ -12,17 +12,17 @@
 Dar os programas pequenos que os scripts chamam pelo nome, com a mesma saída e o mesmo código de término do Windows. São arquivos `.exe` de verdade, que só usam a `kernel32`.
 
 ## Fora do escopo desta etapa
-- Os demais utilitários: cópia, listagem e processos vêm nas próximas etapas; os de rede, depois de R02.
+- Os demais utilitários: cópia, comparação e processos vêm nas próximas etapas; os de rede, depois de R02.
 - Os textos de ajuda e de erro do Windows. Os nossos têm redação própria (regra 1 do projeto).
 
 ## Fontes
-- Páginas públicas "find", "sort", "where", "hostname", "GetComputerNameExW", "GetLongPathNameW", "IsTextUnicode" e "CreateProcessW", da documentação da Microsoft.
+- Páginas públicas "find", "sort", "where", "hostname", "GetComputerNameExW", "GetLongPathNameW", "IsTextUnicode", "attrib", "tree", "SetFileAttributesW", "GetVolumeInformationW" e "CreateProcessW", da documentação da Microsoft.
 - Experimentos no Windows 11 Pro 10.0.26300 em português, em 24/12/2026, só pela linha de comando e por funções públicas. Repetíveis com `testes/diferencial/utilitarios.py`, `testes/programas/utilitarios.c` e `testes/programas/computador.c`.
 
 ## Comum a todos
 - **R1** O nome achado na pasta do sistema roda sem caminho: `CreateProcessW` procura ali depois da pasta atual e antes do `PATH`.
 - **R2** Uma linha acaba em LF ou num caractere zero. Um CR logo antes do fim é retirado, e só um.
-- **R3** As mensagens vão para o canal de erro. A ajuda vai para a saída, com código 0.
+- **R3** As mensagens vão para o canal de erro, salvo no `attrib` e no `tree` (R56). A ajuda vai para a saída, com código 0.
 - **R4** Uma mensagem sobre um arquivo termina em ` - nome`.
 - **R5** Aparelhos (`con`, `nul`) não servem de arquivo para o `find`: contam como não achados.
 - **R6** O `find` lê e escreve com a página de **entrada** do terminal; o `sort`, com a página OEM.
@@ -88,6 +88,25 @@ Dar os programas pequenos que os scripts chamam pelo nome, com a mesma saída e 
 - **R54** `/f` põe aspas. `/t` põe antes o tamanho em 10 lugares, 3 espaços, a data curta, 6 espaços, a hora e 2 espaços.
 - **R55** Se nada foi achado, sai uma mensagem só; se algo foi, uma para cada nome que faltou, com ele entre aspas. Variável ausente, `PATH` inclusive, dá mensagem com o nome dela, e nada é procurado para esse nome. `/q` cala tudo, menos os erros de código 2.
 
+## `attrib`
+- **R56** `attrib` e `tree` terminam sempre com 0, e as mensagens saem na própria saída. Fora de um terminal, os dois escrevem na página ANSI.
+- **R57** Uso: `attrib [+letra | -letra ...] [nome] [/s [/d]] [/l]`, em qualquer ordem, com maiúsculas ou minúsculas. As aspas só servem para juntar um nome com espaços; um trecho que começa por aspas é sempre nome, e aspas sem par são erro de forma. Nome vazio não faz nada.
+- **R58** Cada linha tem 21 colunas e o caminho completo, com a pasta como foi escrita e o nome gravado no disco. As letras ficam em colunas fixas: A na 1, S na 4, H na 5, R na 6, O na 8, I na 9, X na 12, P na 14 e U na 15.
+- **R59** Sem nome, vale `*`. Pastas só aparecem com `/d`, ou quando o nome não tem curinga e não há `/s`. `.` e `..` nunca.
+- **R60** Com `/s`, primeiro vêm as pastas de dentro, cada uma por inteiro e também as ocultas e as que são atalhos; depois, o que combina na própria pasta, na ordem da busca.
+- **R61** Um arquivo oculto só muda se o pedido traz `+h` ou `-h`, e um de sistema, `+s` ou `-s`; senão, sai uma mensagem e o próximo é tratado. Se faltam os dois, a mensagem é a do oculto.
+- **R62** Num atalho, mostra e muda os atributos do alvo; com `/l`, os do próprio atalho.
+- **R63** Sobras são as opções desconhecidas e as repetidas. É erro de forma ter mais de um nome, mais de uma sobra com `/`, ou sobras com `+` (ou com `-`) que, somadas ao nome, passam de duas. Senão, a mensagem cita a primeira sobra, procurando antes nas de `/`, depois nas de `+` e por fim nas de `-`. Sem sobras, a mesma letra com `+` e `-` é erro de forma.
+- **R64** Pasta ausente: a mensagem cita a pasta. Nada que combine: cita o nome como foi escrito. Um aparelho é citado como pasta (`\\.\nul\`).
+
+## `tree`
+- **R65** Uso: `tree [pasta] [/f] [/a]`. Vale o primeiro erro, da esquerda para a direita: opção desconhecida pela primeira letra, repetida ou com algo colado (`/f/a`), segundo nome, ou nome que começa por `"/`. Aspas sem par terminam sem dizer nada.
+- **R66** Duas linhas de cabeçalho, com o número de série do volume na segunda (`XXXX-XXXX`), e a raiz: a unidade e um ponto se nenhuma pasta foi pedida; senão, o caminho completo em maiúsculas, sem a barra final.
+- **R67** Cada nível recua 4 letras. Com `/a`, os traços são `+---`, `\---` e `|`; sem ela, os de desenho. Pastas e arquivos ocultos ou de sistema não aparecem.
+- **R68** Com `/f`, os arquivos vêm antes das pastas, sem traço próprio, e depois deles uma linha só com o recuo. A coluna desce ao lado deles se ainda houver pastas.
+- **R69** Se não há pastas, sai uma mensagem e uma linha vazia. Pasta ausente: antes disso, uma mensagem com o caminho em maiúsculas, sem a unidade.
+- **R70** Unidade que não existe, aparelho ou caminho sem letra de unidade: só a mensagem, sem cabeçalho.
+
 ## Experimentos
 - **E1** `find`: 164 linhas de comando fixas e, no último sorteio, 600 casos sorteados, metade deles só de aspas e opções embaralhadas. Zero diferenças de saída, código e nomes nas mensagens.
 - **E2** `sort`: 122 linhas fixas e 800 casos sorteados, com texto comum, UTF-16, acentos, zeros e bytes ao acaso. Zero diferenças, fora as de D4.
@@ -95,6 +114,8 @@ Dar os programas pequenos que os scripts chamam pelo nome, com a mesma saída e 
 - **E4** `testes/programas/utilitarios.c` chama 74 linhas pelo nome e um `find` que recebe a entrada aos poucos. No Linux, com os nossos, a saída é a do Windows.
 - **E5** `where`: 433 linhas fixas e, na última rodada, 250 casos sorteados, com nomes, listas, variáveis e opções embaralhados. Zero diferenças de saída, código e nomes nas mensagens. `hostname`: 9 linhas, zero diferenças.
 - **E6** `testes/programas/computador.c` compara, nos dois sistemas, as funções do nome do computador com vários tamanhos de destino, a `GetLongPathName` com 97 caminhos e os atributos de 25 nomes de aparelho ou malformados.
+- **E7** `attrib`: 190 linhas fixas e 490 casos sorteados, cada um numa árvore nova com arquivos ocultos, de sistema e um atalho. Zero diferenças de saída, código, nomes nas mensagens e atributos no fim. `tree`: 65 linhas fixas e 100 sorteadas, zero diferenças.
+- **E8** `testes/programas/utilitarios.c` (`pastas`) chama 49 linhas de `attrib` e `tree` nos dois sistemas, com o mesmo resultado.
 
 ## Diferenças conhecidas
 - **D1** Mensagens e ajuda têm texto nosso, em português ou inglês conforme a tela. O comparador confere o código, se houve mensagem e, no `find` e no `where`, o nome citado.
@@ -104,6 +125,7 @@ Dar os programas pequenos que os scripts chamam pelo nome, com a mesma saída e 
 
 - **D5** O nosso Linux não tem os nomes curtos do NTFS (`FUNDOG~1`), então eles não são achados.
 - **D6** Nomes de arquivo com fluxo (`arquivo:fluxo`) são sempre dados como não achados nas consultas de atributos.
+- **D7** `tree ""` faz o do Windows cair com erro de acesso à memória; o nosso termina sem dizer nada.
 
 ## Dúvidas abertas
 - `sort` com entrada maior que a memória pedida, em que o Windows usa arquivos temporários: a ordem dos iguais pode mudar. Medir com arquivos de centenas de megabytes.
@@ -114,6 +136,7 @@ Dar os programas pequenos que os scripts chamam pelo nome, com a mesma saída e 
 - [x] Os dois rodam no nosso carregador, chamados pelo nome, com o resultado do Windows.
 - [x] O `find` mostra cada linha assim que ela chega.
 - [x] `where` e `hostname` com a mesma saída e o mesmo código, no Windows e no nosso carregador.
+- [x] `attrib` e `tree` com a mesma saída e o mesmo efeito, no Windows e no nosso carregador.
 - [ ] Os demais utilitários da parte.
 
 ## Revisão

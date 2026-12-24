@@ -1,10 +1,11 @@
 //! Arquivos e pastas do hospedeiro.
 
 use crate::{Falha, Padrao};
-use std::ffi::{c_int, c_short, c_uint, c_ulong, c_void};
+use std::ffi::{c_char, c_int, c_short, c_uint, c_ulong, c_void, CStr, CString};
 use std::fs::{self, File, FileTimes, Metadata, OpenOptions, Permissions};
 use std::io::{Error, ErrorKind, Seek, SeekFrom};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
 use std::path::Path;
 use std::time::SystemTime;
@@ -26,6 +27,8 @@ pub struct Dados {
     pub tipo: Tipo,
     pub tamanho: u64,
     pub so_leitura: bool,
+    /// Atributos do Windows guardados com o arquivo, se alguém já os mudou.
+    pub marcas: Option<u32>,
     /// Identifica o arquivo, qualquer que seja o nome usado para chegar a ele.
     pub identidade: (u64, u64),
     /// Quantos nomes o arquivo tem.
@@ -52,6 +55,7 @@ fn dados_de(m: &Metadata) -> Dados {
         },
         tamanho: if t.is_file() { m.len() } else { 0 },
         so_leitura: !t.is_dir() && m.mode() & 0o222 == 0,
+        marcas: None,
         identidade: (m.dev(), m.ino()),
         ligacoes: m.nlink(),
         criado: m.created().unwrap_or(alterado),
@@ -87,6 +91,16 @@ extern "C" {
     fn fcntl(fd: c_int, pedido: c_int, ...) -> c_int;
     fn ioctl(fd: c_int, pedido: c_ulong, ...) -> c_int;
     fn tee(de: c_int, para: c_int, tamanho: usize, opcoes: c_uint) -> isize;
+    fn getxattr(nome: *const c_char, qual: *const c_char, v: *mut c_void, n: usize) -> isize;
+    fn fgetxattr(fd: c_int, qual: *const c_char, v: *mut c_void, n: usize) -> isize;
+    fn setxattr(
+        nome: *const c_char,
+        qual: *const c_char,
+        v: *const c_void,
+        n: usize,
+        op: c_int,
+    ) -> c_int;
+    fn fsetxattr(fd: c_int, qual: *const c_char, v: *const c_void, n: usize, op: c_int) -> c_int;
     fn poll(lista: *mut Vigiado, quantos: c_ulong, prazo: c_int) -> c_int;
 }
 
@@ -98,6 +112,14 @@ struct Vigiado {
 }
 /// Com esta opção, o descritor some quando o processo vira outro programa.
 const FECHAR_AO_TROCAR: c_int = 1;
+
+/// Atributo estendido em que os atributos do Windows ficam, em quatro bytes.
+const MARCAS: &CStr = c"user.basculante.atributos";
+
+fn ler_marcas(f: impl FnOnce(*mut c_void, usize) -> isize) -> Option<u32> {
+    let mut v = [0u8; 4];
+    (f(v.as_mut_ptr().cast(), 4) == 4).then_some(u32::from_le_bytes(v))
+}
 
 /// Arquivo, pasta ou canal aberto. Fecha quando descartado.
 #[derive(Debug)]
@@ -217,7 +239,37 @@ impl Arquivo {
     }
 
     pub fn dados(&self) -> Result<Dados, Falha> {
-        Ok(dados_de(&self.0.metadata()?))
+        let mut d = dados_de(&self.0.metadata()?);
+        d.marcas = self.marcas();
+        Ok(d)
+    }
+
+    /// Um caminho que chega ao arquivo aberto, mesmo que ele tenha mudado de nome.
+    pub fn caminho(&self) -> Caminho {
+        format!("/proc/self/fd/{}", self.numero()).into()
+    }
+
+    fn marcas(&self) -> Option<u32> {
+        // SAFETY: o destino tem o tamanho dito.
+        ler_marcas(|v, n| unsafe { fgetxattr(self.numero(), MARCAS.as_ptr(), v, n) })
+    }
+
+    /// Acrescenta um atributo às marcas, se o arquivo as tem e ele falta. É o melhor possível: não
+    /// há a quem avisar de uma falha.
+    pub fn marcar(&self, atributo: u32) {
+        if let Some(m) = self.marcas().filter(|m| m & atributo == 0) {
+            let v = (m | atributo).to_le_bytes();
+            // SAFETY: a origem tem o tamanho dito.
+            unsafe {
+                fsetxattr(
+                    self.numero(),
+                    MARCAS.as_ptr(),
+                    v.as_ptr().cast(),
+                    v.len(),
+                    0,
+                )
+            };
+        }
     }
 
     /// Grava tudo, ou devolve quanto gravou antes da falha.
@@ -300,13 +352,46 @@ impl Arquivo {
 pub fn dados(nome: &Path) -> Result<Dados, Falha> {
     // Um atalho quebrado ainda é um nome ocupado.
     let m = fs::metadata(nome).or_else(|_| fs::symlink_metadata(nome))?;
-    Ok(dados_de(&m))
+    let mut d = dados_de(&m);
+    if matches!(d.tipo, Tipo::Arquivo | Tipo::Pasta) {
+        let nome = em_c(nome)?;
+        // SAFETY: o nome termina em zero, e o destino tem o tamanho dito.
+        d.marcas = ler_marcas(|v, n| unsafe { getxattr(nome.as_ptr(), MARCAS.as_ptr(), v, n) });
+    }
+    Ok(d)
 }
 
-pub fn definir_so_leitura(nome: &Path, sim: bool) -> Result<(), Falha> {
-    let atual = fs::metadata(nome)?.mode();
-    let novo = if sim { atual & !0o222 } else { atual | 0o200 };
-    Ok(fs::set_permissions(nome, Permissions::from_mode(novo))?)
+fn em_c(nome: &Path) -> Result<CString, Falha> {
+    CString::new(nome.as_os_str().as_bytes()).map_err(|_| Falha::Invalido)
+}
+
+/// Guarda as marcas e, num arquivo, tira ou devolve a permissão de gravar.
+pub fn definir_atributos(nome: &Path, marcas: u32, so_leitura: bool) -> Result<(), Falha> {
+    let m = fs::metadata(nome)?;
+    let (antes, com_gravacao) = (m.mode(), m.mode() | 0o200);
+    let mudar = |modo| fs::set_permissions(nome, Permissions::from_mode(modo));
+    if !m.is_dir() && antes != com_gravacao {
+        // O hospedeiro só deixa mudar as marcas de um arquivo que pode ser gravado.
+        mudar(com_gravacao)?;
+    }
+    let (em_c, v) = (em_c(nome)?, marcas.to_le_bytes());
+    // SAFETY: os textos terminam em zero, e a origem tem o tamanho dito.
+    if unsafe {
+        setxattr(
+            em_c.as_ptr(),
+            MARCAS.as_ptr(),
+            v.as_ptr().cast(),
+            v.len(),
+            0,
+        )
+    } < 0
+    {
+        return Err(Error::last_os_error().into());
+    }
+    if so_leitura && !m.is_dir() {
+        mudar(antes & !0o222)?;
+    }
+    Ok(())
 }
 
 /// Nomes dentro da pasta, sem ordem definida.

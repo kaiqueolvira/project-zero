@@ -278,37 +278,10 @@ fn quando(gravado: &[u32]) -> [Vec<u16>; 2] {
     ]
 }
 
-/// Chama `f` para cada item da pasta, que termina em `\`.
-fn listar(pasta: &[u16], mut f: impl FnMut(&Achado)) {
-    let mut a = Achado::novo();
-    let tudo = com_zero(&[pasta, &[42]].concat());
-    // SAFETY: o nome termina em zero, e `a` recebe o achado.
-    let h = unsafe { FindFirstFileW(tudo.as_ptr(), &mut a) };
-    if h == INVALIDO {
-        return;
-    }
-    loop {
-        f(&a);
-        // SAFETY: busca aberta por nós.
-        if unsafe { FindNextFileW(h, &mut a) } == 0 {
-            break;
-        }
-    }
-    // SAFETY: busca aberta por nós.
-    unsafe { FindClose(h) };
-}
-
-fn com_barra(mut pasta: Vec<u16>) -> Vec<u16> {
-    if pasta.last() != Some(&92) {
-        pasta.push(92)
-    }
-    pasta
-}
-
 /// Os arquivos de uma pasta e depois, uma a uma, as pastas dentro dela.
 fn descer(pasta: &[u16], modelos: &mut [Modelo], mostra: &mut Mostra) {
     let mut dentro = Vec::new();
-    listar(pasta, |a| {
+    listar(&[pasta, &[42]].concat(), |a| {
         if a.atributos & PASTA == 0 {
             // Observado: vale o primeiro nome que combina.
             for m in modelos.iter_mut() {
@@ -316,7 +289,7 @@ fn descer(pasta: &[u16], modelos: &mut [Modelo], mostra: &mut Mostra) {
                 m.achou |= n > 0;
                 (0..n).for_each(|_| mostra.arquivo(pasta, a))
             }
-        } else if !matches!(a.nome(), [46] | [46, 46]) {
+        } else if !a.so_pontos() {
             dentro.push(com_barra([pasta, a.nome()].concat()))
         }
     });
@@ -447,7 +420,7 @@ extern "C" fn entrada() -> ! {
             pastas(&lista, &mut onde);
             let mut m = Modelo::novo(nome, &extensoes);
             for pasta in onde {
-                listar(&pasta, |a| {
+                listar(&[&pasta[..], &[42]].concat(), |a| {
                     if a.atributos & PASTA == 0 {
                         let n = m.vezes(a.nome());
                         m.achou |= n > 0;
