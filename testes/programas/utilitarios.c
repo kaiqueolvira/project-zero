@@ -111,7 +111,26 @@ static void pares(void) {
     *g = 0; for (int i = 1; i <= 30; i++) if (i != 5 && i != 20) sprintf(g + strlen(g), i == 11 || i == 12 || i == 28 ? "muda %d\r\n" : "l%d\r\n", i); grava(L"l2.txt", g, (DWORD)strlen(g));
     for (int i = 0; i < sizeof l / sizeof *l; i++) roda_pares(l[i]);
 }
+// Do `replace` ficam o código, os nomes citados (que aqui começam com letra minúscula, sem a pasta) e a árvore no fim; do `timeout`, só o código e onde ele falou.
+static void roda_troca(const wchar_t *linha) {
+    static const wchar_t *m[] = {L"d\\a.txt", L"d\\b.txt", L"d\\g.txt", L"d\\f\\a.txt"};
+    CreateDirectoryW(L"o", NULL); CreateDirectoryW(L"d", NULL); CreateDirectoryW(L"d\\f", NULL); for (int i = 0; i < 4; i++) { SetFileAttributesW(m[i], 128); DeleteFileW(m[i]); }
+    ARQ(L"o\\a.txt", "novo a"); ARQ(L"o\\b.txt", "novo b"); ARQ(L"o\\g.txt", "novo g"); ARQ(m[0], "velho a"); ARQ(m[1], "velho b"); ARQ(m[3], "velho fa"); SetFileAttributesW(m[1], 1);
+    HANDLE e = abre(L"entrada.bin", GENERIC_READ, OPEN_EXISTING), s = abre(L"saida.bin", GENERIC_WRITE, CREATE_ALWAYS), r = abre(L"erro.bin", GENERIC_WRITE, CREATE_ALWAYS); PROCESS_INFORMATION p; DWORD c = 0;
+    printf("> %ls\n", linha); if (!cria(linha, e, s, r, &p)) { printf("nao criou %lu\n", GetLastError()); return; }
+    WaitForSingleObject(p.hProcess, INFINITE); GetExitCodeProcess(p.hProcess, &c); CloseHandle(p.hProcess); CloseHandle(p.hThread); CloseHandle(e); CloseHandle(s); CloseHandle(r);
+    DWORD falou = le(L"erro.bin"), t = le(L"saida.bin"); printf("codigo %lu, saida %d, erro %d\n", c, t > 0, falou > 0); if (linha[0] == 't' || wcsstr(linha, L"/?")) return;
+    for (char *l = lido, *f; *l; l = f + 1) { f = strchr(l, 10); if (!f) f = l + strlen(l) - 1; char *q = strstr(l, ".txt"); if (q && q < f) { while (q > l && q[-1] != 92) q--; printf(" %.5s\n", q); } }
+    for (int i = 0; i < 4; i++) { DWORD a = GetFileAttributesW(m[i]); printf(" %lx", a); if (a != ~0u) { le(m[i]); printf(" %s", lido); } } puts("");
+}
+static void trocas(void) {
+    static const wchar_t *l[] = {L"replace o\\a.txt d", L"replace o\\*.txt d", L"replace o\\*.txt d /r", L"replace o\\*.txt d /a", L"replace o\\a.txt d /s", L"replace o\\*.txt d /p /r", L"replace o\\*.txt d /a/p", L"replace o\\a.txt d /w", L"replace o\\a.txt d /u", L"replace o d", L"replace nada\\a.txt d", L"replace o\\a.txt nada",
+        L"replace o\\nada.txt d", L"replace", L"replace /a", L"replace /?", L"replace o\\a.txt d /a /s", L"replace o\\a.txt d /x", L"replace o\\a.txt d /rr", L"replace o\\a.txt d e", L"replace o\\a.txt o",
+        L"timeout", L"timeout /?", L"timeout /t", L"timeout 5", L"timeout /t 5", L"timeout /t 5 /nobreak", L"timeout /t 100000", L"timeout /t -2", L"timeout x", L"timeout 1 2", L"timeout /x", L"timeout /nobreak"};
+    ARQ(L"entrada.bin", "x\r\ns\r\nn\r\n"); for (int i = 0; i < sizeof l / sizeof *l; i++) roda_troca(l[i]);
+}
 int main(int n, char **v) {
+    if (n > 1 && v[1][0] == 't') { trocas(); return 0; }
     if (n > 1 && v[1][1] == 'a' && v[1][2] == 'r') { pares(); return 0; }
     if (n > 1) { ARQ(L"entrada.bin", ""); pastas(); return 0; }
     (void)v;

@@ -1,11 +1,12 @@
 """Compara os nossos utilitários com os do Windows, os dois rodando no Windows.
 
-Uso: python utilitarios.py [find|sort|where|hostname|attrib|tree|comp|fc] [quantos sorteios]
+Uso: python utilitarios.py [find|sort|where|hostname|attrib|tree|comp|fc|replace] [quantos sorteios]
 Antes: cargo build --release, em sistema/. A saída e o código têm de ser iguais. As mensagens têm
 texto nosso (regra 1 do projeto): do canal de erro só se compara se houve mensagem, e os nomes nela.
 """
 import concurrent.futures, ctypes, itertools, os, pathlib, random, re, subprocess, sys, tempfile
 import utilitarios_pares as pares
+import utilitarios_troca as troca
 AQUI = pathlib.Path(__file__).resolve().parent
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 NOSSOS = RAIZ / "target/sistema/x86_64-pc-windows-msvc/release"
@@ -183,7 +184,7 @@ def repetidas(args, w, n):
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    quais = [a for a in sys.argv[1:] if not a.isdigit()] or ["find", "sort", "where", "hostname", "attrib", "tree", "comp", "fc"]
+    quais = [a for a in sys.argv[1:] if not a.isdigit()] or ["find", "sort", "where", "hostname", "attrib", "tree", "comp", "fc", "replace"]
     sorteios = next((int(a) for a in sys.argv[1:] if a.isdigit()), 400)
     falhas = 0
     with tempfile.TemporaryDirectory() as raiz:
@@ -221,16 +222,18 @@ def main():
                     if w[3] != n[3]: print("   ficou  ", [x for x in zip(w[3].split(), n[3].split()) if x[0] != x[1]][:6])
                 print(f"{nome}: {len(feitos)} casos, {len(ruins)} diferenças")
             if {"comp", "fc"} & {*quais}: pares.preparar(pasta / "pares")
-            for nome in [q for q in quais if q in ("comp", "fc")]:
-                casos = [c for c in pares.CASOS if c.split()[0] == nome]
-                casos += [pares.sorteio_comp(s) if nome == "comp" else pares.sorteio_fc(pasta / "pares", s) for s in range(DESDE, DESDE + sorteios)]
-                feitos = list(fila.map(lambda c: (c, *(pares.rodar(pasta / "pares", e, c) for e in (WINDOWS, NOSSOS))), casos))
+            for nome in [q for q in quais if q in ("comp", "fc", "replace")]:
+                modulo, lugar = (troca, pasta) if nome == "replace" else (pares, pasta / "pares")
+                casos = [c for c in modulo.CASOS if c.split()[0] == nome]
+                casos += [troca.sorteio_replace(s) if nome == "replace" else pares.sorteio_comp(s) if nome == "comp" else pares.sorteio_fc(pasta / "pares", s) for s in range(DESDE, DESDE + sorteios)]
+                feitos = list(fila.map(lambda c: (c, *(modulo.rodar(lugar, e, c) for e in (WINDOWS, NOSSOS))), casos))
                 ruins = [f for f in feitos if f[1] != f[2]]; falhas += len(ruins)
                 for c, w, n in ruins[:int(os.environ.get("MOSTRAR", 12))]:
                     i = max(0, len(os.path.commonprefix([w[1], n[1]])) - 60)
                     print(f"FALHA {c}\n   windows {w[0]} {w[1][i:i + 260]} {w[2][:120]}\n   nosso   {n[0]} {n[1][i:i + 260]} {n[2][:120]}")
+                    if w[3:] != n[3:]: print("   ficou w", w[3][:300], "\n   ficou n", n[3][:300])
                 print(f"{nome}: {len(feitos)} casos, {len(ruins)} diferenças")
-            for nome in [q for q in quais if q not in ("attrib", "tree", "comp", "fc")]:
+            for nome in [q for q in quais if q not in ("attrib", "tree", "comp", "fc", "replace")]:
                 casos = [a for l in {"find": FIND, "sort": SORT, "where": "", "hostname": "|x|/?|-?|-s nome|/x|\"\"|/? x|x /?"}[nome].split("\n") for a in l.split("|")]
                 if nome == "where": casos = ONDE
                 feitos = list(fila.map(fixo, [(nome, a) for a in casos])) + list(fila.map(sorteado, [(nome, s) for s in range(DESDE, DESDE + sorteios * (nome != "hostname"))]))

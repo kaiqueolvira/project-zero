@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | rascunho, quatro etapas implementadas (`find` e `sort`; `where` e `hostname`; `attrib` e `tree`; `comp` e `fc`); código em `sistema/utilitarios/` |
+| Estado | rascunho, cinco etapas implementadas (`find` e `sort`; `where` e `hostname`; `attrib` e `tree`; `comp` e `fc`; `replace` e `timeout`); código em `sistema/utilitarios/` |
 | Analista | sessão assistida por IA, 24/12/2026 |
 | Revisor | pendente |
 | Exceção da seção 4 usada? | não |
@@ -12,12 +12,12 @@
 Dar os programas pequenos que os scripts chamam pelo nome, com a mesma saída e o mesmo código de término do Windows. São arquivos `.exe` de verdade, que só usam a `kernel32`.
 
 ## Fora do escopo desta etapa
-- Os demais utilitários: cópia, páginas, espera e processos vêm nas próximas etapas; os de rede, depois de R02.
+- Os demais utilitários: `more`, `xcopy` e os de processos vêm nas próximas etapas; os de rede, depois de R02.
 - Os textos de ajuda e de erro do Windows. Os nossos têm redação própria (regra 1 do projeto).
 
 ## Fontes
-- Páginas públicas "find", "sort", "where", "hostname", "GetComputerNameExW", "GetLongPathNameW", "IsTextUnicode", "attrib", "tree", "comp", "fc", "SetFileAttributesW", "GetVolumeInformationW" e "CreateProcessW", da documentação da Microsoft.
-- Experimentos no Windows 11 Pro 10.0.26300 em português, em 24/12/2026, só pela linha de comando e por funções públicas. Repetíveis com `testes/diferencial/utilitarios.py`, `testes/programas/utilitarios.c` e `testes/programas/computador.c`.
+- Páginas públicas "find", "sort", "where", "hostname", "GetComputerNameExW", "GetLongPathNameW", "IsTextUnicode", "attrib", "tree", "comp", "fc", "replace", "timeout", "SetFileAttributesW", "GetVolumeInformationW" e "CreateProcessW", da documentação da Microsoft.
+- Experimentos no Windows 11 Pro 10.0.26300 em português, em 24/12/2026, só pela linha de comando e por funções públicas. Repetíveis com `testes/diferencial/utilitarios.py`, `testes/diferencial/utilitarios_terminal.py`, `testes/programas/utilitarios.c` e `testes/programas/computador.c`.
 
 ## Comum a todos
 - **R1** O nome achado na pasta do sistema roda sem caminho: `CreateProcessW` procura ali depois da pasta atual e antes do `PATH`.
@@ -119,9 +119,9 @@ Dar os programas pequenos que os scripts chamam pelo nome, com a mesma saída e 
 - **R77** Sem `/n`, tamanhos diferentes bastam para encerrar o par. Com `/n`, se um arquivo acaba antes, uma mensagem diz quantas linhas ele tem, e o código é 2.
 - **R78** Cada diferença mostra o lugar, em hexadecimal, ou a linha com `/l`, e os dois valores: hexadecimal, decimal com `/d`, letra com `/a`. A letra passa pela página do terminal, e o zero não mostra nada.
 - **R79** A linha avança depois de cada CR do primeiro arquivo. Na décima diferença, para. `/c` só iguala as letras sem acento.
-- **R80** Código: 0 iguais, 1 com diferenças, 2 com arquivo ausente, linhas de menos ou erro na linha. Vale o maior de todos os pares; tamanhos diferentes sempre voltam para 1.
+- **R80** Código: 0 iguais, 1 com diferenças, 2 com arquivo ausente, linhas de menos ou erro na linha. Vale o maior de todos os pares; tamanhos diferentes e a parada na décima diferença sempre voltam para 1.
 - **R81** O primeiro nome aparece como foi escrito, com a unidade em maiúscula e sem pontos ou espaços no fim; com coringas, a pasta escrita e o nome achado.
-- **R82** Faltando um nome, o programa pergunta os dois e depois as opções, uma por linha, até uma vazia. Se a linha de comando trouxe opções que valem, essa pergunta não vem na primeira rodada; `/n` sozinho não conta.
+- **R82** Faltando um nome, o programa pergunta os dois e depois as opções, uma por linha, até uma vazia ou a quinta. Se a linha de comando trouxe opções que valem, essa pergunta não vem na primeira rodada; `/n` sozinho não conta.
 - **R83** Nas respostas, uma opção começa por `/` ou `-`, várias podem vir coladas, e o que sobra depois de uma letra encerra a linha. Elas valem também nas rodadas seguintes.
 - **R84** Sem `/m`, no fim de cada grupo pergunta se há mais arquivos.
 - **R85** O que chega pela entrada é repetido na saída, a não ser que venha do teclado. O fim da entrada encerra o programa; se ela é um arquivo, o fim é visto antes de perguntar outra vez, e se é um pipe, só ao ler.
@@ -142,6 +142,22 @@ Dar os programas pequenos que os scripts chamam pelo nome, com a mesma saída e 
 - **R98** Sem reencontro, avisa se a vista estava cheia, mostra o que há nela e encerra o par.
 - **R99** `/lb0` diz que não há diferenças. `/lb` negativo dá falta de memória, com código −1.
 
+## replace
+- **R100** As opções `/a /p /r /s /u /w /?` podem vir coladas numa só (`/pr`), começar em qualquer `/`, mesmo encostadas num nome, ou com `-` no começo de uma palavra. A primeira queixa da esquerda vence: letra desconhecida (cita a opção toda), opção repetida (cita só a letra) ou terceiro nome.
+- **R101** Depois vêm, nesta ordem: ajuda (código 0), falta da origem, `/a` com `/s` ou `/u`, tudo com código 11.
+- **R102** Sem destino, vale a pasta atual. A ordem das conferências é: origem que é um aparelho; destino que é um arquivo; origem vazia ou que é uma pasta (código 2); pasta da origem ausente; destino ausente. As demais dão código 3.
+- **R103** Um arquivo de origem ausente, numa pasta que existe, não gera queixa: código 0, sem dizer nada.
+- **R104** Sem `/a`, só troca os arquivos que já existem no destino; com `/a`, só inclui os que faltam. `/s` repete tudo nas pastas de dentro do destino, depois dos arquivos de cada uma. `/u` exige que o do destino seja mais velho. O resultado leva o conteúdo, a data e os atributos da origem.
+- **R105** Um arquivo só de leitura no destino, sem `/r`, encerra tudo com código 5, antes de qualquer pergunta, e diz quantos já foram.
+- **R106** `/p` pergunta por arquivo; outra resposta além de sim e não repete a pergunta. As respostas seguem R85, e, quando a entrada acaba, vale o sim.
+- **R107** `/w` lê uma letra só antes de começar, depois das conferências; sem entrada, sai com código 3. Uma cópia que falha mostra o número do erro e encerra com código 3.
+
+## timeout
+- **R108** O tempo vem solto, depois de `/t` ou colado em `/t:`; `/nobreak` pode vir em qualquer lugar, e `-` vale por `/`. Cada um só uma vez, e `/?` só sozinho. O resto dá código 1.
+- **R109** O tempo vai de −1 a 99999. Antes do número vale qualquer espaço; depois, só o comum e a tabulação. Valem os algarismos de outras 17 escritas.
+- **R110** Se a entrada não é o teclado, recusa com código 1, mas só depois de conferir a linha de comando.
+- **R111** Mostra a contagem no mesmo lugar, alinhada à direita, pelo segundo do relógio: a espera de `N` segundos leva entre `N−1` e `N`. Uma tecla apertada, inclusive as que não têm letra, encerra com código 0; soltar uma tecla não conta, nem as que vieram antes. Com `/nobreak` nenhuma encerra. −1 espera uma tecla sem prazo.
+
 ## Experimentos
 - **E1** `find`: 164 linhas de comando fixas e, no último sorteio, 600 casos sorteados, metade deles só de aspas e opções embaralhadas. Zero diferenças de saída, código e nomes nas mensagens.
 - **E2** `sort`: 122 linhas fixas e 800 casos sorteados, com texto comum, UTF-16, acentos, zeros e bytes ao acaso. Zero diferenças, fora as de D4.
@@ -153,6 +169,9 @@ Dar os programas pequenos que os scripts chamam pelo nome, com a mesma saída e 
 - **E8** `testes/programas/utilitarios.c` (`pastas`) chama 49 linhas de `attrib` e `tree` nos dois sistemas, com o mesmo resultado.
 - **E9** `comp`: 298 linhas de comando fixas, com respostas pela entrada, e sorteios de 500 e 700 casos com várias sementes, por arquivo e por pipe. `fc`: 224 linhas fixas e sorteios de 500 e 700 casos. O modelo dos passos do `fc` (R94 a R96) saiu só de entradas e saídas: 1.200 casos sorteados sem `/w` e 900 com `/w` e vistas pequenas, sem nenhuma diferença. A leitura fora do lugar de R92 foi conferida com 600 arquivos UTF-16 de tamanho ímpar ou com um byte a menos no meio.
 - **E10** `testes/programas/utilitarios.c` (`pares`) chama 51 linhas de `comp` e `fc` nos dois sistemas, com o mesmo resultado.
+- **E11** `replace`: 145 linhas fixas, com respostas por arquivo e por pipe, e 1.200 casos sorteados com quatro sementes, cada um numa árvore nova: zero diferenças de saída, código, nomes nas mensagens e árvore no fim. Outros sorteios do `comp` acharam o limite de cinco opções e o código da décima diferença (R80, R82), já corrigidos.
+- **E12** `timeout`: 62 linhas com a entrada desviada e 33 num terminal escondido, com teclas injetadas: zero diferenças de código, contagem e duração. No Linux, sete linhas num terminal de verdade, conferidas à mão.
+- **E13** `testes/programas/utilitarios.c` (`trocas`) chama 33 linhas de `replace` e `timeout` nos dois sistemas, com o mesmo resultado.
 
 ## Diferenças conhecidas
 - **D1** Mensagens e ajuda têm texto nosso, em português ou inglês conforme a tela. O comparador confere o código, se houve mensagem e, no `find` e no `where`, o nome citado.

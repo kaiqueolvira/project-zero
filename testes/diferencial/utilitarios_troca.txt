@@ -1,0 +1,145 @@
+replace 
+replace /?
+replace o\a.txt
+replace o\a.txt d
+replace o\*.txt d
+replace o\*.txt d /a
+replace o\*.txt d /s
+replace o\*.txt d /a /s
+replace o\*.txt d /u
+replace o\*.txt d /a /u
+replace o\*.txt d /s /u
+replace o d
+replace o\nada d
+replace o\a.txt nada
+replace o\a.txt d\a.txt
+replace o\a.txt d /x
+replace /x o\a.txt d
+replace o\a.txt d v
+replace o\*.txt v
+replace o\*.txt v /a
+replace o\a.txt d\
+replace o\a.txt d /a
+replace o\a.txt d /r
+replace o\a.txt d /aa
+replace o\a.txt o
+replace nada\a.txt d
+replace o\*.txt d /as
+replace o\*.txt/ad
+replace o\a.txt d /p/r
+replace o\a.txt d /pr
+replace o\a.txt d /ap
+replace o\a.txt d /p /p
+replace o\a.txt d /?
+replace o\a.txt d /x /?
+replace /? /x
+replace o\a.txt d /xy /z
+replace o\a.txt /r d
+replace /r o\a.txt d
+replace o\a.txt/r d
+replace o\a.txt d/r
+replace "o\a.txt" "d"
+replace "o\a.txt" "d\"
+replace "" d
+replace o\a.txt ""
+replace o\a.txt d v x
+replace o\a.txt d -a
+replace o\ d
+replace o\. d
+replace . d
+replace o\* d
+replace o\*. d
+replace o\?.txt d
+replace o\a.txt d\*
+replace o\a.txt d*
+replace o\a.txt d\..\d
+replace o\a.txt D
+replace O\A.TXT d
+replace O\A.TXT v /a
+replace o\*.txt v /A
+replace nul d
+replace o\a.txt nul
+replace o/a.txt d
+replace o\a.txt d /u /a
+replace o\a.txt d /s /a /x
+replace nada d
+replace nada\* d
+replace o\s\a.txt d /s
+replace o\a.txt . /s
+replace o\a.txt /s
+replace o\a.txt /a
+replace o\a.txt . /a
+replace /a
+replace /a /s
+replace d\a.txt . /s
+replace o\a.txt,d
+replace o\a.txt;d
+replace o\a.txt=d
+replace o\a.txt d /
+replace o\a.txt d /r/
+replace o\s d
+replace o\* v /a
+replace o\s v /a
+replace o\*.txt d /ax
+replace o\*.txt d /rx
+replace o\*.txt d /xa
+replace o\*.txt d /rr
+replace o\*.txt d /rpr
+replace o\*.txt d /pap
+replace o\*.txt d /r/r
+replace o\*.txt d /r/
+replace o\*.txt d /r /
+replace o\*.txt d /R/P
+replace o\*.txt d /ra
+replace o\*.txt d /rs
+replace o\*.txt d /us
+replace o\*.txt d /su
+replace o\*.txt d /wx
+replace o\*.txt d //r
+replace o\*.txt d /r//
+replace o\*.txt d /pxr
+replace o\*.txt d /rxp
+replace o\*.txt d /ppx
+replace o\*.txt d /pr/pr
+replace o\*.txt d /r /pr
+replace o\*.txt d /p ## s~n~s~s~
+replace o\*.txt d /p ## s
+replace o\*.txt d /p ## 
+replace o\*.txt d /p ## @
+replace o\*.txt d /p ## @s
+replace o\*.txt d /p ## @s~
+replace o\*.txt d /w ## x
+replace o\*.txt d /w ## @x
+replace o\*.txt d /w ## 
+replace o\*.txt d /w ## @
+replace o\*.txt d /w /p ## ab~s~n~
+replace o\*.txt d /w /p ## @ab~s~n~
+replace o\*.txt d /w /p ## ~s~n~
+replace o\*.txt d /w /p ## a~s~n~
+replace o\nada d /w ## x
+replace o\*.txt nada /w ## x
+replace o\*.txt g
+replace o\*.txt g /r
+replace o\*.txt g /p ## n~s~
+replace o\*.txt g /p /r ## n~s~s~
+replace o\*.txt g /u
+replace o\*.txt g /s /r /u
+replace o\*.txt k
+replace o\*.txt k /r
+replace o\*.txt k /a
+replace o\*.log v /a
+replace o\*.log d
+replace o\a.txt e
+replace o\a.txt e /a
+replace o\a.txt e /s
+replace o\*.txt ç /s
+replace o\*.txt . /s
+replace nada\x d\a.txt
+replace o d\a.txt
+replace nul d\a.txt
+replace o nul
+replace nada nada
+replace o\a.txt nul
+replace o nada
+replace nada\x nada
+replace o\a.txt d -a/r /a

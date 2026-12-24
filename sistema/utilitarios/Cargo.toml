@@ -25,7 +25,13 @@ test = false
 name = "hostname"
 test = false
 [[bin]]
+name = "replace"
+test = false
+[[bin]]
 name = "sort"
+test = false
+[[bin]]
+name = "timeout"
 test = false
 [[bin]]
 name = "tree"

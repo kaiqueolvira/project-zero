@@ -10,7 +10,8 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use utilitarios::argumentos::{crus, resto_da_linha, sem_aspas};
 use utilitarios::pares::*;
-use utilitarios::texto::{byte_a_byte, decodificar};
+use utilitarios::perguntas::Respostas;
+use utilitarios::texto::byte_a_byte;
 use utilitarios::*;
 
 const MAXIMO: u32 = 10;
@@ -61,9 +62,7 @@ struct Comp {
     codigo: u32,
     tela: Escrita,
     perguntas: Escrita,
-    entrada: Handle,
-    lido: Vec<u8>,
-    acabou: bool,
+    respostas: Respostas,
 }
 
 impl Comp {
@@ -105,50 +104,12 @@ impl Comp {
         self.codigo = 2
     }
 
-    fn ler_mais(&mut self) {
-        let mut mais = [0; 512];
-        let n = ler(self.entrada, &mut mais);
-        self.acabou = n == 0;
-        self.lido.extend_from_slice(&mais[..n])
-    }
-
     /// Uma linha da entrada, ou `None` se ela já tinha acabado.
     fn perguntar(&mut self, pergunta: &str) -> Option<Vec<u16>> {
         self.tela.s.gravar();
         self.perguntas.texto(pergunta);
         self.perguntas.s.gravar();
-        // O fim de um arquivo se vê antes de ler; o de um pipe, só depois.
-        // SAFETY: o canal é o da entrada padrão.
-        let arquivo = unsafe { GetFileType(self.entrada) } == 1;
-        if arquivo && self.lido.is_empty() {
-            self.ler_mais()
-        }
-        if self.acabou && (!arquivo || self.lido.is_empty()) {
-            return None;
-        }
-        let fim = loop {
-            if let Some(n) = self.lido.iter().position(|&c| c == 10) {
-                break n;
-            }
-            if self.acabou {
-                break self.lido.len();
-            }
-            self.ler_mais()
-        };
-        let resto = self.lido.split_off((fim + 1).min(self.lido.len()));
-        let mut linha = core::mem::replace(&mut self.lido, resto);
-        let inteira = linha.len() > fim;
-        linha.truncate(fim);
-        if linha.last() == Some(&13) {
-            linha.pop();
-        }
-        let linha = decodificar(pagina_do_terminal(false), &linha);
-        // SAFETY: o canal é o da entrada padrão.
-        if inteira && unsafe { GetFileType(self.entrada) } != 2 {
-            self.tela.letras(&linha);
-            self.tela.texto("\r\n")
-        }
-        Some(linha)
+        self.respostas.linha(&mut self.tela)
     }
 
     fn exigir(&mut self, pergunta: &str) -> Vec<u16> {
@@ -158,8 +119,9 @@ impl Comp {
         }
     }
 
+    /// Observado: cinco linhas, no máximo.
     fn pedir_opcoes(&mut self) {
-        loop {
+        for _ in 0..5 {
             let l = self.exigir(fala("Opção: ", "Option: "));
             if l.is_empty() {
                 return;
@@ -261,7 +223,7 @@ impl Comp {
                         "10 diferenças: basta\r\n\r\n",
                         "10 differences: stopping\r\n\r\n",
                     ));
-                    self.codigo = self.codigo.max(1);
+                    self.codigo = 1;
                     return;
                 }
             }
@@ -405,9 +367,7 @@ fn principal() {
             s: Saida::erro(),
             pagina: pagina_da_saida(),
         },
-        entrada: entrada_padrao(),
-        lido: Vec::new(),
-        acabou: false,
+        respostas: Respostas::padrao(),
     };
     let Some(partes) = crus(resto_da_linha()) else {
         sair(2)

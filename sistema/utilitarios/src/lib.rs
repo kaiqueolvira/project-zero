@@ -13,6 +13,7 @@ pub mod memoria;
 pub mod ordem;
 pub mod palpite;
 pub mod pares;
+pub mod perguntas;
 pub mod texto;
 
 use alloc::vec::Vec;

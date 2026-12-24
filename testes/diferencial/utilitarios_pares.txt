@@ -520,3 +520,18 @@ comp a.txt b.txt /off /off /m
 comp a.txt b.txt /l /n=0 /m
 comp a.txt b.txt /n=0 /l /m
 fc /b sem v.txt
+comp a*.txt p\ ## s~~s~/a~/a~/a~/a~/a~/a~/a~/a~~n~
+comp a*.txt p\ ## s~a.txt~b.txt~/a~/a~/a~/a~/a~/a~/a~/a~~n~
+comp a*.txt p\ ## s~a.txt~b.txt~/a~/c~/m~/a~/d~/l~~n~
+comp a*.txt p\ ## s~a.txt~b.txt~/a~/c~/a~/d~/l~~n~
+comp a*.txt p\ ## s~a.txt~b.txt~/a~/c~/d~/l~/n=2~~n~
+comp a*.txt p\ ## s~a.txt~b.txt~/a~/c~/d~/l~/n=2~/m~~n~
+comp a*.txt p\ ## s~a.txt~b.txt~/a~/m~/d~/l~~n~
+comp a*.txt p\ ## s~a.txt~b.txt~/m~/m~/m~/m~/m~/m~/m~~n~
+comp a*.txt p\ ## s~a.txt~b.txt~/off~/off~/off~/off~/off~/off~/off~~n~
+comp a*.txt p\ ## s~a.txt~b.txt~/d/a/c/l/m/d~/a~/a~/a~/a~/a~~n~
+comp a*.txt p\ ## s~a.txt~b.txt~/n~/n~/n~/n~/n~/n~/n~~n~
+comp  ## a.txt~b.txt~/a~/a~/a~/a~/a~/a~/a~/a~~n~
+comp x.bin y.bin /m /n=5
+comp s* M.txt /m /n=99
+comp s* x.bin /m /n=99

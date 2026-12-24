@@ -25,6 +25,11 @@ pub fn pasta(t: &[u16]) -> bool {
     a != u32::MAX && a & PASTA != 0
 }
 
+/// É um aparelho, como `nul`.
+pub fn aparelho(t: &[u16]) -> bool {
+    completo(t).starts_with(&[92, 92, 46, 92])
+}
+
 /// O conteúdo de um arquivo do disco; aparelhos como `nul` não valem.
 pub fn conteudo(nome: &[u16]) -> Option<Vec<u8>> {
     const DO_DISCO: u32 = 1;
