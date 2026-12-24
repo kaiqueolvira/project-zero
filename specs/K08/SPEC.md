@@ -90,6 +90,7 @@ As 22 à parte têm a mesma causa: a ficha perdeu o privilégio de atravessar pa
 - [x] Dentro do kernel: valores de até 1 MiB, avisos entre processos, 800 transações disputadas por 4 processos sem perder nenhuma, um programa fraco barrado e 20.000 pedidos ruins, sem deixar chave aberta nem memória presa (caso `registro`).
 - [x] A máquina é morta no meio das gravações: nada do que foi guardado se perde e nenhuma transação volta pela metade (caso `quedas`).
 - [x] Gravação cortada em pontos sorteados, foto e diário estragados (`cargo test`).
+- [x] Classe das chaves e atalhos com as respostas medidas no Windows por `classes` (`cargo test`, `classe_das_chaves` e `atalhos`; caso `registro`).
 - [ ] Spec revisada por uma pessoa.
 
 ## Revisão
