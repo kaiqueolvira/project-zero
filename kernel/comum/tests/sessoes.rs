@@ -80,6 +80,8 @@ fn ficha_que_so_diz_quem_e() {
     assert!(!ficha(1002, 0).serve_a(&comum), "outra pessoa");
     let preso = Ficha { restritos: vec![Sid::todos()], ..baixa.clone() };
     assert!(preso.serve_a(&baixa) && !baixa.serve_a(&preso));
+    // Ao dar a um filho, as restrições de quem dá não contam; a pessoa e a integridade, sim.
+    assert!(baixa.serve_a_filho_de(&preso) && !comum.serve_a_filho_de(&baixa) && !ficha(1002, 0).serve_a_filho_de(&comum));
     e.criar(p, Some("meu".into()), EVENTO, 0x1f_0003, false).unwrap();
     e.agir_com(t, p, &comum).unwrap();
     assert_eq!(e.abrir_nome(p, "meu", &EVENTO, 0x10_0000, false), Err(Erro::SoIdentifica));

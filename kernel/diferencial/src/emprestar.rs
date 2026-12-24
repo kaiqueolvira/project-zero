@@ -21,6 +21,7 @@ struct Partida {
 extern "system" {
     fn RegOpenKeyExW(h: H, n: *const u16, o: u32, acesso: u32, r: *mut H) -> u32;
     fn SetThreadToken(t: *const H, ficha: H) -> i32;
+    fn SetTokenInformation(t: H, qual: u32, d: *const c_void, n: u32) -> i32;
     fn OpenThreadToken(t: H, acesso: u32, eu_mesmo: i32, r: *mut H) -> i32;
     fn OpenProcessToken(p: H, acesso: u32, t: *mut H) -> i32;
     fn DuplicateTokenEx(t: H, acesso: u32, a: *const c_void, nivel: u32, tipo: u32, r: *mut H) -> i32;
@@ -109,14 +110,32 @@ fn nascer(f: H, argumentos: &str, cuidar: impl FnOnce(H, H)) -> u32 {
 const POR_VEZ: usize = 14;
 const CHEGOU: u32 = 0x1000_0000;
 
+const BAIXA: u32 = 0x1000;
+
+/// Baixa a integridade deste processo depois de nascido: com ela desde o começo, ele nem começa.
+fn baixar() {
+    let sid: [u8; 12] = [1, 1, 0, 0, 0, 0, 0, 16, 0, 0x10, 0, 0];
+    let rotulo = (sid.as_ptr(), 0x20usize);
+    let mut h = null_mut();
+    // SAFETY: rótulo no formato público (endereço do SID e atributos), vivo durante a chamada.
+    unsafe {
+        assert_ne!(OpenProcessToken(GetCurrentProcess(), 0x88, &mut h), 0);
+        assert_ne!(SetTokenInformation(h, 25, (&raw const rotulo).cast(), 16), 0, "baixar: {}", GetLastError());
+        CloseHandle(h);
+    }
+}
+
 /// Roda com uma ficha enfraquecida. Os argumentos são o que fazer e os handles recebidos; o código de
 /// saída tem dois bits para cada um.
 pub fn filho() -> ! {
     let a: Vec<String> = std::env::args().skip(4).collect();
     let mut r = CHEGOU;
+    if a[0].ends_with("-baixo") {
+        baixar();
+    }
     for (i, h) in a[1..].iter().enumerate() {
         let h = usize::from_str_radix(h, 16).expect("handle") as H;
-        let v = if a[0] == "agir" {
+        let v = if a[0].starts_with("agir") {
             // 3: recusado.
             agir(h).unwrap_or(3)
         } else {
@@ -135,10 +154,10 @@ pub fn filho() -> ! {
 
 /// Processos com fichas enfraquecidas tentam usar outras, mais fortes, iguais e mais fracas.
 fn cruzar(v: &[(H, Ficha)]) {
-    for modo in ["agir", "dar"] {
+    for modo in ["agir", "dar", "agir-baixo", "dar-baixo"] {
         println!("{modo}: por processo, o que o Windows responde para cada ficha e se ela cabe na dele");
         let (mut certas, mut total) = (0, 0);
-        for (i, (h, minha)) in v.iter().enumerate().take(if modo == "agir" { 40 } else { 16 }) {
+        for (i, (h, minha)) in v.iter().enumerate().take(if modo.starts_with("agir") { 40 } else { 16 }) {
             let alvos: Vec<usize> = (0..POR_VEZ).map(|k| (i / 2 * 5 + k) % v.len()).collect();
             let args: String = alvos.iter().map(|a| format!(" {:x}", v[*a].0 as usize)).collect();
             let mut saiu = 0;
@@ -157,7 +176,15 @@ fn cruzar(v: &[(H, Ficha)]) {
                 continue;
             }
             let dele: String = (0..POR_VEZ).map(|k| char::from(b'0' + (saiu >> (2 * k) & 3) as u8)).collect();
-            let nosso: String = alvos.iter().map(|a| if v[*a].1.serve_a(minha) { '2' } else { '1' }).collect();
+            let mut minha = minha.clone();
+            if modo.ends_with("-baixo") {
+                minha.integridade = minha.integridade.min(BAIXA);
+            }
+            let nosso: String = alvos.iter().map(|a| {
+                let f = &v[*a].1;
+                let pode = if modo.starts_with("agir") { f.serve_a(&minha) } else { f.serve_a_filho_de(&minha) };
+                if pode { '2' } else { '1' }
+            }).collect();
             certas += dele.chars().zip(nosso.chars()).filter(|(a, b)| a == b || *a == '0' && *b == '2').count();
             total += POR_VEZ;
             println!("{i:2}: {dele} {nosso} alvos {}.. | integridade {:#x}, restritos {}, privilégios {:#x}", alvos[0], minha.integridade, minha.restritos.len(), minha.privilegios_que_tem);

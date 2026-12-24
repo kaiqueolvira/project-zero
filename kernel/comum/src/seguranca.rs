@@ -533,6 +533,12 @@ impl Ficha {
                 || !self.restritos.is_empty() && (minha.restringe_so_gravar || !self.restringe_so_gravar))
     }
 
+    /// Se um processo com a ficha `minha` pode dar esta a um filho sem ter um privilégio. Aqui as
+    /// restrições dele não contam (medido).
+    pub fn serve_a_filho_de(&self, minha: &Ficha) -> bool {
+        self.usuario == minha.usuario && self.sessao == minha.sessao && self.integridade <= minha.integridade
+    }
+
     /// Se não pode nada que `outra` não possa: vale como cópia enfraquecida dela.
     pub fn cabe_em(&self, outra: &Ficha) -> bool {
         let grupo = |(g, a): &(Sid, u32)| match outra.grupos.iter().find(|o| o.0 == *g) {

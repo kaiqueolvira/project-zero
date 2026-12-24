@@ -195,14 +195,14 @@ impl Estado {
         self.acesso_permitido(processo, objeto, pedido)
     }
 
-    /// Se quem chama pode usar esta ficha por inteiro: por privilégio ou porque ela serve à sua.
+    /// Se quem chama pode dar esta ficha a um filho: por privilégio ou porque ela serve à sua.
     pub fn pode_usar(&self, processo: Id, ficha: Id, privilegio: u32) -> Result<(), Erro> {
         let nova = self.ficha(ficha)?;
         if nova.so_identifica {
             return Err(Erro::SoIdentifica);
         }
         let minha = self.ficha_do_processo(processo).and_then(|f| self.ficha(f).ok());
-        if minha.is_none_or(|m| m.tem(privilegio) || nova.serve_a(m)) { Ok(()) } else { Err(Erro::FaltaPrivilegio) }
+        if minha.is_none_or(|m| m.tem(privilegio) || nova.serve_a_filho_de(m)) { Ok(()) } else { Err(Erro::FaltaPrivilegio) }
     }
 
     /// A thread passa a agir com uma cópia da ficha. Se quem chama não pode usá-la por inteiro, ela
