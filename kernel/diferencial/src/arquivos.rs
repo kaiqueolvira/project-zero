@@ -422,11 +422,6 @@ fn comparar(w: &mut Windows, f: Formato, ops: &[Op]) -> (Vec<Resposta>, Option<R
     let mut ruim = None;
     for o in ops {
         let (nosso, dele) = (n.fazer(o), w.fazer(o));
-        // Diferença conhecida: usar como pasta o nome de um arquivo marcado para sair dá 5 no
-        // Windows, mas 183 ou 267 se ele mudou de nome depois de aberto. Damos sempre 5.
-        if nosso.0 == 5 && matches!((o[0], dele.0), (CRIAR_PASTA, 183) | (LISTAR | REMOVER_PASTA, 267)) {
-            break;
-        }
         visto.push(dele);
         if nosso != dele {
             ruim = Some(nosso);
@@ -435,6 +430,187 @@ fn comparar(w: &mut Windows, f: Formato, ops: &[Op]) -> (Vec<Resposta>, Option<R
     }
     w.limpar();
     (visto, ruim)
+}
+
+/// Por quanto tempo o Windows lembra que alguém já travou algo em um arquivo que todos fecharam.
+fn lembrar() {
+    const TORTO: Op = [DESTRAVAR, 1, 1000, u32::MAX, 0, 0];
+    let abre = [ABRIR, 1, 0xc000_0000, 7, 4, 0x80];
+    let (trava, fecha) = ([TRAVAR, 0, 0, 10, 1, 0], [FECHAR, 0, 0, 0, 0, 0]);
+    let grava = [GRAVAR, 0, 0, 3000, 1, 0];
+    let depois: [(&str, Vec<Op>, u64); 11] = [
+        ("vazio", vec![], 0),
+        ("vazio", vec![], 1000),
+        ("vazio", vec![], 5000),
+        ("vazio", vec![], 20_000),
+        ("com dados", vec![grava], 0),
+        ("com dados", vec![grava], 1000),
+        ("com dados", vec![grava], 5000),
+        ("com dados", vec![grava], 20_000),
+        ("excluído e refeito", vec![[EXCLUIR, 1, 0, 0, 0, 0]], 0),
+        ("muda de nome e volta", vec![[MOVER, 1, 0, 0, 0, 0], [MOVER, 0, 1, 0, 0, 0]], 0),
+        ("sem travar", vec![], 0),
+    ];
+    let inicio = std::time::Instant::now();
+    let mut v: Vec<_> = depois.iter().enumerate().map(|(i, d)| {
+        let mut w = Windows::novo(std::env::temp_dir().join(format!("basculante-{}-{i}", std::process::id())).to_str().expect("caminho comum"));
+        w.fazer(&abre);
+        if d.0 != "sem travar" {
+            w.fazer(&trava);
+        }
+        let com_nome = |o: &&Op| matches!(o[0], EXCLUIR | MOVER);
+        d.1.iter().filter(|o| !com_nome(o)).for_each(|o| _ = w.fazer(o));
+        w.fazer(&fecha);
+        d.1.iter().filter(com_nome).for_each(|o| assert_eq!(w.fazer(o).0, 0));
+        (w, d)
+    }).collect();
+    v.sort_by_key(|(_, d)| d.2);
+    for (mut w, d) in v {
+        std::thread::sleep(std::time::Duration::from_millis(d.2).saturating_sub(inicio.elapsed()));
+        w.fazer(&abre);
+        println!("lembra da trava, {} depois de {} ms: {:?}", d.0, d.2, w.fazer(&TORTO));
+        w.limpar();
+        _ = std::fs::remove_dir_all(&w.pasta);
+    }
+}
+
+/// O que responde o nome de um arquivo marcado para sair, conforme o que se fez com ele antes.
+pub fn marcados() {
+    const TUDO: u32 = 0xc001_0000;
+    const B: u32 = 1;
+    const P: u32 = 3;
+    const R: u32 = 8;
+    let abre = |n: u32, d: u32| [ABRIR, n, TUDO, 7, d, 0x0200_0080];
+    let (muda, marca) = (|a: u32, b: u32| [MOVER, a, b, 0, 0, 0], |h: u32| [CONDENAR, h, 1, 0, 0, 0]);
+    let fecha = |h: u32| [FECHAR, h, 0, 0, 0, 0];
+    let solto = |t: u32, n: u32| [t, n, 0, 0, 0, 0];
+    // O que se faz antes, e o nome sobre o qual se pergunta.
+    let preparos: Vec<(&str, u32, Vec<Op>)> = vec![
+        ("sem mudar", R, vec![abre(R, 2), marca(0)]),
+        ("muda, marca", R, vec![abre(B, 2), muda(B, R), marca(0)]),
+        ("muda, abre e fecha, marca", R, vec![abre(B, 2), muda(B, R), abre(R, 3), fecha(1), marca(0)]),
+        ("muda, abre, marca", R, vec![abre(B, 2), muda(B, R), abre(R, 3), marca(0)]),
+        ("muda, abre, marca pela outra", R, vec![abre(B, 2), muda(B, R), abre(R, 3), marca(1)]),
+        ("muda, atributos, marca", R, vec![abre(B, 2), muda(B, R), solto(ATRIBUTOS, R), marca(0)]),
+        ("muda, marca, abre", R, vec![abre(B, 2), muda(B, R), marca(0), abre(R, 3)]),
+        ("muda, marca, atributos", R, vec![abre(B, 2), muda(B, R), marca(0), solto(ATRIBUTOS, R)]),
+        ("muda, marca, lista", R, vec![abre(B, 2), muda(B, R), marca(0), solto(LISTAR, R)]),
+        ("muda, lista, marca", R, vec![abre(B, 2), muda(B, R), solto(LISTAR, R), marca(0)]),
+        ("muda, cria pasta, marca", R, vec![abre(B, 2), muda(B, R), solto(CRIAR_PASTA, R), marca(0)]),
+        ("muda e volta, marca", R, vec![abre(R, 2), muda(R, B), muda(B, R), marca(0)]),
+        ("muda, fecha, abre, marca", R, vec![abre(B, 2), muda(B, R), fecha(0), abre(R, 3), marca(1)]),
+        ("muda, marca, desmarca, abre, marca", R, vec![abre(B, 2), muda(B, R), marca(0), [CONDENAR, 0, 0, 0, 0, 0], abre(R, 3), marca(0)]),
+        ("muda só as letras, marca", 0, vec![abre(0, 2), muda(0, 9), marca(0)]),
+        ("só as letras, outro jeito", 9, vec![abre(0, 2), marca(0)]),
+        ("vai para outra pasta, marca", 4, vec![solto(CRIAR_PASTA, P), abre(B, 2), muda(B, 4), marca(0)]),
+        ("era de outra pasta, marca", R, vec![solto(CRIAR_PASTA, P), abre(4, 2), muda(4, R), marca(0)]),
+        ("muda, abertura barrada, marca", R, vec![abre(B, 2), muda(B, R), [ABRIR, R, 0x8000_0000, 0, 3, 0x80], marca(0)]),
+        ("muda, criar novo, marca", R, vec![abre(B, 2), muda(B, R), abre(R, 1), marca(0)]),
+        ("muda, abrir sempre, marca", R, vec![abre(B, 2), muda(B, R), abre(R, 4), marca(0)]),
+        ("muda, por cima, marca", R, vec![abre(B, 2), muda(B, R), abre(R, 2), marca(0)]),
+        ("muda, por cima do oculto, marca", R, vec![[ABRIR, B, TUDO, 7, 2, 0x82], muda(B, R), abre(R, 2), marca(0)]),
+        ("muda, excluir como pasta, marca", R, vec![abre(B, 2), muda(B, R), solto(REMOVER_PASTA, R), marca(0)]),
+        ("muda, muda outro por cima, marca", R, vec![abre(B, 2), muda(B, R), abre(0, 2), [MOVER, 0, R, 1, 0, 0], marca(0)]),
+        ("muda, muda outro para ele, marca", R, vec![abre(B, 2), muda(B, R), abre(0, 2), muda(0, R), marca(0)]),
+        ("muda, abre pelo nome velho, marca", R, vec![abre(B, 2), muda(B, R), abre(B, 3), marca(0)]),
+        ("muda, usa como caminho, marca", R, vec![abre(B, 2), muda(B, R), abre(10, 2), marca(0)]),
+        ("muda, abre com outras letras, marca", 0, vec![abre(B, 2), muda(B, 0), abre(9, 3), marca(0)]),
+        ("muda, abre, pergunta com outras letras", 9, vec![abre(B, 2), muda(B, 0), abre(0, 3), marca(0)]),
+        ("muda por cima de outro, marca", R, vec![abre(R, 2), fecha(0), abre(B, 2), [MOVER, B, R, 1, 0, 0], marca(1)]),
+        ("muda, atributos de algo dentro, marca", R, vec![abre(B, 2), muda(B, R), solto(ATRIBUTOS, 10), marca(0)]),
+        ("muda, cria pasta dentro, marca", R, vec![abre(B, 2), muda(B, R), solto(CRIAR_PASTA, 10), marca(0)]),
+        ("muda, lista algo dentro, marca", R, vec![abre(B, 2), muda(B, R), solto(LISTAR, 10), marca(0)]),
+        ("muda, remove algo dentro, marca", R, vec![abre(B, 2), muda(B, R), solto(REMOVER_PASTA, 10), marca(0)]),
+        ("muda, leva algo para dentro, marca", R, vec![abre(B, 2), muda(B, R), muda(2, 10), marca(0)]),
+        ("muda, marca, algo dentro", R, vec![abre(B, 2), muda(B, R), marca(0), solto(ATRIBUTOS, 10)]),
+        ("trava, fecha, exclui, cria outro", B, vec![abre(B, 2), [TRAVAR, 0, 0, 10, 1, 0], fecha(0), solto(EXCLUIR, B), abre(B, 1), [DESTRAVAR, 1, 1000, u32::MAX, 0, 0]]),
+        ("trava, fecha, muda de nome", R, vec![abre(B, 2), [TRAVAR, 0, 0, 10, 1, 0], fecha(0), muda(B, R), abre(R, 3), [DESTRAVAR, 1, 1000, u32::MAX, 0, 0]]),
+        ("trava, fecha, perde o lugar", B, vec![abre(B, 2), [TRAVAR, 0, 0, 10, 1, 0], fecha(0), [MOVER, 2, B, 1, 0, 0], abre(B, 3), [DESTRAVAR, 1, 1000, u32::MAX, 0, 0]]),
+        ("pasta sem mudar", R, vec![solto(CRIAR_PASTA, R), abre(R, 3), marca(0)]),
+        ("pasta muda, marca", R, vec![solto(CRIAR_PASTA, P), abre(P, 3), muda(P, R), marca(0)]),
+    ];
+    let perguntas = |n: u32| -> Vec<Op> {
+        let mut v: Vec<Op> = [CRIAR_PASTA, LISTAR, REMOVER_PASTA, ATRIBUTOS, EXCLUIR].map(|t| solto(t, n)).into();
+        v.extend((1..=5).map(|d| [ABRIR, n, TUDO, 7, d, 0x80]));
+        v.push([ABRIR, n, TUDO, 7, 3, 0x0200_0000]);
+        v.extend([[MUDAR_ATRIBUTOS, n, 1, 0, 0, 0], muda(n, 2), [MOVER, 2, n, 0, 0, 0], [MOVER, 2, n, 1, 0, 0]]);
+        if n == R {
+            v.extend([solto(ATRIBUTOS, 10), solto(CRIAR_PASTA, 10), solto(LISTAR, 10), abre(10, 2)]);
+        }
+        v
+    };
+    let pasta = std::env::temp_dir().join(format!("basculante-{}", std::process::id()));
+    let mut w = Windows::novo(pasta.to_str().expect("caminho comum"));
+    let (mut certas, mut total) = (0, 0);
+    for (nome, alvo, antes) in &preparos {
+        for q in perguntas(*alvo) {
+            for f in [Formato::Fat32, Formato::ExFat] {
+                let mut n = Nosso::novo(f);
+                // O arquivo que tenta tomar o nome.
+                let ops = [&[abre(2, 2)][..], antes, &[q, q]].concat();
+                // A primeira abertura é a do arquivo de fora: os números seguintes andam um.
+                let ops: Vec<Op> = ops.iter().enumerate().map(|(i, o)| {
+                    let mut o = *o;
+                    if i > 0 && matches!(o[0], FECHAR | CONDENAR | TRAVAR | DESTRAVAR) {
+                        o[1] += 1;
+                    }
+                    o
+                }).collect();
+                let v: Vec<(Resposta, Resposta)> = ops.iter().map(|o| (w.fazer(o), n.fazer(o))).collect();
+                w.limpar();
+                total += 1;
+                if v.iter().all(|(w, n)| w == n) {
+                    certas += 1;
+                } else {
+                    let i = v.iter().position(|(w, n)| w != n).expect("há uma");
+                    println!("{nome} | {f:?} | na {} de {}: {} | Windows {:?} nosso {:?}", i + 1, ops.len(), mostrar(&ops[i]), v[i].0, v[i].1);
+                }
+            }
+        }
+    }
+    println!("{certas} de {total} respostas iguais");
+    (certas, total) = (0, 0);
+    // Datas ditas por uma abertura, e o que outra faz depois.
+    let datas = |h: u32, d: [u32; 3]| [MUDAR_DATAS, h, d[0], d[1], d[2], 0];
+    let ver = |h: u32| solto(VER_DATAS, h);
+    for grande in [0, 200] {
+        for d in [[1, 1, 1], [4, 1, 3], [0, 1, 3], [0, 0, 1], [0, 1, 0], [1, 0, 0], [4, 4, 4], [0, 0, 4], [0, 4, 0]] {
+            for (disposicao, atributos) in [(5, 0x80), (5, 0x84), (2, 0x80), (2, 0x84), (3, 0x80), (4, 0x80)] {
+                for por in 0..3 {
+                    let mut ops = vec![[ABRIR, B, TUDO, 7, 2, 0x80], [ABRIR, B, TUDO, 7, 3, 0x80]];
+                    if grande > 0 {
+                        ops.push([GRAVAR, 0, 0, grande, 1, 0]);
+                        ops.push(solto(DESCARREGAR, 0));
+                    }
+                    match por {
+                        // Com quem disse aberto; já fechado; ou dito duas vezes.
+                        0 => ops.push(datas(0, d)),
+                        1 => ops.extend([datas(0, d), fecha(0)]),
+                        _ => ops.extend([datas(0, d), datas(1, d)]),
+                    }
+                    ops.extend([[ABRIR, B, TUDO, 7, disposicao, atributos], ver(0), ver(1), ver(2), fecha(2), ver(0), ver(1)]);
+                    ops.extend([[GRAVAR, 1, 0, 10, 1, 0], ver(1), fecha(0), ver(1), fecha(1), abre(B, 3), ver(3)]);
+                    let mut n = Nosso::novo(Formato::ExFat);
+                    let v: Vec<(Resposta, Resposta)> = ops.iter().map(|o| (w.fazer(o), n.fazer(o))).collect();
+                    w.limpar();
+                    total += 1;
+                    if v.iter().all(|(w, n)| w == n) {
+                        certas += 1;
+                    } else {
+                        let so = |f: fn(&(Resposta, Resposta)) -> u32| -> Vec<String> {
+                            ops.iter().zip(&v).filter(|(o, _)| o[0] == VER_DATAS).map(|(_, r)| format!("{:03x}", f(r))).collect()
+                        };
+                        println!("datas {d:?}, {grande} bytes, disposição {disposicao} {atributos:#x}, jeito {por}\n    Windows {:?}\n    nosso   {:?}", so(|r| r.0.1), so(|r| r.1.1));
+                    }
+                }
+            }
+        }
+    }
+    _ = std::fs::remove_dir_all(&pasta);
+    println!("{certas} de {total} casos de datas iguais");
+    if std::env::args().nth(4).is_some() {
+        lembrar();
+    }
 }
 
 /// Compara e, com `arquivo`, grava as operações e as respostas para o nosso kernel repetir.

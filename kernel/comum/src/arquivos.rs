@@ -6,7 +6,7 @@ use crate::avisos::{self, Acao, Avisos};
 use crate::cache::Disco;
 use crate::partes::{Dono, Partes};
 use crate::volume::{ACESSADO, CRIADO, GRAVADO, Falha, Item, Volume, ARQUIVO, OCULTO, PASTA, SISTEMA, SO_LEITURA};
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
 
 type R<T> = Result<T, Falha>;
@@ -83,13 +83,17 @@ pub struct Arquivos<D> {
     avisos: Avisos,
     /// O tamanho de cada arquivo aberto que os avisos já contaram.
     contado: BTreeMap<u32, u64>,
+    /// Arquivos que mudaram de nome e que ninguém ainda abriu pelo nome novo.
+    nome_novo: BTreeSet<u32>,
+    /// Lugar na pasta dos arquivos fechados em que alguém já tentou travar algo.
+    ja_travados: BTreeSet<u64>,
     /// Processo por quem se trava, lê e grava. Quem usa muda antes de cada pedido.
     pub quem: u32,
 }
 
 impl<D: Disco> Arquivos<D> {
     pub fn novo(v: Volume<D>) -> Self {
-        Arquivos { v, abertos: BTreeMap::new(), proximo: 0, partes: Partes::default(), avisos: Avisos::default(), contado: BTreeMap::new(), quem: 0 }
+        Arquivos { v, abertos: BTreeMap::new(), proximo: 0, partes: Partes::default(), avisos: Avisos::default(), contado: BTreeMap::new(), nome_novo: BTreeSet::new(), ja_travados: BTreeSet::new(), quem: 0 }
     }
 
     /// Quantos estão abertos.
@@ -158,11 +162,20 @@ impl<D: Disco> Arquivos<D> {
                 self.avisar(no, avisos::NOME, Acao::Entrou);
                 return Ok((self.registrar(no, acesso, compartilha, opcoes), false));
             }
-            Err(e) => return Err(e),
+            Err(e) => return Err(self.passou(caminho, e)),
         };
+        if self.ja_travados.remove(&self.v.item(no).chave()) {
+            self.partes.usar(no);
+        }
         let tinha = self.v.item(no).tamanho;
         self.contado.entry(no).or_insert(tinha);
-        match self.conferir(no, acesso, compartilha, d, opcoes, atributos) {
+        let condenado = self.v.condenado(no);
+        let r = self.conferir(no, acesso, compartilha, d, opcoes, atributos);
+        // Medido: a abertura barrada por outra e a que só queria um arquivo novo não contam.
+        if d != CriarNovo && !condenado && r != Err(Falha::EmUso) {
+            self.nome_novo.remove(&no);
+        }
+        match r {
             Ok(()) => Ok((self.registrar(no, acesso, compartilha, opcoes), true)),
             // Aqui o Windows já tinha aberto a pasta, então a exclusão pedida acontece.
             Err(Falha::Parametro) => {
@@ -184,12 +197,41 @@ impl<D: Disco> Arquivos<D> {
                     self.avisar_tamanho(no);
                 }
                 if !self.usado(no) {
-                    self.contado.remove(&no);
+                    self.largar(no);
                 }
                 self.v.fechar(no)?;
                 Err(e)
             }
         }
+    }
+
+    /// Tentar passar por um arquivo como se fosse pasta já é usar o nome dele.
+    fn passou(&mut self, caminho: &str, e: Falha) -> Falha {
+        const BARRA: u16 = b'\\' as u16;
+        if e == Falha::CaminhoInexistente && !self.nome_novo.is_empty() {
+            let c: Vec<u16> = caminho.encode_utf16().collect();
+            let v = &self.v;
+            self.nome_novo.retain(|no| {
+                let n = v.caminho(*no);
+                c.get(n.len()) != Some(&BARRA) || !v.mesmo_nome(&c[..n.len()], n)
+            });
+        }
+        e
+    }
+
+    /// Ninguém mais tem este arquivo aberto. Que ele já teve travas continua sabido, como no Windows.
+    fn largar(&mut self, no: u32) {
+        self.contado.remove(&no);
+        self.nome_novo.remove(&no);
+        let chave = self.v.item(no).chave();
+        if self.partes.usado(no) && !self.v.apagado(no) && chave != 0 {
+            // Um limite, para a lista não crescer sem fim.
+            if self.ja_travados.len() >= 4096 {
+                self.ja_travados.pop_first();
+            }
+            self.ja_travados.insert(chave);
+        }
+        self.partes.esquecer(no);
     }
 
     fn usado(&self, no: u32) -> bool {
@@ -235,8 +277,10 @@ impl<D: Disco> Arquivos<D> {
             self.v.definir_tamanho(no, 0)?;
             let mantem = if d == CriarSempre { atributos } else { antes };
             self.v.mudar_atributos(no, mantem | ARQUIVO)?;
-            // Conta como gravação até quando já estava vazio.
-            self.v.gravado_agora(no);
+            // Medido: esvaziar o que já está vazio não mexe nas datas; criar por cima, sempre.
+            if d == CriarSempre || tinha > 0 {
+                self.v.gravado_agora(no);
+            }
             // Medido: criar por cima avisa sempre; esvaziar o que já está vazio, só o bit que volta.
             let atributos = if d == CriarSempre || self.v.item(no).atributos != antes { avisos::ATRIBUTOS } else { 0 };
             let gravou = if d == CriarSempre || tinha > 0 { avisos::GRAVACAO | avisos::ACESSO } else { 0 };
@@ -272,13 +316,13 @@ impl<D: Disco> Arquivos<D> {
         if ultimo && self.v.condenado(x.no) {
             // Uma pasta pode ter ganhado algo depois de ser marcada.
             if let Err(e) = self.apagar(x.no) {
+                self.largar(x.no);
                 self.v.fechar(x.no)?;
                 return if e == Falha::Disco { Err(e) } else { Ok(()) };
             }
         }
         if ultimo {
-            self.contado.remove(&x.no);
-            self.partes.esquecer(x.no);
+            self.largar(x.no);
         }
         self.v.fechar(x.no)
     }
@@ -442,11 +486,11 @@ impl<D: Disco> Arquivos<D> {
     pub fn ler(&mut self, a: u32, pos: u64, b: &mut [u8]) -> R<usize> {
         let no = self.com(a, LER_DADOS)?;
         self.alinhado(a, pos, b.len() as u64)?;
-        if b.is_empty() {
-            return Ok(0);
-        }
         if self.v.item(no).pasta() {
             return Err(Falha::SoArquivo);
+        }
+        if b.is_empty() {
+            return Ok(0);
         }
         self.livre(a, no, pos, b.len() as u64, false)?;
         match self.v.ler(no, pos, b)? {
@@ -469,7 +513,8 @@ impl<D: Disco> Arquivos<D> {
 
     fn livre(&self, a: u32, no: u32, pos: u64, n: u64, gravar: bool) -> R<()> {
         let dono = Dono { aberto: a, processo: self.quem };
-        if self.partes.deixa(no, dono, pos, n, gravar) { Ok(()) } else { Err(Falha::ParteTravada) }
+        // Zero bytes nunca esbarram em uma trava.
+        if n == 0 || self.partes.deixa(no, dono, pos, n, gravar) { Ok(()) } else { Err(Falha::ParteTravada) }
     }
 
     /// Trava uma parte, que pode passar do fim do arquivo.
@@ -617,10 +662,12 @@ impl<D: Disco> Arquivos<D> {
 
     /// Saber se é pasta vem antes de saber se alguém está usando.
     fn exigir(&mut self, caminho: &str, pasta: bool) -> R<()> {
-        let no = self.v.abrir(caminho)?;
+        let no = self.v.abrir(caminho).map_err(|e| self.passou(caminho, e))?;
         let (condenado, e_pasta) = (self.v.condenado(no), self.v.item(no).pasta());
         self.v.fechar(no)?;
         match (e_pasta, pasta) {
+            // Medido: com um nome que ninguém usou, o Windows vê que não é pasta antes de ver a marca.
+            (false, true) if self.nome_novo.contains(&no) => Err(Falha::NaoEPasta),
             _ if condenado => Err(Falha::AcessoNegado),
             (true, false) => Err(Falha::AcessoNegado),
             (false, true) => Err(Falha::NaoEPasta),
@@ -645,11 +692,11 @@ impl<D: Disco> Arquivos<D> {
             }
             Err(Falha::JaExiste) => {
                 let no = self.v.abrir(caminho)?;
-                let condenado = self.v.condenado(no);
+                let condenado = self.v.condenado(no) && !self.nome_novo.contains(&no);
                 self.v.fechar(no)?;
                 Err(if condenado { Falha::AcessoNegado } else { Falha::JaExiste })
             }
-            Err(e) => Err(e),
+            Err(e) => Err(self.passou(caminho, e)),
         }
     }
 
@@ -695,7 +742,12 @@ impl<D: Disco> Arquivos<D> {
                     if outro {
                         sai = Some(x.v.caminho(alvo).to_vec());
                     }
+                    let chave = x.v.item(alvo).chave();
                     x.v.fechar(alvo)?;
+                    if outro && !nega {
+                        // O lugar dele na pasta pode passar a ser de outro arquivo.
+                        x.ja_travados.remove(&chave);
+                    }
                     if nega {
                         return Err(Falha::AcessoNegado);
                     }
@@ -708,6 +760,9 @@ impl<D: Disco> Arquivos<D> {
             x.avisar_tamanho(no);
             let antigo = x.v.caminho(no).to_vec();
             x.v.renomear(no, para, substituir)?;
+            if !x.v.item(no).pasta() {
+                x.nome_novo.insert(no);
+            }
             x.avisar_troca(no, &antigo, sai.as_deref());
             let antes = x.v.item(no).atributos;
             if antes & PASTA == 0 {

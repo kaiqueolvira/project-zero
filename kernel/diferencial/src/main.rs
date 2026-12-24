@@ -87,6 +87,9 @@ fn main() {
         return processos::gravar(&a[4], total, semente);
     }
     if std::env::args().nth(3).as_deref() == Some("arquivos") {
+        if total == 0 {
+            return arquivos::marcados();
+        }
         if !arquivos::rodar(total, semente, a.get(4).map(String::as_str)) {
             std::process::exit(1);
         }
@@ -131,7 +134,7 @@ fn main() {
     if std::env::args().nth(3).as_deref() == Some("avisos") {
         // Sem sorteios, só mostra o que o Windows faz.
         if total == 0 {
-return if semente == 0 { avisos::medir() } else { avisos::casos() };
+            return if semente == 0 { avisos::medir() } else { avisos::casos() };
         }
         if !avisos::rodar(total, semente) {
             std::process::exit(1);

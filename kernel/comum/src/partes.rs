@@ -74,7 +74,6 @@ impl Partes {
     }
 
     /// Quantas travas há.
-
     pub fn total(&self) -> usize {
         self.0.len()
     }

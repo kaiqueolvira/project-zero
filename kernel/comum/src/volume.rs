@@ -293,7 +293,7 @@ impl Item {
     }
 
     /// O que identifica o item enquanto ele não muda de nome.
-    fn chave(&self) -> u64 {
+    pub(crate) fn chave(&self) -> u64 {
         self.lugares.last().copied().unwrap_or(0)
     }
 }

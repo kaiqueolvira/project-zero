@@ -162,3 +162,42 @@ fn pasta_marcada_para_sair() {
     c.a.condenar(h, false).unwrap();
     assert!(c.a.colher_avisos(v, 4096).is_err());
 }
+
+/// O nome de um arquivo marcado, usado como pasta (`basculante-diferencial 0 1 arquivos`).
+#[test]
+fn nome_novo_de_um_marcado() {
+    for usa in [false, true] {
+        let mut c = Caso::novo();
+        let h = c.abrir(RW | EXCLUIR, CriarNovo, COMUM);
+        c.a.mover("b", "r", false).unwrap();
+        assert_eq!(c.a.criar_pasta("r"), Err(Falha::JaExiste));
+        if usa {
+            c.a.atributos("r").unwrap();
+        }
+        c.a.condenar(h, true).unwrap();
+        let (cria, lista) = if usa { (Falha::AcessoNegado, Falha::AcessoNegado) } else { (Falha::JaExiste, Falha::NaoEPasta) };
+        assert_eq!(c.a.criar_pasta("r"), Err(cria));
+        assert_eq!(c.a.listar("r").err(), Some(lista));
+        assert_eq!(c.a.excluir("r", true), Err(lista));
+        assert_eq!(c.a.atributos("r"), Err(Falha::AcessoNegado));
+    }
+}
+
+#[test]
+fn trava_lembrada_depois_de_fechar() {
+    let mut c = Caso::novo();
+    let solta = |c: &mut Caso, nome: &str, trava: bool| {
+        let h = c.a.abrir(nome, RW, 7, AbrirSempre, COMUM).unwrap().0;
+        let r = c.a.destravar(h, 1000, u64::MAX);
+        if trava {
+            c.a.travar(h, 0, 10, true).unwrap();
+        }
+        c.a.fechar(h).unwrap();
+        r
+    };
+    assert_eq!(solta(&mut c, "b", true), Err(Falha::NaoTravada));
+    c.a.mover("b", "r", false).unwrap();
+    assert_eq!(solta(&mut c, "r", false), Err(Falha::TrechoImpossivel));
+    c.a.excluir("r", false).unwrap();
+    assert_eq!(solta(&mut c, "r", false), Err(Falha::NaoTravada));
+}
