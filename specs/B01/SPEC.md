@@ -39,7 +39,7 @@ O boot e o kernel são nossos dos dois lados, então nada aqui imita o Windows.
 ## Critérios de aceite
 - [x] Arquivos ELF hostis recusados sem pânico (`kernel/comum/tests/k1.rs`).
 - [x] O QEMU mostra texto do nosso kernel, na tela e na serial (casos `inicio` e `tela`).
-- [ ] A tela muda para o tamanho pedido ou para o maior que cabe nele (caso `modo_de_tela`).
+- [x] A tela muda para o tamanho pedido ou para o maior que cabe nele (caso `modo_de_tela`).
 - [x] Kernel inválido gera mensagem e não executa (caso `disco_ruim`).
 - [ ] Fontes conferidas e spec revisada por uma pessoa.
 
