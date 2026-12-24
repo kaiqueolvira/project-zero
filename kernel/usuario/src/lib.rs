@@ -350,6 +350,22 @@ pub unsafe fn ler_sem_esperar(h: i64, b: *mut u8, n: usize, o: *mut Sobreposto) 
 pub unsafe fn gravar_sem_esperar(h: i64, b: *const u8, n: usize, o: *mut Sobreposto) -> u32 {
     erro_de_arquivo(chamar5(51, [h as u64, b as u64, n as u64, 0, o as u64]))
 }
+/// Modos de `travar_parte`.
+pub const SEM_AGUARDAR: u64 = 1;
+pub const EXCLUSIVA: u64 = 2;
+/// Trava uma parte. Se é de outro, espera a vez, a não ser com `SEM_AGUARDAR`.
+pub fn travar_parte(h: i64, modo: u64, inicio: u64, n: u64) -> u32 {
+    erro_de_arquivo(chamar5(130, [h as u64, modo, inicio, n, 0]))
+}
+/// # Safety
+/// `o`, que diz o começo, precisa continuar no lugar, sem outro uso, até o pedido terminar.
+pub unsafe fn travar_sem_esperar(h: i64, modo: u64, n: u64, o: *mut Sobreposto) -> u32 {
+    erro_de_arquivo(chamar5(130, [h as u64, modo, 0, n, o as u64]))
+}
+/// O começo e o tamanho precisam ser os mesmos da trava.
+pub fn destravar_parte(h: i64, inicio: u64, n: u64) -> u32 {
+    erro_de_arquivo(chamar(131, h as u64, inicio, n, 0))
+}
 /// Cancela um pedido, ou todos com `o` nulo.
 pub fn cancelar(h: i64, o: *const Sobreposto, so_desta_thread: bool) -> u32 {
     erro_de_arquivo(chamar(52, h as u64, o as u64, so_desta_thread.into(), 0))

@@ -47,6 +47,9 @@ pub enum Falha {
     Grande,
     /// Outro programa está com ele aberto.
     EmUso,
+    /// Parte do arquivo está travada.
+    ParteTravada,
+    NaoTravada,
     /// Uma pasta não pode ir para dentro dela mesma.
     DentroDeSi,
     AcessoNegado,
@@ -75,6 +78,8 @@ impl Falha {
             Falha::SoLeitura => 19,
             Falha::SemAcesso => 1920,
             Falha::EmUso => 32,
+            Falha::ParteTravada => 33,
+            Falha::NaoTravada => 158,
             Falha::SemMemoria => 8,
             Falha::Fim => 38,
             Falha::ArquivoExiste => 80,

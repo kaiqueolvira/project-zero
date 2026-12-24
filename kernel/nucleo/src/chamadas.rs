@@ -494,7 +494,7 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
             x.espacos.get_mut(&p).ok_or(Erro::NaoEncontrado)?.tratador = a;
             Ok(0)
         }),
-        49..=56 => arquivo(numero, [a, b, c, d, e]),
+        49..=56 | 130 | 131 => arquivo(numero, [a, b, c, d, e]),
         57..=69 => fichas::atender(numero, [a, b, c, d, e]),
         70..=77 => canais::atender(numero, [a, b, c, d, e]),
         78..=90 => registro::atender(numero, [a, b, c, d, e]),
@@ -591,6 +591,26 @@ fn arquivo(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
             };
             let op = OpArquivo::NoCaminho { qual: a, a: t, b: segundo, valor: d & 0xffff_ffff };
             arquivos::pedir(Pedido { onde: e, n: if a == 6 { d } else { 0 }, ..Pedido::novo(op) })
+        }
+        // Travar uma parte: arquivo, 1 para não esperar e 2 para exclusiva, começo, tamanho e estrutura
+        // do pedido sem espera, de onde vem então o começo.
+        130 => {
+            let (objeto, aberto, assincrono) = aqui(a, LER_DADOS | GRAVAR_DADOS)?;
+            if b > 3 {
+                return Err(Erro::Parametro);
+            }
+            let op = OpArquivo::Travar { exclusiva: b & 2 != 0, espera: b & 1 == 0 };
+            let p = Pedido { objeto, aberto, n: d, pos: c, sobreposto: e, ..Pedido::novo(op) };
+            match (assincrono, e) {
+                (true, 0) => Ok(falha(87)),
+                (true, _) => arquivos::pedir_sem_esperar(p),
+                (false, _) => arquivos::pedir(p),
+            }
+        }
+        // Destravar: arquivo, começo e tamanho.
+        131 => {
+            let (objeto, aberto, _) = aqui(a, LER_DADOS | GRAVAR_DADOS)?;
+            arquivos::pedir(Pedido { objeto, aberto, pos: b, n: c, ..Pedido::novo(OpArquivo::Destravar) })
         }
         // Levar ao disco tudo o que espera.
         _ => arquivos::pedir(Pedido::novo(OpArquivo::Descarregar)),

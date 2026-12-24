@@ -3,6 +3,7 @@
 //! As respostas são as do Windows, medidas por `basculante-diferencial ... arquivos`.
 
 use crate::cache::Disco;
+use crate::partes::{Dono, Partes};
 use crate::volume::{Falha, Item, Volume, ARQUIVO, OCULTO, PASTA, SISTEMA, SO_LEITURA};
 use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
@@ -66,11 +67,14 @@ pub struct Arquivos<D> {
     pub v: Volume<D>,
     abertos: BTreeMap<u32, Aberto>,
     proximo: u32,
+    partes: Partes,
+    /// Processo por quem se trava, lê e grava. Quem usa muda antes de cada pedido.
+    pub quem: u32,
 }
 
 impl<D: Disco> Arquivos<D> {
     pub fn novo(v: Volume<D>) -> Self {
-        Arquivos { v, abertos: BTreeMap::new(), proximo: 0 }
+        Arquivos { v, abertos: BTreeMap::new(), proximo: 0, partes: Partes::default(), quem: 0 }
     }
 
     /// Quantos estão abertos.
@@ -200,6 +204,7 @@ impl<D: Disco> Arquivos<D> {
     pub fn fechar(&mut self, a: u32) -> R<()> {
         self.marcar_mudanca(a)?;
         let x = self.abertos.remove(&a).ok_or(Falha::NaoExiste)?;
+        self.partes.soltar_todas(|d| d.aberto == a);
         if x.excluir_ao_fechar && self.v.pode_apagar(x.no).is_ok() {
             self.v.condenar(x.no, true);
         }
@@ -252,10 +257,50 @@ impl<D: Disco> Arquivos<D> {
         if self.v.item(no).pasta() {
             return Err(Falha::SoArquivo);
         }
+        self.livre(a, no, pos, b.len() as u64, false)?;
         match self.v.ler(no, pos, b)? {
             0 => Err(Falha::Fim),
             n => Ok(n),
         }
+    }
+
+    fn livre(&self, a: u32, no: u32, pos: u64, n: u64, gravar: bool) -> R<()> {
+        let dono = Dono { aberto: a, processo: self.quem };
+        if self.partes.deixa(no, dono, pos, n, gravar) { Ok(()) } else { Err(Falha::ParteTravada) }
+    }
+
+    /// Trava uma parte, que pode passar do fim do arquivo.
+    pub fn travar(&mut self, a: u32, inicio: u64, n: u64, exclusiva: bool) -> R<()> {
+        let no = self.com(a, LER_DADOS | GRAVAR_DADOS)?;
+        if self.v.item(no).pasta() {
+            return Err(Falha::Parametro);
+        }
+        let dono = Dono { aberto: a, processo: self.quem };
+        if self.partes.travar(no, dono, inicio, n, exclusiva) { Ok(()) } else { Err(Falha::ParteTravada) }
+    }
+
+    pub fn destravar(&mut self, a: u32, inicio: u64, n: u64) -> R<()> {
+        let no = self.com(a, LER_DADOS | GRAVAR_DADOS)?;
+        if self.v.item(no).pasta() {
+            return Err(Falha::Parametro);
+        }
+        let dono = Dono { aberto: a, processo: self.quem };
+        if self.partes.soltar(no, dono, inicio, n) { Ok(()) } else { Err(Falha::NaoTravada) }
+    }
+
+    /// Um processo que acaba solta o que travou, mesmo que outro ainda tenha o arquivo aberto.
+    pub fn soltar_do_processo(&mut self, processo: u32) {
+        self.partes.soltar_todas(|d| d.processo == processo);
+    }
+
+    /// Diz se as travas deixam ler ou gravar um trecho, para quem o faz aos pedaços.
+    pub fn conferir_partes(&self, a: u32, pos: u64, n: u64, gravar: bool) -> R<()> {
+        self.livre(a, self.aberto(a)?.no, pos, n, gravar)
+    }
+
+    /// Quantas partes estão travadas.
+    pub fn travadas(&self) -> usize {
+        self.partes.total()
     }
 
     pub fn adiantar(&mut self, a: u32, pos: u64, n: u64) -> R<()> {
@@ -276,6 +321,7 @@ impl<D: Disco> Arquivos<D> {
         if self.v.item(no).pasta() {
             return Err(Falha::SoArquivo);
         }
+        self.livre(a, no, pos, b.len() as u64, true)?;
         self.v.gravar(no, pos, b)?;
         self.anotar_mudanca(a);
         Ok(b.len())

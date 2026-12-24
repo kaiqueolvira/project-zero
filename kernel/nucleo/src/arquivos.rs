@@ -40,6 +40,7 @@ pub const PENDENTE: u32 = 997;
 const CAMINHO_INEXISTENTE: u32 = 3;
 const OUTRO_DISCO: u32 = 17;
 const EM_USO: u32 = 32;
+const PARTE_TRAVADA: u32 = 33;
 const DESLIGADO: u32 = 1167;
 pub const NADA_A_CANCELAR: u32 = 1168;
 
@@ -52,10 +53,15 @@ pub enum Op {
     Abrir { caminho: String, acesso: u32, compartilha: u32, disposicao: Disposicao, opcoes: u32, herda: bool },
     Ler,
     Gravar,
+    /// Trava `n` bytes a partir de `pos`.
+    Travar { exclusiva: bool, espera: bool },
+    Destravar,
     /// Tamanho, posição e outras coisas de um arquivo aberto.
     NoAberto { qual: u64, valor: u64 },
     NoCaminho { qual: u64, a: String, b: String, valor: u64 },
     Fechar,
+    /// O processo acabou; o que ele travou fica livre.
+    FimDoProcesso(Id),
     Descarregar,
     /// Um disco USB ficou pronto, ou saiu o que tinha este número de série.
     Chegou,
@@ -92,6 +98,8 @@ impl Op {
             Op::Ler => Op::Ler,
             Op::Gravar => Op::Gravar,
             Op::Fechar => Op::Fechar,
+            Op::Travar { exclusiva, espera } => Op::Travar { exclusiva: *exclusiva, espera: *espera },
+            Op::Destravar => Op::Destravar,
             Op::NoAberto { qual, valor } => Op::NoAberto { qual: *qual, valor: *valor },
             _ => unreachable!("não é de um arquivo aberto"),
         }
@@ -236,9 +244,9 @@ impl Exec {
         })
     }
 
-    /// Interrompe a leitura ou a gravação pela qual a thread espera.
+    /// Interrompe a leitura, a gravação ou a trava pela qual a thread espera.
     pub fn cancelar_espera(&mut self, thread: Id) -> usize {
-        self.cancelar(|p| p.thread == thread && p.sobreposto == 0 && matches!(p.op, Op::Ler | Op::Gravar))
+        self.cancelar(|p| p.thread == thread && p.sobreposto == 0 && matches!(p.op, Op::Ler | Op::Gravar | Op::Travar { .. }))
     }
 
     /// Uma thread que acabou leva junto o que pediu.
@@ -550,6 +558,8 @@ extern "C" fn trabalhar() -> ! {
     let mut suja_desde = None;
     // Onde terminou a última leitura de cada arquivo.
     let mut leituras: BTreeMap<u32, u64> = BTreeMap::new();
+    // Quem espera uma parte travada, na ordem em que pediu.
+    let mut esperas: Vec<(u64, Pedido)> = Vec::new();
     loop {
         let agora = com(|x| x.estado.agora());
         let prazo = relogio::pulsos_ate(ESPERA_PARA_GRAVAR);
@@ -574,6 +584,7 @@ extern "C" fn trabalhar() -> ! {
             match op {
                 Op::Ler => p.op = Op::Ler,
                 Op::Gravar => p.op = Op::Gravar,
+                Op::Travar { exclusiva, espera } => p.op = Op::Travar { exclusiva, espera },
                 _ => {}
             }
             Some((Pedido { op, ..*p }, id))
@@ -605,8 +616,35 @@ extern "C" fn trabalhar() -> ! {
                 energia::fazer(m);
                 Ok(0)
             }
+            Op::FimDoProcesso(quem) => {
+                if let Ok((a, _)) = &mut volumes.sistema {
+                    a.soltar_do_processo(quem);
+                }
+                volumes.outros.values_mut().for_each(|o| o.a.soltar_do_processo(quem));
+                Ok(0)
+            }
             _ => volumes.atender(id, &p, &mut buf),
         };
+        if let (Op::Travar { espera: true, .. }, Err(PARTE_TRAVADA)) = (&p.op, r) {
+            // Os cancelados saem aqui, para a lista não crescer sem fim.
+            esperas.retain(|(id, _)| com(|x| x.vivo(*id)));
+            esperas.push((id, p));
+            continue;
+        }
+        if matches!(p.op, Op::Destravar | Op::Fechar | Op::FimDoProcesso(_) | Op::Saiu(_)) {
+            // Quem não pode ainda não segura quem vem depois.
+            esperas.retain(|(id, p)| {
+                if !com(|x| x.vivo(*id)) {
+                    return false;
+                }
+                let r = volumes.atender(*id, p, &mut buf);
+                let continua = r == Err(PARTE_TRAVADA);
+                if !continua {
+                    com(|x| x.terminar(*id, r));
+                }
+                continua
+            });
+        }
         if com(|x| x.fila().ordem.is_empty()) {
             volumes.guardar_removiveis();
         }
@@ -701,6 +739,7 @@ fn atender(
     a: &mut Arq, g: &mut Option<Guarda>, id: u64, p: &Pedido, buf: &mut [u8], numerar: &mut dyn FnMut(u32) -> u32,
 ) -> Result<u64, u32> {
     let codigo = Falha::codigo;
+    a.quem = p.processo;
     match &p.op {
         Op::Abrir { caminho, acesso, compartilha, disposicao, opcoes, herda } => {
             let (aberto, existia) = a.abrir(separar(caminho).1, *acesso, *compartilha, *disposicao, *opcoes).map_err(codigo)?;
@@ -728,6 +767,16 @@ fn atender(
         }
         Op::Ler => ler(a, id, p, buf),
         Op::Gravar => gravar(a, id, p, buf),
+        // Travar e responder são um passo só: um pedido cancelado não deixa trava para trás.
+        Op::Travar { exclusiva, .. } => com(|x| {
+            if !x.vivo(id) {
+                return Err(CANCELADO);
+            }
+            a.travar(p.aberto, p.pos, p.n, *exclusiva).map_err(codigo)?;
+            x.terminar(id, Ok(0));
+            Ok(0)
+        }),
+        Op::Destravar => a.destravar(p.aberto, p.pos, p.n).map(|_| 0).map_err(codigo),
         Op::NoAberto { qual, valor } => {
             let (o, v) = (p.aberto, *valor);
             match qual {
@@ -757,7 +806,7 @@ fn atender(
         Op::Fechar => a.fechar(p.aberto).map(|_| 0).map_err(codigo),
         Op::Descarregar => descarregar(a, g).map(|_| 0).map_err(codigo),
         // Vai junto com o resto, daqui a pouco.
-        Op::Registro | Op::Chegou | Op::Saiu(_) | Op::Energia(_) => Ok(0),
+        Op::Registro | Op::Chegou | Op::Saiu(_) | Op::Energia(_) | Op::FimDoProcesso(_) => Ok(0),
         Op::Desligar(c) => {
             let certo = descarregar(a, g).is_ok();
             let n = a.v.contas();
@@ -770,6 +819,7 @@ fn atender(
 fn ler(a: &mut Arq, id: u64, p: &Pedido, buf: &mut [u8]) -> Result<u64, u32> {
     let na_posicao = p.pos == NA_POSICAO;
     let pos = if na_posicao { a.posicao(p.aberto).map_err(Falha::codigo)? } else { p.pos };
+    a.conferir_partes(p.aberto, pos, p.n, false).map_err(Falha::codigo)?;
     let mut feito = 0;
     loop {
         let m = (p.n - feito).min(PEDACO as u64) as usize;
@@ -798,6 +848,8 @@ fn ler(a: &mut Arq, id: u64, p: &Pedido, buf: &mut [u8]) -> Result<u64, u32> {
 fn gravar(a: &mut Arq, id: u64, p: &Pedido, buf: &mut [u8]) -> Result<u64, u32> {
     let pedida = if p.pos == NA_POSICAO { a.posicao(p.aberto).map_err(Falha::codigo)? } else { p.pos };
     let pos = a.onde_gravar(p.aberto, pedida).map_err(Falha::codigo)?;
+    // Uma parte travada recusa a gravação inteira, não só o pedaço que ela toca.
+    a.conferir_partes(p.aberto, pos, p.n, true).map_err(Falha::codigo)?;
     a.caber(p.aberto, pos.saturating_add(p.n)).map_err(Falha::codigo)?;
     let mut feito = 0;
     loop {

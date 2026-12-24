@@ -12,10 +12,10 @@
 Um programa abre, lê e grava arquivos, esperando ou não pela resposta, e pode desistir de um pedido sem que nada fique para trás.
 
 ## Fora do escopo
-Portas de conclusão, funções de conclusão, trava de partes de um arquivo, aviso de mudança em pasta, dispositivos que não sejam o volume, permissões por usuário, letras de unidade e mais de um volume. Dessas, portas e funções de conclusão ficam para a A09.
+Portas de conclusão, funções de conclusão, aviso de mudança em pasta, dispositivos que não sejam o volume, permissões por usuário, letras de unidade e mais de um volume. Dessas, portas e funções de conclusão ficam para a A09.
 
 ## Fontes
-Microsoft Learn: `CreateFileW`, `ReadFile`, `WriteFile`, `CancelIo`, `CancelIoEx`, `CancelSynchronousIo`, `OVERLAPPED`, "Synchronous and Asynchronous I/O", "Creating and Opening Files", `MoveFileExW`, `DeleteFileW`, `SetFileInformationByHandle` e "System Error Codes". "Medido" quer dizer observado no Windows 11 (compilação 26300) por `kernel/diferencial`, só com funções públicas. Interface de chamadas própria e provisória. **Falta conferir as fontes na revisão.**
+Microsoft Learn: `CreateFileW`, `ReadFile`, `WriteFile`, `CancelIo`, `CancelIoEx`, `CancelSynchronousIo`, `LockFileEx`, `UnlockFileEx`, `OVERLAPPED`, "Synchronous and Asynchronous I/O", "Creating and Opening Files", `MoveFileExW`, `DeleteFileW`, `SetFileInformationByHandle` e "System Error Codes". "Medido" quer dizer observado no Windows 11 (compilação 26300) por `kernel/diferencial`, só com funções públicas. Interface de chamadas própria e provisória. **Falta conferir as fontes na revisão.**
 
 ## Comportamento
 - **R1** Abrir recebe acesso, compartilhamento, o que fazer se existe ou não, e opções. As recusas têm o mesmo código de erro e a mesma ordem de conferência do Windows (medido).

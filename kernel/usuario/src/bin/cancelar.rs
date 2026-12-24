@@ -68,6 +68,161 @@ fn nada_sobrou(antes: [i64; 4], quem: &str) {
     assert!(mudou[0] >= -8 && mudou[1] <= 40960 && mudou[2..] == [0, 0], "{quem} deixou algo: {mudou:?}");
 }
 
+extern "C" fn travar_esperando(h: u64) -> ! {
+    RESPOSTA.store(travar_parte(h as i64, EXCLUSIVA, 0, 10), SeqCst);
+    sair_da_thread(0)
+}
+
+/// O outro processo da prova das partes, com uma cópia herdada do handle.
+fn herdeiro(h: i64) -> ! {
+    assert_eq!(erro_de_arquivo(ler_arquivo(h, &mut [0; 8], 0)), 33, "a trava é do outro processo");
+    assert_eq!(destravar_parte(h, 0, 100), 158, "não é minha");
+    assert_eq!(travar_parte(h, SEM_AGUARDAR | EXCLUSIVA, 1000, 100), 0);
+    // Fica travada: quem solta é o fim do processo.
+    sair(9)
+}
+
+/// Partes travadas, com as respostas medidas por `basculante-diferencial 1 1 partes`.
+fn partes() {
+    let abrir = |opcoes| {
+        let h = abrir_arquivo(GRANDE, LEITURA | ESCRITA, COMPARTILHA_TUDO, ABRIR_EXISTENTE, opcoes);
+        assert!(h > 0, "abrir: {h}");
+        h & 0xffff_ffff
+    };
+    let mut o: [Sobreposto; 5] = core::array::from_fn(|_| Sobreposto { evento: criar_evento("", true, true), ..Default::default() });
+    let o = &raw mut o as *mut Sobreposto;
+    // SAFETY: as estruturas vivem até o fim da função, e todo pedido termina antes.
+    let s = |i: usize| unsafe { &mut *o.add(i) };
+    let pedir = |h: i64, i: usize, modo: u64, pos: u64, n: u64| {
+        s(i).pos = pos;
+        // SAFETY: como acima, e cada estrutura só tem um pedido por vez.
+        assert_eq!(unsafe { travar_sem_esperar(h, modo, n, s(i)) }, PENDENTE);
+    };
+    // Um pedido que termina logo: a resposta vem na estrutura.
+    let fim = |i: usize| {
+        assert_eq!(esperar_um(s(i).evento, 5000), 0, "a trava {i} não veio");
+        s(i).ver().0
+    };
+    let ja = |h: i64, i: usize, modo: u64, pos: u64, n: u64| {
+        pedir(h, i, modo | SEM_AGUARDAR, pos, n);
+        fim(i)
+    };
+    // Um pedido atendido depois garante que a dona do volume viu os anteriores.
+    let espera = |i: usize| {
+        assert_eq!(no_caminho(3, GRANDE, 0), 0x20);
+        assert_eq!((esperar_um(s(i).evento, 0), s(i).ver()), (DESLIGADO, (PENDENTE, 0)), "a trava {i} não esperou");
+    };
+
+    let (a, b, c) = (abrir(SEM_ESPERAR), abrir(SEM_ESPERAR), abrir(SEM_ESPERAR));
+    assert_eq!(travar_parte(a, EXCLUSIVA, 0, 100), 87, "sem a estrutura não há como");
+    assert_eq!(ja(a, 0, EXCLUSIVA, 0, 100), 0);
+    pedir(b, 1, EXCLUSIVA, 50, 100);
+    espera(1);
+    assert_eq!(ja(c, 2, EXCLUSIVA, 50, 10), 33);
+    assert_eq!(ja(c, 2, EXCLUSIVA, 120, 10), 0, "quem espera não trava nada ainda");
+    assert_eq!(destravar_parte(c, 120, 10), 0);
+    assert_eq!(cancelar(b, s(1), false), 0);
+    assert_eq!((esperar_um(s(1).evento, 0), s(1).ver()), (0, (CANCELADO, 0)));
+    pedir(b, 1, EXCLUSIVA, 0, 100);
+    espera(1);
+    assert_eq!(destravar_parte(a, 0, 100), 0);
+    assert_eq!(fim(1), 0);
+    assert_eq!(ja(a, 0, 0, 0, 1), 33, "quem esperava é o novo dono");
+
+    // A fila é por ordem de chegada, e fechar o arquivo também solta.
+    pedir(a, 0, EXCLUSIVA, 0, 100);
+    pedir(c, 2, EXCLUSIVA, 0, 100);
+    assert_eq!(destravar_parte(b, 0, 100), 0);
+    assert_eq!(fim(0), 0);
+    espera(2);
+    fechar(a);
+    assert_eq!(fim(2), 0);
+    assert_eq!(destravar_parte(c, 0, 100), 0);
+
+    // Quem já pode não espera por quem ainda não pode.
+    let a = abrir(SEM_ESPERAR);
+    assert_eq!((ja(a, 0, EXCLUSIVA, 0, 100), ja(a, 3, EXCLUSIVA, 200, 100)), (0, 0));
+    pedir(b, 1, EXCLUSIVA, 0, 300);
+    pedir(c, 2, EXCLUSIVA, 200, 100);
+    assert_eq!(destravar_parte(a, 200, 100), 0);
+    assert_eq!(fim(2), 0);
+    espera(1);
+    assert_eq!((destravar_parte(a, 0, 100), destravar_parte(c, 200, 100)), (0, 0));
+    assert_eq!(fim(1), 0);
+    assert_eq!(destravar_parte(b, 0, 300), 0);
+
+    // Divididas e exclusivas.
+    assert_eq!(ja(a, 0, 0, 0, 100), 0);
+    pedir(b, 1, EXCLUSIVA, 0, 100);
+    assert_eq!(ja(c, 2, 0, 0, 100), 0, "uma dividida nova passa por quem espera");
+    assert_eq!(destravar_parte(a, 0, 100), 0);
+    espera(1);
+    assert_eq!(destravar_parte(c, 0, 100), 0);
+    assert_eq!(fim(1), 0);
+    pedir(b, 3, EXCLUSIVA, 0, 100);
+    espera(3);
+    fechar(b);
+    assert_eq!(fim(3), CANCELADO, "fechar acaba com a própria espera");
+
+    // Outra abertura, uma cópia do handle e outro processo.
+    let e = abrir(0);
+    let d = chamar5(49, [GRANDE.as_ptr() as u64, GRANDE.len() as u64, u64::from(LEITURA | ESCRITA) | 7 << 32, u64::from(ABRIR_EXISTENTE) << 32, 1]);
+    assert!(d > 0, "abrir para herdar: {d}");
+    let d = d & 0xffff_ffff;
+    let copia = duplicar(d, None);
+    assert_eq!(travar_parte(d, EXCLUSIVA, 0, 100), 0);
+    let ler = |h: i64| erro_de_arquivo(ler_arquivo(h, &mut [0; 8], 0));
+    assert_eq!((ler(copia), ler(e)), (0, 33));
+    // Um pedido maior que um pedaço é conferido inteiro antes de começar.
+    const DOIS_PEDACOS: usize = 128 << 10;
+    let area = alocar(DOIS_PEDACOS as u64);
+    assert!(area > 0);
+    // SAFETY: área nossa, recém-alocada e zerada, que só este trecho usa.
+    let grande = unsafe { core::slice::from_raw_parts_mut(area as *mut u8, DOIS_PEDACOS) };
+    assert_eq!(travar_parte(d, EXCLUSIVA, 100_000, 10), 0);
+    assert_eq!(erro_de_arquivo(ler_arquivo(e, grande, 200)), 33);
+    assert!(grande.iter().all(|b| *b == 0), "leu um pedaço antes de falhar");
+    // Se gravasse algo, a imagem do disco não bateria no fim.
+    assert_eq!(erro_de_arquivo(gravar_arquivo(e, grande, 200)), 33);
+    assert_eq!((destravar_parte(d, 100_000, 10), liberar(area as u64, 0, 0x8000)), (0, 0));
+    let (p, t) = criar_processo_com("cancelar", 2 | (d as u64) << 8, 4).expect("herdeiro");
+    fechar(t);
+    assert_eq!(esperar_um(p, SEM_LIMITE), 0);
+    assert_eq!(codigo(p), 9);
+    fechar(p);
+    // O fim do processo e a soltura são quase juntos; quem espera recebe.
+    assert_eq!(travar_parte(e, EXCLUSIVA, 1000, 100), 0);
+    assert_eq!(ler(e), 33, "a trava do pai fica");
+    fechar(copia);
+    assert_eq!(ler(e), 33, "fechar uma cópia não solta");
+
+    // Uma espera comum, solta por outra thread.
+    RESPOSTA.store(u32::MAX, SeqCst);
+    let t = criar_thread(travar_esperando, e as u64);
+    while cancelar_espera(t) != 0 {
+        ceder();
+    }
+    juntar(t);
+    assert_eq!(RESPOSTA.load(SeqCst), CANCELADO);
+
+    // Esperas canceladas em massa não deixam pedido, trava nem memória.
+    let mut base = [0; 4];
+    for v in 0..1500 {
+        if v == 500 {
+            base = medir();
+        }
+        pedir(a, v % 2, EXCLUSIVA, 0, 100);
+        assert_eq!(cancelar(a, s(v % 2), false), 0);
+    }
+    nada_sobrou(base, "esperas por partes");
+    [a, c, d, e].iter().for_each(|h| assert_eq!(fechar(*h), 0));
+    let h = abrir(0);
+    assert_eq!(travar_parte(h, SEM_AGUARDAR | EXCLUSIVA, 0, u64::MAX), 0, "nenhuma trava ficou");
+    assert_eq!(fechar(h), 0);
+    (0..5).for_each(|i| _ = fechar(s(i).evento));
+    diga!("[cancelar] partes travadas como no Windows");
+}
+
 fn juntar(t: i64) {
     assert_eq!(esperar_um(t, SEM_LIMITE), 0);
     fechar(t);
@@ -75,6 +230,9 @@ fn juntar(t: i64) {
 
 #[no_mangle]
 extern "C" fn inicio(filho: u64) -> ! {
+    if filho & 0xff == 2 {
+        herdeiro((filho >> 8) as i64);
+    }
     let area = alocar(4 * PEDIDO as u64);
     assert!(area > 0);
     // Usa toda a memória uma vez, para ela não mudar as contas depois.
@@ -177,6 +335,8 @@ extern "C" fn inicio(filho: u64) -> ! {
     juntar(t);
     assert_eq!(RESPOSTA.load(SeqCst), CANCELADO);
     fechar(ARQUIVO.load(SeqCst));
+
+    partes();
 
     // O arquivo é maior que o cache do kernel. Lido inteiro, o deixa cheio, e a conta da memória
     // passa a mostrar só o que os pedidos usam.

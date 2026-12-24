@@ -9,6 +9,8 @@ mod acessos;
 mod arquivos;
 #[cfg(windows)]
 mod cancelar;
+#[cfg(windows)]
+mod partes;
 mod falhas;
 #[cfg(windows)]
 mod afinidade;
@@ -108,6 +110,16 @@ fn main() {
             std::process::exit(1);
         }
         println!("CANCELAMENTO IGUAL AO WINDOWS");
+        return;
+    }
+    if std::env::args().nth(3).as_deref() == Some("partes-filho") {
+        partes::filho(total as usize);
+    }
+    if std::env::args().nth(3).as_deref() == Some("partes") {
+        if !partes::rodar() {
+            std::process::exit(1);
+        }
+        println!("PARTES TRAVADAS IGUAIS AO WINDOWS");
         return;
     }
     if std::env::args().nth(3).as_deref() == Some("tempo") {

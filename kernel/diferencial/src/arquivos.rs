@@ -39,6 +39,8 @@ extern "system" {
     fn SetFileInformationByHandle(h: H, qual: u32, b: *const c_void, n: u32) -> i32;
     fn GetFileSizeEx(h: H, n: *mut i64) -> i32;
     fn FlushFileBuffers(h: H) -> i32;
+    fn LockFileEx(h: H, modo: u32, r: u32, n: u32, n_alto: u32, o: *mut Sobreposto) -> i32;
+    fn UnlockFileEx(h: H, r: u32, n: u32, n_alto: u32, o: *mut Sobreposto) -> i32;
     fn GetFileAttributesW(n: *const u16) -> u32;
     fn SetFileAttributesW(n: *const u16, a: u32) -> i32;
     fn DeleteFileW(n: *const u16) -> i32;
@@ -75,11 +77,14 @@ const MOVER: u32 = 11;
 const CONDENAR: u32 = 12;
 const LISTAR: u32 = 13;
 const DESCARREGAR: u32 = 14;
+const TRAVAR: u32 = 15;
+const DESTRAVAR: u32 = 16;
 
 fn mostrar(o: &Op) -> String {
-    const N: [&str; 15] = [
+    const N: [&str; 17] = [
         "abrir", "fechar", "ler", "gravar", "tamanho", "ver tamanho", "atributos", "mudar atributos", "excluir",
         "criar pasta", "remover pasta", "mover", "condenar", "listar", "descarregar",
+        "travar", "destravar",
     ];
     let com_nome = matches!(o[0], ABRIR | ATRIBUTOS..=MOVER | LISTAR);
     let a = if com_nome { NOMES[o[1] as usize].to_string() } else { format!("h{}", o[1]) };
@@ -89,6 +94,16 @@ fn mostrar(o: &Op) -> String {
 
 fn resumo(b: &[u8]) -> u32 {
     b.iter().fold(b.len() as u32, |r, x| r.wrapping_mul(31).wrapping_add((*x).into()))
+}
+
+/// Começos e tamanhos de trava além dos 32 bits, para os extremos.
+fn longo(v: u32) -> u64 {
+    match v {
+        u32::MAX => u64::MAX,
+        0xffff_fffe => i64::MAX as u64,
+        0xffff_fffd => 1 << 63,
+        v => v.into(),
+    }
 }
 
 /// Resumo de uma lista de nomes, sem depender da ordem.
@@ -176,6 +191,8 @@ impl Nosso {
             MOVER => a.mover(nome, NOMES[x as usize], y != 0).map(certo),
             CONDENAR => a.condenar(h?, x != 0).map(certo),
             LISTAR => a.listar(nome).map(|v| (0, resumo_da_lista(v.iter().map(|i| (i.texto(), i.pasta())).collect()))),
+            TRAVAR => a.travar(h?, longo(x), longo(y), z != 0).map(certo),
+            DESTRAVAR => a.destravar(h?, longo(x), longo(y)).map(certo),
             _ => a.descarregar(h?).map(certo),
         })
     }
@@ -219,7 +236,7 @@ impl Windows {
                     }
                     if h == RUIM { HANDLE_RUIM } else { r(CloseHandle(h), 0) }
                 }
-                _ if h == RUIM && matches!(tipo, LER..=VER_TAMANHO | CONDENAR | DESCARREGAR) => HANDLE_RUIM,
+                _ if h == RUIM && matches!(tipo, LER..=VER_TAMANHO | CONDENAR | DESCARREGAR..=DESTRAVAR) => HANDLE_RUIM,
                 LER => {
                     let mut b = vec![0; y as usize];
                     let mut o = Sobreposto { pos: x.into(), ..Default::default() };
@@ -269,6 +286,13 @@ impl Windows {
                     FindClose(f);
                     (0, resumo_da_lista(v))
                 }
+                TRAVAR | DESTRAVAR => {
+                    let mut o = Sobreposto { pos: longo(x), ..Default::default() };
+                    let (n, alto) = (longo(y) as u32, (longo(y) >> 32) as u32);
+                    // 1: não esperar; 2: exclusiva.
+                    let modo = 1 | if z != 0 { 2 } else { 0 };
+                    r(if tipo == TRAVAR { LockFileEx(h, modo, 0, n, alto, &mut o) } else { UnlockFileEx(h, 0, n, alto, &mut o) }, 0)
+                }
                 _ => r(FlushFileBuffers(h), 0),
             }
         }
@@ -297,7 +321,20 @@ fn sortear(s: &mut Sorte, abertos: u32) -> Op {
     let h = |s: &mut Sorte| if abertos == 0 { 0 } else { abertos - 1 - (s.ate(4) as u32).min(abertos - 1) };
     let n = nome(s);
     let (g, r, w) = (h(s), 0x8000_0000u32, 0x4000_0000u32);
-    match s.ate(32) {
+    // Poucos trechos, para as travas se cruzarem e as solturas acertarem.
+    let trecho = |s: &mut Sorte| {
+        let i = [0, 0, 1000, 1000, 2000, 500, 8000, 0xffff_fffe, 0xffff_fffd, u32::MAX][s.ate(10)];
+        (i, [0, 1, 500, 1000, 1000, 1000, 3000, 0xffff_fffe, 0xffff_fffd, u32::MAX][s.ate(10)])
+    };
+    match s.ate(39) {
+        32..=35 => {
+            let (i, n) = trecho(s);
+            [TRAVAR, g, i, n, s.ate(2) as u32, 0]
+        }
+        36..=38 => {
+            let (i, n) = trecho(s);
+            [DESTRAVAR, g, i, n, 0, 0]
+        }
         0..=9 => {
             let acesso = [r, w, r | w, r | w, 0, 0x1_0000, r | 0x1_0000, 4, 0x20, 0x1000_0000, 2, 1][s.ate(12)];
             let comp = [7, 7, 7, 3, 1, 0, 2, 5][s.ate(8)];
