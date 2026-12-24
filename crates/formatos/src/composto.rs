@@ -235,7 +235,7 @@ impl<'a> Composto<'a> {
     }
 }
 
-fn numeros(bytes: &[u8]) -> impl Iterator<Item = u32> + '_ {
+pub(crate) fn numeros(bytes: &[u8]) -> impl Iterator<Item = u32> + '_ {
     bytes
         .as_chunks::<4>()
         .0

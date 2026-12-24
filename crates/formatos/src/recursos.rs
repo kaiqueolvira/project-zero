@@ -3,7 +3,20 @@
 use crate::leitor::{Erro, Leitor};
 use crate::pe::{Executavel, DIRETORIO_RECURSOS};
 
+pub mod aceleradores;
+pub mod dialogo;
+pub mod icone;
+pub mod menu;
+pub mod png;
+
+pub const TIPO_CURSOR: u16 = 1;
+pub const TIPO_ICONE: u16 = 3;
+pub const TIPO_MENU: u16 = 4;
+pub const TIPO_DIALOGO: u16 = 5;
 pub const TIPO_TABELA_TEXTOS: u16 = 6;
+pub const TIPO_ACELERADORES: u16 = 9;
+pub const TIPO_GRUPO_CURSORES: u16 = 12;
+pub const TIPO_GRUPO_ICONES: u16 = 14;
 pub const TIPO_VERSAO: u16 = 16;
 
 /// Teto de trabalho contra árvores que apontam várias vezes para o mesmo galho.
@@ -121,6 +134,17 @@ fn unidades(bytes: &[u8]) -> Vec<u16> {
         .collect()
 }
 
+/// Texto UTF-16 terminado em zero; o terminador é consumido e não volta.
+fn texto_ate_zero(l: &mut Leitor) -> Result<Vec<u16>, Erro> {
+    let mut texto = Vec::new();
+    loop {
+        match l.u16()? {
+            0 => return Ok(texto),
+            u => texto.push(u),
+        }
+    }
+}
+
 /// Textos de um bloco do tipo 6, com seus números. Posições vazias são omitidas.
 pub fn textos(numero_bloco: u16, dados: &[u8]) -> Result<Vec<(u16, Vec<u16>)>, Erro> {
     let mut l = Leitor::em(dados, 0);
@@ -182,13 +206,7 @@ fn bloco_versao(
         return Err(erro("informação de versão funda demais"));
     }
     let mut l = Leitor::em(&dados[..fim], inicio + 6);
-    let mut chave = Vec::new();
-    loop {
-        match l.u16()? {
-            0 => break,
-            u => chave.push(u),
-        }
-    }
+    let chave = texto_ate_zero(&mut l)?;
     let valor = alinhar(l.posicao());
     // O tamanho do valor conta caracteres quando ele é texto.
     let bytes_valor = if em_texto {
