@@ -49,7 +49,7 @@ pub fn ligar_msix(l: Lugar, vetor: u8) -> Result<(), &'static str> {
         .map_err(|_| "não mapeou a tabela MSI-X")?;
     let v = Portas.ler(l, p);
     Portas.gravar(l, p, v & !(1 << 30) | 1 << 31);
-    let destino = 0xfee0_0000 | u32::from(relogio::identidade()) << 12;
+    let destino = 0xfee0_0000 | relogio::destino() << 12;
     for (i, v) in [destino, 0, u32::from(vetor), 0].into_iter().enumerate() {
         // SAFETY: os 16 bytes da entrada 0, mapeados acima.
         unsafe { (e as *mut u32).add(i).write_volatile(v) }
@@ -62,7 +62,7 @@ pub fn ligar_msi(l: Lugar, vetor: u8) -> Result<(), &'static str> {
     let p = capacidades(&mut Portas, l).find(|c| c.1 == 5).ok_or("sem MSI")?.0;
     let v = Portas.ler(l, p);
     let de_64 = v & 1 << 23 != 0;
-    Portas.gravar(l, p + 4, 0xfee0_0000 | u32::from(relogio::identidade()) << 12);
+    Portas.gravar(l, p + 4, 0xfee0_0000 | relogio::destino() << 12);
     if de_64 {
         Portas.gravar(l, p + 8, 0);
     }

@@ -90,10 +90,12 @@ extern "C" fn entrada_kernel(e: *const Entrega) -> ! {
 
     let a = firmware::ler(e.rsdp, e.limite_espelho);
     let Some(c) = a.controladores else { panic!("a ACPI não descreveu os controladores") };
-    if let Err(m) = relogio::iniciar(c.local) {
+    let locais = &c.locais[..(c.processadores as usize).min(c.locais.len())];
+    if let Err(m) = relogio::iniciar(c.local, locais.iter().copied().max().unwrap_or(0)) {
         panic!("relógio: {m}");
     }
     let (execucao, acesso) = cpu::proteger_do_usuario();
+    diga!("interrupções: modo {}", if relogio::em_x2() { "x2APIC" } else { "comum" });
     diga!("proteção contra programas: execução {execucao}, acesso {acesso}");
     let teste = e.opcoes & OPCAO_TESTE != 0;
     let modulos = &e.modulos[..(e.total_modulos as usize).min(MAXIMO_MODULOS)];

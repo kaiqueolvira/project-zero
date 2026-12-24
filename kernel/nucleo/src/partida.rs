@@ -113,6 +113,10 @@ pub fn ligar_outros(e: &Entrega, c: &Controladores) -> usize {
     let Some(tabela) = tabela else { return 1 };
     let mut ligados = 1;
     for &local in outros {
+        if local > 254 && !relogio::em_x2() {
+            diga!("processadores: o de número {local} precisa do modo x2APIC");
+            continue;
+        }
         if !preparar(ligados, pagina, tabela) {
             diga!("processadores: faltou memória");
             break;

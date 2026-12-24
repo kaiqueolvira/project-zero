@@ -74,7 +74,7 @@ pub struct Controladores {
     pub local: u64,
     pub processadores: u32,
     /// Número do controlador local de cada um.
-    pub locais: [u8; MAXIMO_PROCESSADORES],
+    pub locais: [u32; MAXIMO_PROCESSADORES],
     /// Endereço e primeira entrada do primeiro controlador de E/S.
     pub entrada_saida: Option<(u64, u32)>,
     pub trocas: [Troca; MAXIMO_TROCAS],
@@ -89,6 +89,16 @@ pub fn controladores(t: &[u8]) -> Option<Controladores> {
         local: u64::from(u32::from_le_bytes(campo(t, 36)?)),
         ..Default::default()
     };
+    let por = |c: &mut Controladores, local: u32| {
+        // O mesmo processador pode aparecer nas duas formas.
+        let ja = &c.locais[..(c.processadores as usize).min(MAXIMO_PROCESSADORES)];
+        if !ja.contains(&local) {
+            if let Some(l) = c.locais.get_mut(c.processadores as usize) {
+                *l = local;
+            }
+            c.processadores += 1;
+        }
+    };
     let mut p = 44;
     while p + 2 <= t.len() {
         let n = t[p + 1] as usize;
@@ -98,11 +108,10 @@ pub fn controladores(t: &[u8]) -> Option<Controladores> {
         }
         match item[0] {
             // Processador: bit 0 = ligado.
-            0 if u32::from_le_bytes(campo(item, 4)?) & 1 != 0 => {
-                if let Some(l) = c.locais.get_mut(c.processadores as usize) {
-                    *l = item[3];
-                }
-                c.processadores += 1;
+            0 if u32::from_le_bytes(campo(item, 4)?) & 1 != 0 => por(&mut c, item[3].into()),
+            // O mesmo, com número de 32 bits, para o modo x2APIC.
+            9 if u32::from_le_bytes(campo(item, 8)?) & 1 != 0 => {
+                por(&mut c, u32::from_le_bytes(campo(item, 4)?));
             }
             1 if c.entrada_saida.is_none() => {
                 c.entrada_saida = Some((

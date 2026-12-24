@@ -237,8 +237,8 @@ fn acpi_tabelas() {
     let mut c = Vec::new();
     c.extend(0xfee0_0000u32.to_le_bytes());
     c.extend(1u32.to_le_bytes());
-    for ligado in [1u8, 1, 0] {
-        c.extend([0, 8, 0, 0, ligado, 0, 0, 0]);
+    for (local, ligado) in [(0, 1u8), (1, 1), (2, 0)] {
+        c.extend([0, 8, 0, local, ligado, 0, 0, 0]);
     }
     c.extend([1, 12, 0, 0, 0, 0, 0xc0, 0xfe, 0, 0, 0, 0]);
     c.extend([2, 10, 0, 9, 9, 0, 0, 0, 13, 0]);
@@ -281,6 +281,13 @@ fn acpi_energia() {
         acpi::energia(&tabela(b"FACP", &c))
     };
     assert_eq!(com(1 << 4).map(|e| (e.0.botao, e.0.reinicio)), Some((false, None)));
+    // Número de 32 bits: um repetido, um desligado e um novo.
+    for (local, ligado) in [(0u32, 1u32), (299, 0), (300, 1)] {
+        c.extend([9, 16, 0, 0]);
+        [local, ligado, 7].iter().for_each(|v| c.extend(v.to_le_bytes()));
+    }
+    let r = acpi::controladores(&tabela(b"APIC", &c)).unwrap();
+    assert_eq!((r.processadores, &r.locais[..3]), (3, &[0, 1, 300][..]));
     assert_eq!(com(1 << 20), None);
     for n in 0..112 {
         acpi::energia(&tabela(b"FACP", &c[..n]));

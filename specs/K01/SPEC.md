@@ -12,7 +12,7 @@
 O kernel recebe falhas do processador e interrupções, conta o tempo e usa todos os processadores.
 
 ## Fora do escopo
-x2APIC, economia de energia, data e hora, computador real.
+Economia de energia do processador e computador real. A data e a hora estão na K04.
 
 ## Fontes
 - Intel SDM, volume 3: interrupções, gerenciamento de tarefas, APIC e início de vários processadores.
@@ -31,7 +31,7 @@ x2APIC, economia de energia, data e hora, computador real.
 - **R7** Só um processador por vez roda código do kernel (trava única). Os programas rodam em todos ao mesmo tempo.
 - **R8** Mudar a memória de um processo só termina quando todos os processadores que o rodam esqueceram a tradução antiga.
 - **R9** O texto sai pela serial COM1 e pela tela, com letras desenhadas para o projeto. Porta serial com defeito não prende o kernel.
-- **R10** Controlador em modo x2APIC é recusado com mensagem.
+- **R10** O controlador de interrupções funciona nos dois modos. O x2APIC é usado quando o firmware já o ligou, quando algum processador tem número acima de 254 e em máquina virtual que o ofereça. Em computador real, fora desses casos, fica o modo comum, porque a Intel pede que o x2APIC venha com o remapeamento de interrupções, que não temos. As interrupções dos dispositivos vão para o primeiro processador; se o número dele passar de 254, o kernel para com mensagem.
 - **R11** Um programa pode pedir um pulso mais curto, em milissegundos inteiros a partir de 1. O sistema usa o menor pedido em vigor; de 16 ms para cima, vale o pulso comum. O tempo é contado em partes de 1/1024 s, então 1 ms vira 0,977 ms.
 - **R12** Pedidos contam por programa e por valor. Desistir de um valor que não está pedido é erro, assim como pedir zero (medido). Os pedidos acabam com o programa.
 - **R13** Só as esperas de quem pediu ficam mais precisas (medido). As dos outros continuam no ritmo do pulso comum.
@@ -48,6 +48,7 @@ Cada programa pode ter até 32 valores diferentes pedidos ao mesmo tempo; o Wind
 - [x] Esperas de 1, 16, 20 e 50 ms na faixa medida no Windows (caso `programas`).
 - [x] Relógio estável por 1 h, em 4 núcleos (caso `relogio`, no processador real, com o pulso de 15,625 ms): 3664,97 s no computador e 3665,00 s no kernel; pior diferença momentânea de 250 ms. Feita antes do pulso ajustável; falta repetir.
 - [x] Pulso de 1 ms: esperas de 1, 5 e 20 ms atrasam menos de 2 ms, e outro programa segue no ritmo comum, com o processador imitado (caso `pulso`). Falta provar no processador real.
+- [x] Modo x2APIC com quatro processadores, e com um de número 256 (caso `x2apic`).
 - [ ] Fontes conferidas e spec revisada por uma pessoa.
 
 ## Revisão

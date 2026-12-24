@@ -212,6 +212,19 @@ def caso_conversa(pasta):
         assert m.esperar_fim(150) == CERTO, m.texto()[-1500:]
         t = m.texto()
     print("   ", *re.findall(r"\[conversa\] (.*)", t), sep="\n    ")
+def caso_x2apic(pasta):
+    """Controlador de interrupções no modo x2APIC, e um processador que só ele alcança."""
+    cpu = ["-cpu", "qemu64,+smep,+smap,+x2apic"]
+    # Dois soquetes de 129 núcleos: o segundo soquete começa no número 256.
+    longe = ["-smp", "1,sockets=2,cores=129,threads=1,maxcpus=258",
+             "-device", "qemu64-x86_64-cpu,smep=on,smap=on,x2apic=on,socket-id=1,core-id=0,thread-id=0"]
+    for nome, extras, n in [("quatro", cpu, 4), ("longe", cpu + longe, 2)]:
+        with Maquina(pasta, com_programas("eventos"), extras) as m:
+            assert m.esperar_fim(100) == CERTO, nome
+            t = m.texto()
+        tem(t, "interrupções: modo x2APIC", f"processadores: {n} ligados de {n}")
+
+
 
 
 def caso_registro(pasta):
