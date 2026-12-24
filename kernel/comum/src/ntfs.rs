@@ -1,4 +1,4 @@
-//! Leitura de volumes NTFS (spec D06). Nada aqui grava.
+//! Leitura de volumes NTFS (spec D06). Nada aqui grava: isso é com `gravar` (spec D07).
 //!
 //! Tudo o que vem do disco é conferido: um volume estragado dá erro, nunca derruba o kernel.
 
@@ -7,6 +7,11 @@ use crate::volume::{Falha, Item, OCULTO, PASTA, SISTEMA, SO_LEITURA, ARQUIVO};
 use alloc::collections::BTreeSet;
 use alloc::vec;
 use alloc::vec::Vec;
+
+mod diario;
+pub mod gravar;
+#[cfg(test)]
+mod testes;
 
 type R<T> = Result<T, Falha>;
 
