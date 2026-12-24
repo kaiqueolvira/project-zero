@@ -1,6 +1,8 @@
 //! Chamadas ao kernel e o mínimo para escrever um programa. Interface nossa e provisória.
 #![no_std]
 
+pub mod contas;
+
 use core::arch::asm;
 use core::fmt::{self, Write};
 use core::net::{IpAddr, SocketAddr};

@@ -200,7 +200,7 @@ def caso_quem(pasta):
 
 def caso_sessoes(pasta):
     """Dois usuários em sessões separadas: nenhum alcança o que é do outro, e um sai sem afetar o outro."""
-    with Maquina(pasta, com_programas("sessoes")) as m:
+    with Maquina(pasta, com_programas("sessoes", "entrada")) as m:
         assert m.esperar_fim(100) == CERTO, m.texto()[-1500:]
         t = m.texto()
     print("   ", *re.findall(r"\[sessoes\] (.*)", t), sep="\n    ")

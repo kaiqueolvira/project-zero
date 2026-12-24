@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | rascunho; código em `kernel/comum/src/estado/sessoes.rs` e `kernel/contas/` |
+| Estado | rascunho; código em `kernel/comum/src/estado/sessoes.rs`, `kernel/contas/` e `kernel/usuario/src/{contas.rs,bin/entrada.rs}` |
 | Analista | sessão assistida por IA, 24/12/2026 |
 | Revisor | pendente |
 | Exceção da seção 4 usada? | não |
@@ -32,12 +32,18 @@ RFC 9106 (Argon2) e a recomendação de custo da OWASP para guardar senhas. Micr
 - **R8** A ficha da conta comum não tem privilégios de sistema e tem integridade comum.
 - **R9** As contas ficam no registro, em uma chave que só o sistema abre. A lista dela é trocada depois de criada: na criação, somam-se as regras herdadas da raiz, que deixam todos lerem.
 
+### Serviço de entrada
+- **R10** Um serviço da sessão zero recebe conta, senha e programa pela porta `Global\entrada`. Se a senha confere, abre a sessão, faz a ficha e começa o programa. Quem pediu ganha só o direito de esperar pelo programa e ver como ele terminou.
+- **R11** Pedido cortado ou sem sentido: 87. Programa que não existe: 2. Nome de conta com barra é recusado, porque levaria a outra chave.
+- **R12** Um pedido por vez, o que limita quantas senhas se tentam. São até 16 ligações; na seguinte, sai a mais antiga, para que quem fica calado não tranque os outros.
+
 ## Interface
 Chamadas próprias e provisórias: 106 (nova sessão, sessão de um processo e encerrar uma sessão) e 107 (bytes sorteados).
 
 ## Dúvidas abertas
 - **A biblioteca de R6 não tem auditoria que tenhamos achado** (buscas de 24/12/2026), e a regra do projeto pede uma. O dono do projeto autorizou o uso assim mesmo em 24/12/2026. Reavaliar na S02. As 12 peças que ela traz são MIT ou Apache-2.0.
-- Conferir a senha ainda é parte do programa de teste. Falta o serviço que recebe o pedido de entrada, cria a sessão e começa o primeiro programa.
+- As contas ainda são criadas pelo programa de teste. Criar, mudar a senha e apagar por um administrador depende das funções públicas da trilha A.
+- O serviço ainda não começa sozinho com o sistema: falta o gerenciador de serviços (C05).
 - Sem o gerador do processador, o sorteio de R6 vem só do contador de ciclos, que é fraco.
 - A senha fica na memória do programa depois de conferida; falta apagá-la.
 - FAT32 e exFAT não têm permissões, então **os arquivos de um usuário não ficam protegidos do outro**. Isso depende da gravação em NTFS (D07).

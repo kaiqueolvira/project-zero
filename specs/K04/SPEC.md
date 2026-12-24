@@ -40,7 +40,7 @@ Microsoft Learn: "Synchronization Objects", "Wait Functions", "Mutex Objects", "
 - [x] Herança de handles entre processos (caso `programas`).
 - [x] Temporizadores (R10 a R14) testados no computador comum; permissões iguais às do Windows (`acessos`, só as duas operações novas).
 - [ ] Temporizadores comparados com o Windows (`diferencial`, modo `temporizadores`). Em 24/12/2026, a primeira execução achou a diferença de R14, já corrigida, mas muitas sequências ficaram sem resposta por atraso do computador. **Falta repetir.**
-- [ ] Temporizadores dentro do kernel (caso `horario`). **Escrito, mas nunca compilado nem rodado.**
+- [x] Temporizadores dentro do kernel (caso `horario`, em 24/12/2026).
 - [ ] Testes de N05 passam no kernel próprio. A N05 ainda não existe.
 - [ ] Fontes conferidas e spec revisada por uma pessoa.
 

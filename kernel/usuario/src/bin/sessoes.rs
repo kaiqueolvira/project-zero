@@ -2,7 +2,7 @@
 #![no_std]
 #![no_main]
 
-use basculante_contas::{Bloco, Guardada, BLOCOS};
+use basculante_usuario::contas::*;
 use basculante_usuario::*;
 
 const NEGADO: i64 = -13;
@@ -12,51 +12,7 @@ const FALTA_PRIVILEGIO: i64 = -18;
 const NAO_ACHOU: i64 = -8;
 const ESPERAR: u64 = 0x10_0000;
 const SAIU: u32 = 77;
-
-/// Bytes que crescem até caber.
-struct Bytes([u8; 512], usize);
-
-impl Bytes {
-    fn novo() -> Self {
-        Bytes([0; 512], 0)
-    }
-    fn mais(&mut self, b: &[u8]) {
-        self.0[self.1..self.1 + b.len()].copy_from_slice(b);
-        self.1 += b.len();
-    }
-    fn numero(&mut self, n: u32) {
-        self.mais(&n.to_le_bytes());
-    }
-    fn sid(&mut self, partes: &[u32]) {
-        self.mais(&[1, partes.len() as u8, 0, 0, 0, 0, 0, 5]);
-        partes.iter().for_each(|p| self.numero(*p));
-    }
-    fn ate_aqui(&self) -> &[u8] {
-        &self.0[..self.1]
-    }
-}
-
-/// Conta inventada, de número `n`.
-fn conta(n: u32) -> [u32; 5] {
-    [21, 11, 22, 33, n]
-}
-
-/// Descritor em que só a conta e o sistema podem tudo.
-fn so_dela(n: u32) -> Bytes {
-    let mut b = Bytes::novo();
-    // Dono e grupo em 20 e 48; as permissões, em 76.
-    b.mais(&[1, 0, 4, 0x80]);
-    [20, 48, 0, 76].iter().for_each(|x| b.numero(*x));
-    b.sid(&conta(n));
-    b.sid(&conta(n));
-    b.mais(&[2, 0, 64, 0, 2, 0, 0, 0]);
-    for (tamanho, quem) in [(36, &conta(n)[..]), (20, &[18][..])] {
-        b.mais(&[0, 0, tamanho, 0]);
-        b.numero(0x1000_0000);
-        b.sid(quem);
-    }
-    b
-}
+const RECUSADA: Result<u32, i64> = Err(CONTA_OU_SENHA as i64);
 
 /// Cria a chave e põe esta lista no lugar da que ela herdou, que deixa todos lerem. `regras` diz
 /// onde estão, no descritor, as que passam a valer também para as chaves de dentro.
@@ -66,75 +22,6 @@ fn chave_fechada(nome: &str, g: &mut [u8], regras: &[usize]) -> i64 {
     assert!(h > 0, "{nome}: {h}");
     assert_eq!(mudar_guarda(h, 4, g.as_ptr()), 0, "proteger {nome}");
     h
-}
-
-/// Ficha de uma conta comum, sem nenhum privilégio, na sessão dada.
-fn ficha(n: u32, sessao: u32) -> i64 {
-    let mut b = Bytes::novo();
-    [4 | sessao << 16, 0x2000, 0, 0, 0, 0, 3, 0].iter().for_each(|x| b.numero(*x));
-    b.sid(&conta(n));
-    // Grupos ligados: todos, quem entrou com senha e os usuários comuns.
-    b.numero(7);
-    b.mais(&[1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0]);
-    for g in [&[11][..], &[32, 545]] {
-        b.numero(7);
-        b.sid(g);
-    }
-    b.mais(so_dela(n).ate_aqui());
-    criar_ficha(b.ate_aqui())
-}
-
-fn rodar(ficha: i64, argumento: u64) -> i64 {
-    let r = chamar5(14, ["sessoes".as_ptr() as u64, 7, argumento, 0, ficha as u64]);
-    assert!(r > 0, "programa: {r}");
-    fechar(r >> 32);
-    r & 0xffff_ffff
-}
-
-/// Memória do cálculo das senhas, que começa com zeros.
-fn blocos() -> &'static mut [Bloco] {
-    let e = alocar((BLOCOS * size_of::<Bloco>()) as u64);
-    assert!(e > 0, "memória das senhas: {e}");
-    // SAFETY: área nova, só daqui, alinhada a uma página e cheia de zeros, que são blocos válidos.
-    unsafe { core::slice::from_raw_parts_mut(e as *mut Bloco, BLOCOS) }
-}
-
-const CONTA_OU_SENHA: u32 = 1326;
-const CONTA_DESLIGADA: u32 = 1331;
-
-/// Guarda a conta `n` onde só o sistema lê.
-fn criar_conta(contas: i64, nome: &str, n: u32, senha: &str, m: &mut [Bloco]) {
-    let mut sorteio = [0; 16];
-    sorteio.as_chunks_mut::<8>().0.iter_mut().for_each(|p| *p = sortear());
-    let g = Guardada::nova(senha.as_bytes(), sorteio, m).expect("senha nova");
-    let h = criar_chave(contas, nome);
-    assert!(h > 0, "conta {nome}: {h}");
-    assert_eq!(por_valor(h, "senha", 3, g.bytes()), 0);
-    assert_eq!(por_valor(h, "numero", 4, &n.to_le_bytes()), 0);
-    assert_eq!(por_valor(h, "desligada", 4, &0u32.to_le_bytes()), 0);
-    fechar(h);
-}
-
-/// Confere a senha e devolve o número da conta, ou o código da recusa.
-fn conferir_senha(contas: i64, nome: &str, senha: &str, m: &mut [Bloco]) -> Result<u32, u32> {
-    let h = abrir_chave(contas, nome, 0x2_0019);
-    let mut b = [0; 80];
-    // Conta que não existe gasta o mesmo tempo e dá a mesma resposta.
-    let guardada = if h > 0 && ler_valor(h, "senha", &mut b) == 0 { Guardada::ler(&b[16..]) } else { Ok(Guardada::de_ninguem()) };
-    let certa = guardada.and_then(|g| g.confere(senha.as_bytes(), m)).unwrap_or(false);
-    let mut numero = |qual: &str| {
-        assert_eq!(ler_valor(h, qual, &mut b), 0, "{qual}");
-        u32::from_le_bytes([b[16], b[17], b[18], b[19]])
-    };
-    let r = match certa {
-        false => Err(CONTA_OU_SENHA),
-        true if numero("desligada") != 0 => Err(CONTA_DESLIGADA),
-        true => Ok(numero("numero")),
-    };
-    if h > 0 {
-        fechar(h);
-    }
-    r
 }
 
 /// O primeiro usuário: deixa coisas suas à vista e espera.
@@ -177,6 +64,8 @@ fn segundo(alvo: u64) -> ! {
             assert_eq!(abrir_chave(0, chave, acesso), CHAVE_NEGADA, "{chave} com {acesso:#x}");
         }
     }
+    let porta = ligar("Global\\entrada", IDENTIFICAR);
+    assert_eq!(pedir_entrada(porta, "Ana", "chute", "sessoes", 3).map(|r| r.0), Err(CONTA_OU_SENHA.into()));
     assert_eq!(nova_sessao(), FALTA_PRIVILEGIO);
     assert_eq!(encerrar_sessao(sessao_de(alvo) as u64, 1), FALTA_PRIVILEGIO);
     assert!(sessao_de(alvo) != sessao_de(quem_sou().0));
@@ -186,17 +75,6 @@ fn segundo(alvo: u64) -> ! {
     loop {
         dormir(60_000);
     }
-}
-
-/// Descritor sem dono em que todos têm estes direitos.
-fn de_todos(acesso: u32) -> [u8; 52] {
-    let mut g = [0u8; 52];
-    g[0] = 48;
-    g[4..24].copy_from_slice(&[1, 0, 4, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0]);
-    g[24..40].copy_from_slice(&[2, 0, 28, 0, 1, 0, 0, 0, 0, 0, 20, 0, 0, 0, 0, 0]);
-    g[36..40].copy_from_slice(&acesso.to_le_bytes());
-    g[40..52].copy_from_slice(&[1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0]);
-    g
 }
 
 #[no_mangle]
@@ -229,31 +107,60 @@ extern "C" fn inicio(argumento: u64) -> ! {
     let m = blocos();
     criar_conta(contas, "Ana", 1001, "uma senha", m);
     criar_conta(contas, "Beto", 1002, "outra senha", m);
-    let mut entrar = |nome: &str, senha: &str| {
+    // Daqui em diante, só o serviço de entrada confere senhas e abre sessões.
+    let servico = criar_processo("entrada", 0);
+    let fim = agora() + 10_000;
+    let canal = loop {
+        match ligar("Global\\entrada", IDENTIFICAR) {
+            NAO_ACHOU if agora() < fim => dormir(10),
+            c => break c,
+        }
+    };
+    assert!(canal > 0, "serviço de entrada: {canal}");
+    // Um pedido sem programa só confere a senha.
+    let entrar = |nome: &str, senha: &str| {
         let antes = agora();
-        let r = conferir_senha(contas, nome, senha, m);
+        let r = pedir_entrada(canal, nome, senha, "", 0).map(|r| r.0);
         (r, agora() - antes)
     };
     let (certa, t1) = entrar("ana", "uma senha");
-    assert_eq!(certa, Ok(1001), "o nome não distingue maiúsculas");
+    assert_eq!(certa, Ok(0), "o nome não distingue maiúsculas");
     let (errada, t2) = entrar("Ana", "Uma senha");
     let (ninguem, t3) = entrar("Carla", "uma senha");
-    assert_eq!((errada, ninguem), (Err(CONTA_OU_SENHA), Err(CONTA_OU_SENHA)));
-    assert_eq!(entrar("Beto", "uma senha").0, Err(CONTA_OU_SENHA), "senha de outra conta");
+    assert_eq!((errada, ninguem), (RECUSADA, RECUSADA));
+    assert_eq!(entrar("Beto", "uma senha").0, RECUSADA, "senha de outra conta");
     let beto = abrir_chave(contas, "Beto", 0xf_003f);
     assert_eq!(por_valor(beto, "desligada", 4, &1u32.to_le_bytes()), 0);
-    assert_eq!(entrar("Beto", "outra senha").0, Err(CONTA_DESLIGADA));
-    assert_eq!(entrar("Beto", "errada").0, Err(CONTA_OU_SENHA), "quem erra não fica sabendo que está desligada");
+    assert_eq!(entrar("Beto", "outra senha").0, Err(CONTA_DESLIGADA.into()));
+    assert_eq!(entrar("Beto", "errada").0, RECUSADA, "quem erra não fica sabendo que está desligada");
     assert_eq!(por_valor(beto, "desligada", 4, &0u32.to_le_bytes()), 0);
     diga!("[sessoes] senhas conferidas em {t1}, {t2} e {t3} ms: certa, errada e de conta que não existe");
-    let (ana, beto) = (entrar("Ana", "uma senha").0.unwrap(), entrar("Beto", "outra senha").0.unwrap());
-    let (a, b) = (nova_sessao(), nova_sessao());
-    assert!(a > 0 && b > a, "sessões {a} e {b}");
-    let um = rodar(ficha(ana, a as u32), 1);
+    // Pedidos cortados ou sem sentido, e alguém que se liga e não diz nada, não param o serviço.
+    for ruim in [&b""[..], &[0; 9], &[0, 0, 0, 0, 0, 0, 0, 0, 200, 200, 1], &[0xff; 40]] {
+        let c = ligar("Global\\entrada", IDENTIFICAR);
+        assert_eq!(enviar(c, ruim, &[]), 0);
+        assert_eq!(receber_entrada(c), Err(87), "{ruim:?}");
+        fechar(c);
+    }
+    let mudos = [0; 21].map(|_: i32| loop {
+        // A fila da porta é curta; o serviço a esvazia.
+        match ligar("Global\\entrada", IDENTIFICAR) {
+            c @ 1.. => break c,
+            _ => dormir(5),
+        }
+    });
+    // Só o último fala.
+    let canal = mudos[20];
+    assert_eq!(pedir_entrada(canal, "Ana", "uma senha", "não existe", 0).map(|r| r.0), Err(2));
+    let (a, um) = pedir_entrada(canal, "Ana", "uma senha", "sessoes", 1).expect("Ana");
+    assert!(a > 0 && um > 0);
+    let a = i64::from(a);
     assert_eq!(esperar_um(pronto, 20_000), 0, "o primeiro não ficou pronto");
     let numero = outro_lado(atender(pronto)) as u64;
     assert_eq!(sessao_de(numero), a);
-    let dois = rodar(ficha(beto, b as u32), numero << 8 | 2);
+    let (b, dois) = pedir_entrada(canal, "Beto", "outra senha", "sessoes", numero << 8 | 2).expect("Beto");
+    let b = i64::from(b);
+    assert!(b != a && b > 0);
     assert_eq!(esperar_um(tentou, 20_000), 0, "o segundo não terminou as tentativas");
     diga!("[sessoes] dois usuários ao mesmo tempo, e nenhum alcança o que é do outro");
     // O primeiro sai: os dois programas dele acabam, e o segundo nem percebe.
@@ -263,6 +170,11 @@ extern "C" fn inicio(argumento: u64) -> ! {
     assert_eq!(codigo(dois), RODANDO);
     assert_eq!(encerrar_sessao(b as u64, SAIU), 1);
     assert_eq!(esperar_um(dois, 10_000), 0);
+    assert_eq!(codigo(servico), RODANDO, "o serviço continua");
+    for m in mudos {
+        fechar(m);
+    }
+    encerrar(servico, 0);
     let fim = agora() + 10_000;
     while sistema(13) > sempre {
         assert!(agora() < fim, "sobraram processos");

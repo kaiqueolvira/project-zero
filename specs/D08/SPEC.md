@@ -37,7 +37,7 @@ Documentação pública do controlador 8042 e dos protocolos PS/2 de teclado (co
 - [x] Dois dedos ao mesmo tempo no QEMU, com tela virtio (caso `toque`). Nenhuma tela de verdade foi testada.
 - [x] R9 a R12 testados no computador comum.
 - [ ] As duas disposições iguais às do Windows (`diferencial`, modo `teclado`). Em 24/12/2026 a americana foi igual; a brasileira teve 8 diferenças em 1.062 apertos, todas de AltGr com Enter ou barra do teclado numérico. Já corrigidas; **falta repetir**.
-- [ ] Teclado brasileiro no QEMU (caso `teclas`). **Escrito, mas nunca compilado nem rodado.** O caso `toque` também precisa rodar de novo, porque a fila mudou.
+- [x] Teclado brasileiro no QEMU (casos `teclas` e `toque`, em 24/12/2026).
 - [ ] Fontes conferidas e spec revisada por uma pessoa.
 
 ## Revisão
