@@ -210,6 +210,18 @@ fn vigia_de_gravacao() {
     m.liberar(BASE + 0x3000, 0x1000, DESFAZER).unwrap();
     assert_eq!(marcadas(&mut m), [BASE + 0x1000]);
 
+    // Descartar só mexe na página se houver outra em uso nos mesmos 2 MiB.
+    for usa in [false, true] {
+        let mut m = Regioes::nova(BASE, 1 << 40);
+        m.alocar(Some(BASE), 0x4000, EFETIVAR | RESERVAR | VIGIAR, ESCRITA | basculante_comum::regioes::GUARDA).unwrap();
+        if usa {
+            m.tocar(BASE + 0x1000, Acesso::Ler, |_| false);
+        }
+        m.alocar(Some(BASE), 0x1000, DESCARTAR, ESCRITA).unwrap();
+        assert_eq!(m.tocar(BASE, Acesso::Ler, |_| false), Toque::Guarda);
+        assert_eq!(m.gravadas(BASE, 0x4000, 9, false).unwrap().0.contains(&BASE), usa);
+    }
+
     // Tirar o acesso e devolver faz a próxima leitura ser outra vez o primeiro uso.
     m.tocar(BASE + 0x2000, Acesso::Ler, |_| false);
     m.esquecer_gravadas(BASE, 0x4000).unwrap();

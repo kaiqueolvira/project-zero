@@ -541,7 +541,9 @@ fn arquivo_mapeado() {
         assert!(!a.tem_mapeados());
         assert_eq!(a.abrir("\\x", le, 7, Disposicao::AbrirExistente, 0), Err(Falha::NaoExiste));
         let (h, _) = a.abrir("\\x", tudo, 7, Disposicao::CriarNovo, 0).unwrap();
-        assert_eq!(a.para_mapear(h, 4, 1 << 62), Err(Falha::SemMemoria));
+        // No exFAT um arquivo pode ter esse tamanho; o que falta é espaço.
+        let enorme = if f == Formato::ExFat { Falha::Cheio } else { Falha::SemMemoria };
+        assert_eq!(a.para_mapear(h, 4, 1 << 62), Err(enorme));
 
         // Outro arquivo pode tomar o nome de um que só está na memória, que guarda o conteúdo.
         a.gravar(h, 0, b"velho").unwrap();

@@ -9,6 +9,7 @@ use alloc::vec::Vec;
 
 /// Reservas começam em múltiplos disto.
 pub const GRANULO: u64 = 0x1_0000;
+const BLOCO: u64 = 0x20_0000;
 
 /// Pilha de uma thread que não pede tamanho.
 pub const PILHA_COMUM: u64 = 1 << 20;
@@ -127,6 +128,8 @@ struct Reserva {
     /// Páginas usadas ou com proteção escolhida depois da reserva. O Windows as trata diferente
     /// das que ninguém mexeu ainda.
     mexidas: BTreeSet<u64>,
+    /// Blocos de 2 MiB em que alguma página desta reserva já foi mexida, mesmo que desfeita depois.
+    blocos: BTreeSet<u64>,
     visao: Option<Visao>,
     /// Páginas da visão que já foram copiadas e são só deste processo.
     particulares: BTreeSet<u64>,
@@ -210,10 +213,15 @@ impl Reserva {
         }
     }
 
+    fn usar_blocos(&mut self, inicio: u64, fim: u64) {
+        self.blocos.extend(inicio / BLOCO..fim.div_ceil(BLOCO));
+    }
+
     /// `igual` diz que nada muda no trecho; então a vigia continua como está.
     fn trocar_protecao(&mut self, inicio: u64, fim: u64, protecao: u32, igual: bool) {
         self.por(inicio, fim, self.com_cache(protecao));
         self.mexidas.extend((inicio..fim).step_by(PAGINA as usize));
+        self.usar_blocos(inicio, fim);
         // Com cache especial não há guarda, e tirar o acesso não desfaz o primeiro uso.
         let comum = self.protecao & (SEM_CACHE | COMBINADA) == 0;
         if let Some(v) = &mut self.vigia {
@@ -354,6 +362,10 @@ impl Regioes {
         }
         if descarta {
             let (inicio, fim) = self.paginas(endereco.unwrap_or(0), tamanho)?;
+            // Em um bloco de 2 MiB sem nenhuma página em uso, descartar não mexe em nada (medido).
+            let blocos = inicio / BLOCO..fim.div_ceil(BLOCO);
+            let usados: BTreeSet<u64> =
+                self.reservas.values().flat_map(|r| r.blocos.range(blocos.clone())).copied().collect();
             let r = self.da_reserva(inicio, fim)?;
             let pedacos = r.pedacos(inicio, fim);
             if r.vigia.is_none() && pedacos.iter().any(|p| p.2 == 0) {
@@ -362,7 +374,7 @@ impl Regioes {
             if let Some(v) = r.vigia.as_mut().filter(|_| tipo == DESCARTAR) {
                 v.novas.retain(|p| !(inicio..fim).contains(p));
                 for (i, f, _) in pedacos.iter().filter(|p| p.2 != 0) {
-                    r.mexidas.extend((*i..*f).step_by(PAGINA as usize));
+                    r.mexidas.extend((*i..*f).step_by(PAGINA as usize).filter(|p| usados.contains(&(p / BLOCO))));
                 }
             }
             // Nunca guardamos o que foi descartado.
@@ -386,7 +398,7 @@ impl Regioes {
             }
             self.reservas.insert(
                 inicio,
-                Reserva { fim, protecao, trechos: [(inicio, efetivada)].into(), mexidas: BTreeSet::new(), visao: None, particulares: BTreeSet::new(), garantia: 0, limite: 0, vigia: (tipo & VIGIAR != 0).then(Vigia::default) },
+                Reserva { fim, protecao, trechos: [(inicio, efetivada)].into(), mexidas: BTreeSet::new(), blocos: BTreeSet::new(), visao: None, particulares: BTreeSet::new(), garantia: 0, limite: 0, vigia: (tipo & VIGIAR != 0).then(Vigia::default) },
             );
             return Ok((inicio, fim));
         }
@@ -430,6 +442,10 @@ impl Regioes {
             self.reservas.remove(&base);
         } else {
             let r = self.da_reserva(inicio, fim).map_err(|_| Falha::Parametro)?;
+            // Só o que estava efetivado, para um trecho enorme e vazio não custar nada.
+            for (i, f, _) in r.pedacos(inicio, fim).into_iter().filter(|p| p.2 != 0) {
+                r.usar_blocos(i, f);
+            }
             r.por(inicio, fim, 0);
             r.mexidas.retain(|p| !(inicio..fim).contains(p));
             if let Some(v) = &mut r.vigia {
@@ -564,6 +580,7 @@ impl Regioes {
         if protecao == 0 {
             return Toque::Violacao;
         }
+        r.usar_blocos(p, p + PAGINA);
         // Em página já mexida, gravar onde não pode é percebido antes da guarda. No resto, a
         // guarda vem primeiro.
         let certo = permite(protecao, a);
@@ -748,6 +765,7 @@ impl Regioes {
                 protecao,
                 trechos: [(inicio, protecao)].into(),
                 mexidas: BTreeSet::new(),
+                blocos: BTreeSet::new(),
                 visao: Some(visao),
                 particulares: BTreeSet::new(),
                 garantia: 0,

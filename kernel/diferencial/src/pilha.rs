@@ -44,6 +44,14 @@ static ONDE: AtomicU64 = AtomicU64::new(0);
 const NAO_COUBE: u64 = 87 << 32;
 
 #[inline(never)]
+fn meia_pagina_abaixo() {
+    let mut b = [0u8; PAGINA as usize / 2];
+    std::hint::black_box(&mut b);
+    obedecer(0);
+    std::hint::black_box(&mut b);
+}
+
+#[inline(never)]
 fn obedecer(resta: u64) {
     let mut b = [0u8; PAGINA as usize];
     std::hint::black_box(&mut b);
@@ -53,6 +61,10 @@ fn obedecer(resta: u64) {
         return;
     }
     let aqui = b.as_ptr() as u64;
+    if aqui % PAGINA < 1536 {
+        // Perto da borda, o próprio pedido ao Windows desceria para a página de baixo.
+        return meia_pagina_abaixo();
+    }
     for i in 1..=FOLGA {
         // SAFETY: a pilha cresce sozinha até aqui, uma página por vez.
         unsafe { ((aqui - i * PAGINA) as *const u8).read_volatile() };
