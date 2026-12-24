@@ -47,10 +47,14 @@ fn main() {
     let n = |i, padrao| std::env::args().nth(i).map_or(padrao, |a: String| a.parse().expect("número"));
     let (total, semente) = (n(1, 300), n(2, 1));
     if std::env::args().nth(3).as_deref() == Some("processos") {
-        if !processos::rodar(total, semente) {
+        let parte = a.get(4).map_or((0, 1), |p| {
+            let (n, m) = p.split_once('/').expect("parte: n/m");
+            (n.parse().expect("parte"), m.parse().expect("partes"))
+        });
+        if !processos::rodar(total, semente, parte) {
             std::process::exit(1);
         }
-        println!("PROCESSOS IGUAIS AO WINDOWS: roteiros e {total} sequências sorteadas (semente {semente})");
+        println!("PROCESSOS IGUAIS AO WINDOWS: parte {parte:?} dos roteiros e de {total} sequências sorteadas (semente {semente})");
         return;
     }
     if std::env::args().nth(3).as_deref() == Some("gravar-seguranca") {

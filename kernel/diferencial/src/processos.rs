@@ -729,18 +729,27 @@ pub fn gravar(arquivo: &str, total: u64, semente: u64) {
     println!("{n} operações gravadas em {arquivo} ({} bytes)", saida.len());
 }
 
-pub fn rodar(total: u64, semente: u64) -> bool {
+/// Roda só a parte `(n, m)`: uma em cada `m` sequências, a partir da `n`. Assim cada execução é curta.
+pub fn rodar(total: u64, semente: u64, (n, m): (u64, u64)) -> bool {
     if let Some(l) = job_de_fora() {
         println!("aviso: este programa já está em um job, representado também no nosso lado: {l:?}");
     }
-    let mut certo = true;
-    for (i, (nome, ops)) in roteiros().into_iter().enumerate() {
-        certo &= comparar(nome, i as u64, &ops, &mut Vec::new());
-    }
-    for i in 0..total {
-        if !comparar(&format!("sorteio {i}"), 1000 + i, &sortear(semente * 1_000_003 + i), &mut Vec::new()) {
-            return false;
+    let sorteios = (0..total).map(|i| (format!("sorteio {i}"), sortear(semente * 1_000_003 + i)));
+    let todas = roteiros().into_iter().map(|(n, o)| (n.to_string(), o)).chain(sorteios);
+    let (mut certas, mut diferentes) = (0, 0);
+    for (i, (nome, ops)) in (0..).zip(todas).filter(|(i, _)| i % m == n) {
+        let inicio = Instant::now();
+        let mut passos = Vec::new();
+        if comparar(&nome, i, &ops, &mut passos) {
+            certas += 1;
+        } else {
+            diferentes += 1;
+        }
+        println!("{nome}: {} operações iguais em {:.1} s", passos.len(), inicio.elapsed().as_secs_f32());
+        if diferentes >= 5 {
+            break;
         }
     }
-    certo
+    println!("parte {n} de {m}: {certas} sequências iguais e {diferentes} diferentes");
+    diferentes == 0 && certas > 0
 }
