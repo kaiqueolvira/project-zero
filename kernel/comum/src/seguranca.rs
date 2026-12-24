@@ -369,6 +369,7 @@ const fn mapa(ler: u32, gravar: u32, executar: u32, tudo: u32) -> Mapa {
 pub const DE_EVENTO: Mapa = mapa(0x2_0001, 0x2_0002, 0x12_0000, 0x1f_0003);
 pub const DE_MUTEX: Mapa = mapa(0x2_0001, 0x2_0000, 0x12_0000, 0x1f_0001);
 pub const DE_SEMAFORO: Mapa = DE_EVENTO;
+pub const DE_TEMPORIZADOR: Mapa = DE_EVENTO;
 pub const DE_JOB: Mapa = mapa(0x2_0004, 0x2_000b, 0x12_0000, 0x1f_003f);
 pub const DE_SECAO: Mapa = mapa(0x2_0005, 0x2_0002, 0x2_0008, 0xf_001f);
 pub const DE_PROCESSO: Mapa = mapa(0x2_0410, 0x2_0bea, 0x12_1001, 0x1f_ffff);

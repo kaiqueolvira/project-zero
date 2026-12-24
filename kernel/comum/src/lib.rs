@@ -16,6 +16,7 @@ pub mod config;
 pub mod despejo;
 pub mod discos;
 pub mod elf;
+#[cfg(feature = "kernel")]
 pub mod entrada;
 pub mod entrega;
 #[cfg(feature = "kernel")]

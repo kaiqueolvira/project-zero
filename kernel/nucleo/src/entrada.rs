@@ -9,7 +9,7 @@ use crate::processos;
 use crate::relogio;
 use basculante_comum::acpi::Controladores;
 use basculante_comum::usb::ponteiro::{Aviso, Posicao};
-use basculante_comum::entrada::{Fase, Mouse, Movimento, Teclado, Tecla, Toque};
+use basculante_comum::entrada::{Disposicao, Mouse, Movimento, Teclado, Tecla, Toque};
 
 const DADOS: u16 = 0x60;
 const COMANDO: u16 = 0x64;
@@ -184,6 +184,11 @@ pub fn tecla(codigo: u8, solta: bool) {
     t.into_iter().for_each(entregar_tecla);
 }
 
+/// Muda o que está impresso nas teclas, para todos os teclados. Devolve a disposição anterior.
+pub fn mudar_disposicao(nova: Disposicao) -> Option<Disposicao> {
+    ENTRADA.com(|e| e.as_mut().map(|e| e.teclado.mudar_disposicao(nova)))
+}
+
 pub fn maiusculas() -> bool {
     ENTRADA.com(|e| e.as_ref().is_some_and(|e| e.teclado.trava()))
 }
@@ -205,19 +210,11 @@ pub fn apontar(a: Aviso) {
     });
 }
 
-/// Entrega um toque aos programas. Movimento ainda não lido do mesmo dedo é trocado pelo novo.
+/// Entrega um toque aos programas.
 pub fn toque(t: Toque) {
     processos::com(|x| {
-        if t.fase == Fase::Moveu {
-            let ultimo = x.toques.iter_mut().rev().find(|u| u.dedo == t.dedo);
-            if let Some(u) = ultimo.filter(|u| u.fase == Fase::Moveu) {
-                *u = t;
-                return;
-            }
-        }
-        x.toques.push_back(t);
-        if x.estado.soltar_semaforo(x.sinal_toques, 1).is_err() {
-            x.toques.pop_back();
+        if x.toques.por(t) {
+            x.estado.soltar_semaforo(x.sinal_toques, 1).expect("a fila cabe na contagem");
         }
     });
 }

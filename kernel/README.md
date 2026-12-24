@@ -43,6 +43,9 @@ Alguns casos:
 | `arquivos` | Respostas iguais às do Windows em FAT32 e exFAT |
 | `cancelar` | Leituras canceladas em disco lento não deixam nada |
 | `desligar` | A máquina é morta no meio das gravações e religada |
+| `pulso` | Um programa encurta o pulso do relógio só para si |
+| `horario` | Temporizadores avisam na hora, também entre processos |
+| `teclas` | Teclado brasileiro, com acentos |
 | `sessoes` | Dois usuários entram com senha, e nenhum alcança o que é do outro |
 | `energia` | O disco é refeito como ficaria com a energia cortada em pontos sorteados |
 
@@ -79,6 +82,8 @@ target/release/basculante-diferencial.exe <sorteios> <semente> <modo>
 
 Modos: `objetos`, `processos`, `memoria`, `falhas`, `acessos`, `afinidade`, `tempo`, `arquivos`, `cancelar`, `seguranca` (decisões de acesso) `donos` (descritores de objetos novos, abertos e trocados), `registro` (em registros particulares, em pasta temporária) e `chaves` (segurança das chaves; do registro do computador, só lê). O comparador só usa funções públicas do Windows.
 
+`temporizadores` (sorteios, semente) depende do tempo real: com o computador ocupado, repete sequências e pode deixar algumas sem resposta. `teclado` só compara as disposições que o computador já tem carregadas. `processos` aceita uma parte no fim, como `0 11 processos 0/4`, que roda uma em cada quatro sequências. `python testes/pulso.py` mede no Windows o que `timeBeginPeriod` muda nas esperas (cerca de 15 s).
+
 Os modos `gravar-memoria`, `gravar-objetos`, `gravar-processos` e `gravar-seguranca` recebem também um arquivo e guardam as respostas do Windows. O modo `arquivos` também grava, se receber um arquivo. Os programas `rastro`, `objetos`, `familia`, `arquivos` e `quem` repetem os arquivos de `usuario/src/*.bin` dentro do nosso kernel e exigem as mesmas respostas. Para testar com outra semente, grave por cima do arquivo e rode o caso de mesmo nome. Na gravação de segurança, as identidades deste computador são trocadas por fictícias.
 
 Rode de dentro de `kernel/`: o endereço do kernel depende de `kernel/.cargo/config.toml`.
@@ -93,6 +98,8 @@ python testes/ntfs.py pasta
 ```
 
 compara cada arquivo com a soma que o `ntfs-3g` calculou, e a variável `BASCULANTE_NTFS=pasta` liga o caso. Sem ela, ele é pulado e avisa. O kernel só lê NTFS.
+
+A gravação (D07) ainda não está ligada ao kernel. Para conferi-la com o `ntfs-3g`, compile `cargo build --release -p basculante-comum --example ntfs_gravar` e, no WSL como root, rode `sh testes/ntfs_gravar.sh <pasta> target/release/examples/ntfs_gravar.exe`.
 
 ## Rede
 

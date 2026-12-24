@@ -15,6 +15,7 @@ use alloc::vec::Vec;
 mod canais;
 mod guarda;
 mod sessoes;
+mod temporizador;
 pub use canais::*;
 pub use guarda::Aviso;
 
@@ -77,6 +78,8 @@ pub enum Tipo {
     Evento { sinal: bool, manual: bool },
     Mutex { dono: Option<Id>, vezes: u32, abandonado: bool },
     Semaforo { atual: u32, maximo: u32 },
+    /// `vence` é a hora do próximo sinal, em unidades de 100 ns; `periodo`, em milissegundos.
+    Temporizador { sinal: bool, manual: bool, vence: Option<u64>, periodo: u32 },
     Processo { id: Id, codigo: Option<u32>, classe: Classe },
     Thread {
         id: Id,
@@ -142,6 +145,7 @@ impl Tipo {
             MudarEvento | LimparEvento | PulsarEvento => matches!(self, Tipo::Evento { .. }),
             SoltarMutex => matches!(self, Tipo::Mutex { .. }),
             SoltarSemaforo => matches!(self, Tipo::Semaforo { .. }),
+            ArmarTemporizador | CancelarTemporizador => matches!(self, Tipo::Temporizador { .. }),
             EncerrarProcesso | CodigoProcesso | LerClasse | MudarClasse | LerAfinidade
             | MudarAfinidade | LerAumentoProcesso | MudarAumentoProcesso | AssociarProcesso
             | ProcessoNoJob => matches!(self, Tipo::Processo { .. }),
@@ -266,6 +270,8 @@ pub struct Estado {
     herdadas: Option<Vec<Regra>>,
     /// Tentativas que alguma regra mandou anotar.
     anotadas: VecDeque<Aviso>,
+    /// Temporizadores com hora marcada.
+    armados: Vec<Id>,
 }
 
 impl Estado {
@@ -298,6 +304,7 @@ impl Estado {
                     self.soltar(outro);
                 }
                 Some(Tipo::Secao(_)) => self.secoes_mortas.push(id),
+                Some(Tipo::Temporizador { .. }) => self.armados.retain(|a| *a != id),
                 _ => {}
             }
         }
@@ -468,6 +475,10 @@ impl Estado {
 
     /// O mesmo, para um objeto alcançado sem handle, com as permissões dadas.
     pub fn conferir(&self, objeto: Id, acesso: u32, op: Operacao) -> Result<Id, Erro> {
+        // Nos temporizadores, o Windows confere a permissão antes da espécie (medido).
+        if matches!(op, Operacao::ArmarTemporizador | Operacao::CancelarTemporizador) && !op.permite(acesso) {
+            return Err(Erro::AcessoNegado);
+        }
         if !self.tipo(objeto).is_some_and(|t| t.aceita(op)) {
             return Err(Erro::TipoErrado);
         }
@@ -601,7 +612,7 @@ impl Estado {
 
     fn pronto(&self, objeto: Id, thread: Id) -> bool {
         match &self.objetos[&objeto].tipo {
-            Tipo::Evento { sinal, .. } | Tipo::Arquivo { sinal, .. } => *sinal,
+            Tipo::Evento { sinal, .. } | Tipo::Arquivo { sinal, .. } | Tipo::Temporizador { sinal, .. } => *sinal,
             Tipo::Mutex { dono, .. } => dono.is_none_or(|d| d == thread),
             Tipo::Semaforo { atual, .. } => *atual > 0,
             Tipo::Processo { codigo, .. } | Tipo::Thread { codigo, .. } => codigo.is_some(),
@@ -614,7 +625,7 @@ impl Estado {
     /// Fica com o objeto. Diz se era um mutex abandonado.
     fn tomar(&mut self, objeto: Id, thread: Id) -> bool {
         match &mut self.objetos.get_mut(&objeto).expect("em espera").tipo {
-            Tipo::Evento { sinal, manual } => *sinal &= *manual,
+            Tipo::Evento { sinal, manual } | Tipo::Temporizador { sinal, manual, .. } => *sinal &= *manual,
             Tipo::Semaforo { atual, .. } => *atual -= 1,
             Tipo::Mutex { dono, vezes, abandonado } => {
                 *dono = Some(thread);
@@ -1278,6 +1289,8 @@ impl Estado {
     /// Avança o relógio e acorda quem cansou de esperar.
     pub fn avancar(&mut self, pulsos: u64) {
         self.agora += pulsos;
+        // Antes das esperas: quem recebe o sinal no último instante não esgotou o tempo.
+        self.vencer_todos();
         let vencidas: Vec<Id> = self
             .threads
             .iter()

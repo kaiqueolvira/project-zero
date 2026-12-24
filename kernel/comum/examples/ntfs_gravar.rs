@@ -86,7 +86,8 @@ fn main() {
             5..=7 => {
                 let v = depois.get_mut(&alvo).unwrap().as_mut().unwrap();
                 let pos = sorte(v.len() + 3000);
-                let b: Vec<u8> = (0..1 + sorte([300, 5000, 60000][sorte(3)])).map(|_| sorte(256) as u8).collect();
+                let maior = [300, 5000, 60000][sorte(3)];
+                let b: Vec<u8> = (0..1 + sorte(maior)).map(|_| sorte(256) as u8).collect();
                 let por_cima = pos < v.len();
                 v.resize(v.len().max(pos + b.len()), 0);
                 v[pos..pos + b.len()].copy_from_slice(&b);

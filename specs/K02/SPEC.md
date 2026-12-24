@@ -30,6 +30,16 @@ Microsoft Learn: "Scheduling Priorities", "Priority Boosts", "Context Switches",
 ## Diferenças conhecidas para o Windows
 Nenhuma medida nos casos comparados. Programas ainda não podem mudar o pulso, o que no Windows encurta as esperas.
 
+## Experimentos
+24/12/2026, Windows 11 compilação 26300, `kernel/diferencial`, semente 11:
+
+| Modo | O que rodou | Resultado |
+|---|---|---|
+| `afinidade` | 300 operações | igual |
+| `processos`, roteiro de prioridades | 256 operações: 5 classes por 21 níveis | igual |
+
+O roteiro de prioridades leva cerca de 29 s sozinho, porque cada leitura da prioridade base lista todas as threads do computador. Por isso o modo `processos` agora roda em partes (`0 11 processos 0/4`).
+
 ## Critérios de aceite
 - [x] Regras testadas no computador comum e comparadas com o Windows (`diferencial`, modos `processos`, `afinidade` e `tempo`).
 - [x] Carga com mais threads do que processadores: divisão justa entre iguais, avanço da baixa e resposta da alta (caso `programas`).

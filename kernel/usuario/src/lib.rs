@@ -54,10 +54,27 @@ pub fn ler_letra(limite: u64) -> Option<char> {
         if t < 0 {
             return None;
         }
-        if t & 0x1_0000 == 0 && t & 0xff != 0 {
-            return Some(char::from(t as u8));
+        if t & 0x1_0000 == 0 && t >> 32 != 0 {
+            return char::from_u32((t >> 32) as u32);
         }
     }
+}
+/// Próxima tecla que dê letra: o acento solto que veio antes, se houve, e a letra.
+pub fn ler_com_acento(limite: u64) -> Option<(Option<char>, char)> {
+    loop {
+        let t = chamar(4, limite, 0, 0, 0);
+        if t < 0 {
+            return None;
+        }
+        if t & 0x1_0000 == 0 && t >> 32 != 0 {
+            let acento = Some(char::from((t >> 24) as u8)).filter(|a| *a != '\0');
+            return Some((acento, char::from_u32((t >> 32) as u32)?));
+        }
+    }
+}
+/// 0 americana, 1 brasileira. Devolve a anterior.
+pub fn mudar_teclado(disposicao: u64) -> i64 {
+    chamar(125, disposicao, 0, 0, 0)
 }
 fn com_nome(numero: u64, nome: &str, a: u64, b: u64) -> i64 {
     chamar(numero, nome.as_ptr() as u64, nome.len() as u64, a, b)
@@ -101,6 +118,24 @@ pub fn fechar(h: i64) -> i64 {
 pub fn duplicar(h: i64, acesso: Option<u32>) -> i64 {
     let acesso = acesso.map_or(u64::MAX, u64::from);
     chamar(31, ESTE_PROCESSO as u64, h as u64, ESTE_PROCESSO as u64, acesso)
+}
+pub fn criar_temporizador(nome: &str, manual: bool) -> i64 {
+    com_nome(120, nome, manual.into(), 0)
+}
+pub fn abrir_temporizador(nome: &str, acesso: u32) -> i64 {
+    com_nome(123, nome, acesso.into(), 0)
+}
+/// `quando`, em unidades de 100 ns: negativo é a partir de agora; os outros, uma hora do relógio.
+/// `periodo`, em milissegundos; zero para um sinal só.
+pub fn armar(h: i64, quando: i64, periodo: u32) -> i64 {
+    chamar(121, h as u64, quando as u64, periodo.into(), 0)
+}
+pub fn cancelar_temporizador(h: i64) -> i64 {
+    chamar(122, h as u64, 0, 0, 0)
+}
+/// Hora do relógio, em unidades de 100 ns desde 1601.
+pub fn hora() -> i64 {
+    chamar(124, 0, 0, 0, 0)
 }
 pub fn criar_thread(f: extern "C" fn(u64) -> !, argumento: u64) -> i64 {
     chamar(13, f as *const () as u64, argumento, 0, 0)

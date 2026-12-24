@@ -182,6 +182,14 @@ def caso_objetos(pasta):
     print("   ", re.search(r"\[objetos\] (.*)", t)[1])
 
 
+def caso_horario(pasta):
+    """Temporizadores avisam na hora, uma vez ou por período, também entre processos."""
+    with Maquina(pasta, com_programas("horario")) as m:
+        assert m.esperar_fim() == CERTO, m.texto()[-1500:]
+        t = m.texto()
+    print("   ", *re.findall(r"\[horario\] (.*)", t), sep="\n    ")
+
+
 def caso_quem(pasta):
     """Quem pode abrir o quê: as decisões são as do Windows, e um programa fraco não alcança o resto."""
     with Maquina(pasta, com_programas("quem")) as m:
@@ -412,6 +420,22 @@ def caso_duplas(pasta):
     assert quem.count("A") == quem.count("B") == 3, f"teclas mal divididas: {quem}"
     tem(t, "ponteiro em 40, 25, botões 1, roda 2")
     print(f"    {trocas} trocas em 24 voltas; teclas lidas por {''.join(quem)}")
+
+
+def caso_teclas(pasta):
+    """Teclado brasileiro: cedilha, acentos, AltGr e as teclas que só ele tem."""
+    with Maquina(pasta, com_programas("teclas")) as m:
+        m.esperar_texto("[teclas] digite")
+        for t in (
+            "a", "semicolon", "apostrophe", "a", "o", "ro", "shift ro", "bracket_left", "e", "bracket_left", "t",
+            "shift apostrophe", "shift o", "alt_r 2", "alt_r c", "kp_comma", "less", "shift 6", "spc", "ret",
+        ):
+            m.tecla(*t.split())
+            time.sleep(0.15)
+        m.esperar_texto("[teclas] agora a americana")
+        m.tecla("semicolon")
+        assert m.esperar_fim() == CERTO, m.texto()[-1500:]
+        tem(m.texto(), "[teclas] leu <ação/?é´tÔ²₢.\\¨>")
 
 
 def caso_toque(pasta):

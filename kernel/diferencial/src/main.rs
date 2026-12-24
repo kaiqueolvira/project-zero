@@ -27,6 +27,10 @@ mod operacoes;
 #[cfg(windows)]
 mod processos;
 #[cfg(windows)]
+mod teclado;
+#[cfg(windows)]
+mod temporizadores;
+#[cfg(windows)]
 mod windows;
 
 #[cfg(not(windows))]
@@ -47,10 +51,14 @@ fn main() {
     let n = |i, padrao| std::env::args().nth(i).map_or(padrao, |a: String| a.parse().expect("número"));
     let (total, semente) = (n(1, 300), n(2, 1));
     if std::env::args().nth(3).as_deref() == Some("processos") {
-        if !processos::rodar(total, semente) {
+        let parte = a.get(4).map_or((0, 1), |p| {
+            let (n, m) = p.split_once('/').expect("parte: n/m");
+            (n.parse().expect("parte"), m.parse().expect("partes"))
+        });
+        if !processos::rodar(total, semente, parte) {
             std::process::exit(1);
         }
-        println!("PROCESSOS IGUAIS AO WINDOWS: roteiros e {total} sequências sorteadas (semente {semente})");
+        println!("PROCESSOS IGUAIS AO WINDOWS: parte {parte:?} dos roteiros e de {total} sequências sorteadas (semente {semente})");
         return;
     }
     if std::env::args().nth(3).as_deref() == Some("gravar-seguranca") {
@@ -110,11 +118,25 @@ fn main() {
         println!("CANCELAMENTO IGUAL AO WINDOWS");
         return;
     }
+    if std::env::args().nth(3).as_deref() == Some("teclado") {
+        if !teclado::rodar() {
+            std::process::exit(1);
+        }
+        println!("TECLADO IGUAL AO DO WINDOWS");
+        return;
+    }
+    if std::env::args().nth(3).as_deref() == Some("temporizadores") {
+        if !temporizadores::rodar(total, semente) {
+            std::process::exit(1);
+        }
+        println!("TEMPORIZADORES IGUAIS AOS DO WINDOWS: roteiros e {total} sequências sorteadas (semente {semente})");
+        return;
+    }
     if std::env::args().nth(3).as_deref() == Some("tempo") {
         return tempo::rodar(total as usize);
     }
     if std::env::args().nth(3).as_deref() == Some("acessos") {
-        if !acessos::rodar() {
+        if !acessos::rodar(a.get(4).map_or("", String::as_str)) {
             std::process::exit(1);
         }
         return;

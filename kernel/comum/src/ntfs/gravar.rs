@@ -113,9 +113,11 @@ struct Ficha {
     b: Vec<u8>,
 }
 
+/// Posição, tamanho, tipo e nome de um atributo no registro.
+type Lugar = (usize, usize, u32, Vec<u16>);
+
 impl Ficha {
-    /// Posição e tamanho de cada atributo.
-    fn lugares(&self) -> R<Vec<(usize, usize, u32, Vec<u16>)>> {
+    fn lugares(&self) -> R<Vec<Lugar>> {
         let mut p = n16(&self.b, 0x14)?;
         let mut v = Vec::new();
         for x in Registro(self.b.clone()).pedacos()? {

@@ -9,6 +9,11 @@ use alloc::collections::BTreeMap;
 pub const POR_SEGUNDO: u64 = 1024;
 /// Partes no pulso de quando ninguém pede outro.
 pub const COMUM: u64 = 16;
+/// Este número de partes em unidades de 100 ns, para baixo: uma parte não dá um número inteiro.
+pub const fn em_100_ns(partes: u64) -> u64 {
+    partes * (10_000_000 / 128) / (POR_SEGUNDO / 128)
+}
+
 /// Valores diferentes que um programa pode manter pedidos.
 pub const MAXIMO_PEDIDOS: usize = 32;
 

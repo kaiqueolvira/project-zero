@@ -16,6 +16,8 @@ pub enum Operacao {
     PulsarEvento,
     SoltarMutex,
     SoltarSemaforo,
+    ArmarTemporizador,
+    CancelarTemporizador,
     EncerrarProcesso,
     CodigoProcesso,
     LerClasse,
@@ -44,8 +46,9 @@ pub enum Operacao {
 
 use Operacao::*;
 
-pub const OPERACOES: [Operacao; 30] = [
+pub const OPERACOES: [Operacao; 32] = [
     Esperar, MudarEvento, LimparEvento, PulsarEvento, SoltarMutex, SoltarSemaforo,
+    ArmarTemporizador, CancelarTemporizador,
     EncerrarProcesso, CodigoProcesso, LerClasse, MudarClasse, LerAfinidade, MudarAfinidade,
     LerAumentoProcesso, MudarAumentoProcesso, AssociarProcesso, ProcessoNoJob, EncerrarThread,
     CodigoThread, Suspender, Retomar, LerNivel, MudarNivel, AfinidadeThread, LerAumentoThread,
@@ -59,7 +62,8 @@ impl Operacao {
             Esperar => &[SINCRONIZAR],
             // Ser o dono é o que vale.
             SoltarMutex => &[0],
-            MudarEvento | LimparEvento | PulsarEvento | SoltarSemaforo | Suspender | MudarLimites => &[2],
+            MudarEvento | LimparEvento | PulsarEvento | SoltarSemaforo | ArmarTemporizador | CancelarTemporizador
+            | Suspender | MudarLimites => &[2],
             EncerrarProcesso | EncerrarThread | AssociarJob => &[1],
             CodigoProcesso | LerClasse | LerAfinidade | LerAumentoProcesso | ProcessoNoJob => {
                 &[0x400, 0x1000]

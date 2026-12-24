@@ -11,7 +11,7 @@ use alloc::boxed::Box;
 use alloc::collections::{BTreeMap, VecDeque};
 use alloc::vec::Vec;
 use basculante_comum::elf::Elf;
-use basculante_comum::entrada::{Ponteiro, Tecla, Toque};
+use basculante_comum::entrada::{FilaDeToques, Ponteiro, Tecla};
 use basculante_comum::entrega::Modulo;
 use basculante_comum::estado::{Erro, Estado, Id, Tipo, MAXIMO_CPUS};
 use basculante_comum::paginas::{mapear, GRAVAVEL, NAO_EXECUTAVEL};
@@ -64,7 +64,7 @@ pub struct Exec {
     pub teclas: VecDeque<Tecla>,
     pub ponteiro: Ponteiro,
     pub sinal_toques: Id,
-    pub toques: VecDeque<Toque>,
+    pub toques: FilaDeToques,
     /// Só existe se há um disco com volume de arquivos.
     pub arquivos: Option<Fila>,
     pub registro: NoKernel,
@@ -205,7 +205,7 @@ pub fn iniciar(modulos: &'static [Modulo], teste: bool) {
             teclas: VecDeque::new(),
             ponteiro: Ponteiro::default(),
             sinal_toques,
-            toques: VecDeque::new(),
+            toques: FilaDeToques::default(),
             arquivos: None,
             registro,
             rede,

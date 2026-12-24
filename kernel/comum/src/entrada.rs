@@ -1,25 +1,48 @@
 //! Teclado (conjunto 1), mouse PS/2 e tela de toque (spec D08).
 
+use alloc::collections::VecDeque;
+
 /// Uma mudança de tecla.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Tecla {
     /// Código da tecla no conjunto 1; 0x80 a mais nas estendidas.
     pub codigo: u8,
     pub solta: bool,
-    pub letra: Option<u8>,
+    /// Acento que veio antes e não se juntou a esta letra.
+    pub acento: Option<char>,
+    pub letra: Option<char>,
 }
 
 impl Tecla {
-    /// Como vai para os programas: letra, código e 0x10000 quando solta.
+    /// Como vai para os programas: letra, se cabe em 8 bits, código, 0x10000 quando solta, acento
+    /// solto a partir do bit 24 e a letra inteira a partir do 32.
     pub fn numero(self) -> u64 {
-        u64::from(self.letra.unwrap_or(0))
+        let letra = self.letra.map_or(0, u32::from);
+        u64::from(u8::try_from(letra).unwrap_or(0))
             | u64::from(self.codigo) << 8
             | u64::from(self.solta) << 16
+            // Todos os acentos cabem em 8 bits.
+            | u64::from(self.acento.map_or(0, u32::from) & 0xff) << 24
+            | u64::from(letra) << 32
     }
+}
+
+/// O que está impresso nas teclas.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum Disposicao {
+    #[default]
+    Americana,
+    /// ABNT2.
+    Brasileira,
 }
 
 #[derive(Default)]
 pub struct Teclado {
+    pub disposicao: Disposicao,
+    /// AltGr, o Alt da direita, está apertado.
+    altgr: bool,
+    /// Acento à espera da letra.
+    morto: Option<char>,
     estendida: bool,
     /// Bytes a ignorar da tecla Pause, que manda uma sequência só dela.
     ignorar: u8,
@@ -31,7 +54,96 @@ pub struct Teclado {
 const NORMAL: &[u8; 58] = b"\0\x1b1234567890-=\x08\tqwertyuiop[]\n\0asdfghjkl;'`\0\\zxcvbnm,./\0*\0 ";
 const COM_SHIFT: &[u8; 58] = b"\0\x1b!@#$%^&*()_+\x08\tQWERTYUIOP{}\n\0ASDFGHJKL:\"~\0|ZXCVBNM<>?\0*\0 ";
 
+/// Letra da tecla, e se é um acento que espera a próxima. Medido no Windows.
+fn letra(d: Disposicao, codigo: u8, shift: bool, trava: bool, altgr: bool) -> Option<(char, bool)> {
+    let brasileira = d == Disposicao::Brasileira;
+    // Na americana, o Alt da direita é um Alt comum.
+    if altgr && brasileira {
+        // Shift com AltGr não dá letra.
+        let c = match codigo {
+            _ if shift => return None,
+            0x02 => '¹',
+            0x03 => '²',
+            0x04 => '³',
+            0x05 => '£',
+            0x06 => '¢',
+            0x07 => '¬',
+            0x0d => '§',
+            0x10 => '/',
+            0x11 => '?',
+            0x12 | 0x73 => '°',
+            0x1b => 'ª',
+            0x2b => 'º',
+            0x2e => '₢',
+            _ => return None,
+        };
+        return Some((c, false));
+    }
+    let par = |a, b| if shift { b } else { a };
+    let c = match codigo {
+        // Iguais nas duas: o teclado numérico e a tecla ao lado do Shift esquerdo.
+        0x4a => '-',
+        0x4e => '+',
+        0x56 => par('\\', '|'),
+        0x07 if brasileira && shift => return Some(('¨', true)),
+        0x1a if brasileira => return Some((par('´', '`'), true)),
+        0x28 if brasileira => return Some((par('~', '^'), true)),
+        0x1b if brasileira => par('[', '{'),
+        0x27 if brasileira => if shift != trava { 'Ç' } else { 'ç' },
+        0x29 if brasileira => par('\'', '"'),
+        0x2b if brasileira => par(']', '}'),
+        0x35 if brasileira => par(';', ':'),
+        0x73 if brasileira => par('/', '?'),
+        0x7e if brasileira => '.',
+        _ => {
+            let i = usize::from(codigo);
+            let simples = *NORMAL.get(i)?;
+            let alta = shift != (trava && simples.is_ascii_lowercase());
+            match if alta { COM_SHIFT[i] } else { simples } {
+                0 => return None,
+                c => c.into(),
+            }
+        }
+    };
+    Some((c, false))
+}
+
+/// Junta um acento a uma letra, se a combinação existe.
+fn acentuar(acento: char, letra: char) -> Option<char> {
+    const JUNTAS: [(char, &str, &str); 5] = [
+        ('´', "aeiouyAEIOUY ", "áéíóúýÁÉÍÓÚÝ´"),
+        ('`', "aeiouAEIOU ", "àèìòùÀÈÌÒÙ`"),
+        ('~', "aonAON ", "ãõñÃÕÑ~"),
+        ('^', "aeiouAEIOU ", "âêîôûÂÊÎÔÛ^"),
+        ('¨', "aeiouyAEIOU ", "äëïöüÿÄËÏÖÜ¨"),
+    ];
+    let (_, de, para) = JUNTAS.iter().find(|j| j.0 == acento)?;
+    para.chars().nth(de.chars().position(|c| c == letra)?)
+}
+
 impl Teclado {
+    /// Muda a disposição e devolve a anterior. Um acento à espera se perde.
+    pub fn mudar_disposicao(&mut self, nova: Disposicao) -> Disposicao {
+        self.morto = None;
+        core::mem::replace(&mut self.disposicao, nova)
+    }
+
+    /// Troca o acento à espera pelo desta tecla. Devolve o acento que ficou solto e a letra.
+    fn compor(&mut self, (c, morto): (char, bool)) -> (Option<char>, Option<char>) {
+        match self.morto.take() {
+            None if morto => {
+                self.morto = Some(c);
+                (None, None)
+            }
+            None => (None, Some(c)),
+            // Dois acentos seguidos aparecem os dois.
+            Some(a) => match acentuar(a, c) {
+                Some(junta) if !morto => (None, Some(junta)),
+                _ => (Some(a), Some(c)),
+            },
+        }
+    }
+
     /// A trava de maiúsculas está ligada.
     pub fn trava(&self) -> bool {
         self.trava
@@ -62,12 +174,19 @@ impl Teclado {
             if base == 0x2a || base == 0x36 {
                 return None;
             }
+            // Com AltGr, nem Enter nem a barra do teclado numérico dão letra.
+            let sem_letra = self.altgr && self.disposicao == Disposicao::Brasileira;
             let letra = match base {
-                0x1c => Some(b'\n'),
-                0x35 => Some(b'/'),
+                0x1c | 0x35 if sem_letra => None,
+                0x1c => Some('\n'),
+                0x35 => Some('/'),
+                0x38 => {
+                    self.altgr = !solta;
+                    None
+                }
                 _ => None,
             };
-            return Some(Tecla { codigo: base | 0x80, solta, letra });
+            return Some(self.pronta(base | 0x80, solta, letra.map(|l| (l, false))));
         }
         match base {
             0x2a => self.maiusculas[0] = !solta,
@@ -76,11 +195,18 @@ impl Teclado {
             _ => {}
         }
         let shift = self.maiusculas[0] || self.maiusculas[1];
-        let i = usize::from(base);
-        let simples = NORMAL.get(i).copied().unwrap_or(0);
-        let usar_alta = shift != (self.trava && simples.is_ascii_lowercase());
-        let l = if usar_alta { COM_SHIFT.get(i).copied().unwrap_or(0) } else { simples };
-        Some(Tecla { codigo: base, solta, letra: (l != 0).then_some(l) })
+        let l = letra(self.disposicao, base, shift, self.trava, self.altgr);
+        Some(self.pronta(base, solta, l))
+    }
+
+    /// Só tecla apertada mexe no acento à espera.
+    fn pronta(&mut self, codigo: u8, solta: bool, l: Option<(char, bool)>) -> Tecla {
+        let (acento, letra) = match l {
+            Some(l) if !solta => self.compor(l),
+            Some((c, false)) => (None, Some(c)),
+            _ => (None, None),
+        };
+        Tecla { codigo, solta, acento, letra }
     }
 }
 
@@ -182,6 +308,49 @@ impl Toque {
     /// Como vai para os programas: x, y, dedo e fase.
     pub fn numero(self) -> u64 {
         u64::from(self.x) | u64::from(self.y) << 16 | u64::from(self.dedo) << 32 | (self.fase as u64) << 40
+    }
+}
+
+/// Toques que os programas ainda não leram.
+#[derive(Default)]
+pub struct FilaDeToques {
+    fila: VecDeque<Toque>,
+    /// Dedos que baixaram sem haver lugar: o resto do que fazem também se perde.
+    perdidos: [bool; DEDOS],
+}
+
+impl FilaDeToques {
+    pub const CABEM: usize = 256;
+
+    /// Guarda um aviso. Falso se a fila não cresceu.
+    ///
+    /// Os últimos lugares são só para dedos que sobem, um para cada, então quem viu um dedo
+    /// baixar sempre o vê subir.
+    pub fn por(&mut self, t: Toque) -> bool {
+        let Some(perdido) = self.perdidos.get_mut(usize::from(t.dedo)) else { return false };
+        let ha_lugar = self.fila.len() < Self::CABEM - DEDOS;
+        match t.fase {
+            Fase::Baixou => *perdido = !ha_lugar,
+            _ if *perdido => return false,
+            Fase::Moveu => {
+                // Movimento ainda não lido do mesmo dedo é trocado pelo novo.
+                let ultimo = self.fila.iter_mut().rev().find(|u| u.dedo == t.dedo);
+                if let Some(u) = ultimo.filter(|u| u.fase == Fase::Moveu) {
+                    *u = t;
+                    return false;
+                }
+            }
+            Fase::Subiu => {}
+        }
+        let entra = ha_lugar || t.fase == Fase::Subiu;
+        if entra {
+            self.fila.push_back(t);
+        }
+        entra
+    }
+
+    pub fn tirar(&mut self) -> Option<Toque> {
+        self.fila.pop_front()
     }
 }
 
