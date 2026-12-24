@@ -39,6 +39,7 @@ Uma queda pode perder o que não foi descarregado, no máximo cerca de 1 segundo
 As regras e o código estão na K03 (R12 a R15). Medido aqui (`basculante-diferencial 1 1 mapas`) e ainda sem código:
 - **R13** Enquanto existe uma visão que grava, ou uma seção gravável com handle aberto, abrir o arquivo para ler, gravar ou excluir sem deixar que outros gravem é 32. Abrir só para atributos não disputa.
 - **R14** As páginas devem vir do disco quando o programa toca nelas, para caber um arquivo maior que a memória. Se o disco não as entrega, o programa recebe a exceção `EXCEPTION_IN_PAGE_ERROR` (0xC0000006).
+- **R15** Gravar pela memória não avisa tamanho nem gravação a quem acompanha a pasta: nem em 8 segundos, com a visão viva ou solta, nem ao fechar o arquivo (`basculante-diferencial 0 1 avisos`).
 
 ## Critérios de aceite
 - [x] A máquina é morta em momentos sorteados e religada, várias vezes: nenhum passo guardado some (caso `desligar`).
@@ -47,6 +48,7 @@ As regras e o código estão na K03 (R12 a R15). Medido aqui (`basculante-difere
 - [x] Um arquivo lido em ordem usa poucos pedidos (`cargo test`, `leitura_e_escrita_em_poucos_pedidos`).
 - [ ] Desligamento de um computador real no meio de gravações.
 - [x] O cache muda de tamanho com o volume em uso sem perder nada (`cargo test`, `cache_que_muda_de_tamanho`).
+- [x] Dentro do kernel, o cache encolhe quando um programa ocupa a memória e volta a crescer quando ela é liberada (caso `cancelar`).
 - [ ] Fontes conferidas e spec revisada por uma pessoa.
 
 ## Revisão

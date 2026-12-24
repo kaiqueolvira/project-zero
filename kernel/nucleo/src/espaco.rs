@@ -427,7 +427,8 @@ impl Exec {
         let mut mudou = false;
         memoria::com(|g| {
             g.percorrer(raiz, inicio, fim, &mut |g, e, item| {
-                let protecao = regioes.consultar(e).map_or(0, |c| c.protecao);
+                // Endereço solto se consulta como sem acesso, mas o quadro já não é de ninguém.
+                let protecao = regioes.consultar(e).map_or(0, |c| if c.situacao == Situacao::Efetivada { c.protecao } else { 0 });
                 let novo = if protecao == 0 {
                     soltar_item(g, donos, item);
                     0

@@ -519,6 +519,41 @@ extern "C" fn inicio(filho: u64) -> ! {
         conferir(ver(0), s(0).pos);
     }
 
+    // O cache devolve a memória quando um programa a usa, e volta a crescer depois.
+    let cheio = sistema(11);
+    const FOLGA: i64 = 1024 + 512;
+    let n = ((sistema(0) - FOLGA).min(sistema(1)) * 4096) as u64;
+    let area = alocar(n);
+    assert!(area > 0, "alocar {n}: {area}");
+    // SAFETY: área nossa, recém-alocada, com `n` bytes; só este trecho a usa.
+    (0..n).step_by(4096).for_each(|i| unsafe { (area as *mut u8).add(i as usize).write_volatile(1) });
+    // O limite é refeito depois de cada pedido, e a conta sai junto com a do pedido seguinte.
+    (0..2).for_each(|_| assert_eq!(no_caminho(3, GRANDE, 0), 0x20));
+    let apertado = sistema(11);
+    assert!(apertado * 4 < cheio, "o cache não encolheu: {cheio} e {apertado} blocos");
+    let reler = |de: core::ops::Range<u64>| {
+        for n in de {
+            nova(0, n);
+            assert_eq!(pedir(h, 0), PENDENTE);
+            assert_eq!(esperar_um(s(0).evento, SEM_LIMITE), 0);
+            assert_eq!(s(0).ver(), (0, PEDIDO as u64));
+            conferir(ver(0), s(0).pos);
+        }
+    };
+    reler(0..1);
+    assert!(sistema(11) * 4 < cheio, "cresceu sem ter memória");
+    let antes = sistema(0);
+    assert_eq!(liberar(area as u64, 0, 0x8000), 0);
+    assert!(sistema(0) - antes >= n as i64 / 4096, "as páginas não voltaram: {antes} e {}", sistema(0));
+    let area = alocar(4096);
+    // SAFETY: área nossa, recém-alocada.
+    assert_eq!(unsafe { (area as *const u8).read_volatile() }, 0, "a memória nova veio com o que havia antes");
+    assert_eq!(liberar(area as u64, 0, 0x8000), 0);
+    reler(1..5);
+    let voltou = sistema(11);
+    assert!(voltou > apertado * 4, "o cache não voltou a crescer: {apertado} e {voltou} blocos");
+    diga!("[cancelar] cache com {cheio} blocos, {apertado} sem memória livre e {voltou} depois");
+
     // Nada sobra: nem memória, nem pedidos, nem arquivos; e quem cancelou pode reusar a memória.
     const VOLTAS: u64 = 300;
     let mut cancelados = 0;
