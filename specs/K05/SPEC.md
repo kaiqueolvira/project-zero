@@ -29,7 +29,7 @@ Microsoft Learn: "Processes and Threads", "Job Objects", "Nested Jobs", "Termina
 - **R9** O fim de um processo devolve toda a memória dele, mesmo com threads rodando em outros processadores.
 
 ## Experimentos
-24/12/2026, Windows 11 compilação 26300, comparador `processos` em partes (`0 11 processos n/4`): a parte 0, com 7 dos 25 roteiros e 327 operações, foi igual. As outras partes e os sorteios da semente 11 não chegaram a rodar.
+24/12/2026, Windows 11 compilação 26300, comparador `processos` em partes (`0 11 processos n/4`): as partes 0 e 1, com 13 dos 25 roteiros e 427 operações, foram iguais. As outras partes e os sorteios da semente 11 não chegaram a rodar.
 
 ## Critérios de aceite
 - [x] Dois processos no mesmo endereço, com valores diferentes, se alternam sem ceder a vez (caso `duplas`).
