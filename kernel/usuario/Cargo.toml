@@ -140,3 +140,8 @@ test = false
 name = "sessoes"
 path = "src/bin/sessoes.rs"
 test = false
+
+[[bin]]
+name = "pulso"
+path = "src/bin/pulso.rs"
+test = false

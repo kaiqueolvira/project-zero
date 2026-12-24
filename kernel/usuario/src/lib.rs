@@ -189,6 +189,18 @@ pub fn desmapear(e: u64) -> i64 {
 pub fn agora() -> u64 {
     chamar(20, 0, 0, 0, 0) as u64
 }
+/// Pede que o relógio acorde este programa com atraso de até `ms`; negativo se recusado.
+pub fn pedir_pulso(ms: u64) -> i64 {
+    chamar(110, ms, 0, 0, 0)
+}
+/// Desfaz um pedido do mesmo valor; negativo se não havia.
+pub fn desistir_do_pulso(ms: u64) -> i64 {
+    chamar(111, ms, 0, 0, 0)
+}
+/// Tamanho do pulso do sistema agora, em unidades de 100 ns.
+pub fn pulso_atual() -> i64 {
+    chamar(112, 0, 0, 0, 0)
+}
 /// (x, y, botões, soma dos passos da roda).
 pub fn ponteiro() -> (u32, u32, u8, i16) {
     let v = chamar(22, 0, 0, 0, 0);

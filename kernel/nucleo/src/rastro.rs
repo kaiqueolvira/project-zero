@@ -18,7 +18,7 @@ pub fn anotar(tipo: u16, processo: Id, a: u64, b: u64) {
     // Se o anel está em uso, a falha aconteceu dentro dele: não há o que anotar.
     RASTRO.tentar(|r| {
         if r.quer(tipo) {
-            let hora = relogio::pulsos() * (10_000_000 / relogio::PULSOS_POR_SEGUNDO);
+            let hora = relogio::pulsos() * 10_000_000 / relogio::PULSOS_POR_SEGUNDO;
             r.anotar(Evento { hora, tipo, processador: indice() as u16, processo, a, b });
         }
     });

@@ -20,9 +20,9 @@ pub use guarda::Aviso;
 
 pub type Id = u32;
 
-/// Pulsos que uma thread roda antes de dar a vez a outra de mesma prioridade. No Windows, medimos
-/// 32 ms.
-pub const FATIA: u64 = 2;
+/// Partes de 1/1024 s que uma thread roda antes de dar a vez a outra de mesma prioridade. No
+/// Windows, medimos 32 ms: dois pulsos comuns.
+pub const FATIA: u64 = 2 * crate::pulso::COMUM;
 pub const MAXIMO_CPUS: usize = 16;
 /// Maior prioridade que não é de tempo real; o aumento por acordar não passa dela.
 const MAIOR_COMUM: u8 = 15;
@@ -1269,7 +1269,7 @@ impl Estado {
         }
     }
 
-    /// Avança o relógio em um pulso. Verdadeiro se convém trocar de thread.
+    /// Avança o relógio em 1/1024 s. Verdadeiro se convém trocar de thread.
     pub fn pulso(&mut self) -> bool {
         self.avancar(1);
         self.convem_trocar()

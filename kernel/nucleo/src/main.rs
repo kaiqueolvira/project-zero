@@ -109,11 +109,9 @@ extern "C" fn entrada_kernel(e: *const Entrega) -> ! {
     match a.cronometro {
         Some(cr) => {
             relogio::usar(cr);
-            let (ms, maior) = relogio::medir(cr, relogio::PULSOS_POR_SEGUNDO);
-            diga!(
-                "relógio: {} pulsos em {ms} ms, maior intervalo {maior} us",
-                relogio::PULSOS_POR_SEGUNDO
-            );
+            let n = relogio::PULSOS_POR_SEGUNDO / relogio::PULSO_COMUM;
+            let (ms, maior) = relogio::medir(cr, n);
+            diga!("relógio: {n} pulsos em {ms} ms, maior intervalo {maior} us");
         }
         None => diga!("relógio: sem segunda medida"),
     }
