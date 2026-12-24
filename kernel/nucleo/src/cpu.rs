@@ -58,6 +58,21 @@ pub unsafe fn entrar32(porta: u16) -> u32 {
 }
 
 /// # Safety
+/// Como `sair8`.
+pub unsafe fn sair16(porta: u16, v: u16) {
+    // SAFETY: garantido por quem chama.
+    unsafe { asm!("out dx, ax", in("dx") porta, in("ax") v, options(nomem, nostack)) }
+}
+/// # Safety
+/// Como `entrar8`.
+pub unsafe fn entrar16(porta: u16) -> u16 {
+    let v;
+    // SAFETY: garantido por quem chama.
+    unsafe { asm!("in ax, dx", in("dx") porta, out("ax") v, options(nomem, nostack)) };
+    v
+}
+
+/// # Safety
 /// O registrador precisa existir neste processador.
 pub unsafe fn ler_msr(n: u32) -> u64 {
     let (a, d): (u32, u32);

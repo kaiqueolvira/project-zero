@@ -146,3 +146,84 @@ pub fn cronometro(t: &[u8]) -> Option<Cronometro> {
     let opcoes = u32::from_le_bytes(campo(t, 112)?);
     (porta != 0).then_some(Cronometro { porta, de_32_bits: opcoes & (1 << 8) != 0 })
 }
+
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub enum Lugar {
+    Porta(u16),
+    Memoria(u64),
+}
+
+/// Como desligar, reiniciar e ouvir o botão (spec K11). Porta zero não existe.
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub struct Energia {
+    pub controle: [u16; 2],
+    pub avisos: [u16; 2],
+    /// Dos avisos até o que os liga.
+    pub metade: u16,
+    /// Porta e valor que tiram a energia das mãos do firmware.
+    pub pedido: (u16, u8),
+    /// Tipo de sono que desliga, para cada porta de controle.
+    pub desligado: [u8; 2],
+    pub reinicio: Option<(Lugar, u8)>,
+    /// O botão avisa por estes registradores.
+    pub botao: bool,
+    pub linha: u8,
+}
+
+/// Lê a tabela fixa. Devolve também o endereço da tabela que diz o tipo de sono, para completar.
+pub fn energia(t: &[u8]) -> Option<(Energia, u64)> {
+    if assinatura(t)? != *b"FACP" {
+        return None;
+    }
+    let n = |p: usize| campo(t, p).map(u32::from_le_bytes);
+    let porta = |p: usize| u16::try_from(n(p)?).ok();
+    let opcoes = n(112)?;
+    let controle = [porta(64)?, porta(68)?];
+    // Placas sem estes registradores se desligam de outro jeito.
+    if controle[0] == 0 || opcoes & 1 << 20 != 0 {
+        return None;
+    }
+    let nova = campo(t, 140).map_or(0, u64::from_le_bytes);
+    let onde = if nova != 0 { nova } else { n(40)?.into() };
+    let reinicio = (opcoes & 1 << 10 != 0)
+        .then(|| {
+            let e = u64::from_le_bytes(campo(t, 120)?);
+            let lugar = match t[116] {
+                0 => Lugar::Memoria(e),
+                1 => Lugar::Porta(u16::try_from(e).ok()?),
+                _ => return None,
+            };
+            (e != 0).then_some((lugar, *t.get(128)?))
+        })
+        .flatten();
+    let avisos = [porta(56)?, porta(60)?];
+    let e = Energia {
+        controle,
+        avisos,
+        metade: u16::from(t[88] / 2),
+        pedido: (porta(48)?, t[52]),
+        desligado: [0; 2],
+        reinicio,
+        botao: opcoes & 1 << 4 == 0 && avisos[0] != 0 && t[88] >= 4,
+        linha: t[46],
+    };
+    Some((e, onde))
+}
+
+/// Procura, no código da ACPI, os dois números do estado desligado.
+pub fn desligado(codigo: &[u8]) -> Option<[u8; 2]> {
+    let inicio = codigo.windows(5).position(|w| w[1..] == *b"_S5_" && matches!(w[0], 0x08 | b'\\'))? + 5;
+    let [0x12, tamanho, resto @ ..] = codigo.get(inicio..)? else { return None };
+    // O tamanho ocupa de um a quatro bytes; depois vem a contagem.
+    let mut resto = resto.get(usize::from(tamanho >> 6) + 1..)?;
+    let mut numero = || {
+        let (v, usados) = match *resto {
+            [v @ (0 | 1), ..] => (v, 1),
+            [0x0a, v, ..] => (v, 2),
+            _ => return None,
+        };
+        resto = &resto[usados..];
+        (v < 8).then_some(v)
+    };
+    Some([numero()?, numero()?])
+}

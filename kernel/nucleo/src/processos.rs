@@ -368,6 +368,13 @@ impl Exec {
         Ok(id)
     }
 
+    /// Todas menos as do kernel, que não têm memória própria.
+    pub fn threads_dos_programas(&self) -> impl Iterator<Item = Id> {
+        let t: Vec<Id> = self.contextos.keys().copied().collect();
+        let dela = |t: &Id| self.estado.processo_da(*t).is_some_and(|p| self.espacos.contains_key(&p));
+        t.into_iter().filter(dela).collect::<Vec<_>>().into_iter()
+    }
+
     /// Thread que só roda código do kernel, em um processo sem memória própria. Começa com a trava.
     pub fn criar_thread_do_kernel(&mut self, f: extern "C" fn() -> !) -> Result<(), Erro> {
         let topo = self.pegar_pilha().ok_or(Erro::SemMemoria)?;

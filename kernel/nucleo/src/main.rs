@@ -17,6 +17,7 @@ mod despejo;
 mod disco;
 mod dispositivo;
 mod dispositivos;
+mod energia;
 mod entrada;
 mod espaco;
 mod excecoes;
@@ -98,6 +99,9 @@ extern "C" fn entrada_kernel(e: *const Entrega) -> ! {
     match entrada::iniciar(&c, e.tela.largura, e.tela.altura) {
         Ok((t, m)) => diga!("teclado: {t}, mouse: {m}"),
         Err(m) => diga!("teclado e mouse: {m}"),
+    }
+    if let Err(m) = energia::iniciar(a.energia, &c) {
+        diga!("energia: {m}");
     }
     cpu::ligar_interrupcoes();
     match a.cronometro {

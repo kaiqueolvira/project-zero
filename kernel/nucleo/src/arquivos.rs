@@ -9,7 +9,7 @@
 use crate::celula::Celula;
 use crate::processos::{self, com, Exec};
 use crate::disco::{self, Disco, Pedido as AoDisco};
-use crate::{despejo, diga, memoria, rastro, relogio, trava, usb};
+use crate::{despejo, diga, energia, memoria, rastro, relogio, trava, usb};
 use alloc::collections::{BTreeMap, VecDeque};
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -62,6 +62,8 @@ pub enum Op {
     Saiu(u32),
     /// O registro tem o que guardar.
     Registro,
+    /// Guardar tudo e então desligar, reiniciar ou suspender.
+    Energia(energia::Modo),
     /// O programa inicial terminou com este código.
     Desligar(u32),
 }
@@ -593,6 +595,16 @@ extern "C" fn trabalhar() -> ! {
                 volumes.largar(serie, true);
                 Ok(0)
             }
+            Op::Energia(m) => {
+                volumes.guardar_removiveis();
+                if let Ok((a, g)) = &mut volumes.sistema {
+                    if descarregar(a, g).is_err() {
+                        diga!("arquivos: nem tudo foi guardado");
+                    }
+                }
+                energia::fazer(m);
+                Ok(0)
+            }
             _ => volumes.atender(id, &p, &mut buf),
         };
         if com(|x| x.fila().ordem.is_empty()) {
@@ -745,7 +757,7 @@ fn atender(
         Op::Fechar => a.fechar(p.aberto).map(|_| 0).map_err(codigo),
         Op::Descarregar => descarregar(a, g).map(|_| 0).map_err(codigo),
         // Vai junto com o resto, daqui a pouco.
-        Op::Registro | Op::Chegou | Op::Saiu(_) => Ok(0),
+        Op::Registro | Op::Chegou | Op::Saiu(_) | Op::Energia(_) => Ok(0),
         Op::Desligar(c) => {
             let certo = descarregar(a, g).is_ok();
             let n = a.v.contas();

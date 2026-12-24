@@ -28,6 +28,8 @@ struct Quadro {
     x: usize,
     y: usize,
     texto: [[char; COLUNAS]; LINHAS],
+    /// Durante a suspensão, o texto é guardado mas não aparece.
+    apagada: bool,
 }
 
 // SAFETY: o ponteiro é a memória da tela, usada só através da `Celula`.
@@ -44,6 +46,7 @@ static SAIDA: Celula<Saida> = Celula::nova(Saida {
         x: 0,
         y: 0,
         texto: [[' '; COLUNAS]; LINHAS],
+        apagada: false,
     },
     tela_ligada: false,
 });
@@ -77,7 +80,7 @@ pub unsafe fn iniciar_tela(memoria: *mut u32, tela: Tela) {
         q.colunas = (tela.largura as usize / (fonte::LARGURA * escala)).min(COLUNAS);
         q.linhas = (tela.altura as usize / (fonte::ALTURA * escala)).min(LINHAS);
         s.tela_ligada = q.colunas > 0 && q.linhas > 0;
-        q.limpar();
+        q.limpar(FUNDO);
     });
 }
 
@@ -90,10 +93,10 @@ impl Quadro {
         }
     }
 
-    fn limpar(&mut self) {
+    fn limpar(&mut self, cor: u32) {
         for y in 0..self.tela.altura as usize {
             for x in 0..self.tela.largura as usize {
-                self.pixel(x, y, FUNDO);
+                self.pixel(x, y, cor);
             }
         }
     }
@@ -103,6 +106,9 @@ impl Quadro {
             return;
         }
         self.texto[linha][coluna] = c;
+        if self.apagada {
+            return;
+        }
         let desenho = fonte::desenho(c);
         let e = self.escala;
         for y in 0..fonte::ALTURA * e {
@@ -142,6 +148,25 @@ impl Quadro {
             }
         }
     }
+}
+
+/// Apaga a tela, ou volta a mostrar o que há nela.
+pub fn apagar(sim: bool) {
+    SAIDA.com(|s| {
+        if !s.tela_ligada || s.tela.apagada == sim {
+            return;
+        }
+        let q = &mut s.tela;
+        q.apagada = sim;
+        q.limpar(if sim { 0 } else { FUNDO });
+        for l in (0..q.linhas).filter(|_| !sim) {
+            for c in 0..q.colunas {
+                // Espaços já estão desenhados: são o fundo.
+                let letra = core::mem::replace(&mut q.texto[l][c], ' ');
+                q.desenhar(c, l, letra);
+            }
+        }
+    });
 }
 
 fn enviar_serial(b: u8) {

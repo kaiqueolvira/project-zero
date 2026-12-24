@@ -750,6 +750,60 @@ def caso_usb_ruim(pasta):
         tem(m.texto(), "o disco informou erro", "[usb] erros e mesa certos")
 
 
+def caso_botao(pasta):
+    """Desligar, reiniciar, suspender e o botão de energia, sem perder o que faltava gravar."""
+    onde = Path(pasta) / "volume.img"
+    volume.criar(onde, *FORMATOS[0])
+
+    def ligar(tecla):
+        m = Maquina(pasta, com_programas("botao"), disco_de_arquivos())
+        try:
+            m.esperar_texto("[botao] escolha")
+            m.tecla(tecla)
+        except BaseException:
+            m.__exit__()
+            raise
+        return m
+
+    def acabou(m, motivo):
+        assert m.esperar_fim(20) == 0, m.texto()[-800:]
+        fim = time.monotonic() + 5
+        while not (r := [a["data"]["reason"] for a in m.avisos if a["event"] == "SHUTDOWN"]):
+            assert time.monotonic() < fim, "o QEMU não disse por que acabou"
+            time.sleep(0.05)
+        assert r == [motivo], r
+
+    for tecla, motivo in (("d", "guest-shutdown"), ("r", "guest-reset"), ("b", "guest-shutdown")):
+        with ligar(tecla) as m:
+            if tecla == "b":
+                m.esperar_texto("[botao] aperte")
+                m.controle("system_powerdown")
+            acabou(m, motivo)
+        assert conferir_volume(onde)[f"{tecla}.bin"] == b"\x5a" * 100_000, tecla
+    with ligar("p") as m:
+        for i in ("0", "1", "para desligar"):
+            m.esperar_texto(f"[botao] aperte {i}")
+            m.controle("system_powerdown")
+        acabou(m, "guest-shutdown")
+    with ligar("s") as m:
+        for i in range(3):
+            m.esperar_condicao(lambda t: t.count("energia: suspenso") == i + 1, "suspenso")
+            time.sleep(1)
+            assert not any(m.foto()[2]), "a tela não apagou"
+            assert f"voltou {i}" not in m.texto(), "voltou sozinho"
+            # Tecla ou botão.
+            if i == 1:
+                m.controle("system_powerdown")
+            else:
+                m.tecla("k")
+            m.esperar_texto(f"[botao] voltou {i}")
+            assert m.foto()[2].count(b"\xe8\xee\xf4") > 1000, "a tela não voltou"
+        assert m.esperar_fim() == CERTO, m.texto()[-800:]
+        esperas = [int(x) for x in re.findall(r"voltou \d depois de (\d+) ms", m.texto())]
+        assert min(esperas) >= 1000, esperas
+    print("    três formas de acabar, botão com e sem dono, três suspensões de", esperas, "ms")
+
+
 def caso_dispositivos(pasta):
     """PCI igual ao do QEMU; disco lido e gravado; pacote enviado e recebido; imagem mostrada."""
     pasta = Path(pasta)

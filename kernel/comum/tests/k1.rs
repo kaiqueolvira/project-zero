@@ -262,3 +262,33 @@ fn acpi_tabelas() {
     assert_eq!(acpi::itens(&x, false).collect::<Vec<_>>(), [1, 0]);
     assert_eq!(acpi::tamanho(&x), Some(45));
 }
+
+#[test]
+fn acpi_energia() {
+    let mut c = vec![0u8; 112];
+    let mut por = |onde: usize, v: u32| c[onde - 36..][..4].copy_from_slice(&v.to_le_bytes());
+    for (onde, v) in [(40, 0x7000), (48, 0xb2), (56, 0x600), (64, 0x604), (112, 1 << 10), (120, 0xcf9)] {
+        por(onde, v);
+    }
+    (c[46 - 36], c[52 - 36], c[88 - 36], c[116 - 36], c[128 - 36]) = (9, 2, 4, 1, 15);
+    let (e, onde) = acpi::energia(&tabela(b"FACP", &c)).unwrap();
+    assert_eq!((onde, e.controle, e.avisos, e.metade, e.pedido), (0x7000, [0x604, 0], [0x600, 0], 2, (0xb2, 2)));
+    assert_eq!((e.botao, e.linha, e.reinicio), (true, 9, Some((acpi::Lugar::Porta(0xcf9), 15))));
+    // Botão descrito de outro jeito, e placa sem estes registradores.
+    let com = |opcoes: u32| {
+        let mut c = c.clone();
+        c[112 - 36..][..4].copy_from_slice(&opcoes.to_le_bytes());
+        acpi::energia(&tabela(b"FACP", &c))
+    };
+    assert_eq!(com(1 << 4).map(|e| (e.0.botao, e.0.reinicio)), Some((false, None)));
+    assert_eq!(com(1 << 20), None);
+    for n in 0..112 {
+        acpi::energia(&tabela(b"FACP", &c[..n]));
+    }
+
+    let s5 = b"xx\x08_S5_\x12\x06\x04\x0a\x05\x01\0\0";
+    assert_eq!(acpi::desligado(s5), Some([5, 1]));
+    assert_eq!(acpi::desligado(b"\x08_S5_\x12\x46\0\x04\0\0\0\0"), Some([0, 0]));
+    assert_eq!(acpi::desligado(b"\x08_S5_\x12\x06\x04\x0a\x09\0"), None);
+    assert!((0..s5.len() - 2).all(|n| acpi::desligado(&s5[..n]).is_none()));
+}

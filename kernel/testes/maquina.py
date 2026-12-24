@@ -69,6 +69,7 @@ class Maquina:
             stderr=self.erros,
         )
         self.respostas = queue.Queue()
+        self.avisos = []
         threading.Thread(target=self._ouvir, daemon=True).start()
         try:
             # A primeira abertura pode ser lenta: o antivírus confere o QEMU inteiro.
@@ -95,6 +96,8 @@ class Maquina:
                 continue
             if "return" in m or "error" in m:
                 self.respostas.put(m)
+            elif "event" in m:
+                self.avisos.append(m)
         self.respostas.put(None)
 
     def controle(self, comando, _limite=20, **argumentos):

@@ -3,6 +3,7 @@
 use crate::celula::Celula;
 use crate::cpu::{entrar8, sair8};
 use crate::interrupcoes::{VETOR_MOUSE, VETOR_TECLADO};
+use crate::energia;
 use crate::memoria;
 use crate::processos;
 use crate::relogio;
@@ -100,13 +101,14 @@ pub fn iniciar(c: &Controladores, largura: u32, altura: u32) -> Result<(bool, bo
     let teclado = receber() == Some(0xfa);
     esvaziar();
     ENTRADA.com(|e| *e = Some(entrada(com_roda)));
-    ligar_linha(c, 1, VETOR_TECLADO)?;
-    ligar_linha(c, 12, VETOR_MOUSE)?;
+    ligar_linha(c, 1, VETOR_TECLADO, false)?;
+    ligar_linha(c, 12, VETOR_MOUSE, false)?;
     Ok((teclado, mouse))
 }
 
-/// Encaminha um pedido ISA a este processador, pelo controlador de E/S.
-fn ligar_linha(c: &Controladores, irq: u8, vetor: u8) -> Result<(), &'static str> {
+/// Encaminha um pedido ISA a este processador, pelo controlador de E/S. `da_acpi`: sem outra
+/// descrição, a linha é por nível e ativa em baixo.
+pub fn ligar_linha(c: &Controladores, irq: u8, vetor: u8, da_acpi: bool) -> Result<(), &'static str> {
     let (endereco, primeira) = c.entrada_saida.ok_or("sem controlador de E/S")?;
     let troca = c.trocas[..c.total_trocas].iter().find(|t| t.irq == irq);
     let entrada = troca.map_or(u32::from(irq), |t| t.entrada);
@@ -119,8 +121,8 @@ fn ligar_linha(c: &Controladores, irq: u8, vetor: u8) -> Result<(), &'static str
         }
     };
     let n = entrada.checked_sub(primeira).filter(|n| *n < 120).ok_or("linha fora da faixa")?;
-    let baixo = u32::from(troca.is_some_and(|t| t.ativo_baixo)) << 13;
-    let nivel = u32::from(troca.is_some_and(|t| t.por_nivel)) << 15;
+    let baixo = u32::from(troca.map_or(da_acpi, |t| t.ativo_baixo)) << 13;
+    let nivel = u32::from(troca.map_or(da_acpi, |t| t.por_nivel)) << 15;
     gravar(0x11 + n * 2, u32::from(relogio::identidade()) << 24);
     gravar(0x10 + n * 2, u32::from(vetor) | baixo | nivel);
     Ok(())
@@ -156,6 +158,10 @@ pub fn atender() {
 }
 
 fn entregar_tecla(t: Tecla) {
+    // A tecla que acorda o computador não vai para ninguém.
+    if !t.solta && energia::acordar() {
+        return;
+    }
     processos::com(|x| {
         x.teclas.push_back(t);
         // Fila cheia: a tecla nova se perde, sem estragar a contagem.

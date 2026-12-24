@@ -6,7 +6,7 @@ use crate::interrupcoes::Quadro;
 use crate::memoria::FIM_DO_USUARIO;
 use crate::processos::{self, agendar, handle, Exec, Opcoes};
 use crate::arquivos::{self, falha, Op as OpArquivo, Pedido};
-use crate::{canais, console, despejo, excecoes, fichas, memoria, rastro, registro, relogio, troca};
+use crate::{canais, console, despejo, energia, excecoes, fichas, memoria, rastro, registro, relogio, troca};
 use alloc::string::String;
 use alloc::vec::Vec;
 use basculante_comum::acessos::{Operacao as Op, TUDO};
@@ -496,6 +496,7 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
         57..=69 => fichas::atender(numero, [a, b, c, d, e]),
         70..=77 => canais::atender(numero, [a, b, c, d, e]),
         78..=90 => registro::atender(numero, [a, b, c, d, e]),
+        95 | 96 => energia::atender_chamada(numero, a),
         91..=93 => rastro::atender(numero, [a, b, c, d, e]),
         // Falha proposital do kernel; só existe com a opção de teste.
         94 if processos::com(|x| x.teste) => despejo::provocar(a),

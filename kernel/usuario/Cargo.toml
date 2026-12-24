@@ -110,6 +110,11 @@ path = "src/bin/eventos.rs"
 test = false
 
 [[bin]]
+name = "botao"
+path = "src/bin/botao.rs"
+test = false
+
+[[bin]]
 name = "usb"
 path = "src/bin/usb.rs"
 test = false
