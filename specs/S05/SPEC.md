@@ -55,7 +55,7 @@ Chamadas próprias e provisórias: 106 (nova sessão, sessão de um processo e e
 - [x] No QEMU, sair encerra só os programas daquela sessão.
 - [x] O cálculo dá o exemplo da RFC 9106, seção 5.3.
 - [x] No QEMU, senha certa aceita; errada, de outra conta, de conta que não existe e de conta desligada, recusadas.
-- [ ] Um serviço de entrada, em vez do programa de teste.
+- [x] No QEMU, um serviço de entrada confere a senha e abre a sessão, em vez do programa de teste (caso `sessoes`).
 - [ ] Arquivos de um usuário protegidos do outro.
 - [ ] Fontes conferidas e spec revisada por uma pessoa.
 
