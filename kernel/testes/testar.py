@@ -993,6 +993,11 @@ def com_linux(pasta, linux, programa, placa, perda):
         ecos = re.findall(r"(\d+) received", r)
         assert perda or ecos == ["10", "10"], r
         print(f"    {placa}, perda {perda}%: " + ", ".join(f"{a} {b} ms" for a, b in tempos) + f", ecos {ecos}")
+    except Exception as e:
+        # O WSL pode ser encerrado por fora no meio da prova: continua falha, mas não é do kernel.
+        if (c := outro.poll()) is not None:
+            raise AssertionError(f"o Linux do outro lado caiu no meio da prova (código {c}); repita") from e
+        raise
     finally:
         outro.kill()
         outro.wait()
