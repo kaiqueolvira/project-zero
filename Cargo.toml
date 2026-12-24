@@ -16,3 +16,9 @@ publish = false
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+
+# Rápido como o de lançamento, mas com as conferências de conta e de `debug_assert`.
+[profile.fuzz]
+inherits = "release"
+debug-assertions = true
+overflow-checks = true
