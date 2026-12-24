@@ -1,5 +1,6 @@
 //! Mostra a estrutura de executáveis e DLLs, uma informação por linha, separada por TAB.
-//! Uso: `lerpe <arquivo>...`
+//! Uso: `lerpe [--relocacoes|--mapa] <arquivo>...`. A primeira opção lista cada relocação em vez
+//! de só contar; a segunda mostra só quais pedaços do arquivo vão para a memória.
 
 use basculante_formatos::pe::{Destino, Executavel, Simbolo};
 use basculante_formatos::Erro;
@@ -7,9 +8,14 @@ use std::fmt::Write;
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    let arquivos: Vec<_> = std::env::args_os().skip(1).collect();
+    let mut arquivos: Vec<_> = std::env::args_os().skip(1).collect();
+    let opcao = |nome: &str| arquivos.first().is_some_and(|a| a == nome);
+    let (cada, mapa) = (opcao("--relocacoes"), opcao("--mapa"));
+    if cada || mapa {
+        arquivos.remove(0);
+    }
     if arquivos.is_empty() {
-        eprintln!("uso: lerpe <arquivo>...");
+        eprintln!("uso: lerpe [--relocacoes|--mapa] <arquivo>...");
         return ExitCode::from(2);
     }
     let mut falhou = false;
@@ -17,7 +23,14 @@ fn main() -> ExitCode {
         println!("arquivo\t{}", arquivo.to_string_lossy());
         let resultado = std::fs::read(arquivo)
             .map_err(|e| e.to_string())
-            .and_then(|d| descrever(&d).map_err(|e| e.to_string()));
+            .and_then(|d| {
+                if mapa {
+                    mapear(&d)
+                } else {
+                    descrever(&d, cada)
+                }
+                .map_err(|e| e.to_string())
+            });
         match resultado {
             Ok(texto) => print!("{texto}"),
             Err(e) => {
@@ -33,7 +46,19 @@ fn main() -> ExitCode {
     }
 }
 
-fn descrever(dados: &[u8]) -> Result<String, Erro> {
+fn mapear(dados: &[u8]) -> Result<String, Erro> {
+    let mut o = String::new();
+    for t in Executavel::ler(dados)?.mapa()? {
+        let _ = writeln!(
+            o,
+            "trecho\t{:x}\t{:x}\t{:x}",
+            t.endereco, t.posicao, t.tamanho
+        );
+    }
+    Ok(o)
+}
+
+fn descrever(dados: &[u8], cada_relocacao: bool) -> Result<String, Erro> {
     let e = Executavel::ler(dados)?;
     let s = |t: &[u8]| t.escape_ascii().to_string();
     let mut o = String::new();
@@ -84,6 +109,12 @@ fn descrever(dados: &[u8]) -> Result<String, Erro> {
             }
         }
     }
-    let _ = writeln!(o, "relocacoes\t{}", e.relocacoes()?.len());
+    let relocacoes = e.relocacoes()?;
+    let _ = writeln!(o, "relocacoes\t{}", relocacoes.len());
+    if cada_relocacao {
+        for r in relocacoes {
+            let _ = writeln!(o, "relocacao\t{:x}\t{}", r.endereco, r.tipo);
+        }
+    }
     Ok(o)
 }
