@@ -2,9 +2,10 @@
 //!
 //! As respostas são as do Windows, medidas por `basculante-diferencial ... arquivos`.
 
+use crate::avisos::{self, Acao, Avisos};
 use crate::cache::Disco;
 use crate::partes::{Dono, Partes};
-use crate::volume::{Falha, Item, Volume, ARQUIVO, OCULTO, PASTA, SISTEMA, SO_LEITURA};
+use crate::volume::{ACESSADO, CRIADO, GRAVADO, Falha, Item, Volume, ARQUIVO, OCULTO, PASTA, SISTEMA, SO_LEITURA};
 use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
@@ -15,7 +16,7 @@ pub const LER_DADOS: u32 = 1;
 pub const GRAVAR_DADOS: u32 = 2;
 pub const ACRESCENTAR: u32 = 4;
 const EXECUTAR: u32 = 0x20;
-const GRAVAR_ATRIBUTOS: u32 = 0x100;
+pub const GRAVAR_ATRIBUTOS: u32 = 0x100;
 pub const EXCLUIR: u32 = 0x1_0000;
 const GERAL_GRAVAR: u32 = 0x4000_0000;
 
@@ -27,6 +28,11 @@ const COMPARTILHA_TUDO: u32 = 7;
 /// Aceita abrir uma pasta.
 pub const ACEITA_PASTA: u32 = 0x0200_0000;
 pub const EXCLUIR_AO_FECHAR: u32 = 0x0400_0000;
+/// Cada leitura e gravação é de setores inteiros.
+pub const SEM_CACHE: u32 = 0x2000_0000;
+/// Uma gravação só termina depois de guardada no disco.
+pub const GRAVACAO_DIRETA: u32 = 0x8000_0000;
+const SETOR: u64 = 512;
 
 /// Posição que quer dizer "no fim do arquivo".
 pub const NO_FIM: u64 = u64::MAX;
@@ -60,7 +66,13 @@ struct Aberto {
     compartilha: u32,
     excluir_ao_fechar: bool,
     mudou: bool,
+    /// Gravou algo que ainda não foi avisado.
+    gravou: bool,
     pos: u64,
+    sem_cache: bool,
+    direta: bool,
+    /// Gravar por aqui não muda mais as datas de acesso e de gravação.
+    datas_fixas: [bool; 3],
 }
 
 pub struct Arquivos<D> {
@@ -68,13 +80,16 @@ pub struct Arquivos<D> {
     abertos: BTreeMap<u32, Aberto>,
     proximo: u32,
     partes: Partes,
+    avisos: Avisos,
+    /// O tamanho de cada arquivo aberto que os avisos já contaram.
+    contado: BTreeMap<u32, u64>,
     /// Processo por quem se trava, lê e grava. Quem usa muda antes de cada pedido.
     pub quem: u32,
 }
 
 impl<D: Disco> Arquivos<D> {
     pub fn novo(v: Volume<D>) -> Self {
-        Arquivos { v, abertos: BTreeMap::new(), proximo: 0, partes: Partes::default(), quem: 0 }
+        Arquivos { v, abertos: BTreeMap::new(), proximo: 0, partes: Partes::default(), avisos: Avisos::default(), contado: BTreeMap::new(), quem: 0 }
     }
 
     /// Quantos estão abertos.
@@ -106,16 +121,24 @@ impl<D: Disco> Arquivos<D> {
         Ok(())
     }
 
-    fn registrar(&mut self, no: u32, acesso: u32, compartilha: u32, excluir_ao_fechar: bool) -> u32 {
+    fn registrar(&mut self, no: u32, acesso: u32, compartilha: u32, opcoes: u32) -> u32 {
         self.proximo += 1;
-        self.abertos.insert(self.proximo, Aberto { no, acesso, compartilha, excluir_ao_fechar, mudou: false, pos: 0 });
+        self.abertos.insert(self.proximo, Aberto {
+            no, acesso, compartilha, mudou: false, gravou: false, pos: 0,
+            excluir_ao_fechar: opcoes & EXCLUIR_AO_FECHAR != 0,
+            sem_cache: opcoes & SEM_CACHE != 0,
+            direta: opcoes & GRAVACAO_DIRETA != 0,
+            datas_fixas: [false; 3],
+        });
         self.proximo
     }
 
     /// Devolve o número da abertura e se o arquivo já existia.
     pub fn abrir(&mut self, caminho: &str, acesso: u32, compartilha: u32, d: Disposicao, opcoes: u32) -> R<(u32, bool)> {
         use Disposicao::*;
-        if d == Esvaziar && acesso & GERAL_GRAVAR == 0 || compartilha & !COMPARTILHA_TUDO != 0 {
+        // Quem só acrescenta não tem como gravar setores inteiros.
+        let torto = opcoes & SEM_CACHE != 0 && acesso & ACRESCENTAR != 0;
+        if torto || d == Esvaziar && acesso & GERAL_GRAVAR == 0 || compartilha & !COMPARTILHA_TUDO != 0 {
             return Err(Falha::Parametro);
         }
         let ao_fechar = opcoes & EXCLUIR_AO_FECHAR != 0;
@@ -131,23 +154,37 @@ impl<D: Disco> Arquivos<D> {
                     return Err(Falha::AcessoNegado);
                 }
                 let no = self.v.criar(caminho, atributos | ARQUIVO)?;
-                return Ok((self.registrar(no, acesso, compartilha, ao_fechar), false));
+                self.avisar(no, avisos::NOME, Acao::Entrou);
+                return Ok((self.registrar(no, acesso, compartilha, opcoes), false));
             }
             Err(e) => return Err(e),
         };
+        let tinha = self.v.item(no).tamanho;
+        self.contado.entry(no).or_insert(tinha);
         match self.conferir(no, acesso, compartilha, d, opcoes, atributos) {
-            Ok(()) => Ok((self.registrar(no, acesso, compartilha, ao_fechar), true)),
+            Ok(()) => Ok((self.registrar(no, acesso, compartilha, opcoes), true)),
             // Aqui o Windows já tinha aberto a pasta, então a exclusão pedida acontece.
             Err(Falha::Parametro) => {
-                let a = self.registrar(no, acesso, compartilha, ao_fechar);
+                let a = self.registrar(no, acesso, compartilha, opcoes);
                 self.fechar(a)?;
                 Err(Falha::Parametro)
             }
             Err(e) => {
+                // Medido: abrir para gravar, barrado por outra abertura, já conta o tamanho novo.
+                if e == Falha::EmUso && (matches!(d, CriarSempre | Esvaziar) || acesso & (GRAVAR_DADOS | ACRESCENTAR) != 0) {
+                    self.avisar_tamanho(no);
+                }
+                if !self.usado(no) {
+                    self.contado.remove(&no);
+                }
                 self.v.fechar(no)?;
                 Err(e)
             }
         }
+    }
+
+    fn usado(&self, no: u32) -> bool {
+        self.abertos.values().any(|o| o.no == no)
     }
 
     /// Confere e prepara a abertura de algo que já existe.
@@ -185,9 +222,18 @@ impl<D: Disco> Arquivos<D> {
         // Refazer conta como gravar para os outros que o têm aberto.
         self.combina(no, acesso | if refaz { GRAVAR_DADOS } else { 0 }, compartilha)?;
         if refaz {
+            let tinha = self.v.item(no).tamanho;
             self.v.definir_tamanho(no, 0)?;
             let mantem = if d == CriarSempre { atributos } else { antes };
             self.v.mudar_atributos(no, mantem | ARQUIVO)?;
+            // Conta como gravação até quando já estava vazio.
+            self.v.gravado_agora(no);
+            // Medido: criar por cima avisa sempre; esvaziar o que já está vazio, nunca.
+            let tamanho = self.tamanho_novo(no);
+            if d == CriarSempre || tinha > 0 {
+                let mudou = tamanho | avisos::GRAVACAO | avisos::ACESSO | if d == CriarSempre { avisos::ATRIBUTOS } else { 0 };
+                self.avisar(no, mudou, Acao::Mudou);
+            }
         }
         Ok(())
     }
@@ -202,20 +248,102 @@ impl<D: Disco> Arquivos<D> {
     }
 
     pub fn fechar(&mut self, a: u32) -> R<()> {
-        self.marcar_mudanca(a)?;
+        self.avisar_guardado(a)?;
         let x = self.abertos.remove(&a).ok_or(Falha::NaoExiste)?;
+        self.avisos.esquecer(a);
         self.partes.soltar_todas(|d| d.aberto == a);
         if x.excluir_ao_fechar && self.v.pode_apagar(x.no).is_ok() {
             self.v.condenar(x.no, true);
         }
-        if self.v.aberturas(x.no) == 1 && self.v.condenado(x.no) {
+        let ultimo = !self.usado(x.no);
+        if ultimo && self.v.condenado(x.no) {
             // Uma pasta pode ter ganhado algo depois de ser marcada.
-            if let Err(e) = self.v.apagar(x.no) {
+            if let Err(e) = self.apagar(x.no) {
                 self.v.fechar(x.no)?;
                 return if e == Falha::Disco { Err(e) } else { Ok(()) };
             }
         }
+        if ultimo {
+            self.contado.remove(&x.no);
+            self.partes.esquecer(x.no);
+        }
         self.v.fechar(x.no)
+    }
+
+    /// Tira o nome e avisa.
+    fn apagar(&mut self, no: u32) -> R<()> {
+        if self.v.apagado(no) {
+            return Ok(());
+        }
+        self.v.apagar(no)?;
+        self.avisar(no, self.do_nome(no), Acao::Saiu);
+        self.avisos.removida(no);
+        Ok(())
+    }
+
+    fn do_nome(&self, no: u32) -> u32 {
+        if self.v.item(no).pasta() { avisos::NOME_DE_PASTA } else { avisos::NOME }
+    }
+
+    /// `o_que` diz por que filtros o aviso passa.
+    fn avisar(&mut self, no: u32, o_que: u32, acao: Acao) {
+        let v = &self.v;
+        // O que já não tem nome ainda pode mudar, mas ninguém fica sabendo.
+        if acao == Acao::Mudou && v.apagado(no) {
+            return;
+        }
+        self.avisos.avisar(|n| v.caminho(n), o_que, acao, v.caminho(no));
+    }
+
+    /// `TAMANHO` se ele não é o que os avisos já contaram, e passa a ser.
+    fn tamanho_novo(&mut self, no: u32) -> u32 {
+        let n = self.v.item(no).tamanho;
+        if self.contado.insert(no, n) == Some(n) { 0 } else { avisos::TAMANHO }
+    }
+
+    fn avisar_tamanho(&mut self, no: u32) {
+        let t = self.tamanho_novo(no);
+        self.avisar(no, t, Acao::Mudou);
+    }
+
+    /// Ao fechar ou descarregar: o tamanho, seja quem for que o mudou, e o que esta abertura gravou.
+    fn avisar_guardado(&mut self, a: u32) -> R<()> {
+        let no = self.no(a)?;
+        let antes = self.v.item(no).atributos;
+        self.marcar_mudanca(a)?;
+        let atributos = if self.v.item(no).atributos != antes { avisos::ATRIBUTOS } else { 0 };
+        let que = self.tamanho_novo(no) | self.gravado(a) | atributos;
+        self.avisar(no, que, Acao::Mudou);
+        Ok(())
+    }
+
+    /// O que esta abertura gravou e ninguém avisou.
+    fn gravado(&mut self, a: u32) -> u32 {
+        let gravou = self.abertos.get_mut(&a).is_some_and(|x| core::mem::take(&mut x.gravou));
+        if gravou { avisos::GRAVACAO | avisos::ACESSO } else { 0 }
+    }
+
+    /// Passa a acompanhar uma pasta. Depois do primeiro pedido da abertura, os outros só esperam.
+    pub fn vigiar(&mut self, a: u32, cabe: usize, filtro: u32, arvore: bool) -> R<()> {
+        let no = self.com(a, LER_DADOS)?;
+        if !self.v.item(no).pasta() || !avisos::filtro_certo(filtro) {
+            return Err(Falha::Parametro);
+        }
+        if self.v.apagado(no) {
+            return Err(Falha::AcessoNegado);
+        }
+        self.avisos.vigiar(a, no, filtro, arvore, cabe);
+        Ok(())
+    }
+
+    /// O que mudou desde a última vez, ou nada ainda. Vazio quer dizer que não coube.
+    pub fn colher_avisos(&mut self, a: u32, cabe: usize) -> R<Option<Vec<u8>>> {
+        self.avisos.colher(a, cabe).map_err(|_| Falha::AcessoNegado)
+    }
+
+    /// Se alguma pasta é acompanhada.
+    pub fn ha_vigias(&self) -> bool {
+        !self.avisos.vazio()
     }
 
     /// Tamanho do conteúdo; o de uma pasta é zero.
@@ -226,6 +354,50 @@ impl<D: Disco> Arquivos<D> {
 
     pub fn item(&self, a: u32) -> R<&Item> {
         Ok(self.v.item(self.aberto(a)?.no))
+    }
+
+    /// Criação, último acesso e última gravação, em 100 ns desde 1601.
+    pub fn datas(&self, a: u32) -> R<[u64; 3]> {
+        Ok(self.item(a)?.datas)
+    }
+
+    /// Troca as datas. Zero deixa como está, e tudo ligado também, mas dali em diante esta abertura
+    /// não muda mais aquela data ao gravar. Dizer uma data tem o mesmo efeito depois.
+    pub fn mudar_datas(&mut self, a: u32, novas: [u64; 3]) -> R<()> {
+        let no = self.com(a, GRAVAR_ATRIBUTOS)?;
+        if novas.iter().any(|t| *t != u64::MAX && *t > i64::MAX as u64) {
+            return Err(Falha::Parametro);
+        }
+        let ditas = novas.map(|t| (t != 0 && t != u64::MAX).then_some(t));
+        if ditas != [None; 3] {
+            let antes = self.v.item(no).datas;
+            self.v.mudar_datas(no, ditas)?;
+            let depois = self.v.item(no).datas;
+            let que = [(CRIADO, avisos::CRIACAO), (ACESSADO, avisos::ACESSO), (GRAVADO, avisos::GRAVACAO)];
+            let mudou = que.iter().filter(|(q, _)| ditas[*q].is_some() && antes[*q] != depois[*q]).fold(0, |m, q| m | q.1);
+            if mudou != 0 {
+                let adiado = self.tamanho_novo(no) | self.gravado(a);
+                self.avisar(no, adiado | mudou, Acao::Mudou);
+            }
+        }
+        let x = self.abertos.get_mut(&a).expect("conferida");
+        novas.iter().zip(&mut x.datas_fixas).for_each(|(t, f)| *f |= *t != 0);
+        Ok(())
+    }
+
+    /// Faz `f`, que pode mudar datas, e devolve as que esta abertura não deve mudar.
+    fn sem_mudar_fixas(&mut self, a: u32, no: u32, f: impl FnOnce(&mut Self) -> R<()>) -> R<()> {
+        let (fixas, antes) = (self.aberto(a)?.datas_fixas, self.v.item(no).datas);
+        f(self)?;
+        if fixas == [false; 3] || self.v.item(no).datas == antes {
+            return Ok(());
+        }
+        let volta = |q: usize| (fixas[q] && antes[q] != 0).then_some(antes[q]);
+        self.v.mudar_datas(no, [None, volta(ACESSADO), volta(GRAVADO)])
+    }
+
+    fn no(&self, a: u32) -> R<u32> {
+        Ok(self.aberto(a)?.no)
     }
 
     /// O que esta abertura pode fazer.
@@ -251,6 +423,7 @@ impl<D: Disco> Arquivos<D> {
 
     pub fn ler(&mut self, a: u32, pos: u64, b: &mut [u8]) -> R<usize> {
         let no = self.com(a, LER_DADOS)?;
+        self.alinhado(a, pos, b.len() as u64)?;
         if b.is_empty() {
             return Ok(0);
         }
@@ -264,6 +437,18 @@ impl<D: Disco> Arquivos<D> {
         }
     }
 
+    /// Sem cache, o começo e o tamanho são de setores inteiros.
+    pub fn alinhado(&self, a: u32, pos: u64, n: u64) -> R<()> {
+        let torto = pos % SETOR != 0 || !n.is_multiple_of(SETOR);
+        if self.aberto(a)?.sem_cache && torto { Err(Falha::Parametro) } else { Ok(()) }
+    }
+
+    /// Fim de uma gravação inteira: se ela é direta, espera o disco guardar.
+    pub fn gravou(&mut self, a: u32) -> R<()> {
+        let x = self.aberto(a)?;
+        if x.direta || x.sem_cache { self.v.descarregar() } else { Ok(()) }
+    }
+
     fn livre(&self, a: u32, no: u32, pos: u64, n: u64, gravar: bool) -> R<()> {
         let dono = Dono { aberto: a, processo: self.quem };
         if self.partes.deixa(no, dono, pos, n, gravar) { Ok(()) } else { Err(Falha::ParteTravada) }
@@ -275,6 +460,10 @@ impl<D: Disco> Arquivos<D> {
         if self.v.item(no).pasta() {
             return Err(Falha::Parametro);
         }
+        self.partes.usar(no);
+        if n > 0 && inicio.checked_add(n - 1).is_none() {
+            return Err(Falha::TrechoImpossivel);
+        }
         let dono = Dono { aberto: a, processo: self.quem };
         if self.partes.travar(no, dono, inicio, n, exclusiva) { Ok(()) } else { Err(Falha::ParteTravada) }
     }
@@ -284,6 +473,10 @@ impl<D: Disco> Arquivos<D> {
         if self.v.item(no).pasta() {
             return Err(Falha::Parametro);
         }
+        // Se ninguém tentou travar este arquivo, o trecho nem é olhado.
+        if self.partes.usado(no) && n > 0 && inicio.checked_add(n - 1).is_none() {
+            return Err(Falha::TrechoImpossivel);
+        }
         let dono = Dono { aberto: a, processo: self.quem };
         if self.partes.soltar(no, dono, inicio, n) { Ok(()) } else { Err(Falha::NaoTravada) }
     }
@@ -291,6 +484,11 @@ impl<D: Disco> Arquivos<D> {
     /// Um processo que acaba solta o que travou, mesmo que outro ainda tenha o arquivo aberto.
     pub fn soltar_do_processo(&mut self, processo: u32) {
         self.partes.soltar_todas(|d| d.processo == processo);
+    }
+
+    /// O mesmo em uma abertura só, quando um processo fecha o último handle dela e outro ainda a usa.
+    pub fn soltar_da_abertura(&mut self, a: u32, processo: u32) {
+        self.partes.soltar_todas(|d| d.processo == processo && d.aberto == a);
     }
 
     /// Diz se as travas deixam ler ou gravar um trecho, para quem o faz aos pedaços.
@@ -317,13 +515,17 @@ impl<D: Disco> Arquivos<D> {
 
     pub fn gravar(&mut self, a: u32, pos: u64, b: &[u8]) -> R<usize> {
         let pos = self.onde_gravar(a, pos)?;
+        self.alinhado(a, pos, b.len() as u64)?;
         let no = self.aberto(a)?.no;
         if self.v.item(no).pasta() {
             return Err(Falha::SoArquivo);
         }
         self.livre(a, no, pos, b.len() as u64, true)?;
-        self.v.gravar(no, pos, b)?;
+        self.sem_mudar_fixas(a, no, |x| x.v.gravar(no, pos, b))?;
         self.anotar_mudanca(a);
+        if let Some(x) = self.abertos.get_mut(&a).filter(|_| !b.is_empty()) {
+            x.gravou = true;
+        }
         Ok(b.len())
     }
 
@@ -332,9 +534,13 @@ impl<D: Disco> Arquivos<D> {
         if self.v.item(no).pasta() {
             return Err(Falha::Parametro);
         }
-        self.v.definir_tamanho(no, n)?;
+        self.sem_mudar_fixas(a, no, |x| x.v.definir_tamanho(no, n))?;
         let antes = self.v.item(no).atributos;
-        self.v.mudar_atributos(no, antes | ARQUIVO)
+        self.v.mudar_atributos(no, antes | ARQUIVO)?;
+        self.gravado(a);
+        let que = self.tamanho_novo(no) | avisos::GRAVACAO | avisos::ACESSO;
+        self.avisar(no, que, Acao::Mudou);
+        Ok(())
     }
 
     /// Uma gravação só marca o arquivo como mudado ao fechar ou descarregar.
@@ -356,7 +562,7 @@ impl<D: Disco> Arquivos<D> {
 
     pub fn descarregar(&mut self, a: u32) -> R<()> {
         self.com(a, GRAVAR_DADOS | ACRESCENTAR)?;
-        self.marcar_mudanca(a)?;
+        self.avisar_guardado(a)?;
         self.v.descarregar()
     }
 
@@ -407,13 +613,16 @@ impl<D: Disco> Arquivos<D> {
         self.exigir(caminho, pasta)?;
         self.por_um_momento(caminho, EXCLUIR, |x, no| {
             x.pode_excluir(no)?;
-            x.v.apagar(no)
+            x.apagar(no)
         })
     }
 
     pub fn criar_pasta(&mut self, caminho: &str) -> R<()> {
         match self.v.criar(caminho.trim_end_matches(['\\', '/']), PASTA) {
-            Ok(no) => self.v.fechar(no),
+            Ok(no) => {
+                self.avisar(no, avisos::NOME_DE_PASTA, Acao::Entrou);
+                self.v.fechar(no)
+            }
             Err(Falha::JaExiste) => {
                 let no = self.v.abrir(caminho)?;
                 let condenado = self.v.condenado(no);
@@ -429,7 +638,15 @@ impl<D: Disco> Arquivos<D> {
     }
 
     pub fn mudar_atributos(&mut self, caminho: &str, atributos: u16) -> R<()> {
-        self.por_um_momento(caminho, GRAVAR_ATRIBUTOS, |x, no| x.v.mudar_atributos(no, atributos))
+        self.por_um_momento(caminho, GRAVAR_ATRIBUTOS, |x, no| {
+            let antes = x.v.item(no).atributos;
+            x.v.mudar_atributos(no, atributos)?;
+            if x.v.item(no).atributos != antes {
+                let que = x.tamanho_novo(no) | avisos::ATRIBUTOS;
+                x.avisar(no, que, Acao::Mudou);
+            }
+            Ok(())
+        })
     }
 
     pub fn mover(&mut self, de: &str, para: &str, substituir: bool) -> R<()> {
@@ -449,11 +666,17 @@ impl<D: Disco> Arquivos<D> {
             if !e_pasta || mesma {
                 return Err(Falha::Parametro);
             }
+            let mut sai = None;
             if substituir {
                 if let Ok(alvo) = x.v.abrir(para) {
-                    let (i, usos) = (x.v.item(alvo).atributos, x.v.aberturas(alvo));
+                    let i = x.v.item(alvo).atributos;
+                    let outro = alvo != no;
+                    let nega = outro && (i & (PASTA | SO_LEITURA) != 0 || x.abertos.values().any(|o| o.no == alvo));
+                    if outro {
+                        sai = Some(x.v.caminho(alvo).to_vec());
+                    }
                     x.v.fechar(alvo)?;
-                    if alvo != no && (i & (PASTA | SO_LEITURA) != 0 || usos > 1) {
+                    if nega {
                         return Err(Falha::AcessoNegado);
                     }
                 }
@@ -462,13 +685,34 @@ impl<D: Disco> Arquivos<D> {
             if x.v.mesmo_lugar(no, para)? {
                 return Ok(());
             }
+            x.avisar_tamanho(no);
+            let antigo = x.v.caminho(no).to_vec();
             x.v.renomear(no, para, substituir)?;
+            x.avisar_troca(no, &antigo, sai.as_deref());
             let antes = x.v.item(no).atributos;
             if antes & PASTA == 0 {
                 x.v.mudar_atributos(no, antes | ARQUIVO)?;
             }
             Ok(())
         })
+    }
+
+    /// Avisa uma troca de nome; `sai` é quem tinha o nome novo.
+    fn avisar_troca(&mut self, no: u32, antigo: &[u16], sai: Option<&[u16]>) {
+        const BARRA: u16 = b'\\' as u16;
+        let (tipo, v) = (self.do_nome(no), &self.v);
+        let novo = v.caminho(no);
+        let cima = |c: &[u16]| c.iter().rposition(|x| *x == BARRA).unwrap_or(0);
+        let mesma_pasta = antigo[..cima(antigo)] == novo[..cima(novo)];
+        // Quando só as maiúsculas mudam, o nome antigo é também o de quem sai.
+        let so_letras = mesma_pasta && v.mesmo_nome(antigo, novo);
+        let sai = if so_letras { Some(antigo) } else { sai };
+        let (a, b) = if mesma_pasta { (Acao::NomeAntigo, Acao::NomeNovo) } else { (Acao::Saiu, Acao::Entrou) };
+        // Quem dá lugar é sempre um arquivo.
+        let que = if so_letras { tipo } else { avisos::NOME };
+        for (acao, c, tipo) in sai.map(|c| (Acao::Saiu, c, que)).into_iter().chain([(a, antigo, tipo), (b, novo, tipo)]) {
+            self.avisos.avisar(|n| v.caminho(n), tipo, acao, c);
+        }
     }
 
     pub fn listar(&mut self, caminho: &str) -> R<Vec<Item>> {

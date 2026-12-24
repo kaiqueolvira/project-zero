@@ -6,6 +6,7 @@ use basculante_comum::cache::{Disco, FalhaDeDisco};
 use basculante_comum::formatar::formatar;
 use basculante_comum::registro::disco::{Guarda, Trabalho};
 use basculante_comum::registro::*;
+use basculante_comum::seguranca;
 use basculante_comum::volume::{Formato, Volume};
 use std::collections::HashMap;
 
@@ -479,7 +480,7 @@ fn seguranca_das_chaves() {
     let raiz = r.raiz(None).unwrap();
     // Cada nível recebe o descritor do de cima e diz se é o último.
     let mut vistos = Vec::new();
-    let (a, _) = r.criar_com(raiz, &u("A\\B\\C"), false, |mae, ultima| {
+    let (a, _) = r.criar_com(raiz, &u("A\\B\\C"), Jeito::default(), |mae, ultima| {
         vistos.push((mae.permissoes.as_ref().unwrap().len(), ultima));
         let mut d = mae.clone();
         d.permissoes.as_mut().unwrap().push(regra(9, 1));
@@ -489,7 +490,7 @@ fn seguranca_das_chaves() {
     assert_eq!(r.seguranca(a).unwrap().permissoes.as_ref().unwrap().len(), 4);
     // Uma recusa no meio deixa o que já foi criado.
     let mut n = 0;
-    let e = r.criar_com(raiz, &u("X\\Y\\Z"), false, |mae, _| { n += 1; if n == 3 { Err(NEGADO) } else { Ok(mae.clone()) } });
+    let e = r.criar_com(raiz, &u("X\\Y\\Z"), Jeito::default(), |mae, _| { n += 1; if n == 3 { Err(NEGADO) } else { Ok(mae.clone()) } });
     assert_eq!(e, Err(NEGADO));
     assert!(r.abrir(raiz, &u("X\\Y")).is_ok());
     assert_eq!(r.abrir(raiz, &u("X\\Y\\Z")), Err(NAO_EXISTE));
@@ -540,4 +541,79 @@ fn aviso_acaba_com_a_thread() {
     assert_eq!(r.recolher_sinais(), [1]);
     chave(&mut r, "A\\B");
     assert_eq!(r.recolher_sinais(), [2]);
+}
+
+fn com_classe(classe: &[u16]) -> Jeito<'_> {
+    Jeito { classe, ..Jeito::default() }
+}
+
+/// Os números são os que o Windows deu em um registro particular (modo `classes` do comparador).
+#[test]
+fn classe_das_chaves() {
+    let igual = |m: &seguranca::Descritor, _: bool| Ok(m.clone());
+    let mut r = Registro::default();
+    let raiz = r.raiz(None).unwrap();
+    let (a, _) = r.criar_com(raiz, &u("a"), com_classe(&u("Alfa")), igual).unwrap();
+    // Abrir de novo com outra não troca.
+    assert!(r.criar_com(raiz, &u("a"), com_classe(&u("Outra")), igual).unwrap().1);
+    assert_eq!(r.classe(a), Ok(&u("Alfa")[..]));
+    r.criar_com(raiz, &u("p\\q\\r"), com_classe(&u("Funda")), igual).unwrap();
+    let p = r.abrir(raiz, &u("p")).unwrap();
+    assert_eq!((r.classe(p).unwrap(), r.resumo(p).unwrap().maiores.classe), (&u("Funda")[..], 5));
+    let grande = vec![b'k' as u16; MAXIMO_CLASSE];
+    r.criar_com(raiz, &u("g"), com_classe(&grande), igual).unwrap();
+    let demais = vec![b'k' as u16; MAXIMO_CLASSE + 1];
+    assert_eq!(r.criar_com(raiz, &u("h"), com_classe(&demais), igual), Err(CLASSE_COMPRIDA));
+    r.excluir(raiz, &u("g")).unwrap();
+    assert_eq!(r.resumo(raiz).unwrap().maiores.classe, 32766);
+    r.renomear(raiz, &u("a"), &u("n")).unwrap();
+    assert_eq!(r.classe(a), Ok(&u("Alfa")[..]));
+
+    // Volta do diário e da foto, com o maior que já houve.
+    let Trabalho::Anexar(diario) = r.trabalho(false) else { panic!("há o que anexar") };
+    let foto = r.retrato().bytes();
+    for (foto, diario) in [(&[][..], &diario[..]), (&foto[..], &[][..])] {
+        let (mut v, _) = Registro::carregar(foto, diario).unwrap();
+        let raiz = v.raiz(None).unwrap();
+        assert_eq!(v.filho_com_classe(raiz, 0).unwrap().1, &u("Alfa")[..]);
+        assert_eq!(v.resumo(raiz).unwrap().maiores.classe, 32766);
+    }
+}
+
+#[test]
+fn atalhos() {
+    let igual = |m: &seguranca::Descritor, _: bool| Ok(m.clone());
+    let atalho = Jeito { atalho: true, ..Jeito::default() };
+    let bytes = |t: &str| u(t).iter().flat_map(|c| c.to_le_bytes()).collect::<Vec<u8>>();
+    let mut r = Registro::default();
+    let raiz = r.raiz(None).unwrap();
+    r.criar(raiz, &u("Maquina\\Um\\x"), false).unwrap();
+    let (l, _) = r.criar_com(raiz, &u("Maquina\\Atual"), atalho, igual).unwrap();
+    assert_eq!(r.criar_com(raiz, &u("Maquina\\Um"), atalho, igual), Err(JA_EXISTE));
+    // Medido: outro valor ou outro tipo é 5, e sem destino a chave não se acha.
+    assert_eq!(r.por_valor(l, &u("x"), 4, &[1; 4]), Err(NEGADO));
+    assert_eq!(r.por_valor(l, &u("SymbolicLinkValue"), 1, &bytes("x")), Err(NEGADO));
+    assert_eq!(r.abrir(raiz, &u("Maquina\\Atual")), Err(NAO_EXISTE));
+    r.por_valor(l, &u("SymbolicLinkValue"), DESTINO, &bytes("\\Registry\\Maquina\\Um")).unwrap();
+    // No meio e no fim do caminho, para abrir e para criar.
+    assert!(r.abrir(raiz, &u("maquina\\atual\\X")).is_ok());
+    assert!(!r.criar(raiz, &u("Maquina\\Atual\\novo"), false).unwrap().1);
+    assert!(r.criar(raiz, &u("Maquina\\Atual"), false).unwrap().1);
+    assert!(r.abrir(raiz, &u("Maquina\\Um\\novo")).is_ok());
+    let ele = r.abrir_atalho(raiz, &u("Maquina\\Atual")).unwrap();
+    assert_eq!(r.resumo(ele).unwrap().valores, 1);
+    assert!(r.criar(ele, &u("NOVO"), false).unwrap().1, "a partir dele se vai ao destino");
+    // Um círculo acaba.
+    r.por_valor(l, &u("SymbolicLinkValue"), DESTINO, &bytes("\\REGISTRY\\Maquina\\Atual\\x")).unwrap();
+    assert_eq!(r.criar(l, &u("f"), false), Err(NAO_EXISTE));
+    assert_eq!(r.abrir(raiz, &u("Maquina\\Atual")), Err(NAO_EXISTE));
+    r.por_valor(l, &u("SymbolicLinkValue"), DESTINO, &bytes("\\Registry\\Maquina\\Um")).unwrap();
+    let foto = r.retrato().bytes();
+    let (mut v, _) = Registro::carregar(&foto, &[]).unwrap();
+    let raiz2 = v.raiz(None).unwrap();
+    assert!(v.abrir(raiz2, &u("Maquina\\Atual\\novo")).is_ok());
+    // Pelo caminho sai o destino; pelo próprio atalho, sai ele.
+    r.excluir(ele, &[]).unwrap();
+    assert_eq!(r.abrir(raiz, &u("Maquina\\Atual")), Err(NAO_EXISTE));
+    assert!(r.abrir(raiz, &u("Maquina\\Um\\novo")).is_ok());
 }

@@ -1,6 +1,7 @@
 //! Partes travadas de arquivos (spec K06). As respostas são as do Windows, medidas por
 //! `basculante-diferencial ... arquivos` e `... partes`.
 
+use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
 
 /// Quem trava: a abertura do arquivo e o processo. Outra abertura do mesmo processo é outro dono, e
@@ -26,12 +27,13 @@ fn cruza(a: (u64, u64), b: (u64, u64)) -> bool {
 }
 
 #[derive(Default)]
-pub struct Partes(Vec<Parte>);
+pub struct Partes(Vec<Parte>, BTreeSet<u32>);
 
 impl Partes {
-    /// Trava, se ninguém impede. Quem já travou também impede a si mesmo.
+    /// Trava, se ninguém impede. Uma exclusiva não aceita nenhuma outra, nem do mesmo dono; uma
+    /// dividida só não aceita as exclusivas dos outros.
     pub fn travar(&mut self, no: u32, dono: Dono, inicio: u64, n: u64, exclusiva: bool) -> bool {
-        let livre = !self.0.iter().any(|p| p.no == no && (exclusiva || p.exclusiva) && cruza((p.inicio, p.n), (inicio, n)));
+        let livre = !self.0.iter().any(|p| p.no == no && (exclusiva || p.exclusiva && p.dono != dono) && cruza((p.inicio, p.n), (inicio, n)));
         if livre {
             self.0.push(Parte { no, dono, inicio, n, exclusiva });
         }
@@ -56,6 +58,22 @@ impl Partes {
             p.no == no && cruza((p.inicio, p.n), (inicio, n)) && if p.exclusiva { p.dono != dono } else { gravar }
         })
     }
+
+    /// Anota que alguém tentou travar algo neste arquivo, mesmo sem conseguir.
+    pub fn usar(&mut self, no: u32) {
+        self.1.insert(no);
+    }
+
+    pub fn usado(&self, no: u32) -> bool {
+        self.1.contains(&no)
+    }
+
+    /// O arquivo foi fechado por todos.
+    pub fn esquecer(&mut self, no: u32) {
+        self.1.remove(&no);
+    }
+
+    /// Quantas travas há.
 
     pub fn total(&self) -> usize {
         self.0.len()

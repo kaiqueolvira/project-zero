@@ -26,7 +26,7 @@ Projeto próprio. O mecanismo equivalente do Windows é interno e não documenta
 - **R6** Uma mensagem leva até 16 KiB e 8 handles. Cada handle vai com os mesmos direitos ou menos. Blocos grandes vão por uma seção (memória compartilhada) enviada como handle.
 - **R7** Portas e canais não podem ir dentro de mensagens: poderiam formar um círculo que nunca seria liberado.
 - **R8** Se a mensagem não cabe, se o endereço é ruim ou se não há lugar para os handles, ela continua à espera.
-- **R9** Cada processo pode ter até 256 KiB em mensagens não recebidas. Quem inunda só enche a própria conta.
+- **R9** Cada processo pode ter até 256 KiB em mensagens não recebidas. Quem inunda só enche a própria conta. Quem envia escolhe quanto esperar por espaço: nada, um prazo ou sem prazo. A espera acaba quando alguém recebe uma mensagem dele, quando o canal fecha ou no prazo.
 - **R10** Quem se liga escolhe a confiança: anônimo, identificar ou representar. Só no último quem atende pode agir como ele, e a K09 confere se pode. Quem se liga sempre sabe que processo atende e nunca age como ele.
 - **R11** Fechar um job que encerra seus processos não usa recursão. Antes, uma corrente de 64 processos gastava 60 KB de pilha, e a do kernel tem 32 KB.
 
@@ -37,7 +37,7 @@ Chamadas 70 a 77, próprias e provisórias, descritas em `kernel/nucleo/src/cana
 No QEMU, com 4 processadores virtuais: 5.000 idas e voltas de 8 bytes entre dois processos em 1,8 s, cerca de 0,36 ms cada. Não representa um PC real.
 
 ## Dúvidas abertas
-- Quem envia e encontra a conta cheia recebe erro e precisa tentar de novo; não há como esperar por espaço.
+- Dois processos que só enviam, sem receber, e esperam sem prazo ficam presos um no outro. O serviço deve usar prazo ou receber em outra thread.
 - Falta medir e diminuir o tempo de ida e volta quando a C03 existir.
 
 ## Critérios de aceite
@@ -45,6 +45,7 @@ No QEMU, com 4 processadores virtuais: 5.000 idas e voltas de 8 bytes entre dois
 - [x] Clientes ao mesmo tempo trocam mensagens e memória sem mistura nem perda (caso `conversa`).
 - [x] Um cliente com integridade baixa só alcança a porta aberta a ele, e o servidor agindo como ele perde os próprios direitos (caso `conversa`).
 - [x] Endereços ruins, tamanhos absurdos, inundação e morte no meio não atrapalham os outros (caso `conversa`).
+- [x] Quem envia mais do que cabe espera e nada se perde; o prazo vence e o fim do outro lado acorda (caso `conversa`, `cargo test`, `espera_por_espaco_na_conta`).
 - [x] Operações sorteadas, com processos morrendo, não deixam nenhum objeto para trás (`cargo test`, `sorteio_nao_deixa_restos`).
 - [ ] Spec revisada por uma pessoa.
 

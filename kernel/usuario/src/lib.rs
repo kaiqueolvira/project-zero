@@ -413,6 +413,28 @@ pub unsafe fn travar_sem_esperar(h: i64, modo: u64, n: u64, o: *mut Sobreposto) 
 pub fn destravar_parte(h: i64, inicio: u64, n: u64) -> u32 {
     erro_de_arquivo(chamar(131, h as u64, inicio, n, 0))
 }
+/// Espera algo mudar em uma pasta. O filtro do primeiro pedido vale para todos os do handle. Zero
+/// bytes: mudou mais do que cabia.
+pub fn avisos(h: i64, b: &mut [u8], arvore: bool, filtro: u32) -> i64 {
+    chamar5(132, [h as u64, b.as_mut_ptr() as u64, b.len() as u64 | u64::from(arvore) << 32, filtro.into(), 0])
+}
+/// # Safety
+/// Como em `ler_sem_esperar`.
+pub unsafe fn avisos_sem_esperar(h: i64, b: *mut u8, n: usize, arvore: bool, filtro: u32, o: *mut Sobreposto) -> u32 {
+    erro_de_arquivo(chamar5(132, [h as u64, b as u64, n as u64 | u64::from(arvore) << 32, filtro.into(), o as u64]))
+}
+/// Criação, último acesso e última gravação, em 100 ns desde 1601.
+pub fn datas(h: i64) -> Result<[u64; 3], u32> {
+    let mut d = [0u64; 3];
+    match erro_de_arquivo(chamar(133, h as u64, d.as_mut_ptr() as u64, 0, 0)) {
+        0 => Ok(d),
+        e => Err(e),
+    }
+}
+/// Zero deixa a data como está; `u64::MAX` também, e ela para de mudar ao gravar por este handle.
+pub fn mudar_datas(h: i64, d: [u64; 3]) -> u32 {
+    erro_de_arquivo(chamar(134, h as u64, d[0], d[1], d[2]))
+}
 /// Cancela um pedido, ou todos com `o` nulo.
 pub fn cancelar(h: i64, o: *const Sobreposto, so_desta_thread: bool) -> u32 {
     erro_de_arquivo(chamar(52, h as u64, o as u64, so_desta_thread.into(), 0))
@@ -430,11 +452,22 @@ pub fn no_caminho(qual: u64, caminho: &str, valor: u64) -> i64 {
     chamar(55, qual, caminho.as_ptr() as u64, caminho.len() as u64, valor)
 }
 pub fn mover(de: &str, para: &str, substituir: bool) -> i64 {
-    let mut b = [0; 512];
-    let n = de.len() + para.len();
-    b[..de.len()].copy_from_slice(de.as_bytes());
-    b[de.len()..n].copy_from_slice(para.as_bytes());
-    chamar(55, 5, b.as_ptr() as u64, n as u64, (de.len() as u64) << 32 | u64::from(substituir))
+    dois_textos(5, de, para, substituir.into())
+}
+fn dois_textos(qual: u64, a: &str, b: &str, valor: u64) -> i64 {
+    let mut t = [0; 512];
+    let n = a.len() + b.len();
+    t[..a.len()].copy_from_slice(a.as_bytes());
+    t[a.len()..n].copy_from_slice(b.as_bytes());
+    chamar(55, qual, t.as_ptr() as u64, n as u64, (a.len() as u64) << 32 | valor)
+}
+/// Muda o nome do volume em que o caminho está.
+pub fn mudar_rotulo(caminho: &str, rotulo: &str) -> i64 {
+    dois_textos(9, caminho, rotulo, 0)
+}
+/// Descreve o volume do caminho em `b`: formato, série, total, livres e o rótulo. Devolve o tamanho.
+pub fn volume(caminho: &str, b: &mut [u8]) -> i64 {
+    chamar5(55, [8, caminho.as_ptr() as u64, caminho.len() as u64, b.len() as u64, b.as_mut_ptr() as u64])
 }
 /// Chama `f` com o nome, os atributos e o tamanho de cada item. `b` guarda a lista inteira.
 pub fn listar(caminho: &str, b: &mut [u8], mut f: impl FnMut(&str, u16, u64)) -> i64 {
@@ -460,6 +493,9 @@ pub const LER_CHAVE: u32 = 0x2_0019;
 /// Opções de `chave`.
 pub const CRIAR: u32 = 1;
 pub const VOLATIL: u32 = 2;
+pub const CRIAR_ATALHO: u32 = 8;
+/// Se a última do caminho é um atalho, é ele que se quer, não o destino.
+pub const NO_ATALHO: u32 = 16;
 
 /// Texto em UTF-16, sem memória dinâmica.
 pub struct Letras([u16; 300], usize);
@@ -485,6 +521,21 @@ pub fn chave_com(de: i64, transacao: i64, caminho: &str, acesso: u32, opcoes: u3
     let pedido = [de as u64 & 0xffff_ffff | (transacao as u64) << 32, onde, n | u64::from(acesso) << 32, opcoes.into(), guarda as u64];
     chamar(78, pedido.as_ptr() as u64, 0, 0, 0)
 }
+/// Cria ou abre dizendo a classe do que for criado. Só o handle.
+pub fn chave_com_classe(de: i64, caminho: &str, opcoes: u32, classe: &str) -> i64 {
+    let (c, k) = (Letras::de(caminho), Letras::de(classe));
+    let (onde, n) = c.args();
+    let pedido = [
+        de as u64 & 0xffff_ffff, onde, n | u64::from(TODA_CHAVE) << 32, u64::from(opcoes) | k.args().1 << 32, 0, k.args().0,
+    ];
+    let h = chamar(78, pedido.as_ptr() as u64, 0, 0, 0);
+    if h < 0 { h } else { h & 0xffff_ffff }
+}
+/// Põe a classe em `b` e devolve quantas letras ela tem.
+pub fn classe_da_chave(h: i64, b: &mut [u16]) -> i64 {
+    let mut r = [0u32; 8];
+    chamar(81, h as u64, r.as_mut_ptr() as u64, b.as_mut_ptr() as u64, b.len() as u64 * 2)
+}
 /// Cria ou abre com todos os direitos. Só o handle.
 pub fn criar_chave(de: i64, caminho: &str) -> i64 {
     let h = chave_com(de, 0, caminho, TODA_CHAVE, CRIAR, core::ptr::null());
@@ -503,11 +554,11 @@ pub fn renomear_chave(h: i64, caminho: &str, nome: &str) -> u32 {
     let (c, n) = (Letras::de(caminho), Letras::de(nome));
     erro_de_arquivo(chamar(80, h as u64, c.args().0, c.args().1 | n.args().1 << 32, n.args().0))
 }
-/// Filhos, valores, maiores tamanhos (nome de filho, nome de valor e valor), zero e a hora.
+/// Filhos, valores, maiores tamanhos (nome de filho, nome de valor, valor e classe) e a hora.
 pub fn resumo_da_chave(h: i64, r: &mut [u32; 8]) -> u32 {
     erro_de_arquivo(chamar(81, h as u64, r.as_mut_ptr() as u64, 0, 0))
 }
-/// Hora, letras do nome e o nome.
+/// Hora, letras do nome e da classe, o nome e a classe.
 pub fn filho_da_chave(h: i64, i: u32, b: &mut [u8]) -> u32 {
     erro_de_arquivo(chamar(82, h as u64, i.into(), b.as_mut_ptr() as u64, b.len() as u64))
 }
@@ -636,10 +687,14 @@ pub fn atender(porta: i64) -> i64 {
 }
 /// Cada anexo é um handle e os direitos que vão com ele; `u32::MAX` manda todos.
 pub fn enviar(canal: i64, b: &[u8], anexos: &[(u32, u32)]) -> i64 {
+    enviar_esperando(canal, b, anexos, 0)
+}
+/// O mesmo, esperando até `ms` por espaço se há mensagens demais ainda não recebidas.
+pub fn enviar_esperando(canal: i64, b: &[u8], anexos: &[(u32, u32)], ms: u32) -> i64 {
     let mut l = [[0u32; 2]; 8];
     let Some(l) = l.get_mut(..anexos.len()) else { return -3 };
     l.iter_mut().zip(anexos).for_each(|(l, a)| *l = [a.0, a.1]);
-    chamar5(73, [canal as u64, b.as_ptr() as u64, b.len() as u64, l.as_ptr() as u64, l.len() as u64])
+    chamar5(73, [canal as u64, b.as_ptr() as u64, b.len() as u64, l.as_ptr() as u64, l.len() as u64 | u64::from(ms) << 32])
 }
 /// Bytes e número de handles recebidos, sem esperar: -10 se não há mensagem, -11 se o outro fechou.
 pub fn tentar_receber(canal: i64, b: &mut [u8], h: &mut [u32]) -> Result<(usize, usize), i64> {

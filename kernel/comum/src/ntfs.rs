@@ -191,7 +191,8 @@ impl Entrada<'_> {
         let sinais = n32(self.chave, 0x38)?;
         let pasta = if sinais & 0x1000_0000 != 0 { PASTA } else { 0 };
         let tamanho = n64(self.chave, 0x30)?;
-        Ok(Item::do_ntfs(self.nome()?, sinais as u16 & VISIVEIS | pasta, self.numero, tamanho, n64(self.chave, 0x10)?))
+        let datas = [n64(self.chave, 8)?, n64(self.chave, 0x20)?, n64(self.chave, 0x10)?];
+        Ok(Item::do_ntfs(self.nome()?, sinais as u16 & VISIVEIS | pasta, self.numero, tamanho, datas))
     }
 }
 
@@ -605,7 +606,7 @@ impl Ntfs {
         let padrao = self.atributo(c, numero, &r, PADRAO, &[])?.ok_or(Falha::Corrompido)?;
         let padrao = padrao.dentro.ok_or(Falha::Corrompido)?;
         i.atributos = n32(&padrao, 0x20)? as u16 & VISIVEIS;
-        i.hora_do_ntfs(n64(&padrao, 8)?);
+        i.datas = [n64(&padrao, 0)?, n64(&padrao, 0x18)?, n64(&padrao, 8)?];
         if r.pasta()? {
             i.atributos |= PASTA;
             return Ok(None);

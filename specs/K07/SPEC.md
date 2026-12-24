@@ -12,13 +12,13 @@
 Ler e gravar arquivos com poucos pedidos ao disco, sem perder nem estragar nada do que já estava guardado se a energia acabar.
 
 ## Fora do escopo
-Arquivos mapeados em memória, abertura sem cache, gravação direta por arquivo e cache que cresce com a memória livre.
+Programas executáveis mapeados como imagem (a partir do carregador, F02).
 
 ## Fontes
-Microsoft Learn: "File Caching", "File Buffering", `FlushFileBuffers`. VIRTIO 1.2, dispositivo de bloco: pedido de descarga (`VIRTIO_BLK_F_FLUSH`). **Falta conferir as fontes na revisão.**
+Microsoft Learn: "File Caching", "File Buffering", `FlushFileBuffers`, `CreateFileMapping`, `MapViewOfFile`, `FlushViewOfFile`. Caixa-preta no Windows 11 26300, em pasta temporária (`basculante-diferencial 1 1 mapas`). VIRTIO 1.2, dispositivo de bloco: pedido de descarga (`VIRTIO_BLK_F_FLUSH`). **Falta conferir as fontes na revisão.**
 
 ## Comportamento
-- **R1** O cache guarda blocos de 4 KiB, até 1/32 da memória livre ao ligar, com máximo de 8 MiB. Sai primeiro o usado há mais tempo.
+- **R1** O cache guarda blocos de 4 KiB, até 1/32 da memória que estaria livre sem ele, e o limite acompanha essa memória. Quando os programas ficam sem memória, ele é reduzido ao mínimo antes de outras páginas irem ao disco. Até 4 MiB podem esperar para ser gravados. Sai primeiro o usado há mais tempo.
 - **R2** Vizinhos vão e vêm juntos, em pedidos de até 64 KiB.
 - **R3** Quem lê em ordem tem os 256 KiB seguintes trazidos antes de pedir, se não há outro pedido na fila.
 - **R4** Uma gravação termina quando está no cache. Ela vai ao disco em cerca de 1 segundo, quando metade do cache espera, ao descarregar o arquivo ou o volume e no desligamento.
@@ -30,6 +30,15 @@ Microsoft Learn: "File Caching", "File Buffering", `FlushFileBuffers`. VIRTIO 1.
 - **R10** Se o disco recusa uma gravação, as mudanças continuam à espera e quem pediu para descarregar recebe o erro.
 
 Uma queda pode perder o que não foi descarregado, no máximo cerca de 1 segundo de mudanças. Vale para o Windows também.
+
+### Sem cache e gravação direta
+- **R11** Aberto sem cache (`FILE_FLAG_NO_BUFFERING`), a posição e o tamanho de cada leitura ou gravação são múltiplos de 512, senão o erro é 87. Junto com o direito de só acrescentar, abrir já é 87.
+- **R12** Com gravação direta (`FILE_FLAG_WRITE_THROUGH`), ou sem cache, uma gravação só responde depois de estar no disco.
+
+### Arquivos na memória
+As regras e o código estão na K03 (R12 a R15). Medido aqui (`basculante-diferencial 1 1 mapas`) e ainda sem código:
+- **R13** Enquanto existe uma visão que grava, ou uma seção gravável com handle aberto, abrir o arquivo para ler, gravar ou excluir sem deixar que outros gravem é 32. Abrir só para atributos não disputa.
+- **R14** As páginas devem vir do disco quando o programa toca nelas, para caber um arquivo maior que a memória. Se o disco não as entrega, o programa recebe a exceção `EXCEPTION_IN_PAGE_ERROR` (0xC0000006).
 
 ## Critérios de aceite
 - [x] A máquina é morta em momentos sorteados e religada, várias vezes: nenhum passo guardado some (caso `desligar`).

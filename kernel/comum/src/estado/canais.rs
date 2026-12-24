@@ -193,6 +193,23 @@ impl Estado {
         Ok(())
     }
 
+    /// Se uma mensagem com este conteúdo cabe agora na conta do processo.
+    pub fn cabe_enviar(&self, processo: Id, bytes: usize) -> bool {
+        self.processos.get(&processo).is_none_or(|p| p.a_caminho.saturating_add(bytes).saturating_add(PESO) <= MAXIMO_A_CAMINHO)
+    }
+
+    /// Evento que liga quando a conta de mensagens do processo diminui ou algum canal fecha. Quem
+    /// encontrou a conta cheia espera por ele e tenta de novo.
+    pub fn espaco_para_enviar(&mut self, processo: Id) -> Result<Id, Erro> {
+        let o = match self.processos.get(&processo).ok_or(Erro::NaoEncontrado)?.espaco {
+            Some(o) => o,
+            None => self.criar_solto(Tipo::Evento { sinal: false, manual: true }),
+        };
+        self.processos.get_mut(&processo).expect("conferido").espaco = Some(o);
+        self.por_evento(o, false)?;
+        Ok(o)
+    }
+
     /// Conteúdo e número de anexos da próxima mensagem, sem tirá-la. Sem nenhuma, `NaoTerminou`,
     /// ou `Terminou` se o outro lado já fechou.
     pub fn proxima_mensagem(&self, processo: Id, handle: u32) -> Result<(&[u8], usize), Erro> {
@@ -230,6 +247,7 @@ impl Estado {
     fn desfazer(&mut self, m: Mensagem) {
         if let Some(p) = self.processos.get_mut(&m.de) {
             p.a_caminho -= m.peso();
+            p.espaco.into_iter().for_each(|o| _ = self.por_evento(o, true));
         }
         m.anexos.into_iter().for_each(|(o, _)| self.soltar_handle(o));
     }
@@ -251,11 +269,7 @@ impl Estado {
         if self.canal(id)?.confianca != Confianca::Representar {
             return Err(Erro::AcessoNegado);
         }
-        let f = self.criar_solto(Tipo::Ficha(Box::new(ficha.ok_or(Erro::NaoEncontrado)?)));
-        let r = self.pode_usar(processo, f, crate::seguranca::PRIVILEGIO_REPRESENTAR);
-        let r = r.and_then(|_| self.emprestar(thread, Some(f)));
-        self.soltar(f);
-        r
+        self.agir_com(thread, processo, &ficha.ok_or(Erro::NaoEncontrado)?)
     }
 
     /// Última referência de handle a uma porta ou a uma ponta: solta tudo o que ela segurava e
@@ -285,5 +299,8 @@ impl Estado {
             self.despertar(o);
         }
         self.despertar(id);
+        // Quem esperava espaço para enviar por aqui precisa saber que acabou.
+        let esperam: Vec<Id> = self.processos.values().filter_map(|p| p.espaco).collect();
+        esperam.into_iter().for_each(|o| _ = self.por_evento(o, true));
     }
 }

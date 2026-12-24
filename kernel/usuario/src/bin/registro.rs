@@ -102,6 +102,37 @@ fn basico() {
     diga!("[registro] chaves, valores de até 1 MiB, ordem e erros certos");
 }
 
+/// Classe das chaves e atalhos entre elas.
+fn classes() {
+    let r = criar_chave(0, "Teste");
+    let a = chave_com_classe(r, "Com\\Classe", CRIAR, "Alfa");
+    let mut k = [0u16; 8];
+    assert_eq!((classe_da_chave(a, &mut k), k[..5] == [65, 108, 102, 97, 0]), (4, true));
+    k = [0; 8];
+    assert_eq!((classe_da_chave(a, &mut k[..3]), k), (4, [0; 8]), "não coube");
+    let mut b = [0; 64];
+    let com = abrir_chave(r, "Com", TODA_CHAVE);
+    assert_eq!(filho_da_chave(com, 0, &mut b), 0);
+    // "Classe" e, depois do nome, "Alfa".
+    assert_eq!((n32(&b, 8), n32(&b, 12), b[16], b[28], b[34]), (6, 4, b'C', b'A', b'a'));
+    let l = chave_com_classe(r, "Atalho", CRIAR | CRIAR_ATALHO, "");
+    assert!(l > 0, "atalho: {l}");
+    assert_eq!(chave_com_classe(r, "Com", CRIAR | CRIAR_ATALHO, ""), neg(183));
+    assert_eq!(por_valor(l, "x", 4, &[0; 4]), NEGADO);
+    assert_eq!(abrir_chave(r, "Atalho", LER_CHAVE), neg(NAO_EXISTE));
+    let mut destino = [0u8; 40];
+    "\\Registry\\Teste\\Com".bytes().enumerate().for_each(|(i, c)| destino[i * 2] = c);
+    assert_eq!(por_valor(l, "SymbolicLinkValue", 6, &destino[..38]), 0);
+    let c = abrir_chave(r, "Atalho\\classe", TODA_CHAVE);
+    assert_eq!(classe_da_chave(c, &mut k), 4);
+    let ele = chave_com(r, 0, "Atalho", TODA_CHAVE, NO_ATALHO, core::ptr::null()) & 0xffff_ffff;
+    assert_eq!((valor_numero(ele, 0, &mut b), n32(&b, 0)), (234, 6));
+    assert_eq!(excluir_chave(ele, "", 0), 0);
+    assert_eq!(excluir_chave(r, "Com", 1), 0);
+    [c, ele, l, com, a, r].iter().for_each(|h| assert_eq!(fechar(*h), 0));
+    diga!("[registro] classe das chaves e atalhos certos");
+}
+
 fn numero_ou(h: i64, nome: &str) -> u32 {
     ler_valor(h, nome, &mut [0; 32])
 }
@@ -359,6 +390,7 @@ extern "C" fn inicio(papel: u64) -> ! {
     let mut antes = 0;
     for volta in 0..3 {
         basico();
+    classes();
         avisos();
         transacoes();
         seguranca();

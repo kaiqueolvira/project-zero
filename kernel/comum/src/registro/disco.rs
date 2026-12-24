@@ -59,8 +59,10 @@ pub(super) fn gravar(b: &mut Vec<u8>, m: &Mudanca) {
         Mudanca::Tirar { no, .. } => (3, no),
         Mudanca::Excluir { no } => (4, no),
         Mudanca::Renomear { no, .. } => (5, no),
-        Mudanca::Marcar { no, .. } => (6, no),
+        Mudanca::Marcar { no, .. } => (9, no),
         Mudanca::Proteger { no, .. } => (7, no),
+        Mudanca::Classe { no, .. } => (8, no),
+        Mudanca::Atalho { no } => (10, no),
     };
     b.push(tipo);
     b.extend(no.to_le_bytes());
@@ -78,10 +80,11 @@ pub(super) fn gravar(b: &mut Vec<u8>, m: &Mudanca) {
             b.extend(&valor.dados);
         }
         Mudanca::Tirar { nome, .. } | Mudanca::Renomear { nome, .. } => letras(b, nome),
-        Mudanca::Excluir { .. } => {}
+        Mudanca::Classe { classe, .. } => letras(b, classe),
+        Mudanca::Excluir { .. } | Mudanca::Atalho { .. } => {}
         Mudanca::Marcar { hora, maiores: m, .. } => {
             b.extend(hora.to_le_bytes());
-            [m.nome_de_filho, m.nome_de_valor, m.valor].iter().for_each(|n| b.extend(n.to_le_bytes()));
+            [m.nome_de_filho, m.nome_de_valor, m.valor, m.classe].iter().for_each(|n| b.extend(n.to_le_bytes()));
         }
     }
 }
@@ -126,12 +129,15 @@ impl<'a> Leitor<'a> {
             3 => Mudanca::Tirar { no, nome: self.letras()? },
             4 => Mudanca::Excluir { no },
             5 => Mudanca::Renomear { no, nome: self.letras()? },
-            6 => {
+            // O 6 é de antes de haver classe.
+            6 | 9 => {
                 let hora = self.u64()?;
-                let maiores = Maiores { nome_de_filho: self.u32()?, nome_de_valor: self.u32()?, valor: self.u32()? };
+                let maiores = Maiores { nome_de_filho: self.u32()?, nome_de_valor: self.u32()?, valor: self.u32()?, classe: if tipo == 9 { self.u32()? } else { 0 } };
                 Mudanca::Marcar { no, hora, maiores }
             }
             7 => Mudanca::Proteger { no, seguranca: self.descritor()?? },
+            8 => Mudanca::Classe { no, classe: self.letras().filter(|c| c.len() <= MAXIMO_CLASSE)? },
+            10 => Mudanca::Atalho { no },
             _ => return None,
         })
     }
@@ -293,6 +299,12 @@ impl Retrato {
                 let mae = &self.base.nos[&c.pai].seguranca;
                 let seguranca = (c.seguranca != *mae).then(|| c.seguranca.clone());
                 gravar(&mut grupo, &Mudanca::Criar { no, pai: c.pai, nome: c.nome.clone(), volatil: false, seguranca });
+                if !c.classe.is_empty() {
+                    gravar(&mut grupo, &Mudanca::Classe { no, classe: c.classe.clone() });
+                }
+                if c.atalho {
+                    gravar(&mut grupo, &Mudanca::Atalho { no });
+                }
             }
             for v in &c.valores {
                 gravar(&mut grupo, &Mudanca::Por { no, valor: v.clone() });

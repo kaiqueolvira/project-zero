@@ -44,6 +44,7 @@ extern "system" {
     fn GetKernelObjectSecurity(h: H, quais: u32, d: *mut u8, n: u32, r: *mut u32) -> i32;
 }
 #[link(name = "ntdll")]
+#[allow(clashing_extern_declarations)]
 extern "system" {
     // Documentada no Microsoft Learn, em winternl.h.
     fn NtQueryObject(h: H, qual: u32, d: *mut u32, n: u32, r: *mut u32) -> i32;

@@ -24,7 +24,7 @@ fn igual_ao_modelo() {
             match sorte(&mut s) % 8 {
                 0..=2 => {
                     let exclusiva = sorte(&mut s).is_multiple_of(2);
-                    let livre = !m.iter().any(|t| toca(t) && (exclusiva || t.4));
+                    let livre = !m.iter().any(|t| toca(t) && (exclusiva || t.4 && t.1 != dono));
                     assert_eq!(p.travar(no, dono, inicio, n, exclusiva), livre);
                     if livre {
                         m.push((no, dono, inicio, n, exclusiva));

@@ -38,6 +38,8 @@ extern "system" {
     fn WriteFile(h: H, b: *const u8, n: u32, feitos: *mut u32, o: *mut Sobreposto) -> i32;
     fn SetFileInformationByHandle(h: H, qual: u32, b: *const c_void, n: u32) -> i32;
     fn GetFileSizeEx(h: H, n: *mut i64) -> i32;
+    fn GetFileTime(h: H, criado: *mut u64, acessado: *mut u64, gravado: *mut u64) -> i32;
+    fn SetFileTime(h: H, criado: *const u64, acessado: *const u64, gravado: *const u64) -> i32;
     fn FlushFileBuffers(h: H) -> i32;
     fn LockFileEx(h: H, modo: u32, r: u32, n: u32, n_alto: u32, o: *mut Sobreposto) -> i32;
     fn UnlockFileEx(h: H, r: u32, n: u32, n_alto: u32, o: *mut Sobreposto) -> i32;
@@ -55,9 +57,9 @@ extern "system" {
 }
 
 /// Código e valor.
-type Resposta = (u32, u32);
+pub type Resposta = (u32, u32);
 /// Tipo e argumentos, como vão para o rastro.
-type Op = [u32; 6];
+pub type Op = [u32; 6];
 
 const NOMES: [&str; 12] =
     ["a.txt", "b", "Nome comprido.dados", "p", "p\\a.txt", "p\\q", "p\\q\\fundo.txt", "nada\\x", "r", "A.TXT", "r\\b", "a*b"];
@@ -79,12 +81,25 @@ const LISTAR: u32 = 13;
 const DESCARREGAR: u32 = 14;
 const TRAVAR: u32 = 15;
 const DESTRAVAR: u32 = 16;
+const VER_DATAS: u32 = 17;
+const MUDAR_DATAS: u32 = 18;
 
-fn mostrar(o: &Op) -> String {
-    const N: [&str; 17] = [
+/// Datas usadas nos sorteios: nenhuma, três dias de 2001, "não mude mais" e uma impossível.
+const DATAS: [u64; 6] = [0, MARCO, MARCO + DIA, MARCO + 2 * DIA, u64::MAX, 1 << 63];
+const DIA: u64 = 864_000_000_000;
+/// 1º de janeiro de 2001.
+const MARCO: u64 = 126_227_808_000_000_000;
+
+/// Quais das datas marcadas o arquivo tem; zero é outra qualquer, como a de agora.
+fn resumo_das_datas(d: [u64; 3]) -> u32 {
+    d.iter().fold(0, |r, t| r << 4 | DATAS[1..4].iter().position(|m| m == t).map_or(0, |i| i as u32 + 1))
+}
+
+pub fn mostrar(o: &Op) -> String {
+    const N: [&str; 19] = [
         "abrir", "fechar", "ler", "gravar", "tamanho", "ver tamanho", "atributos", "mudar atributos", "excluir",
         "criar pasta", "remover pasta", "mover", "condenar", "listar", "descarregar",
-        "travar", "destravar",
+        "travar", "destravar", "ver datas", "mudar datas",
     ];
     let com_nome = matches!(o[0], ABRIR | ATRIBUTOS..=MOVER | LISTAR);
     let a = if com_nome { NOMES[o[1] as usize].to_string() } else { format!("h{}", o[1]) };
@@ -112,7 +127,7 @@ fn resumo_da_lista(mut v: Vec<(String, bool)>) -> u32 {
     v.iter().fold(v.len() as u32, |r, (n, p)| resumo(n.as_bytes()).wrapping_add(r.wrapping_mul(33)).wrapping_add((*p).into()))
 }
 
-struct Ram(HashMap<u64, [u8; 512]>);
+pub struct Ram(HashMap<u64, [u8; 512]>);
 impl Disco for Ram {
     fn ler(&mut self, setor: u64, b: &mut [u8]) -> Result<(), FalhaDeDisco> {
         b.chunks_mut(512).enumerate().for_each(|(i, p)| p.copy_from_slice(self.0.get(&(setor + i as u64)).unwrap_or(&[0; 512])));
@@ -130,8 +145,8 @@ impl Disco for Ram {
     }
 }
 
-struct Nosso {
-    a: Arquivos<Ram>,
+pub struct Nosso {
+    pub a: Arquivos<Ram>,
     /// Aberturas; `None` já foi fechada ou nunca deu certo.
     h: Vec<Option<u32>>,
 }
@@ -139,13 +154,13 @@ struct Nosso {
 const HANDLE_RUIM: Resposta = (6, 0);
 
 impl Nosso {
-    fn novo(f: Formato) -> Self {
+    pub fn novo(f: Formato) -> Self {
         let mut r = Ram(HashMap::new());
         formatar(&mut r, f, if f == Formato::Fat32 { 1 } else { 8 }).expect("formatar");
         Nosso { a: Arquivos::novo(Volume::montar(r, 256).map_err(|e| e.0).expect("montar")), h: Vec::new() }
     }
 
-    fn fazer(&mut self, o: &Op) -> Resposta {
+    pub fn fazer(&mut self, o: &Op) -> Resposta {
         match self.tentar(o) {
             Some(Ok(r)) => r,
             Some(Err(e)) => (e.codigo(), 0),
@@ -193,12 +208,23 @@ impl Nosso {
             LISTAR => a.listar(nome).map(|v| (0, resumo_da_lista(v.iter().map(|i| (i.texto(), i.pasta())).collect()))),
             TRAVAR => a.travar(h?, longo(x), longo(y), z != 0).map(certo),
             DESTRAVAR => a.destravar(h?, longo(x), longo(y)).map(certo),
+            VER_DATAS => a.datas(h?).map(|d| (0, resumo_das_datas(d))),
+            MUDAR_DATAS => a.mudar_datas(h?, [x, y, z].map(|i| DATAS[i as usize])).map(certo),
             _ => a.descarregar(h?).map(certo),
         })
     }
 }
 
-struct Windows {
+#[repr(align(4096))]
+struct Alinhado([u8; 4096]);
+
+impl Alinhado {
+    fn novo(v: u8) -> Box<Self> {
+        Box::new(Alinhado([v; 4096]))
+    }
+}
+
+pub struct Windows {
     pasta: String,
     h: Vec<H>,
 }
@@ -206,7 +232,7 @@ struct Windows {
 const RUIM: H = usize::MAX as H;
 
 impl Windows {
-    fn novo(pasta: &str) -> Self {
+    pub fn novo(pasta: &str) -> Self {
         _ = std::fs::create_dir(pasta);
         Windows { pasta: pasta.into(), h: Vec::new() }
     }
@@ -215,7 +241,7 @@ impl Windows {
         format!("{}\\{nome}", self.pasta).encode_utf16().chain([0]).collect()
     }
 
-    fn fazer(&mut self, &[tipo, n, x, y, z, w]: &Op) -> Resposta {
+    pub fn fazer(&mut self, &[tipo, n, x, y, z, w]: &Op) -> Resposta {
         let nome = self.largo(NOMES.get(n as usize).copied().unwrap_or(""));
         let h = self.h.get(n as usize).copied().unwrap_or(RUIM);
         let (p, mut feitos) = (nome.as_ptr(), 0);
@@ -236,15 +262,17 @@ impl Windows {
                     }
                     if h == RUIM { HANDLE_RUIM } else { r(CloseHandle(h), 0) }
                 }
-                _ if h == RUIM && matches!(tipo, LER..=VER_TAMANHO | CONDENAR | DESCARREGAR..=DESTRAVAR) => HANDLE_RUIM,
+                _ if h == RUIM && matches!(tipo, LER..=VER_TAMANHO | CONDENAR | DESCARREGAR..=MUDAR_DATAS) => HANDLE_RUIM,
                 LER => {
-                    let mut b = vec![0; y as usize];
+                    // Começa em uma página, como a abertura sem cache pede.
+                    let mut b = Alinhado::novo(0);
+                    let b = &mut b.0;
                     let mut o = Sobreposto { pos: x.into(), ..Default::default() };
                     let ok = ReadFile(h, b.as_mut_ptr(), y, &mut feitos, &mut o);
                     r(ok, resumo(&b[..feitos as usize]))
                 }
                 GRAVAR => {
-                    let b = vec![z as u8; y as usize];
+                    let b = &Alinhado::novo(z as u8).0;
                     let mut o = Sobreposto { pos: if x == u32::MAX { u64::MAX } else { x.into() }, ..Default::default() };
                     let ok = WriteFile(h, b.as_ptr(), y, &mut feitos, &mut o);
                     r(ok, feitos)
@@ -293,13 +321,23 @@ impl Windows {
                     let modo = 1 | if z != 0 { 2 } else { 0 };
                     r(if tipo == TRAVAR { LockFileEx(h, modo, 0, n, alto, &mut o) } else { UnlockFileEx(h, 0, n, alto, &mut o) }, 0)
                 }
+                VER_DATAS => {
+                    let mut d = [0u64; 3];
+                    let [a, b, c] = &mut d;
+                    let ok = GetFileTime(h, a, b, c);
+                    r(ok, resumo_das_datas(d))
+                }
+                MUDAR_DATAS => {
+                    let [a, b, c] = [x, y, z].map(|i| DATAS[i as usize]);
+                    r(SetFileTime(h, &a, &b, &c), 0)
+                }
                 _ => r(FlushFileBuffers(h), 0),
             }
         }
     }
 
     /// Deixa a pasta vazia de novo.
-    fn limpar(&mut self) {
+    pub fn limpar(&mut self) {
         // SAFETY: handles nossos, ou inválidos.
         self.h.drain(..).filter(|h| *h != RUIM).for_each(|h| unsafe { _ = CloseHandle(h) });
         for n in NOMES.iter().rev() {
@@ -316,7 +354,7 @@ impl Windows {
     }
 }
 
-fn sortear(s: &mut Sorte, abertos: u32) -> Op {
+pub fn sortear(s: &mut Sorte, abertos: u32) -> Op {
     let nome = |s: &mut Sorte| if s.ate(3) == 0 { s.ate(NOMES.len()) as u32 } else { [0, 1, 3, 4][s.ate(4)] };
     let h = |s: &mut Sorte| if abertos == 0 { 0 } else { abertos - 1 - (s.ate(4) as u32).min(abertos - 1) };
     let n = nome(s);
@@ -326,7 +364,12 @@ fn sortear(s: &mut Sorte, abertos: u32) -> Op {
         let i = [0, 0, 1000, 1000, 2000, 500, 8000, 0xffff_fffe, 0xffff_fffd, u32::MAX][s.ate(10)];
         (i, [0, 1, 500, 1000, 1000, 1000, 3000, 0xffff_fffe, 0xffff_fffd, u32::MAX][s.ate(10)])
     };
-    match s.ate(39) {
+    match s.ate(44) {
+        39 | 40 => {
+            let mut d = || [0, 0, 1, 2, 3, 4, 4, if s.ate(4) == 0 { 5 } else { 1 }][s.ate(8)];
+            [MUDAR_DATAS, g, d(), d(), d(), 0]
+        }
+        41..=43 => [VER_DATAS, g, 0, 0, 0, 0],
         32..=35 => {
             let (i, n) = trecho(s);
             [TRAVAR, g, i, n, s.ate(2) as u32, 0]
@@ -336,16 +379,19 @@ fn sortear(s: &mut Sorte, abertos: u32) -> Op {
             [DESTRAVAR, g, i, n, 0, 0]
         }
         0..=9 => {
-            let acesso = [r, w, r | w, r | w, 0, 0x1_0000, r | 0x1_0000, 4, 0x20, 0x1000_0000, 2, 1][s.ate(12)];
+            let acesso = [r, w, r | w, r | w, 0, 0x1_0000, r | 0x1_0000, 4, 0x20, 0x1000_0000, 2, 1, 6][s.ate(13)];
             let comp = [7, 7, 7, 3, 1, 0, 2, 5][s.ate(8)];
             let disp = [1, 2, 3, 3, 4, 4, 5, 2, 4, 0][if s.ate(8) == 0 { 9 } else { s.ate(9) }];
             let mut f = if s.ate(3) == 0 { 0x0200_0000 } else { 0x80 };
-            f |= [0, 0, 0, 0, 0, 1, 2, 4, 0x20, 0x0400_0000, 0x0400_0000, 0x0400_0001][s.ate(12)];
+            f |= [0, 0, 0, 0, 0, 1, 2, 4, 0x20, 0x0400_0000, 0x0400_0000, 0x0400_0001, 0x2000_0000, 0x2000_0000, 0x8000_0000, 0xa000_0000][s.ate(16)];
             [ABRIR, n, acesso, comp, disp, f]
         }
         10..=13 => [FECHAR, g, 0, 0, 0, 0],
-        14..=15 => [LER, g, s.ate(3000) as u32 * s.ate(2) as u32, s.ate(3000) as u32, 0, 0],
-        16..=18 => {
+        14 => [LER, g, s.ate(3000) as u32 * s.ate(2) as u32, s.ate(3000) as u32, 0, 0],
+        // Setores inteiros, para as aberturas sem cache.
+        15 => [LER, g, 512 * s.ate(8) as u32, 512 * s.ate(5) as u32, 0, 0],
+        18 => [GRAVAR, g, 512 * s.ate(8) as u32, 512 * s.ate(5) as u32, 1 + s.ate(250) as u32, 0],
+        16 | 17 => {
             let pos = if s.ate(4) == 0 { u32::MAX } else { s.ate(9000) as u32 };
             [GRAVAR, g, pos, s.ate(3000) as u32, 1 + s.ate(250) as u32, 0]
         }

@@ -11,6 +11,14 @@ mod arquivos;
 mod cancelar;
 #[cfg(windows)]
 mod partes;
+#[cfg(windows)]
+mod avisos;
+#[cfg(windows)]
+mod classes;
+#[cfg(windows)]
+mod emprestar;
+mod mapas;
+mod tunel;
 mod falhas;
 #[cfg(windows)]
 mod afinidade;
@@ -119,6 +127,33 @@ fn main() {
         }
         println!("CANCELAMENTO IGUAL AO WINDOWS");
         return;
+    }
+    if std::env::args().nth(3).as_deref() == Some("avisos") {
+        // Sem sorteios, só mostra o que o Windows faz.
+        if total == 0 {
+            return if semente == 0 { avisos::medir() } else { avisos::casos() };
+        }
+        if !avisos::rodar(total, semente) {
+            std::process::exit(1);
+        }
+        println!("AVISOS IGUAIS AOS DO WINDOWS: {total} sequências sorteadas (semente {semente})");
+        return;
+    }
+    // Só mostram o que o Windows faz.
+    if std::env::args().nth(3).as_deref() == Some("classes") {
+        return classes::medir();
+    }
+    if std::env::args().nth(3).as_deref() == Some("tunel") {
+        return tunel::medir();
+    }
+    if std::env::args().nth(3).as_deref() == Some("mapas") {
+        return mapas::medir();
+    }
+    if std::env::args().nth(3).as_deref() == Some("emprestar-filho") {
+        emprestar::filho();
+    }
+    if std::env::args().nth(3).as_deref() == Some("emprestar") {
+        return emprestar::medir(semente);
     }
     if std::env::args().nth(3).as_deref() == Some("partes-filho") {
         partes::filho(total as usize, semente);

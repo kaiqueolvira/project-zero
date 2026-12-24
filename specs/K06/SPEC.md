@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | rascunho; código em `kernel/nucleo/src/arquivos.rs` e `kernel/comum/src/arquivos.rs` |
+| Estado | rascunho; código em `kernel/nucleo/src/arquivos.rs` e `kernel/comum/src/{arquivos,partes,avisos}.rs` |
 | Analista | sessão assistida por IA, 23/12/2026 |
 | Revisor | pendente |
 | Exceção da seção 4 usada? | não |
@@ -12,10 +12,10 @@
 Um programa abre, lê e grava arquivos, esperando ou não pela resposta, e pode desistir de um pedido sem que nada fique para trás.
 
 ## Fora do escopo
-Portas de conclusão, funções de conclusão, aviso de mudança em pasta, dispositivos que não sejam o volume, permissões por usuário, letras de unidade e mais de um volume. Dessas, portas e funções de conclusão ficam para a A09.
+Portas de conclusão, funções de conclusão, dispositivos que não sejam o volume, permissões por usuário, letras de unidade e mais de um volume. Dessas, portas e funções de conclusão ficam para a A09.
 
 ## Fontes
-Microsoft Learn: `CreateFileW`, `ReadFile`, `WriteFile`, `CancelIo`, `CancelIoEx`, `CancelSynchronousIo`, `LockFileEx`, `UnlockFileEx`, `OVERLAPPED`, "Synchronous and Asynchronous I/O", "Creating and Opening Files", `MoveFileExW`, `DeleteFileW`, `SetFileInformationByHandle` e "System Error Codes". "Medido" quer dizer observado no Windows 11 (compilação 26300) por `kernel/diferencial`, só com funções públicas. Interface de chamadas própria e provisória. **Falta conferir as fontes na revisão.**
+Microsoft Learn: `CreateFileW`, `ReadFile`, `WriteFile`, `CancelIo`, `CancelIoEx`, `CancelSynchronousIo`, `LockFileEx`, `UnlockFileEx`, `ReadDirectoryChangesW`, `FILE_NOTIFY_INFORMATION`, `OVERLAPPED`, "Synchronous and Asynchronous I/O", "Creating and Opening Files", `MoveFileExW`, `DeleteFileW`, `SetFileInformationByHandle` e "System Error Codes". "Medido" quer dizer observado no Windows 11 (compilação 26300) por `kernel/diferencial`, só com funções públicas. Interface de chamadas própria e provisória. **Falta conferir as fontes na revisão.**
 
 ## Comportamento
 - **R1** Abrir recebe acesso, compartilhamento, o que fazer se existe ou não, e opções. As recusas têm o mesmo código de erro e a mesma ordem de conferência do Windows (medido).
@@ -30,13 +30,34 @@ Microsoft Learn: `CreateFileW`, `ReadFile`, `WriteFile`, `CancelIo`, `CancelIoEx
 - **R10** Memória inválida dá 998 e não derruba nada.
 - **R11** Um disco sem resposta por um minuto não é mais usado, e os pedidos falham. O resto do sistema continua.
 
+### Trava de partes do arquivo (medido)
+- **R12** O dono de uma trava é a abertura junto com o processo. Uma cópia do handle no mesmo processo é o mesmo dono; o handle herdado por outro processo é outro.
+- **R13** Uma trava exclusiva não se cruza com nenhuma outra, nem do mesmo dono. Uma dividida só é recusada por exclusiva de outro dono. Recusada, dá 33, ou espera se quem pede aceitou esperar. Tamanho zero é aceito.
+- **R14** Ler é recusado (33) por exclusiva de outro dono. Gravar é recusado também por qualquer dividida, até a própria.
+- **R15** Soltar exige o mesmo começo e tamanho; senão é 158. Se há uma exclusiva e uma dividida iguais, sai a exclusiva.
+- **R16** Um trecho que passa de 2^64 bytes dá 307 ao travar. Ao soltar também, mas só se alguém já tentou travar algo naquele arquivo; antes disso é 158.
+- **R17** Quem espera é atendido por ordem de chegada, e quem já pode passa à frente de quem ainda não pode.
+- **R18** As travas saem ao fechar a abertura e no fim do processo dono. Fechar o arquivo com a própria espera no ar termina a espera com 158; cancelar, com 995.
+
+### Avisos de mudança em pasta (medido)
+- **R19** O pedido vale em uma pasta aberta com direito de listar (senão 5). Filtro vazio ou desconhecido, ou um arquivo no lugar da pasta, é 87.
+- **R20** O primeiro pedido fixa, para aquela abertura, o filtro, se as pastas de dentro contam e quanto se junta entre dois pedidos. O que muda entre pedidos chega no seguinte. Se não coube, o pedido dá certo com zero bytes: o programa deve listar a pasta de novo.
+- **R21** Criar avisa 1; excluir, 2, na hora em que o nome some; mudar de nome na mesma pasta, 4 e 5 juntos; mudar de pasta, 2 na origem e 1 no destino. Se havia um alvo substituído, ele avisa 2 antes.
+- **R22** O que uma abertura gravou só é avisado quando ela é fechada ou descarregada. Um tamanho novo é avisado também quando qualquer outra abertura do arquivo é fechada, ou quando uma abertura para gravar é barrada por outra (32). Mudar o tamanho avisa na hora, tamanho e gravação, até quando ele fica igual. Criar por cima avisa sempre; esvaziar um arquivo já vazio, nunca. Mudar atributos ou datas avisa só se algo mudou.
+- **R22a** O Windows também conta o tamanho novo quando guarda o arquivo por conta própria, em um momento que o programa não controla.
+- **R23** A pasta acompanhada não avisa de si mesma. Se troca de nome, continua acompanhada; se é removida, o pedido no ar e os seguintes dão 5.
+- **R24** Fechar com um pedido no ar o termina sem erro e com zero bytes. Cancelar dá 995, e o que mudar depois continua sendo juntado.
+
 ## Experimentos
 - `basculante-diferencial <n> <semente> arquivos`: operações sorteadas com 12 nomes, acesso, compartilhamento e opções variados. 30.000 sequências em duas sementes serviram para achar e corrigir diferenças; depois, 6.000 de outra semente saíram iguais. Sequências alternadas em FAT32 e exFAT.
 - `basculante-diferencial 1 1 cancelar`: 22 regras de pedidos pendentes e cancelamento, medidas com pipes, porque uma leitura de arquivo termina antes de dar tempo de cancelar.
+- `basculante-diferencial 1 1 partes`: 51 respostas de trava, com cópias de handle, outro processo, esperas e fechamentos.
+- `basculante-diferencial <n> <semente> avisos`: mudanças sorteadas em uma árvore de pastas, comparando a lista de avisos. Uma sequência diferente é repetida três vezes, e só conta se a diferença não some, por causa de R22a. O filtro de data de acesso fica de fora: o Windows ora avisa, ora não. Com `0`, mostra 222 casos curtos de gravação pendente.
 
 Diferenças conhecidas:
 - Fechar o último handle de um pipe termina o pedido com 109, específico de pipes. Em arquivos usamos 995; não há como medir isso no Windows de forma confiável.
 - Usar como pasta o nome de um arquivo marcado para sair, que mudou de nome depois de aberto, dá 183 ou 267 no Windows e 5 aqui.
+- O NTFS avisa que uma pasta mudou (ação 3) quando algo dentro dela muda as datas dela. FAT e exFAT não guardam isso, e aqui não há esse aviso.
 
 ## Critérios de aceite
 - [x] 1.200 leituras em um disco lento, canceladas de três jeitos: nenhum pedido, página ou arquivo aberto sobra, e a memória reusada não é tocada (caso `cancelar`).

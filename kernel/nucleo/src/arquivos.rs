@@ -19,7 +19,7 @@ use basculante_comum::estado::{Erro, Id, Tipo, TEMPO_ESGOTADO};
 use basculante_comum::rastro::FALHA_DE_DISCO;
 use basculante_comum::registro::disco::Guarda;
 use basculante_comum::registro::Registro;
-use basculante_comum::volume::{Falha, Volume};
+use basculante_comum::volume::{Falha, Formato, Volume};
 
 /// Leituras e gravações andam aos pedaços, para o cancelamento valer logo.
 const PEDACO: usize = 64 << 10;
@@ -40,7 +40,11 @@ pub const PENDENTE: u32 = 997;
 const CAMINHO_INEXISTENTE: u32 = 3;
 const OUTRO_DISCO: u32 = 17;
 const EM_USO: u32 = 32;
-const PARTE_TRAVADA: u32 = 33;
+const NAO_TRAVADA: u32 = 158;
+/// Interno: o pedido fica para quando algo mudar.
+const ESPERAR: u32 = u32::MAX;
+/// Quanto se junta, no máximo, entre dois pedidos de avisos.
+const MAXIMO_AVISOS: u64 = 1 << 20;
 const DESLIGADO: u32 = 1167;
 pub const NADA_A_CANCELAR: u32 = 1168;
 
@@ -56,13 +60,21 @@ pub enum Op {
     /// Trava `n` bytes a partir de `pos`.
     Travar { exclusiva: bool, espera: bool },
     Destravar,
+    /// O que mudou em uma pasta, agora ou quando mudar.
+    Avisos { arvore: bool, filtro: u32 },
     /// Tamanho, posição e outras coisas de um arquivo aberto.
     NoAberto { qual: u64, valor: u64 },
+    /// Lê as três datas, ou troca pelas dadas.
+    Datas(Option<[u64; 3]>),
     NoCaminho { qual: u64, a: String, b: String, valor: u64 },
     Fechar,
     /// O processo acabou; o que ele travou fica livre.
     FimDoProcesso(Id),
+    /// O processo fechou o último handle deste arquivo, que outro ainda usa.
+    Largou(Id),
     Descarregar,
+    /// Falta memória: o cache deve encolher.
+    Aperto,
     /// Um disco USB ficou pronto, ou saiu o que tinha este número de série.
     Chegou,
     Saiu(u32),
@@ -100,7 +112,10 @@ impl Op {
             Op::Fechar => Op::Fechar,
             Op::Travar { exclusiva, espera } => Op::Travar { exclusiva: *exclusiva, espera: *espera },
             Op::Destravar => Op::Destravar,
+            Op::Largou(p) => Op::Largou(*p),
+            Op::Avisos { arvore, filtro } => Op::Avisos { arvore: *arvore, filtro: *filtro },
             Op::NoAberto { qual, valor } => Op::NoAberto { qual: *qual, valor: *valor },
+            Op::Datas(d) => Op::Datas(*d),
             _ => unreachable!("não é de um arquivo aberto"),
         }
     }
@@ -127,6 +142,8 @@ pub struct Fila {
     pub disco: Id,
     /// Abertos, leituras e gravações no disco e blocos no cache, para os testes.
     pub contas: [u64; 4],
+    /// Já se pediu para o cache encolher.
+    aperto: bool,
     /// Volumes que existem; o bit 0 é o A:.
     pub letras: u32,
 }
@@ -155,6 +172,13 @@ impl Exec {
     pub fn mandar(&mut self, op: Op, aberto: u32) {
         let r = self.enfileirar(Pedido { aberto, ..Pedido::novo(op) });
         assert!(r.is_ok(), "pedido interno recusado");
+    }
+
+    /// Falta memória. Se o cache tem o que devolver, pede que devolva.
+    pub fn apertar_cache(&mut self) {
+        if self.arquivos.as_mut().is_some_and(|f| f.contas[3] > 128 && !core::mem::replace(&mut f.aperto, true)) {
+            self.mandar(Op::Aperto, 0);
+        }
     }
 
     pub fn desligar(&mut self, codigo: u32) {
@@ -226,10 +250,15 @@ impl Exec {
     /// Cancela os pedidos escolhidos e diz quantos eram. Quando volta, a memória do programa não
     /// é mais tocada por eles.
     fn cancelar(&mut self, quais: impl Fn(&Pedido) -> bool) -> usize {
+        self.interromper(quais, |_| Err(CANCELADO))
+    }
+
+    /// Como `cancelar`, com outra resposta.
+    fn interromper(&mut self, quais: impl Fn(&Pedido) -> bool, resposta: impl Fn(&Pedido) -> Result<u64, u32>) -> usize {
         let Some(f) = &self.arquivos else { return 0 };
-        let lista: Vec<u64> =
-            f.pedidos.iter().filter(|(_, p)| p.resultado.is_none() && p.thread != 0 && quais(p)).map(|p| *p.0).collect();
-        lista.iter().for_each(|id| self.terminar(*id, Err(CANCELADO)));
+        let lista: Vec<_> =
+            f.pedidos.iter().filter(|(_, p)| p.resultado.is_none() && p.thread != 0 && quais(p)).map(|(id, p)| (*id, resposta(p))).collect();
+        lista.iter().for_each(|(id, r)| self.terminar(*id, *r));
         lista.len()
     }
 
@@ -246,7 +275,7 @@ impl Exec {
 
     /// Interrompe a leitura, a gravação ou a trava pela qual a thread espera.
     pub fn cancelar_espera(&mut self, thread: Id) -> usize {
-        self.cancelar(|p| p.thread == thread && p.sobreposto == 0 && matches!(p.op, Op::Ler | Op::Gravar | Op::Travar { .. }))
+        self.cancelar(|p| p.thread == thread && p.sobreposto == 0 && matches!(p.op, Op::Ler | Op::Gravar | Op::Travar { .. } | Op::Avisos { .. }))
     }
 
     /// Uma thread que acabou leva junto o que pediu.
@@ -263,7 +292,12 @@ impl Exec {
     /// Fecha no volume os arquivos cujo último handle se foi.
     pub fn recolher_arquivos(&mut self) {
         for (objeto, aberto) in self.estado.recolher_arquivos() {
-            self.cancelar(|p| p.objeto == objeto);
+            // Cada tipo de pedido acaba de um jeito (medido).
+            self.interromper(|p| p.objeto == objeto, |p| match p.op {
+                Op::Travar { .. } => Err(NAO_TRAVADA),
+                Op::Avisos { .. } => Ok(0),
+                _ => Err(CANCELADO),
+            });
             self.mandar(Op::Fechar, aberto);
         }
     }
@@ -558,7 +592,7 @@ extern "C" fn trabalhar() -> ! {
     let mut suja_desde = None;
     // Onde terminou a última leitura de cada arquivo.
     let mut leituras: BTreeMap<u32, u64> = BTreeMap::new();
-    // Quem espera uma parte travada, na ordem em que pediu.
+    // Quem espera uma parte travada ou um aviso, na ordem em que pediu.
     let mut esperas: Vec<(u64, Pedido)> = Vec::new();
     loop {
         let agora = com(|x| x.estado.agora());
@@ -585,6 +619,7 @@ extern "C" fn trabalhar() -> ! {
                 Op::Ler => p.op = Op::Ler,
                 Op::Gravar => p.op = Op::Gravar,
                 Op::Travar { exclusiva, espera } => p.op = Op::Travar { exclusiva, espera },
+                Op::Avisos { arvore, filtro } => p.op = Op::Avisos { arvore, filtro },
                 _ => {}
             }
             Some((Pedido { op, ..*p }, id))
@@ -596,6 +631,13 @@ extern "C" fn trabalhar() -> ! {
         }
         volumes.outros.values_mut().for_each(|o| o.a.v.agora = agora);
         let r = match p.op {
+            // Falta memória aos programas: do cache fica só o que ainda vai ao disco e um mínimo.
+            Op::Aperto => {
+                if let Ok((a, _)) = &mut volumes.sistema {
+                    a.v.mudar_cache(0);
+                }
+                Ok(0)
+            }
             Op::Chegou => {
                 volumes.montar(sinal);
                 Ok(0)
@@ -625,20 +667,30 @@ extern "C" fn trabalhar() -> ! {
             }
             _ => volumes.atender(id, &p, &mut buf),
         };
-        if let (Op::Travar { espera: true, .. }, Err(PARTE_TRAVADA)) = (&p.op, r) {
+        if !matches!(p.op, Op::Aperto) {
+            if let Ok((a, _)) = &mut volumes.sistema {
+                a.v.mudar_cache(para_o_cache(a.v.blocos()));
+            }
+        }
+        if r == Err(ESPERAR) {
             // Os cancelados saem aqui, para a lista não crescer sem fim.
             esperas.retain(|(id, _)| com(|x| x.vivo(*id)));
             esperas.push((id, p));
             continue;
         }
-        if matches!(p.op, Op::Destravar | Op::Fechar | Op::FimDoProcesso(_) | Op::Saiu(_)) {
+        let soltou = matches!(p.op, Op::Destravar | Op::Fechar | Op::FimDoProcesso(_) | Op::Largou(_) | Op::Saiu(_));
+        if soltou || !esperas.is_empty() {
             // Quem não pode ainda não segura quem vem depois.
             esperas.retain(|(id, p)| {
+                // Qualquer pedido pode ter mudado uma pasta; travas, só estes.
+                if !soltou && matches!(p.op, Op::Travar { .. }) {
+                    return true;
+                }
                 if !com(|x| x.vivo(*id)) {
                     return false;
                 }
                 let r = volumes.atender(*id, p, &mut buf);
-                let continua = r == Err(PARTE_TRAVADA);
+                let continua = r == Err(ESPERAR);
                 if !continua {
                     com(|x| x.terminar(*id, r));
                 }
@@ -651,7 +703,10 @@ extern "C" fn trabalhar() -> ! {
         if let Ok((a, _)) = &volumes.sistema {
             let c = a.v.contas();
             let contas = [a.abertos() as u64, c.leituras, c.escritas, a.v.blocos() as u64];
-            com(|x| x.fila().contas = contas);
+            com(|x| {
+                x.fila().contas = contas;
+                x.fila().aperto &= !matches!(p.op, Op::Aperto);
+            });
         }
         com(|x| x.terminar(id, r));
         let Ok((a, g)) = &mut volumes.sistema else { continue };
@@ -675,8 +730,13 @@ extern "C" fn trabalhar() -> ! {
     }
 }
 
+/// Quantos blocos o cache pode ter, se já tem `tem`: 1/32 da memória que estaria livre sem ele.
+fn para_o_cache(tem: usize) -> usize {
+    (memoria::com(|g| g.livres()) as usize + tem) / 32
+}
+
 fn montar_sistema(d: Disco, sinal: Id) -> Result<(Arq, Option<Guarda>), u32> {
-    let blocos = memoria::com(|g| g.livres() / 32).min(2048) as usize;
+    let blocos = para_o_cache(0);
     match Volume::montar(DoVolume { d, sinal }, blocos) {
         Ok(v) => {
             let nome = v.formato().nome();
@@ -768,14 +828,36 @@ fn atender(
         Op::Ler => ler(a, id, p, buf),
         Op::Gravar => gravar(a, id, p, buf),
         // Travar e responder são um passo só: um pedido cancelado não deixa trava para trás.
-        Op::Travar { exclusiva, .. } => com(|x| {
+        Op::Travar { exclusiva, espera } => com(|x| {
             if !x.vivo(id) {
                 return Err(CANCELADO);
             }
-            a.travar(p.aberto, p.pos, p.n, *exclusiva).map_err(codigo)?;
-            x.terminar(id, Ok(0));
-            Ok(0)
+            match a.travar(p.aberto, p.pos, p.n, *exclusiva) {
+                Err(Falha::ParteTravada) if *espera => Err(ESPERAR),
+                Err(e) => Err(e.codigo()),
+                Ok(()) => {
+                    x.terminar(id, Ok(0));
+                    Ok(0)
+                }
+            }
         }),
+        // Colher, copiar e responder também: o que foi colhido não pode se perder em um cancelamento.
+        Op::Avisos { arvore, filtro } => {
+            a.vigiar(p.aberto, p.n.min(MAXIMO_AVISOS) as usize, *filtro, *arvore).map_err(codigo)?;
+            com(|x| {
+                if !x.vivo(id) {
+                    return Err(CANCELADO);
+                }
+                let b = a.colher_avisos(p.aberto, p.n as usize).map_err(codigo)?.ok_or(ESPERAR)?;
+                x.copiar_ao_usuario(p.processo, p.onde, &b).map_err(|_| SEM_ACESSO_A_MEMORIA)?;
+                x.terminar(id, Ok(b.len() as u64));
+                Ok(b.len() as u64)
+            })
+        }
+        Op::Largou(quem) => {
+            a.soltar_da_abertura(p.aberto, *quem);
+            Ok(0)
+        }
         Op::Destravar => a.destravar(p.aberto, p.pos, p.n).map(|_| 0).map_err(codigo),
         Op::NoAberto { qual, valor } => {
             let (o, v) = (p.aberto, *valor);
@@ -790,8 +872,19 @@ fn atender(
             }
             .map_err(codigo)
         }
+        Op::Datas(Some(novas)) => a.mudar_datas(p.aberto, *novas).map(|_| 0).map_err(codigo),
+        Op::Datas(None) => {
+            let b: Vec<u8> = a.datas(p.aberto).map_err(codigo)?.iter().flat_map(|t| t.to_le_bytes()).collect();
+            com(|x| {
+                if !x.vivo(id) {
+                    return Err(CANCELADO);
+                }
+                x.copiar_ao_usuario(p.processo, p.onde, &b).map(|_| 0).map_err(|_| SEM_ACESSO_A_MEMORIA)
+            })
+        }
         Op::NoCaminho { qual, a: c, b, valor } => {
-            let (c, b) = (separar(c).1, separar(b).1);
+            // O rótulo não é um caminho, e pode até parecer ter letra de disco.
+            let (c, b) = (separar(c).1, if *qual == 9 { b } else { separar(b).1 });
             match qual {
             0 => a.excluir(c, false).map(|_| 0),
             1 => a.excluir(c, true).map(|_| 0),
@@ -799,6 +892,8 @@ fn atender(
             3 => a.atributos(c).map(u64::from),
             4 => a.mudar_atributos(c, *valor as u16).map(|_| 0),
             5 => a.mover(c, b, *valor != 0).map(|_| 0),
+            8 => return volume(a, id, p),
+            9 => a.v.mudar_rotulo(&b.encode_utf16().collect::<Vec<_>>()).map(|_| 0),
             _ => return listar(a, id, p, c),
         }
         .map_err(codigo)
@@ -806,7 +901,7 @@ fn atender(
         Op::Fechar => a.fechar(p.aberto).map(|_| 0).map_err(codigo),
         Op::Descarregar => descarregar(a, g).map(|_| 0).map_err(codigo),
         // Vai junto com o resto, daqui a pouco.
-        Op::Registro | Op::Chegou | Op::Saiu(_) | Op::Energia(_) | Op::FimDoProcesso(_) => Ok(0),
+        Op::Aperto | Op::Registro | Op::Chegou | Op::Saiu(_) | Op::Energia(_) | Op::FimDoProcesso(_) => Ok(0),
         Op::Desligar(c) => {
             let certo = descarregar(a, g).is_ok();
             let n = a.v.contas();
@@ -819,6 +914,7 @@ fn atender(
 fn ler(a: &mut Arq, id: u64, p: &Pedido, buf: &mut [u8]) -> Result<u64, u32> {
     let na_posicao = p.pos == NA_POSICAO;
     let pos = if na_posicao { a.posicao(p.aberto).map_err(Falha::codigo)? } else { p.pos };
+    a.alinhado(p.aberto, pos, p.n).map_err(Falha::codigo)?;
     a.conferir_partes(p.aberto, pos, p.n, false).map_err(Falha::codigo)?;
     let mut feito = 0;
     loop {
@@ -848,6 +944,7 @@ fn ler(a: &mut Arq, id: u64, p: &Pedido, buf: &mut [u8]) -> Result<u64, u32> {
 fn gravar(a: &mut Arq, id: u64, p: &Pedido, buf: &mut [u8]) -> Result<u64, u32> {
     let pedida = if p.pos == NA_POSICAO { a.posicao(p.aberto).map_err(Falha::codigo)? } else { p.pos };
     let pos = a.onde_gravar(p.aberto, pedida).map_err(Falha::codigo)?;
+    a.alinhado(p.aberto, pos, p.n).map_err(Falha::codigo)?;
     // Uma parte travada recusa a gravação inteira, não só o pedaço que ela toca.
     a.conferir_partes(p.aberto, pos, p.n, true).map_err(Falha::codigo)?;
     a.caber(p.aberto, pos.saturating_add(p.n)).map_err(Falha::codigo)?;
@@ -868,7 +965,39 @@ fn gravar(a: &mut Arq, id: u64, p: &Pedido, buf: &mut [u8]) -> Result<u64, u32> 
         processos::respirar();
     }
     a.mudar_posicao(p.aberto, pos + feito).map_err(Falha::codigo)?;
+    a.gravou(p.aberto).map_err(Falha::codigo)?;
     Ok(feito)
+}
+
+/// Formato (32 FAT32, 64 exFAT, 1 NTFS) e número de série, 4 bytes cada; total e livres, 8 cada; e o
+/// rótulo em UTF-8.
+fn volume(a: &mut Arq, id: u64, p: &Pedido) -> Result<u64, u32> {
+    let formato = match a.v.formato() {
+        Formato::Fat32 => 32u32,
+        Formato::ExFat => 64,
+        Formato::Ntfs => 1,
+    };
+    let rotulo = match a.v.rotulo() {
+        // Ainda não sabemos ler o de um NTFS.
+        Err(Falha::SoLeitura) => Vec::new(),
+        r => r.map_err(Falha::codigo)?,
+    };
+    let (livres, total) = a.v.espaco();
+    let mut b = formato.to_le_bytes().to_vec();
+    b.extend(a.v.serie().map_err(Falha::codigo)?.to_le_bytes());
+    b.extend(total.to_le_bytes());
+    b.extend(livres.to_le_bytes());
+    b.extend(String::from_utf16_lossy(&rotulo).as_bytes());
+    if b.len() as u64 > p.n {
+        return Err(CABE_POUCO);
+    }
+    com(|x| {
+        if !x.vivo(id) {
+            return Err(CANCELADO);
+        }
+        x.copiar_ao_usuario(p.processo, p.onde, &b).map_err(|_| SEM_ACESSO_A_MEMORIA)
+    })?;
+    Ok(b.len() as u64)
 }
 
 /// Cada item: tamanho do nome (2 bytes), atributos (2), data (4), tamanho (8) e o nome em UTF-8.
@@ -878,7 +1007,7 @@ fn listar(a: &mut Arq, id: u64, p: &Pedido, caminho: &str) -> Result<u64, u32> {
         let nome = i.texto();
         b.extend((nome.len() as u16).to_le_bytes());
         b.extend(i.atributos.to_le_bytes());
-        b.extend(i.mudado.to_le_bytes());
+        b.extend(i.mudado().to_le_bytes());
         b.extend(if i.pasta() { 0 } else { i.tamanho }.to_le_bytes());
         b.extend(nome.as_bytes());
     }

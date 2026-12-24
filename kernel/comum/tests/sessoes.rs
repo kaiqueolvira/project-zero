@@ -67,3 +67,24 @@ fn a_ficha_leva_a_sessao() {
     assert!(!Ficha { sessao: 1, ..f.clone() }.cabe_em(&f), "trocar de sessão não é enfraquecer");
     assert_eq!(f.restringir(1, &[], &[]).sessao, 700);
 }
+
+/// Medido (`emprestar`): agir nunca é recusado; o que muda é o que se consegue com a ficha.
+#[test]
+fn ficha_que_so_diz_quem_e() {
+    let mut e = Estado::default();
+    let comum = ficha(1001, 0);
+    let baixa = Ficha { integridade: 0x1000, ..comum.clone() };
+    let p = processo(&mut e, baixa.clone());
+    let t = e.trocar().expect("a thread do processo");
+    assert!(baixa.serve_a(&comum) && !comum.serve_a(&baixa));
+    assert!(!ficha(1002, 0).serve_a(&comum), "outra pessoa");
+    let preso = Ficha { restritos: vec![Sid::todos()], ..baixa.clone() };
+    assert!(preso.serve_a(&baixa) && !baixa.serve_a(&preso));
+    e.criar(p, Some("meu".into()), EVENTO, 0x1f_0003, false).unwrap();
+    e.agir_com(t, p, &comum).unwrap();
+    assert_eq!(e.abrir_nome(p, "meu", &EVENTO, 0x10_0000, false), Err(Erro::SoIdentifica));
+    e.agir_com(t, p, &preso).unwrap();
+    assert!(!e.valendo(p).unwrap().so_identifica);
+    e.emprestar(t, None).unwrap();
+    assert!(e.abrir_nome(p, "meu", &EVENTO, 0x10_0000, false).is_ok());
+}

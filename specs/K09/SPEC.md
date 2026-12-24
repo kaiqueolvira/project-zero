@@ -41,7 +41,7 @@ Contas e logon (S05), arquivos protegidos por usuário (FAT32 e exFAT não guard
 
 ### Fichas
 - **R15** O primeiro programa é a conta do sistema. O filho recebe uma cópia da ficha do pai, sem o que a thread do pai tenha emprestado (documentação).
-- **R16** Fazer uma ficha do zero exige o privilégio 2. Dar uma ficha a um filho ou agir com ela exige privilégio (3 e 29) ou que ela não passe da ficha de quem pede. *Aqui somos mais rígidos que o Windows; ver Dúvidas.*
+- **R16** Fazer uma ficha do zero exige o privilégio 2. Sem os privilégios 3 e 29, uma ficha só pode ser usada por inteiro se é do mesmo usuário e da mesma sessão, se a integridade dela não passa da ficha do processo e, quando esta tem identidades restritas, se ela também tem; restrições que só valem para gravar não bastam a um processo restrito por inteiro. Fora disso, dá-la a um filho é 1314. Agir com ela nunca é recusado, mas ela passa a só dizer quem é: pedir acesso a um objeto com ela dá 1346, e a uma chave do registro, 5.
 - **R17** Baixar a integridade para menos que a comum desliga os privilégios, menos 23, 25 e 33 (medido). Subir exige o privilégio 32.
 - **R18** Agir com uma ficha usa uma cópia: mudar a original depois não muda a thread.
 
@@ -59,6 +59,7 @@ Windows 11, compilação 26300, conta comum sem elevação.
 | Decisão pura | `seguranca`: fichas, descritores, pedidos e mapas sorteados, contra `AccessCheck` | 0 diferenças em 600.000 na última versão |
 | Objetos | `donos`: criar, abrir, criar de novo, duplicar e trocar partes | 0 diferenças em 15.000 objetos |
 | Processos e threads | `donos`: `OpenProcess` e `OpenThread` com fichas emprestadas | 0 diferenças em 3.750 |
+| Direitos de um handle de ficha | `emprestar`: abrir e copiar com cada direito genérico | iguais |
 | Dentro do kernel | caso `quem`: 800 decisões e 400 objetos gravados no Windows | respostas iguais |
 
 As identidades deste computador são trocadas por fictícias na gravação: a decisão só depende de quais são iguais.
@@ -66,8 +67,6 @@ As identidades deste computador são trocadas por fictícias na gravação: a de
 ## Dúvidas abertas
 - **Não medido**, porque a conta de teste não tem os privilégios: auditoria, tomar posse, restaurar, mudar rótulo para cima e depurar. Esses caminhos seguem só a documentação.
 - Suposição sem medida: se o grupo que era dono padrão vira "só para negar", o dono padrão volta a ser o usuário.
-- As regras exatas do Windows para emprestar e dar fichas (R16) têm mais exceções. Falta medir.
-- O mapa de direitos do próprio objeto ficha não foi comparado.
 
 ## Critérios de aceite
 - [x] Mesma decisão de acesso que o Windows, em casos sorteados (`seguranca` e `donos`).

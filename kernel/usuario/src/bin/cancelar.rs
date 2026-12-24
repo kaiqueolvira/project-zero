@@ -82,6 +82,21 @@ fn herdeiro(h: i64) -> ! {
     sair(9)
 }
 
+/// Fecha o único handle deste processo e continua vivo: a trava dele sai, embora o pai use o arquivo.
+fn herdeiro_que_larga(h: i64) -> ! {
+    let [travou, feche, fim] = etapas();
+    assert_eq!(travar_parte(h, SEM_AGUARDAR | EXCLUSIVA, 3000, 100), 0);
+    mudar_evento(travou, true);
+    assert_eq!(esperar_um(feche, 10_000), 0);
+    fechar(h);
+    assert_eq!(esperar_um(fim, 10_000), 0);
+    sair(9)
+}
+
+fn etapas() -> [i64; 3] {
+    ["Travou", "Feche", "Fim"].map(|n| criar_evento(n, true, false))
+}
+
 /// Partes travadas, com as respostas medidas por `basculante-diferencial 1 1 partes`.
 fn partes() {
     let abrir = |opcoes| {
@@ -162,7 +177,7 @@ fn partes() {
     pedir(b, 3, EXCLUSIVA, 0, 100);
     espera(3);
     fechar(b);
-    assert_eq!(fim(3), CANCELADO, "fechar acaba com a própria espera");
+    assert_eq!(fim(3), 158, "fechar acaba com a própria espera");
 
     // Outra abertura, uma cópia do handle e outro processo.
     let e = abrir(0);
@@ -193,6 +208,19 @@ fn partes() {
     // O fim do processo e a soltura são quase juntos; quem espera recebe.
     assert_eq!(travar_parte(e, EXCLUSIVA, 1000, 100), 0);
     assert_eq!(ler(e), 33, "a trava do pai fica");
+    let [travou, feche, fim] = etapas();
+    let (p, t) = criar_processo_com("cancelar", 3 | (d as u64) << 8, 4).expect("herdeiro");
+    fechar(t);
+    assert_eq!(esperar_um(travou, 10_000), 0);
+    assert_eq!(travar_parte(e, SEM_AGUARDAR | EXCLUSIVA, 3000, 100), 33);
+    mudar_evento(feche, true);
+    // Só sai da espera quando a trava dele se for.
+    assert_eq!(travar_parte(e, EXCLUSIVA, 3000, 100), 0);
+    assert_eq!(esperar_um(p, 0), DESLIGADO, "o filho continua vivo");
+    assert_eq!(destravar_parte(e, 3000, 100), 0);
+    mudar_evento(fim, true);
+    assert_eq!((esperar_um(p, 10_000), codigo(p)), (0, 9));
+    [p, travou, feche, fim].iter().for_each(|h| _ = fechar(*h));
     fechar(copia);
     assert_eq!(ler(e), 33, "fechar uma cópia não solta");
 
@@ -223,6 +251,140 @@ fn partes() {
     diga!("[cancelar] partes travadas como no Windows");
 }
 
+/// Confere os avisos recebidos, em ordem.
+fn conferir_avisos(b: &[u8], esperados: &[(u32, &str)]) {
+    let v = |i: usize| u32::from_le_bytes(b[i..i + 4].try_into().expect("quatro bytes")) as usize;
+    let mut i = 0;
+    for (k, (acao, nome)) in esperados.iter().enumerate() {
+        assert_eq!(v(i + 4), *acao as usize, "{nome}");
+        assert!(b[i + 12..][..v(i + 8)].as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).eq(nome.encode_utf16()), "{nome}");
+        assert_eq!(v(i) == 0, k + 1 == esperados.len(), "quantos avisos depois de {nome}");
+        i += v(i);
+    }
+}
+
+/// Avisos de mudança em pasta, com as respostas medidas por `basculante-diferencial ... avisos`.
+fn avisos_de_pasta() {
+    const TUDO: u32 = 0x17f;
+    let pasta = |c: &str, acesso: u32| {
+        let h = abrir_arquivo(c, acesso, COMPARTILHA_TUDO, ABRIR_EXISTENTE, SEM_ESPERAR | 0x0200_0000);
+        assert!(h > 0, "abrir {c}: {h}");
+        h & 0xffff_ffff
+    };
+    let criar = |c: &str| {
+        let h = abrir_arquivo(c, LEITURA | ESCRITA, COMPARTILHA_TUDO, 1, 0);
+        assert!(h > 0, "criar {c}: {h}");
+        h
+    };
+    assert_eq!(no_caminho(2, "\\av", 0), 0);
+    let mut o: [Sobreposto; 3] = core::array::from_fn(|_| Sobreposto { evento: criar_evento("", true, false), ..Default::default() });
+    let o = &raw mut o as *mut Sobreposto;
+    // SAFETY: as estruturas vivem até o fim da função, e todo pedido termina antes.
+    let s = |i: usize| unsafe { &mut *o.add(i) };
+    let area = alocar(3 * 4096);
+    assert!(area > 0);
+    // SAFETY: área nossa; cada parte só tem um pedido por vez, e só é lida depois dele.
+    let ver = |i: usize| unsafe { core::slice::from_raw_parts((area as usize + i * 4096) as *const u8, 4096) };
+    // SAFETY: como acima.
+    let pedir = |h: i64, i: usize, n: usize, arvore: bool, filtro: u32| unsafe {
+        avisos_sem_esperar(h, (area as usize + i * 4096) as *mut u8, n, arvore, filtro, s(i))
+    };
+    let fim = |i: usize| {
+        assert_eq!(esperar_um(s(i).evento, 5000), 0, "o aviso {i} não veio");
+        s(i).ver()
+    };
+
+    let raiz = pasta("\\", LEITURA);
+    let dentro = pasta("\\av", LEITURA);
+    let so_aqui = pasta("\\", LEITURA);
+    assert_eq!(pedir(raiz, 0, 4096, true, TUDO), PENDENTE);
+    assert_eq!(pedir(dentro, 1, 4096, false, 1), PENDENTE);
+    assert_eq!(pedir(so_aqui, 2, 4096, false, TUDO), PENDENTE);
+    let h = criar("\\av\\Um.txt");
+    let (r, n) = fim(0);
+    assert_eq!((r, n), (0, 12 + 18));
+    conferir_avisos(ver(0), &[(1, "av\\Um.txt")]);
+    assert_eq!(fim(1), (0, 24));
+    conferir_avisos(ver(1), &[(1, "Um.txt")]);
+    // Gravar só avisa ao fechar.
+    assert_eq!(pedir(raiz, 0, 4096, true, TUDO), PENDENTE);
+    assert_eq!(gravar_arquivo(h, b"conteudo", 0), 8);
+    assert_eq!(s(0).ver(), (PENDENTE, 0));
+    fechar(h);
+    assert_eq!(fim(0).0, 0);
+    conferir_avisos(ver(0), &[(3, "av\\Um.txt")]);
+    // Troca de nome, e o que mudou enquanto ninguém pedia.
+    assert_eq!(mover("\\av\\um.txt", "\\av\\dois", false), 0);
+    assert_eq!(mover("\\av\\dois", "\\tres", false), 0);
+    assert_eq!(pedir(raiz, 0, 4096, true, TUDO), PENDENTE);
+    assert_eq!(fim(0).0, 0);
+    conferir_avisos(ver(0), &[(4, "av\\Um.txt"), (5, "av\\dois"), (2, "av\\dois"), (1, "tres")]);
+    assert_eq!(pedir(dentro, 1, 4096, false, 1), PENDENTE);
+    assert_eq!(fim(1).0, 0);
+    conferir_avisos(ver(1), &[(4, "Um.txt"), (5, "dois"), (2, "dois")]);
+    assert_eq!(fim(2).0, 0);
+    conferir_avisos(ver(2), &[(1, "tres")]);
+
+    // Não coube: zero bytes, e o seguinte volta ao normal.
+    let pouco = pasta("\\av", LEITURA);
+    assert_eq!(pedir(pouco, 2, 20, false, 1), PENDENTE);
+    fechar(criar("\\av\\comprido"));
+    assert_eq!(fim(2), (0, 0));
+    assert_eq!(pedir(pouco, 2, 20, false, 1), PENDENTE);
+    fechar(criar("\\av\\abc"));
+    assert_eq!(fim(2), (0, 18));
+    conferir_avisos(ver(2), &[(1, "abc")]);
+    // Cancelar, e fechar com o pedido no ar.
+    assert_eq!(pedir(pouco, 2, 20, false, 1), PENDENTE);
+    assert_eq!(cancelar(pouco, s(2), false), 0);
+    assert_eq!(s(2).ver(), (CANCELADO, 0));
+    assert_eq!(pedir(pouco, 2, 20, false, 1), PENDENTE);
+    fechar(pouco);
+    assert_eq!(fim(2), (0, 0));
+
+    // Pedidos impossíveis.
+    let outra = pasta("\\", LEITURA);
+    assert_eq!((pedir(outra, 2, 4096, false, 0), pedir(outra, 2, 4096, false, 0x1000)), (87, 87));
+    let sem = pasta("\\", 0x80);
+    assert_eq!(pedir(sem, 2, 4096, false, 1), 5);
+    let arquivo = abrir_grande(SEM_ESPERAR);
+    assert_eq!(pedir(arquivo, 2, 4096, false, 1), PENDENTE);
+    assert_eq!(fim(2).0, 87);
+    [outra, sem, arquivo, so_aqui].iter().for_each(|h| assert_eq!(fechar(*h), 0));
+
+    // A pasta acompanhada é removida.
+    for c in ["\\av\\comprido", "\\av\\abc", "\\tres"] {
+        assert_eq!(no_caminho(0, c, 0), 0);
+    }
+    assert_eq!(pedir(dentro, 1, 4096, false, 1), PENDENTE);
+    assert_eq!(fim(1).0, 0);
+    conferir_avisos(ver(1), &[(1, "comprido"), (1, "abc"), (2, "comprido"), (2, "abc")]);
+    assert_eq!(pedir(dentro, 1, 4096, false, 1), PENDENTE);
+    assert_eq!(no_caminho(1, "\\av", 0), 0);
+    assert_eq!(fim(1).0, 5);
+    fechar(dentro);
+
+    // Pedidos cancelados em massa não deixam nada.
+    let mut base = [0; 4];
+    for v in 0..1500 {
+        if v == 500 {
+            base = medir();
+        }
+        let h = pasta("\\", LEITURA);
+        assert_eq!(pedir(h, 2, 4096, true, TUDO), PENDENTE);
+        if v % 2 == 0 {
+            assert_eq!(cancelar(h, s(2), false), 0);
+        }
+        assert_eq!(fechar(h), 0);
+        assert_eq!(esperar_um(s(2).evento, 0), 0);
+    }
+    nada_sobrou(base, "avisos");
+    fechar(raiz);
+    (0..3).for_each(|i| _ = fechar(s(i).evento));
+    assert_eq!(liberar(area as u64, 0, 0x8000), 0);
+    diga!("[cancelar] avisos de mudança como no Windows");
+}
+
 fn juntar(t: i64) {
     assert_eq!(esperar_um(t, SEM_LIMITE), 0);
     fechar(t);
@@ -232,6 +394,9 @@ fn juntar(t: i64) {
 extern "C" fn inicio(filho: u64) -> ! {
     if filho & 0xff == 2 {
         herdeiro((filho >> 8) as i64);
+    }
+    if filho & 0xff == 3 {
+        herdeiro_que_larga((filho >> 8) as i64);
     }
     let area = alocar(4 * PEDIDO as u64);
     assert!(area > 0);
@@ -337,6 +502,7 @@ extern "C" fn inicio(filho: u64) -> ! {
     fechar(ARQUIVO.load(SeqCst));
 
     partes();
+    avisos_de_pasta();
 
     // O arquivo é maior que o cache do kernel. Lido inteiro, o deixa cheio, e a conta da memória
     // passa a mostrar só o que os pedidos usam.

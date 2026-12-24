@@ -19,6 +19,8 @@ pub const PARAMETRO: u32 = 87;
 /// As regras herdadas não cabem em uma lista.
 pub const HERANCA_GRANDE: u32 = 1340;
 pub const CAMINHO_RUIM: u32 = 161;
+pub const JA_EXISTE: u32 = 183;
+pub const CLASSE_COMPRIDA: u32 = 206;
 pub const FIM_DA_LISTA: u32 = 259;
 pub const CHAVE_APAGADA: u32 = 1018;
 /// Chave que fica, dentro de uma que some ao desligar.
@@ -31,6 +33,8 @@ pub const MAXIMO_NOME: usize = 256;
 pub const MAXIMO_NOME_DE_VALOR: usize = 16383;
 /// Medido: um byte a mais dá 1450.
 pub const MAXIMO_VALOR: usize = (1 << 20) - 4;
+/// Medido: uma letra a mais dá 206.
+pub const MAXIMO_CLASSE: usize = 32766;
 /// Níveis abaixo da raiz.
 pub const MAXIMO_FUNDO: usize = 509;
 /// Memória que o registro inteiro pode usar.
@@ -38,6 +42,10 @@ pub const MAXIMO_TOTAL: usize = 16 << 20;
 /// Quanto cada chave ou valor conta além do conteúdo.
 const PESO: usize = 128;
 pub const MAXIMO_TRANSACOES: usize = 16;
+/// Um atalho que passa por mais atalhos que isto não leva a lugar nenhum. Limite nosso.
+const MAXIMO_SALTOS: u32 = 16;
+/// Tipo do valor que guarda o destino de um atalho (`REG_LINK`).
+pub const DESTINO: u32 = 6;
 
 /// O que um aviso acompanha.
 pub const AVISA_NOME: u32 = 1;
@@ -65,6 +73,10 @@ struct Chave {
     /// Na ordem em que foram criados.
     valores: Vec<Valor>,
     volatil: bool,
+    /// Texto livre dado por quem criou.
+    classe: Vec<u16>,
+    /// Quem abre esta chave por um caminho chega ao destino dela.
+    atalho: bool,
     /// Muda a cada alteração, para as transações acharem conflitos.
     versao: u64,
     hora: u64,
@@ -83,6 +95,20 @@ pub struct Maiores {
     pub nome_de_valor: u32,
     /// Em bytes.
     pub valor: u32,
+    /// Classe das filhas, em letras.
+    pub classe: u32,
+}
+
+/// Como criar uma chave.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Jeito<'a> {
+    pub volatil: bool,
+    /// Vale para todas as que forem criadas no caminho (medido).
+    pub classe: &'a [u16],
+    /// A última do caminho nasce atalho; se já existe algo ali, é erro.
+    pub atalho: bool,
+    /// Se a última do caminho já é um atalho, é ele que se quer, e não o destino.
+    pub no_atalho: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -105,6 +131,9 @@ enum Mudanca {
     Proteger { no: No, seguranca: Arc<Descritor> },
     /// Só em fotos: o que não se deduz das outras.
     Marcar { no: No, hora: u64, maiores: Maiores },
+    /// Logo depois de criar.
+    Classe { no: No, classe: Vec<u16> },
+    Atalho { no: No },
 }
 
 #[derive(Clone, Default)]
@@ -237,8 +266,35 @@ impl Arvore {
     }
 
     fn achar(&self, no: No, partes: &[&[u16]]) -> R<No> {
-        self.chave(no)?;
-        partes.iter().try_fold(no, |n, p| self.chave(n)?.filhos.get(&dobrar(p)).copied().ok_or(NAO_EXISTE))
+        self.achar_com(no, partes, false, &mut 0)
+    }
+
+    /// Com `no_atalho`, se a última for um atalho, é ela mesma.
+    fn achar_com(&self, no: No, partes: &[&[u16]], no_atalho: bool, saltos: &mut u32) -> R<No> {
+        // Quem parte de um atalho aberto e vai adiante também passa pelo destino dele (medido).
+        let no = if partes.is_empty() { self.chave(no).map(|_| no) } else { self.seguir(no, saltos) }?;
+        partes.iter().enumerate().try_fold(no, |n, (i, p)| {
+            let f = *self.chave(n)?.filhos.get(&dobrar(p)).ok_or(NAO_EXISTE)?;
+            if no_atalho && i + 1 == partes.len() { Ok(f) } else { self.seguir(f, saltos) }
+        })
+    }
+
+    /// Onde um atalho leva; as outras chaves levam a elas mesmas.
+    fn seguir(&self, no: No, saltos: &mut u32) -> R<No> {
+        let c = self.chave(no)?;
+        if !c.atalho {
+            return Ok(no);
+        }
+        *saltos += 1;
+        let destino = c.valores.iter().find(|v| v.tipo == DESTINO).filter(|_| *saltos <= MAXIMO_SALTOS).ok_or(NAO_EXISTE)?;
+        let destino: Vec<u16> = destino.dados.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
+        // O destino é um caminho inteiro, a partir de `\Registry`.
+        let partes: Vec<&[u16]> = destino.split(|c| *c == BARRA).filter(|p| !p.is_empty()).collect();
+        let (raiz, resto) = partes.split_first().filter(|_| destino.first() == Some(&BARRA)).ok_or(NAO_EXISTE)?;
+        if !raiz.iter().copied().map(maiuscula).eq("REGISTRY".encode_utf16()) {
+            return Err(NAO_EXISTE);
+        }
+        self.achar_com(RAIZ, resto, false, saltos)
     }
 
     /// A chave e tudo o que está acima dela.
@@ -308,11 +364,11 @@ impl Arvore {
                 let p = self.mudar(c.pai, versao, hora)?;
                 p.filhos.remove(&dobrar(&c.nome));
                 if p.filhos.is_empty() {
-                    p.maiores.nome_de_filho = 0;
+                    (p.maiores.nome_de_filho, p.maiores.classe) = (0, 0);
                 }
                 self.nos.remove(no);
                 let valores: usize = c.valores.iter().map(|v| PESO + v.nome.len() * 2 + v.dados.len()).sum();
-                self.bytes -= PESO + c.nome.len() * 4 + c.peso + valores;
+                self.bytes -= PESO + c.nome.len() * 4 + c.classe.len() * 2 + c.peso + valores;
             }
             Mudanca::Renomear { no, nome } => {
                 let (pai, velho) = self.nos.get(no).map(|c| (c.pai, c.nome.clone()))?;
@@ -332,6 +388,16 @@ impl Arvore {
                 c.seguranca = seguranca.clone();
                 self.bytes = self.bytes + peso(seguranca) - saiu;
             }
+            Mudanca::Classe { no, classe } => {
+                let c = self.mudar(*no, versao, hora)?;
+                let (pai, saiu) = (c.pai, core::mem::replace(&mut c.classe, classe.clone()).len());
+                self.bytes = self.bytes + classe.len() * 2 - saiu * 2;
+                if let Some(p) = self.nos.get_mut(&pai) {
+                    let m = &mut Arc::make_mut(p).maiores.classe;
+                    *m = (*m).max(classe.len() as u32);
+                }
+            }
+            Mudanca::Atalho { no } => self.mudar(*no, versao, hora)?.atalho = true,
             Mudanca::Marcar { no, hora, maiores } => self.mudar(*no, versao, *hora)?.maiores = *maiores,
         }
         Some(())
@@ -396,6 +462,7 @@ impl Registro {
             Mudanca::Criar { nome, seguranca, .. } => PESO + nome.len() * 4 + seguranca.as_ref().map_or(0, |d| peso(d)),
             Mudanca::Renomear { nome, .. } => PESO + nome.len() * 4,
             Mudanca::Proteger { seguranca, .. } => peso(seguranca),
+            Mudanca::Classe { classe, .. } => classe.len() * 2,
             Mudanca::Por { valor, .. } => PESO + valor.nome.len() * 2 + valor.dados.len(),
             _ => 0,
         };
@@ -418,7 +485,8 @@ impl Registro {
                 Mudanca::Criar { pai, .. } => alloc::vec![*pai],
                 Mudanca::Por { no, .. } | Mudanca::Tirar { no, .. } | Mudanca::Proteger { no, .. } => alloc::vec![*no],
                 Mudanca::Excluir { no } | Mudanca::Renomear { no, .. } => alloc::vec![*no, pai(no)],
-                Mudanca::Marcar { .. } => Vec::new(),
+                // Classe e atalho são de uma chave que acabou de ser criada.
+                Mudanca::Marcar { .. } | Mudanca::Classe { .. } | Mudanca::Atalho { .. } => Vec::new(),
             };
             for no in toca {
                 // Só interessam as que já existiam fora.
@@ -445,12 +513,14 @@ impl Registro {
                 Mudanca::Por { no, .. } | Mudanca::Tirar { no, .. } => (*no, AVISA_VALOR),
                 Mudanca::Excluir { no } | Mudanca::Renomear { no, .. } => (self.base.nos[no].pai, AVISA_NOME),
                 Mudanca::Proteger { no, .. } => (*no, AVISA_SEGURANCA),
+                // Faz parte de criar, que já avisou.
+                Mudanca::Classe { no, .. } | Mudanca::Atalho { no } => (*no, 0),
                 Mudanca::Marcar { .. } => continue,
             };
             let some = match m {
                 Mudanca::Criar { volatil, .. } => *volatil,
                 Mudanca::Por { no, .. } | Mudanca::Tirar { no, .. } | Mudanca::Excluir { no } | Mudanca::Renomear { no, .. }
-                | Mudanca::Proteger { no, .. } => {
+                | Mudanca::Proteger { no, .. } | Mudanca::Classe { no, .. } | Mudanca::Atalho { no } => {
                     self.base.nos[no].volatil
                 }
                 Mudanca::Marcar { .. } => true,
@@ -510,34 +580,52 @@ impl Registro {
         Ok(self.abrir_no(no, t))
     }
 
+    /// O mesmo, mas se a última do caminho é um atalho, abre o próprio atalho.
+    pub fn abrir_atalho(&mut self, a: u32, caminho: &[u16]) -> R<u32> {
+        let (arvore, no, t, partes) = self.ver_caminho(a, caminho)?;
+        let no = arvore.achar_com(no, &partes, true, &mut 0)?;
+        Ok(self.abrir_no(no, t))
+    }
+
     /// Cria tudo o que falta no caminho. O segundo valor diz se a última já existia.
     pub fn criar(&mut self, a: u32, caminho: &[u16], volatil: bool) -> R<(u32, bool)> {
-        self.criar_com(a, caminho, volatil, |mae, _| Ok(mae.clone()))
+        self.criar_com(a, caminho, Jeito { volatil, ..Jeito::default() }, |mae, _| Ok(mae.clone()))
     }
 
     /// O mesmo, com `seguranca` dizendo o descritor de cada chave nova, a partir do descritor da de
     /// cima. O segundo valor que ela recebe diz se é a última do caminho. Se ela recusa, ficam as
     /// criadas até ali.
     pub fn criar_com(
-        &mut self, a: u32, caminho: &[u16], volatil: bool, mut seguranca: impl FnMut(&Descritor, bool) -> R<Descritor>,
+        &mut self, a: u32, caminho: &[u16], jeito: Jeito, mut seguranca: impl FnMut(&Descritor, bool) -> R<Descritor>,
     ) -> R<(u32, bool)> {
         if !self.abertas.contains_key(&a) {
             return Err(6);
         }
+        if jeito.classe.len() > MAXIMO_CLASSE {
+            return Err(CLASSE_COMPRIDA);
+        }
         if caminho.first() == Some(&BARRA) {
             return Err(CAMINHO_RUIM);
         }
+        let volatil = jeito.volatil;
         let partes: Vec<&[u16]> = caminho.split(|c| *c == BARRA).filter(|p| !p.is_empty()).collect();
         if partes.first().is_some_and(|p| p.len() > MAXIMO_NOME) {
             return Err(PARAMETRO);
         }
         let (arvore, mut no, t) = self.ver(a)?;
         let mut faltam = &partes[..];
+        if !faltam.is_empty() {
+            no = arvore.seguir(no, &mut 0)?;
+        }
         while let Some((p, resto)) = faltam.split_first() {
             let Some(f) = arvore.chave(no)?.filhos.get(&dobrar(p)) else { break };
-            (no, faltam) = (*f, resto);
+            let ela_mesma = resto.is_empty() && (jeito.atalho || jeito.no_atalho);
+            (no, faltam) = (if ela_mesma { *f } else { arvore.seguir(*f, &mut 0)? }, resto);
         }
         if faltam.is_empty() {
+            if jeito.atalho {
+                return Err(JA_EXISTE);
+            }
             return Ok((self.abrir_no(no, t), true));
         }
         // Como no Windows, o que vem antes de um nome ou nível impossível é criado mesmo assim.
@@ -560,6 +648,12 @@ impl Registro {
             let novo = self.proximo_no;
             self.proximo_no += 1;
             lista.push(Mudanca::Criar { no: novo, pai: no, nome: p.to_vec(), volatil, seguranca: Some(mae.clone()) });
+            if !jeito.classe.is_empty() {
+                lista.push(Mudanca::Classe { no: novo, classe: jeito.classe.to_vec() });
+            }
+            if jeito.atalho && i + 1 == faltam.len() {
+                lista.push(Mudanca::Atalho { no: novo });
+            }
             no = novo;
         }
         if !lista.is_empty() {
@@ -672,14 +766,23 @@ impl Registro {
         Ok(Resumo { filhos: c.filhos.len() as u32, valores: c.valores.len() as u32, maiores: c.maiores, hora: c.hora })
     }
 
+    pub fn classe(&self, a: u32) -> R<&[u16]> {
+        let (arvore, no, _) = self.ver(a)?;
+        Ok(&arvore.chave(no)?.classe)
+    }
+
     /// Nome e hora do filho número `i`: em ordem alfabética, primeiro os que ficam e depois os que
     /// somem ao desligar.
     pub fn filho(&self, a: u32, i: u32) -> R<(&[u16], u64)> {
+        self.filho_com_classe(a, i).map(|(nome, _, hora)| (nome, hora))
+    }
+
+    pub fn filho_com_classe(&self, a: u32, i: u32) -> R<(&[u16], &[u16], u64)> {
         let (arvore, no, _) = self.ver(a)?;
         let filhos = &arvore.chave(no)?.filhos;
         let de = |volatil| filhos.values().filter_map(|f| arvore.nos.get(f)).filter(move |c| c.volatil == volatil);
         let c = de(false).chain(de(true)).nth(i as usize).ok_or(FIM_DA_LISTA)?;
-        Ok((&c.nome, c.hora))
+        Ok((&c.nome, &c.classe, c.hora))
     }
 
     // --- valores ---
@@ -701,6 +804,11 @@ impl Registro {
         let (_, no, t) = self.ver(a)?;
         if dados.len() > MAXIMO_VALOR {
             return Err(SEM_RECURSOS);
+        }
+        // Medido: um atalho só aceita o destino, e só com o tipo certo.
+        let destino = tipo == DESTINO && nome.iter().copied().map(maiuscula).eq("SYMBOLICLINKVALUE".encode_utf16());
+        if self.arvore(t)?.chave(no)?.atalho && !destino {
+            return Err(NEGADO);
         }
         // Gravar o que já está lá não é mudança.
         if self.valor(a, nome).is_ok_and(|v| v.tipo == tipo && v.dados == dados) {
