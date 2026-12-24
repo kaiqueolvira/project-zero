@@ -21,7 +21,7 @@ E/S assíncrona, trava de trechos, mapeamento em memória, fluxos alternativos, 
 
 ## Comportamento
 ### Caminhos
-- **R1** Forma completa: `/` vale `\`; barras repetidas contam como uma; `.` some; `..` sobe, sem passar da raiz. A barra final é mantida.
+- **R1** Forma completa: `/` vale `\`; barras repetidas contam como uma; `.` some; `..` sobe, sem passar da raiz. A barra final é mantida. `GetLongPathName` está em R43 a R45 da [U06](../U06/SPEC.md).
 - **R2** No último trecho, pontos e espaços finais somem. Nos outros, só some um ponto final único: `x.\y` vira `x\y`, mas `x..\y` fica.
 - **R3** `nul` é dispositivo em qualquer pasta. `con`, `prn`, `aux`, `com1` a `com9` e `lpt1` a `lpt9` só quando estão sozinhos. Com extensão (`nul.txt`) são arquivos comuns.
 - **R4** Maiúsculas e minúsculas não diferenciam nomes, e a caixa gravada é mantida. Se no Linux houver dois nomes que só diferem na caixa, vale o escrito igual; sem ele, qualquer um.

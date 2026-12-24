@@ -1,10 +1,11 @@
 """Compara os nossos utilitários com os do Windows, os dois rodando no Windows.
 
-Uso: python utilitarios.py [find|sort] [quantos sorteios]
+Uso: python utilitarios.py [find|sort|where|hostname] [quantos sorteios]
 Antes: cargo build --release, em sistema/. A saída e o código têm de ser iguais. As mensagens têm
 texto nosso (regra 1 do projeto): do canal de erro só se compara se houve mensagem, e os nomes nela.
 """
-import concurrent.futures, itertools, os, pathlib, random, re, subprocess, sys, tempfile
+import concurrent.futures, ctypes, itertools, os, pathlib, random, re, subprocess, sys, tempfile
+AQUI = pathlib.Path(__file__).resolve().parent
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 NOSSOS = RAIZ / "target/sistema/x86_64-pc-windows-msvc/release"
 WINDOWS = pathlib.Path(os.environ["SystemRoot"], "System32")
@@ -28,18 +29,43 @@ FIND = '''|"um"|"um" a.txt|um a.txt|"UM" a.txt|/i "UM" a.txt|"UM" /I a.txt|a.txt
 "um" a.txt, b.txt|"um" "a.txt|"um" ""|"" ""|/v "" vazio.txt|"UM" "" a.txt|"um" *.zzz a.txt|/x /? "um"|/x um|"um" /x|/? "um|"um"" a.txt|a.txt "um" *.zzz|"um" a.txt sub\\*.zzz b.txt|"um" *.zzz *.yyy|"um" nao\\*.txt|"um" nao\\*|"um" nao\\* a.txt|"um" "/v"|"um" "/x"|"um" x"/v"|"um" "a/v"|"um" ""/v|"um" "/v" *.zzz|/x "um" "/v"|"um" "/v" /x|/? "um" "/v"|"um" a.txt nao\\*|"um" nao\\* nao\\*|"um" nao\\* /v|"um" *.zzz nao\\*|"um" a.txt nao\\* a.txt|"um" "" a.txt|"um" *.zzz /x|/x "um" *.zzz|"um" *.zzz "/v"|*.zzz|*.zzz "um"|nao\\* "um"|nao\\*|"um" *.zzz /?|"um" /? *.zzz|"um" *.zzz "a|/? "um" nao\\*|/? "um" nao\\* a.txt|/x "um" nao\\* a.txt|"um" nao\\* /x|"um" "*.zzz"|"um" "nao\\*" a.txt|"um" "nao\\*"|"um" "/*.zzz"|"um" nao\\*.txt *.zzz|"um" nao.txt *.zzz|/x *.zzz|/? "um"a.txt|/x "um|/x "um"a.txt|/? /x "um"|/x|/? um|""um"" a.txt|"""um""" aspas.txt|"um" bom.txt|"um" nao*\\a.txt
 /v "um" longa.txt|/n "b" longa.txt|/n "a" longa.txt|/I/C "um"|/v/c "um"|"um" sub\\*.log nao.txt|a.txt|"um" *.TXT /c|"um" s?b|"um" sub*|/i "ÉGUA" s.txt|/i "AÇÃO" u8.txt u16.txt|"  um" a.txt|"um "'''
 SORT = '''s.txt|/r s.txt|/R s.txt|/+2 s.txt|/+2 /r s.txt|/+0 s.txt|/+ s.txt|/+x s.txt|/+99 s.txt|/unique s.txt|/u s.txt|/uni s.txt|/C s.txt|/case_sensitive s.txt|/l C s.txt|/l c s.txt|/locale C s.txt
-/l pt-BR s.txt|/m 200 s.txt|/m 100 s.txt|/m 160 s.txt|/m 159 s.txt|/m 1 s.txt|/m x s.txt|/rec 5 s.txt|/rec 128 s.txt|/t . s.txt|/t nada s.txt|n.txt|vazio.txt|z.txt|u16.txt|u8.txt|sem.txt|nao.txt|s.txt n.txt|/x s.txt|/?
+/l pt-BR s.txt|/m 200 s.txt|/m 100 s.txt|/m 160 s.txt|/m 159 s.txt|/m 1 s.txt|/m x s.txt|/rec 5 s.txt|/rec 128 s.txt|/t . s.txt|/t nada s.txt|/t "x"" s.txt|/t "x""y" s.txt|/t "x"""y" s.txt|n.txt|vazio.txt|z.txt|u16.txt|u8.txt|sem.txt|nao.txt|s.txt n.txt|/x s.txt|/?
 |-r s.txt|/r/+2 s.txt|/r /r s.txt|/re s.txt|/b s.txt|/uniq /r s.txt|/uniq /case s.txt|/o|/+2|*.txt|.|"s.txt"|/unique /l C s.txt|s.txt /r|/case /l C s.txt|/o . s.txt|/o nao/o.txt s.txt|/+2x s.txt
 /+-1 s.txt|/+1 /+2 s.txt|/l|/l C|/L s.txt|/l /r|/m|/m 200|/rec|/t|/m -5 s.txt|/m 0 s.txt|/m 200x s.txt|/rec 65535 s.txt|/rec 65536 s.txt|/rec 0 s.txt|-|/|/ s.txt|+2 s.txt|/reverso s.txt|/l "" s.txt|'s.txt'
 s.txt/r|/r /? s.txt|/z /?|/? /z|sub|s?.txt|/r:s.txt|/+3 /+0 s.txt|/uniquex n.txt|/unicode n.txt|/unic n.txt|nul|/o nul n.txt|"" n.txt|""|/l C C|longa.txt|/rec 8000 longa.txt|/rec 5002 longa.txt|/rec 5001 longa.txt
 /u u16.txt|/u u8.txt|/u sem.txt|/l C u16.txt|/l C /u u16.txt|/rec -1 s.txt|/+1 s.txt|"/r" s.txt|/"r" s.txt|s".txt"|/m|/+2 /uniq s.txt|/C /r s.txt|/uniq /C /r s.txt|"c d.txt"'''
 
 
+# `@` é a pasta do teste. Depois de ` ## `, variáveis de ambiente.
+ONDE = [n for l in (AQUI / "utilitarios_where.txt").read_text(encoding="utf-8").splitlines() for n in l.split("|")]
+NOMES = ("a.txt b.txt c.exe c.cmd c sub/a.txt sub/fundo/a.txt sub/d.exe com_esp/a.txt p1/x.exe p1/x.bat p1/a.txt p2/x.exe p2/y.com p2/sem sub/a.txt.exe p3/oculto.exe "
+         "p3/oculta/dentro.exe p3/.ponto p3/a.b.c p3/semext p3/x.exe.bat p3/x.exe p3/x.txt p3/ab.exe p3/abc p3/ação.exe p3/中.exe p3/a;b.txt p3/[a].txt p3/grande.bin p3/zero.bin p3/x.js "
+         "p3/pasta.exe/n.txt p3/pasta.exe/z/n.txt p3/verao.bin").split()
+
+
+def preparar_onde(raiz):
+    for i, n in enumerate(NOMES):
+        f = raiz / n.replace("_", " "); f.parent.mkdir(parents=True, exist_ok=True); f.write_bytes(b"1" * (i * 379)); os.utime(f, (1e9 + i * 5e6 + i, 1e9 + i * 5e6 + i))
+    os.utime(raiz / "p3/abc", (86400 * 3,) * 2)
+    dica = ctypes.windll.kernel32.SetFileAttributesW
+    dica(str(raiz / "p3/oculto.exe"), 2); dica(str(raiz / "p3/oculta"), 6)
+    subprocess.run(["cmd", "/c", "mklink", "/J", str(raiz / "p2/desvio"), str(raiz / "sub")], capture_output=True, check=True)
+
+
+def ambiente_onde(raiz, extra):
+    e = {**os.environ, "PATH": "@\\p1;@\\p2;@\\nao", "PATHEXT": ".COM;.EXE;.BAT;.CMD", "VAR": "@\\p2;@\\p1", "UMA": "@\\sub", **extra}
+    return {k: v.replace("@", str(raiz)) for k, v in e.items() if v != "-"}
+
+
 DESDE = int(os.environ.get("SORTEIO", 0))  # primeiro sorteio: outro valor dá outros casos
 
 
 def rodar(pasta, exe, nome, args, entrada=b""):
-    try: r = subprocess.run(f"{nome} {args}".rstrip(), executable=str(exe / f"{nome}.exe"), input=entrada, capture_output=True, cwd=pasta, timeout=20, creationflags=SEM_JANELA)
+    ambiente = None
+    if nome == "where":
+        args, *extra = args.split(" ## "); pasta = pasta / "onde"; args = args.replace("@", str(pasta))
+        ambiente = ambiente_onde(pasta, dict(x.split("=", 1) for x in extra))
+    try: r = subprocess.run(f"{nome} {args}".rstrip(), executable=str(exe / f"{nome}.exe"), input=entrada, capture_output=True, cwd=pasta, env=ambiente, timeout=20, creationflags=SEM_JANELA)
     except subprocess.TimeoutExpired: return exe.name, b"", b"passou de 20 s"
     return r.returncode, r.stdout, r.stderr
 
@@ -52,6 +78,10 @@ def erro(e):
 
 def iguais(nome, w, n):
     if w[1] and n[1] and all(f"{nome.upper()} [/".encode() in x[1] for x in (w, n)): return w[0] == n[0]  # a ajuda tem texto nosso
+    if nome == "hostname" and w[1] and n[1] and w[0] == 1: return n[0] == 1
+    if nome == "where" and w[0] < 2:  # os nomes citados, que o Windows também põe entre aspas
+        citados = lambda e: re.findall(rb'"([^"]*)"', e)
+        return w[:2] == n[:2] and citados(w[2]) == citados(n[2]) and bool(w[2]) == bool(n[2])
     e = erro(w[2]) == erro(n[2]) if nome == "find" else bool(w[2]) == bool(n[2])
     return w[:2] == n[:2] and e
 
@@ -84,6 +114,24 @@ def sorteio_sort(s):
     return " ".join(x for x in ops if a.random() < 0.25), b, a.random() < 0.3
 
 
+def sorteio_where(s):
+    a = random.Random(s)
+    def nome():
+        n = a.choice(NOMES).replace("_", " ").split("/")[-1]
+        for _ in range(a.choice([0, 0, 1, 1, 2, 3])):
+            i = a.randrange(len(n) + 1); n = n[:i] + a.choice(["*", "?", "*", "?", ".", ""]) + n[i + a.choice([0, 1, 1, 2]):]
+        return n if a.random() < 0.7 else n.split(".")[0] or "x"
+    def um(raiz):
+        n = nome()
+        if not raiz and a.random() < 0.5: n = a.choice(["p1", "p3", "p1;p2", "p3;p1;sub", "p1;P1", "$VAR", "$UMA", "$NAO", ".", "sub\\fundo", "p2\\..", "@\\p3", "p3\\", "$PATH"]) + ":" + n
+        return f'"{n}"' if n != "" else "x"
+    raiz = a.random() < 0.3
+    partes = [um(raiz) for _ in range(a.choice([1, 1, 1, 2, 3]))] + [x for x in ("/f", "/t", "-Q") if a.random() < 0.12]
+    if raiz: partes.append("/r " + a.choice([".", "p3", "sub", "p2", "@", "@\\p3\\pasta.exe", "sub\\..\\p3"]))
+    a.shuffle(partes)
+    return " ".join(partes) + a.choice(["", "", "", " ## PATHEXT=.exe;.b?t;.*", " ## PATHEXT=-", " ## PATH=p3;.;sub", " ## PATHEXT=.txt;.exe"]), b"", False
+
+
 def repetidas(args, w, n):
     """D4 da spec: em `/unique /u` o Windows compara memória não preenchida e deixa passar repetidas."""
     if not (re.search("/uniq", args) and re.search(r"/u( |$|ni?( |$))", args)) or w[0] or n[0]: return False
@@ -93,13 +141,14 @@ def repetidas(args, w, n):
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    quais = [a for a in sys.argv[1:] if not a.isdigit()] or ["find", "sort"]
+    quais = [a for a in sys.argv[1:] if not a.isdigit()] or ["find", "sort", "where", "hostname"]
     sorteios = next((int(a) for a in sys.argv[1:] if a.isdigit()), 400)
     falhas = 0
     with tempfile.TemporaryDirectory() as raiz:
         pasta = pathlib.Path(raiz, "t")
         for n, b in ARQUIVOS.items():
             (pasta / n).parent.mkdir(parents=True, exist_ok=True); (pasta / n).write_bytes(b)
+        if "where" in quais: preparar_onde(pasta / "onde")
         def fixo(c):
             nome, args = c
             entrada = b"um ENTRADA\r\nb\r\na"
@@ -107,7 +156,7 @@ def main():
         def sorteado(c):
             nome, s = c
             if nome == "aspas": args = sorteio_aspas(s); return "find", args, b"um\r\na", *(rodar(pasta, e, "find", args, b"um\r\na") for e in (WINDOWS, NOSSOS))
-            args, b, arquivo = {"find": sorteio_find, "sort": sorteio_sort}[nome](s)
+            args, b, arquivo = {"find": sorteio_find, "sort": sorteio_sort, "where": sorteio_where}[nome](s)
             entrada = b
             if arquivo:
                 (pasta / f"x{s}.bin").write_bytes(b); args += f" x{s}.bin"; entrada = b""
@@ -121,8 +170,9 @@ def main():
             return "sort", nome_s[1] + " /o", b"", *r
         with concurrent.futures.ThreadPoolExecutor(JUNTOS) as fila:
             for nome in quais:
-                casos = [a for l in {"find": FIND, "sort": SORT}[nome].split("\n") for a in l.split("|")]
-                feitos = list(fila.map(fixo, [(nome, a) for a in casos])) + list(fila.map(sorteado, [(nome, s) for s in range(DESDE, DESDE + sorteios)]))
+                casos = [a for l in {"find": FIND, "sort": SORT, "where": "", "hostname": "|x|/?|-?|-s nome|/x|\"\"|/? x|x /?"}[nome].split("\n") for a in l.split("|")]
+                if nome == "where": casos = ONDE
+                feitos = list(fila.map(fixo, [(nome, a) for a in casos])) + list(fila.map(sorteado, [(nome, s) for s in range(DESDE, DESDE + sorteios * (nome != "hostname"))]))
                 if nome == "find": feitos += list(fila.map(sorteado, [("aspas", s) for s in range(DESDE, DESDE + sorteios)]))
                 if nome == "sort": feitos += list(fila.map(saida, enumerate(["s.txt", "/u n.txt", "nao.txt", "vazio.txt", "/r u16.txt", "/x s.txt", "longa.txt"])))
                 ruins = [f for f in feitos if not iguais(nome, f[3], f[4])]

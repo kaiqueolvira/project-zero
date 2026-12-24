@@ -1,0 +1,36 @@
+|/?|a.txt|A.TXT|a|c|c.exe|x|x.*|x*|y|sem
+sem.|nada|nada x|x nada|a.txt a.txt|*|*.exe|?.txt|sub\a.txt|.\a.txt|@\a.txt|..\t\a.txt
+"a.txt"|/q a.txt|/q nada|/f a.txt|/F /Q a.txt|/t a.txt|/t /f a.txt|/t /q a.txt|/r . a.txt|/r . *.exe|/r sub a|/r sub\ a.txt
+/r @\sub a.txt|/r nao a.txt|/r . nada|/r|/r .|/r a.txt a.txt|/r "com esp" a.txt|/r . $PATH:x|$VAR:x|$VAR:a.txt|$NAO:x|$VAR
+$VAR:|$:x|$UMA:a.txt|$VAR:x $PATH:x|p1:x|p1;p2:x|sub:a.txt|@\p1;@\p2:x|@\p1:x|p1:*.*|nao:x|.:a.txt
+/x a.txt|/t|/q|-q a.txt|/q /q a.txt|/r . /r . a.txt|/r . x a.txt|/? x|x /?|/r . /t a.txt|a.txt /t|/ax
+/qu a.txt|/quiet a.txt|/r:. a.txt|p1:x a.txt|a:x:y|c.|x.exe.|""|a.txt ""|/r . sub\a.txt|/r . $UMA:a.txt|sub
+p3:*|p3:*.*|p3:*.|p3:a*|p3:a.*|p3:??|p3:???|p3:?????????|p3:a.b.*|p3:a.?.c|p3:.*|p3:*x*
+p3:x.exe|p3:x|p3:x.exe.|p3:oculto|p3:oculto.exe|p3:pasta|p3:pasta*|p3:se*t|p3:AB|p3:ab?|p3:*.b*|p3:<
+p3:>|p3:[a].txt|p3:a[ab].txt|p3:semext.*|p3:semext.|p3:*t.|p3:x.?xe|p3:|p3:***|p3:?*?|p3:*.c|p3:a.b
+p3:abc.*.*|p3:a\b|p3:p3\x|p3:..\p3\x|x a.txt ## PATH=@\p1;@\p2;@\p1;@\p2|x a.txt ## PATH=@\p1\;@\p2/|x a.txt ## PATH=p1;p2|x a.txt ## PATH="@\p1";@\p2|x a.txt ## PATH="@\p1;@\p2"|x a.txt ## PATH=;;@\p1;;|x a.txt ## PATH=@|x a.txt ## PATH=@;@\p1
+x a.txt ## PATH=.;p1|x a.txt ## PATH= @\p1 ; @\p2|x a.txt ## PATH=-|x a.txt ## PATH=%UMA%|x a.txt ## PATH=@\P1;@\p1|x a.txt ## PATH=@\com esp|$VAR:x p3:x ## PATHEXT=.EXE|$VAR:x p3:x ## PATHEXT=exe;bat|$VAR:x p3:x ## PATHEXT=.bat;.exe|$VAR:x p3:x ## PATHEXT=-|$VAR:x p3:x ## PATHEXT=;|$VAR:x p3:x ## PATHEXT=.exe;.exe
+$VAR:x p3:x ## PATHEXT=.txt|$VAR:x p3:x ## PATHEXT=; .exe|$VAR:x p3:x ## PATHEXT=.EXE;|$VAR:x p3:x ## PATHEXT=.*|$VAR:x p3:x ## PATHEXT=.e?e|$VAR:x p3:x ## PATHEXT=.exe.bat|x x.exe|x.exe x|X x|x x*|/r . nada x|/r . nada nadb
+nada nadb|p1:nada x|x p1:nada|p1:nada p2:nada|$NAO:x x|x $NAO:x|/q $NAO:x|/q x nada|/q nada x|$var:x|$Var:x|$VAR:p1\x
+$UMA:fundo\a.txt|"com esp:a.txt"|"com esp":a.txt|/t p3:*.bin p3:abc|/t /f p3:zero.bin|/r p3 *|/r p3 *.exe|/r p3 n.txt|/r p3\pasta.exe n.txt|p3:ação|p3:中|p3:*.exe
+/r p3/ zero.bin|/r p3\\ zero.bin|/r "p3\" zero.bin|/r p1;p2 x|/r p? x|/r * x|/r "" x|/r c:nada x|/r nao\nao x|/r p3\zero.bin x|/r /t x|/r -t x
+/r $UMA:x x|:x|p1:|::|p1:;|p1::x|;:x|$|$$:x|$VAR;:x|a"b|x;y
+p1;nao:x|p1;;p2:x|x -t|--t x|/t: x|/t:x|/ x|- x|/T /Q /F x|/R|/rx|/f/t x
+/r. x|/R:p1 x|-R p1 x|/r:p1|/q:1 x|x /r p1|p3:x /q nada|/x /?|/? /?|/?x|-?|-h
+/help|/q /?|/r . /?|/r /?|/? /q|"/?"|"/q" x|c:x|c:c.exe|@\p1\:x|@\p1;p2:x|p1/:x
+com esp:a.txt|\\?\@:c.exe|p1:x.exe p1:x.exe|p1:x p1:X|a.txt /r p1 x|p1;p1:x|P1:x|$VAR:x ## VAR=p1;P1;@\p1\|sub\..:a.txt|p1:\x|C:\x|p1:/x
+p1:\|$VAR:\x|p?:x|x p1:|x p1:\x|/r . p1:x|/r . x:|/r . x x.exe|/r . x.exe x|/r /z x|/r -z x|-t:x
+-t: x|-r:p1 x|-r: x|/r: p1 x|/r p1/ x|/r sub/fundo a.txt|/r ..\onde\p1 x|/r p2 a.txt|/r p2 *|p2\desvio:a.txt|p3:???????|p3:??????
+p3:semext?|p3:*?.|p3:*t?|p3:*t.*|p3:abc?|p3:abc*.|p3:abc.|p3:.|p3:..|p3:*..|p3:*.*.*|p3:?
+p3:*.?|p3:x.*.*|p3:x.e*e|p3:*e|"p3: x"|"x "|p3:X.EXE|p3:AÇÃO*|/q /r nao x|/q $NAO:|/t p3:*.bin|/t p3:* 
+$path:x|$PATHEXT:x|x ## PATHEXT=.exe;;.bat|x ## PATHEXT= .exe|a ## PATHEXT=.TXT|p3:x. |p3:x.exe.b?t|C:\Windows:win.ini|C::x|C:\:nada_mesmo.txt|\Windows:win.ini|/r C:\Windows\Fonts arial.ttf
+'x'|^x|%PATH%|x,a.txt|/f "com esp:a.txt"|/r "com esp\\" a.txt|/r com esp a.txt|"/r" p1 x|/?:|/? ""|/r . ""|a.txt	c.exe
+@:c.exe|p1:a/b|p1:x/|/x|p1/x|p1:x\|p1:a\x|p1: /x|" p1:x"|"p1 :x"|" $VAR:x"|"$VAR :x"
+"p1; p2:x"|" nada " x|"  "|"p1: "|"p1:nada " x|"	x	"|" x" x|/r " p1" x|/r "p1 " x|/r p1 " x "|p1;p?:x|p1;*;p2:x
+\\.\C::x|p1;<;p2:x|/r p1\. x|/r p1. x|"p1.:x"|p1\.:x|p1\\:x|nao\..\p1:x|p2\y.com:x|"@\p1:x"|\p1:x|sub/fundo:a.txt
+sub\fundo/:a.txt|/r @/p1 x|" /q" x|" -t" x|"/r" " -t" x|/r .\ a.txt|/r . "a.txt "|/r "\Windows\Fonts" arial.ttf|/r \Windows\Boot\Fonts seg*.ttf|C:Windows:win.ini|\\localhost\c$\Windows:win.ini|/r \\?\C:\Windows\Boot\Fonts seg*.ttf
+/r c: a.txt|c:.:a.txt|"x"" "|/r .. zzz|p1/x:x|.\p1:x|/r p1//. x|p1\*:x|?1:x|"$ VAR:x"|"$VAR: x"|x /q " "
+win.ini x a.txt ## PATH=\Windows|win.ini x a.txt ## PATH=\\?\@\p1|win.ini x a.txt ## PATH=/Windows|win.ini x a.txt ## PATH= p1|win.ini x a.txt ## PATH=p1 |win.ini x a.txt ## PATH="p1"|win.ini x a.txt ## PATH=p1/../p2|win.ini x a.txt ## PATH=SUB;Sub|win.ini x a.txt ## PATH=p3;p3\|win.ini x a.txt ## PATH=P1;@\SUB|win.ini x a.txt ## PATH=c:p1|p1;\Windows:win.ini
+P1;P2:x|"COM ESP:a.txt"|"/r" "COM ESP" a.txt|/r SUB a.txt|/r p3\OCULTA dentro|p3\PASTA.EXE:n.txt|p3:semex?.|p3:s*.|p3:??????.|p3:a?c.|p3:?bc.*
+É é a.txt|p3:AçãO*|p3:aÇão.exe|$NÉ:x $né:x a.txt|"x""y" a.txt|"a.txt"" x|"a.txt""b" x"|"nada\"" a.txt|na\"da a.txt|"p1\\" a.txt|"p1\\:x"|na"d"a a.txt|"q""""w" a.txt|"q"""w" a.txt|q""w a.txt|""""" a.txt|"q w"""e r" a.txt|" -r" p1 x|" -q:x" x|" /q:x" x
+q** q* a.txt|/r . q**w Q*W a.txt|p**1:q**w a.txt|q***w** a.txt|$V**A:x a.txt|q*?*w a.txt

@@ -42,6 +42,10 @@ extern "system" {
     pub fn CloseHandle(h: Handle) -> i32;
     pub fn FindFirstFileW(nome: *const u16, achado: *mut Achado) -> Handle;
     pub fn FindNextFileW(h: Handle, achado: *mut Achado) -> i32;
+    pub fn GetFileAttributesW(nome: *const u16) -> u32;
+    fn GetLongPathNameW(nome: *const u16, para: *mut u16, cabe: u32) -> u32;
+    fn GetFullPathNameW(nome: *const u16, cabe: u32, para: *mut u16, fim: usize) -> u32;
+    fn GetEnvironmentVariableW(nome: *const u16, para: *mut u16, cabe: u32) -> u32;
     pub fn FindClose(h: Handle) -> i32;
     fn ReadFile(h: Handle, p: *mut u8, n: u32, lido: *mut u32, x: usize) -> i32;
     fn WriteFile(h: Handle, p: *const u8, n: u32, escrito: *mut u32, x: usize) -> i32;
@@ -74,6 +78,8 @@ impl Achado {
     }
 }
 
+pub const PASTA: u32 = 0x10;
+pub const DESVIO: u32 = 0x400;
 pub const FORA_DO_AR: u32 = 0x1000;
 
 pub fn ultimo_erro() -> u32 {
@@ -97,6 +103,42 @@ pub fn com_zero(t: &[u16]) -> Vec<u16> {
     v.extend_from_slice(t);
     v.push(0);
     v
+}
+
+/// Junta o que `f` escreve num espaço que cresce até caber. `f` devolve o tamanho sem o zero ou, se
+/// não coube, o necessário.
+fn colher(mut f: impl FnMut(*mut u16, u32) -> u32) -> Vec<u16> {
+    let mut v = alloc::vec![0; 300];
+    loop {
+        let n = f(v.as_mut_ptr(), v.len() as u32) as usize;
+        if n < v.len() {
+            v.truncate(n);
+            return v;
+        }
+        v.resize(n + 1, 0)
+    }
+}
+
+/// Valor de uma variável de ambiente.
+pub fn variavel(nome: &[u16]) -> Option<Vec<u16>> {
+    let nome = com_zero(nome);
+    // SAFETY: o nome termina em zero, e o destino tem o tamanho dito.
+    let v = colher(|p, n| unsafe { GetEnvironmentVariableW(nome.as_ptr(), p, n) });
+    (!v.is_empty()).then_some(v)
+}
+
+/// O caminho com os nomes gravados no disco, ou vazio se não existe.
+pub fn verdadeiro(nome: &[u16]) -> Vec<u16> {
+    let nome = com_zero(nome);
+    // SAFETY: o nome termina em zero, e o destino tem o tamanho dito.
+    colher(|p, n| unsafe { GetLongPathNameW(nome.as_ptr(), p, n) })
+}
+
+/// Caminho completo.
+pub fn completo(nome: &[u16]) -> Vec<u16> {
+    let nome = com_zero(nome);
+    // SAFETY: o nome termina em zero, e o destino tem o tamanho dito.
+    colher(|p, n| unsafe { GetFullPathNameW(nome.as_ptr(), n, p, 0) })
 }
 
 /// Lê até `v.len()` bytes. No fim da entrada, ou num pipe que se fechou, devolve 0.

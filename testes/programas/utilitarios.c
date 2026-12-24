@@ -18,6 +18,17 @@ static BOOL cria(const wchar_t *linha, HANDLE e, HANDLE s, HANDLE r, PROCESS_INF
     wchar_t l[200]; wcscpy(l, linha); STARTUPINFOW i = {sizeof i}; i.dwFlags = STARTF_USESTDHANDLES; i.hStdInput = e; i.hStdOutput = s; i.hStdError = r;
     return CreateProcessW(NULL, l, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, NULL, &i, p);
 }
+// Os nomes que o `where` cita entre aspas.
+static void citados(DWORD n) {
+    lido[n] = 0;
+    for (char *a = strchr(lido, '"'), *f; a && (f = strchr(a + 1, '"')); a = strchr(f + 1, '"')) printf("citou %.*s\n", (int)(f - a - 1), a + 1);
+}
+// A pasta do teste muda de um sistema para o outro: vira `@`.
+static DWORD sem_a_pasta(DWORD n) {
+    char aqui[300]; WCHAR w[300]; GetCurrentDirectoryW(300, w); size_t t = WideCharToMultiByte(CP_ACP, 0, w, -1, aqui, 300, NULL, NULL) - 1;
+    for (char *a; (a = strstr(lido, aqui)) && strlen(lido) == n;) { *a = '@'; memmove(a + 1, a + t, lido + n - a - t + 1); n -= (DWORD)t - 1; }
+    return n;
+}
 static void roda(const wchar_t *linha) {
     HANDLE e = abre(L"entrada.bin", GENERIC_READ, OPEN_EXISTING), s = abre(L"saida.bin", GENERIC_WRITE, CREATE_ALWAYS), r = abre(L"erro.bin", GENERIC_WRITE, CREATE_ALWAYS);
     PROCESS_INFORMATION p; DWORD c = 0;
@@ -27,7 +38,11 @@ static void roda(const wchar_t *linha) {
     CloseHandle(e); CloseHandle(s); CloseHandle(r);
     DWORD falou = le(L"erro.bin"), n = le(L"saida.bin"); unsigned soma = 0;
     printf("codigo %lu, erro %d\n", c, falou > 0);
-    if (wcsstr(linha, L"/?")) { printf("ajuda %d\n", n > 0); return; }
+    if (falou && c < 2 && !wcsncmp(linha, L"where", 5)) citados(falou = le(L"erro.bin")), n = le(L"saida.bin");
+    if (wcsstr(linha, L"/?") || wcsstr(linha, L"/t")) { printf("mostrou %d\n", n > 0); return; }
+    if (!wcscmp(linha, L"where")) return;
+    if (!wcscmp(linha, L"hostname")) { char o[300]; DWORD k = 298; GetComputerNameExA(ComputerNameDnsHostname, o, &k); strcat(o, "\r\n"); printf("certo %d\n", !strcmp(o, lido)); return; }
+    n = sem_a_pasta(n);
     if (n < 700) for (DWORD i = 0; i < n; i++) if (lido[i] == 0) printf("\\0"); else if (lido[i] == 13) printf("\\r"); else putchar(lido[i]);
     else { for (DWORD i = 0; i < n; i++) soma = soma * 31 + (unsigned char)lido[i]; printf("%lu bytes, soma %08x\n", n, soma); }
 }
@@ -93,8 +108,15 @@ int main(void) {
         L"sort vazio.txt",
         L"sort /uniq /l C /u s.txt",
         L"sort muitas.txt",
-        L"sort /uniq muitas.txt"
+        L"sort /uniq muitas.txt",
+        L"hostname", L"hostname /?", L"hostname x",
+        L"where", L"where /?", L"where a.txt", L"where x", L"where x nada", L"where nada", L"where $VAR:x", L"where $NAO:x a.txt", L"where P1;p2:x", L"where p1:*", L"where p2:*.", L"where p2:sem?",
+        L"where /r . x a.txt", L"where /r P1 *.exe", L"where /r nao x", L"where /f /r p1 a.txt", L"where /q x", L"where /q nada", L"where /t x", L"where \"p1: x\"", L"where p1:", L"where /z", L"where x x.exe", L"where -h",
+        L"where p1/dentro:?", L"where /r . /r . x", L"where C:\\x"
     };
+    CreateDirectoryW(L"p1", NULL); CreateDirectoryW(L"p1\\dentro", NULL); CreateDirectoryW(L"p2", NULL);
+    ARQ(L"p1\\x.exe", "1"); ARQ(L"p1\\X.bat", "2"); ARQ(L"p1\\a.txt", "3"); ARQ(L"p1\\dentro\\x.com", "4"); ARQ(L"p1\\dentro\\y", "5"); ARQ(L"p2\\Sem", "6"); ARQ(L"p2\\x.cmd", "7");
+    SetEnvironmentVariableW(L"PATH", L"p1;p2;P1;nao"); SetEnvironmentVariableW(L"VAR", L"p2;p1"); SetEnvironmentVariableW(L"PATHEXT", L".COM;.EXE;.BAT;.CMD");
     for (int i = 0; i < sizeof l / sizeof *l; i++) roda(l[i]);
     aos_poucos();
 }

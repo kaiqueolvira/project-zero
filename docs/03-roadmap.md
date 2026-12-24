@@ -47,7 +47,7 @@ As cinco specs ainda aguardam revisão humana e fuzzing longo.
 4. **A01** (primeira etapa pronta: [spec](../specs/A01/SPEC.md)), **A02** (threads, processos e pipes prontos: [spec](../specs/A02/SPEC.md)), **A08** (primeira etapa pronta: [spec](../specs/A08/SPEC.md)), **N05** (primeira etapa pronta: [spec](../specs/N05/SPEC.md))
 5. **A07** (primeira etapa pronta: [spec](../specs/A07/SPEC.md)), **N02** (primeira etapa pronta: [spec](../specs/N02/SPEC.md)), **N04** (primeira etapa pronta: [spec](../specs/N04/SPEC.md))
 6. **F05** (primeira etapa pronta: [spec](../specs/F05/SPEC.md)), **A05** (primeira etapa pronta: [spec](../specs/A05/SPEC.md)), **F10** (etapas prontas, falta a revisão: [spec](../specs/F10/SPEC.md)), **A06** (três etapas prontas: [spec](../specs/A06/SPEC.md))
-7. **U06** (primeira etapa pronta: [spec](../specs/U06/SPEC.md)) e **U02**
+7. **U06** (duas etapas prontas: [spec](../specs/U06/SPEC.md)) e **U02**
 
 **Provas, em ordem:** "olá mundo" sem CRT (cumprida em 22/12/2026) → "olá mundo" em C (cumprida em 22/12/2026, com a biblioteca C embutida) → um utilitário open source de console rodando sem alteração.
 
@@ -90,7 +90,7 @@ As cinco specs ainda aguardam revisão humana e fuzzing longo.
 | 1 | Revisão humana das specs [F01](../specs/F01/SPEC.md), [F04](../specs/F04/SPEC.md), [F02](../specs/F02/SPEC.md), [F03](../specs/F03/SPEC.md), [F06](../specs/F06/SPEC.md), [N01](../specs/N01/SPEC.md), [N02](../specs/N02/SPEC.md), [N03](../specs/N03/SPEC.md), [N04](../specs/N04/SPEC.md), [A01](../specs/A01/SPEC.md), [A02](../specs/A02/SPEC.md), [A03](../specs/A03/SPEC.md), [A04](../specs/A04/SPEC.md), [A07](../specs/A07/SPEC.md), [A08](../specs/A08/SPEC.md), [N05](../specs/N05/SPEC.md), [F05](../specs/F05/SPEC.md), [A05](../specs/A05/SPEC.md), [F10](../specs/F10/SPEC.md), [A06](../specs/A06/SPEC.md) e [U06](../specs/U06/SPEC.md) | Estado "aprovada" |
 | 2 | Integração contínua | Testes passam no Windows e no Linux |
 | 3 | F03: ícones, diálogos e menus | Critérios de aceite passam |
-| 4 | Fase 2: U06, segunda etapa | Mesmas respostas do Windows |
+| 4 | Fase 2: U06, terceira etapa (cópia, listagem e processos) | Mesmas respostas do Windows |
 | 5 | F01: destino de rede | Caminho de rede lido e testado |
 
 ## O que esperar

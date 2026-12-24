@@ -27,6 +27,7 @@ pub fn branco(c: u16) -> bool {
 }
 
 /// Separa como os programas em C: barras só valem dobradas antes de aspas.
+/// Observado: dentro de um trecho entre aspas, `""` é uma aspa e também acaba o trecho.
 pub fn como_em_c(t: &[u16]) -> Vec<Vec<u16>> {
     let mut lista = Vec::new();
     let mut i = 0;
@@ -55,6 +56,7 @@ pub fn como_em_c(t: &[u16]) -> Vec<Vec<u16>> {
                 um.push(34)
             } else if aspas && t.get(i) == Some(&34) {
                 um.push(34);
+                aspas = false;
                 i += 1
             } else {
                 aspas = !aspas

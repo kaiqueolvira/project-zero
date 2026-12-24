@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | rascunho, primeira etapa implementada (`find` e `sort`); código em `sistema/utilitarios/` |
+| Estado | rascunho, duas etapas implementadas (`find` e `sort`; `where` e `hostname`); código em `sistema/utilitarios/` |
 | Analista | sessão assistida por IA, 24/12/2026 |
 | Revisor | pendente |
 | Exceção da seção 4 usada? | não |
@@ -12,14 +12,14 @@
 Dar os programas pequenos que os scripts chamam pelo nome, com a mesma saída e o mesmo código de término do Windows. São arquivos `.exe` de verdade, que só usam a `kernel32`.
 
 ## Fora do escopo desta etapa
-- Os demais utilitários: `where`, `hostname`, cópia, listagem e processos vêm nas próximas etapas; os de rede, depois de R02.
+- Os demais utilitários: cópia, listagem e processos vêm nas próximas etapas; os de rede, depois de R02.
 - Os textos de ajuda e de erro do Windows. Os nossos têm redação própria (regra 1 do projeto).
 
 ## Fontes
-- Páginas públicas "find", "sort", "IsTextUnicode" e "CreateProcessW", da documentação da Microsoft.
-- Experimentos no Windows 11 Pro 10.0.26300 em português, em 24/12/2026, só pela linha de comando e por funções públicas. Repetíveis com `testes/diferencial/utilitarios.py` e `testes/programas/utilitarios.c`.
+- Páginas públicas "find", "sort", "where", "hostname", "GetComputerNameExW", "GetLongPathNameW", "IsTextUnicode" e "CreateProcessW", da documentação da Microsoft.
+- Experimentos no Windows 11 Pro 10.0.26300 em português, em 24/12/2026, só pela linha de comando e por funções públicas. Repetíveis com `testes/diferencial/utilitarios.py`, `testes/programas/utilitarios.c` e `testes/programas/computador.c`.
 
-## Comum aos dois
+## Comum a todos
 - **R1** O nome achado na pasta do sistema roda sem caminho: `CreateProcessW` procura ali depois da pasta atual e antes do `PATH`.
 - **R2** Uma linha acaba em LF ou num caractere zero. Um CR logo antes do fim é retirado, e só um.
 - **R3** As mensagens vão para o canal de erro. A ajuda vai para a saída, com código 0.
@@ -50,7 +50,7 @@ Dar os programas pequenos que os scripts chamam pelo nome, com a mesma saída e 
 - **R24** Na entrada padrão, as linhas saem assim que chegam. Arquivos fora do ar são pulados sem `/off`.
 
 ## `sort`
-- **R25** Uso: `sort [/r] [/+n] [/unique] [/c] [/l C] [/rec n] [/m n] [/t pasta] [/u] [arquivo] [/o arquivo]`. As aspas seguem as regras dos programas em C.
+- **R25** Uso: `sort [/r] [/+n] [/unique] [/c] [/l C] [/rec n] [/m n] [/t pasta] [/u] [arquivo] [/o arquivo]`. As aspas seguem as regras antigas dos programas em C: barra só vale dobrada antes de aspas e, dentro de um trecho entre aspas, `""` é uma aspa e também acaba o trecho. Vale o mesmo no `where`.
 - **R26** Vale qualquer começo do nome da opção: `/r[everse]`, `/c[ase_sensitive]`, `/l[ocale]`, `/m[emory]`, `/t[emporary]`, `/o[utput]`; no mínimo `/rec[ord_maximum]` e `/uniq[ue]`. `/u`, `/un` e `/uni` pedem saída em UTF-16 sem marca. `/` sozinha vale por `/c`.
 - **R27** Todo erro termina com 1: opção desconhecida ou sem valor, dois arquivos de entrada, arquivo que não abre.
 - **R28** `/+n` lê os algarismos do começo; `n` menor que 1 é erro.
@@ -65,17 +65,45 @@ Dar os programas pequenos que os scripts chamam pelo nome, com a mesma saída e 
 - **R37** `/unique` compara, depois de ordenar, o texto que vai ser escrito, e deixa a primeira de cada grupo de iguais.
 - **R38** `/l C /u` com entrada de um byte por letra: o Windows escreve os bytes como se já fossem UTF-16. Cada linha vai do seu começo, no texto com as linhas separadas por um zero, até um zero de dois bytes, passando por cima das seguintes. Fazemos igual.
 
+## Nome do computador
+- **R39** `GetComputerNameEx` dá, nos tipos 0 e 4, o nome antigo (até 15 letras, em maiúsculas); em 1 e 5, o da rede; em 2 e 6, o domínio; em 3 e 7, o nome com o domínio. Outro tipo é erro 87, como tamanho nulo ou destino nulo com tamanho maior que zero.
+- **R40** O tamanho pedido inclui o zero; o devolvido, não. Se não couber, erro 234 (111 em `GetComputerName`) e o necessário. Sem domínio, a forma larga dos tipos 3 e 7 pede uma letra a mais, a do ponto.
+- **R41** Quando não cabe, `GetComputerNameExW` deixa o destino vazio, salvo nos tipos 0 e 4 e com tamanho zero; nos tipos 3 e 7, se só faltou o lugar do ponto, deixa o nome e o ponto, sem zero. A forma ANSI não mexe nele.
+- **R42** `hostname` sem argumentos escreve o nome da rede e CR LF, com código 0. `/?` escreve a ajuda na saída, e qualquer outro argumento é erro; os dois terminam com 1.
+
+## Nomes verdadeiros
+- **R43** `GetLongPathName` exige que o caminho exista, com os erros de `GetFileAttributes`; vazio é erro 3 e nulo, 87. As barras, os `.` e `..`, a unidade e o começo `\\?\` ficam como vieram.
+- **R44** Só é trocado pelo nome do disco o trecho que caberia num nome curto: de 1 a 8 letras, no máximo um ponto e até 3 letras depois dele. Os outros ficam como foram escritos, mesmo com outra caixa.
+- **R45** Se não couber, devolve o tamanho com o zero, sem erro. Os pedaços que couberam ficam no destino, também quando há erro no meio.
+
+## `where`
+- **R46** Uso: `where [/r pasta] [/q] [/f] [/t] nome ...`. Opções com `/` ou `-`, em qualquer lugar, uma vez cada, só com o nome exato; `/r:pasta` também vale. Espaços nas pontas de cada argumento não contam, mas com um espaço antes já não é opção. Desconhecida com `/` é erro; com `-`, é um nome.
+- **R47** Código: 0 se achou algo, 1 se nada, 2 para erro na linha. `/?` sozinha escreve a ajuda, com 0; sem argumentos, também, com 2.
+- **R48** Um nome simples é procurado na pasta atual e nas do `PATH`, nessa ordem. `$VAR:nome` procura nas pastas da variável, e `p1;p2:nome`, nessas; o último `:` separa. Lista que começa com `\`, fora de variável, não acha nada. Nome vazio, ou que começa com barra depois do `:`, é erro.
+- **R49** Pasta vazia, ausente ou repetida é pulada. As pastas saem completas, com os nomes de R44.
+- **R50** `*` vale por qualquer trecho e `?` por uma letra. A um nome sem ponto se acrescenta um no fim, que só um ponto do modelo pode usar: `*.` acha `semext`, e `semext?` não. Só de A a Z maiúscula e minúscula são iguais: `AÇÃO*` não acha `ação`.
+- **R51** O arquivo que combina aparece uma vez. Se não combina, aparece uma vez para cada item do `PATHEXT` que, somado ao nome, combina; os itens também podem ter `*` e `?`.
+- **R52** Nomes iguais, sem diferenciar maiúsculas (aqui, com os acentos), são procurados uma vez. Depois disso, asteriscos seguidos viram um só, também na mensagem. Nomes diferentes que acham o mesmo arquivo o repetem. Pastas nunca aparecem; ocultos, sim.
+- **R53** `/r` olha os arquivos da pasta e depois cada pasta dentro dela, com todos os nomes de uma vez. Não aceita `:` no nome, nem `/`, `?` ou `*` na pasta.
+- **R54** `/f` põe aspas. `/t` põe antes o tamanho em 10 lugares, 3 espaços, a data curta, 6 espaços, a hora e 2 espaços.
+- **R55** Se nada foi achado, sai uma mensagem só; se algo foi, uma para cada nome que faltou, com ele entre aspas. Variável ausente, `PATH` inclusive, dá mensagem com o nome dela, e nada é procurado para esse nome. `/q` cala tudo, menos os erros de código 2.
+
 ## Experimentos
 - **E1** `find`: 164 linhas de comando fixas e, no último sorteio, 600 casos sorteados, metade deles só de aspas e opções embaralhadas. Zero diferenças de saída, código e nomes nas mensagens.
 - **E2** `sort`: 122 linhas fixas e 800 casos sorteados, com texto comum, UTF-16, acentos, zeros e bytes ao acaso. Zero diferenças, fora as de D4.
 - **E3** A sequência de comparações que o `qsort` público pede, em 3.000 listas sorteadas, foi repetida igual pelo nosso.
-- **E4** `testes/programas/utilitarios.c` chama 44 linhas pelo nome e um `find` que recebe a entrada aos poucos. No Linux, com os nossos, a saída é a do Windows.
+- **E4** `testes/programas/utilitarios.c` chama 74 linhas pelo nome e um `find` que recebe a entrada aos poucos. No Linux, com os nossos, a saída é a do Windows.
+- **E5** `where`: 433 linhas fixas e, na última rodada, 250 casos sorteados, com nomes, listas, variáveis e opções embaralhados. Zero diferenças de saída, código e nomes nas mensagens. `hostname`: 9 linhas, zero diferenças.
+- **E6** `testes/programas/computador.c` compara, nos dois sistemas, as funções do nome do computador com vários tamanhos de destino, a `GetLongPathName` com 97 caminhos e os atributos de 25 nomes de aparelho ou malformados.
 
 ## Diferenças conhecidas
-- **D1** Mensagens e ajuda têm texto nosso, em português ou inglês conforme a tela. O comparador confere o código, se houve mensagem e, no `find`, o nome citado.
+- **D1** Mensagens e ajuda têm texto nosso, em português ou inglês conforme a tela. O comparador confere o código, se houve mensagem e, no `find` e no `where`, o nome citado.
 - **D2** As nossas mensagens saem na página de saída do terminal.
 - **D3** No nosso Linux as páginas ANSI, OEM e do terminal são UTF-8. O teste que compara os dois sistemas usa texto sem acento.
 - **D4** Em `/unique /u`, o Windows às vezes deixa passar linhas repetidas: ele compara o dobro do tamanho da linha e inclui memória que não preencheu, então o resultado depende do que sobrou nela. O nosso tira todas. O comparador conta esses casos à parte, cerca de 1 em 100 sorteados, e só aceita a diferença se as linhas forem as mesmas sem as repetidas.
+
+- **D5** O nosso Linux não tem os nomes curtos do NTFS (`FUNDOG~1`), então eles não são achados.
+- **D6** Nomes de arquivo com fluxo (`arquivo:fluxo`) são sempre dados como não achados nas consultas de atributos.
 
 ## Dúvidas abertas
 - `sort` com entrada maior que a memória pedida, em que o Windows usa arquivos temporários: a ordem dos iguais pode mudar. Medir com arquivos de centenas de megabytes.
@@ -85,6 +113,7 @@ Dar os programas pequenos que os scripts chamam pelo nome, com a mesma saída e 
 - [x] `find` e `sort` com a mesma saída e o mesmo código nos casos fixos e sorteados.
 - [x] Os dois rodam no nosso carregador, chamados pelo nome, com o resultado do Windows.
 - [x] O `find` mostra cada linha assim que ela chega.
+- [x] `where` e `hostname` com a mesma saída e o mesmo código, no Windows e no nosso carregador.
 - [ ] Os demais utilitários da parte.
 
 ## Revisão

@@ -11,6 +11,7 @@ mod blocos;
 mod busca;
 mod caminhos;
 mod canais;
+mod computador;
 mod console;
 mod criacao;
 mod desenrolar;
@@ -77,6 +78,7 @@ const ERRO_FUNCAO_NAO_ACHADA: u32 = 127;
 const ERRO_SEM_SUPORTE: u32 = 120;
 const ERRO_POSICAO_NEGATIVA: u32 = 131;
 const ERRO_PASTA_NAO_VAZIA: u32 = 145;
+const ERRO_CAMINHO_RUIM: u32 = 161;
 const ERRO_OCUPADO: u32 = 170;
 const ERRO_ORDINAL_INVALIDO: u32 = 182;
 const ERRO_JA_EXISTE: u32 = 183;
@@ -300,6 +302,10 @@ funcoes! {
     b"GetCalendarInfoW" => moldes::get_calendar_info_w,
     b"GetCommandLineA" => processo::get_command_line_a,
     b"GetCommandLineW" => processo::get_command_line_w,
+    b"GetComputerNameA" => computador::get_computer_name_a,
+    b"GetComputerNameExA" => computador::get_computer_name_ex_a,
+    b"GetComputerNameExW" => computador::get_computer_name_ex_w,
+    b"GetComputerNameW" => computador::get_computer_name_w,
     b"GetConsoleCP" => console::get_console_cp,
     b"GetConsoleCursorInfo" => console::get_cursor_info,
     b"GetConsoleMode" => console::get_console_mode,
@@ -348,6 +354,8 @@ funcoes! {
     b"GetLocaleInfoW" => idiomas::get_locale_info_w,
     b"GetLogicalDrives" => caminhos::get_logical_drives,
     b"GetModuleFileNameA" => modulos::get_module_file_name_a,
+    b"GetLongPathNameA" => caminhos::get_long_path_name_a,
+    b"GetLongPathNameW" => caminhos::get_long_path_name_w,
     b"GetModuleFileNameW" => modulos::get_module_file_name_w,
     b"GetModuleHandleA" => modulos::get_module_handle_a,
     b"GetModuleHandleExA" => modulos::get_module_handle_ex_a,

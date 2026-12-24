@@ -13,7 +13,13 @@ doctest = false
 name = "find"
 test = false
 [[bin]]
+name = "hostname"
+test = false
+[[bin]]
 name = "sort"
+test = false
+[[bin]]
+name = "where"
 test = false
 
 [lints]

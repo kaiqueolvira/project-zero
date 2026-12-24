@@ -27,7 +27,7 @@ pub unsafe fn ler_nome(nome: *const u16) -> Option<String> {
 }
 
 /// Nome de dispositivo (`nul`, `con`...), se o último trecho for um. Só `nul` vale dentro de pasta.
-fn dispositivo(nome: &str) -> Option<&str> {
+pub fn dispositivo(nome: &str) -> Option<&str> {
     let (pasta, ultimo) = nome.rsplit_once(['\\', '/', ':']).unwrap_or(("", nome));
     // `lpt9:` termina com o separador; o nome é o que vem antes.
     let ultimo = match nome.strip_suffix(':') {
@@ -279,6 +279,135 @@ pub unsafe extern "win64" fn get_full_path_name(
         }
         n
     }
+}
+
+/// Se o trecho pode ser um nome curto: até 8 letras, um ponto e até 3. Só esses são conferidos no
+/// disco; os outros já são longos e ficam como foram escritos.
+fn parece_curto(trecho: &str) -> bool {
+    let (nome, extensao) = trecho.split_once('.').unwrap_or((trecho, ""));
+    let conta = |t: &str| t.encode_utf16().count();
+    (1..=8).contains(&conta(nome)) && conta(extensao) <= 3 && !extensao.contains('.')
+}
+
+/// Nome gravado no disco do último trecho de `caminho`.
+fn nome_no_disco(caminho: &str, trecho: &str) -> Result<String, u32> {
+    if trecho.trim_end_matches([' ', '.']).is_empty() {
+        return Err(ERRO_PARAMETRO_INVALIDO);
+    }
+    let completo = completar(caminho).ok_or(ERRO_ARQUIVO_NAO_ACHADO)?;
+    if dispositivo(caminho).is_some() {
+        return Ok(trecho.into());
+    }
+    // A pasta do sistema fica em outro lugar no hospedeiro; o nome dela é o que os programas veem.
+    let visto = (["\\\\?\\", "\\\\.\\"].iter())
+        .find_map(|p| completo.strip_prefix(p))
+        .unwrap_or(&completo);
+    if let (Some(c), Some(r)) = (SISTEMA.get(..visto.len()), SISTEMA.get(visto.len()..)) {
+        if c.eq_ignore_ascii_case(visto) && (r.is_empty() || r.starts_with('\\')) {
+            return Ok(c.rsplit('\\').next().unwrap_or(c).into());
+        }
+    }
+    match localizar_completo(&completo).map_err(|_| ERRO_ARQUIVO_NAO_ACHADO)? {
+        Alvo::Nulo => Ok(trecho.into()),
+        Alvo::Local(Local { dados: None, .. }) => Err(ERRO_ARQUIVO_NAO_ACHADO),
+        Alvo::Local(l) => Ok(match l.caminho.file_name() {
+            Some(n) => n.to_string_lossy().into(),
+            None => trecho.into(),
+        }),
+    }
+}
+
+/// Entrega a `por` cada pedaço do caminho, com os nomes gravados no disco e o resto como veio.
+fn alongar(nome: &str, mut por: impl FnMut(&str)) -> Result<(), u32> {
+    if nome.is_empty() {
+        return Err(ERRO_CAMINHO_NAO_ACHADO);
+    }
+    arquivos::consultar(nome)?;
+    let mut inicio = 0;
+    if nome.starts_with("\\\\?\\") || nome.starts_with("\\\\.\\") {
+        inicio = 4
+    }
+    if nome.as_bytes().get(inicio + 1) == Some(&b':') {
+        inicio += 2
+    }
+    if inicio > 0 {
+        por(&nome[..inicio])
+    }
+    while inicio < nome.len() {
+        let resto = &nome[inicio..];
+        let fim = resto.find(['\\', '/']).unwrap_or(resto.len());
+        let trecho = &resto[..fim];
+        if parece_curto(trecho) {
+            por(&nome_no_disco(&nome[..inicio + fim], trecho)?)
+        } else if fim > 0 {
+            por(trecho)
+        }
+        inicio += fim;
+        if inicio < nome.len() {
+            por(&nome[inicio..inicio + 1]);
+            inicio += 1
+        }
+    }
+    Ok(())
+}
+
+/// # Safety
+/// `para` precisa ter `cabe` itens graváveis.
+unsafe fn devolver_longo<T: Copy + Default>(
+    nome: Option<String>,
+    para: *mut T,
+    cabe: u32,
+    letras: impl Fn(&str) -> Vec<T>,
+) -> u32 {
+    let Some(nome) = nome else {
+        return falhar(ERRO_PARAMETRO_INVALIDO, 0);
+    };
+    let mut tamanho = 0;
+    // Observado: cada pedaço que cabe é copiado, mesmo que o todo não caiba ou acabe em erro.
+    let mut por = |t: &[T], conta: usize| {
+        let fim = tamanho + t.len();
+        if !para.is_null() && tamanho + conta <= cabe as usize {
+            // SAFETY: o pedaço cabe nos itens que quem chama garante.
+            unsafe {
+                para.add(tamanho)
+                    .copy_from_nonoverlapping(t.as_ptr(), t.len())
+            }
+        }
+        tamanho = fim;
+    };
+    if let Err(e) = alongar(&nome, |t| {
+        let t = letras(t);
+        por(&t, t.len() + 1)
+    }) {
+        return falhar(e, 0);
+    }
+    por(&[T::default()], 1);
+    if tamanho <= cabe as usize {
+        tamanho -= 1
+    }
+    tamanho as u32
+}
+
+/// # Safety
+/// `nome` precisa ser nulo ou terminar em zero; `para`, ter `cabe` itens graváveis.
+pub unsafe extern "win64" fn get_long_path_name_w(
+    nome: *const u16,
+    para: *mut u16,
+    cabe: u32,
+) -> u32 {
+    // SAFETY: garantido por quem chama.
+    unsafe { devolver_longo(ler_nome(nome), para, cabe, |t| t.encode_utf16().collect()) }
+}
+
+/// # Safety
+/// `nome` precisa ser nulo ou terminar em zero; `para`, ter `cabe` itens graváveis.
+pub unsafe extern "win64" fn get_long_path_name_a(
+    nome: *const u8,
+    para: *mut u8,
+    cabe: u32,
+) -> u32 {
+    // SAFETY: garantido por quem chama.
+    unsafe { devolver_longo(objetos::ler_nome_curto(nome), para, cabe, |t| t.into()) }
 }
 
 /// # Safety

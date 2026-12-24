@@ -174,6 +174,58 @@ fn existente(nome: &str) -> Result<(Local, Dados), u32> {
     }
 }
 
+/// O que há num caminho, para as consultas de atributos. `None` se for um aparelho, como `nul`.
+pub fn consultar(nome: &str) -> Result<Option<Dados>, u32> {
+    let direto = nome.replace('/', "\\");
+    if let Some(n) = direto.strip_prefix("\\\\") {
+        let sem_barra = n.strip_suffix('\\').unwrap_or(n);
+        if matches!(n, "" | "?\\" | ".\\") {
+            return Err(ERRO_NOME_INVALIDO);
+        }
+        // Um aparelho pedido direto, ou um servidor sem a pasta compartilhada.
+        if n.strip_prefix(['?', '.'])
+            .is_some_and(|r| r.rfind('\\') == Some(0))
+        {
+            return Err(ERRO_PARAMETRO_INVALIDO);
+        }
+        if !sem_barra.contains('\\') {
+            return Err(ERRO_CAMINHO_RUIM);
+        }
+    }
+    if aparelho(nome).is_some() {
+        return Ok(None);
+    }
+    match existente(nome) {
+        // Sem fluxos à parte (`arquivo:fluxo`), nenhum é achado.
+        Err(ERRO_NOME_INVALIDO) if tem_fluxo(&direto) => {
+            let dono = nome.rsplit_once(':').map_or(nome, |(d, _)| d);
+            Err(existente(dono).err().unwrap_or(ERRO_ARQUIVO_NAO_ACHADO))
+        }
+        r => r.map(|(_, d)| Some(d)),
+    }
+}
+
+fn aparelho(nome: &str) -> Option<&str> {
+    let do_terminal = |n: &&str| {
+        ["conin$", "conout$"]
+            .iter()
+            .any(|t| n.eq_ignore_ascii_case(t))
+    };
+    caminhos::dispositivo(nome).or_else(|| Some(nome).filter(do_terminal))
+}
+
+fn tem_fluxo(nome: &str) -> bool {
+    let ultimo = nome.rsplit('\\').next().unwrap_or(nome);
+    ultimo.split_once(':').is_some_and(|(a, f)| {
+        // Uma letra só no começo de tudo é a unidade de disco.
+        let unidade = a.chars().count() <= 1 && ultimo.len() == nome.len();
+        !unidade
+            && !a.is_empty()
+            && !f.is_empty()
+            && !ultimo.contains(['*', '?', '<', '>', '|', '"'])
+    })
+}
+
 /// Apagar ou mover exige que todos os que têm o arquivo aberto permitam.
 fn conferir_remocao(d: &Dados) -> Result<(), u32> {
     let acesso = Acesso {
@@ -290,8 +342,10 @@ fn passar(origem: &Local, para: &std::path::Path, pode_copiar: bool) -> Result<(
 pub unsafe extern "win64" fn get_file_attributes(nome: *const u16) -> u32 {
     // SAFETY: garantido por quem chama.
     let nome = unsafe { ler_nome(nome) }.unwrap_or_default();
-    match existente(&nome) {
-        Ok((_, d)) => atributos(&d),
+    const ARQUIVAR: u32 = 0x20;
+    match consultar(&nome) {
+        Ok(Some(d)) => atributos(&d),
+        Ok(None) => ARQUIVAR,
         Err(e) => falhar(e, SEM_ATRIBUTOS),
     }
 }
@@ -322,9 +376,18 @@ pub unsafe extern "win64" fn get_file_attributes_ex(
     if nivel != 0 || saida.is_null() {
         return falhar(ERRO_PARAMETRO_INVALIDO, FALSO);
     }
-    verdade(existente(&nome).map(|(_, d)| {
+    verdade(consultar(&nome).and_then(|d| {
+        // Observado: aparelhos têm atributos só na forma simples.
+        let d = d.ok_or(
+            match aparelho(&nome).map(str::to_ascii_lowercase).as_deref() {
+                Some("nul" | "con") => ERRO_PARAMETRO_INVALIDO,
+                Some("conin$" | "conout$") => ERRO_FUNCAO_INVALIDA,
+                _ => ERRO_ARQUIVO_NAO_ACHADO,
+            },
+        )?;
         // SAFETY: garantido por quem chama.
         unsafe { saida.write_unaligned(resumo(&d)) }
+        Ok(())
     }))
 }
 

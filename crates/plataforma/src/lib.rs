@@ -355,3 +355,12 @@ mod testes {
         assert_eq!(ver(0x6000), (0x6000, usize::MAX, None));
     }
 }
+
+/// Nome do computador, com o domínio se o hospedeiro o inclui.
+pub fn nome_do_computador() -> String {
+    let texto = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default();
+    match texto.trim() {
+        "" => "localhost".into(),
+        t => t.into(),
+    }
+}
