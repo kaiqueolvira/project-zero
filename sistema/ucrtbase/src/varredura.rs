@@ -2,6 +2,7 @@
 
 use crate::base::*;
 use crate::converte::{largo_solto, real, Fonte};
+use crate::costumes::ponto;
 use crate::formata::Args;
 use crate::letras::{algarismo, comeca, curto, espaco_em, IDIOMA, UTF8};
 use crate::texto::*;
@@ -98,7 +99,7 @@ impl Leitor<'_> {
         while self.se(digito, v) {
             algum = true
         }
-        if self.se(|c| c == 46, v) {
+        if self.se(|c| c == ponto(), v) {
             while self.se(digito, v) {
                 algum = true
             }

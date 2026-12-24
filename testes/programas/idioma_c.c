@@ -117,6 +117,5 @@ int main(int n, char **v) {
     _set_invalid_parameter_handler(calado); conta = 2166136261u;
     if (n < 2) { nomes(); return 0; }
     const char *r = setlocale(LC_ALL, v[1]); printf("%s\n", r ? r : "nulo"); if (!r) return 1;
-    setlocale(LC_NUMERIC, "C");  /* a vírgula decimal ainda não segue o idioma */
     classes(); conversoes(); textos(); leitura(); arquivos(); return 0;
 }

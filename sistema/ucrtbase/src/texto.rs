@@ -2,6 +2,7 @@
 
 use crate::base::*;
 use crate::converte::largo;
+use crate::costumes::{chave, em_ordem_simples, ordenar};
 use crate::letras::*;
 use crate::memoria::pegar;
 use alloc::vec::Vec;
@@ -158,7 +159,7 @@ unsafe fn trocar<T: Letra>(s: *mut T, max: usize, f: impl Fn(u16) -> u16) -> *mu
     s
 }
 
-const CORTAR: usize = usize::MAX;
+pub const CORTAR: usize = usize::MAX;
 
 /// Cópia e emenda seguras. `max` é o limite pedido; `CORTAR` aceita o que couber.
 unsafe fn seguro<T: Letra>(
@@ -302,8 +303,17 @@ impl Caixa for u8 {
     }
 }
 
+/// Observado: na ordem do "C" as largas ignoram o idioma das letras; as de um byte, não.
+fn so_ascii(c: u16) -> u16 {
+    if (65..91).contains(&c) {
+        c + 32
+    } else {
+        c
+    }
+}
+
 macro_rules! duplas {
-    ($T:ty, $baixo:ident, $nlen:ident $cmp:ident $ncmp:ident $icmp:ident $nicmp:ident $icmpl:ident $nicmpl:ident $coll:ident $colll:ident $icoll:ident $ncoll:ident $nicoll:ident
+    ($T:ty, $baixo:ident $simples:ident, $nlen:ident $cmp:ident $ncmp:ident $icmp:ident $nicmp:ident $icmpl:ident $nicmpl:ident $coll:ident $colll:ident $icoll:ident $ncoll:ident $nicoll:ident
      $chr:ident $rchr:ident $str:ident $spn:ident $cspn:ident $pbrk:ident $toks:ident
      $cpy:ident $cat:ident $ncpy:ident $ncat:ident $cpys:ident $cats:ident $ncpys:ident $ncats:ident
      $dup:ident $rev:ident $set:ident $nset:ident $sets:ident $nsets:ident $lwr:ident $upr:ident $lwrs:ident $uprs:ident $xfrm:ident) => { api! {
@@ -324,11 +334,25 @@ macro_rules! duplas {
         }
         fn $icmpl(a: *const $T, b: *const $T, _i: usize) -> i32 { $icmp(a, b) }
         fn $nicmpl(a: *const $T, b: *const $T, n: usize, _i: usize) -> i32 { $nicmp(a, b, n) }
-        fn $coll(a: *const $T, b: *const $T) -> i32 { $cmp(a, b) }
-        fn $colll(a: *const $T, b: *const $T, _i: usize) -> i32 { $cmp(a, b) }
-        fn $icoll(a: *const $T, b: *const $T) -> i32 { $icmp(a, b) }
-        fn $ncoll(a: *const $T, b: *const $T, n: usize) -> i32 { $ncmp(a, b, n) }
-        fn $nicoll(a: *const $T, b: *const $T, n: usize) -> i32 { $nicmp(a, b, n) }
+        fn $coll(a: *const $T, b: *const $T) -> i32 {
+            exigir!(!a.is_null() && !b.is_null(), i32::MAX);
+            if em_ordem_simples() { $cmp(a, b) } else { ordenar(a, b, None, false) }
+        }
+        fn $colll(a: *const $T, b: *const $T, _i: usize) -> i32 { $coll(a, b) }
+        fn $icoll(a: *const $T, b: *const $T) -> i32 {
+            exigir!(!a.is_null() && !b.is_null(), i32::MAX);
+            if em_ordem_simples() { comparar(a, b, CORTAR, $simples) } else { ordenar(a, b, None, true) }
+        }
+        fn $ncoll(a: *const $T, b: *const $T, n: usize) -> i32 {
+            if n == 0 { return 0; }
+            exigir!(!a.is_null() && !b.is_null() && n <= i32::MAX as usize, i32::MAX);
+            if em_ordem_simples() { $ncmp(a, b, n) } else { ordenar(a, b, Some(n), false) }
+        }
+        fn $nicoll(a: *const $T, b: *const $T, n: usize) -> i32 {
+            if n == 0 { return 0; }
+            exigir!(!a.is_null() && !b.is_null() && n <= i32::MAX as usize, i32::MAX);
+            if em_ordem_simples() { comparar(a, b, n, $simples) } else { ordenar(a, b, Some(n), true) }
+        }
         fn $chr(s: *const $T, c: i32) -> *const $T { achar(s, <$T>::de(c as u16).n()) }
         fn $rchr(s: *const $T, c: i32) -> *const $T { achar_ultimo(s, <$T>::de(c as u16).n()) }
         fn $str(a: *const $T, b: *const $T) -> *const $T { achar_texto(a, b) }
@@ -366,17 +390,18 @@ macro_rules! duplas {
         fn $uprs(s: *mut $T, cabe: usize) -> i32 { trocar_seguro(s, cabe, true) }
         fn $xfrm(d: *mut $T, s: *const $T, n: usize) -> usize {
             exigir!(n <= i32::MAX as usize && (n == 0 || !d.is_null()) && !s.is_null(), i32::MAX as usize);
+            if !em_ordem_simples() { return chave(d, s, n); }
             let t = tamanho(s);
             if n > 0 { copiar_n(d, s, n); }
             t
         }
     } };
 }
-duplas!(u8, minuscula_curta, strnlen strcmp strncmp _stricmp _strnicmp _stricmp_l _strnicmp_l strcoll _strcoll_l _stricoll _strncoll _strnicoll
+duplas!(u8, minuscula_curta minuscula_curta, strnlen strcmp strncmp _stricmp _strnicmp _stricmp_l _strnicmp_l strcoll _strcoll_l _stricoll _strncoll _strnicoll
     strchr strrchr strstr strspn strcspn strpbrk strtok_s
     strcpy strcat strncpy strncat strcpy_s strcat_s strncpy_s strncat_s
     _strdup _strrev _strset _strnset _strset_s _strnset_s _strlwr _strupr _strlwr_s _strupr_s strxfrm);
-duplas!(u16, desce_larga, wcsnlen wcscmp wcsncmp _wcsicmp _wcsnicmp _wcsicmp_l _wcsnicmp_l wcscoll _wcscoll_l _wcsicoll _wcsncoll _wcsnicoll
+duplas!(u16, desce_larga so_ascii, wcsnlen wcscmp wcsncmp _wcsicmp _wcsnicmp _wcsicmp_l _wcsnicmp_l wcscoll _wcscoll_l _wcsicoll _wcsncoll _wcsnicoll
     wcschr wcsrchr wcsstr wcsspn wcscspn wcspbrk wcstok_s
     wcscpy wcscat wcsncpy wcsncat wcscpy_s wcscat_s wcsncpy_s wcsncat_s
     _wcsdup _wcsrev _wcsset _wcsnset _wcsset_s _wcsnset_s _wcslwr _wcsupr _wcslwr_s _wcsupr_s wcsxfrm);

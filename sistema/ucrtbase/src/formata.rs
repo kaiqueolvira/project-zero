@@ -2,6 +2,7 @@
 
 use crate::base::*;
 use crate::converte::{largo, largo_solto};
+use crate::costumes::ponto;
 use crate::letras::{curto, IDIOMA, UTF8};
 use crate::texto::*;
 use alloc::string::String;
@@ -111,6 +112,14 @@ pub fn fixo(v: f64, casas: usize, par: bool) -> String {
     }
     t.push_str(&zeros(casas - quer));
     t
+}
+/// O ponto decimal vira o do idioma.
+fn pontuar(b: u8) -> u16 {
+    if b == b'.' {
+        ponto()
+    } else {
+        b as u16
+    }
 }
 fn zeros(n: usize) -> String {
     core::iter::repeat_n('0', n).collect()
@@ -486,7 +495,7 @@ pub unsafe fn formatar<T: Letra>(
                         antes.push_str(&s[..2]);
                         s.drain(..2);
                     }
-                    corpo.extend(s.bytes().map(u16::from));
+                    corpo.extend(s.bytes().map(pontuar));
                 } else {
                     let pontuado = casas == Some(0) && m & ALTERNATIVA != 0 && tipo | 32 != b'g';
                     com_zeros &= pontuado && v.is_sign_negative();
@@ -498,7 +507,7 @@ pub unsafe fn formatar<T: Letra>(
                             antes.push_str(if tipo == b'a' { "0x" } else { "0X" });
                         }
                     }
-                    corpo.extend(s.bytes().map(u16::from));
+                    corpo.extend(s.bytes().map(pontuar));
                 }
             }
             b'c' | b'C' | b's' | b'S' | b'Z' => {

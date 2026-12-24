@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | rascunho, duas etapas implementadas; código em `sistema/` |
+| Estado | rascunho, três etapas implementadas; código em `sistema/` |
 | Analista | sessão assistida por IA, 22 a 24/12/2026 |
 | Revisor | pendente |
 | Exceção da seção 4 usada? | não |
@@ -14,7 +14,7 @@ Um programa em C ligado à biblioteca C do sistema (`ucrtbase.dll` e `vcruntime1
 ## Fora do escopo desta etapa
 - Exceções e tipos de C++ entre DLLs (`_CxxThrowException`, `__CxxFrameHandler3/4`, RTTI). Um quadro de C++ encerra o programa em vez de seguir calado.
 - As famílias `_o_*`, `*_l` (idioma por chamada) e `_mbs*`; console (`_getch`, `_cputs`), números complexos, `_popen` e `system`.
-- Do idioma só `LC_CTYPE` vale. Ordem de textos, vírgula decimal e nomes de dias, meses e moeda (`LC_COLLATE`, `LC_NUMERIC`, `LC_TIME`, `LC_MONETARY`) ainda são os do "C".
+- O idioma é um só para o processo: `_configthreadlocale` e os objetos de `_create_locale` ainda não separam nada.
 - 922 das 2.484 funções que a `ucrtbase` do Windows exporta existem aqui.
 
 ## Fontes
@@ -80,6 +80,15 @@ Um programa em C ligado à biblioteca C do sistema (`ucrtbase.dll` e `vcruntime1
 - **R40** `fgetwc` em texto lê no máximo dois bytes. Letra maior falha com 42 e sai numa das chamadas seguintes, mesmo em outro arquivo, porque o pedaço fica guardado junto com o da `mbtowc`. Primeiro byte sozinho no fim volta para o fluxo, sem erro.
 - **R41** Números em texto largo aceitam os algarismos de 17 escritas (as que começam em U+0660, 06F0, 0966, 09E6, 0A66, 0AE6, 0B66, 0C66, 0CE6, 0D66, 0E50, 0ED0, 0F20, 1040, 17E0, 1810 e FF10).
 - **R42** `scanf` largo: `%s` só para nos espaços do ASCII; o resto pula todos. `%ls` em texto curto guarda o byte com sinal, qualquer que seja a página, e o segundo byte da letra some.
+- **R43** Cada parte de `setlocale` guarda o seu idioma e a sua página. Repetir o nome que ela já tem não refaz nada.
+- **R44** Ordem, fora do "C": `wcscoll` é `CompareStringEx` com 0x1000, e as sem caixa somam 1. As curtas convertem antes pela página de `LC_COLLATE`; letra inválida dá `INT_MAX` e 22.
+- **R45** Com limite de letras, texto vazio vem antes de qualquer outro, até de letras que a ordem ignora. O primeiro byte de uma letra de dois, sozinho, vale como vazio. No "C", `_wcsicoll` só junta as caixas do ASCII.
+- **R46** `strxfrm` e `wcsxfrm`: a chave de `LCMapStringEx`, um byte por letra. Se não couber, a primeira letra vira zero, com 34, e o retorno é o tamanho. Letra inválida: `INT_MAX` e 42.
+- **R47** `localeconv`: os dados da `kernel32`. Os textos curtos são convertidos na hora da troca pela página de `LC_CTYPE` daquele momento, ou pela ANSI se for o "C". Os grupos `3;2;0` viram os bytes 3 e 2.
+- **R48** O ponto decimal de `LC_NUMERIC` vale em `printf`, `scanf` e `strtod`, também nos hexadecimais; o `.` deixa de valer se não for ele. O separador de milhar nunca é lido nem escrito.
+- **R49** `strftime` e parentes, fora do "C": nomes, `%p`, `%x` (data curta), `%#x` (longa), `%X` e `%r` (hora) são os do idioma, e `%c` é `%x`, espaço e `%X`. No calendário gregoriano os modelos são montados aqui, com o mês sempre na forma simples e a era como está escrita. Nos outros quem monta é a `kernel32`; se ela recusar, vale a regra comum.
+- **R50** O texto e o resultado de `strftime` usam a página de `LC_TIME`; texto inválido nela dá 0 e 42. Quando o espaço acaba dentro de um modelo, o que falta nem é conferido: o erro é 34.
+- **R51** `%V` e `%G` só olham o ano, o dia do ano e o da semana dados, mesmo que não combinem.
 
 ### Matemática
 - **R26** Domínio: 33, com a exceção "inválido". Estouro: 34. Zero por falta de alcance: sem erro em `exp`; 34 em `erfc`, `scalbn`, `ldexp`, `tgamma`; em `pow`, 34 só enquanto `|y·ln x| < 1024`; em `powf`, nunca.
@@ -122,6 +131,7 @@ Aqui, portanto, "1 para 1" não é bit a bit. Igualar o último bit exigiria con
 - **E7** Mais de 15 letras depois do ponto, ou nome inválido na UTF-8 em uso, derrubam o Windows em `setlocale`. O nosso devolve nulo.
 - **E8** Letra fora do plano básico lida com `%hs` por `swscanf` na UTF-8: o Windows desconta 1 do tamanho e grava no lugar errado. O nosso para, com 12.
 - **E9** `wctomb_s` do Windows, fora do "C", ignora o tamanho do destino na UTF-8 e grava além dele. O nosso recusa com 34.
+- **E10** `%V` e `%G` com dia da semana fora de 0 a 6: o Windows não recusa e dá números sem sentido. Os nossos também, mas nem sempre os mesmos.
 - **E6** Bessel: a tolerância acima é larga porque o Windows perde precisão perto dos zeros dessas funções, e isso não aparece como "1 vizinho". Comparado com a conta exata (cerca de 30 mil valores), o maior erro foi:
 
   | Faixa de x | Windows, erro absoluto | Windows, em vizinhos | Nosso, em vizinhos |
@@ -146,6 +156,8 @@ Aqui, portanto, "1 para 1" não é bit a bit. Igualar o último bit exigiria con
 `nomes_c.py` sorteia nomes para `setlocale` e compara resposta e página: 5 sementes, cerca de 1.400 nomes cada, 0 diferenças.
 
 `idioma_c.c` percorre todas as letras e pares de bytes em dez idiomas (páginas 1250 a 1254, 852, 932, 936, UTF-8 e "C"), nas conversões, comparações, leituras e arquivos.
+
+`costumes_c.py` sorteia o idioma de cada parte e compara ordem, `localeconv`, números e datas: três sementes, cerca de 450 mil casos cada, 0 diferenças. `costumes_c.c` repete o essencial em doze idiomas, no Windows e no Linux.
 
 ## Resultado
 Rodada de 24/12/2026, semente 20261224, **0 diferenças** fora das listadas acima:
@@ -172,7 +184,7 @@ No Linux, `executar.py` fez 212 execuções sem falha, contando os programas das
 
 ## Critérios de aceite
 - [x] Sorteio sem diferenças nos nove grupos, com as tolerâncias acima.
-- [x] No Linux, com as nossas DLLs e em duas bases, saída igual à do Windows: `ola_c`, `linguagem`, `arquivos_c`, `excecoes`, `desenrolar`, `threads`, `processos`, `fatal`, `fim`, `gerados`, `biblio`, `fluxos` e `idioma_c`.
+- [x] No Linux, com as nossas DLLs e em duas bases, saída igual à do Windows: `ola_c`, `linguagem`, `arquivos_c`, `excecoes`, `desenrolar`, `threads`, `processos`, `fatal`, `fim`, `gerados`, `biblio`, `fluxos`, `idioma_c` e `costumes_c`.
 - [ ] Programa em C++ ligado às DLLs.
 - [ ] Um programa open source real, sem mudança.
 - [ ] Fontes conferidas e spec revisada por uma pessoa.

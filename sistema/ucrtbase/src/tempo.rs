@@ -1,7 +1,8 @@
 //! Datas, fuso horário e relógios.
 
 use crate::base::*;
-use crate::descritores::{caminho, encurtar};
+use crate::costumes::{alargar_em, datas, estreitar_em, Datas};
+use crate::descritores::encurtar;
 use crate::sistema::variavel;
 use crate::texto::*;
 use alloc::string::String;
@@ -334,21 +335,19 @@ const MESES: [&str; 12] = [
     "December",
 ];
 
-/// Semana do padrão ISO 8601 e o ano dela.
+/// Semana do padrão ISO 8601 e o ano dela, só pelo dia do ano e o da semana.
 fn semana_iso(d: &Data) -> (i64, i64) {
     let ano = d[ANO] as i64 + 1900;
-    let dia = (d[SEMANA] as i64 + 6) % 7;
-    let n = (d[DIA_ANO] as i64 - dia + 10) / 7;
-    let semanas = |a: i64| {
-        let p = (dias(a, 0) + 3).rem_euclid(7);
-        52 + (p == 3 || p == 2 && bissexto(a)) as i64
-    };
-    if n < 1 {
-        (ano - 1, semanas(ano - 1))
-    } else if n > semanas(ano) {
+    let dias = |a: i64| 365 + bissexto(a) as i64;
+    // O dia do ano em que a semana começa.
+    let segunda = d[DIA_ANO] as i64 - (d[SEMANA] as i64 + 6) % 7;
+    let n = |segunda: i64| (segunda + 10) / 7;
+    if segunda < -3 {
+        (ano - 1, n(segunda + dias(ano - 1)))
+    } else if (dias(ano) - 3..dias(ano)).contains(&segunda) {
         (ano + 1, 1)
     } else {
-        (ano, n)
+        (ano, n(segunda))
     }
 }
 
@@ -364,6 +363,9 @@ impl Saida {
         for c in t.encode_utf16() {
             self.unidades(&[c])
         }
+    }
+    fn cheia(&self) -> bool {
+        self.0.len() >= self.1
     }
     fn cabem(&self, n: usize) -> Option<()> {
         (self.1 - self.0.len() > n).then_some(())
@@ -396,6 +398,89 @@ unsafe fn conversao(t: &mut Saida, c: u16, simples: bool, d: &Data) -> Option<()
             None
         }
     };
+    if let Some(l) = datas() {
+        match u8::try_from(c).unwrap_or(0) {
+            b'a' => t.unidades(&l.dias_curtos[faixa(SEMANA, 0, 6)? as usize]),
+            b'A' => t.unidades(&l.dias[faixa(SEMANA, 0, 6)? as usize]),
+            b'b' | b'h' => t.unidades(&l.meses_curtos[faixa(MES, 0, 11)? as usize]),
+            b'B' => t.unidades(&l.meses[faixa(MES, 0, 11)? as usize]),
+            b'p' => t.unidades(&l.metades[(faixa(HORA, 0, 23)? > 11) as usize]),
+            b'x' if simples => do_idioma(t, l, &l.longa, false, d)?,
+            b'x' => do_idioma(t, l, &l.curta, false, d)?,
+            b'X' | b'r' => do_idioma(t, l, &l.hora, true, d)?,
+            b'c' => {
+                conversao(t, b'x' as u16, simples, d)?;
+                t.texto(" ");
+                do_idioma(t, l, &l.hora, true, d)?
+            }
+            _ => return conversao_comum(t, c, simples, d),
+        }
+        return Some(());
+    }
+    conversao_comum(t, c, simples, d)
+}
+/// Uma data ou hora nos modelos da `kernel32`, como `dd/MM/yyyy`.
+unsafe fn do_idioma(t: &mut Saida, l: &Datas, m: &[u16], e_hora: bool, d: &Data) -> Option<()> {
+    // Depois de encher, os valores que faltam nem são conferidos.
+    if t.cheia() {
+        return Some(());
+    }
+    if let Some(v) = l.em_outro_calendario(m, e_hora, d) {
+        t.unidades(&v);
+        return Some(());
+    }
+    let mut i = 0;
+    while i < m.len() && !t.cheia() {
+        let c = m[i];
+        if c == b'\'' as u16 {
+            let n = m[i + 1..].iter().position(|x| *x == c);
+            let fim = n.map_or(m.len(), |n| i + 1 + n);
+            t.unidades(&m[i + 1..fim]);
+            i = fim + 1;
+            continue;
+        }
+        let n = m[i..].iter().take_while(|x| **x == c).count();
+        // Aqui a metade do dia sai mesmo com hora impossível.
+        if c == b't' as u16 && n == 2 {
+            t.unidades(&l.metades[(d[HORA] > 11) as usize]);
+            i += n;
+            continue;
+        }
+        let (letra, simples) = match (u8::try_from(c).unwrap_or(0), n) {
+            (b'd', 1 | 2) => (b'd', n == 1),
+            (b'd', 3) => (b'a', false),
+            (b'd', 4) => (b'A', false),
+            (b'M', 1 | 2) => (b'm', n == 1),
+            (b'M', 3) => (b'b', false),
+            (b'M', 4) => (b'B', false),
+            (b'y', 2) => (b'y', false),
+            (b'y', 4) => (b'Y', false),
+            (b'h', 1 | 2) => (b'I', n == 1),
+            (b'H', 1 | 2) => (b'H', n == 1),
+            (b'm', 1 | 2) => (b'M', n == 1),
+            (b's', 1 | 2) => (b'S', n == 1),
+            // Nada do que sobra tem conversão; a era (`gg`) sai como está.
+            _ => (0, false),
+        };
+        if letra != 0 {
+            conversao(t, letra as u16, simples, d)?
+        } else {
+            t.unidades(&m[i..i + n])
+        }
+        i += n
+    }
+    Some(())
+}
+/// As conversões iguais em todo idioma, e as outras como são no "C".
+unsafe fn conversao_comum(t: &mut Saida, c: u16, simples: bool, d: &Data) -> Option<()> {
+    let faixa = |i: usize, a: i32, b: i32| {
+        if (a..=b).contains(&d[i]) {
+            Some(d[i])
+        } else {
+            invalido(EINVAL);
+            None
+        }
+    };
     let par = |t: &mut Saida, v: i32| t.numero(v, 2, simples);
     let ano = d[ANO] as i64 + 1900;
     match u8::try_from(c).unwrap_or(0) {
@@ -405,8 +490,7 @@ unsafe fn conversao(t: &mut Saida, c: u16, simples: bool, d: &Data) -> Option<()
         b'B' => t.texto(MESES[faixa(MES, 0, 11)? as usize]),
         b'c' if simples => {
             conversao(t, b'x' as u16, true, d)?;
-            t.texto(" ");
-            conversao(t, b'T' as u16, false, d)?
+            modelo(t, " %T", d)?
         }
         b'c' => modelo(t, "%a %b %e %T %Y", d)?,
         b'C' => {
@@ -434,7 +518,14 @@ unsafe fn conversao(t: &mut Saida, c: u16, simples: bool, d: &Data) -> Option<()
         }
         b'G' => {
             faixa(ANO, -1900, 8099)?;
-            t.numero(semana_iso(d).0 as i32, 4, false)?
+            let a = semana_iso(d).0 as i32;
+            // Observado: o ano -1 sai como `000/`, um a menos que o zero.
+            if a < 0 {
+                t.cabem(4)?;
+                t.texto("000/")
+            } else {
+                t.numero(a, 4, false)?
+            }
         }
         b'H' => par(t, faixa(HORA, 0, 23)?)?,
         b'I' => par(t, (faixa(HORA, 0, 23)? + 11) % 12 + 1)?,
@@ -498,6 +589,10 @@ unsafe fn conversao(t: &mut Saida, c: u16, simples: bool, d: &Data) -> Option<()
 unsafe fn modelo(t: &mut Saida, m: &str, d: &Data) -> Option<()> {
     let mut v = m.chars();
     while let Some(c) = v.next() {
+        // Depois de encher, os valores que faltam nem são conferidos.
+        if t.cheia() {
+            break;
+        }
         if c != '%' {
             t.texto(c.encode_utf8(&mut [0; 4]));
             continue;
@@ -566,7 +661,7 @@ unsafe fn data_em_texto<T: Letra>(p: *mut T, cabe: usize, m: &[u16], d: *const D
     let v: Vec<T> = if size_of::<T>() == 2 {
         v.iter().map(|c| T::de(*c)).collect()
     } else {
-        encurtar(v.as_ptr())
+        estreitar_em(datas().map_or(0, |l| l.pagina), &v)
             .iter()
             .map(|c| T::de(*c as u16))
             .collect()
@@ -725,11 +820,6 @@ unsafe fn ftime(d: *mut u8, longo: bool) -> i32 {
         .write_unaligned(local(t / 10_000_000)[VERAO] as i16);
     0
 }
-unsafe fn largo_de(s: *const u8) -> Vec<u16> {
-    let mut v = caminho(s);
-    v.pop();
-    v
-}
 
 api! {
     fn _time64(p: *mut i64) -> i64 { let t = agora() / 10_000_000; if !p.is_null() { *p = t } t }
@@ -777,7 +867,13 @@ api! {
     fn _ctime32_s(p: *mut u8, n: usize, t: *const i32) -> i32 { ctime(p, n, valor(t)) }
     fn _wctime64_s(p: *mut u16, n: usize, t: *const i64) -> i32 { ctime(p, n, valor(t)) }
     fn _wctime32_s(p: *mut u16, n: usize, t: *const i32) -> i32 { ctime(p, n, valor(t)) }
-    fn strftime(p: *mut u8, n: usize, m: *const u8, d: *const Data) -> usize { exigir!(!m.is_null(), 0); data_em_texto(p, n, &largo_de(m), d) }
+    fn strftime(p: *mut u8, n: usize, m: *const u8, d: *const Data) -> usize {
+        exigir!(!p.is_null() && n > 0, 0);
+        *p = 0;
+        exigir!(!m.is_null(), 0);
+        let Some(m) = alargar_em(datas().map_or(0, |l| l.pagina), fatia(m)) else { anotar(EILSEQ); return 0 };
+        data_em_texto(p, n, &m, d)
+    }
     fn _strftime_l(p: *mut u8, n: usize, m: *const u8, d: *const Data, _i: usize) -> usize { strftime(p, n, m, d) }
     fn wcsftime(p: *mut u16, n: usize, m: *const u16, d: *const Data) -> usize { exigir!(!m.is_null(), 0); data_em_texto(p, n, fatia(m), d) }
     fn _wcsftime_l(p: *mut u16, n: usize, m: *const u16, d: *const Data, _i: usize) -> usize { wcsftime(p, n, m, d) }

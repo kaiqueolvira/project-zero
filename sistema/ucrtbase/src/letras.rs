@@ -67,7 +67,7 @@ static PAGINA: Global<Pagina> = Global::new(DO_C);
 #[link(name = "kernel32", kind = "raw-dylib")]
 extern "system" {
     fn GetStringTypeW(qual: u32, s: *const u16, n: i32, d: *mut u16) -> i32;
-    fn LCMapStringEx(
+    pub fn LCMapStringEx(
         idioma: *const u16,
         op: u32,
         s: *const u16,
@@ -125,7 +125,7 @@ fn em_caixa(c: u16, op: u32) -> u16 {
     }
 }
 
-unsafe fn primeiro(cp: u32, c: u8) -> bool {
+pub unsafe fn primeiro(cp: u32, c: u8) -> bool {
     if cp == UTF8 {
         (0xc2..=0xf4).contains(&c)
     } else {

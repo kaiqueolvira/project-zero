@@ -18,6 +18,7 @@ extern crate alloc;
 #[macro_use]
 mod base;
 mod converte;
+mod costumes;
 mod descritores;
 mod disco;
 mod excecoes;

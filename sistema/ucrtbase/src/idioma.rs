@@ -1,8 +1,9 @@
-//! `setlocale` e o que depende dele. Por enquanto todo idioma usa as regras do "C", e só a página de
-//! código muda.
+//! `setlocale`: que nomes ela aceita e o que cada um escolhe. O que muda com o idioma está em `letras`
+//! e em `costumes`.
 
 use crate::base::*;
 use crate::converte::{curtos_para_largos, largos_para_curtos};
+use crate::costumes::{self, Convencao, Lugar, CONVENCAO};
 use crate::letras::{IDIOMA, UTF8};
 use crate::texto::*;
 use alloc::string::String;
@@ -34,6 +35,7 @@ const PARTES: [&str; 5] = [
 static NOMES: Global<[String; 5]> = Global::new([const { String::new() }; 5]);
 static RESPOSTA: Global<Vec<u8>> = Global::new(Vec::new());
 static RESPOSTA_LARGA: Global<Vec<u16>> = Global::new(Vec::new());
+const NOME: u32 = 0x5c;
 const LINGUA_EM_INGLES: u32 = 0x1001;
 const PAIS_EM_INGLES: u32 = 0x1002;
 const SIGLA_DA_LINGUA: u32 = 3;
@@ -61,6 +63,8 @@ unsafe fn pagina_do_idioma(nome: &str, qual: u32) -> Option<u32> {
     (deu != 0).then_some(if cp <= 1 { UTF8 } else { cp })
 }
 
+/// Nome por extenso, nome da `kernel32` e as páginas ANSI e OEM.
+type Completo = (String, String, u32, u32);
 /// Um idioma da lista da `kernel32`, com os nomes em inglês.
 struct Conhecido {
     nome: String,
@@ -75,7 +79,7 @@ impl Conhecido {
         !self.nome.split('-').skip(1).any(|p| p.len() < 4)
     }
     /// O nome completo e as duas páginas, a comum e a do console.
-    unsafe fn completo(&self) -> Option<(String, u32, u32)> {
+    unsafe fn completo(&self) -> Option<Completo> {
         // O ponto separa a página, então esses países vão pela sigla.
         let pais = if self.pais.contains('.') {
             &self.sigla_do_pais
@@ -85,6 +89,7 @@ impl Conhecido {
         let nome = alloc::format!("{}_{}", self.lingua, pais);
         Some((
             nome,
+            self.nome.clone(),
             pagina_do_idioma(&self.nome, PAGINA_ANSI)?,
             pagina_do_idioma(&self.nome, PAGINA_OEM)?,
         ))
@@ -206,7 +211,7 @@ fn apelido<'a>(lista: &[(&str, &'static str)], n: &'a str) -> &'a str {
 }
 
 /// Um nome por extenso, `lingua` ou `lingua_pais`.
-unsafe fn por_extenso(nome: &str) -> Option<(String, u32, u32)> {
+unsafe fn por_extenso(nome: &str) -> Option<Completo> {
     let (lingua, pais) = nome
         .split_once('_')
         .map_or((nome, None), |(a, b)| (a, Some(b)));
@@ -278,10 +283,10 @@ fn numero(t: &str) -> u32 {
     t[..fim].parse().unwrap_or(0)
 }
 
-/// Página de código e nome completo de um idioma pedido.
-unsafe fn entender(n: &str) -> Option<(String, u32)> {
+/// Nome que a `setlocale` mostra (vazio é "C"), nome da `kernel32` e página de um idioma pedido.
+unsafe fn entender(n: &str) -> Option<(String, String, u32)> {
     if n == "C" {
-        return Some((String::new(), 0));
+        return Some((String::new(), String::new(), 0));
     }
     let (nome, pagina) = n.split_once('.').map_or((n, None), |(a, b)| (a, Some(b)));
     if nome == "C" || nome == "POSIX" {
@@ -292,19 +297,19 @@ unsafe fn entender(n: &str) -> Option<(String, u32)> {
     let extenso = if pagina == Some("") {
         None
     } else if nome.is_empty() {
-        Some((daqui(), GetACP(), GetOEMCP()))
+        Some((daqui(), texto_do_idioma(null(), NOME), GetACP(), GetOEMCP()))
     } else {
         por_extenso(nome)
     };
-    let Some((nome, natural, oem)) = extenso else {
+    let Some((nome, curto, natural, oem)) = extenso else {
         // O nome curto, como `pt-BR`, fica como veio, e só a UTF-8 pode vir junto.
         if nome.is_empty() {
             return None;
         }
         let natural = pagina_do_idioma(nome, PAGINA_ANSI)?;
         return match pagina {
-            None | Some("") => Some((n.into(), natural)),
-            Some(p) if utf8(p) => Some((n.into(), UTF8)),
+            None | Some("") => Some((n.into(), nome.into(), natural)),
+            Some(p) if utf8(p) => Some((n.into(), nome.into(), UTF8)),
             _ => None,
         };
     };
@@ -324,12 +329,13 @@ unsafe fn entender(n: &str) -> Option<(String, u32)> {
         } else {
             alloc::format!("{nome}.{cp}")
         },
+        curto,
         cp,
     ))
 }
 unsafe fn trocar(parte: i32, n: &str) -> Option<()> {
     let nomes = &mut *NOMES.p();
-    let mut novos: [Option<(String, u32)>; 5] = [const { None }; 5];
+    let mut novos: [Option<(String, String, u32)>; 5] = [const { None }; 5];
     if parte == 0 && n.starts_with("LC_") {
         for p in n.split(';') {
             let (a, b) = p.split_once('=')?;
@@ -345,11 +351,25 @@ unsafe fn trocar(parte: i32, n: &str) -> Option<()> {
         }
     }
     for (i, x) in novos.into_iter().enumerate() {
-        if let Some((nome, cp)) = x {
-            nomes[i] = nome;
-            if i == 1 {
-                crate::letras::mudar_pagina(cp)
-            }
+        let Some((nome, curto, cp)) = x else {
+            continue;
+        };
+        // Observado: repetir o nome não refaz nada, nem os textos convertidos por outra página.
+        if nomes[i] == nome {
+            continue;
+        }
+        let lugar: Lugar = (!nome.is_empty()).then(|| {
+            let mut n: Vec<u16> = curto.encode_utf16().collect();
+            n.push(0);
+            (n, cp)
+        });
+        nomes[i] = nome;
+        match i {
+            0 => costumes::mudar_ordem(lugar),
+            1 => crate::letras::mudar_pagina(cp),
+            2 => costumes::mudar_dinheiro(lugar),
+            3 => costumes::mudar_numeros(lugar),
+            _ => costumes::mudar_datas(lugar),
         }
     }
     Some(())
@@ -401,33 +421,6 @@ unsafe fn estreitar_nome(n: &str) -> Option<Vec<u8>> {
     largos_para_curtos(v.as_mut_ptr(), l.as_ptr(), v.len())?;
     Some(v)
 }
-/// Textos e limites do idioma "C", na ordem de `struct lconv`.
-#[repr(C)]
-pub struct Convencao {
-    curtos: [*const u8; 10],
-    limites: [u8; 8],
-    largos: [*const u16; 8],
-}
-static CONVENCAO: Global<Convencao> = Global::new(Convencao {
-    curtos: {
-        let v = c"".as_ptr().cast();
-        [c".".as_ptr().cast(), v, v, v, v, v, v, v, v, v]
-    },
-    limites: [127; 8],
-    largos: {
-        const V: &[u16; 1] = &[0];
-        [
-            [46u16, 0].as_ptr(),
-            V.as_ptr(),
-            V.as_ptr(),
-            V.as_ptr(),
-            V.as_ptr(),
-            V.as_ptr(),
-            V.as_ptr(),
-            V.as_ptr(),
-        ]
-    },
-});
 #[repr(C)]
 pub struct Local([usize; 2]);
 static LOCAL: Global<Local> = Global::new(Local([0; 2]));

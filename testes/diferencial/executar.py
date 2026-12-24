@@ -21,7 +21,7 @@ TODOS += ("acesso", "modulos", *(f"recursos:{v}" for v in "procurar modulo lingu
 # Com a biblioteca C em DLL: no Windows, a dele; no Linux, a nossa.
 FIM = "comum exit _exit quick processo abort abort3 abortsig raise raise2 segv segvdfl ign fpe thread cexit inval args".split()
 TODOS += tuple(f"{t.split(':')[0]}_md{t[len(t.split(':')[0]):]}" for t in TODOS if t.split(":")[0] in ("ola_c", "linguagem", "arquivos_c", "excecoes", "desenrolar", "threads", "processos", "fatal"))
-TODOS += (*(f"fim_md:{v}" for v in FIM), "gerados_md", "biblio_md", "fluxos_md", "idioma_c_md", *(f"idioma_c_md:{v}" for v in "C pt-BR pt-BR.utf8 ru-RU pl-PL el-GR tr-TR ja-JP zh-CN polish.852".split()))
+TODOS += (*(f"fim_md:{v}" for v in FIM), "gerados_md", "biblio_md", "fluxos_md", "idioma_c_md", *(f"idioma_c_md:{v}" for v in "C pt-BR pt-BR.utf8 ru-RU pl-PL el-GR tr-TR ja-JP zh-CN polish.852".split()), *(f"costumes_c_md:{v}" for v in "C pt-BR en-US pl-PL de-CH hi-IN ar-SA fa-IR th-TH ja-JP ko-KR ru-RU.utf8".split()))
 SO_WINDOWS = "--windows" in sys.argv
 PEDIDOS = [a for a in sys.argv[1:] if a != "--windows"]
 # Estes rodam dentro de um terminal, nos dois sistemas.

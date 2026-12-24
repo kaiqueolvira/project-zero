@@ -1,6 +1,7 @@
 //! Números para texto, texto para números, e texto curto para largo.
 
 use crate::base::*;
+use crate::costumes::ponto;
 use crate::letras::*;
 use crate::texto::*;
 use alloc::string::String;
@@ -161,7 +162,7 @@ pub fn real(ver: &mut dyn FnMut(usize) -> u16, de_32: bool) -> (f64, usize, bool
             i += 1;
         }
         if parte == 0 {
-            if ver(i) != b'.' as u16 {
+            if ver(i) != ponto() {
                 break;
             }
             // Um ponto só vale perto de um dígito.
@@ -221,7 +222,7 @@ fn hexadecimal(
     let mut depois = false;
     loop {
         let c = ver(i);
-        if c == b'.' as u16 && !depois {
+        if c == ponto() && !depois {
             depois = true;
             i += 1;
             continue;
