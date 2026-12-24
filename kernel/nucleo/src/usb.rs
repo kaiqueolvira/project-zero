@@ -818,9 +818,9 @@ fn olhar_porta_do_hub(k: Chave, sinal: Id, l: Ligacao, p: u8) -> Resultado<()> {
     Ok(())
 }
 
-/// Acerta a luz de maiúsculas dos teclados.
+/// Acerta as luzes dos teclados.
 fn acender(c: usize, sinal: Id) {
-    let quer = u8::from(entrada::maiusculas()) << 1;
+    let quer = entrada::travas().bits_usb();
     let lista: Vec<_> = USB.com(|u| {
         let mut v = Vec::new();
         for (vaga, a) in &mut u.v[c].aparelhos {

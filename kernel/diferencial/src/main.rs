@@ -13,6 +13,8 @@ mod falhas;
 #[cfg(windows)]
 mod afinidade;
 #[cfg(windows)]
+mod limites;
+#[cfg(windows)]
 mod memoria;
 #[cfg(windows)]
 mod tempo;
@@ -31,6 +33,8 @@ mod teclado;
 #[cfg(windows)]
 mod temporizadores;
 #[cfg(windows)]
+mod variaveis;
+#[cfg(windows)]
 mod windows;
 
 #[cfg(not(windows))]
@@ -44,6 +48,9 @@ fn main() {
     let a: Vec<String> = std::env::args().collect();
     if a.get(2).is_some_and(|x| x == "agente") {
         return processos::agente(a[1].parse().expect("número do processo"));
+    }
+    if a.get(1).is_some_and(|x| x == "trabalhador") {
+        return limites::trabalhador();
     }
     if a.get(1).is_some_and(|x| x == "filho") {
         falhas::filho(a[2].parse().expect("caso"));
@@ -59,6 +66,20 @@ fn main() {
             std::process::exit(1);
         }
         println!("PROCESSOS IGUAIS AO WINDOWS: parte {parte:?} dos roteiros e de {total} sequências sorteadas (semente {semente})");
+        return;
+    }
+    if std::env::args().nth(3).as_deref() == Some("limites") {
+        if !limites::rodar(total, semente, a.get(4).map(String::as_str)) {
+            std::process::exit(1);
+        }
+        println!("LIMITES E AVISOS DE JOB IGUAIS AO WINDOWS (semente {semente})");
+        return;
+    }
+    if std::env::args().nth(3).as_deref() == Some("variaveis") {
+        if !variaveis::rodar(total, semente) {
+            std::process::exit(1);
+        }
+        println!("VARIÁVEIS POR THREAD IGUAIS ÀS DO WINDOWS (semente {semente})");
         return;
     }
     if std::env::args().nth(3).as_deref() == Some("gravar-seguranca") {

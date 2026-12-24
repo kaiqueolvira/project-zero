@@ -381,7 +381,7 @@ impl Exec {
                     return Err(falhas::GUARDA);
                 };
                 let pagina = e / PAGINA * PAGINA;
-                let coube = self.cabe(3).is_ok()
+                let coube = self.cabe_nele(p, 3).is_ok()
                     && self.mudar(p, |r| Ok((r.descer_pilha(base, pagina), base, pagina))) == Ok(true);
                 if !coube {
                     return Err(falhas::PILHA);
@@ -421,7 +421,11 @@ impl Exec {
         let x = self.espacos.get_mut(&p).ok_or(Erro::NaoEncontrado)?;
         let antes = x.regioes.total_cobradas();
         let (r, inicio, fim) = f(&mut x.regioes).map_err(erro)?;
-        self.paginas.efetivadas = self.paginas.efetivadas + x.regioes.total_cobradas() - antes;
+        let agora = x.regioes.total_cobradas();
+        self.paginas.efetivadas = self.paginas.efetivadas + agora - antes;
+        if agora != antes {
+            self.estado.efetivou(p, agora);
+        }
         let (raiz, regioes, donos) = (x.raiz, &x.regioes, &mut self.paginas.donos);
         let mut mudou = false;
         memoria::com(|g| {
@@ -456,12 +460,17 @@ impl Exec {
         Ok(())
     }
 
+    /// O mesmo, contando também os limites dos jobs do processo.
+    fn cabe_nele(&mut self, p: Id, paginas: u64) -> Result<(), Erro> {
+        self.cabe(paginas)?;
+        self.estado.pode_efetivar(p, paginas)
+    }
+
     pub fn alocar(&mut self, p: Id, e: Option<u64>, n: u64, tipo: u32, protecao: u32) -> Result<u64, Erro> {
         let novas = self.espaco(p)?.regioes.novas(e, n, tipo);
         // Pedido errado tem o seu próprio erro, que vem antes da falta de memória.
-        let falta = self.cabe(novas);
-        if falta.is_err() && conferir(protecao).is_ok() {
-            falta?;
+        if conferir(protecao).is_ok() {
+            self.cabe_nele(p, novas)?;
         }
         self.mudar(p, |r| r.alocar(e, n, tipo, protecao).map(|(i, f)| (i, i, f)))
     }
@@ -475,7 +484,7 @@ impl Exec {
     }
 
     pub fn nova_pilha(&mut self, p: Id, tamanho: u64) -> Result<(u64, u64), Erro> {
-        self.cabe(5)?;
+        self.cabe_nele(p, 5)?;
         self.mudar(p, |r| r.nova_pilha(tamanho).map(|(b, t)| ((b, t), b, t)))
     }
 
@@ -500,7 +509,7 @@ impl Exec {
         let Some(&Tipo::Secao(s)) = self.estado.tipo(h.objeto) else { return Err(Erro::HandleInvalido) };
         let (protecao, n) = s.visao(h.acesso, acesso, de, n).map_err(erro)?;
         if protecao & (COPIA | EXECUCAO_COPIA) != 0 {
-            self.cabe(n.div_ceil(PAGINA))?;
+            self.cabe_nele(p, n.div_ceil(PAGINA))?;
         }
         let v = Visao { secao: h.objeto, de };
         let r = self.mudar(p, |r| r.mapear(onde, v, n, protecao).map(|e| (e, e, e)))?;

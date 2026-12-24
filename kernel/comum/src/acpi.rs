@@ -129,6 +129,36 @@ pub fn controladores(t: &[u8]) -> Option<Controladores> {
     Some(c)
 }
 
+/// Trecho de barramentos cuja configuração inteira fica na memória (tabela "MCFG").
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub struct Configuracao {
+    /// Endereço que teria o barramento 0, mesmo que o trecho comece depois.
+    pub base: u64,
+    pub segmento: u16,
+    pub primeiro: u8,
+    pub ultimo: u8,
+}
+
+pub const MAXIMO_CONFIGURACOES: usize = 8;
+
+pub fn configuracoes(t: &[u8]) -> Option<[Option<Configuracao>; MAXIMO_CONFIGURACOES]> {
+    if assinatura(t)? != *b"MCFG" {
+        return None;
+    }
+    let mut v = [None; MAXIMO_CONFIGURACOES];
+    let certas = t.get(44..)?.chunks_exact(16).filter_map(|i| {
+        let c = Configuracao {
+            base: u64::from_le_bytes(campo(i, 0)?),
+            segmento: u16::from_le_bytes(campo(i, 8)?),
+            primeiro: i[10],
+            ultimo: i[11],
+        };
+        (c.base != 0 && c.base % (1 << 20) == 0 && c.primeiro <= c.ultimo).then_some(c)
+    });
+    v.iter_mut().zip(certas).for_each(|(v, c)| *v = Some(c));
+    Some(v)
+}
+
 /// Relógio de 3,579545 MHz da ACPI.
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub struct Cronometro {

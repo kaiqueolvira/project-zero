@@ -3,7 +3,8 @@ use basculante_comum::pulso::em_100_ns;
 use basculante_comum::entrada::*;
 use basculante_comum::escala::{Escala, FOME};
 use basculante_comum::estado::*;
-use basculante_comum::pci;
+use basculante_comum::variaveis::{Bloco, Lugares, LUGARES};
+use basculante_comum::{acpi, pci};
 use basculante_comum::prioridade::Classe;
 
 const EVENTO: Tipo = Tipo::Evento { sinal: false, manual: false };
@@ -55,6 +56,55 @@ fn escala_prioridade_e_fome() {
     s.por(2, 16, FOME);
     assert_eq!(s.proxima(FOME * 9, todas), Some(2));
     assert_eq!(s.proxima(FOME * 9, todas), Some(4));
+}
+
+/// A classe de tempo real, pelo que a documentação diz dela.
+#[test]
+fn tempo_real() {
+    use basculante_comum::prioridade::{ajustar_nivel, base, Classe::TempoReal};
+    use basculante_comum::seguranca::{Ficha, PRIVILEGIO_PRIORIDADE};
+    // Tabela pública das prioridades, com os níveis que só esta classe tem.
+    for (nivel, certa) in [(-15, 16), (-7, 17), (-3, 21), (-2, 22), (-1, 23), (0, 24), (1, 25), (2, 26), (3, 27), (6, 30), (15, 31)] {
+        assert_eq!(ajustar_nivel(TempoReal, nivel), Some(nivel));
+        assert_eq!(base(TempoReal, nivel), certa);
+    }
+    assert_eq!([-8, 7, 14, 17].map(|n| ajustar_nivel(TempoReal, n)), [None; 4]);
+    assert_eq!(TempoReal.do_filho(), Classe::Normal);
+
+    let mut e = Estado::default();
+    let (p, _) = e.criar_processo(None).unwrap();
+    let (q, _) = e.criar_processo(None).unwrap();
+    let t = [0; 2].map(|_| e.criar_thread(p, 0, false).unwrap().0);
+    let comum = e.criar_thread(q, 0, false).unwrap().0;
+    let o = e.objeto_do_processo(p).unwrap();
+    e.mudar_classe(o, TempoReal).unwrap();
+    // As duas dividem o tempo; a comum não ganha nem a vez de quem passa fome.
+    let mut vezes = [0u32; 2];
+    for _ in 0..FOME * 4 / FATIA {
+        let r = e.trocar().unwrap();
+        assert_ne!(r, comum);
+        vezes[usize::from(r == t[1])] += 1;
+        (0..FATIA).for_each(|_| _ = e.pulso());
+    }
+    assert!(vezes[0].abs_diff(vezes[1]) <= 1, "{vezes:?}");
+    // Acordar não aumenta a prioridade; quem fica pronto tira a comum na hora.
+    e.esperar(vec![], false, Some(FATIA)).unwrap();
+    let outra = e.trocar().unwrap();
+    assert!(t.contains(&outra));
+    e.esperar(vec![], false, Some(FATIA * 3)).unwrap();
+    assert_eq!(e.trocar(), Some(comum));
+    e.avancar(FATIA);
+    assert!(e.trocar().is_some_and(|r| r != comum));
+    assert!(t.iter().all(|t| e.prioridade(*t) == Some(24)));
+
+    // Só entra nela quem tem o privilégio.
+    let mut f = Ficha::sistema();
+    e.dar_ficha(q, f.clone()).unwrap();
+    assert_eq!(e.pode_a_classe(q, TempoReal), Ok(()));
+    f.privilegios &= !(1 << PRIVILEGIO_PRIORIDADE);
+    e.dar_ficha(q, f).unwrap();
+    assert_eq!(e.pode_a_classe(q, TempoReal), Err(Erro::FaltaPrivilegio));
+    assert_eq!(e.pode_a_classe(q, Classe::Alta), Ok(()));
 }
 
 #[test]
@@ -522,6 +572,49 @@ fn teclado() {
 }
 
 #[test]
+fn travas_e_teclado_numerico() {
+    let mut t = Teclado::default();
+    let mut letras = |b: &[u8]| -> String {
+        b.iter().filter_map(|b| t.byte(*b)).filter(|k| !k.solta).filter_map(|k| k.letra).collect()
+    };
+    let numeros: Vec<u8> = (0x47..=0x53).collect();
+    assert_eq!(letras(&numeros), "-+");
+    // Segurar a trava não a liga e desliga.
+    assert_eq!(letras(&[0x45, 0x45, 0x45, 0xc5]), "");
+    assert_eq!(letras(&numeros), "789-456+1230.");
+    // Shift volta às setas; as setas de verdade nunca dão número.
+    assert_eq!(letras(&[0x2a, 0x47, 0xaa, 0x47, 0xe0, 0x47]), "7");
+    t.mudar_disposicao(Disposicao::Brasileira);
+    assert_eq!(t.byte(0x53).unwrap().letra, Some(','));
+    assert_eq!(t.travas(), Travas { rolagem: false, numerica: true, maiusculas: false });
+    let _ = [0x46, 0xc6, 0x3a, 0xba].map(|b| t.byte(b));
+    assert_eq!((t.travas().bits(), t.travas().bits_usb()), (7, 7));
+    let _ = [0x45, 0xc5].map(|b| t.byte(b));
+    assert_eq!((t.travas().bits(), t.travas().bits_usb()), (5, 6));
+}
+
+#[test]
+fn luzes_do_teclado() {
+    let (nada, num) = (Travas::default(), Travas { numerica: true, ..Default::default() });
+    let duas = Travas { maiusculas: true, ..num };
+    let mut l = Luzes::default();
+    assert_eq!(l.acertar(nada), None);
+    assert_eq!(l.acertar(num), Some(0xed));
+    // Teclas no meio da conversa não são respostas, e um pedido novo espera a vez.
+    assert_eq!((l.resposta(0x1e, num), l.acertar(num)), (None, None));
+    assert_eq!(l.resposta(0xfe, num), Some(0xed));
+    assert_eq!(l.resposta(0xfa, num), Some(2));
+    assert_eq!(l.resposta(0xfe, duas), Some(2));
+    // A trava mudou no meio: começa de novo.
+    assert_eq!([0xfa, 0xfa, 0xfa].map(|b| l.resposta(b, duas)), [Some(0xed), Some(6), None]);
+    assert_eq!((l.acertar(duas), l.resposta(0xfa, duas)), (None, None));
+    // Teclado sem luzes: desiste, sem insistir para sempre.
+    assert_eq!(l.acertar(nada), Some(0xed));
+    assert_eq!([0xfe; 4].map(|b| l.resposta(b, nada)), [Some(0xed), Some(0xed), Some(0xed), None]);
+    assert_eq!(l.acertar(nada), None);
+}
+
+#[test]
 fn teclado_brasileiro() {
     let mut t = Teclado::default();
     assert_eq!(t.mudar_disposicao(Disposicao::Brasileira), Disposicao::Americana);
@@ -628,13 +721,13 @@ fn quem_viu_o_dedo_baixar_o_ve_subir() {
 // --- D01 ---
 
 #[derive(Default)]
-struct Barramento(std::collections::HashMap<(u8, u8, u8, u8), u32>);
+struct Barramento(std::collections::HashMap<(u8, u8, u8, u16), u32>);
 impl pci::Acesso for Barramento {
-    fn ler(&mut self, l: pci::Lugar, p: u8) -> u32 {
+    fn ler(&mut self, l: pci::Lugar, p: u16) -> u32 {
         let ausente = if p == 0 { u32::MAX } else { 0 };
         *self.0.get(&(l.barramento, l.dispositivo, l.funcao, p)).unwrap_or(&ausente)
     }
-    fn gravar(&mut self, _: pci::Lugar, _: u8, _: u32) {}
+    fn gravar(&mut self, _: pci::Lugar, _: u16, _: u32) {}
 }
 
 #[test]
@@ -655,17 +748,65 @@ fn pci_enumera_e_nao_prende() {
     b.0.insert((0, 3, 0, 0x18), 200 << 8);
     b.0.insert((200, 1, 0, 0x18), 0);
     let mut v = vec![];
-    pci::enumerar(&mut b, |_, f| v.push((f.lugar.barramento, f.lugar.dispositivo, f.lugar.funcao, f.modelo, f.classe)));
+    pci::enumerar(&mut b, 0, (0, 255), |_, f| v.push((f.lugar.barramento, f.lugar.dispositivo, f.lugar.funcao, f.modelo, f.classe)));
     assert_eq!(v, [
         (0, 0, 0, 0x1111, [6, 0, 0]), (0, 3, 0, 0x3333, [6, 4, 0]),
         (0, 3, 5, 0x4444, [12, 3, 0x30]), (200, 1, 0, 0x5555, [1, 0, 0]),
     ]);
-    let l = pci::Lugar { barramento: 0, dispositivo: 0, funcao: 0 };
+    let l = pci::Lugar { segmento: 0, barramento: 0, dispositivo: 0, funcao: 0 };
     b.0.extend([((0, 0, 0, 4), 1 << 20), ((0, 0, 0, 0x34), 0x40), ((0, 0, 0, 0x40), 0x4009)]);
     assert_eq!(pci::capacidades(&mut b, l).count(), 48);
     b.0.extend([((0, 0, 0, 0x10), 0xe000_000c), ((0, 0, 0, 0x14), 2), ((0, 0, 0, 0x18), 0x1001)]);
     assert_eq!(pci::regiao(&mut b, l, 0), Some(0x2_e000_0000));
     assert_eq!((pci::regiao(&mut b, l, 2), pci::regiao(&mut b, l, 3), pci::regiao(&mut b, l, 9)), (None, None, None));
+
+    // Área estendida: ausente (zeros), com número de série e em círculo.
+    assert_eq!(pci::estendidas(&mut b, l).count(), 0);
+    b.0.extend([((0, 0, 0, 0x100), 0x1401_0001), ((0, 0, 0, 0x140), 0x0001_0003)]);
+    b.0.extend([((0, 0, 0, 0x144), 0xff12_3456), ((0, 0, 0, 0x148), 0x5254_00ff)]);
+    assert_eq!(pci::estendidas(&mut b, l).collect::<Vec<_>>(), [(0x100, 1), (0x140, 3)]);
+    assert_eq!(pci::numero_de_serie(&mut b, l), Some([0x52, 0x54, 0, 0xff, 0xff, 0x12, 0x34, 0x56]));
+    b.0.insert((0, 0, 0, 0x140), 0x1001_0002);
+    assert_eq!(pci::estendidas(&mut b, l).count(), 64);
+}
+
+#[test]
+fn pci_com_mais_de_um_comeco() {
+    let mut b = Barramento::default();
+    for (n, id) in [(0, 1), (0x40, 2), (0x41, 3), (0x90, 4)] {
+        b.0.insert((n, 1, 0, 0), id << 16 | 0x8086);
+        b.0.insert((n, 1, 0, 8), 0x0100_0000);
+    }
+    // O 0x40 leva ao 0x41, que não pode aparecer duas vezes.
+    b.0.extend([((0x40, 1, 0, 12), 1 << 16), ((0x40, 1, 0, 0x18), 0x41 << 8)]);
+    let mut achar = |faixa| {
+        let mut v = vec![];
+        pci::enumerar(&mut b, 7, faixa, |_, f| v.push((f.lugar.segmento, f.lugar.barramento, f.modelo)));
+        v
+    };
+    assert_eq!(achar((0, 255)), [(7, 0, 1), (7, 0x40, 2), (7, 0x41, 3), (7, 0x90, 4)]);
+    assert_eq!(achar((0x40, 0x40)), [(7, 0x40, 2)]);
+    assert_eq!(achar((0x80, 255)), [(7, 0x90, 4)]);
+}
+
+#[test]
+fn acpi_diz_onde_esta_a_configuracao() {
+    let mut t = vec![0u8; 44 + 3 * 16 + 5];
+    t[..4].copy_from_slice(b"MCFG");
+    for (i, (base, segmento, primeiro, ultimo)) in [(0xe000_0000u64, 0u16, 0, 255), (0xd000_0001, 1, 0, 1), (0x40_0000_0000, 2, 0x40, 0x7f)].into_iter().enumerate() {
+        let i = &mut t[44 + i * 16..][..16];
+        i[..8].copy_from_slice(&base.to_le_bytes());
+        i[8..10].copy_from_slice(&segmento.to_le_bytes());
+        (i[10], i[11]) = (primeiro, ultimo);
+    }
+    assert_eq!(acpi::configuracoes(&t), None, "a soma não fecha");
+    t[9] = 0u8.wrapping_sub(t.iter().fold(0, |s, b| s.wrapping_add(*b)));
+    let v: Vec<_> = acpi::configuracoes(&t).unwrap().into_iter().flatten().collect();
+    // A do meio não começa em 1 MB redondo.
+    assert_eq!(v, [
+        acpi::Configuracao { base: 0xe000_0000, segmento: 0, primeiro: 0, ultimo: 255 },
+        acpi::Configuracao { base: 0x40_0000_0000, segmento: 2, primeiro: 0x40, ultimo: 0x7f },
+    ]);
 }
 
 // --- comportamentos medidos no Windows ---
@@ -734,4 +875,188 @@ fn jobs() {
     e.fechar(eu, h).unwrap();
     assert!(matches!(e.tipo(oa), Some(Tipo::Processo { codigo: Some(0), .. })));
     assert!(!e.no_job(c, None) && !e.threads_do(c).is_empty());
+}
+
+/// Porta com `maximo` threads trabalhando.
+fn porta(e: &mut Estado, dono: Id, maximo: u32) -> (u32, Id) {
+    criar(e, dono, Tipo::porta_de_conclusao(maximo))
+}
+fn aviso_de(n: u64) -> Conclusao {
+    Conclusao { chave: n, bytes: 0, erro: 0, onde: 0 }
+}
+
+#[test]
+fn porta_de_conclusao() {
+    let (mut e, p, t) = com_threads(3);
+    let (h, o) = porta(&mut e, p, 1);
+    assert_eq!(e.para_porta(p, h), Ok(o));
+    assert_eq!(e.para(p, h, Operacao::Esperar), Err(Erro::TipoErrado));
+    // As três esperam; a última a chegar é a primeira a ser atendida.
+    for i in 0..3 {
+        rodar(&mut e, t[i]);
+        assert_eq!(e.esperar_conclusoes(o, 2, None), Ok(None));
+    }
+    (1..=5).for_each(|n| e.postar(o, aviso_de(n)).unwrap());
+    // Só uma pode trabalhar por vez, e ela leva o que havia quando acordou.
+    assert_eq!(t.iter().map(|t| e.esperando(*t)).collect::<Vec<_>>(), [true, true, false]);
+    assert_eq!(e.pegar_conclusoes(t[2]), [aviso_de(1)]);
+    // Ela dorme em outra coisa: a vaga é de outra.
+    let (_, ev) = criar(&mut e, p, EVENTO);
+    rodar(&mut e, t[2]);
+    assert_eq!(e.esperar([ev].into(), false, None), Ok(None));
+    assert_eq!((e.esperando(t[0]), e.esperando(t[1])), (true, false));
+    assert_eq!(e.pegar_conclusoes(t[1]), [aviso_de(2), aviso_de(3)]);
+    // Quem volta a pedir recebe na hora.
+    rodar(&mut e, t[1]);
+    assert_eq!(e.esperar_conclusoes(o, 8, None), Ok(Some(0)));
+    assert_eq!(e.pegar_conclusoes(t[1]), [aviso_de(4), aviso_de(5)]);
+    assert_eq!(e.esperar_conclusoes(o, 1, Some(0)), Ok(Some(TEMPO_ESGOTADO)));
+    assert_eq!(e.esperar_conclusoes(o, 0, None), Err(Erro::Parametro));
+    // Fechar acorda quem ainda esperava.
+    e.fechar(p, h).unwrap();
+    assert!(!e.esperando(t[0]));
+    assert_eq!(e.resultado(t[0]), ABANDONADO);
+}
+
+#[test]
+fn porta_cheia() {
+    let (mut e, p, _) = com_threads(1);
+    let (_, o) = porta(&mut e, p, 0);
+    (0..MAXIMO_CONCLUSOES).for_each(|n| e.postar(o, aviso_de(n as u64)).unwrap());
+    assert_eq!(e.postar(o, aviso_de(0)), Err(Erro::Limite));
+}
+
+/// Mensagem e processo de tudo o que há na porta.
+fn chegaram(e: &mut Estado, t: Id, o: Id) -> Vec<(u64, u32, Id)> {
+    rodar(e, t);
+    if e.esperar_conclusoes(o, 100, Some(0)) != Ok(Some(0)) {
+        return Vec::new();
+    }
+    e.pegar_conclusoes(t).iter().map(|c| (c.chave, c.bytes, c.onde as Id)).collect()
+}
+
+#[test]
+fn avisos_e_limites_de_job() {
+    let (mut e, eu, t) = com_threads(1);
+    let (_, o) = porta(&mut e, eu, 0);
+    let ((hf, fora), (_, dentro)) = (criar(&mut e, eu, Tipo::Job(Job::default())), criar(&mut e, eu, Tipo::Job(Job::default())));
+    let filho = |e: &mut Estado| {
+        let p = e.criar_processo(Some(eu)).unwrap().0;
+        (p, e.criar_thread(p, 0, false).unwrap().0)
+    };
+    let ((a, ta), (b, _)) = (filho(&mut e), filho(&mut e));
+    e.associar(fora, a).unwrap();
+    // Ligar depois conta quem já estava lá; duas vezes, não pode.
+    assert_eq!((e.ligar_porta(fora, o, 1), e.ligar_porta(fora, o, 1)), (Ok(()), Err(Erro::Parametro)));
+    e.ligar_porta(dentro, o, 2).unwrap();
+    e.associar(dentro, a).unwrap();
+    e.associar(dentro, b).unwrap();
+    assert_eq!(chegaram(&mut e, t[0], o), [(1, 6, a), (2, 6, a), (2, 6, b), (1, 6, b)]);
+
+    // Vale o limite mais apertado, e cada processo só gera um aviso.
+    let mem = |n| Limites { memoria_do_processo: Some(n), ..Limites::default() };
+    assert_eq!(e.mudar_limites(fora, mem(0)), Err(Erro::Parametro));
+    e.mudar_limites(fora, mem(100)).unwrap();
+    e.mudar_limites(dentro, mem(50)).unwrap();
+    e.efetivou(a, 40);
+    assert_eq!((e.pode_efetivar(a, 10), e.pode_efetivar(a, 11), e.pode_efetivar(a, 11)), (Ok(()), Err(Erro::SemMemoria), Err(Erro::SemMemoria)));
+    assert_eq!(chegaram(&mut e, t[0], o), [(2, 9, a)]);
+    e.mudar_limites(dentro, Limites::default()).unwrap();
+    e.mudar_limites(fora, Limites { memoria_do_job: Some(60), ..Limites::default() }).unwrap();
+    e.efetivou(b, 15);
+    assert_eq!((e.pode_efetivar(b, 5), e.pode_efetivar(b, 6)), (Ok(()), Err(Erro::SemMemoria)));
+    assert_eq!(chegaram(&mut e, t[0], o), [(1, 10, b)]);
+    assert_eq!(e.job(fora).unwrap().picos, [40, 55]);
+
+    // Tempo: só conta quem roda, e o do job a partir de quando o limite foi dado.
+    rodar(&mut e, ta);
+    e.gastar(30);
+    let tempo = Limites { tempo_do_job: Some(20), avisar_no_fim: true, ..Limites::default() };
+    e.mudar_limites(fora, tempo).unwrap();
+    e.gastar(19);
+    assert!(e.vivo(a));
+    e.gastar(1);
+    e.gastar(50);
+    assert_eq!(chegaram(&mut e, t[0], o), [(1, 1, 0)]);
+    e.mudar_limites(dentro, Limites { tempo_do_processo: Some(110), ..Limites::default() }).unwrap();
+    rodar(&mut e, ta);
+    e.gastar(10);
+    assert_eq!(chegaram(&mut e, t[0], o), [(2, 2, a)]);
+    assert_eq!((e.job(dentro).unwrap().terminados, e.job(fora).unwrap().tempo), (1, 110));
+
+    // O job inteiro encerrado só avisa que ficou vazio; o que perdeu os handles se cala.
+    e.terminar_job(dentro, 9).unwrap();
+    assert_eq!(chegaram(&mut e, t[0], o), [(2, 4, 0), (1, 4, 0)]);
+    let (c, _) = filho(&mut e);
+    e.associar(fora, c).unwrap();
+    e.fechar(eu, hf).unwrap();
+    assert_eq!(chegaram(&mut e, t[0], o), [(1, 6, c)]);
+    e.encerrar_processo(c, 0);
+    assert_eq!(chegaram(&mut e, t[0], o), []);
+}
+
+/// O aviso de job vazio é um só: enquanto espera na porta, os seguintes se juntam nele, que volta
+/// ao fim da fila quando é lido.
+#[test]
+fn aviso_de_vazio_nao_se_repete() {
+    let (mut e, eu, t) = com_threads(1);
+    let (_, o) = porta(&mut e, eu, 0);
+    let (_, j) = criar(&mut e, eu, Tipo::Job(Job::default()));
+    e.ligar_porta(j, o, 1).unwrap();
+    let p: Vec<Id> = (0..3).map(|_| e.criar_processo(Some(eu)).unwrap().0).collect();
+    for p in &p {
+        e.associar(j, *p).unwrap();
+        e.encerrar_processo(*p, 0);
+    }
+    let [a, b, c] = p[..] else { unreachable!() };
+    assert_eq!(chegaram(&mut e, t[0], o), [(1, 6, a), (1, 7, a), (1, 4, 0), (1, 6, b), (1, 7, b), (1, 6, c), (1, 7, c)]);
+    assert_eq!(chegaram(&mut e, t[0], o), [(1, 4, 0)]);
+    assert_eq!(chegaram(&mut e, t[0], o), []);
+}
+
+/// Quem entra em um job que assim passa do limite de memória é avisado, e fica.
+#[test]
+fn entrar_acima_do_limite() {
+    let (mut e, eu, t) = com_threads(1);
+    let (_, o) = porta(&mut e, eu, 0);
+    let ((_, fora), (_, dentro)) = (criar(&mut e, eu, Tipo::Job(Job::default())), criar(&mut e, eu, Tipo::Job(Job::default())));
+    let p = [0; 2].map(|_| e.criar_processo(Some(eu)).unwrap().0);
+    e.efetivou(p[0], 10);
+    e.efetivou(p[1], 100);
+    e.ligar_porta(fora, o, 1).unwrap();
+    e.ligar_porta(dentro, o, 2).unwrap();
+    e.associar(fora, p[0]).unwrap();
+    e.associar(dentro, p[0]).unwrap();
+    let mem = |n| Limites { memoria_do_job: Some(n), ..Limites::default() };
+    e.mudar_limites(fora, mem(50)).unwrap();
+    e.mudar_limites(dentro, mem(50)).unwrap();
+    chegaram(&mut e, t[0], o);
+    e.associar(dentro, p[1]).unwrap();
+    assert_eq!(chegaram(&mut e, t[0], o), [(2, 6, p[1]), (1, 6, p[1]), (2, 10, p[1])]);
+    // Já avisou: a recusa seguinte é calada, até ele entrar em outro job.
+    assert_eq!(e.pode_efetivar(p[1], 1), Err(Erro::SemMemoria));
+    assert_eq!(chegaram(&mut e, t[0], o), []);
+    let (_, outro) = criar(&mut e, eu, Tipo::Job(Job::default()));
+    e.associar(outro, p[1]).unwrap();
+    assert_eq!((e.pode_efetivar(p[1], 1), e.pode_efetivar(p[1], 1)), (Err(Erro::SemMemoria), Err(Erro::SemMemoria)));
+    assert_eq!(chegaram(&mut e, t[0], o), [(2, 10, p[1])]);
+}
+
+#[test]
+fn variaveis_por_thread() {
+    let (mut l, mut a, mut b) = (Lugares::novo(), Bloco::novo(), Bloco::novo());
+    assert_eq!((l.pegar(), l.pegar(), l.soltar(0), l.soltar(0), l.pegar()), (Some(0), Some(1), true, false, Some(0)));
+    assert!(a.por(&l, 0, 7) && b.por(&l, 0, 8));
+    assert_eq!((a.ler(&l, 0), b.ler(&l, 0), a.ler(&l, 1)), (Some(7), Some(8), Some(0)));
+    // Quem pega o lugar de novo não vê o que ficou, em nenhuma thread.
+    assert_eq!((l.soltar(0), l.pegar()), (true, Some(0)));
+    assert_eq!((a.ler(&l, 0), b.ler(&l, 0)), (Some(0), Some(0)));
+    assert_eq!((a.ler(&l, LUGARES), a.por(&l, LUGARES, 1)), (None, false));
+    // O que foi posto com o lugar livre some só para quem o pediu.
+    assert!(l.soltar(0) && a.por(&l, 0, 11) && b.por(&l, 0, 22));
+    let n = l.pegar().unwrap();
+    a.zerar(n);
+    assert_eq!((n, a.ler(&l, 0), b.ler(&l, 0)), (0, Some(0), Some(22)));
+    (2..LUGARES).for_each(|n| assert_eq!(l.pegar(), Some(n)));
+    assert_eq!(l.pegar(), None);
 }

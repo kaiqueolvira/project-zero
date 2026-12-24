@@ -13,11 +13,15 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 mod canais;
+mod conclusao;
 mod guarda;
+mod limites;
 mod sessoes;
 mod temporizador;
 pub use canais::*;
+pub use conclusao::*;
 pub use guarda::Aviso;
+pub use limites::*;
 
 pub type Id = u32;
 
@@ -104,6 +108,8 @@ pub enum Tipo {
     Chave { aberta: u32 },
     /// Mudanças do registro que valem juntas.
     Transacao(u32),
+    /// Porta de conclusão.
+    Conclusao(Box<Conclusoes>),
     /// Ponto de conversa da rede, com o número dele na pilha (spec R01).
     Soquete(u32),
 }
@@ -117,6 +123,15 @@ pub struct Limites {
     pub pode_sair: bool,
     /// Processo novo sempre fica fora do job.
     pub sempre_sai: bool,
+    /// Páginas efetivadas de cada processo e do job inteiro.
+    pub memoria_do_processo: Option<u64>,
+    pub memoria_do_job: Option<u64>,
+    /// Tempo no código do programa, em 1/1024 s: de cada processo e, a partir de quando o limite
+    /// foi dado, do job inteiro.
+    pub tempo_do_processo: Option<u64>,
+    pub tempo_do_job: Option<u64>,
+    /// No fim do tempo do job, só avisa, em vez de encerrar os processos.
+    pub avisar_no_fim: bool,
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -125,8 +140,18 @@ pub struct Job {
     pub pai: Option<Id>,
     pub ativos: u32,
     pub total: u32,
+    /// Encerrados por passar de um limite.
     pub terminados: u32,
     pub limites: Limites,
+    /// Porta que recebe os avisos, com a chave deste job.
+    porta: Option<(Id, u64)>,
+    /// Se o aviso de vazio ainda está na porta, e se outro se juntou a ele.
+    vazio: (bool, bool),
+    /// Tempo que os processos já gastaram, em 1/1024 s.
+    pub tempo: u64,
+    pub acaba_em: Option<u64>,
+    /// Maior uso de páginas de um processo e do job inteiro.
+    pub picos: [u64; 2],
 }
 
 /// Threads, com o processo de cada uma, e processos, com o código de saída.
@@ -141,7 +166,8 @@ impl Tipo {
     fn aceita(&self, op: Operacao) -> bool {
         use Operacao::*;
         match op {
-            Esperar => true,
+            // Os avisos de uma porta de conclusão só saem por `esperar_conclusoes`.
+            Esperar => !matches!(self, Tipo::Conclusao(_)),
             MudarEvento | LimparEvento | PulsarEvento => matches!(self, Tipo::Evento { .. }),
             SoltarMutex => matches!(self, Tipo::Mutex { .. }),
             SoltarSemaforo => matches!(self, Tipo::Semaforo { .. }),
@@ -203,6 +229,11 @@ struct Thread {
     afinidade: u64,
     /// Ficha emprestada, que vale no lugar da do processo.
     representa: Option<Id>,
+    /// Porta de conclusão de onde veio o que ela faz agora.
+    porta: Option<Id>,
+    /// Quantos avisos ela aceita de uma vez e os que recebeu.
+    quer: usize,
+    conclusoes: Vec<Conclusao>,
     /// Pulsos já gastos da vez, quando foi interrompida no meio dela.
     gastos: u64,
 }
@@ -236,6 +267,13 @@ struct Processo {
     a_caminho: usize,
     afinidade: u64,
     sem_aumento: bool,
+    /// Páginas efetivadas e tempo gasto no código do programa, em 1/1024 s.
+    paginas: u64,
+    tempo: u64,
+    /// Já se avisou que faltou memória a ele por um limite de job.
+    avisou: bool,
+    /// O job inteiro foi encerrado: a saída deste não é avisada.
+    calado: bool,
 }
 
 #[derive(Default)]
@@ -300,8 +338,9 @@ impl Estado {
         o.referencias -= 1;
         if o.referencias == 0 {
             match self.objetos.remove(&id).map(|o| o.tipo) {
-                Some(Tipo::Job(Job { pai: Some(outro), .. }) | Tipo::Thread { processo: outro, .. }) => {
-                    self.soltar(outro);
+                Some(Tipo::Thread { processo, .. }) => self.soltar(processo),
+                Some(Tipo::Job(j)) => {
+                    j.pai.into_iter().chain(j.porta.map(|p| p.0)).for_each(|o| self.soltar(o));
                 }
                 Some(Tipo::Secao(_)) => self.secoes_mortas.push(id),
                 Some(Tipo::Temporizador { .. }) => self.armados.retain(|a| *a != id),
@@ -333,6 +372,9 @@ impl Estado {
             }
             if matches!(self.tipo(id), Some(Tipo::Porta(_) | Tipo::Canal(_))) {
                 self.fechar_ligacoes(id);
+            }
+            if matches!(self.tipo(id), Some(Tipo::Conclusao(_))) {
+                self.fechar_conclusoes(id);
             }
         }
         self.soltar(id);
@@ -618,6 +660,7 @@ impl Estado {
             Tipo::Processo { codigo, .. } | Tipo::Thread { codigo, .. } => codigo.is_some(),
             Tipo::Porta(p) => p.pronta(),
             Tipo::Canal(c) => c.pronto(),
+            Tipo::Conclusao(f) => self.porta_pronta(objeto, f, thread),
             Tipo::Job(_) | Tipo::Secao(_) | Tipo::Ficha(_) | Tipo::Chave { .. } | Tipo::Transacao(_) | Tipo::Soquete(_) => false,
         }
     }
@@ -632,6 +675,7 @@ impl Estado {
                 *vezes += 1;
                 return core::mem::take(abandonado);
             }
+            Tipo::Conclusao(_) => self.tomar_conclusoes(objeto, thread),
             // Uma porta ou um canal continua pronto até alguém atender ou receber.
             _ => {}
         }
@@ -686,10 +730,13 @@ impl Estado {
             let o = self.objetos.get_mut(o).expect("conferido acima");
             // Fechar o handle durante a espera não pode destruir o objeto.
             o.referencias += 1;
-            o.fila.push_back(thread);
         }
+        objetos.iter().for_each(|o| self.por_na_fila(*o, thread));
         let ate = limite.map(|l| self.agora.saturating_add(l));
-        self.threads.get_mut(&thread).expect("atual").espera = Some(Espera { objetos, todos, ate });
+        let t = self.threads.get_mut(&thread).expect("atual");
+        t.espera = Some(Espera { objetos, todos, ate });
+        let porta = t.porta;
+        self.vagar_porta(porta);
         Ok(None)
     }
 
@@ -753,9 +800,7 @@ impl Estado {
         } else if ate.is_some_and(|a| a <= self.agora) {
             self.acordar(thread, TEMPO_ESGOTADO);
         } else {
-            for o in &objetos {
-                self.objetos.get_mut(o).expect("em espera").fila.push_back(thread);
-            }
+            objetos.iter().for_each(|o| self.por_na_fila(*o, thread));
         }
         Ok(antes)
     }
@@ -857,7 +902,10 @@ impl Estado {
         let afinidade = pai.map_or(u64::MAX, |p| p.afinidade);
         self.processos.insert(
             id,
-            Processo { objeto, handles: Vec::new(), threads: 0, codigo: None, job: None, ficha: None, a_caminho: 0, afinidade, sem_aumento: false },
+            Processo {
+                objeto, handles: Vec::new(), threads: 0, codigo: None, job: None, ficha: None, a_caminho: 0, afinidade, sem_aumento: false, paginas: 0,
+                tempo: 0, avisou: false, calado: false,
+            },
         );
         // O filho é quem o pai é, sem o que a thread do pai tenha emprestado.
         if let Some(f) = dono.and_then(|d| self.ficha_do_processo(d)).and_then(|f| self.ficha(f).ok()).cloned() {
@@ -908,7 +956,7 @@ impl Estado {
             id,
             Thread {
                 processo, objeto, prioridade, espera: None, resultado: 0, suspensa: 0, aumento: 0,
-                sem_aumento, afinidade, gastos: 0, representa: None,
+                sem_aumento, afinidade, gastos: 0, representa: None, porta: None, quer: 0, conclusoes: Vec::new(),
             },
         );
         self.escala.por(id, prioridade, self.agora);
@@ -930,6 +978,7 @@ impl Estado {
         }
         self.escala.novas = true;
         self.threads_mortas.push((thread, t.processo));
+        self.vagar_porta(t.porta);
         let abandonados: Vec<Id> = self
             .objetos
             .iter_mut()
@@ -948,7 +997,7 @@ impl Estado {
         if p.threads == 0 {
             let codigo = p.codigo.unwrap_or(codigo);
             let p = self.processos.remove(&t.processo).expect("conferido");
-            self.sair_do_job(p.job);
+            self.sair_do_job(p.job, t.processo, codigo, p.calado);
             p.ficha.into_iter().for_each(|f| self.soltar(f));
             p.handles.into_iter().flatten().for_each(|h| self.soltar_handle(h.objeto));
             self.terminar_objeto(p.objeto, codigo);
@@ -974,7 +1023,7 @@ impl Estado {
         if p.threads == 0 {
             // Ainda em construção: não há thread cuja saída o encerre.
             let p = self.processos.remove(&processo).expect("conferido");
-            self.sair_do_job(p.job);
+            self.sair_do_job(p.job, processo, codigo, p.calado);
             p.ficha.into_iter().for_each(|f| self.soltar(f));
             p.handles.into_iter().flatten().for_each(|h| self.soltar_handle(h.objeto));
             self.terminar_objeto(p.objeto, codigo);
@@ -1093,12 +1142,6 @@ impl Estado {
         }
     }
 
-    pub fn mudar_limites(&mut self, objeto: Id, l: Limites) -> Result<(), Erro> {
-        self.job(objeto)?;
-        self.job_mut(objeto).limites = l;
-        Ok(())
-    }
-
     /// O job e todos os de fora dele.
     fn cadeia(&self, de: Option<Id>) -> Vec<Id> {
         core::iter::successors(de, |j| self.job(*j).ok()?.pai).collect()
@@ -1154,16 +1197,26 @@ impl Estado {
         for &j in &novos {
             let x = self.job(j)?;
             if x.limites.ativos.is_some_and(|m| x.ativos >= m) {
+                self.avisar_do_job(j, aviso::ATIVOS_DEMAIS, 0);
+                return Err(Erro::Cota);
+            }
+            // O tempo dele já acabou.
+            if x.acaba_em.is_some_and(|a| x.tempo >= a) {
                 return Err(Erro::Cota);
             }
         }
-        for j in novos {
+        for &j in &novos {
             let x = self.job_mut(j);
             x.ativos += 1;
             x.total += 1;
         }
         self.objetos.get_mut(&job).expect("conferido").referencias += 1;
-        self.processos.get_mut(&processo).expect("conferido").job = Some(job);
+        let p = self.processos.get_mut(&processo).expect("conferido");
+        p.job = Some(job);
+        let paginas = p.paginas;
+        self.anotar_picos(Some(job), paginas);
+        novos.iter().for_each(|j| self.avisar_do_job(*j, aviso::ENTROU, processo));
+        self.avisar_se_nao_cabe(&novos, processo);
         if let Some(a) = antes {
             self.soltar(a);
         }
@@ -1190,19 +1243,10 @@ impl Estado {
     pub fn terminar_job(&mut self, job: Id, codigo: u32) -> Result<(), Erro> {
         self.job(job)?;
         for p in self.processos_do_job(job) {
+            self.processos.get_mut(&p).expect("listado").calado = true;
             self.encerrar_processo(p, codigo);
         }
         Ok(())
-    }
-
-    /// Tira das contas um processo que acabou.
-    fn sair_do_job(&mut self, job: Option<Id>) {
-        for j in self.cadeia(job) {
-            self.job_mut(j).ativos -= 1;
-        }
-        if let Some(j) = job {
-            self.soltar(j);
-        }
     }
 
     /// Threads (com o processo) e processos (com o código) encerrados, para o kernel liberar a memória. Quem ainda

@@ -1,6 +1,6 @@
 //! Dispositivos virtio 1.x por PCI: bloco, rede e vídeo (spec D02) e tela de toque (spec D08).
 //!
-//! O disco faz um pedido por vez. O vídeo só é testado no início.
+//! O disco faz vários pedidos ao mesmo tempo. O vídeo só é testado no início.
 
 use crate::celula::Celula;
 use crate::cpu;
@@ -49,10 +49,6 @@ impl Fila {
         self.m.gravar(OFERTA + 2, vez.wrapping_add(1));
         fence(SeqCst);
         self.aviso.gravar(0, self.numero);
-    }
-
-    fn pronta(&self) -> bool {
-        self.m.ler::<u16>(USADOS + 2) != self.feitos
     }
 
     /// Espera o pedido terminar, com limite, e devolve quantos bytes o dispositivo escreveu.
@@ -187,51 +183,98 @@ impl Dispositivo {
     }
 }
 
-/// Disco virtio, com um pedido por vez.
+/// Disco virtio. Cada pedido usa uma vaga, com três itens da fila e um cabeçalho próprios; o disco
+/// os termina na ordem que quiser.
 pub struct Bloco {
     fila: Fila,
     m: Troca,
+    itens: u16,
+    /// Vagas sem pedido.
+    livres: Vec<u16>,
 }
 
 impl Bloco {
+    const ITENS: u16 = 64;
+    const OFERTA: usize = 1024;
+    const USADOS: usize = 2048;
+    /// Pedidos ao mesmo tempo, se a fila do disco deixar.
+    const VAGAS: u16 = 16;
+    /// Bytes de cada cabeçalho, com a resposta do disco no meio.
+    const CADA: usize = 32;
     const ESTADO: usize = 16;
 
     pub fn abrir(l: Lugar) -> Resultado<Disco> {
         let d = Dispositivo::abrir(l, 1 << 9)?;
         pci::ligar_msix(l, VETOR_DISCO)?;
-        let fila = d.fila(0, true)?;
+        d.comum.gravar(22, 0u16);
+        // O tamanho da fila é sempre uma potência de dois.
+        let itens = d.comum.ler::<u16>(24).clamp(ITENS, Self::ITENS);
+        let fila = d.fila_de(0, true, itens, Self::OFERTA, Self::USADOS)?;
         d.pronto();
         let p = d.proprio.ok_or("sem tamanho do disco")?;
         let setores = u64::from(p.ler::<u32>(0)) | u64::from(p.ler::<u32>(4)) << 32;
-        let b = Bloco { fila, m: Troca::nova(PAGINA as usize)? };
+        let livres = (0..Self::VAGAS.min(itens / 3)).collect();
+        let b = Bloco { fila, m: Troca::nova(PAGINA as usize)?, itens, livres };
         Disco::novo(Meio::Virtio(b), setores, d.aceitos & 1 << 9 != 0)
     }
 
+    /// Quantos pedidos ainda cabem agora.
+    pub fn vagas(&self) -> usize {
+        self.livres.len()
+    }
+
+    /// Só com vaga.
     pub fn oferecer(&mut self, p: Pedido) {
         let (tipo, setor, dados) = match p {
             Pedido::Ler { setor, onde, bytes } => (0u32, setor, Some((onde, bytes, true))),
             Pedido::Gravar { setor, onde, bytes } => (1, setor, Some((onde, bytes, false))),
             Pedido::Guardar => (4, 0, None),
         };
-        self.m.gravar(0, tipo);
-        self.m.gravar(4, 0u32);
-        self.m.gravar(8, setor);
-        self.m.gravar(Self::ESTADO, 0xffu8);
-        let f = self.m.fisico;
-        let (inicio, fim) = ((f, 16, false), (f + Self::ESTADO as u64, 1, true));
-        match dados {
-            Some(d) => self.fila.oferecer(&[inicio, d, fim]),
-            None => self.fila.oferecer(&[inicio, fim]),
+        let vaga = self.livres.pop().expect("pedido sem vaga");
+        let cabeca = usize::from(vaga) * Self::CADA;
+        self.m.gravar(cabeca, tipo);
+        self.m.gravar(cabeca + 4, 0u32);
+        self.m.gravar(cabeca + 8, setor);
+        self.m.gravar(cabeca + Self::ESTADO, 0xffu8);
+        let e = self.m.fisico + cabeca as u64;
+        let primeiro = vaga * 3;
+        let (inicio, fim): (Pedaco, Pedaco) = ((e, 16, false), (e + Self::ESTADO as u64, 1, true));
+        let f = &self.fila.m;
+        let por = |item: u16, (e, n, escreve): Pedaco, segue: Option<u16>| {
+            let i = usize::from(item) * 16;
+            f.gravar(i, e);
+            f.gravar(i + 8, n);
+            f.gravar(i + 12, u16::from(segue.is_some()) | u16::from(escreve) << 1);
+            f.gravar(i + 14, segue.unwrap_or(0));
+        };
+        por(primeiro, inicio, Some(primeiro + if dados.is_some() { 1 } else { 2 }));
+        if let Some(d) = dados {
+            por(primeiro + 1, d, Some(primeiro + 2));
         }
+        por(primeiro + 2, fim, None);
+        let vez: u16 = f.ler(Self::OFERTA + 2);
+        f.gravar(Self::OFERTA + 4 + usize::from(vez % self.itens) * 2, primeiro);
+        // O dispositivo só pode ver a contagem depois do pedido completo.
+        fence(SeqCst);
+        f.gravar(Self::OFERTA + 2, vez.wrapping_add(1));
+        fence(SeqCst);
+        self.fila.aviso.gravar(0, self.fila.numero);
     }
 
+    /// Se algum pedido terminou.
     pub fn pronto(&self) -> bool {
-        self.fila.pronta()
+        self.fila.m.ler::<u16>(Self::USADOS + 2) != self.fila.feitos
     }
 
+    /// Resultado do próximo pedido terminado.
     pub fn colher(&mut self) -> Resultado<()> {
-        self.fila.terminar(false)?;
-        match self.m.ler::<u8>(Self::ESTADO) {
+        fence(SeqCst);
+        let onde = Self::USADOS + 4 + usize::from(self.fila.feitos % self.itens) * 8;
+        let vaga = self.fila.m.ler::<u32>(onde) / 3;
+        self.fila.feitos = self.fila.feitos.wrapping_add(1);
+        let vaga = u16::try_from(vaga).ok().filter(|v| *v < Self::VAGAS && !self.livres.contains(v)).ok_or("o disco terminou o que ninguém pediu")?;
+        self.livres.push(vaga);
+        match self.m.ler::<u8>(usize::from(vaga) * Self::CADA + Self::ESTADO) {
             0 => Ok(()),
             _ => Err("o disco informou erro"),
         }

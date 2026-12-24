@@ -32,5 +32,20 @@ extern "C" fn inicio(_: u64) -> ! {
     assert_eq!(mudar_teclado(0), 1);
     diga!("[teclas] agora a americana");
     assert_eq!(ler_letra(60_000), Some(';'));
+    // A trava numérica muda o que o teclado numérico dá.
+    diga!("[teclas] agora as travas");
+    let mut antes = 0;
+    loop {
+        let t = travas();
+        if t != antes {
+            diga!("[teclas] travas {t}");
+            antes = t;
+        }
+        match ler_letra(100) {
+            Some('\n') => break,
+            Some(c) => diga!("[teclas] leu {c}"),
+            None => {}
+        }
+    }
     sair(0)
 }

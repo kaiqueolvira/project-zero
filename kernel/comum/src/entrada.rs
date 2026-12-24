@@ -47,7 +47,86 @@ pub struct Teclado {
     /// Bytes a ignorar da tecla Pause, que manda uma sequência só dela.
     ignorar: u8,
     maiusculas: [bool; 2],
-    trava: bool,
+    travas: Travas,
+    /// Teclas de trava apertadas: a repetição delas não conta.
+    presas: [bool; 3],
+}
+
+/// As três travas, que são também as luzes do teclado.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Travas {
+    pub rolagem: bool,
+    pub numerica: bool,
+    pub maiusculas: bool,
+}
+
+impl Travas {
+    /// Como vão ao teclado PS/2 e aos programas.
+    pub fn bits(self) -> u8 {
+        u8::from(self.rolagem) | u8::from(self.numerica) << 1 | u8::from(self.maiusculas) << 2
+    }
+
+    /// Como vão ao teclado USB.
+    pub fn bits_usb(self) -> u8 {
+        u8::from(self.numerica) | u8::from(self.maiusculas) << 1 | u8::from(self.rolagem) << 2
+    }
+}
+
+/// Conversa que acende as luzes de um teclado PS/2: o comando, a confirmação, as luzes e outra
+/// confirmação. Nada aqui espera: cada resposta diz o próximo byte a mandar.
+#[derive(Default)]
+pub struct Luzes {
+    acesas: u8,
+    passo: Passo,
+    repetidas: u8,
+}
+
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+enum Passo {
+    #[default]
+    Parado,
+    Comando,
+    Valor(u8),
+}
+
+impl Luzes {
+    const COMANDO: u8 = 0xed;
+
+    /// Pede as luzes `quer`. Devolve o byte a mandar, se a conversa pode começar agora.
+    pub fn acertar(&mut self, quer: Travas) -> Option<u8> {
+        if self.passo != Passo::Parado || quer.bits() == self.acesas {
+            return None;
+        }
+        self.passo = Passo::Comando;
+        self.repetidas = 0;
+        Some(Self::COMANDO)
+    }
+
+    /// Trata um byte do teclado. Devolve o próximo byte a mandar.
+    pub fn resposta(&mut self, b: u8, quer: Travas) -> Option<u8> {
+        match (b, self.passo) {
+            (_, Passo::Parado) => None,
+            (0xfa, Passo::Comando) => {
+                self.passo = Passo::Valor(quer.bits());
+                Some(quer.bits())
+            }
+            (0xfa, Passo::Valor(v)) => {
+                (self.acesas, self.passo) = (v, Passo::Parado);
+                // As travas podem ter mudado no meio da conversa.
+                self.acertar(quer)
+            }
+            // O teclado pede para repetir. Se insiste, não tem luzes.
+            (0xfe, passo) => {
+                self.repetidas += 1;
+                if self.repetidas > 3 {
+                    (self.acesas, self.passo) = (quer.bits(), Passo::Parado);
+                    return None;
+                }
+                Some(if let Passo::Valor(v) = passo { v } else { Self::COMANDO })
+            }
+            _ => None,
+        }
+    }
 }
 
 // Disposição americana, a partir do código 0. Zero = sem letra.
@@ -55,7 +134,8 @@ const NORMAL: &[u8; 58] = b"\0\x1b1234567890-=\x08\tqwertyuiop[]\n\0asdfghjkl;'`
 const COM_SHIFT: &[u8; 58] = b"\0\x1b!@#$%^&*()_+\x08\tQWERTYUIOP{}\n\0ASDFGHJKL:\"~\0|ZXCVBNM<>?\0*\0 ";
 
 /// Letra da tecla, e se é um acento que espera a próxima. Medido no Windows.
-fn letra(d: Disposicao, codigo: u8, shift: bool, trava: bool, altgr: bool) -> Option<(char, bool)> {
+fn letra(d: Disposicao, codigo: u8, shift: bool, travas: Travas, altgr: bool) -> Option<(char, bool)> {
+    let trava = travas.maiusculas;
     let brasileira = d == Disposicao::Brasileira;
     // Na americana, o Alt da direita é um Alt comum.
     if altgr && brasileira {
@@ -81,6 +161,16 @@ fn letra(d: Disposicao, codigo: u8, shift: bool, trava: bool, altgr: bool) -> Op
     }
     let par = |a, b| if shift { b } else { a };
     let c = match codigo {
+        // Teclado numérico: com a trava, números; sem ela ou com Shift, setas e companhia.
+        0x47..=0x53 if !matches!(codigo, 0x4a | 0x4e) => {
+            if shift || !travas.numerica {
+                return None;
+            }
+            match codigo {
+                0x53 if brasileira => ',',
+                _ => b"789-456+1230."[usize::from(codigo - 0x47)].into(),
+            }
+        }
         // Iguais nas duas: o teclado numérico e a tecla ao lado do Shift esquerdo.
         0x4a => '-',
         0x4e => '+',
@@ -144,9 +234,8 @@ impl Teclado {
         }
     }
 
-    /// A trava de maiúsculas está ligada.
-    pub fn trava(&self) -> bool {
-        self.trava
+    pub fn travas(&self) -> Travas {
+        self.travas
     }
 
     pub fn byte(&mut self, b: u8) -> Option<Tecla> {
@@ -191,12 +280,26 @@ impl Teclado {
         match base {
             0x2a => self.maiusculas[0] = !solta,
             0x36 => self.maiusculas[1] = !solta,
-            0x3a if !solta => self.trava = !self.trava,
             _ => {}
         }
+        self.travar(base, solta);
         let shift = self.maiusculas[0] || self.maiusculas[1];
-        let l = letra(self.disposicao, base, shift, self.trava, self.altgr);
+        let l = letra(self.disposicao, base, shift, self.travas, self.altgr);
         Some(self.pronta(base, solta, l))
+    }
+
+    fn travar(&mut self, codigo: u8, solta: bool) {
+        let t = &mut self.travas;
+        let (i, trava) = match codigo {
+            0x3a => (0, &mut t.maiusculas),
+            0x45 => (1, &mut t.numerica),
+            0x46 => (2, &mut t.rolagem),
+            _ => return,
+        };
+        // Segurar a tecla a repete; só o primeiro aperto conta.
+        if !core::mem::replace(&mut self.presas[i], !solta) && !solta {
+            *trava = !*trava;
+        }
     }
 
     /// Só tecla apertada mexe no acento à espera.

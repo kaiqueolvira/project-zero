@@ -35,7 +35,7 @@ impl Tipo {
             Tipo::Evento { .. } | Tipo::Arquivo { .. } | Tipo::Soquete(_) => &DE_EVENTO,
             Tipo::Mutex { .. } => &DE_MUTEX,
             Tipo::Semaforo { .. } => &DE_SEMAFORO,
-            Tipo::Temporizador { .. } => &DE_TEMPORIZADOR,
+            Tipo::Temporizador { .. } | Tipo::Conclusao(_) => &DE_TEMPORIZADOR,
             Tipo::Processo { .. } => &DE_PROCESSO,
             Tipo::Thread { .. } => &DE_THREAD,
             Tipo::Job(_) => &DE_JOB,
@@ -103,6 +103,12 @@ impl Estado {
 
     pub fn tem_privilegio(&self, processo: Id, qual: u32) -> Result<(), Erro> {
         if self.valendo(processo).is_none_or(|f| f.tem(qual)) { Ok(()) } else { Err(Erro::FaltaPrivilegio) }
+    }
+
+    /// Se quem pede pode pôr um processo nesta classe. Só a de tempo real exige privilégio, porque
+    /// quem está nela pode parar o computador.
+    pub fn pode_a_classe(&self, processo: Id, classe: Classe) -> Result<(), Erro> {
+        if classe == Classe::TempoReal { self.tem_privilegio(processo, PRIVILEGIO_PRIORIDADE) } else { Ok(()) }
     }
 
     /// Dá ao processo uma cópia só dele da ficha, e protege o processo com ela.

@@ -12,8 +12,10 @@ use alloc::vec::Vec;
 use basculante_comum::acessos::{Operacao as Op, TUDO};
 use basculante_comum::arquivos::{Disposicao, ACRESCENTAR, EXCLUIR, GRAVAR_DADOS, LER_DADOS};
 use basculante_comum::entrada::Disposicao as Impressas;
-use basculante_comum::estado::{Erro, Id, Limites, Tipo, MAXIMO_ESPERA, TEMPO_ESGOTADO};
+use basculante_comum::estado::{Conclusao, Erro, Id, Limites, Tipo, MAXIMO_CONCLUSOES, MAXIMO_ESPERA, TEMPO_ESGOTADO};
+use basculante_comum::PAGINA;
 use basculante_comum::prioridade::Classe;
+use basculante_comum::pulso::{de_100_ns, em_100_ns};
 use basculante_comum::seguranca::PRIVILEGIO_DAR_FICHA;
 use basculante_comum::regioes::{acesso_aberto, Secao, Situacao, LEITURA};
 
@@ -153,6 +155,105 @@ fn talvez_parar(r: Result<u64, Erro>) -> Result<u64, Erro> {
 
 fn classe(n: u64) -> Result<Classe, Erro> {
     Classe::TODAS.into_iter().find(|c| *c as u64 == n).ok_or(Erro::Parametro)
+}
+
+/// Limites de job que cabem em um número só.
+fn limites_simples(b: u64) -> Limites {
+    let bit = |n: u32| b & 1 << n != 0;
+    Limites {
+        ativos: bit(32).then_some(b as u32),
+        matar_ao_fechar: bit(33),
+        pode_sair: bit(34),
+        sempre_sai: bit(35),
+        avisar_no_fim: bit(40),
+        ..Limites::default()
+    }
+}
+
+/// Portas de conclusão: criar (0) com o máximo de threads trabalhando; pôr um aviso (1): chave,
+/// bytes com o erro na metade alta, e endereço; tirar avisos (2): onde gravar, quantos e limite.
+fn conclusoes([a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
+    /// Números por aviso: chave, bytes, erro e endereço.
+    const NUMEROS: usize = 4;
+    match a {
+        0 => criar(None, Tipo::porta_de_conclusao(curto(b)?), 0, 0),
+        1 => aqui(|x, p| {
+            let porta = x.estado.para_porta(p, handle(b)?)?;
+            let aviso = Conclusao { chave: c, bytes: d as u32, erro: (d >> 32) as u32, onde: e };
+            x.estado.postar(porta, aviso).map(|_| 0)
+        }),
+        2 => {
+            let quantas = usize::try_from(d).unwrap_or(usize::MAX).min(MAXIMO_CONCLUSOES);
+            let r = esperar(|x, p| {
+                let porta = x.estado.para_porta(p, handle(b)?)?;
+                x.estado.esperar_conclusoes(porta, quantas, limite(p, e))
+            })?;
+            match r {
+                TEMPO_ESGOTADO => return Ok(0),
+                0 => {}
+                _ => return Err(Erro::Terminou),
+            }
+            aqui(|x, p| {
+                let t = x.quem().0;
+                let v = x.estado.pegar_conclusoes(t);
+                for (i, a) in v.iter().enumerate() {
+                    let n = [a.chave, a.bytes.into(), a.erro.into(), a.onde];
+                    for (k, n) in n.into_iter().enumerate() {
+                        let onde = c.checked_add(((i * NUMEROS + k) * 8) as u64).ok_or(Erro::MemoriaInvalida)?;
+                        x.copiar_ao_usuario(p, onde, &n.to_le_bytes())?;
+                    }
+                }
+                Ok(v.len() as u64)
+            })
+        }
+        _ => Err(Erro::Parametro),
+    }
+}
+
+/// O que cabe só em mais de um número: mudar os limites do job (0), ler (1) e ligar a porta (2).
+fn job_por_inteiro(a: u64, b: u64, c: u64, d: u64) -> Result<u64, Erro> {
+    match a {
+        // Marcas da chamada 42, mais 36 a 39 para memória do processo e do job, em bytes, e tempo
+        // do processo e do job, em 100 ns, nesta ordem; 40 só avisa no fim do tempo do job.
+        0 => {
+            let mut v = [0u8; 40];
+            ler(&mut v, c, 40)?;
+            let n: [u64; 5] = core::array::from_fn(|i| u64::from_le_bytes(v[i * 8..][..8].try_into().expect("oito bytes")));
+            let se = |i: usize| (n[0] & 1 << (35 + i) != 0).then_some(n[i]);
+            com(b, Op::MudarLimites, |x, j| {
+                let l = Limites {
+                    memoria_do_processo: se(1).map(|v| v / PAGINA),
+                    memoria_do_job: se(2).map(|v| v / PAGINA),
+                    tempo_do_processo: se(3).map(de_100_ns),
+                    tempo_do_job: se(4).map(de_100_ns),
+                    ..limites_simples(n[0])
+                };
+                x.estado.mudar_limites(j, l).map(|_| 0)
+            })
+        }
+        // Processos, ativos, encerrados por limite, tempo gasto em 100 ns, e os maiores usos de
+        // memória de um processo e do job, em bytes.
+        1 => {
+            let n = com(b, Op::ConsultarJob, |x, j| {
+                let j = x.estado.job(j)?;
+                let [p, t] = j.picos;
+                Ok([j.total.into(), j.ativos.into(), j.terminados.into(), em_100_ns(j.tempo), p * PAGINA, t * PAGINA])
+            })?;
+            aqui(|x, p| {
+                n.iter().enumerate().try_for_each(|(i, v)| {
+                    let onde = c.checked_add(i as u64 * 8).ok_or(Erro::MemoriaInvalida)?;
+                    x.copiar_ao_usuario(p, onde, &v.to_le_bytes())
+                })?;
+                Ok(0)
+            })
+        }
+        2 => com(b, Op::MudarLimites, |x, j| {
+            let p = x.quem().1;
+            let porta = x.estado.para_porta(p, handle(c)?)?;
+            x.estado.ligar_porta(j, porta, d).map(|_| 0)
+        }),
+        _ => Err(Erro::Parametro),
+    }
 }
 
 fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
@@ -357,6 +458,7 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
             15 => processos::com(|x| x.arquivos.as_ref().map_or(0, |f| f.letras.into())),
             // Soquetes que algum programa ainda usa.
             16 => processos::com(|x| x.rede.r.em_uso()) as u64,
+            17 => crate::disco::mais_juntos() as u64,
             _ => return Err(Erro::Parametro),
         }),
         24 => aqui(|x, p| x.liberar(p, a, b, curto(c)?).map(|_| 0)),
@@ -457,14 +559,7 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
         // Limites: máximo de processos no número baixo; bit 32 liga esse limite, 33 encerra tudo
         // ao fechar, 34 deixa sair, 35 deixa os filhos sempre de fora.
         42 => com(a, Op::MudarLimites, |x, j| {
-            let bit = |n: u32| b & 1 << n != 0;
-            let l = Limites {
-                ativos: bit(32).then_some(b as u32),
-                matar_ao_fechar: bit(33),
-                pode_sair: bit(34),
-                sempre_sai: bit(35),
-            };
-            x.estado.mudar_limites(j, l).map(|_| 0)
+            x.estado.mudar_limites(j, limites_simples(b)).map(|_| 0)
         }),
         // Processos encerrados pelo job, ativos (bit 16) e quantos já passaram (bit 32).
         43 => com(a, Op::ConsultarJob, |x, j| {
@@ -567,6 +662,19 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
             };
             entrada::mudar_disposicao(nova).map(|d| d as u64).ok_or(Erro::NaoSuportado)
         }
+        126 => conclusoes([a, b, c, d, e]),
+        127 => job_por_inteiro(a, b, c, d),
+        // Bloco de variáveis da thread, que o registrador GS alcança: ler (0) e mudar (1).
+        128 => aqui(|x, _| match a {
+            0 => Ok(x.bloco()),
+            1 if b < FIM_DO_USUARIO => {
+                x.mudar_bloco(b);
+                Ok(0)
+            }
+            _ => Err(Erro::Parametro),
+        }),
+        // Travas do teclado: 1 rolagem, 2 numérica, 4 maiúsculas.
+        129 => Ok(entrada::travas().bits().into()),
         _ => Err(Erro::ChamadaInvalida),
     }
 }
@@ -685,7 +793,11 @@ fn mudar_propriedade(h: u64, qual: u64, v: u64) -> Result<u64, Erro> {
     match qual {
         0 => {
             let c = classe(v)?;
-            com(h, Op::MudarClasse, |x, o| x.estado.mudar_classe(o, c)).map(|_| 0)
+            aqui(|x, p| {
+                let o = objeto(x, h, Op::MudarClasse)?;
+                x.estado.pode_a_classe(p, c)?;
+                x.estado.mudar_classe(o, c).map(|_| 0)
+            })
         }
         1 => com(h, Op::MudarNivel, |x, o| x.estado.mudar_nivel(o, v as i32)).map(|_| 0),
         2 => com_id(h, Op::MudarAfinidade, |x, p| x.estado.mudar_afinidade(p, v)).map(|_| 0),

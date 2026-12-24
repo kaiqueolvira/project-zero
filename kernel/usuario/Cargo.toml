@@ -155,3 +155,18 @@ test = false
 name = "pulso"
 path = "src/bin/pulso.rs"
 test = false
+
+[[bin]]
+name = "jobs"
+path = "src/bin/jobs.rs"
+test = false
+
+[[bin]]
+name = "real"
+path = "src/bin/real.rs"
+test = false
+
+[[bin]]
+name = "varios"
+path = "src/bin/varios.rs"
+test = false

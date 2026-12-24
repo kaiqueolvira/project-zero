@@ -19,6 +19,8 @@ const GENERICOS: u32 = 0xf000_0000;
 pub const PRIVILEGIO_CRIAR_FICHA: u32 = 2;
 pub const PRIVILEGIO_AUDITORIA: u32 = 8;
 pub const PRIVILEGIO_TOMAR_POSSE: u32 = 9;
+/// Aumentar a prioridade base de um processo.
+pub const PRIVILEGIO_PRIORIDADE: u32 = 14;
 pub const PRIVILEGIO_RESTAURAR: u32 = 18;
 pub const PRIVILEGIO_DEPURAR: u32 = 20;
 pub const PRIVILEGIO_ATRAVESSAR: u32 = 23;

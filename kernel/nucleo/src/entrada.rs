@@ -9,13 +9,17 @@ use crate::processos;
 use crate::relogio;
 use basculante_comum::acpi::Controladores;
 use basculante_comum::usb::ponteiro::{Aviso, Posicao};
-use basculante_comum::entrada::{Disposicao, Mouse, Movimento, Teclado, Tecla, Toque};
+use basculante_comum::entrada::{Disposicao, Luzes, Mouse, Movimento, Teclado, Tecla, Toque, Travas};
 
 const DADOS: u16 = 0x60;
 const COMANDO: u16 = 0x64;
 
 struct Entrada {
     teclado: Teclado,
+    /// Luzes do teclado PS/2; as dos teclados USB são com eles.
+    luzes: Luzes,
+    /// Há um teclado PS/2.
+    ps2: bool,
     mouse: Mouse,
     largura: u32,
     altura: u32,
@@ -71,13 +75,15 @@ fn pedir_roda() -> bool {
 
 /// Devolve (teclado, mouse). Chamada com interrupções desligadas.
 pub fn iniciar(c: &Controladores, largura: u32, altura: u32) -> Result<(bool, bool), &'static str> {
-    let entrada = |com_roda| Entrada {
+    let entrada = |com_roda, ps2| Entrada {
         teclado: Teclado::default(),
+        luzes: Luzes::default(),
+        ps2,
         mouse: Mouse::novo(com_roda),
         largura: largura.max(1),
         altura: altura.max(1),
     };
-    ENTRADA.com(|e| *e = Some(entrada(false)));
+    ENTRADA.com(|e| *e = Some(entrada(false, false)));
     if estado() == 0xff {
         return Ok((false, false));
     }
@@ -100,7 +106,7 @@ pub fn iniciar(c: &Controladores, largura: u32, altura: u32) -> Result<(bool, bo
     enviar(DADOS, 0xf4);
     let teclado = receber() == Some(0xfa);
     esvaziar();
-    ENTRADA.com(|e| *e = Some(entrada(com_roda)));
+    ENTRADA.com(|e| *e = Some(entrada(com_roda, teclado)));
     ligar_linha(c, 1, VETOR_TECLADO, false)?;
     ligar_linha(c, 12, VETOR_MOUSE, false)?;
     Ok((teclado, mouse))
@@ -143,6 +149,10 @@ pub fn atender() {
             let m = if s & 0x20 != 0 {
                 Mudanca::Mouse(e.mouse.byte(b)?)
             } else {
+                let travas = e.teclado.travas();
+                if let Some(b) = e.luzes.resposta(b, travas) {
+                    enviar(DADOS, b);
+                }
                 Mudanca::Tecla(e.teclado.byte(b)?)
             };
             Some((m, e.largura, e.altura))
@@ -155,6 +165,17 @@ pub fn atender() {
             None => {}
         }
     }
+    acertar_luzes();
+}
+
+/// Começa a acender ou apagar as luzes do teclado PS/2, se as travas mudaram.
+fn acertar_luzes() {
+    ENTRADA.com(|e| {
+        let Some(e) = e.as_mut().filter(|e| e.ps2) else { return };
+        if let Some(b) = e.luzes.acertar(e.teclado.travas()) {
+            enviar(DADOS, b);
+        }
+    });
 }
 
 fn entregar_tecla(t: Tecla) {
@@ -172,7 +193,7 @@ fn entregar_tecla(t: Tecla) {
 }
 
 /// Tecla de um teclado USB, no conjunto 1, com 0x80 nas estendidas. Todos os teclados dividem
-/// Shift e a trava de maiúsculas.
+/// Shift e as travas.
 pub fn tecla(codigo: u8, solta: bool) {
     let t = ENTRADA.com(|e| {
         let t = &mut e.as_mut()?.teclado;
@@ -182,6 +203,7 @@ pub fn tecla(codigo: u8, solta: bool) {
         t.byte(codigo & 0x7f | u8::from(solta) << 7)
     });
     t.into_iter().for_each(entregar_tecla);
+    acertar_luzes();
 }
 
 /// Muda o que está impresso nas teclas, para todos os teclados. Devolve a disposição anterior.
@@ -189,8 +211,8 @@ pub fn mudar_disposicao(nova: Disposicao) -> Option<Disposicao> {
     ENTRADA.com(|e| e.as_mut().map(|e| e.teclado.mudar_disposicao(nova)))
 }
 
-pub fn maiusculas() -> bool {
-    ENTRADA.com(|e| e.as_ref().is_some_and(|e| e.teclado.trava()))
+pub fn travas() -> Travas {
+    ENTRADA.com(|e| e.as_ref().map_or(Travas::default(), |e| e.teclado.travas()))
 }
 
 pub fn apontar(a: Aviso) {

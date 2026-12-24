@@ -115,7 +115,7 @@ extern "C" fn entrada_kernel(e: *const Entrega) -> ! {
         }
         None => diga!("relógio: sem segunda medida"),
     }
-    let dispositivos = dispositivos::iniciar((e.tela.largura, e.tela.altura));
+    let dispositivos = dispositivos::iniciar((e.tela.largura, e.tela.altura), a.configuracoes);
     if teste && !dispositivos {
         encerrar(false);
     }
