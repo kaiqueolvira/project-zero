@@ -40,6 +40,8 @@ FAT12 e FAT16 (só o boot os lê), partições (D03 e D04; aqui o volume ocupa o
 - [x] Imagens gravadas pelo kernel passam sem nenhum defeito em `fsck.fat -n` (dosfstools 4.2) e `fsck.exfat -n` (exfatprogs 1.2.2): 16 imagens, 12 delas de energia cortada e consertadas. Prova feita à mão em 23/12/2026.
 - [x] O kernel usa volumes criados por `mkfs.fat` e `mkfs.exfat`, também depois de uma queda, e eles continuam sem defeito nas mesmas ferramentas.
 - [x] **Disco gravado passa no `chkdsk`**, em FAT32 e exFAT: no Windows 11 (compilação 26300), quatro discos, dois deles com a energia cortada e consertados, deram código 0, e os 111 arquivos lidos pelo Windows têm as mesmas somas SHA-256 (23/12/2026, `kernel/testes/chkdsk.py` e `chkdsk.ps1`).
+- [x] Volumes com setores de 1024, 2048 e 4096 bytes passam pelas operações sorteadas e pelo conserto (`cargo test`, `setores_maiores`).
+- [x] A data de criação volta como medido no Windows por `tunel` (`cargo test`, `nome_solto_ha_pouco`).
 - [ ] Fontes conferidas e spec revisada por uma pessoa.
 
 ## Revisão
