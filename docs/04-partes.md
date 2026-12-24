@@ -138,7 +138,7 @@ Uma linha por parte do [mapa](01-mapa-do-sistema.md). Quando a parte começa, as
 | ID | Parte | Depende de | Tarefas | Prova | Estado |
 |---|---|---|---|---|---|
 | K11 | Plug and Play e energia | K01, K06, D01 | Enumeração; conectar e remover; suspensão | USB conectado a quente; suspende e volta | a fazer |
-| D03 | NVMe e AHCI | D01, K06 | NVMe; depois AHCI | Lê e grava disco virtual e real | a fazer |
+| D03 | NVMe e AHCI | D01, K06 | NVMe; depois AHCI | Lê e grava disco virtual e real | parcial |
 | D04 | USB (xHCI, HID, armazenamento) | D01, K11 | xHCI; HID; armazenamento | Teclado e pendrive reais | a fazer |
 | D06 | NTFS leitura | K06 | Metadados; arquivos; compressão | Mesmos arquivos e somas que o Windows | a fazer |
 | R01 | Pilha TCP/IP | D02, K06 | IPv4 e IPv6; TCP; UDP | Interopera com Linux sob perda de pacotes | a fazer |

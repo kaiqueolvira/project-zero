@@ -1,6 +1,6 @@
 # Kernel próprio (trilha K)
 
-Boot UEFI, kernel e programas de teste para x86-64. As partes K01 a K10 e D05 rodam no QEMU, com até 16 processadores (provado com 4); **nada foi testado iniciando um PC real**.
+Boot UEFI, kernel e programas de teste para x86-64. As partes K01 a K10, D03 e D05 rodam no QEMU, com até 16 processadores (provado com 4); **nada foi testado iniciando um PC real**.
 
 | Pasta | O que é |
 |---|---|

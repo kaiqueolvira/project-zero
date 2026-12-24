@@ -13,6 +13,7 @@ pub mod arquivos;
 #[cfg(feature = "kernel")]
 pub mod cache;
 pub mod config;
+pub mod discos;
 pub mod elf;
 pub mod entrada;
 pub mod entrega;

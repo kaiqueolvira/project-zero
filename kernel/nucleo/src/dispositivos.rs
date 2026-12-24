@@ -1,0 +1,36 @@
+//! Acha os dispositivos do barramento e entrega cada um a quem sabe usá-lo.
+
+use crate::diga;
+use crate::disco;
+use crate::nvme::Nvme;
+use crate::pci::{self, Funcao, Lugar, Portas};
+use crate::{ahci, virtio};
+
+/// Devolve se todos os dispositivos conhecidos funcionaram.
+pub fn iniciar(tela: (u32, u32)) -> bool {
+    let mut achados = [None::<Funcao>; 64];
+    let mut n = 0;
+    pci::enumerar(&mut Portas, |_, f| {
+        let Lugar { barramento: b, dispositivo: d, funcao: u } = f.lugar;
+        let [c, s, i] = f.classe;
+        diga!("pci {b:02x}:{d:02x}.{u} {:04x}:{:04x} classe {c:02x}{s:02x}{i:02x}", f.fabricante, f.modelo);
+        if n < achados.len() {
+            achados[n] = Some(f);
+            n += 1;
+        }
+    });
+    let mut certo = true;
+    for f in achados.into_iter().flatten() {
+        let r = match (f.fabricante, f.classe) {
+            (0x1af4, _) => virtio::iniciar(&f, tela),
+            (_, [1, 8, 2]) => Some(("disco", Nvme::abrir(f.lugar).and_then(|d| disco::estrear(d, "NVMe")))),
+            (_, [1, 6, 1]) => Some(("disco", ahci::iniciar(f.lugar))),
+            _ => None,
+        };
+        if let Some((nome, Err(m))) = r {
+            diga!("{nome}: FALHOU: {m}");
+            certo = false;
+        }
+    }
+    certo
+}

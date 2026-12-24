@@ -5,7 +5,7 @@
 //! dona percebe antes de tocar na memória do programa.
 
 use crate::processos::{self, com, Exec};
-use crate::virtio::{self, Disco};
+use crate::disco::{self, Disco, Pedido as AoDisco};
 use crate::{diga, memoria, relogio, trava};
 use alloc::collections::{BTreeMap, VecDeque};
 use alloc::string::String;
@@ -299,10 +299,9 @@ struct DoVolume {
 }
 
 impl DoVolume {
-    fn pedir(&mut self, tipo: u32, setor: u64, dados: Option<(*const u8, usize)>) -> Result<(), FalhaDeDisco> {
-        let dados = dados.map(|(p, n)| (memoria::fisico(p.cast_mut()), n as u32));
-        self.d.pedir_dormindo(tipo, setor, dados, self.sinal).map_err(|m| {
-            diga!("[kernel] arquivos: {m} no setor {setor}");
+    fn pedir(&mut self, p: AoDisco) -> Result<(), FalhaDeDisco> {
+        self.d.pedir_dormindo(p, self.sinal).map_err(|m| {
+            diga!("[kernel] arquivos: {m} em {p:?}");
             FalhaDeDisco
         })
     }
@@ -310,14 +309,14 @@ impl DoVolume {
 
 impl cache::Disco for DoVolume {
     fn ler(&mut self, setor: u64, b: &mut [u8]) -> Result<(), FalhaDeDisco> {
-        self.pedir(virtio::LER, setor, Some((b.as_mut_ptr(), b.len())))
+        self.pedir(AoDisco::Ler { setor, onde: memoria::fisico(b.as_mut_ptr()), bytes: b.len() as u32 })
     }
     fn gravar(&mut self, setor: u64, b: &[u8]) -> Result<(), FalhaDeDisco> {
-        self.pedir(virtio::GRAVAR, setor, Some((b.as_ptr(), b.len())))
+        self.pedir(AoDisco::Gravar { setor, onde: memoria::fisico(b.as_ptr()), bytes: b.len() as u32 })
     }
     fn barreira(&mut self) -> Result<(), FalhaDeDisco> {
         // Sem este recurso, o que o disco confirma já está guardado.
-        if self.d.tem_barreira { self.pedir(virtio::BARREIRA, 0, None) } else { Ok(()) }
+        if self.d.adia { self.pedir(AoDisco::Guardar) } else { Ok(()) }
     }
     fn setores(&self) -> u64 {
         self.d.setores
@@ -328,7 +327,7 @@ type Arq = Arquivos<DoVolume>;
 
 /// Se há um disco com volume, cria a fila e a thread dona dele.
 pub fn iniciar() {
-    if !virtio::ha_volume() {
+    if !disco::ha_volume() {
         com(|x| x.registro.entregar(&mut x.estado, Registro::sem_disco()));
         return;
     }
@@ -343,7 +342,7 @@ pub fn iniciar() {
 extern "C" fn trabalhar() -> ! {
     processos::recolher();
     let (chegou, sinal) = com(|x| (x.fila().chegou, x.fila().disco));
-    let d = virtio::tomar_volume().expect("há volume");
+    let d = disco::tomar_volume().expect("há volume");
     let blocos = memoria::com(|g| g.livres() / 32).min(2048) as usize;
     let mut a = match Volume::montar(DoVolume { d, sinal }, blocos) {
         Ok(v) => {

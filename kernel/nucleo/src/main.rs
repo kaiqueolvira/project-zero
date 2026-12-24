@@ -6,12 +6,16 @@
 
 extern crate alloc;
 
+mod ahci;
 mod arquivos;
 mod canais;
 mod celula;
 mod chamadas;
 mod console;
 mod cpu;
+mod disco;
+mod dispositivo;
+mod dispositivos;
 mod entrada;
 mod espaco;
 mod excecoes;
@@ -21,6 +25,7 @@ mod fonte;
 mod interrupcoes;
 mod memoria;
 mod monte;
+mod nvme;
 mod partida;
 mod pci;
 mod processos;
@@ -102,7 +107,7 @@ extern "C" fn entrada_kernel(e: *const Entrega) -> ! {
         }
         None => diga!("relógio: sem segunda medida"),
     }
-    let dispositivos = virtio::iniciar((e.tela.largura, e.tela.altura));
+    let dispositivos = dispositivos::iniciar((e.tela.largura, e.tela.altura));
     if teste && !dispositivos {
         encerrar(false);
     }

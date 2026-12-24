@@ -32,6 +32,10 @@ fn filho(quem: u64) -> ! {
         for i in (quem..COMUNS).step_by(2) {
             ((c + i * PAGINA) as *mut u64).write_volatile(marca(9, i));
         }
+        // Só com os dois cheios ao mesmo tempo falta memória. Se o outro morreu, segue sozinho.
+        let cheios = [criar_evento("cheio 0", true, false), criar_evento("cheio 1", true, false)];
+        mudar_evento(cheios[quem as usize], true);
+        esperar_um(cheios[1 - quem as usize], 60_000);
         for volta in 0..2 {
             for i in 0..n {
                 let v = (p(i).read_volatile(), p(i).add(511).read_volatile());

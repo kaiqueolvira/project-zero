@@ -265,20 +265,33 @@ def caso_relogio(pasta):
     assert abs(durou - contou) <= 0.2 and pior <= 1, "o relógio se afastou"
 
 
-def disco_de_troca(pasta, opcoes):
+def ligar_disco(tipo, nome):
+    """Opções do QEMU para um disco já descrito com `nome`."""
+    return ["-device", {
+        "virtio": f"virtio-blk-pci,drive={nome}",
+        "nvme": f"nvme,serial={nome},drive={nome}",
+        "sata": f"ide-hd,bus=ide.2,drive={nome}",
+    }[tipo]]
+
+
+def disco_de_troca(pasta, opcoes, tipo="virtio"):
     with open(Path(pasta) / "troca.img", "wb") as f:
         f.write(b"BASCULANTE TROCA")
         f.truncate(96 << 20)
-    return ["-blockdev", opcoes, "-device", "virtio-blk-pci,drive=troca,rerror=report"]
+    disco = ligar_disco(tipo, "troca")
+    if tipo != "nvme":
+        disco[1] += ",rerror=report"
+    return ["-blockdev", opcoes, *disco]
 
 
-def caso_troca_ruim(pasta):
+def caso_troca_ruim(pasta, tipo="virtio"):
     """O disco não devolve uma página: só um programa morre."""
     # Cada página ocupa 8 setores; este é o começo da página 1000 do disco.
     extras = disco_de_troca(
         pasta,
         "driver=blkdebug,node-name=troca,image.driver=file,image.filename=troca.img,"
         "inject-error.0.event=none,inject-error.0.iotype=read,inject-error.0.sector=8000,inject-error.0.once=on",
+        tipo,
     )
     with Maquina(pasta, com_programas("troca"), extras) as m:
         assert m.esperar_fim(240) == CERTO
@@ -286,9 +299,9 @@ def caso_troca_ruim(pasta):
     tem(t, "o disco falhou no lugar 1000", "encerrado: 0xc0000017", "o outro terminou certo")
 
 
-def caso_troca(pasta):
+def caso_troca(pasta, tipo="virtio"):
     """Dois processos usam mais memória do que existe; as páginas vão ao disco e voltam iguais."""
-    extras = disco_de_troca(pasta, "driver=file,node-name=troca,filename=troca.img")
+    extras = disco_de_troca(pasta, "driver=file,node-name=troca,filename=troca.img", tipo)
     with Maquina(pasta, com_programas("troca"), extras) as m:
         assert m.esperar_fim(240) == CERTO
         t = m.texto()
@@ -355,8 +368,8 @@ def caso_toque(pasta):
 FORMATOS = [("fat32", 64, 1), ("exfat", 64, 8)]
 
 
-def disco_de_arquivos(nome="volume.img", opcoes=""):
-    return ["-drive", f"if=none,id=volume,format=raw,file={nome}{opcoes}", "-device", "virtio-blk-pci,drive=volume"]
+def disco_de_arquivos(nome="volume.img", opcoes="", tipo="virtio"):
+    return ["-drive", f"if=none,id=volume,format=raw,file={nome}{opcoes}", *ligar_disco(tipo, "volume")]
 
 
 def guardar_imagem(onde, nome):
@@ -369,12 +382,12 @@ def conferir_volume(onde, inteiro=True):
     return volume.conferir(Path(onde).read_bytes(), inteiro)
 
 
-def caso_arquivos(pasta):
+def caso_arquivos(pasta, tipo="virtio", formatos=FORMATOS):
     """Milhares de operações com arquivos, em FAT32 e exFAT, dão as respostas do Windows."""
-    for formato in FORMATOS:
+    for formato in formatos:
         onde = Path(pasta) / "volume.img"
         volume.criar(onde, *formato, {"FICA.BIN": bytes(range(256)) * 9})
-        with Maquina(pasta, com_programas("arquivos"), disco_de_arquivos()) as m:
+        with Maquina(pasta, com_programas("arquivos"), disco_de_arquivos(tipo=tipo)) as m:
             assert m.esperar_fim(150) == CERTO, formato
             t = m.texto()
         guardar_imagem(onde, f"{formato[0]}-arquivos.img")
@@ -388,7 +401,9 @@ def caso_cancelar(pasta):
     grande = b"".join(struct.pack("<Q", i) * 512 for i in range(4096))
     for formato in FORMATOS:
         volume.criar(Path(pasta) / "volume.img", *formato, {"GRANDE.BIN": grande})
-        lento = disco_de_arquivos(opcoes=f",throttling.bps-read={4 << 20}")
+        # O processador imitado demora mais entre pedir e cancelar, e a leitura não pode acabar antes.
+        taxa = 4 << 20 if HARDWARE else 2 << 20
+        lento = disco_de_arquivos(opcoes=f",throttling.bps-read={taxa}")
         with Maquina(pasta, com_programas("cancelar"), lento) as m:
             assert m.esperar_fim(150) == CERTO, formato
             t = m.texto()
@@ -413,16 +428,16 @@ def conferir_passos(achados):
     return feito
 
 
-def caso_desligar(pasta):
+def caso_desligar(pasta, tipo="virtio", formatos=FORMATOS):
     """A máquina é morta no meio das gravações, várias vezes; nada do que foi guardado se perde."""
     sorte = random.Random(int(os.environ.get("BASCULANTE_SEMENTE", "7")))
     vezes = int(os.environ.get("BASCULANTE_QUEDAS", "4"))
     onde = Path(pasta) / "volume.img"
-    for formato in FORMATOS:
+    for formato in formatos:
         volume.criar(onde, *formato)
         passo, consertos = 0, 0
         for vez in range(vezes + 1):
-            with Maquina(pasta, com_programas("guarda"), disco_de_arquivos()) as m:
+            with Maquina(pasta, com_programas("guarda"), disco_de_arquivos(tipo=tipo)) as m:
                 m.esperar_condicao(lambda t: t.count("[guarda] passo") >= 2, "os primeiros passos")
                 if vez == vezes:
                     m.tecla("q")
@@ -539,6 +554,51 @@ def lista_pci(barramentos):
             )
             if "bus" in (p := d.get("pci_bridge", {})):
                 yield from lista_pci([{"bus": p["bus"]["secondary"], "devices": p["devices"]}])
+
+
+def estrear_disco(pasta, tipo, extras=()):
+    """Um disco com a marca de teste é lido e gravado. Devolve o texto do kernel."""
+    segundo = os.urandom(512)
+    marca = b"BASCULANTE DISCO DE TESTE".ljust(512, b"\0")
+    onde = Path(pasta) / "dados.img"
+    onde.write_bytes((marca + segundo).ljust(1 << 20, b"\0"))
+    drive = ["-drive", "if=none,id=dados,format=raw,file=dados.img"]
+    with Maquina(pasta, disco(config()), [*drive, *ligar_disco(tipo, "dados"), *extras]) as m:
+        assert m.esperar_fim() == CERTO, m.texto()[-800:]
+        t = m.texto()
+    tem(t, "disco: 2048 setores", "leitura e gravação certas")
+    assert int(re.search(r"certas, (\d+) interrup", t)[1]) >= 5, "o disco não interrompeu"
+    dados = onde.read_bytes()
+    assert dados[:512] == marca and dados[512:1024] == segundo == dados[1024:1536]
+    assert not any(dados[1536:]), "gravou onde não devia"
+    return t
+
+
+def caso_nvme(pasta):
+    """Disco NVMe: teste, arquivos, quedas, troca de memória e erro de leitura."""
+    estrear_disco(pasta, "nvme")
+    # Setores de 4096 bytes ainda não são aceitos: o disco é recusado e o resto segue.
+    (Path(pasta) / "outro.img").write_bytes(bytes(1 << 20))
+    outro = ["-drive", "if=none,id=outro,format=raw,file=outro.img"]
+    outro += ["-device", "nvme,serial=outro,drive=outro,logical_block_size=4096,physical_block_size=4096"]
+    with Maquina(pasta, disco(config(opcoes="")), outro) as m:
+        m.esperar_texto("Pronto.")
+        tem(m.texto(), "nenhum espaço NVMe com setores de 512 bytes")
+    provar_disco(pasta, "nvme")
+
+
+def caso_sata(pasta):
+    """Disco SATA por AHCI: as mesmas provas do NVMe, com o disco do boot ao lado."""
+    t = estrear_disco(pasta, "sata")
+    assert t.count("(SATA)") == 2, "o disco do boot também é SATA"
+    provar_disco(pasta, "sata")
+
+
+def provar_disco(pasta, tipo):
+    caso_arquivos(pasta, tipo, FORMATOS[:1])
+    caso_desligar(pasta, tipo, FORMATOS[1:])
+    caso_troca(pasta, tipo)
+    caso_troca_ruim(pasta, tipo)
 
 
 def caso_dispositivos(pasta):

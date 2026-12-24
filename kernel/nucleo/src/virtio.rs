@@ -1,95 +1,19 @@
 //! Dispositivos virtio 1.x por PCI: bloco, rede e vídeo (spec D02) e tela de toque (spec D08).
 //!
-//! Etapa básica: um pedido por vez em cada fila. Depois do início, só o disco da troca e a tela de toque são
-//! usados.
+//! Etapa básica: um pedido por vez em cada fila. A rede e o vídeo só são testados no início.
 
-use crate::cpu;
 use crate::celula::Celula;
+use crate::cpu;
+use crate::disco::{self, Disco, Meio};
+use crate::dispositivo::{Registros, Resultado, Troca};
 use crate::interrupcoes::{VETOR_DISCO, VETOR_TOQUE};
-use crate::memoria::{espelho, mapear_dispositivo};
+use crate::memoria::mapear_dispositivo;
 use crate::pci::{self, Acesso, Funcao, Lugar, Portas};
-use crate::{diga, entrada, memoria, processos, relogio, troca};
+use crate::{diga, entrada, relogio};
+use basculante_comum::discos::Pedido;
 use basculante_comum::entrada::TelaDeToque;
-use basculante_comum::estado::Id;
 use basculante_comum::PAGINA;
-use core::ptr::NonNull;
-use core::sync::atomic::{fence, AtomicU32, Ordering::*};
-
-type Resultado<T> = Result<T, &'static str>;
-
-static INTERRUPCOES: AtomicU32 = AtomicU32::new(0);
-
-pub fn interrupcao() {
-    INTERRUPCOES.fetch_add(1, Relaxed);
-}
-
-/// Registradores de um dispositivo, já mapeados.
-#[derive(Clone, Copy)]
-struct Registros(u64);
-
-impl Registros {
-    fn ler<T>(self, p: u64) -> T {
-        // SAFETY: a área veio de `mapear_dispositivo`, e as posições usadas estão no padrão.
-        unsafe { ((self.0 + p) as *const T).read_volatile() }
-    }
-    fn gravar<T>(self, p: u64, v: T) {
-        // SAFETY: como em `ler`.
-        unsafe { ((self.0 + p) as *mut T).write_volatile(v) }
-    }
-    /// O padrão manda gravar 64 bits em duas metades.
-    fn gravar64(self, p: u64, v: u64) {
-        self.gravar(p, v as u32);
-        self.gravar(p + 4, (v >> 32) as u32);
-    }
-}
-
-/// Memória física seguida, que o dispositivo também acessa. Nunca é devolvida.
-struct Troca {
-    fisico: u64,
-    p: NonNull<u8>,
-    tamanho: usize,
-}
-
-// SAFETY: a memória é só deste valor (e do dispositivo); o ponteiro não é de nenhum processador.
-unsafe impl Send for Troca {}
-
-impl Troca {
-    fn nova(tamanho: usize) -> Resultado<Self> {
-        let n = tamanho.div_ceil(PAGINA as usize);
-        let fisico =
-            memoria::com(|g| g.seguidos(n as u64)).ok_or("sem memória para o dispositivo")?;
-        let p = espelho(fisico);
-        // SAFETY: quadros recém-obtidos, no espelho.
-        unsafe { p.write_bytes(0, n * PAGINA as usize) };
-        let p = NonNull::new(p).ok_or("endereço nulo")?;
-        Ok(Troca { fisico, p, tamanho: n * PAGINA as usize })
-    }
-
-    fn lugar<T>(&self, pos: usize) -> *mut T {
-        assert!(pos + size_of::<T>() <= self.tamanho && pos.is_multiple_of(align_of::<T>()));
-        // SAFETY: conferido acima.
-        unsafe { self.p.as_ptr().add(pos).cast() }
-    }
-
-    fn ler<T: Copy>(&self, pos: usize) -> T {
-        // SAFETY: `lugar` conferiu; o dispositivo pode mudar o valor, por isso é volátil. Só é
-        // usada com inteiros.
-        unsafe { self.lugar::<T>(pos).read_volatile() }
-    }
-
-    fn gravar<T>(&self, pos: usize, v: T) {
-        // SAFETY: como em `ler`.
-        unsafe { self.lugar::<T>(pos).write_volatile(v) }
-    }
-
-    fn por(&self, pos: usize, b: &[u8]) {
-        b.iter().enumerate().for_each(|(i, x)| self.gravar(pos + i, *x));
-    }
-
-    fn igual(&self, pos: usize, b: &[u8]) -> bool {
-        b.iter().enumerate().all(|(i, x)| self.ler::<u8>(pos + i) == *x)
-    }
-}
+use core::sync::atomic::{fence, Ordering::*};
 
 const ITENS: u16 = 8;
 // Posições das três partes da fila dentro de uma página.
@@ -262,48 +186,32 @@ impl Dispositivo {
     }
 }
 
-const SETOR: usize = 512;
-
-pub struct Disco {
+/// Disco virtio, com um pedido por vez.
+pub struct Bloco {
     fila: Fila,
     m: Troca,
-    pub setores: u64,
-    /// Guarda dados em memória própria até receber `BARREIRA`.
-    pub tem_barreira: bool,
-    perdido: bool,
 }
 
-// Tipos de pedido.
-pub const LER: u32 = 0;
-pub const GRAVAR: u32 = 1;
-pub const BARREIRA: u32 = 4;
+impl Bloco {
+    const ESTADO: usize = 16;
 
-impl Disco {
-    fn abrir(l: Lugar) -> Resultado<Self> {
+    pub fn abrir(l: Lugar) -> Resultado<Disco> {
         let d = Dispositivo::abrir(l, 1 << 9)?;
         pci::ligar_msix(l, VETOR_DISCO)?;
         let fila = d.fila(0, true)?;
         d.pronto();
         let p = d.proprio.ok_or("sem tamanho do disco")?;
         let setores = u64::from(p.ler::<u32>(0)) | u64::from(p.ler::<u32>(4)) << 32;
-        Ok(Disco { fila, m: Troca::nova(PAGINA as usize)?, setores, tem_barreira: d.aceitos & 1 << 9 != 0, perdido: false })
+        let b = Bloco { fila, m: Troca::nova(PAGINA as usize)? };
+        Disco::novo(Meio::Virtio(b), setores, d.aceitos & 1 << 9 != 0)
     }
 
-    /// Dados na posição `DADOS` da memória de troca.
-    fn pedir(&mut self, gravar: bool, setor: u64) -> Resultado<()> {
-        self.pedir_em(gravar, setor, self.m.fisico + Self::DADOS as u64, SETOR as u32, true)
-    }
-
-    /// Lê ou grava `n` bytes direto na memória física dada.
-    pub fn pedir_em(&mut self, gravar: bool, setor: u64, onde: u64, n: u32, dormir: bool) -> Resultado<()> {
-        self.oferecer(u32::from(gravar), setor, Some((onde, n)));
-        self.fila.terminar(dormir)?;
-        self.resposta()
-    }
-
-    const ESTADO: usize = 16;
-
-    fn oferecer(&mut self, tipo: u32, setor: u64, dados: Option<(u64, u32)>) {
+    pub fn oferecer(&mut self, p: Pedido) {
+        let (tipo, setor, dados) = match p {
+            Pedido::Ler { setor, onde, bytes } => (0u32, setor, Some((onde, bytes, true))),
+            Pedido::Gravar { setor, onde, bytes } => (1, setor, Some((onde, bytes, false))),
+            Pedido::Guardar => (4, 0, None),
+        };
         self.m.gravar(0, tipo);
         self.m.gravar(4, 0u32);
         self.m.gravar(8, setor);
@@ -311,84 +219,22 @@ impl Disco {
         let f = self.m.fisico;
         let (inicio, fim) = ((f, 16, false), (f + Self::ESTADO as u64, 1, true));
         match dados {
-            Some((onde, n)) => self.fila.oferecer(&[inicio, (onde, n, tipo == LER), fim]),
+            Some(d) => self.fila.oferecer(&[inicio, d, fim]),
             None => self.fila.oferecer(&[inicio, fim]),
         }
     }
 
-    fn resposta(&self) -> Resultado<()> {
+    pub fn pronto(&self) -> bool {
+        self.fila.pronta()
+    }
+
+    pub fn colher(&mut self) -> Resultado<()> {
+        self.fila.terminar(false)?;
         match self.m.ler::<u8>(Self::ESTADO) {
             0 => Ok(()),
             _ => Err("o disco informou erro"),
         }
     }
-
-    /// Faz um pedido com a thread parada até a interrupção ligar `sinal`. Um disco que passa de um
-    /// minuto sem responder não é mais usado, porque ainda pode mexer na memória do pedido.
-    pub fn pedir_dormindo(&mut self, tipo: u32, setor: u64, dados: Option<(u64, u32)>, sinal: Id) -> Resultado<()> {
-        if self.perdido {
-            return Err("o disco parou de responder");
-        }
-        self.oferecer(tipo, setor, dados);
-        let fim = relogio::pulsos() + 60 * relogio::PULSOS_POR_SEGUNDO;
-        while !self.fila.pronta() {
-            if relogio::pulsos() > fim {
-                self.perdido = true;
-                return Err("o disco parou de responder");
-            }
-            processos::dormir(sinal, Some(relogio::PULSOS_POR_SEGUNDO));
-        }
-        self.fila.terminar(false)?;
-        self.resposta()
-    }
-    const DADOS: usize = 512;
-}
-
-/// Disco com arquivos, até a thread dona dele o pegar.
-static VOLUME: Celula<Option<Disco>> = Celula::nova(None);
-
-pub fn ha_volume() -> bool {
-    VOLUME.com(|v| v.is_some())
-}
-pub fn tomar_volume() -> Option<Disco> {
-    VOLUME.com(Option::take)
-}
-
-/// Lê o começo, copia o setor 1 para o 2 e confere. Só acontece com o disco de teste, que
-/// começa com uma marca nossa: outro disco é apenas lido.
-fn testar_disco(l: Lugar) -> Resultado<()> {
-    let mut d = Disco::abrir(l)?;
-    let antes = INTERRUPCOES.load(Relaxed);
-    d.pedir(false, 0)?;
-    diga!("disco: {} setores, setor 0 lido", d.setores);
-    if d.m.igual(Disco::DADOS, troca::MARCA) {
-        let n = troca::instalar(d)?;
-        diga!("disco: usado para a troca, com {n} páginas");
-        return Ok(());
-    }
-    // Assinatura de boot e o nome do formato. A descrição inteira é conferida ao montar.
-    let formato = d.m.igual(Disco::DADOS + 3, b"EXFAT   ") || d.m.igual(Disco::DADOS + 82, b"FAT32   ");
-    if formato && d.m.igual(Disco::DADOS + 510, &[0x55, 0xaa]) && !ha_volume() {
-        VOLUME.com(|v| *v = Some(d));
-        return Ok(());
-    }
-    if !d.m.igual(Disco::DADOS, b"BASCULANTE DISCO DE TESTE") {
-        return Ok(());
-    }
-    d.pedir(false, 1)?;
-    let mut copia = [0u8; SETOR];
-    copia.iter_mut().enumerate().for_each(|(i, b)| *b = d.m.ler(Disco::DADOS + i));
-    d.pedir(true, 2)?;
-    d.m.por(Disco::DADOS, &[0; SETOR]);
-    d.pedir(false, 2)?;
-    if !d.m.igual(Disco::DADOS, &copia) {
-        return Err("o setor gravado voltou diferente");
-    }
-    if d.pedir(false, d.setores).is_ok() {
-        return Err("leu além do fim do disco");
-    }
-    diga!("disco: leitura e gravação certas, {} interrupções", INTERRUPCOES.load(Relaxed) - antes);
-    Ok(())
 }
 
 /// Pergunta, por ARP, quem é 10.0.2.2, o roteador da rede interna do QEMU.
@@ -556,33 +402,14 @@ fn ligar_toque(l: Lugar, (largura, altura): (u32, u32)) -> Resultado<()> {
     Ok(())
 }
 
-/// Lista o barramento e usa os dispositivos virtio que achar. Devolve se todos funcionaram.
-pub fn iniciar(tela: (u32, u32)) -> bool {
-    let mut achados = [None::<Funcao>; 32];
-    let mut n = 0;
-    pci::enumerar(&mut Portas, |_, f| {
-        let Lugar { barramento: b, dispositivo: d, funcao: u } = f.lugar;
-        let [c, s, i] = f.classe;
-        diga!("pci {b:02x}:{d:02x}.{u} {:04x}:{:04x} classe {c:02x}{s:02x}{i:02x}", f.fabricante, f.modelo);
-        if f.fabricante == 0x1af4 && n < achados.len() {
-            achados[n] = Some(f);
-            n += 1;
-        }
-    });
-    let mut certo = true;
-    for f in achados.into_iter().flatten() {
-        // Modelos novos são 0x1040 + tipo; os antigos têm número próprio.
-        let r = match f.modelo {
-            0x1042 | 0x1001 => ("disco", testar_disco(f.lugar)),
-            0x1041 | 0x1000 => ("rede", testar_rede(f.lugar)),
-            0x1050 => ("vídeo", testar_video(f.lugar)),
-            0x1052 => ("tela de toque", ligar_toque(f.lugar, tela)),
-            _ => continue,
-        };
-        if let (nome, Err(m)) = r {
-            diga!("{nome}: FALHOU: {m}");
-            certo = false;
-        }
-    }
-    certo
+/// Usa um dispositivo virtio, se for de um tipo conhecido.
+pub fn iniciar(f: &Funcao, tela: (u32, u32)) -> Option<(&'static str, Resultado<()>)> {
+    // Modelos novos são 0x1040 + tipo; os antigos têm número próprio.
+    Some(match f.modelo {
+        0x1042 | 0x1001 => ("disco", Bloco::abrir(f.lugar).and_then(|d| disco::estrear(d, "virtio"))),
+        0x1041 | 0x1000 => ("rede", testar_rede(f.lugar)),
+        0x1050 => ("vídeo", testar_video(f.lugar)),
+        0x1052 => ("tela de toque", ligar_toque(f.lugar, tela)),
+        _ => return None,
+    })
 }

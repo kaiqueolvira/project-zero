@@ -56,3 +56,19 @@ pub fn ligar_msix(l: Lugar, vetor: u8) -> Result<(), &'static str> {
     }
     Ok(())
 }
+
+/// Faz a interrupção única do MSI mandar `vetor` a este processador.
+pub fn ligar_msi(l: Lugar, vetor: u8) -> Result<(), &'static str> {
+    let p = capacidades(&mut Portas, l).find(|c| c.1 == 5).ok_or("sem MSI")?.0;
+    let v = Portas.ler(l, p);
+    let de_64 = v & 1 << 23 != 0;
+    Portas.gravar(l, p + 4, 0xfee0_0000 | u32::from(relogio::identidade()) << 12);
+    if de_64 {
+        Portas.gravar(l, p + 8, 0);
+    }
+    let dado = p + if de_64 { 12 } else { 8 };
+    Portas.gravar(l, dado, Portas.ler(l, dado) & !0xffff | u32::from(vetor));
+    // Ligada e com uma mensagem só.
+    Portas.gravar(l, p, v & !(7 << 20) | 1 << 16);
+    Ok(())
+}

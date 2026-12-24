@@ -377,7 +377,9 @@ fn sortear(semente: u64) -> Vec<Op> {
             8 => Liberar(e, n, DESFAZER),
             9 => Liberar(e / 0x1_0000 * 0x1_0000, 0, [DESFAZER, SOLTAR][s.ate(2)]),
             10..=12 => Proteger(e, n, [p, COPIA, EXECUCAO_COPIA][s.ate(3)]),
-            x => Tocar(e, [Acesso::Ler, Acesso::Gravar, Acesso::Executar][x - 13]),
+            // A instrução feita de zeros tem dois bytes: no último da página, ela tocaria também a seguinte.
+            15 => Tocar(e - u64::from(e % 0x1000 == 0xfff), Acesso::Executar),
+            x => Tocar(e, [Acesso::Ler, Acesso::Gravar][x - 13]),
         });
         ops.extend((0..3).map(|_| Consultar(s.ate(80) as u64 * 0x1000 + s.ate(2) as u64 * 5)));
     }

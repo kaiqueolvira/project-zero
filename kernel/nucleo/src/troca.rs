@@ -4,7 +4,7 @@
 
 use crate::celula::Celula;
 use crate::memoria;
-use crate::virtio::Disco;
+use crate::disco::{Disco, Pedido};
 use basculante_comum::quadros::Quadros;
 use basculante_comum::PAGINA;
 
@@ -55,9 +55,9 @@ pub fn liberar(lugar: u64) {
 }
 
 fn pedir(gravar: bool, lugar: u64, quadro: u64) -> Option<()> {
-    let r = TROCA.com(|t| {
-        t.as_mut()?.disco.pedir_em(gravar, lugar * SETORES, quadro, PAGINA as u32, false).ok()
-    });
+    let (setor, onde, bytes) = (lugar * SETORES, quadro, PAGINA as u32);
+    let p = if gravar { Pedido::Gravar { setor, onde, bytes } } else { Pedido::Ler { setor, onde, bytes } };
+    let r = TROCA.com(|t| t.as_mut()?.disco.pedir(p, false).ok());
     if r.is_none() {
         crate::diga!("[kernel] troca: o disco falhou no lugar {lugar}");
     }
