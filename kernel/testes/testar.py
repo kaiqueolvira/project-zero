@@ -270,6 +270,17 @@ def caso_relogio(pasta):
     assert abs(durou - contou) <= 0.2 and pior <= 1, "o relógio se afastou"
 
 
+def caso_pulso(pasta):
+    """Um programa encurta o pulso do relógio só para si, e o pedido acaba com ele."""
+    # Como em `inicio`: com o tempo contado por instruções, o computador ocupado não atrasa esperas.
+    tempo = [] if HARDWARE else ["-icount", "shift=2,sleep=off"]
+    with Maquina(pasta, com_programas("pulso"), tempo) as m:
+        assert m.esperar_fim(150) == CERTO, m.texto()[-1500:]
+        t = m.texto()
+    tem(t, "[pulso] tudo certo")
+    print("   ", *re.findall(r"\[pulso\] (.*)", t), sep="\n    ")
+
+
 def caso_eventos(pasta):
     """Os acontecimentos do kernel são lidos em ordem, só por quem pode."""
     with Maquina(pasta, com_programas("eventos")) as m:

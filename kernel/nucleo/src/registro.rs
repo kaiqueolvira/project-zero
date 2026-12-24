@@ -82,7 +82,7 @@ impl NoKernel {
 
 /// Tempo desde que o kernel ligou, em unidades de 100 ns.
 fn decorrido(estado: &Estado) -> u64 {
-    estado.agora() * (10_000_000 / relogio::PULSOS_POR_SEGUNDO)
+    estado.agora() * 10_000_000 / relogio::PULSOS_POR_SEGUNDO
 }
 
 fn codigo(e: Erro) -> u32 {

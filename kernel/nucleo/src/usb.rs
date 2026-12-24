@@ -32,7 +32,7 @@ const MAXIMO_FUNCOES: usize = 4;
 
 /// Espera antes de repetir a tecla apertada, e entre as repetições, em pulsos.
 const ANTES_DE_REPETIR: u64 = relogio::PULSOS_POR_SEGUNDO / 2;
-const ENTRE_REPETICOES: u64 = 2;
+const ENTRE_REPETICOES: u64 = 2 * relogio::PULSO_COMUM;
 
 /// Um aparelho: controlador, vaga e o número de série que demos, para nunca o confundir com o
 /// próximo que ocupar a mesma vaga.
@@ -287,7 +287,7 @@ impl Aparelho {
 
 /// Dorme até `pronto` ou o limite. Só para threads do kernel.
 fn ate(ms: u64, sinal: Id, mut pronto: impl FnMut() -> bool) -> bool {
-    let fim = relogio::pulsos() + relogio::pulsos_ate(ms) + 1;
+    let fim = relogio::pulsos() + relogio::pulsos_ate(ms) + relogio::PULSO_COMUM;
     loop {
         colher();
         if pronto() {

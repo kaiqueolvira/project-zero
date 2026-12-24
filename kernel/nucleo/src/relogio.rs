@@ -1,19 +1,31 @@
 //! Controlador de interrupções de cada processador, seu relógio e a hora do kernel (spec K01).
 
 use crate::cpu::*;
+use crate::celula::Celula;
 use crate::interrupcoes::{indice, VETOR_AVISO, VETOR_ESPURIO, VETOR_RELOGIO};
 use crate::memoria;
 use basculante_comum::acpi::{Cronometro, CRONOMETRO_HZ};
-use basculante_comum::estado::MAXIMO_CPUS;
+use basculante_comum::estado::{Erro, Id, MAXIMO_CPUS};
+use basculante_comum::pulso::{self, avanco, Pedidos};
 use basculante_comum::volume::Hora;
 use core::sync::atomic::{AtomicU32, AtomicU64, AtomicU8, Ordering::Relaxed};
 
-/// Um pulso a cada 15,625 ms, como o Windows costuma usar.
-pub const PULSOS_POR_SEGUNDO: u64 = 64;
+/// O tempo é contado pelo pulso mais curto que existe.
+pub const PULSOS_POR_SEGUNDO: u64 = pulso::POR_SEGUNDO;
+/// Quantos desses há entre duas interrupções quando ninguém pede mais: 15,625 ms, como no Windows.
+pub const PULSO_COMUM: u64 = pulso::COMUM;
+
+/// O que os programas pediram, e o intervalo entre interrupções que atende a todos.
+static PEDIDOS: Celula<Pedidos> = Celula::nova(Pedidos::novo());
+static INTERVALO: AtomicU64 = AtomicU64::new(PULSO_COMUM);
+/// Intervalo com que o relógio de cada processador está programado.
+static PROGRAMADOS: [AtomicU64; MAXIMO_CPUS] = [const { AtomicU64::new(PULSO_COMUM) }; MAXIMO_CPUS];
+/// Hora do kernel, a mesma do estado dos processos.
+static AGORA: AtomicU64 = AtomicU64::new(0);
 
 static PULSOS: AtomicU64 = AtomicU64::new(0);
 static LOCAL: AtomicU64 = AtomicU64::new(0);
-/// Contagem do relógio local em um pulso; os processadores usam a mesma fonte.
+/// Contagem do relógio local em um pulso comum; os processadores usam a mesma fonte.
 static POR_PULSO: AtomicU32 = AtomicU32::new(0);
 /// Número do controlador local de cada processador.
 static LOCAIS: [AtomicU8; MAXIMO_CPUS] = [const { AtomicU8::new(0) }; MAXIMO_CPUS];
@@ -58,30 +70,100 @@ pub fn identidade() -> u8 {
     (ler(0x20) >> 24) as u8
 }
 
-/// Trata o pulso deste processador e devolve quantos pulsos de tempo se passaram desde o último
+/// Trata o pulso deste processador e devolve quantas partes de tempo se passaram desde o último
 /// de qualquer um. Precisa da trava.
 ///
 /// A hora vem do cronômetro da ACPI, que é um só: pulsos perdidos ou de processadores diferentes
 /// não a atrasam nem adiantam.
 pub fn pulso() -> u64 {
+    let deste = PROGRAMADOS[indice()].load(Relaxed);
     let primeiro = indice() == 0;
     if primeiro {
-        PULSOS.fetch_add(1, Relaxed);
+        PULSOS.fetch_add(deste, Relaxed);
     }
     confirmar();
-    let Some(agora) = cronometro() else { return primeiro.into() };
-    let passou = agora.wrapping_sub(ANTERIOR.swap(agora, Relaxed)) & MASCARA.load(Relaxed);
-    let total = RESTO.load(Relaxed) + u64::from(passou) * PULSOS_POR_SEGUNDO;
-    RESTO.store(total % CRONOMETRO_HZ, Relaxed);
-    total / CRONOMETRO_HZ
+    let intervalo = INTERVALO.load(Relaxed);
+    if deste != intervalo {
+        programar(intervalo);
+    }
+    let passou = match cronometro() {
+        Some(c) => {
+            let passou = c.wrapping_sub(ANTERIOR.swap(c, Relaxed)) & MASCARA.load(Relaxed);
+            u64::from(passou) * PULSOS_POR_SEGUNDO
+        }
+        None if primeiro => deste * CRONOMETRO_HZ,
+        None => 0,
+    };
+    let total = RESTO.load(Relaxed) + passou;
+    let anda = avanco(AGORA.load(Relaxed), total / CRONOMETRO_HZ, intervalo);
+    RESTO.store(total - anda * CRONOMETRO_HZ, Relaxed);
+    AGORA.fetch_add(anda, Relaxed);
+    anda
 }
 
-/// Quantos pulsos faltam até o primeiro que acontece depois de `ms`, contando o que já passou do
-/// atual. No Windows, medimos o mesmo: a espera nunca encurta e atrasa menos de um pulso.
+/// Muda o intervalo entre as interrupções deste processador, contando a partir de agora.
+fn programar(intervalo: u64) {
+    PROGRAMADOS[indice()].store(intervalo, Relaxed);
+    gravar(INICIAL, (u64::from(POR_PULSO.load(Relaxed)) * intervalo / PULSO_COMUM) as u32);
+}
+
+/// Adota o menor intervalo pedido. Os outros processadores mudam no próximo pulso deles.
+fn atender_pedidos(p: &Pedidos) {
+    let novo = p.atual();
+    INTERVALO.store(novo, Relaxed);
+    // Só encurta fora do pulso: recomeçar a contagem para um intervalo maior deixaria um programa
+    // adiar para sempre o fim da própria vez.
+    if novo < PROGRAMADOS[indice()].load(Relaxed) {
+        programar(novo);
+    }
+}
+
+fn mudar(f: impl FnOnce(&mut Pedidos) -> bool) -> Result<u64, Erro> {
+    PEDIDOS.com(|p| {
+        if !f(p) {
+            return Err(Erro::Parametro);
+        }
+        atender_pedidos(p);
+        Ok(0)
+    })
+}
+
+/// O processo quer acordar com atraso de até `ms`.
+pub fn pedir(processo: Id, ms: u32) -> Result<u64, Erro> {
+    mudar(|p| p.pedir(processo, ms))
+}
+
+pub fn desistir(processo: Id, ms: u32) -> Result<u64, Erro> {
+    mudar(|p| p.desistir(processo, ms))
+}
+
+/// Os pedidos de um processo morrem com ele.
+pub fn acabou(processo: Id) {
+    PEDIDOS.com(|p| {
+        p.acabou(processo);
+        atender_pedidos(p);
+    });
+}
+
+/// Intervalo atual entre interrupções.
+pub fn pulso_atual() -> u64 {
+    INTERVALO.load(Relaxed)
+}
+
+/// Como `pulsos_ate`, para uma espera de programa: quem não pediu um pulso curto fica no comum.
+pub fn espera_de(processo: Id, ms: u64) -> u64 {
+    let agora = AGORA.load(Relaxed);
+    let prazo = agora.saturating_add(pulsos_ate(ms));
+    PEDIDOS.com(|p| p.prazo(processo, prazo)) - agora
+}
+
+/// Quantas partes de tempo faltam até acabar `ms`, contando o que já passou desde o último pulso.
+/// Quem espera acorda no primeiro pulso depois disso. No Windows, medimos o mesmo: a espera nunca
+/// encurta e atrasa menos de um pulso.
 /// Precisa da trava.
 pub fn pulsos_ate(ms: u64) -> u64 {
     // Sem cronômetro não dá para saber: conta o pulso atual como já gasto.
-    let deste = cronometro().map_or(CRONOMETRO_HZ, |c| {
+    let deste = cronometro().map_or(INTERVALO.load(Relaxed) * CRONOMETRO_HZ, |c| {
         let passou = c.wrapping_sub(ANTERIOR.load(Relaxed)) & MASCARA.load(Relaxed);
         RESTO.load(Relaxed) + u64::from(passou) * PULSOS_POR_SEGUNDO
     });
@@ -234,7 +316,7 @@ pub fn iniciar(endereco: u64) -> Result<(), &'static str> {
     if em_10_ms == 0 {
         return Err("o relógio local não anda");
     }
-    let por_pulso = (u64::from(em_10_ms) * 100 / PULSOS_POR_SEGUNDO).min(u32::MAX.into()) as u32;
+    let por_pulso = (u64::from(em_10_ms) * 100 * PULSO_COMUM / PULSOS_POR_SEGUNDO).min(u32::MAX.into()) as u32;
     POR_PULSO.store(por_pulso, Relaxed);
     gravar(TEMPORIZADOR, PERIODICO | u32::from(VETOR_RELOGIO));
     gravar(INICIAL, por_pulso);
