@@ -13,6 +13,7 @@ mod caminhos;
 mod canais;
 mod computador;
 mod console;
+mod copia;
 mod criacao;
 mod desenrolar;
 mod excecoes;
@@ -191,6 +192,10 @@ funcoes! {
     b"CompareStringOrdinal" => ordem::compare_string_ordinal,
     b"CompareStringW" => ordem::compare_string_w,
     b"ConvertDefaultLocale" => idiomas::convert_default_locale,
+    b"CopyFileA" => copia::copy_file_a,
+    b"CopyFileExA" => copia::copy_file_ex_a,
+    b"CopyFileExW" => copia::copy_file_ex_w,
+    b"CopyFileW" => copia::copy_file_w,
     b"CreateConsoleScreenBuffer" => console::create_screen_buffer,
     b"CreateDirectoryW" => arquivos::create_directory,
     b"CreateEventA" => objetos::create_event_a,
@@ -338,7 +343,9 @@ funcoes! {
     b"GetFileAttributesExW" => arquivos::get_file_attributes_ex,
     b"GetFileAttributesW" => arquivos::get_file_attributes,
     b"GetFileInformationByHandle" => canais::get_file_information,
+    b"GetFileSize" => canais::get_file_size,
     b"GetFileSizeEx" => canais::get_file_size_ex,
+    b"GetFileTime" => canais::get_file_time,
     b"GetFileType" => canais::get_file_type,
     b"GetFullPathNameW" => caminhos::get_full_path_name,
     b"GetGeoInfoA" => lugares::get_geo_info_a,

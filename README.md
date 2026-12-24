@@ -32,7 +32,7 @@ cargo build --release --target x86_64-unknown-linux-musl -p basculante-carregado
 basculante programa.exe argumentos
 ```
 
-Se ele usa a biblioteca C como DLL, compile as nossas no Windows, com `cargo build --release` dentro de `sistema/`, e copie as `.dll` para a pasta `system32` ao lado do `basculante`. Os `.exe` que saem dali (`attrib`, `find`, `hostname`, `sort`, `tree` e `where`) vão para a mesma pasta; lá, `tree.exe` precisa se chamar `tree.com`, como no Windows.
+Se ele usa a biblioteca C como DLL, compile as nossas no Windows, com `cargo build --release` dentro de `sistema/`, e copie as `.dll` para a pasta `system32` ao lado do `basculante`. Os `.exe` que saem dali (`attrib`, `comp`, `fc`, `find`, `hostname`, `sort`, `tree` e `where`) vão para a mesma pasta; lá, `tree.exe` precisa se chamar `tree.com`, como no Windows.
 
 O programa roda com os mesmos poderes de quem o executa: o carregador não isola nada, e a unidade `C:` é a raiz do Linux. Use só com programas de confiança.
 

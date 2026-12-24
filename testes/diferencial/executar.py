@@ -35,7 +35,7 @@ TODOS += ("paginas:maus", *(f"paginas:tudo:{v}" for v in range(4)), "paginas:sor
 TODOS += ("idiomas:maus", "idiomas:tela", "idiomas:listas", "idiomas:codigos", *(f"idiomas:nomes:{v}" for v in range(8)), "idiomas:nomes:3:409", *(f"idiomas:sorteio:{v}" for v in range(1, 7)), "idiomas:sorteio:7:409")
 TODOS += ("moldes:maus", "moldes:bytes", *(f"moldes:calendarios:{v}" for v in range(8)), *(f"moldes:{g}:{v}" for g in ("datas", "horas", "duracoes", "numeros", "listas") for v in range(1, 5)))
 TODOS += (*(f"lugares:{v}" for v in "maus tudo grupos versoes opcoes linguas".split()), *(f"lugares:sorteio:{v}" for v in range(1, 5)))
-TODOS += ("utilitarios", "utilitarios:pastas", "computador:nomes", "computador:longos", "computador:volume", "atributos")
+TODOS += ("utilitarios", "utilitarios:pastas", "utilitarios:pares", "computador:nomes", "computador:longos", "computador:volume", "atributos", "copia")
 NO_TERMINAL = RAIZ / "testes/diferencial/terminal.py"
 ESCOLHIDOS = [t for p in PEDIDOS for t in ([t for t in TODOS if p in (t, t.split(":")[0])] or [p])] if PEDIDOS else TODOS
 ESCOLHIDOS = [t for t in ESCOLHIDOS if t != "registro_nosso"]  # não tem o que comparar no Windows

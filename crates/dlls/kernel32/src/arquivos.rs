@@ -104,7 +104,7 @@ pub unsafe extern "win64" fn create_file(
 }
 
 /// Devolve o arquivo e o "erro" que acompanha o sucesso: 183 se já existia, nos modos que criam.
-fn abrir(
+pub fn abrir(
     nome: &str,
     pedido: u32,
     partilha: u32,

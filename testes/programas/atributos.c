@@ -6,8 +6,8 @@ static void mostra(const char *o, BOOL r, const wchar_t *n) { DWORD e = r ? 0 : 
 static BOOL cria(const wchar_t *n, DWORD modo, DWORD atr, DWORD acesso) { HANDLE h = CreateFileW(n, acesso, 7, 0, modo, atr, 0); if (h == INVALID_HANDLE_VALUE) return 0; CloseHandle(h); return 1; }
 static BOOL grava(const wchar_t *n, const char *t) { HANDLE h = CreateFileW(n, GENERIC_WRITE, 7, 0, OPEN_EXISTING, 0, 0); if (h == INVALID_HANDLE_VALUE) return 0; DWORD k; BOOL r = WriteFile(h, t, (DWORD)strlen(t), &k, 0); CloseHandle(h); return r; }
 static void busca(const wchar_t *n) { WIN32_FIND_DATAW d; HANDLE h = FindFirstFileW(n, &d); if (h != INVALID_HANDLE_VALUE) { printf("  busca %lx", d.dwFileAttributes); FindClose(h); } WIN32_FILE_ATTRIBUTE_DATA x; if (GetFileAttributesExW(n, 0, &x)) printf(" ex %lx", x.dwFileAttributes); h = CreateFileW(n, 0, 7, 0, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, 0); BY_HANDLE_FILE_INFORMATION i; if (h != INVALID_HANDLE_VALUE && GetFileInformationByHandle(h, &i)) printf(" punho %lx", i.dwFileAttributes); CloseHandle(h); printf("\n"); }
-int main(int n, char **arg) {
-    (void)arg; HMODULE k = GetModuleHandleW(L"kernel32");
+int main(void) {
+    HMODULE k = GetModuleHandleW(L"kernel32");
     // Procuradas pelo nome, para o programa abrir mesmo onde ainda faltam.
     BOOL(WINAPI *copiar)(LPCWSTR, LPCWSTR, BOOL) = (void *)GetProcAddress(k, "CopyFileW"); BOOL(WINAPI *porpunho)(HANDLE, FILE_INFO_BY_HANDLE_CLASS, LPVOID, DWORD) = (void *)GetProcAddress(k, "SetFileInformationByHandle");
    
@@ -31,10 +31,9 @@ int main(int n, char **arg) {
     mostra("abrir para gravar", cria(L"f", OPEN_EXISTING, 0, GENERIC_WRITE), L"f"); mostra("ler", cria(L"f", OPEN_EXISTING, 0, GENERIC_READ), L"f");
     HANDLE h = CreateFileW(L"f", GENERIC_WRITE, 7, 0, OPEN_EXISTING, 0, 0); SetFilePointer(h, 1, 0, 0); mostra("cortar", SetEndOfFile(h), L"f"); CloseHandle(h);
     SetFileAttributesW(L"f", 128); h = CreateFileW(L"f", GENERIC_WRITE, 7, 0, OPEN_EXISTING, 0, 0); FILETIME ft = {5, 30000000}; mostra("datar", SetFileTime(h, 0, 0, &ft), L"f"); CloseHandle(h);
-    // Copiar, mover e apagar. A cópia só com o argumento `copiar`.
-    int copia = n > 1;
+    // Copiar, mover e apagar.
     static const DWORD a[] = {0x80, 0x20, 1, 2, 4, 0x27, 0x2000, 0x100};
-    for (int i = 0; i < 8; i++) { SetFileAttributesW(L"f", a[i]); SetFileAttributesW(L"g", 128); DeleteFileW(L"g"); if (copia) { sprintf(o, "copiar %lx", a[i]); mostra(o, copiar(L"f", L"g", 0), L"g"); sprintf(o, "copiar por cima %lx", a[i]); mostra(o, copiar(L"f", L"g", 0), L"g"); } SetFileAttributesW(L"g", 128); DeleteFileW(L"g"); SetFileAttributesW(L"f", a[i]); mostra("mover", MoveFileExW(L"f", L"g", 1), L"g"); mostra("voltar", MoveFileW(L"g", L"f"), L"f"); cria(L"g", CREATE_ALWAYS, 0, GENERIC_WRITE); SetFileAttributesW(L"g", a[i]); mostra("mover em cima dele", MoveFileExW(L"f", L"g", 1), L"g"); mostra("apagar", DeleteFileW(L"g"), L"g"); cria(L"f", CREATE_ALWAYS, 0, GENERIC_WRITE); SetFileAttributesW(L"f", 128); }
+    for (int i = 0; i < 8; i++) { SetFileAttributesW(L"f", a[i]); SetFileAttributesW(L"g", 128); DeleteFileW(L"g"); sprintf(o, "copiar %lx", a[i]); mostra(o, copiar(L"f", L"g", 0), L"g"); sprintf(o, "copiar por cima %lx", a[i]); mostra(o, copiar(L"f", L"g", 0), L"g"); SetFileAttributesW(L"g", 128); DeleteFileW(L"g"); SetFileAttributesW(L"f", a[i]); mostra("mover", MoveFileExW(L"f", L"g", 1), L"g"); mostra("voltar", MoveFileW(L"g", L"f"), L"f"); cria(L"g", CREATE_ALWAYS, 0, GENERIC_WRITE); SetFileAttributesW(L"g", a[i]); mostra("mover em cima dele", MoveFileExW(L"f", L"g", 1), L"g"); mostra("apagar", DeleteFileW(L"g"), L"g"); cria(L"f", CREATE_ALWAYS, 0, GENERIC_WRITE); SetFileAttributesW(L"f", 128); }
     static const DWORD q[] = {1, 2, 4, 0x27};
     for (int i = 0; i < 4; i++) { SetFileAttributesW(L"p", q[i]); sprintf(o, "dentro de %lx", q[i]); mostra(o, cria(L"p\\x", CREATE_ALWAYS, 0, GENERIC_WRITE), L"p\\x"); mostra("subpasta", CreateDirectoryW(L"p\\y", 0), L"p\\y"); DeleteFileW(L"p\\x"); RemoveDirectoryW(L"p\\y"); mostra("mover pasta", MoveFileW(L"p", L"p2"), L"p2"); MoveFileW(L"p2", L"p"); mostra("apagar pasta", RemoveDirectoryW(L"p"), L"p"); SetFileAttributesW(L"p", 128); RemoveDirectoryW(L"p"); CreateDirectoryW(L"p", 0); }
     // Pelo punho.

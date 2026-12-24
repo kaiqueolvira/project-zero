@@ -86,7 +86,33 @@ static void pastas(void) {
         if (wcsstr(l[i], L"+") || wcsstr(l[i], L"-")) { for (int j = 0; j < 6; j++) printf(" %lx", GetFileAttributesW(m[j])); puts(""); }
     }
 }
+// Do `comp` e do `fc` ficam os lugares, os valores e as linhas dos arquivos, que aqui começam com minúscula; as frases são nossas.
+static void roda_pares(const wchar_t *linha) {
+    HANDLE e = abre(L"entrada.bin", GENERIC_READ, OPEN_EXISTING), s = abre(L"saida.bin", GENERIC_WRITE, CREATE_ALWAYS), r = abre(L"erro.bin", GENERIC_WRITE, CREATE_ALWAYS); PROCESS_INFORMATION p; DWORD c = 0;
+    printf("> %ls\n", linha); if (!cria(linha, e, s, r, &p)) { printf("nao criou %lu\n", GetLastError()); return; }
+    WaitForSingleObject(p.hProcess, INFINITE); GetExitCodeProcess(p.hProcess, &c); CloseHandle(p.hProcess); CloseHandle(p.hThread); CloseHandle(e); CloseHandle(s); CloseHandle(r);
+    DWORD falou = le(L"erro.bin"), t = le(L"saida.bin"); printf("codigo %lu, erro %d\n", c, falou > 0); if (wcsstr(linha, L"/?")) { printf("mostrou %d\n", t > 100); return; }
+    for (char *l = lido, *f; *l; l = f + 1) {
+        f = strchr(l, 10); if (!f) f = l + strlen(l) - 1; else *f = 0; if (f > l && f[-1] == 13) f[-1] = 0;
+        char *q = strstr(l, " OFFSET "); if (!q) q = strstr(l, " LINE "); if (!q && (q = strstr(l, " = ")) && q > l) q--;
+        if (q) printf(" %s\n", q); else if (*l >= 'A' && *l <= 'Z' || !strncmp(l, "10 ", 3)) puts("frase"); else if (!strncmp(l, "que ", 4) || !strncmp(l, "os c", 4) || !strncmp(l, "the ", 4)) puts("resto da frase"); else puts(l);
+    }
+}
+static void pares(void) {
+    static const wchar_t *l[] = {L"comp a.txt a2.txt", L"comp a.txt b.txt /m", L"comp a.txt b.txt /m /d", L"comp a.txt b.txt /m /a /l", L"comp a.txt c.txt /m", L"comp a.txt c.txt /m /n=2", L"comp a.txt c.txt /m /n=9", L"comp a.txt G.txt /c /m", L"comp x.bin y.bin /m", L"comp nada a.txt", L"comp a.txt nada /m",
+        L"comp a*.txt b*.txt /m", L"comp *.txt p /m", L"comp p a.txt /m", L"comp a.txt nada* /m", L"comp a.txt", L"comp", L"comp a.txt b.txt /x", L"comp a b c", L"comp /?", L"comp a.txt b.txt /n", L"comp v.txt v.txt /m", L"comp a.txt nul /m",
+        L"fc a.txt a2.txt", L"fc a.txt b.txt", L"fc /n a.txt b.txt", L"fc /b a.txt b.txt", L"fc /b a.txt c.txt", L"fc a.txt c.txt", L"fc l1.txt l2.txt", L"fc /a /n l1.txt l2.txt", L"fc /lb3 l1.txt l2.txt", L"fc /1 l1.txt l2.txt", L"fc /5 l1.txt l2.txt", L"fc /c a.txt G.txt", L"fc a.txt G.txt", L"fc x.bin y.bin",
+        L"fc t1.txt t2.txt", L"fc /t t1.txt t2.txt", L"fc /w t1.txt t3.txt", L"fc /u u1.txt u2.txt", L"fc nada a.txt", L"fc a.txt nada", L"fc a*.txt p\\*.txt", L"fc a?.txt b?.txt", L"fc", L"fc /x a.txt b.txt", L"fc /b /n a.txt b.txt", L"fc /?", L"fc v.txt a.txt", L"fc a.txt nul"};
+    static char g[3000]; *g = 0; ARQ(L"entrada.bin", "n\r\n"); CreateDirectoryW(L"p", NULL);
+    ARQ(L"a.txt", "um\r\ndois\r\ntres\r\n"); ARQ(L"a2.txt", "um\r\ndois\r\ntres\r\n"); ARQ(L"b.txt", "um\r\ndoiz\r\ntres\r\n"); ARQ(L"c.txt", "um\r\ndois\r\ntres\r\nquatro\r\n"); ARQ(L"G.txt", "UM\r\nDOIS\r\nTRES\r\n"); ARQ(L"v.txt", "");
+    ARQ(L"p\\a.txt", "um\r\ndois\r\ntres\r\n"); ARQ(L"p\\b.txt", "outro\r\n"); ARQ(L"x.bin", "\1\2\3\4\5\6\7\x08\x09\x0a\x0b\x0c"); ARQ(L"y.bin", "\x31\x32\3\x34\x35\x36\x37\x38\x39\x40\x41\x42");
+    ARQ(L"t1.txt", "um\tdois\r\n\r\nfim"); ARQ(L"t2.txt", "um      dois\r\n\r\nfim\r\n"); ARQ(L"t3.txt", " um dois  \r\nfim\r\n"); grava(L"u1.txt", L"\xfeffum\r\ndois\r\n", 20); grava(L"u2.txt", L"\xfeffum\r\ndoiz\r\n", 20);
+    for (int i = 1; i <= 30; i++) sprintf(g + strlen(g), "l%d\r\n", i); grava(L"l1.txt", g, (DWORD)strlen(g));
+    *g = 0; for (int i = 1; i <= 30; i++) if (i != 5 && i != 20) sprintf(g + strlen(g), i == 11 || i == 12 || i == 28 ? "muda %d\r\n" : "l%d\r\n", i); grava(L"l2.txt", g, (DWORD)strlen(g));
+    for (int i = 0; i < sizeof l / sizeof *l; i++) roda_pares(l[i]);
+}
 int main(int n, char **v) {
+    if (n > 1 && v[1][1] == 'a' && v[1][2] == 'r') { pares(); return 0; }
     if (n > 1) { ARQ(L"entrada.bin", ""); pastas(); return 0; }
     (void)v;
     static char g[60000]; int t = 0; unsigned x = 7;

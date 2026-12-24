@@ -620,6 +620,45 @@ pub unsafe extern "win64" fn set_file_information_by_handle(
     })())
 }
 
+/// Devolve a parte baixa. Uma parte baixa toda ligada só é erro se o último erro não for 0.
+///
+/// # Safety
+/// `alto` precisa ser nulo ou gravável.
+pub unsafe extern "win64" fn get_file_size(handle: usize, alto: *mut u32) -> u32 {
+    match com_arquivo(handle, |_, f| Ok(f.dados().map_err(traduzir)?.tamanho)) {
+        Ok(n) => {
+            if !alto.is_null() {
+                // SAFETY: não é nulo, e quem chama garante que é gravável.
+                unsafe { alto.write_unaligned((n >> 32) as u32) }
+            }
+            if n as u32 == u32::MAX {
+                return falhar(0, u32::MAX);
+            }
+            n as u32
+        }
+        Err(e) => falhar(e, u32::MAX),
+    }
+}
+
+/// # Safety
+/// Cada ponteiro precisa ser nulo ou apontar para 8 bytes graváveis.
+pub unsafe extern "win64" fn get_file_time(
+    handle: usize,
+    criado: *mut u64,
+    acessado: *mut u64,
+    alterado: *mut u64,
+) -> i32 {
+    let datas = do_disco(handle, |_, d| Ok([d.criado, d.acessado, d.alterado]));
+    verdade(datas.map(|datas| {
+        for (para, t) in [criado, acessado, alterado].into_iter().zip(datas) {
+            if !para.is_null() {
+                // SAFETY: não é nulo, e quem chama garante que é gravável.
+                unsafe { para.write_unaligned(tempo::tempo_de(t)) }
+            }
+        }
+    }))
+}
+
 /// Zero, todos os bits ligados ou ponteiro nulo deixam a data como está. A de criação é ignorada.
 ///
 /// # Safety

@@ -1,0 +1,522 @@
+comp a.txt a2.txt ## n~
+comp a.txt b.txt ## n~
+comp a.txt c.txt ## n~
+comp a.txt M.txt /c ## n~
+comp a.txt M.txt ## n~
+comp /c a.txt M.txt ## n~
+comp a.txt b.txt /d ## n~
+comp a.txt b.txt /a ## n~
+comp a.txt b.txt /l ## n~
+comp a.txt b.txt /a /l ## n~
+comp a.txt b.txt /d /l ## n~
+comp a.txt b.txt /d /a ## n~
+comp x.bin y.bin ## n~
+comp x.bin y.bin /a ## n~
+comp a.txt c.txt /n=2 ## n~
+comp a.txt b.txt /n=2 ## n~
+comp a.txt b.txt /n=1 ## n~
+comp a.txt M.txt /n=1 ## n~
+comp a.txt b.txt /n=0 ## n~
+comp a.txt b.txt /n=x ## n~
+comp a.txt b.txt /n=99 ## n~
+comp a.txt c.txt /n=99 ## n~
+comp v.txt v2.txt ## n~
+comp a.txt v.txt ## n~
+comp nada.txt a.txt ## n~
+comp a.txt nada.txt ## n~
+comp *.txt p ## n~
+comp p a.txt ## n~
+comp p *.txt ## n~
+comp a*.txt p\*.txt ## n~
+comp a.txt p ## n~
+comp nada* p ## n~
+comp a.txt b.txt c.txt ## n~
+comp /? ## n~
+comp a.txt b.txt /x ## n~
+comp a.txt b.txt /m ## n~
+comp a.txt b.txt /n ## n~
+comp a.txt ## n~
+comp ## n~
+comp a.txt a2.txt /m ## n~
+comp a.txt c.txt /m ## n~
+comp a.txt b.txt /off ## n~
+comp "a.txt" "b.txt" ## n~
+comp a.txt a2.txt /M /A ## n~
+comp a.txt a2.txt ## s~a.txt~b.txt
+comp a.txt a2.txt ## s~a.txt~b.txt~/d
+comp a.txt a2.txt ## s
+comp a.txt a2.txt ## s~a.txt
+comp a.txt a2.txt ## s~M.txt~a.txt~/c~~s~M.txt~a.txt~~n~
+comp a.txt a2.txt ##    n~n~
+comp a.txt a2.txt ## s~ a.txt ~ b.txt ~ /d ~~n~
+comp a.txt a2.txt ## s~"a.txt"~b.txt~d~~n~
+comp a.txt a2.txt ## s~a.txt~b.txt~/n=1~~n~
+comp a.txt a2.txt ## s~a.txt~b.txt~/?~~n~
+comp a.txt a2.txt ## s~a.txt~b.txt~/m~~n~
+comp a.txt a2.txt ## s~a*.txt~p~~n~
+comp a.txt a2.txt ## s~nada~b.txt~~n~
+comp a.txt a2.txt ## s~a.txt~b.txt~~s~a.txt~a.txt~~n~
+comp a.txt a2.txt ## s~a.txt~b.txt~/n~/a~~n~
+comp a.txt a2.txt ## s~a.txt~b.txt~x y~~n~
+comp nada a.txt ## s~a.txt~a.txt~~n~
+comp a?.txt b.txt ## n~
+comp ?.txt a.txt ## n~
+comp a.txt b.txt ## s~a.txt~a.txt~~n~
+comp a.txt b.txt/d ## n~
+comp a.txt b.txt /d/l ## n~
+comp /da.txt b.txt a.txt ## n~
+comp a.txt b.txt /D /D ## n~
+comp a.txt b.txt /decimal ## n~
+comp a.txt b.txt /line ## n~
+comp a.txt b.txt /ascii ## n~
+comp a.txt M.txt /case ## n~
+comp a.txt b.txt /n:2 ## n~
+comp a.txt b.txt /number=2 ## n~
+comp a.txt b.txt /n 2 ## n~
+comp a.txt b.txt /n=-1 ## n~
+comp a.txt b.txt /n=1x ## n~
+comp a.txt b.txt /n= 1 ## n~
+comp a.txt b.txt /n= ## n~
+comp a.txt b.txt /n=1 /n=5 ## n~
+comp a.txt b.txt -d ## n~
+comp a.txt b.txt /offline ## n~
+comp a.txt b.txt /offl ## n~
+comp a.txt b.txt /?x ## n~
+comp /x /y a.txt b.txt ## n~
+comp a.txt b.txt c.txt /x ## n~
+comp c1.txt c2.txt /n=3 ## n~
+comp c1.txt c2.txt /n=4 ## n~
+comp c1.txt so1.txt /n=3 ## n~
+comp a.txt c.txt /n=4 ## n~
+comp c.txt a.txt /n=4 ## n~
+comp c.txt a.txt /n=5 ## n~
+comp a.txt v.txt /n=1 ## n~
+comp v.txt a.txt /n=1 ## n~
+comp v.txt v2.txt /n=1 ## n~
+comp a.txt lf.txt /n=2 ## n~
+comp a.txt lf.txt /n=1 ## n~
+comp r1.txt r2.txt /l ## n~
+comp r1.txt r2.txt /n=1 ## n~
+comp g1.txt g2.txt /c ## n~
+comp g1.txt g2.txt /a ## n~
+comp x.bin y.bin /n=1 ## n~
+comp x.bin y.bin /n=2 ## n~
+comp x.bin y.bin /d ## n~
+comp x.bin y.bin /l ## n~
+comp l1.txt l3.txt /l ## n~
+comp M.txt a.txt /c /l /n=2 ## n~
+comp . p ## n~
+comp sub a.txt ## n~
+comp sub\k a.txt ## n~
+comp a.txt sub ## n~
+comp .\a.txt .\p\ ## n~
+comp p\ . ## n~
+comp a.txt p\nada\x ## n~
+comp nada\a.txt a.txt ## n~
+comp *.bin *.txt ## n~
+comp a?.txt ?b.txt ## n~
+comp ??.txt ?z.txt ## n~
+comp a.txt *.bin ## n~
+comp a.txt p\?.* ## n~
+comp x.* y.* ## n~
+comp * p ## n~
+comp a.txt nul ## n~
+comp nul a.txt ## n~
+comp a.txt a.txt ## n~
+comp "a.txt a2.txt ## n~
+comp a.txt,a2.txt ## n~
+comp a.txt;a2.txt ## n~
+comp a.txt=b.txt ## n~
+comp ã.txt a.txt ## n~
+comp A.TXT B.TXT ## n~
+comp "" a.txt ## n~
+comp a.txt "" ## n~
+comp a.txt .. ## n~
+comp C:a.txt b.txt ## n~
+comp a.txt b* ## n~
+comp a.txt nada* ## n~
+comp a.txt a2.txt ## s~a.txt~b.txt~/d/a~~n~
+comp a.txt a2.txt ## s~a.txt~b.txt~/dxx~~n~
+comp a.txt a2.txt ## s~a.txt~b.txt~/n=1x~~n~
+comp a.txt a2.txt ## s~a.txt~b.txt~/n=-1~~n~
+comp a.txt a2.txt ## s~a.txt~b.txt~/n=~~n~
+comp a.txt a2.txt ## s~a.txt~b.txt~/d ~~n~
+comp a.txt a2.txt ## s~a.txt~b.txt~/D~~n~
+comp a.txt a2.txt ## s~a.txt~b.txt~-d~~n~
+comp a.txt a2.txt ## s~a.txt~b.txt~/n=2 x~~n~
+comp a.txt a2.txt ## s~a.txt~b.txt~/off~~n~
+comp a.txt a2.txt ## s~a.txt~b.txt~/offline~~n~
+comp a.txt a2.txt ## s~a.txt~b.txt~/n 1~~n~
+comp a.txt a2.txt ## s~a.txt~b.txt~/~~n~
+comp a.txt a2.txt ## s~a.txt~b.txt~/d,/a~~n~
+comp a.txt a2.txt ## s~a.txt~b.txt~"/d"~~n~
+comp a.txt a2.txt ## s~"a.txt"~b.txt~~n~
+comp a.txt a2.txt ## s~a.txt ~ b.txt~~n~
+comp a.txt a2.txt /d ## s~a.txt~b.txt~~n~
+comp a.txt a2.txt /n=1 ## s~a.txt~b.txt~/n=9~~n~
+comp a.txt a2.txt ## s~a.txt~b.txt~/d~/d~~n~
+comp a.txt a2.txt ## s~a.txt~b.txt~/a~~s~a.txt~b.txt~/d~~n~
+comp a.txt a2.txt ## s~a.txt~b.txt~/l~~s~a.txt~b.txt~~n~
+comp a.txt b.txt /n /n=1 ## 
+comp a.txt b.txt /n=1 /n ## 
+comp a.txt b.txt /n=99999999999 ## 
+comp a.txt b.txt /n=4294967297 ## 
+comp a.txt b.txt /n=+1 ## 
+comp a.txt b.txt /n=01 ## 
+comp a.txt b.txt /? /x ## 
+comp a.txt b.txt /x /? ## 
+comp a.txt b.txt c.txt /? ## 
+comp /m a.txt nada* ## 
+comp /m a2.txt nada* ## 
+comp /m linhas.txt nada* ## 
+comp /m p\a.txt nada* ## 
+comp /m a.txt ab* ## 
+comp /m a.txt b? ## 
+comp /m a.txt ???.txt ## 
+comp /m a.txt b*.txt ## 
+comp /m a2.txt b*.txt ## 
+comp /m l1.txt *2* ## 
+comp /m l1.txt *2.txt ## 
+comp /m l1.txt l*x.txt ## 
+comp /m a.txt *.t* ## 
+comp /m a.txt *.* ## 
+comp /m a.txt *. ## 
+comp /m a.txt *.??? ## 
+comp /m a.txt *.???? ## 
+comp /m x.bin a.* ## 
+comp /m sem *.txt ## 
+comp /m sem * ## 
+comp /m a.txt s* ## 
+comp /m um.dois.tres * ## 
+comp /m um.dois.tres *.x ## 
+comp /m um.dois.tres p\* ## 
+comp /m um.dois.tres *.*.* ## 
+comp /m nada a* ## 
+comp /m a.txt v* ## 
+comp /m a.txt p* ## 
+comp /m c1.txt so1.txt /n=2 ## 
+comp /m c1.txt M.txt /n=1 ## 
+comp /m p\b.txt a.txt /n=2 ## 
+comp /m a.txt p\b.txt /n=2 ## 
+comp /m a.txt esp.txt /n=5 ## 
+comp /m c.txt M.txt /n=4 ## 
+comp /m c.txt b.txt /n=9 ## 
+comp /m b.txt c.txt /n=9 ## 
+comp /m z.bin y2.bin /a ## 
+comp /m *.txt nada ## 
+comp /m a.txt b.txt/m ## 
+comp /m p\. a.txt ## 
+comp /m p\.. a.txt ## 
+comp /m .. a.txt ## 
+comp /m * . ## 
+comp /m \nada a.txt ## 
+fc a.txt a2.txt
+fc a.txt b.txt
+fc a.txt c.txt
+fc c.txt a.txt
+fc /c a.txt M.txt
+fc a.txt M.txt
+fc /b a.txt b.txt
+fc /b a.txt c.txt
+fc /b c.txt a.txt
+fc /b x.bin y.bin
+fc x.bin y.bin
+fc /n a.txt b.txt
+fc /a l1.txt l3.txt
+fc l1.txt l3.txt
+fc l1.txt l2.txt
+fc /n l1.txt l2.txt
+fc /n l1.txt l3.txt
+fc /2 l1.txt l2.txt
+fc /5 l1.txt l3.txt
+fc /lb3 l1.txt l3.txt
+fc /lb1 l1.txt l3.txt
+fc /t tab.txt esp.txt
+fc tab.txt esp.txt
+fc /w esp.txt esp2.txt
+fc esp.txt esp2.txt
+fc a.txt lf.txt
+fc a.txt so.txt
+fc v.txt v2.txt
+fc a.txt v.txt
+fc v.txt a.txt
+fc nada a.txt
+fc a.txt nada
+fc a.txt p
+fc a.txt p\*.txt
+fc *.txt p\*.txt
+fc p a.txt
+fc nada* a.txt
+fc /?
+fc
+fc a.txt
+fc a.txt b.txt c.txt
+fc /x a.txt b.txt
+fc a.txt b.txt /b
+fc /u a.txt b.txt
+fc /l x.bin y.bin
+fc /b /n a.txt b.txt
+fc /off a.txt a2.txt
+fc /b v.txt v2.txt
+fc /b nada a.txt
+fc *.txt a.txt
+fc /lb2 /n l1.txt l2.txt
+fc /b
+fc /n
+fc /?a a.txt b.txt
+fc /B/N a.txt b.txt
+fc /b /c a.txt M.txt
+fc /b /w a.txt b.txt
+fc /b /l a.txt b.txt
+fc /b /u a.txt b.txt
+fc /b /a a.txt b.txt
+fc /b /t a.txt b.txt
+fc /b /lb5 a.txt b.txt
+fc /b /3 a.txt b.txt
+fc /l /u a.txt b.txt
+fc /l /n a.txt b.txt
+fc /cn a.txt M.txt
+fc /c/n a.txt b.txt
+fc /nc a.txt M.txt
+fc /lb a.txt b.txt
+fc /lbx a.txt b.txt
+fc /lb0 a.txt b.txt
+fc /lb-1 a.txt b.txt
+fc /lb 3 a.txt b.txt
+fc /lb5x a.txt b.txt
+fc /2x a.txt b.txt
+fc /-2 a.txt b.txt
+fc /99999999999 a.txt b.txt
+fc /offline a.txt b.txt
+fc /of a.txt b.txt
+fc /o a.txt b.txt
+fc -n a.txt b.txt
+fc /x /y a.txt b.txt
+fc /x a.txt a2.txt
+fc /x
+fc /x a.txt
+fc a.txt b.txt/n
+fc a.txt/n b.txt
+fc /ascii a.txt b.txt
+fc /n:3 a.txt b.txt
+fc /w3 a.txt b.txt
+fc "a.txt" "b.txt"
+fc "a.txt" b.txt "c.txt"
+fc "" a.txt
+fc a.txt ""
+fc p\a.txt b.txt
+fc P\A.TXT p\a.txt
+fc .\a.txt .\b.txt
+fc a.txt p\
+fc p\ a.txt
+fc a.txt .
+fc a.txt p\*
+fc a*.txt b*.txt
+fc a?.txt b?.txt
+fc *.bin *.txt
+fc a.txt *
+fc a.txt *.bin
+fc a.txt ?2.txt
+fc a.txt nada*.txt
+fc nada nada2
+fc nada* p\*
+fc nul a.txt
+fc a.txt nul
+fc a.txt a.txt
+fc x.bin a.txt
+fc a.txt x.bin
+fc /n x.bin y.bin
+fc x.exe y.exe
+fc x.com x2.com
+fc /b * p\*
+fc ã.txt a.txt
+fc C:a.txt b.txt
+fc nada\a.txt a.txt
+fc a.txt nada\a.txt
+fc a.txt b.txt c.txt nada
+fc a.txt,b.txt
+fc "a.txt b.txt
+fc /t /w tab.txt esp.txt
+fc /? a.txt
+fc a.txt /?
+fc /x /?
+fc p\*.txt *.txt
+fc p\*.txt *.*
+fc v.txt v2.txt x
+fc a.txt b.txt /x /y
+fc a.txt /x b.txt /y
+fc a.txt /x /y b.txt
+fc /x a.txt /y b.txt
+fc a.txt b.txt /x /y /n
+fc a.txt b.txt /x /n
+fc /x /n a.txt b.txt
+fc /x /n /c a.txt M.txt
+fc /x /y
+fc a.txt /n /c
+fc /n /n a.txt b.txt
+fc /n /n
+fc a.txt b.txt c.txt nada /n
+fc a.txt b.txt c.txt /n
+fc a.txt b.txt c.txt /x
+fc /b /b a.txt b.txt
+fc /b /b /n a.txt b.txt
+fc /lb3 /lb5 l1.txt l3.txt
+fc /lb 3 l1.txt l3.txt
+fc /lb x l1.txt l3.txt
+fc /LB3 l1.txt l3.txt
+fc /lb /n a.txt b.txt
+fc /1 /2 a.txt b.txt
+fc / a.txt b.txt
+fc /-1 l1.txt l3.txt
+fc /-0 l1.txt l3.txt
+fc /0 l1.txt l3.txt
+fc /0 l1.txt l2.txt
+fc /+3 l1.txt l3.txt
+fc /lb+3 l1.txt l3.txt
+fc /4294967298 a.txt b.txt
+fc /2147483647 a.txt b.txt
+fc /b /n
+fc /b /n a.txt
+fc /b /n /x a.txt b.txt
+fc /b /n nada nada
+fc /off /offline a.txt b.txt
+fc /a /n l1.txt a.txt
+fc a.txt b.txt /? /x
+fc ?.txt p\?.txt
+fc p\?.txt b.txt
+fc p\..\a.txt b.txt
+fc P/a.txt b.txt
+fc x.bin/n y.bin
+fc a.txt b.
+fc sem sem2
+fc x.obj a.txt
+fc x.sys a.txt
+fc x.lib a.txt
+fc x.dll a.txt
+fc x.BIN y.bin
+fc a.bin.txt x.bin
+fc a*.txt nada?.txt
+fc a*.txt nada\*.txt
+fc "com esp.txt" a.txt
+fc com" esp".txt a.txt
+fc a.txt "b.txt" /n
+fc a.txt b.txt "/n"
+fc a.txt ã.txt
+fc /b /lb5 /n a.txt b.txt
+fc /n /b a.txt b.txt
+fc /l /b a.txt b.txt
+fc /b /c /l a.txt b.txt
+comp /m a.txt b.*.
+comp /m um.dois.tres a.*.*
+comp /m um.dois.tres a.*
+comp /m um.dois.tres *.
+comp /m a2.txt b?
+comp /m sem p
+comp /m sem p\
+comp /m p\ a.txt
+comp /m p a.txt
+comp /m P A.TXT
+comp /m A.TXT B.TXT
+comp /m A*.TXT p
+comp /m nada\*.txt a.txt
+comp /m oculto.txt a.txt
+comp /m *.txt b?.txt
+comp /m a.txt c:
+comp /m c:a.txt b.txt
+comp /m a.txt/d b.txt
+comp /m a.txt b.txt /n=2147483647
+comp /m a.txt b.txt /n=2147483648
+comp /m a.txt b.txt /n=4294967295
+comp /m a.txt b.txt /n=4294967296
+comp /m v.txt a.txt /n=2
+comp /m a.txt v.txt /n=2
+comp /m v.txt v2.txt /n=2
+comp /m a.txt b.txt /o
+comp /m a.txt b.txt ""
+comp /m "" ""
+comp /m nada ""
+comp /m r1.txt r2.txt /l
+comp /m a.txt b.txt /a /n
+comp /? /?
+comp /m /?
+comp a.txt /?
+comp /m
+comp /m a.txt
+comp /m ## a.txt~b.txt~~
+comp ## a.txt~b.txt~/m~~
+comp ## a.txt~b.txt~/m~~n~
+comp a.txt a.txt /c ## s~a.txt~b.txt~~n~
+comp a.txt a.txt /off ## s~a.txt~b.txt~~n~
+comp a.txt a.txt /n ## s~a.txt~b.txt~~n~
+comp a.txt a.txt /l ## s~a.txt~b.txt~~n~
+comp a.txt a.txt /a ## s~a.txt~b.txt~~n~
+comp a.txt a.txt /n=0 ## s~a.txt~b.txt~~n~
+comp ## a.txt~b.txt~/d~/a~~n~
+comp ## a.txt~b.txt~/a~/d~~n~
+comp ## a.txt~b.txt~/o~~n~
+comp ## a.txt~b.txt~/n:2~~n~
+comp ## a.txt~b.txt~/nx~~n~
+comp ## a.txt~b.txt~/n=+1~~n~
+comp ## a.txt~b.txt~/n=0~~n~
+comp ## a.txt~b.txt~/n=1~/n=0~~n~
+comp ## a.txt~b.txt~/n=99999999999~~n~
+comp ## a.txt~b.txt~/x~~n~
+comp ## a.txt~b.txt~ /d~~n~
+comp ## a.txt~~~n~
+comp ## ~~~n~
+comp ## nada~nada2~~s~a.txt~b.txt~~n~
+comp ## ã.txt~a.txt~~n~
+comp a.txt a.txt ## x~sim~a.txt~b.txt~~não~
+comp a.txt a.txt ## ~~N
+fc p\ nada\
+fc . a.txt
+fc sem p\*
+fc sem *
+fc a.txt p\sem*
+fc oculto.txt a.txt
+fc *.txt b?.txt
+fc /b /b a.txt b.txt /x
+fc /b /l /x /x a.txt b.txt
+fc /? /b /n
+fc /b v.txt a.txt
+fc /b x.bin x.bin
+fc c:a.txt b.txt
+fc c:nada b.txt
+comp a.txt p\nada*
+comp /m nada p\nada*
+comp ## a.txt~b.txt~/d/l~~n~
+comp ## a.txt~b.txt~/d/~~n~
+comp ## a.txt~b.txt~/n=1/d~~n~
+comp ## a.txt~b.txt~/dx/a~~n~
+comp ## a.txt~b.txt~/d/x~~n~
+fc x.bin a*.txt
+fc x.b?n a.txt
+fc a.txt p/a.txt
+fc p/ a.txt
+fc a.txt p/
+comp a.txt. b.txt ## n~
+comp ## a.txt. ~b.txt. ~~n~
+comp ## -~
+comp ## a.txt~b.txt~-d/a~~n~
+comp ## a.txt~b.txt~-d-l~~n~
+comp a.txt a.txt ## @s~
+comp a.txt a.txt ## @s
+comp a.txt a.txt ## @
+comp a.txt ## @b.txt~
+comp a.txt ## @b.txt
+comp ## @
+comp ## @a.txt~b.txt~/d
+comp a.txt a.txt ## @x
+fc /b /n a.txt b.txt c.txt
+fc /b /n a.txt b.txt c.txt /x
+fc /b /l /x a.txt b.txt c.txt
+fc /b a.txt b.txt c.txt /n
+fc /b /n /3 a.txt b.txt c.txt
+fc /b /n /x a.txt b.txt
+fc /off /off a.txt b.txt
+fc /offline /offline a.txt b.txt
+comp a.txt b.txt /off /offline /m
+comp a.txt b.txt /off /off /m
+comp a.txt b.txt /l /n=0 /m
+comp a.txt b.txt /n=0 /l /m
+fc /b sem v.txt

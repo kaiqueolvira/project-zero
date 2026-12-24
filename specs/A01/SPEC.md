@@ -60,6 +60,15 @@ Medidos com `testes/programas/atributos.c` e `testes/programas/computador.c` (`v
 - **R26** `SetFileInformationByHandle`, classe 0, muda datas e atributos. Exige o direito de gravar atributos (5) e 40 bytes (24); dados nulos, 998. Atributos zero não mudam nada; o bit de pasta num arquivo é erro 87.
 - **R27** `GetVolumeInformation` exige a raiz terminada em barra: sem ela, 123; pasta que não é raiz, 144; ausente, 2; unidade ausente ou texto vazio, 3. Raiz nula é a da pasta atual. Nome do sistema de arquivos que não cabe: 24, ou 234 com espaço para uma só letra.
 
+## Copiar
+Medido com `testes/programas/copia.c`, em 24/12/2026.
+- **R28** `CopyFile` e `CopyFileEx` abrem primeiro a origem, depois o destino; vale o primeiro erro. Opções fora de `0x16E4B88F` dão 87. Pasta na origem ou no destino: 5. Nome terminado em barra: 3 se não existe, 267 se é arquivo.
+- **R29** Um arquivo sobre si mesmo é erro 32. Com o pedido de não trocar, destino existente é erro 80, também nesse caso. `nul` como destino dá certo; como origem, 87.
+- **R30** A origem é aberta para leitura deixando ler e apagar, e também gravar se já estiver em uso; o destino, para gravação, sem partilha ou, se já estiver em uso, com leitura e gravação. Seguem os conflitos de partilha de sempre.
+- **R31** O destino fica com o conteúdo, a data de alteração e os atributos da origem (só leitura, oculto, sistema e temporário, mais `0x20`). Trocar um destino existente segue a regra de criar sempre (R23).
+- **R32** O aviso de andamento é chamado antes do primeiro byte (motivo 1) e depois de cada trecho de 1 MiB (motivo 0); num arquivo vazio, só a primeira vez. Cancelar (1): erro 1235 e o destino some. Parar (2): 1235; na primeira chamada, o destino fica com o tamanho final, cheio de zeros; depois, some. Calar (3): segue sem avisar. Outros valores continuam. A variável de cancelamento é vista depois da primeira chamada.
+- **R33** `GetFileSize` devolve os 32 bits de baixo e entrega os de cima; erro é `0xFFFFFFFF`, e um tamanho com esse mesmo valor zera o último erro. `GetFileTime` entrega as três datas, e cada destino pode ser nulo.
+
 ## Escolhas nossas, provisórias
 - Só existe a unidade `C:`, que é a raiz do Linux. O programa vê todos os arquivos que quem o executa pode ver.
 - `\\?\` ainda passa pela normalização; no Windows, não passa.
@@ -67,12 +76,14 @@ Medidos com `testes/programas/atributos.c` e `testes/programas/computador.c` (`v
 - A partilha só é controlada dentro do processo.
 - Os atributos do Windows ficam num atributo estendido do hospedeiro, `user.basculante.atributos`, gravado só quando saem do comum. Só leitura num arquivo é a permissão de gravar do hospedeiro. Num sistema de arquivos sem esse recurso, mudar os outros atributos falha.
 - De `SetFileInformationByHandle` só existe a classe 0; as outras dão erro 87.
+- Origem ou destino nulos em `CopyFile` derrubam o programa no Windows; isso não foi testado aqui.
 - O volume se apresenta como NTFS, sem nome, com só duas das opções. O número de série vem do disco do hospedeiro.
 - Nomes que não são UTF-8 válido não aparecem na busca.
 
 ## Critérios de aceite
 - [x] `arquivos.c` (casos-limite) com saída idêntica à do Windows.
 - [x] `arquivos_c.c` (`fopen`, `fseek`, `rename`, `_findfirst`, entrada padrão) com saída idêntica.
+- [x] `copia.c` (`CopyFile`, andamento e partilha) e `atributos.c` com saída idêntica.
 - [ ] Trava de trechos, datas, espaço em disco e versões `A` das funções.
 - [ ] Partilha entre processos.
 - [ ] Unidades e raiz configuráveis.

@@ -43,6 +43,15 @@ pub fn decodificar(pagina: u32, b: &[u8]) -> Vec<u16> {
     v
 }
 
+/// Como os comparadores leem: em UTF-8 eles tomam cada byte por uma letra (observado).
+pub fn byte_a_byte(pagina: u32, b: &[u8]) -> Vec<u16> {
+    if pagina == 65001 {
+        b.iter().map(|&c| c as u16).collect()
+    } else {
+        decodificar(pagina, b)
+    }
+}
+
 pub fn codificar(pagina: u32, t: &[u16]) -> Vec<u8> {
     if t.is_empty() {
         return Vec::new();

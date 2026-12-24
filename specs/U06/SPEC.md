@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | rascunho, três etapas implementadas (`find` e `sort`; `where` e `hostname`; `attrib` e `tree`); código em `sistema/utilitarios/` |
+| Estado | rascunho, quatro etapas implementadas (`find` e `sort`; `where` e `hostname`; `attrib` e `tree`; `comp` e `fc`); código em `sistema/utilitarios/` |
 | Analista | sessão assistida por IA, 24/12/2026 |
 | Revisor | pendente |
 | Exceção da seção 4 usada? | não |
@@ -12,11 +12,11 @@
 Dar os programas pequenos que os scripts chamam pelo nome, com a mesma saída e o mesmo código de término do Windows. São arquivos `.exe` de verdade, que só usam a `kernel32`.
 
 ## Fora do escopo desta etapa
-- Os demais utilitários: cópia, comparação e processos vêm nas próximas etapas; os de rede, depois de R02.
+- Os demais utilitários: cópia, páginas, espera e processos vêm nas próximas etapas; os de rede, depois de R02.
 - Os textos de ajuda e de erro do Windows. Os nossos têm redação própria (regra 1 do projeto).
 
 ## Fontes
-- Páginas públicas "find", "sort", "where", "hostname", "GetComputerNameExW", "GetLongPathNameW", "IsTextUnicode", "attrib", "tree", "SetFileAttributesW", "GetVolumeInformationW" e "CreateProcessW", da documentação da Microsoft.
+- Páginas públicas "find", "sort", "where", "hostname", "GetComputerNameExW", "GetLongPathNameW", "IsTextUnicode", "attrib", "tree", "comp", "fc", "SetFileAttributesW", "GetVolumeInformationW" e "CreateProcessW", da documentação da Microsoft.
 - Experimentos no Windows 11 Pro 10.0.26300 em português, em 24/12/2026, só pela linha de comando e por funções públicas. Repetíveis com `testes/diferencial/utilitarios.py`, `testes/programas/utilitarios.c` e `testes/programas/computador.c`.
 
 ## Comum a todos
@@ -107,6 +107,41 @@ Dar os programas pequenos que os scripts chamam pelo nome, com a mesma saída e 
 - **R69** Se não há pastas, sai uma mensagem e uma linha vazia. Pasta ausente: antes disso, uma mensagem com o caminho em maiúsculas, sem a unidade.
 - **R70** Unidade que não existe, aparelho ou caminho sem letra de unidade: só a mensagem, sem cabeçalho.
 
+## Pares de arquivos (`comp` e `fc`)
+- **R71** Os dois nomes podem ter `*` e `?` na última parte, que vai depois da última `\` ou `:`. Só o primeiro escolhe arquivos; pastas não contam.
+- **R72** O segundo é preenchido com o nome achado pelo primeiro. Nome e modelo se partem no último ponto, e cada lado se preenche em separado: `?` copia uma letra, `*` copia o resto. Modelo sem ponto e sem `*` dá um nome sem extensão. Sem coringa no primeiro, valem as letras digitadas, não as do disco.
+- **R73** Um segundo nome que é pasta recebe o nome do primeiro. Um coringa que não pode ser preenchido é erro.
+- **R74** Só valem arquivos do disco: `nul` e os outros aparelhos são recusados.
+
+## `comp`
+- **R75** Uso: `comp [arquivo1 [arquivo2]] [/d] [/a] [/l] [/n=número] [/c] [/m] [/off[line]]`. Lê da esquerda para a direita, e vale o primeiro problema: terceiro nome, opção desconhecida ou repetida, número que não serve. `/off` e `/offline` contam em separado.
+- **R76** `/n=0` na linha de comando não limita nada e desliga o `/l`; respondido na pergunta, compara zero linhas. `/n` sozinho mostra o formato esperado e segue. `/?` mostra a ajuda, com código 2.
+- **R77** Sem `/n`, tamanhos diferentes bastam para encerrar o par. Com `/n`, se um arquivo acaba antes, uma mensagem diz quantas linhas ele tem, e o código é 2.
+- **R78** Cada diferença mostra o lugar, em hexadecimal, ou a linha com `/l`, e os dois valores: hexadecimal, decimal com `/d`, letra com `/a`. A letra passa pela página do terminal, e o zero não mostra nada.
+- **R79** A linha avança depois de cada CR do primeiro arquivo. Na décima diferença, para. `/c` só iguala as letras sem acento.
+- **R80** Código: 0 iguais, 1 com diferenças, 2 com arquivo ausente, linhas de menos ou erro na linha. Vale o maior de todos os pares; tamanhos diferentes sempre voltam para 1.
+- **R81** O primeiro nome aparece como foi escrito, com a unidade em maiúscula e sem pontos ou espaços no fim; com coringas, a pasta escrita e o nome achado.
+- **R82** Faltando um nome, o programa pergunta os dois e depois as opções, uma por linha, até uma vazia. Se a linha de comando trouxe opções que valem, essa pergunta não vem na primeira rodada; `/n` sozinho não conta.
+- **R83** Nas respostas, uma opção começa por `/` ou `-`, várias podem vir coladas, e o que sobra depois de uma letra encerra a linha. Elas valem também nas rodadas seguintes.
+- **R84** Sem `/m`, no fim de cada grupo pergunta se há mais arquivos.
+- **R85** O que chega pela entrada é repetido na saída, a não ser que venha do teclado. O fim da entrada encerra o programa; se ela é um arquivo, o fim é visto antes de perguntar outra vez, e se é um pipe, só ao ler.
+
+## `fc`
+- **R86** Uso: `fc [/a] [/c] [/l] [/lbN] [/n] [/off[line]] [/t] [/u] [/w] [/N] arquivo1 arquivo2` ou `fc /b arquivo1 arquivo2`. `/` não separa pastas.
+- **R87** Código: 0 iguais, 1 com diferenças, 2 com arquivo ausente, −1 com erro na linha ou pela ajuda.
+- **R88** O primeiro erro nas opções é anotado e pulado; o segundo encerra a leitura, assim como um nome a mais; o erro que encerra é dito antes de qualquer outra queixa. `/b` não combina com `/l` nem `/n`. `/lb` sozinho usa o número seguinte. Uma opção repetida é erro; `/off` e `/offline` contam em separado.
+- **R89** O cabeçalho traz os dois nomes, o segundo em maiúsculas. Não há cabeçalho se falta o primeiro arquivo ou se o nome acaba em `\` ou `:`.
+- **R90** Compara bytes com `/b` ou se a extensão escrita no primeiro nome é `bin`, `com`, `exe`, `lib`, `obj` ou `sys`, a menos que haja `/N` ou `/lbN`. Cada diferença mostra o lugar e os dois bytes, em hexadecimal; no fim, diz se um arquivo é maior.
+- **R91** No texto, uma linha acaba em LF, em zero ou ao encher 127 letras; um CR no fim sai. As tabulações viram espaços até a próxima coluna múltipla de 8, menos com `/t`. A marca `FF FE` é ignorada.
+- **R92** `/u` lê UTF-16; um byte sozinho no fim só encerra a linha. Nesse caso, e sem `/t`, se uma linha enche e o resto do arquivo não tem LF nem zero (contando esse byte), um byte se perde e o resto é lido fora do lugar; não acontece se o tamanho, dividido por 4.096, deixa 4.095. `/c` iguala maiúsculas e minúsculas pela língua do sistema, mas com `/u` só as letras sem acento.
+- **R93** `/w` junta cada grupo de espaços no último deles e ignora os das pontas. As linhas em branco somem.
+- **R94** Só `N` linhas de cada arquivo (`/lbN`, normalmente 100) ficam à vista. Elas são completadas no começo de cada passo e outra vez antes de procurar o reencontro. As linhas que `/w` descarta ocupam lugar ao completar.
+- **R95** Depois de uma diferença, procura o lugar mais próximo em que `N` linhas seguidas voltam a ser iguais (`/N`, normalmente 2). A distância que vale é a maior das duas; no empate, a menor da outra. No fim do arquivo basta o que houver. Com `/0`, nunca se reencontram.
+- **R96** Se um lado tem menos linhas à vista, a procura nele dá a volta, com um começo que anda a cada distância.
+- **R97** Um bloco traz as linhas diferentes de cada arquivo, com uma igual antes e uma depois. `/n` põe os números; `/a` troca o miolo de mais de três linhas por reticências.
+- **R98** Sem reencontro, avisa se a vista estava cheia, mostra o que há nela e encerra o par.
+- **R99** `/lb0` diz que não há diferenças. `/lb` negativo dá falta de memória, com código −1.
+
 ## Experimentos
 - **E1** `find`: 164 linhas de comando fixas e, no último sorteio, 600 casos sorteados, metade deles só de aspas e opções embaralhadas. Zero diferenças de saída, código e nomes nas mensagens.
 - **E2** `sort`: 122 linhas fixas e 800 casos sorteados, com texto comum, UTF-16, acentos, zeros e bytes ao acaso. Zero diferenças, fora as de D4.
@@ -116,6 +151,8 @@ Dar os programas pequenos que os scripts chamam pelo nome, com a mesma saída e 
 - **E6** `testes/programas/computador.c` compara, nos dois sistemas, as funções do nome do computador com vários tamanhos de destino, a `GetLongPathName` com 97 caminhos e os atributos de 25 nomes de aparelho ou malformados.
 - **E7** `attrib`: 190 linhas fixas e 490 casos sorteados, cada um numa árvore nova com arquivos ocultos, de sistema e um atalho. Zero diferenças de saída, código, nomes nas mensagens e atributos no fim. `tree`: 65 linhas fixas e 100 sorteadas, zero diferenças.
 - **E8** `testes/programas/utilitarios.c` (`pastas`) chama 49 linhas de `attrib` e `tree` nos dois sistemas, com o mesmo resultado.
+- **E9** `comp`: 298 linhas de comando fixas, com respostas pela entrada, e sorteios de 500 e 700 casos com várias sementes, por arquivo e por pipe. `fc`: 224 linhas fixas e sorteios de 500 e 700 casos. O modelo dos passos do `fc` (R94 a R96) saiu só de entradas e saídas: 1.200 casos sorteados sem `/w` e 900 com `/w` e vistas pequenas, sem nenhuma diferença. A leitura fora do lugar de R92 foi conferida com 600 arquivos UTF-16 de tamanho ímpar ou com um byte a menos no meio.
+- **E10** `testes/programas/utilitarios.c` (`pares`) chama 51 linhas de `comp` e `fc` nos dois sistemas, com o mesmo resultado.
 
 ## Diferenças conhecidas
 - **D1** Mensagens e ajuda têm texto nosso, em português ou inglês conforme a tela. O comparador confere o código, se houve mensagem e, no `find` e no `where`, o nome citado.
@@ -126,6 +163,7 @@ Dar os programas pequenos que os scripts chamam pelo nome, com a mesma saída e 
 - **D5** O nosso Linux não tem os nomes curtos do NTFS (`FUNDOG~1`), então eles não são achados.
 - **D6** Nomes de arquivo com fluxo (`arquivo:fluxo`) são sempre dados como não achados nas consultas de atributos.
 - **D7** `tree ""` faz o do Windows cair com erro de acesso à memória; o nosso termina sem dizer nada.
+- **D8** O `fc` do Windows reserva de início a memória de todo o `/lbN` e, com um `N` enorme (perto de 77 milhões, ou menos com pouca memória livre), diz que ela falta. O nosso não reserva, e compara. Esses casos ficaram fora da lista.
 
 ## Dúvidas abertas
 - `sort` com entrada maior que a memória pedida, em que o Windows usa arquivos temporários: a ordem dos iguais pode mudar. Medir com arquivos de centenas de megabytes.
@@ -137,6 +175,7 @@ Dar os programas pequenos que os scripts chamam pelo nome, com a mesma saída e 
 - [x] O `find` mostra cada linha assim que ela chega.
 - [x] `where` e `hostname` com a mesma saída e o mesmo código, no Windows e no nosso carregador.
 - [x] `attrib` e `tree` com a mesma saída e o mesmo efeito, no Windows e no nosso carregador.
+- [x] `comp` e `fc` com a mesma saída e o mesmo código, no Windows e no nosso carregador.
 - [ ] Os demais utilitários da parte.
 
 ## Revisão
