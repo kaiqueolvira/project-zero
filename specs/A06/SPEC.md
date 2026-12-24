@@ -2,25 +2,25 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | rascunho, primeira etapa implementada; código em `crates/formatos/src/nls/idiomas.rs` e `crates/dlls/kernel32/src/idiomas.rs` |
+| Estado | rascunho, duas etapas implementadas; código em `crates/formatos/src/nls/` (`idiomas.rs`, `calendarios.rs`, `moldes.rs`) e `crates/dlls/kernel32/src/` (`idiomas.rs`, `moldes.rs`) |
 | Analista | sessão assistida por IA, 24/12/2026 |
 | Revisor | pendente |
 | Exceção da seção 4 usada? | não |
 | Depende de | F10, N01 |
 
 ## Objetivo
-Dizer que idiomas existem e como cada um escreve datas, números, dias e meses, com as mesmas respostas do Windows. Um idioma aqui é a língua com a escrita e o lugar, como `pt-BR`.
+Dizer que idiomas existem, como cada um escreve datas, números, dias e meses, e escrever datas, horas, durações, números e moedas, com as mesmas respostas do Windows. Um idioma aqui é a língua com a escrita e o lugar, como `pt-BR`.
 
-## Fora do escopo desta etapa
-- Montar datas, horas, números e moedas (`GetDateFormat` e vizinhas), calendários, dados de países e a lista de línguas preferidas da tela.
+## Fora do escopo destas etapas
+- Dados de países e a lista de línguas preferidas da tela.
 - `VerLanguageName`, que tem textos próprios, e nomes de página de código traduzidos.
-- `SetLocaleInfo` e as preferências que a pessoa muda no painel.
+- `SetLocaleInfo`, `SetCalendarInfo` e as preferências que a pessoa muda no painel.
 - Conversão e comparação de texto: [F10](../F10/SPEC.md).
 
 ## Fontes
-- "GetLocaleInfoEx", "Locale Information Constants", "Locale Names", "ResolveLocaleName", "EnumSystemLocalesEx", "LCIDToLocaleName", "SetThreadUILanguage" e vizinhas, Microsoft Learn; escritas de conhecimento prévio e conferidas nos experimentos. Códigos de idioma: [MS-LCID], Microsoft Open Specifications.
-- Experimentos no Windows 11 Pro 10.0.26300 em português, em 24/12/2026: `ferramentas/idiomas.py`, que mede e gera a tabela, e `testes/programas/idiomas.c`.
-- **Para a revisão humana:** a tabela inteira são respostas do Windows a funções públicas: 934 idiomas com 150 tipos de dado, em português e inglês onde o texto é traduzido. Parte desses textos parece vir do CLDR, do Unicode, que tem licença e aviso próprios. Decidir se a tabela medida basta, se deve sair do CLDR ou se precisa do aviso.
+- "GetLocaleInfoEx", "Locale Information Constants", "Locale Names", "ResolveLocaleName", "EnumSystemLocalesEx", "LCIDToLocaleName", "SetThreadUILanguage", "GetDateFormatEx", "GetTimeFormatEx", "GetDurationFormatEx", "GetNumberFormatEx", "GetCurrencyFormatEx", "GetCalendarInfoEx", "EnumCalendarInfoExEx", "Calendar Type Information", "Day, Month, Year, and Era Format Pictures" e vizinhas, Microsoft Learn; escritas de conhecimento prévio e conferidas nos experimentos. Códigos de idioma: [MS-LCID], Microsoft Open Specifications.
+- Experimentos no Windows 11 Pro 10.0.26300 em português, em 24/12/2026: `ferramentas/idiomas.py`, que mede e gera a tabela, e `testes/programas/idiomas.c`; e, para os formatos, `ferramentas/calendarios.py` e `testes/programas/moldes.c`.
+- **Para a revisão humana:** a tabela inteira são respostas do Windows a funções públicas: 934 idiomas com 150 tipos de dado, em português e inglês onde o texto é traduzido. O mesmo vale para `calendarios.bin`, com os textos de 1.439 calendários e as contas do persa e do Umm al-Qura. Parte desses textos parece vir do CLDR, do Unicode, que tem licença e aviso próprios. Decidir se a tabela medida basta, se deve sair do CLDR ou se precisa do aviso.
 
 ## Nomes
 - **R1** Um nome é língua (2 ou 3 letras), escrita (4 letras, opcional), lugar (2 letras ou 3 algarismos, opcional) e outros pedaços de 1 a 8 letras ou algarismos. Sem lugar, só pode vir depois um pedaço de uma letra seguido de outro. No total, até 84 letras.
@@ -62,10 +62,47 @@ Dizer que idiomas existem e como cada um escreve datas, números, dias e meses, 
 - **R27** `SetThreadLocale` guarda o código pedido, até o só de língua; os da pessoa viram o código dela, e 0x1000 vira 0xC00. Desconhecido é 87. Não muda o idioma das outras funções.
 - **R28** `SetThreadUILanguage` devolve o que foi pedido. O idioma só passa a valer se usa apenas letras latinas e tem página antiga diferente de 1 e 1258; senão, volta o da pessoa. 0 não muda nada. Falha devolvendo o atual: 2 para desconhecido, 50 para 0x7F, 0x400, 0x800, 0xC00, 0x1000 e 0x1400, e 31 para os outros da pessoa.
 
+## Calendários
+- **R29** Cada idioma tem uma lista de calendários, com o padrão primeiro, e cada calendário tem textos de 58 tipos (1 a 0x3A) naquele idioma. O calendário 2 (gregoriano em inglês) usa sempre os textos dos Estados Unidos.
+- **R30** O calendário japonês tem três tipos a mais, iguais em todo idioma que o usa: 0x3B e 0x3C, os nomes das eras em inglês e a primeira letra deles, que só saem nas listas daquele calendário; e 0x3D, "元年", que só sai em `GetCalendarInfo` (nos outros calendários, 87).
+- **R31** O maior ano de dois algarismos (0x30) vale para os calendários 1 a 24, mesmo os que o idioma não usa: 2049 em 1, 2 e 9 a 13; 4382 em 5; 1451 em 6 e 23; 2592 em 7; 5810 em 8; 1429 em 22; 99 no resto.
+- **R32** Só os tipos 1, 3 e 0x30 saem como número. `GetCalendarInfoA` devolve 4 nesse caso; as outras, 2. Nas listas em bytes, pedir número só troca a página pela do sistema.
+- **R33** Na lista, um mês que não existe vem vazio, e no genitivo não vem.
+- **R34** Erros: idioma, espaço ou calendário (87), depois tipo (1004). Em bytes, o tipo é visto antes do idioma e do calendário, e não existem o genitivo nem os tipos de 0x38 em diante. `GetCalendarInfoEx` ignora o campo reservado; `EnumCalendarInfoExEx` e `GetDateFormatEx` o recusam (87).
+- **R35** As listas de datas trazem o calendário 1 primeiro e depois os outros. Na de horas, a opção 2 traz as sem segundos; em bytes, ela dá 1004 antes de tudo.
+
+## Datas
+- **R36** Valem datas de 1601 a 30827 que existam. As horas e o dia da semana informados não contam.
+- **R37** O molde vai até 255 letras (87). Um resultado maior dá 87, mas quem só pergunta o tamanho recebe zero sem que o erro mude; em bytes, 87 sempre.
+- **R38** Sem molde, vale o curto, o longo (2) ou o de ano e mês (8), só um deles; com molde, essas opções dão 1004. A opção 4 usa o calendário opcional do idioma, se houver. As de direção (0x10, 0x20, 0x40) também não se misturam; em bytes, as duas primeiras só valem nas páginas 1255 e 1256.
+- **R39** Campos: `d` e `dd`, o dia; `ddd` e `dddd`, o dia da semana; `M` do mesmo jeito; `y` e `yy`, dois algarismos; `yyy` em diante, o ano inteiro; `g`, a era. Entre aspas, tudo é texto, e duas aspas valem uma. Aspa sem fechar vai até o fim.
+- **R40** O mês vai para o genitivo se o campo anterior é `d` ou `dd`, ou se é ele o próximo campo que não é `M`.
+- **R41** No calendário japonês, o ano tem no máximo dois algarismos de enchimento, e o ano 1 seguido de "年", com ou sem aspa antes, vira "元". No hebraico, dia, mês e ano saem em letras; em ano comum, o nome do segundo adar é pulado.
+- **R42** A direção põe U+200E ou U+200F antes de cada campo e de cada texto entre aspas; letras soltas não levam marca. Na automática, ela vem do idioma, menos no calendário 2, que é da esquerda para a direita.
+- **R43** Na automática, com a língua ou o calendário hebraicos, a direção sai do resultado: se há letra hebraica, todas as marcas viram U+200F; se não, U+200E. Isso muda até as que já estavam no molde, menos quando não há letra hebraica e o calendário hebraico vem de outra língua ou de um nome que a tabela não tem.
+
+## Horas
+- **R44** Valem hora até 23, minuto até 59, segundo até 60 e milésimo até 999. A data não conta. Os limites de R37 são os mesmos.
+- **R45** `h` conta até 12, ou até 24 com a opção 8; `H`, até 24; `m`, `s`; `t` é a primeira letra do marcador, `ttt`, o curto (tipos 0x7E e 0x7F) e os outros, o inteiro. Sem molde, as opções 1 e 2 usam o sem segundos.
+- **R46** Tirar os minutos (1) tira também os segundos. Do que separava o campo tirado do anterior, só fica o que estava entre aspas; se a aspa não fecha antes do campo, ele entra junto, como texto. Do que o separa do próximo, só ficam os espaços, e só se vier algo depois.
+- **R47** Se logo depois do campo tirado vem uma aspa, o Windows olha uma letra sim, outra não até o próximo campo.
+- **R48** Tirar o marcador (4) leva o que o separava dos dois vizinhos. Num idioma sem marcador, sai só o que vinha antes dele.
+
+## Durações
+- **R49** O valor vem em centenas de nanossegundos ou numa data, da qual contam dia, hora, minuto, segundo e milésimo; os dois juntos dão 87, que vem antes do erro de opção.
+- **R50** O maior campo do molde (`d`, `h` ou `H`, `m`, `s`, `f`) leva o total; os outros, o que sobra. `h` e `H` colados são um campo só. `f` tem até nove algarismos. Não há limite de tamanho. Se faltar espaço, grava o começo (122).
+
+## Números e moedas
+- **R51** O valor é texto: `-` opcional, algarismos e um ponto. Outra coisa dá 87. O arredondamento é no primeiro algarismo que sobra, de 5 para cima. O que arredonda para zero perde o sinal.
+- **R52** Limites do jeito informado: 9 casas, zero na frente 0 ou 1, grupos até 9999, separadores de até 3 letras, símbolo de até 12, nenhum deles com algarismos, e sinal decimal vazio só sem casas (87). Com jeito informado, só a opção de página é aceita (1004).
+- **R53** Cada algarismo dos grupos é um tamanho, do fim para o começo; o último se repete, e um zero no fim manda não separar mais. Um zero no meio cria um grupo vazio, com o seu separador, menos quando o algarismo ao lado nasceu do arredondamento.
+- **R54** São 5 jeitos de número negativo, 4 de moeda e 16 de moeda negativa, os documentados.
+- **R55** Num nome cujo lugar não é o do idioma que empresta os dados, o símbolo da moeda é "¤", mesmo que `GetLocaleInfoEx` dê o do lugar.
+
 ## Decisões
 - **D1** O idioma da pessoa sai de `LC_ALL`, `LC_TIME` ou `LANG`; o da tela, de `LC_ALL`, `LC_MESSAGES` ou `LANG`. O que vem depois de `.` ou `@` não conta. Sem nada conhecido, inglês dos Estados Unidos. O do sistema é o mesmo.
 - **D2** Só há textos traduzidos em português e inglês. Em outra língua de tela, saem em inglês; o Windows usaria os do pacote instalado.
-- **D3** A página do sistema é a UTF-8 (D9 da [A03](../A03/SPEC.md)), então os textos de R13 que dependem dela têm bytes diferentes.
+- **D3** A página do sistema é a UTF-8 (D9 da [A03](../A03/SPEC.md)), então os textos de R13 e de R32 que dependem dela têm bytes diferentes. O teste os deixa de fora.
 - **D4** Não há preferências da pessoa: `LOCALE_NOUSEROVERRIDE` não muda nada.
 
 ## Dúvidas abertas
@@ -78,7 +115,9 @@ Dizer que idiomas existem e como cada um escreve datas, números, dias e meses, 
 - [x] Todos os códigos de 0 a 0x5FFFF, menos 0x1000 (testado à parte), nas cinco funções que os recebem.
 - [x] As listas, com todos os filtros até 0x47, e paradas no meio.
 - [x] Espaços de 0 a 90 e negativo, cada bit de opção, nomes de fronteira e os 65.536 códigos da língua da tela.
-- [ ] Formatos de data, hora, número e moeda.
+- [x] Todos os calendários dos 934 idiomas, com todos os tipos, em 8 partes.
+- [x] Pelo menos 100 mil sorteios de cada um entre datas, horas, durações e números com moedas, com moldes tortos, aspas abertas e nomes inventados, e 10.000 pedidos às funções de código e de bytes, iguais.
+- [ ] Dados de países, línguas preferidas da tela e `VerLanguageName`.
 - [ ] Fontes conferidas e spec revisada por uma pessoa.
 
 ## Revisão

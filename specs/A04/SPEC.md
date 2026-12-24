@@ -78,7 +78,7 @@ Programas interativos de console funcionam num terminal do Linux: escrevem, dese
 - **D3** Das páginas de código, só convertemos 437, 850, 1252, 28591 e UTF-8. As outras são aceitas, mas os caracteres acima de 0x7f viram `?`. A lista das aceitas não foi conferida uma por uma: medimos 437, 850, 932, 1252, 65000 e 65001.
 - **D4** Eventos de mouse e de foco não chegam.
 - **D5** Um caractere largo na última coluna, com a passagem de linha desligada, trava o console do Windows. Não imitamos isso.
-- **D6** As teclas chegam pelo terminal, então o número físico é o do teclado americano, e combinações que o terminal não envia não existem.
+- **D6** As teclas chegam pelo terminal, então o número físico é o do teclado americano, e combinações que o terminal não envia não existem. O Windows usa o teclado ativo na sessão: com um teclado em português ligado, `console:teclas` difere no `ç` e na tecla ao lado (visto em 24/12/2026). Para comparar, o teclado ativo precisa ser o americano.
 - **D7** `GetConsoleWindow` devolve zero: não há janela própria.
 - **D8** `GetLargestConsoleWindowSize` devolve o tamanho atual da janela. No Windows, depende do monitor.
 - **D9** O pedido para mudar o tamanho da janela depende de o terminal aceitá-lo; para o programa, ele sempre dá certo.

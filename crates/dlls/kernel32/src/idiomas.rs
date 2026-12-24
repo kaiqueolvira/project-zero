@@ -82,7 +82,7 @@ fn e_da_pessoa(codigo: u32) -> bool {
     codigo < 0x5000 && codigo & 0x3ff == 0 && !livres
 }
 
-fn do_codigo(codigo: u32, neutro: bool) -> Option<Idioma> {
+pub fn do_codigo(codigo: u32, neutro: bool) -> Option<Idioma> {
     if e_da_pessoa(codigo) || codigo == SEM_CODIGO && PRIMEIRO_SEM_CODIGO.get().is_none() {
         return Some(idiomas().do_nome(da_pessoa()));
     }
@@ -244,26 +244,32 @@ pub unsafe extern "win64" fn get_locale_info_a(
         // SAFETY: garantido por quem chama.
         return unsafe { entregar(&bytes, para, cabe) };
     }
-    const PAGINA: u32 = 0x1004;
     const NOME_TRADUZIDO: u32 = 2;
     // O nome traduzido é texto da tela, e não do idioma: vai na página do sistema.
-    let do_sistema = pedido & PAGINA_DO_SISTEMA != 0 || tipo == NOME_TRADUZIDO;
+    let pagina = if tipo == NOME_TRADUZIDO {
+        0
+    } else {
+        pagina(&idioma, pedido)
+    };
+    // SAFETY: garantido por quem chama.
+    unsafe { entregar_em_bytes(pagina, &dado, para, cabe) }
+}
+
+/// A página dos bytes: a do idioma ou, se o pedido disser, a do sistema. Zero também é a do sistema.
+pub fn pagina(idioma: &Idioma, pedido: u32) -> u32 {
+    const PAGINA: u32 = 0x1004;
+    let do_sistema = pedido & PAGINA_DO_SISTEMA != 0;
     let da_lingua = idioma.numero(PAGINA).filter(|_| !do_sistema);
-    let (de, n) = (dado.as_ptr(), dado.len() as i32);
+    da_lingua.unwrap_or(0)
+}
+
+/// # Safety
+/// `para` com `cabe` bytes.
+pub unsafe fn entregar_em_bytes(pagina: u32, texto: &[u16], para: *mut u8, cabe: i32) -> i32 {
+    let (de, n) = (texto.as_ptr(), texto.len() as i32);
     let nulo = std::ptr::null_mut();
     // SAFETY: o texto é nosso, e o destino é garantido por quem chama.
-    unsafe {
-        wide_char_to_multi_byte(
-            da_lingua.unwrap_or(0),
-            0,
-            de,
-            n,
-            para,
-            cabe,
-            nulo,
-            nulo.cast(),
-        )
-    }
+    unsafe { wide_char_to_multi_byte(pagina, 0, de, n, para, cabe, nulo, nulo.cast()) }
 }
 
 /// # Safety

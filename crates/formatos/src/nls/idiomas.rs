@@ -323,6 +323,11 @@ impl Idiomas {
         listados
     }
 
+    #[cfg(test)]
+    pub fn nomes(&self) -> impl Iterator<Item = &'static str> + '_ {
+        self.registros.iter().map(|r| r.nome)
+    }
+
     /// Se existe um dado deste tipo.
     pub fn tem_tipo(&self, tipo: u32) -> bool {
         self.coluna(tipo).is_some()
@@ -357,6 +362,16 @@ impl Idioma {
             Some(i) => &i.nome,
             None => idiomas().registro(self.base).nome,
         }
+    }
+
+    /// Nome do idioma da tabela que empresta os dados: ele mesmo, se a tabela o conhece.
+    pub fn nome_da_base(&self) -> &'static str {
+        idiomas().registro(self.base).nome
+    }
+
+    /// Se o nome é bem escrito, mas a tabela não o conhece.
+    pub fn inventado(&self) -> bool {
+        self.inventado.is_some()
     }
 
     /// O mesmo, com o lugar mais comum se for só uma língua.
@@ -414,6 +429,16 @@ impl Idioma {
             0xa | 0xd | 0x19 | 0x1a | 0x1007 | 0x1008 | 0x100a if i.outro_lugar => comum(0),
             _ => comum(self.base),
         }
+    }
+
+    /// O símbolo que os valores usam. Medido: num lugar que não é o do idioma, é o sinal geral, e não o do lugar.
+    pub fn simbolo_da_moeda(&self) -> Option<Vec<u16>> {
+        const SIMBOLO: u32 = 0x14;
+        let de_fora = |i: &Inventado| i.outro_lugar || self.base == 0;
+        if self.inventado.as_ref().is_some_and(de_fora) {
+            return idiomas().valor(0, SIMBOLO, false, Tela::Ingles);
+        }
+        self.dado(SIMBOLO, false, Tela::Ingles)
     }
 
     /// O dado como número. Nada, se ele só existe como texto.

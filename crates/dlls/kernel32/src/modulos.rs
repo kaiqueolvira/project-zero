@@ -208,7 +208,7 @@ static KERNEL32: Nativa = Nativa {
     nome: "kernel32.dll",
     caminho: "C:\\Windows\\System32\\KERNEL32.DLL",
     funcao: procurar,
-    pendente: procurar_pendente,
+    pendente: |_| None,
     em_uso: AtomicBool::new(true),
 };
 static ADVAPI32: Nativa = Nativa {

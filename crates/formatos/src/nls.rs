@@ -4,8 +4,10 @@
 //! públicas; todos os números são little-endian. Uma "linha" são 256 valores de 16 bits, guardada
 //! uma vez só e citada pelo número; uma lista começa pela quantidade de itens.
 
+pub mod calendarios;
 pub mod estado;
 pub mod idiomas;
+pub mod moldes;
 pub mod ordem;
 
 use std::collections::HashMap;

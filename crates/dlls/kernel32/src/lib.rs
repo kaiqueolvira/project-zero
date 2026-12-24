@@ -24,6 +24,7 @@ mod letras;
 mod mapas;
 mod memoria;
 mod modulos;
+mod moldes;
 mod objetos;
 mod ordem;
 mod por_thread;
@@ -222,6 +223,16 @@ funcoes! {
     b"EncodePointer" => processo::encode_pointer,
     b"EnterCriticalSection" => sincronia::enter_critical_section,
     b"EnterSynchronizationBarrier" => sincronia::enter_barrier,
+    b"EnumCalendarInfoA" => moldes::enum_calendar_info_a,
+    b"EnumCalendarInfoExA" => moldes::enum_calendar_info_ex_a,
+    b"EnumCalendarInfoExEx" => moldes::enum_calendar_info_ex_ex,
+    b"EnumCalendarInfoExW" => moldes::enum_calendar_info_ex_w,
+    b"EnumCalendarInfoW" => moldes::enum_calendar_info_w,
+    b"EnumDateFormatsA" => moldes::enum_date_formats_a,
+    b"EnumDateFormatsExA" => moldes::enum_date_formats_ex_a,
+    b"EnumDateFormatsExEx" => moldes::enum_date_formats_ex_ex,
+    b"EnumDateFormatsExW" => moldes::enum_date_formats_ex_w,
+    b"EnumDateFormatsW" => moldes::enum_date_formats_w,
     b"EnumResourceLanguagesA" => recursos::enum_resource_languages_a,
     b"EnumResourceLanguagesExA" => recursos::enum_resource_languages_ex_a,
     b"EnumResourceLanguagesExW" => recursos::enum_resource_languages_ex_w,
@@ -237,6 +248,9 @@ funcoes! {
     b"EnumSystemLocalesA" => idiomas::enum_system_locales_a,
     b"EnumSystemLocalesEx" => idiomas::enum_system_locales_ex,
     b"EnumSystemLocalesW" => idiomas::enum_system_locales_w,
+    b"EnumTimeFormatsA" => moldes::enum_time_formats_a,
+    b"EnumTimeFormatsEx" => moldes::enum_time_formats_ex,
+    b"EnumTimeFormatsW" => moldes::enum_time_formats_w,
     b"ExitProcess" => processo::exit_process,
     b"ExitThread" => thread::exit_thread,
     b"ExpandEnvironmentStringsW" => ambiente::expand_environment_strings,
@@ -275,6 +289,9 @@ funcoes! {
     b"GetACP" => texto::get_acp,
     b"GetCPInfo" => texto::get_cp_info,
     b"GetCPInfoExW" => texto::get_cp_info_ex,
+    b"GetCalendarInfoA" => moldes::get_calendar_info_a,
+    b"GetCalendarInfoEx" => moldes::get_calendar_info_ex,
+    b"GetCalendarInfoW" => moldes::get_calendar_info_w,
     b"GetCommandLineA" => processo::get_command_line_a,
     b"GetCommandLineW" => processo::get_command_line_w,
     b"GetConsoleCP" => console::get_console_cp,
@@ -286,12 +303,20 @@ funcoes! {
     b"GetConsoleTitleA" => console::get_title_a,
     b"GetConsoleTitleW" => console::get_title_w,
     b"GetConsoleWindow" => console::get_window,
+    b"GetCurrencyFormatA" => moldes::get_currency_format_a,
+    b"GetCurrencyFormatEx" => moldes::get_currency_format_ex,
+    b"GetCurrencyFormatW" => moldes::get_currency_format_w,
     b"GetCurrentDirectoryW" => caminhos::get_current_directory,
     b"GetCurrentProcess" => processo::get_current_process,
     b"GetCurrentProcessId" => processo::get_current_process_id,
     b"GetCurrentThread" => thread::get_current_thread,
     b"GetCurrentThreadId" => processo::get_current_thread_id,
+    b"GetDateFormatA" => moldes::get_date_format_a,
+    b"GetDateFormatEx" => moldes::get_date_format_ex,
+    b"GetDateFormatW" => moldes::get_date_format_w,
     b"GetDllDirectoryW" => modulos::get_dll_directory,
+    b"GetDurationFormat" => moldes::get_duration_format,
+    b"GetDurationFormatEx" => moldes::get_duration_format_ex,
     b"GetDynamicTimeZoneInformation" => tempo::get_dynamic_time_zone_information,
     b"GetEnvironmentStringsW" => ambiente::get_environment_strings,
     b"GetEnvironmentVariableA" => ambiente::get_environment_variable_a,
@@ -322,6 +347,9 @@ funcoes! {
     b"GetNLSVersion" => ordem::get_nls_version,
     b"GetNLSVersionEx" => ordem::get_nls_version_ex,
     b"GetNativeSystemInfo" => memoria::get_system_info,
+    b"GetNumberFormatA" => moldes::get_number_format_a,
+    b"GetNumberFormatEx" => moldes::get_number_format_ex,
+    b"GetNumberFormatW" => moldes::get_number_format_w,
     b"GetNumberOfConsoleInputEvents" => console::get_number_of_input_events,
     b"GetNumberOfConsoleMouseButtons" => console::get_number_of_mouse_buttons,
     b"GetOEMCP" => texto::get_acp,
@@ -353,6 +381,9 @@ funcoes! {
     b"GetThreadUILanguage" => idiomas::get_thread_ui_language,
     b"GetTickCount" => tempo::get_tick_count,
     b"GetTickCount64" => tempo::get_tick_count64,
+    b"GetTimeFormatA" => moldes::get_time_format_a,
+    b"GetTimeFormatEx" => moldes::get_time_format_ex,
+    b"GetTimeFormatW" => moldes::get_time_format_w,
     b"GetTimeZoneInformation" => tempo::get_time_zone_information,
     b"GetTimeZoneInformationForYear" => tempo::get_time_zone_information_for_year,
     b"GetUserDefaultLCID" => idiomas::get_default_lcid,
@@ -622,10 +653,6 @@ funcoes! {
     b"lstrcmpi" => ordem::lstrcmpi_a,
     b"lstrcmpiA" => ordem::lstrcmpi_a,
     b"lstrcmpiW" => ordem::lstrcmpi_w,
-}
-
-pendentes! {
-    "GetDateFormatW" "GetTimeFormatW"
 }
 
 /// Funções da `advapi32`. As do registro também existem, em parte, na `kernel32`.
