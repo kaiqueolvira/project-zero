@@ -46,6 +46,7 @@ As regras e o código estão na K03 (R12 a R15). Medido aqui (`basculante-difere
 - [x] Operações sorteadas com queda em qualquer gravação, sem QEMU (`cargo test`, `queda_de_energia` e `troca_de_nome_nunca_perde`).
 - [x] Um arquivo lido em ordem usa poucos pedidos (`cargo test`, `leitura_e_escrita_em_poucos_pedidos`).
 - [ ] Desligamento de um computador real no meio de gravações.
+- [x] O cache muda de tamanho com o volume em uso sem perder nada (`cargo test`, `cache_que_muda_de_tamanho`).
 - [ ] Fontes conferidas e spec revisada por uma pessoa.
 
 ## Revisão
