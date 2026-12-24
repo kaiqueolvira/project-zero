@@ -65,6 +65,8 @@ def no_windows(nome, args=(), entrada=b""):
         si = subprocess.STARTUPINFO(); si.dwFlags = subprocess.STARTF_USESTDHANDLES
         si.hStdInput, si.hStdOutput, si.hStdError = (msvcrt.get_osfhandle(f.fileno()) for f in (i, s, e))
         for h in (si.hStdInput, si.hStdOutput, si.hStdError): os.set_handle_inheritable(h, True)
+        # Só os três canais: um handle herdado a mais guardaria o número que tem aqui, e um teste de handle inválido o acharia válido.
+        si.lpAttributeList = {"handle_list": [si.hStdInput, si.hStdOutput, si.hStdError]}
         processo, thread, _, _ = _winapi.CreateProcess(str(compilar.SAIDA / nome), subprocess.list2cmdline([nome, *args]), None, None, True, 0, None, str(pasta), si)
         try:
             if _winapi.WaitForSingleObject(thread, 60000): raise TimeoutError(nome)

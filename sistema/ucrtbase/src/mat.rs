@@ -158,13 +158,21 @@ fn por_modo(m: u32) {
 pub trait Real: Copy + Cru {
     fn largo(self) -> f64;
     fn e_nan(self) -> bool;
-    /// `x + x`: tira a sinalização de um NaN e levanta a exceção dele.
+    /// Tira a sinalização de um NaN, sem levantar a exceção dele.
     fn quieto(self) -> Self;
     fn de(x: f64) -> Self;
     fn arredondar(v: D, e: i32) -> Self;
     fn e_zero(self) -> bool;
     fn e_inf(self) -> bool;
-    fn sinalizar(self);
+    /// Levanta "inválido" se for um NaN sinalizador.
+    fn sinalizar(self) {
+        if self.sinaliza() {
+            por_modo(ler_modo() | F_INVALIDO);
+        }
+    }
+    fn sinaliza(self) -> bool;
+    /// Troca o sinal sem fazer conta.
+    fn oposto(self) -> Self;
 }
 /// Arredonda para um ímpar de 53 bits, para que um segundo arredondamento não erre.
 fn impar(v: D) -> f64 {
@@ -219,28 +227,29 @@ fn separar(x: f64) -> (f64, i32) {
     (f64::from_bits(b & !(0x7ff << 52) | 1023 << 52), k)
 }
 impl Real for f64 {
+    fn oposto(self) -> Self {
+        -self
+    }
     fn largo(self) -> f64 {
         self
     }
     fn e_nan(self) -> bool {
-        self.is_nan()
+        self.to_bits() & !(1 << 63) > 0x7ff << 52
     }
     fn quieto(self) -> f64 {
-        core::hint::black_box(self) + self
+        f64::from_bits(self.to_bits() | 1 << 51)
     }
     fn de(x: f64) -> f64 {
         x
     }
     fn e_zero(self) -> bool {
-        self == 0.0
+        self.to_bits() & !(1 << 63) == 0
     }
     fn e_inf(self) -> bool {
-        self.is_infinite()
+        self.to_bits() & !(1 << 63) == 0x7ff << 52
     }
-    fn sinalizar(self) {
-        if self.is_nan() {
-            core::hint::black_box(self.quieto());
-        }
+    fn sinaliza(self) -> bool {
+        self.e_nan() && self.to_bits() & 1 << 51 == 0
     }
     fn arredondar(v: D, e: i32) -> f64 {
         if v.1 == 0.0 || !v.0.is_finite() {
@@ -264,28 +273,29 @@ impl Real for f64 {
     }
 }
 impl Real for f32 {
+    fn oposto(self) -> Self {
+        -self
+    }
     fn largo(self) -> f64 {
         self as f64
     }
     fn e_nan(self) -> bool {
-        self.is_nan()
+        self.to_bits() & !(1 << 31) > 0xff << 23
     }
     fn quieto(self) -> f32 {
-        core::hint::black_box(self) + self
+        f32::from_bits(self.to_bits() | 1 << 22)
     }
     fn de(x: f64) -> f32 {
         x as f32
     }
     fn e_zero(self) -> bool {
-        self == 0.0
+        self.to_bits() & !(1 << 31) == 0
     }
     fn e_inf(self) -> bool {
-        self.is_infinite()
+        self.to_bits() & !(1 << 31) == 0xff << 23
     }
-    fn sinalizar(self) {
-        if self.is_nan() {
-            core::hint::black_box(self.quieto());
-        }
+    fn sinaliza(self) -> bool {
+        self.e_nan() && self.to_bits() & 1 << 22 == 0
     }
     fn arredondar(v: D, e: i32) -> f32 {
         let v = if v.1.abs() < v.0.abs() * 1e-29 {
@@ -1045,6 +1055,28 @@ fn bessel_fim(x: f64, v: f64) -> f64 {
 // Funções exportadas
 
 /// Gera as versões dupla, simples e longa de uma função de um argumento.
+/// Se um NaN sinalizador levanta "inválido" na função. A maioria fica calada, e isso muda com o tamanho.
+fn avisa_nan(nome: &str, tamanho: usize) -> bool {
+    match nome {
+        "exp2" => true,
+        "pow" => tamanho == 8,
+        "atan" | "sinh" | "cosh" | "log2" | "atan2" => tamanho == 4,
+        _ => false,
+    }
+}
+/// `hypot` com NaN: na versão dupla o infinito cala o sinalizador, e o quadrado do outro ainda pode estourar.
+fn avisos_do_hypot<T: Real>(x: T, y: T) {
+    if size_of::<T>() == 4 || !(x.e_inf() || y.e_inf()) {
+        x.sinalizar();
+        y.sinalizar();
+    }
+    let limite = potencia_2(if size_of::<T>() == 4 { 64 } else { 512 });
+    let estoura =
+        |v: T| !v.e_nan() && !v.e_inf() && core::hint::black_box(v).largo().abs() >= limite;
+    if estoura(x) || estoura(y) {
+        por_modo(ler_modo() | F_EXCESSO | F_INEXATO);
+    }
+}
 macro_rules! um {
     ($antigo:literal: $($d:ident $f:ident $($l:ident)? = |$x:ident| $c:expr;)*) => { $(
         #[no_mangle] pub unsafe extern "C-unwind" fn $d($x: f64) -> f64 { um!(@ $antigo $d $x $c) }
@@ -1052,7 +1084,7 @@ macro_rules! um {
         $(#[no_mangle] pub unsafe extern "C-unwind" fn $l(x: f64) -> f64 { $d(x) })?
     )* };
     (@ $antigo:literal $d:ident $x:ident $c:expr) => {{
-        if $x.e_nan() { if $antigo { return $x.quieto(); } $x.sinalizar(); return $x; }
+        if $x.e_nan() { if avisa_nan(stringify!($d), size_of_val(&$x)) { $x.sinalizar(); } return if $antigo { $x.quieto() } else { $x }; }
         let $x = $x.largo();
         let j = Jeito { nome: concat!(stringify!($d), "\0").as_ptr(), antigo: $antigo };
         contar(j, $x, 0.0, || { let r: R = $c.into(); r })
@@ -1131,35 +1163,67 @@ macro_rules! dois {
         $(#[no_mangle] pub unsafe extern "C-unwind" fn $l(x: f64, y: f64) -> f64 { $d(x, y) })?
     )* };
     (@ $antigo:literal $d:ident $x:ident $y:ident $n:expr; $c:expr) => {{
-        if $x.e_nan() || $y.e_nan() { return $n; }
+        if $x.e_nan() || $y.e_nan() {
+            let modo = ler_modo();
+            let r = core::hint::black_box($n);
+            por_modo(modo);
+            if stringify!($d) == "hypot" { avisos_do_hypot($x, $y); }
+            else if avisa_nan(stringify!($d), size_of_val(&$x)) { $x.sinalizar(); $y.sinalizar(); }
+            return r;
+        }
         let ($x, $y) = ($x.largo(), $y.largo());
         let j = Jeito { nome: concat!(stringify!($d), "\0").as_ptr(), antigo: $antigo };
         contar(j, $x, $y, || { let r: R = $c.into(); r })
     }};
 }
-/// Um dos dois é NaN: o primeiro ganha, já sem sinalização. Um sinalizador ganha de um comum.
+/// Um dos dois é NaN: o primeiro ganha, já sem sinalização.
 fn nan_de<T: Real>(x: T, y: T) -> T {
-    if x.e_nan() {
-        y.sinalizar();
-        x.quieto()
-    } else {
-        y.quieto()
-    }
+    nan_cru(x, y).quieto()
 }
 /// `nan_de` sem tirar a sinalização.
 fn nan_cru<T: Real>(x: T, y: T) -> T {
-    x.sinalizar();
-    y.sinalizar();
     if x.e_nan() {
         x
     } else {
         y
     }
 }
+/// Expoente zero ou base um dão um, menos quando o outro é um NaN sinalizador.
+fn nan_da_potencia<T: Real>(x: T, y: T) -> T {
+    let dupla = size_of::<T>() == 8;
+    if y.e_zero() {
+        return if !e_sinalizador(x.largo_cru()) {
+            T::de(1.0)
+        } else if dupla || !x.largo().is_sign_negative() {
+            x.quieto()
+        } else {
+            x.oposto().quieto()
+        };
+    }
+    if x.largo() == 1.0 {
+        if !e_sinalizador(y.largo_cru()) {
+            return T::de(1.0);
+        } else if !dupla {
+            // O bit que tira a sinalização vai parar no número um.
+            return T::de(1.5);
+        }
+    }
+    // O NaN negativo sem conteúdo, na versão simples, dá a vez ao do expoente.
+    if !dupla && y.e_nan() && x.largo_cru() == 0xfff8 << 48 {
+        return y.quieto();
+    }
+    let r = nan_de(x, y);
+    // Só na versão dupla, o expoente ímpar tira o sinal do NaN que está na base.
+    if dupla && x.e_nan() && !y.e_nan() && e_impar(y.largo()) {
+        cru_64(r.largo_cru() & i64::MAX as u64)
+    } else {
+        r
+    }
+}
 dois! { true:
-    pow powf = |x, y| nan if y.e_zero() || x.largo() == 1.0 && !e_sinalizador(y.largo_cru()) { if y.e_zero() && e_sinalizador(x.largo_cru()) { x.quieto() } else { Real::de(1.0) } } else { nan_de(x, y) };
+    pow powf = |x, y| nan nan_da_potencia(x, y);
         potencia(x, y);
-    atan2 atan2f = |x, y| nan nan_de(x, y); arco(x, y);
+    atan2 atan2f = |x, y| nan nan_de(y, x); arco(x, y);
 }
 pub trait Cru {
     fn largo_cru(self) -> u64;
@@ -1177,15 +1241,12 @@ impl Cru for f64 {
 }
 impl Cru for f32 {
     fn largo_cru(self) -> u64 {
-        let b = self.to_bits() as u64;
-        (b >> 31) << 63
-            | (b >> 23 & 0xff) * 0x700_0000_0000_0000 / 0xff
-            | (b & 0x7f_ffff) << 29
-            | if b >> 23 & 0xff == 0xff {
-                0x7ff << 52
-            } else {
-                0
-            }
+        if !self.is_nan() {
+            return f64::from(self).to_bits();
+        }
+        // Converter tiraria a sinalização.
+        let b = u64::from(self.to_bits());
+        (b >> 31) << 63 | 0x7ff << 52 | (b & 0x7f_ffff) << 29
     }
 }
 fn e_sinalizador(b: u64) -> bool {
@@ -1374,12 +1435,16 @@ unsafe fn fora<T: Real>(x: T) -> T {
 }
 /// Qual NaN sai de `fmod` e `remainder`. Em 32 bits, o primeiro, sem sinalização. Em 64 bits, o
 /// segundo, como veio; `remainder` junta os bits do segundo a um NaN fixo quando algum dos dois sinaliza.
+/// Só o `fmod` de 64 bits não avisa.
 fn nan_do_resto<T: Real>(x: T, y: T, junta: bool) -> T {
-    if size_of::<T>() == 4 {
-        return if x.e_nan() { x.quieto() } else { y.quieto() };
+    let simples = size_of::<T>() == 4;
+    if simples || junta {
+        x.sinalizar();
+        y.sinalizar();
     }
-    x.sinalizar();
-    y.sinalizar();
+    if simples {
+        return nan_de(x, y);
+    }
     let (a, b) = (x.largo_cru(), y.largo_cru());
     if junta && (e_sinalizador(a) || e_sinalizador(b)) {
         return cru_64(0x7ff << 52 | 1 | b);
@@ -1504,8 +1569,8 @@ fn sem_inexato(x: f64) -> f64 {
 }
 macro_rules! inteiras {
     ($($quieta:literal $d:ident $f:ident $($l:ident)? = $c:expr;)*) => { $(
-        #[no_mangle] pub unsafe extern "C-unwind" fn $d(x: f64) -> f64 { if x.is_nan() { if $quieta { return x.quieto(); } x.sinalizar(); return x; } $c(x) }
-        #[no_mangle] pub unsafe extern "C-unwind" fn $f(x: f32) -> f32 { if x.is_nan() { if $quieta { return x.quieto(); } x.sinalizar(); return x; } $c(x as f64) as f32 }
+        #[no_mangle] pub unsafe extern "C-unwind" fn $d(x: f64) -> f64 { if x.e_nan() { if $quieta { x.sinalizar(); return x.quieto(); } return x; } $c(x) }
+        #[no_mangle] pub unsafe extern "C-unwind" fn $f(x: f32) -> f32 { if x.e_nan() { if $quieta { x.sinalizar(); return x.quieto(); } return x; } $c(x as f64) as f32 }
         $(#[no_mangle] pub unsafe extern "C-unwind" fn $l(x: f64) -> f64 { $d(x) })?
     )* };
 }
@@ -1537,11 +1602,7 @@ para_inteiro! {
 
 /// `x 2^n`, com o erro de faixa.
 unsafe fn escala_t<T: Real>(x: T, n: i32) -> T {
-    if x.e_nan() {
-        x.sinalizar();
-        return x;
-    }
-    if x.e_zero() || x.e_inf() {
+    if x.e_nan() || x.e_zero() || x.e_inf() {
         return x;
     }
     contar(
@@ -1558,12 +1619,20 @@ unsafe fn escala_t<T: Real>(x: T, n: i32) -> T {
         },
     )
 }
+/// `ldexp` e `frexp`: o NaN sinalizador conta como erro de domínio.
+unsafe fn nan_com_erro(x: f64) -> f64 {
+    if x.sinaliza() {
+        x.sinalizar();
+        anotar(33);
+    }
+    x.quieto()
+}
 unsafe fn expoente(x: f64) -> i32 {
+    if x.e_nan() {
+        return i32::MAX;
+    }
     if x == 0.0 {
         return i32::MIN;
-    }
-    if x.is_nan() {
-        x.sinalizar();
     }
     if !x.is_finite() {
         return i32::MAX;
@@ -1603,8 +1672,18 @@ fn passo_32(x: f32, sobe: bool) -> f32 {
     })
 }
 
+/// O NaN do segundo fator ganha, depois o do primeiro e o da parcela.
+fn nan_do_fma<T: Real>(a: T, b: T, c: T) -> T {
+    a.sinalizar();
+    b.sinalizar();
+    c.sinalizar();
+    nan_de(b, nan_cru(a, c))
+}
 /// `a b + c` com um arredondamento só, no modo comum.
 fn fma_n(a: f64, b: f64, c: f64) -> f64 {
+    if a.e_nan() || b.e_nan() || c.e_nan() {
+        return nan_do_fma(a, b, c);
+    }
     let modo = ler_modo();
     por_modo(MODO_COMUM);
     let r = fma_r(a, b, c);
@@ -1620,6 +1699,9 @@ fn fma_n(a: f64, b: f64, c: f64) -> f64 {
     r
 }
 fn fma_r(a: f64, b: f64, c: f64) -> f64 {
+    if a.is_finite() && b.is_finite() && c.is_infinite() {
+        return c; // o produto pode passar do maior número, mas não é infinito
+    }
     if !(a.is_finite() && b.is_finite() && c.is_finite()) || a == 0.0 || b == 0.0 {
         return core::hint::black_box(a * b) + c;
     }
@@ -1666,15 +1748,17 @@ impl Exato for f64 {
 
 api! {
     fn sqrt(x: f64) -> f64 {
+        if x.e_nan() { return x.quieto(); }
         if x < 0.0 { por_modo(ler_modo() | F_INVALIDO); return erro(Jeito { nome: c"sqrt".as_ptr().cast(), antigo: true }, x, 0.0, 1, f64::from_bits(0xfff8 << 48), 33); }
         raiz_simples(x)
     }
     fn sqrtf(x: f32) -> f32 {
+        if x.e_nan() { return x.quieto(); }
         if x < 0.0 { return sqrt(x as f64) as f32; }
         use core::arch::x86_64::*;
         _mm_cvtss_f32(_mm_sqrt_ss(_mm_set_ss(x)))
     }
-    fn fabs(x: f64) -> f64 { x.sinalizar(); f64::from_bits(x.to_bits() & !(1 << 63)) }
+    fn fabs(x: f64) -> f64 { f64::from_bits(x.to_bits() & !(1 << 63)) }
     fn fmod(x: f64, y: f64) -> f64 { fmod_t(x, y) }
     fn fmodf(x: f32, y: f32) -> f32 { fmod_t(x, y) }
     fn remainder(x: f64, y: f64) -> f64 { remainder_t(x, y, core::ptr::null_mut()) }
@@ -1683,7 +1767,7 @@ api! {
     fn remquo(x: f64, y: f64, q: *mut i32) -> f64 { remainder_t(x, y, q) }
     fn remquof(x: f32, y: f32, q: *mut i32) -> f32 { remainder_t(x, y, q) }
     fn remquol(x: f64, y: f64, q: *mut i32) -> f64 { remainder_t(x, y, q) }
-    fn ldexp(x: f64, n: i32) -> f64 { escala_t(x, n) }
+    fn ldexp(x: f64, n: i32) -> f64 { if x.e_nan() { return nan_com_erro(x); } escala_t(x, n) }
     fn scalbn(x: f64, n: i32) -> f64 { escala_t(x, n) }
     fn scalbnf(x: f32, n: i32) -> f32 { escala_t(x, n) }
     fn scalbnl(x: f64, n: i32) -> f64 { escala_t(x, n) }
@@ -1693,77 +1777,82 @@ api! {
     fn _scalb(x: f64, n: i32) -> f64 { escala_t(x, n) }
     fn _scalbf(x: f32, n: i32) -> f32 { escala_t(x, n) }
     fn ilogb(x: f64) -> i32 { expoente(x) }
-    fn ilogbf(x: f32) -> i32 { expoente(x as f64) }
+    fn ilogbf(x: f32) -> i32 { if x.e_nan() { i32::MAX } else { expoente(core::hint::black_box(x) as f64) } }
     fn ilogbl(x: f64) -> i32 { expoente(x) }
-    fn _logb(x: f64) -> f64 { logb(x) }
-    fn _logbf(x: f32) -> f32 { logbf(x) }
+    fn _logb(x: f64) -> f64 { if x.e_nan() { x.quieto() } else { logb(x) } }
+    fn _logbf(x: f32) -> f32 { if x.e_nan() { anotar(33); x.quieto() } else { logbf(x) } }
     fn frexp(x: f64, n: *mut i32) -> f64 {
+        if x.e_nan() { *n = -1; return nan_com_erro(x); }
         if x == 0.0 { *n = 0; return x; }
-        if !x.is_finite() { *n = -1; return x.quieto(); }
+        if x.is_infinite() { *n = -1; return x; }
         let (m, k) = separar(x);
         *n = k + 1;
         m * 0.5
     }
     fn modf(x: f64, i: *mut f64) -> f64 {
         *i = x;
-        if x.is_nan() { return x.quieto(); }
+        if x.e_nan() { x.sinalizar(); return x.quieto(); }
         let t = cortar(x);
         *i = t;
-        let f = if x.is_infinite() { 0.0 } else { x - t };
+        let f = if x.is_infinite() { 0.0 } else { core::hint::black_box(x) - t };
         f64::from_bits(f.to_bits() & !(1 << 63) | x.to_bits() & 1 << 63)
     }
     fn modff(x: f32, i: *mut f32) -> f32 {
         *i = x;
-        if x.is_nan() { return x.quieto(); }
+        if x.e_nan() { x.sinalizar(); return x.quieto(); }
         let t = cortar(x as f64) as f32;
         *i = t;
-        let f = if x.is_infinite() { 0.0 } else { x - t };
+        let f = if x.is_infinite() { 0.0 } else { core::hint::black_box(x) - t };
         f32::from_bits(f.to_bits() & !(1 << 31) | x.to_bits() & 1 << 31)
     }
-    fn copysign(x: f64, y: f64) -> f64 { x.sinalizar(); y.sinalizar(); f64::from_bits(x.to_bits() & !(1 << 63) | y.to_bits() & 1 << 63) }
+    fn copysign(x: f64, y: f64) -> f64 { f64::from_bits(x.to_bits() & !(1 << 63) | y.to_bits() & 1 << 63) }
     fn copysignf(x: f32, y: f32) -> f32 { f32::from_bits(x.to_bits() & !(1 << 31) | y.to_bits() & 1 << 31) }
     fn copysignl(x: f64, y: f64) -> f64 { copysign(x, y) }
     fn _copysign(x: f64, y: f64) -> f64 { copysign(x, y) }
     fn _copysignf(x: f32, y: f32) -> f32 { copysignf(x, y) }
     fn _chgsign(x: f64) -> f64 { f64::from_bits(x.to_bits() ^ 1 << 63) }
     fn _chgsignf(x: f32) -> f32 { f32::from_bits(x.to_bits() ^ 1 << 31) }
-    fn fmax(x: f64, y: f64) -> f64 { if x.is_nan() || y.is_nan() { x.sinalizar(); y.sinalizar(); return if x.is_nan() { y } else { x }; }
+    fn fmax(x: f64, y: f64) -> f64 { if x.e_nan() || y.e_nan() { return if x.e_nan() { y } else { x }; }
         if x == y { return if x.is_sign_negative() { y } else { x }; }
         if x > y { x } else { y } }
-    fn fmaxf(x: f32, y: f32) -> f32 { if x.is_nan() || y.is_nan() { x.sinalizar(); y.sinalizar(); return if x.is_nan() { y } else { x }; }
+    fn fmaxf(x: f32, y: f32) -> f32 { if x.e_nan() || y.e_nan() { return if x.e_nan() { y } else { x }; }
         if x == y { return if x.is_sign_negative() { y } else { x }; }
         if x > y { x } else { y } }
     fn fmaxl(x: f64, y: f64) -> f64 { fmax(x, y) }
-    fn fmin(x: f64, y: f64) -> f64 { if x.is_nan() || y.is_nan() { x.sinalizar(); y.sinalizar(); return if x.is_nan() { y } else { x }; }
+    fn fmin(x: f64, y: f64) -> f64 { if x.e_nan() || y.e_nan() { return if x.e_nan() { y } else { x }; }
         if x == y { return if x.is_sign_negative() { x } else { y }; }
         if x < y { x } else { y } }
-    fn fminf(x: f32, y: f32) -> f32 { if x.is_nan() || y.is_nan() { x.sinalizar(); y.sinalizar(); return if x.is_nan() { y } else { x }; }
+    fn fminf(x: f32, y: f32) -> f32 { if x.e_nan() || y.e_nan() { return if x.e_nan() { y } else { x }; }
         if x == y { return if x.is_sign_negative() { x } else { y }; }
         if x < y { x } else { y } }
     fn fminl(x: f64, y: f64) -> f64 { fmin(x, y) }
     fn fma(a: f64, b: f64, c: f64) -> f64 { fma_n(a, b, c) }
     fn fmal(a: f64, b: f64, c: f64) -> f64 { fma_n(a, b, c) }
-    fn fmaf(a: f32, b: f32, c: f32) -> f32 { let s = soma2(a as f64 * b as f64, c as f64); if s.0.is_finite() { impar(s) as f32 } else { s.0 as f32 } }
+    fn fmaf(a: f32, b: f32, c: f32) -> f32 { if a.e_nan() || b.e_nan() || c.e_nan() { return nan_do_fma(a, b, c); }
+        let s = soma2(a as f64 * b as f64, c as f64); if s.0.is_finite() { impar(s) as f32 } else { s.0 as f32 } }
     fn nan(_t: *const u8) -> f64 { f64::from_bits(0x7ff8 << 48) }
     fn nanf(_t: *const u8) -> f32 { f32::from_bits(0x7fc0_0000) }
     fn nanl(_t: *const u8) -> f64 { f64::from_bits(0x7ff8 << 48) }
-    fn nextafter(x: f64, y: f64) -> f64 { if x.is_nan() || y.is_nan() { return nan_cru(x, y); }
+    fn nextafter(x: f64, y: f64) -> f64 { if x.e_nan() || y.e_nan() { return nan_cru(x, y); }
+        // Sem isto, o compilador adianta a comparação, que avisa com NaN sinalizador.
+        let (x, y) = core::hint::black_box((x, y));
         if x == y { return y; } vizinho(x, y > x, passo_64, f64::MIN_POSITIVE) }
     fn nextafterl(x: f64, y: f64) -> f64 { nextafter(x, y) }
     fn nexttoward(x: f64, y: f64) -> f64 { nextafter(x, y) }
     fn nexttowardl(x: f64, y: f64) -> f64 { nextafter(x, y) }
     fn _nextafter(x: f64, y: f64) -> f64 { nextafter(x, y) }
-    fn nextafterf(x: f32, y: f32) -> f32 { if x.is_nan() || y.is_nan() { return nan_cru(x, y); }
+    fn nextafterf(x: f32, y: f32) -> f32 { if x.e_nan() || y.e_nan() { y.sinalizar(); return nan_cru(x, y.quieto()); }
         if x == y { return y; } vizinho(x, y > x, passo_32, f32::MIN_POSITIVE as f64) }
     fn _nextafterf(x: f32, y: f32) -> f32 { nextafterf(x, y) }
-    fn nexttowardf(x: f32, y: f64) -> f32 { if x.is_nan() || y.is_nan() { return if x.is_nan() { x } else { y as f32 }; }
+    fn nexttowardf(x: f32, y: f64) -> f32 { if x.e_nan() { return x; }
+        if y.e_nan() { y.sinalizar(); return y.quieto() as f32; }
         if x as f64 == y { return y as f32; } vizinho(x, y > x as f64, passo_32, f32::MIN_POSITIVE as f64) }
     fn _hypot(x: f64, y: f64) -> f64 { hypot(x, y) }
     fn _hypotf(x: f32, y: f32) -> f32 { hypotf(x, y) }
     fn _cabs(z: *const [f64; 2]) -> f64 { hypot((*z)[0], (*z)[1]) }
     fn _j0(x: f64) -> f64 { _jn(0, x) }
     fn _j1(x: f64) -> f64 { _jn(1, x) }
-    fn _jn(n: i32, x: f64) -> f64 { if x.is_nan() { por_modo(ler_modo() | F_INVALIDO); return x.quieto(); }
+    fn _jn(n: i32, x: f64) -> f64 { if x.e_nan() { por_modo(ler_modo() | F_INVALIDO); return x.quieto(); }
         let ordem = n.unsigned_abs();
         if x != 0.0 && ordem > 1 && x.abs() < ordem as f64 {
             let modo = ler_modo();
@@ -1779,21 +1868,21 @@ api! {
             }
         }
         bessel_fim(x, contar(Jeito { nome: c"_jn".as_ptr().cast(), antigo: true }, x, 0.0, || if x.is_infinite() { FORA } else { bessel_j(n, x).into() })) }
-    fn _y0(x: f64) -> f64 { _yn(0, x) }
-    fn _y1(x: f64) -> f64 { _yn(1, x) }
+    fn _y0(x: f64) -> f64 { if x.e_nan() { x.sinalizar(); x.quieto() } else { _yn(0, x) } }
+    fn _y1(x: f64) -> f64 { if x.e_nan() { x.sinalizar(); x.quieto() } else { _yn(1, x) } }
     fn _yn(n: i32, x: f64) -> f64 {
-        if x.is_nan() { return x.quieto(); }
+        if x.e_nan() { por_modo(ler_modo() | F_INVALIDO); return x.quieto(); }
         let v: f64 = contar(Jeito { nome: c"_yn".as_ptr().cast(), antigo: true }, x, 0.0, || if x == 0.0 { polo(-1.0) } else if x < 0.0 || x.is_infinite() { FORA } else { bessel_y(n, x).into() });
         if v.is_nan() && x > 0.0 && x.is_finite() { bessel_perdido() } else { bessel_fim(x, v) }
     }
 
     // Classificação
-    fn _isnan(x: f64) -> i32 { (x.is_nan()) as i32 }
-    fn _isnanf(x: f32) -> i32 { (x.is_nan()) as i32 }
+    fn _isnan(x: f64) -> i32 { x.e_nan() as i32 }
+    fn _isnanf(x: f32) -> i32 { x.e_nan() as i32 }
     fn _finite(x: f64) -> i32 { x.is_finite() as i32 }
     fn _finitef(x: f32) -> i32 { x.is_finite() as i32 }
-    fn _fpclass(x: f64) -> i32 { classe(x.to_bits(), e_sinalizador(x.to_bits()), x.classify()) }
-    fn _fpclassf(x: f32) -> i32 { let b = x.to_bits(); classe((b as u64) << 32, x.is_nan() && b & 1 << 22 == 0, x.classify()) }
+    fn _fpclass(x: f64) -> i32 { if x.e_nan() { return if x.sinaliza() { 1 } else { 2 }; } classe(x.to_bits(), core::hint::black_box(x).classify()) }
+    fn _fpclassf(x: f32) -> i32 { if x.e_nan() { return if x.sinaliza() { 1 } else { 2 }; } classe((x.to_bits() as u64) << 32, core::hint::black_box(x).classify()) }
     fn _dclass(x: f64) -> i16 { tipo(x.classify()) }
     fn _ldclass(x: f64) -> i16 { tipo(x.classify()) }
     fn _fdclass(x: f32) -> i16 { tipo(x.classify()) }
@@ -1858,17 +1947,11 @@ api! {
     fn feholdexcept(p: *mut [u32; 2]) -> i32 { fegetenv(p); por_modo(ler_modo() & !0x3f | 0x1f80); 0 }
     fn __fpe_flt_rounds() -> i32 { match ler_modo() >> 13 & 3 { 0 => 1, 1 => 3, 2 => 2, _ => 0 } }
 }
-fn classe(b: u64, sinalizador: bool, c: core::num::FpCategory) -> i32 {
+fn classe(b: u64, c: core::num::FpCategory) -> i32 {
     use core::num::FpCategory::*;
     let negativo = b >> 63 == 1;
     match (c, negativo) {
-        (Nan, _) => {
-            if sinalizador {
-                1
-            } else {
-                2
-            }
-        }
+        (Nan, _) => 2,
         (Infinite, true) => 4,
         (Normal, true) => 8,
         (Subnormal, true) => 0x10,

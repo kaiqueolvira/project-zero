@@ -72,10 +72,14 @@ def no_windows(prazo, comando):
     os.close(sai_grava)
     os.set_inheritable(canal_grava, True)
     n = c.c_size_t()
-    k.InitializeProcThreadAttributeList(None, 1, 0, c.byref(n))
+    k.InitializeProcThreadAttributeList(None, 2, 0, c.byref(n))
     lista = c.create_string_buffer(n.value)
-    k.InitializeProcThreadAttributeList(lista, 1, 0, c.byref(n))
+    k.InitializeProcThreadAttributeList(lista, 2, 0, c.byref(n))
     k.UpdateProcThreadAttribute(lista, 0, 0x20016, pc, c.sizeof(w.HANDLE), None, None)
+    # Só o canal da saída é herdado.
+    herda = w.HANDLE(msvcrt.get_osfhandle(canal_grava))
+    if not k.UpdateProcThreadAttribute(lista, 0, 0x20002, c.addressof(herda), c.sizeof(w.HANDLE), None, None):
+        raise c.WinError(c.get_last_error())
     f = Ficha(cb=c.sizeof(Ficha), opcoes=0x100, lista=c.addressof(lista))
     f.canais[1] = f.canais[2] = msvcrt.get_osfhandle(canal_grava)
     p = Processo()

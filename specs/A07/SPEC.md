@@ -66,7 +66,11 @@ Um programa em C ligado à biblioteca C do sistema (`ucrtbase.dll` e `vcruntime1
 
 ### Matemática
 - **R26** Domínio: 33, com a exceção "inválido". Estouro: 34. Zero por falta de alcance: sem erro em `exp`; 34 em `erfc`, `scalbn`, `ldexp`, `tgamma`; em `pow`, 34 só enquanto `|y·ln x| < 1024`; em `powf`, nunca.
-- **R27** NaN: um grupo (`sin`, `log`, `sqrt`, `pow`...) devolve NaN negativo no erro de domínio e tira a sinalização; o outro devolve positivo e a mantém. `fmod` e `remainder` de 64 bits devolvem o NaN do segundo argumento.
+- **R27** NaN: um grupo (`sin`, `log`, `sqrt`, `pow`...) devolve NaN negativo no erro de domínio e tira a sinalização; o outro devolve positivo e a mantém. `fmod` e `remainder` de 64 bits devolvem o NaN do segundo argumento. Em `pow`, NaN na base com expoente ímpar volta sem o sinal, com o mesmo conteúdo; em `powf`, o sinal fica.
+  - Quem ganha: `atan2`, `fmod` e `remainder` de 64 bits, o segundo argumento; `fma`, o segundo fator, depois o primeiro, depois a parcela; os demais, o primeiro.
+  - Aviso "inválido" com NaN sinalizador: a maioria não levanta. Levantam: `exp2`, `ceil`, `floor`, `trunc`, `rint`, `nearbyint`, `remainder`, `fma`, `modf`, `hypot`, `fmodf` e Bessel, e, só em 64 bits, `pow`; só em 32, `atanf`, `sinhf`, `coshf`, `log2f`, `atan2f` e `nextafterf` (nesta, só pelo segundo argumento). `_jn`, `_yn`, `_j0` e `_j1` levantam com qualquer NaN; `_y0` e `_y1`, só com o sinalizador. `ldexp` e `frexp` ainda dão 33 com o sinalizador; `_logbf` dá 33 com qualquer NaN, sem aviso.
+  - `powf` com sinalizador: elevado a zero, volta sem sinal; 1 elevado a ele dá 1,5. `ffc00000` na base perde para um NaN no expoente.
+  - `hypot` com NaN: o outro argumento a partir de 2^512 (2^64 em 32 bits) levanta excesso; em 64 bits, um infinito cala o sinalizador.
 - **R28** `remquo` com argumento inválido: quociente 0, sem `errno` se já havia NaN.
 
 - **R30** `_y1(x)` dá `-inf`, com aviso de excesso e sem `errno`, quando `1/x` estoura (x até 5,56e-309), embora o valor exato ainda caiba. `_yn` dá infinito na primeira ordem que estoura e na seguinte, e NaN negativo, com aviso de inválido e de excesso, da segunda em diante. `_jn` com ordem acima de x tem a mesma fronteira: 0 com aviso de excesso, depois NaN; o sinal do 0 é o de `_j0` dividido pelo infinito da conta. Nada disso anota `errno`.
@@ -112,22 +116,24 @@ Aqui, portanto, "1 para 1" não é bit a bit. Igualar o último bit exigiria con
 ## Experimentos
 `biblioteca_c.py` sorteia argumentos, chama as duas bibliotecas no mesmo Windows e compara retorno, `errno`, avisos, memória e arquivo gravado. Os números da última rodada estão em `Resultado`.
 
+`nan.py` passa NaN comuns e sinalizadores, dos dois sinais, por todas as funções matemáticas, em C, e compara os bits, o `errno` e os avisos: 8.110 casos, 0 diferenças. Até 24/12/2026 `biblioteca_c.py` não comparava os avisos quando havia NaN; agora compara.
+
 `bessel.py` confere as funções de Bessel: compara com o Windows os números minúsculos as ordens até 900 e a fronteira em que a conta do Windows estoura, com os casos que já falharam fixos no começo, e mede o nosso valor contra a conta exata do pacote `mpmath`, usado só no teste.
 
 ## Resultado
-Rodada de 23/12/2026, semente 20261223, **0 diferenças** fora das listadas acima:
+Rodada de 24/12/2026, semente 20261224, **0 diferenças** fora das listadas acima:
 
 | Grupo | Casos |
 |---|---|
-| matemática | 421.154 |
-| arquivos (sequências de operações) | 3.151 |
-| texto | 354.331 |
-| letras | 696.211 |
-| inteiros | 411.549 |
-| reais | 474.880 |
-| datas | 524.969 |
-| `printf` | 255.514 |
-| `scanf` | 309.903 |
+| matemática | 273.762 |
+| arquivos (sequências de operações) | 1.573 |
+| texto | 219.815 |
+| letras | 361.574 |
+| inteiros | 213.554 |
+| reais | 236.636 |
+| datas | 303.321 |
+| `printf` | 142.945 |
+| `scanf` | 185.686 |
 
 `bessel.py`, sementes 5 a 8: 1,2 milhão de comparações e 4 mil conferências com conta exata, 0 falhas. A primeira versão desta etapa tinha um erro em `_y1` com números minúsculos, achado por uma semente nova, e não sorteava `_jn` e `_yn`, onde havia outros.
 

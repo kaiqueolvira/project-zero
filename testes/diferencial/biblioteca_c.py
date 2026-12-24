@@ -220,7 +220,7 @@ DOIS = "pow fmod remainder atan2 hypot copysign fdim fmax fmin nextafter".split(
 def ordem(x, f): v = struct.unpack("<i" if f else "<q", struct.pack("<f" if f else "<d", x))[0]; return v if v >= 0 else -(v & (2**31 - 1 if f else 2**63 - 1))
 def matematica(s, lados):
     """Valor, errno e os avisos de inválido, divisão por zero e excesso. Fora das contas exatas, aceita o número vizinho (E1 da A07)."""
-    simples = s.random() < .35; t = c_float if simples else c_double; esp = [0.0, -0.0, 1.0, -1.0, 0.5, 2.0, -2.0, 3.0, 10.0, 1e-10, float("inf"), float("-inf"), float("nan"), 2.5, -3.5, 0.75]
+    simples = s.random() < .35; t = c_float if simples else c_double; esp = [0.0, -0.0, 1.0, -1.0, 0.5, 2.0, -2.0, 3.0, 10.0, 1e-10, float("inf"), float("-inf"), float("nan"), -float("nan"), 2.5, -3.5, 0.75]
     def real():
         r = s.random()
         if r < .15: return s.choice(esp)
@@ -239,7 +239,7 @@ def matematica(s, lados):
     args = [struct.unpack("<f", struct.pack("<f", max(min(a, 3e38), -3e38) if a == a and abs(a) != float("inf") else a))[0] if x is c_float else a for a, x in zip(args, tipos)]
     modo = s.choice([0, 0, 0, 0x100, 0x200, 0x300]) if nome.rstrip("f") in ("rint", "nearbyint", "lrint", "llrint") else 0; saidas = []
     for l in lados:
-        l.dll._controlfp(modo, 0x300); l.dll._clearfp(); a = l.chamar(nome, volta, tipos, args, []); sinais = l.dll._statusfp() & (0 if any(x != x for x in args if isinstance(x, float)) else 0x1C); l.dll._controlfp(0, 0x300); saidas.append((*a[:2], sinais, a[3]))
+        l.dll._controlfp(modo, 0x300); l.dll._clearfp(); a = l.chamar(nome, volta, tipos, args, []); sinais = l.dll._statusfp() & 0x1C; l.dll._controlfp(0, 0x300); saidas.append((*a[:2], sinais, a[3]))
     a, b = saidas
     if volta in (c_float, c_double):
         x, y = struct.unpack("<d", a[0])[0], struct.unpack("<d", b[0])[0]; saidas = [(z, *o[1:]) for z, o in zip((x, y), saidas)]; f = volta is c_float
