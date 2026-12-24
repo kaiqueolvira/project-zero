@@ -21,7 +21,7 @@ Uma linha por parte do [mapa](01-mapa-do-sistema.md). Quando a parte começa, as
 | ID | Parte | Depende de | Tarefas | Prova | Estado |
 |---|---|---|---|---|---|
 | F05 | Hive binário do registro | F04 | Recuperação por log | Hive gerado pelo Windows lido igual à API | parcial |
-| F10 | Tabelas NLS e regras Unicode | — | Maiúsculas; ordenação; páginas de código | Comparação de textos igual em todo o Unicode básico | a fazer |
+| F10 | Tabelas NLS e regras Unicode | — | Ordenação; páginas de código com estado | Comparação de textos igual em todo o Unicode básico | parcial |
 | N01 | Carregador PE: relocação, importações, TLS | F02 | Mapear; relocar; ligar importações; TLS | Executa "olá mundo" sem CRT | parcial |
 | N02 | Ordem de busca de DLL e redirecionamento de API sets | N01 | Outros api sets; manifestos | Mesma DLL escolhida que o Windows | parcial |
 | N03 | Heap | N01, N04 | Heaps executáveis; resumo do heap | Testes de estresse em várias threads | parcial |

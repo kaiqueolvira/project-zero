@@ -19,6 +19,7 @@ mod fusos;
 mod globais;
 mod heap;
 mod imagem;
+mod letras;
 mod mapas;
 mod memoria;
 mod modulos;
@@ -251,6 +252,7 @@ funcoes! {
     b"FlushFileBuffers" => canais::flush_file_buffers,
     b"FlushInstructionCache" => memoria::flush_instruction_cache,
     b"FlushViewOfFile" => mapas::flush_view_of_file,
+    b"FoldStringW" => letras::fold_string_w,
     b"FreeConsole" => console::free_console,
     b"FreeEnvironmentStringsW" => ambiente::free_environment_strings,
     b"FreeLibrary" => modulos::free_library,
@@ -259,6 +261,7 @@ funcoes! {
     b"GenerateConsoleCtrlEvent" => console::generate_ctrl_event,
     b"GetACP" => texto::get_acp,
     b"GetCPInfo" => texto::get_cp_info,
+    b"GetCPInfoExW" => texto::get_cp_info_ex,
     b"GetCommandLineA" => processo::get_command_line_a,
     b"GetCommandLineW" => processo::get_command_line_w,
     b"GetConsoleCP" => console::get_console_cp,
@@ -312,6 +315,8 @@ funcoes! {
     b"GetProcessTimes" => tempo::get_process_times,
     b"GetStartupInfoW" => criacao::get_startup_info,
     b"GetStdHandle" => canais::get_std_handle,
+    b"GetStringTypeExW" => letras::get_string_type_ex_w,
+    b"GetStringTypeW" => letras::get_string_type_w,
     b"GetSystemInfo" => memoria::get_system_info,
     b"GetSystemTime" => tempo::get_system_time,
     b"GetSystemTimeAdjustment" => tempo::get_system_time_adjustment,
@@ -381,6 +386,8 @@ funcoes! {
     b"K32GetModuleFileNameExA" => modulos::get_module_file_name_ex_a,
     b"K32GetModuleFileNameExW" => modulos::get_module_file_name_ex_w,
     b"K32GetModuleInformation" => modulos::get_module_information,
+    b"LCMapStringEx" => letras::lc_map_string_ex,
+    b"LCMapStringW" => letras::lc_map_string_w,
     b"LeaveCriticalSection" => sincronia::leave_critical_section,
     b"LoadLibraryA" => modulos::load_library_a,
     b"LoadLibraryExA" => modulos::load_library_ex_a,
@@ -575,8 +582,8 @@ funcoes! {
 }
 
 pendentes! {
-    "CompareStringW" "EnumSystemLocalesW" "GetDateFormatW" "GetLocaleInfoW" "GetStringTypeW"
-    "GetTimeFormatW" "GetUserDefaultLCID" "IsValidLocale" "LCMapStringW"
+    "CompareStringW" "EnumSystemLocalesW" "GetDateFormatW" "GetLocaleInfoW"
+    "GetTimeFormatW" "GetUserDefaultLCID" "IsValidLocale"
 }
 
 /// Funções da `advapi32`. As do registro também existem, em parte, na `kernel32`.

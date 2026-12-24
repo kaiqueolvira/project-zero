@@ -7,6 +7,7 @@ pub mod hive;
 mod leitor;
 pub mod lnk;
 pub mod maiusculas;
+pub mod nls;
 pub mod pe;
 pub mod recursos;
 pub mod reg;

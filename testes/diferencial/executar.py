@@ -29,6 +29,7 @@ TODOS += tuple(f"console:{v}" for v in "geral escrever bytes blocos buffers sequ
 TODOS += tuple(f"tempo:{v}" for v in "datas dos anos bordas local fins fusos:0 fusos:1 fusos:2 fusos:3 fusos:4 fusos:5".split())
 TODOS += tuple(f"sincronia:{v}" for v in "barreira secao listas pulso temporizador apc disputa unico nomes".split())
 TODOS += (*(f"registro:{v}" for v in "abrir valores get enumerar info apagar arvore acesso raizes ansi extras arquivo avisos".split()), *(f"registro:sorteio:{v}" for v in range(1, 7)))
+TODOS += (*(f"texto:paginas:{v}" for v in range(4)), "texto:letras", "texto:opcoes", "texto:maus", "texto:composicao", *(f"texto:sorteio:{v}" for v in range(1, 9)))
 NO_TERMINAL = RAIZ / "testes/diferencial/terminal.py"
 ESCOLHIDOS = [t for p in PEDIDOS for t in ([t for t in TODOS if p in (t, t.split(":")[0])] or [p])] if PEDIDOS else TODOS
 ESCOLHIDOS = [t for t in ESCOLHIDOS if t != "registro_nosso"]  # não tem o que comparar no Windows
@@ -49,7 +50,10 @@ ctypes.windll.kernel32.SetErrorMode(3)  # programa que cai não abre janela; os 
 def exe(p): return p.split(":")[0] + ".exe"
 def argumentos(p): return ARGUMENTOS.get(p, p.split(":")[1:])
 def no_linux(p): p = str(p); return f"/mnt/{p[0].lower()}{p[2:]}".replace("\\", "/")
-def rodar(cmd, prazo=60, entrada=b""): r = subprocess.run(cmd, input=entrada, capture_output=True, timeout=prazo, env=AMBIENTE); return r.returncode, r.stdout, r.stderr
+def rodar(cmd, prazo=60, entrada=b""):
+    try: r = subprocess.run(cmd, input=entrada, capture_output=True, timeout=prazo, env=AMBIENTE)
+    except subprocess.TimeoutExpired as e: return -1, e.stdout or b"", f"passou de {prazo} s".encode()
+    return r.returncode, r.stdout, r.stderr
 def no_windows(nome, args=(), entrada=b""):
     """Código da thread principal, saída e erro. O do processo varia quando a entrada devolve (E1 da N01)."""
     if nome == "console.exe": return rodar([sys.executable, str(NO_TERMINAL), "50", str(compilar.SAIDA / nome), *args])
