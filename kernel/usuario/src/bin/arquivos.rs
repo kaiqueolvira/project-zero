@@ -11,6 +11,9 @@ static DADOS: &[u8] = include_bytes!("../arquivos.bin");
 const NOMES: [&str; 12] =
     ["a.txt", "b", "Nome comprido.dados", "p", "p\\a.txt", "p\\q", "p\\q\\fundo.txt", "nada\\x", "r", "A.TXT", "r\\b", "a*b"];
 const PASTA: u16 = 0x10;
+/// Cada sequência tem uma pasta só dela, como no comparador: um nome novo recebe a data de quem o
+/// tinha há pouco na mesma pasta, e assim nada passa de uma sequência para a outra.
+const RAIZ: &str = "s";
 
 fn ler(i: &mut usize) -> u32 {
     let (mut v, mut d) = (0, 0);
@@ -89,13 +92,13 @@ fn itens(pasta: &str) -> Result<([(Texto, bool); 16], usize), i64> {
     Ok((v, n))
 }
 
-fn esvaziar(pasta: &str, dentro: bool) {
+fn esvaziar(pasta: &str) {
     let (v, n) = itens(pasta).expect("listar para limpar");
     for (nome, e_pasta) in &v[..n] {
-        let c = if dentro { Texto::novo(&[pasta, "\\", nome.ver()]) } else { *nome };
+        let c = Texto::novo(&[pasta, "\\", nome.ver()]);
         no_caminho(4, c.ver(), 0);
         if *e_pasta {
-            esvaziar(c.ver(), true);
+            esvaziar(c.ver());
         }
         let r = no_caminho((*e_pasta).into(), c.ver(), 0);
         assert_eq!(r, 0, "não saiu: {}", c.ver());
@@ -131,6 +134,10 @@ extern "C" fn inicio(_: u64) -> ! {
     let (mut i, mut operacoes, mut sequencias) = (0, 0, 0);
     let mut handles = [0i64; 64];
     let mut abertos = 0;
+    let dentro = |a: u32| NOMES.get(a as usize).map_or(Texto::novo(&[RAIZ]), |n| Texto::novo(&[RAIZ, "\\", n]));
+    // O disco vem com coisas de quem o criou e do firmware.
+    esvaziar("");
+    assert_eq!(no_caminho(2, RAIZ, 0), 0);
     let mut b = [0u8; 4096];
     loop {
         let fim = i >= DADOS.len();
@@ -138,16 +145,19 @@ extern "C" fn inicio(_: u64) -> ! {
         if v[0] == u32::MAX {
             handles[..abertos].iter().filter(|h| **h != 0).for_each(|h| _ = fechar(*h));
             abertos = 0;
-            esvaziar("", false);
+            esvaziar(RAIZ);
+            assert_eq!(no_caminho(1, RAIZ, 0), 0);
             assert_eq!(sistema(8), 0, "sobrou arquivo aberto");
             if fim {
                 break;
             }
+            assert_eq!(no_caminho(2, RAIZ, 0), 0);
             sequencias += 1;
             continue;
         }
         let [tipo, a, x, y, z, w, codigo, valor] = v;
-        let nome = NOMES.get(a as usize).copied().unwrap_or("");
+        let nome = dentro(a);
+        let nome = nome.ver();
         let h = handles.get(a as usize).copied().unwrap_or(0);
         let r = match tipo {
             0 => {
@@ -172,7 +182,7 @@ extern "C" fn inicio(_: u64) -> ! {
             8 => no_caminho(0, nome, 0),
             9 => no_caminho(2, nome, 0),
             10 => no_caminho(1, nome, 0),
-            11 => mover(nome, NOMES[x as usize], y != 0),
+            11 => mover(nome, dentro(x).ver(), y != 0),
             12 => no_arquivo(h, 3, u64::from(x != 0)),
             13 => match itens(nome) {
                 Err(e) => e,

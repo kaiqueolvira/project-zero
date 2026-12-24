@@ -94,7 +94,12 @@ fn herdeiro_que_larga(h: i64) -> ! {
 }
 
 fn etapas() -> [i64; 3] {
-    ["Travou", "Feche", "Fim"].map(|n| criar_evento(n, true, false))
+    // O bit 32 diz que o outro processo já o criou.
+    ["Travou", "Feche", "Fim"].map(|n| {
+        let h = criar_evento(n, true, false);
+        assert!(h > 0, "evento {n}: {h}");
+        h & 0xffff_ffff
+    })
 }
 
 /// Partes travadas, com as respostas medidas por `basculante-diferencial 1 1 partes`.
