@@ -190,6 +190,14 @@ def caso_quem(pasta):
     print("   ", *re.findall(r"\[quem\] (.*)", t), sep="\n    ")
 
 
+def caso_sessoes(pasta):
+    """Dois usuários em sessões separadas: nenhum alcança o que é do outro, e um sai sem afetar o outro."""
+    with Maquina(pasta, com_programas("sessoes")) as m:
+        assert m.esperar_fim(100) == CERTO, m.texto()[-1500:]
+        t = m.texto()
+    print("   ", *re.findall(r"\[sessoes\] (.*)", t), sep="\n    ")
+
+
 def caso_conversa(pasta):
     """Programas isolados trocam mensagens e memória, e um cliente ruim não atrapalha os outros."""
     with Maquina(pasta, com_programas("conversa")) as m:

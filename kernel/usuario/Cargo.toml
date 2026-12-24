@@ -9,6 +9,7 @@ autobins = false
 
 [dependencies]
 basculante-comum = { path = "../comum", default-features = false }
+basculante-contas = { path = "../contas" }
 
 [lib]
 test = false
@@ -133,4 +134,9 @@ undocumented_unsafe_blocks = "deny"
 [[bin]]
 name = "rede"
 path = "src/bin/rede.rs"
+test = false
+
+[[bin]]
+name = "sessoes"
+path = "src/bin/sessoes.rs"
 test = false

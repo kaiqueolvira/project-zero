@@ -537,6 +537,24 @@ pub fn quem_sou() -> (u64, u64) {
     (v >> 32, v & 0xffff_ffff)
 }
 
+pub fn sortear() -> [u8; 8] {
+    let mut b = [0; 8];
+    assert_eq!(chamar(107, b.as_mut_ptr() as u64, 0, 0, 0), 0);
+    b
+}
+/// Número de uma sessão nova. Só para o sistema.
+pub fn nova_sessao() -> i64 {
+    chamar(106, 0, 0, 0, 0)
+}
+/// Sessão do processo de número `id`.
+pub fn sessao_de(id: u64) -> i64 {
+    chamar(106, 1, id, 0, 0)
+}
+/// Encerra todos os programas da sessão. Devolve quantos eram.
+pub fn encerrar_sessao(sessao: u64, codigo: u32) -> i64 {
+    chamar(106, 2, sessao, codigo.into(), 0)
+}
+
 // --- mensagens entre processos ---
 
 pub const ANONIMO: u64 = 0;

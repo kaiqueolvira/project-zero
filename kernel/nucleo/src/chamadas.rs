@@ -500,6 +500,28 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
         78..=90 => registro::atender(numero, [a, b, c, d, e]),
         97..=105 => rede::atender_chamada(numero, [a, b, c, d, e]),
         95 | 96 => energia::atender_chamada(numero, a),
+        // Sessões: nova (0), a do processo de número `b` (1) e encerrar a `b` (2).
+        106 => {
+            let r = aqui(|x, p| match a {
+                0 => x.estado.nova_sessao(p).map(u64::from),
+                1 => {
+                    let id = curto(b)?;
+                    x.estado.objeto_do_processo(id).ok_or(Erro::Parametro)?;
+                    Ok(x.estado.sessao(id).into())
+                }
+                2 => {
+                    let s = u16::try_from(b).map_err(|_| Erro::Parametro)?;
+                    x.estado.encerrar_sessao(p, s, curto(c)?).map(|n| n as u64)
+                }
+                _ => Err(Erro::Parametro),
+            });
+            talvez_parar(r)
+        }
+        // Oito bytes sorteados.
+        107 => {
+            let v = crate::cpu::sortear().to_le_bytes();
+            aqui(|x, p| x.copiar_ao_usuario(p, a, &v).map(|_| 0))
+        }
         91..=93 => rastro::atender(numero, [a, b, c, d, e]),
         // Falha proposital do kernel; só existe com a opção de teste.
         94 if processos::com(|x| x.teste) => despejo::provocar(a),

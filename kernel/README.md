@@ -9,6 +9,7 @@ Boot UEFI, kernel e programas de teste para x86-64. As partes K01 a K12, D03 a D
 | `nucleo/` | O kernel |
 | `usuario/` | Programas de teste em modo usuário |
 | `testes/` | Prova automática no QEMU |
+| `contas/` | Senhas das contas locais. É a única parte com biblioteca externa: `argon2`, da RustCrypto |
 | `diferencial/` | Comparador: faz o mesmo no Windows e na nossa lógica e mostra diferenças |
 
 É um workspace separado porque usa alvos sem sistema operacional.
@@ -35,13 +36,14 @@ O segundo comando compila tudo, liga uma máquina virtual de 128 MB por caso e s
 
 No Windows com a "Plataforma do Hipervisor do Windows" ligada, `BASCULANTE_HARDWARE=1` usa o processador de verdade em vez do imitado. É mais rápido e é o único modo que prova os erros de conta do SSE, que o processador imitado não gera.
 
-Casos de arquivos:
+Alguns casos:
 
 | Caso | O que prova |
 |---|---|
 | `arquivos` | Respostas iguais às do Windows em FAT32 e exFAT |
 | `cancelar` | Leituras canceladas em disco lento não deixam nada |
 | `desligar` | A máquina é morta no meio das gravações e religada |
+| `sessoes` | Dois usuários entram com senha, e nenhum alcança o que é do outro |
 | `energia` | O disco é refeito como ficaria com a energia cortada em pontos sorteados |
 
 `BASCULANTE_SEMENTE` muda o sorteio, `BASCULANTE_QUEDAS` e `BASCULANTE_CORTES` a quantidade, e `BASCULANTE_GUARDAR=pasta` guarda as imagens de `arquivos`, `desligar` e `energia`, inclusive as que falharem. As imagens guardadas também podem ser conferidas no Linux com `fsck.fat -n` e `fsck.exfat -n`. `python testes/volume.py conferir <imagem>` confere uma imagem FAT32 ou exFAT com um verificador que não usa código do kernel.

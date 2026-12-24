@@ -143,7 +143,7 @@ Uma linha por parte do [mapa](01-mapa-do-sistema.md). Quando a parte começa, as
 | D06 | NTFS leitura | K06 | Metadados; arquivos; compressão | Mesmos arquivos e somas que o Windows | parcial |
 | R01 | Pilha TCP/IP | D02, K06 | IPv4 e IPv6; TCP; UDP | Interopera com Linux sob perda de pacotes | parcial |
 | R03 | DNS, DHCP e configuração | R01 | DHCP; DNS; interfaces | Navega após ligar o cabo, sem configurar | parcial |
-| S05 | Contas locais e logon | K09, S02 | Contas; senhas; sessão | Dois usuários isolados | a fazer |
+| S05 | Contas locais e logon | K09, S02 | Contas; senhas; sessão | Dois usuários isolados | parcial |
 
 ## Fase K5 · Hardware e proteção
 

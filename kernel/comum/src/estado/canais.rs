@@ -104,7 +104,7 @@ impl Estado {
         if !(1..=MAXIMO_LIGACOES).contains(&maximo) {
             return Err(Erro::Parametro);
         }
-        if self.nomes.contains_key(&nome) {
+        if self.nomes.contains_key(&self.lugar_do_nome(processo, &nome)) {
             return Err(Erro::Ocupado);
         }
         let ficha = self.ficha_em_uso(processo).and_then(|f| self.ficha(f).ok()).cloned();
@@ -115,7 +115,7 @@ impl Estado {
 
     /// Liga-se à porta com este nome. O canal já aceita mensagens antes de ser atendido.
     pub fn ligar(&mut self, processo: Id, nome: &str, confianca: Confianca) -> Result<u32, Erro> {
-        let id = *self.nomes.get(nome).ok_or(Erro::NaoEncontrado)?;
+        let id = *self.nomes.get(&self.lugar_do_nome(processo, nome)).ok_or(Erro::NaoEncontrado)?;
         self.porta(id)?;
         self.acesso_permitido(processo, id, LIGAR)?;
         let minha = self.ficha_em_uso(processo).and_then(|f| self.ficha(f).ok()).cloned();

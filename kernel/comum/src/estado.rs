@@ -14,6 +14,7 @@ use alloc::vec::Vec;
 
 mod canais;
 mod guarda;
+mod sessoes;
 pub use canais::*;
 pub use guarda::Aviso;
 
@@ -170,7 +171,7 @@ struct Objeto {
     referencias: u32,
     /// Referências que vêm de handles. Sem nenhuma, o nome já fica livre.
     handles: u32,
-    nome: Option<String>,
+    nome: Option<(u16, String)>,
     /// Sem ele, abrir é livre.
     descritor: Option<Descritor>,
     /// Ordem de chegada.
@@ -238,7 +239,9 @@ pub struct Estado {
     agora: u64,
     proximo_id: Id,
     objetos: BTreeMap<Id, Objeto>,
-    nomes: BTreeMap<String, Id>,
+    /// Pela sessão e pelo nome dentro dela.
+    nomes: BTreeMap<(u16, String), Id>,
+    ultima_sessao: u16,
     processos: BTreeMap<Id, Processo>,
     threads: BTreeMap<Id, Thread>,
     escala: Escala,
@@ -374,6 +377,7 @@ impl Estado {
         herda: bool,
         descritor: Option<&Descritor>,
     ) -> Result<(u32, bool), Erro> {
+        let nome = nome.map(|n| self.lugar_do_nome(processo, &n));
         if matches!(tipo, Tipo::Semaforo { atual, maximo } if maximo == 0 || atual > maximo) {
             return Err(Erro::Parametro);
         }
@@ -384,6 +388,7 @@ impl Estado {
             let acesso = self.acesso_permitido(processo, id, acesso)?;
             return Ok((self.abrir(processo, id, acesso, herda)?, true));
         }
+        self.pode_nomear(processo, &tipo, nome.as_ref())?;
         let descritor = self.descritor_novo(processo, &tipo, nome.is_some(), descritor)?;
         let id = self.criar_solto(tipo);
         self.objetos.get_mut(&id).expect("recém-criado").descritor = descritor;
@@ -405,7 +410,7 @@ impl Estado {
         acesso: u32,
         herda: bool,
     ) -> Result<u32, Erro> {
-        let id = *self.nomes.get(nome).ok_or(Erro::NaoEncontrado)?;
+        let id = *self.nomes.get(&self.lugar_do_nome(processo, nome)).ok_or(Erro::NaoEncontrado)?;
         if !self.objetos[&id].tipo.mesmo(tipo) {
             return Err(Erro::TipoErrado);
         }
