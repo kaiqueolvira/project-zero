@@ -46,7 +46,7 @@ Cada programa pode ter até 32 valores diferentes pedidos ao mesmo tempo; o Wind
 - [x] Falha proposital é informada e vira código de erro (caso `falha`).
 - [x] Quatro processadores rodam programas ao mesmo tempo, e tirar o acesso de uma página vale em todos (caso `programas`).
 - [x] Esperas de 1, 16, 20 e 50 ms na faixa medida no Windows (caso `programas`).
-- [x] Relógio estável por 1 h, em 4 núcleos (caso `relogio`, no processador real, com o pulso de 15,625 ms): 3664,97 s no computador e 3665,00 s no kernel; pior diferença momentânea de 250 ms.
+- [x] Relógio estável por 1 h, em 4 núcleos (caso `relogio`, no processador real, com o pulso de 15,625 ms): 3664,97 s no computador e 3665,00 s no kernel; pior diferença momentânea de 250 ms. Feita antes do pulso ajustável; falta repetir.
 - [x] Pulso de 1 ms: esperas de 1, 5 e 20 ms atrasam menos de 2 ms, e outro programa segue no ritmo comum, com o processador imitado (caso `pulso`). Falta provar no processador real.
 - [ ] Fontes conferidas e spec revisada por uma pessoa.
 
