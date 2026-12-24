@@ -351,6 +351,8 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
             13 => processos::com(|x| x.estado.processos_vivos()) as u64,
             // Chaves e transações abertas.
             14 => processos::com(|x| x.registro.abertas()) as u64,
+            // Volumes que existem, um bit por letra.
+            15 => processos::com(|x| x.arquivos.as_ref().map_or(0, |f| f.letras.into())),
             _ => return Err(Erro::Parametro),
         }),
         24 => aqui(|x, p| x.liberar(p, a, b, curto(c)?).map(|_| 0)),
@@ -569,7 +571,8 @@ fn arquivo(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
         // Coisas de um caminho: qual, texto, tamanho, valor e onde gravar a lista. Ao mover, o texto
         // tem os dois caminhos, e o tamanho do primeiro vai nos 32 bits altos do valor.
         55 => {
-            if a > 6 {
+            // O 7 prepara o disco da letra para ser retirado.
+            if a > 7 {
                 return Err(Erro::Parametro);
             }
             let mut t = caminho(b, c)?;

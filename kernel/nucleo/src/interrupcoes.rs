@@ -1,7 +1,7 @@
 //! Segmentos, tabela de interrupções e entrada comum (spec K01).
 
 use crate::celula::Celula;
-use crate::{arquivos, chamadas, cpu, despejo, diga, entrada, excecoes, memoria, processos, relogio, trava, disco, virtio};
+use crate::{arquivos, chamadas, cpu, despejo, diga, entrada, excecoes, memoria, processos, relogio, trava, disco, usb, virtio};
 use basculante_comum::estado::MAXIMO_CPUS;
 use core::arch::{asm, global_asm};
 use core::mem::size_of;
@@ -19,6 +19,7 @@ pub const VETOR_TECLADO: u8 = 0x41;
 pub const VETOR_MOUSE: u8 = 0x42;
 pub const VETOR_DISCO: u8 = 0x43;
 pub const VETOR_TOQUE: u8 = 0x45;
+pub const VETOR_USB: u8 = 0x46;
 /// Outro processador pede para trocar de thread ou esquecer traduções.
 pub const VETOR_AVISO: u8 = 0x44;
 /// O programa pede para ser encerrado na hora.
@@ -336,6 +337,12 @@ extern "C" fn tratar(q: &mut Quadro) {
         }
         VETOR_DISCO => {
             disco::interrupcao();
+            arquivos::disco_respondeu();
+            relogio::confirmar();
+        }
+        VETOR_USB => {
+            usb::atender();
+            // Pode ser a resposta de um disco.
             arquivos::disco_respondeu();
             relogio::confirmar();
         }

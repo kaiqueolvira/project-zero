@@ -3,10 +3,13 @@
 //! Uma thread do kernel é a única dona do volume. Os programas põem pedidos em uma fila; enquanto
 //! o disco trabalha, a dona dorme e os outros rodam. Um pedido que sai da lista foi cancelado: a
 //! dona percebe antes de tocar na memória do programa.
+//!
+//! O volume do sistema é o C:. Cada disco USB ganha a primeira letra livre a partir de D: (spec K11).
 
+use crate::celula::Celula;
 use crate::processos::{self, com, Exec};
 use crate::disco::{self, Disco, Pedido as AoDisco};
-use crate::{despejo, diga, memoria, rastro, relogio, trava};
+use crate::{despejo, diga, memoria, rastro, relogio, trava, usb};
 use alloc::collections::{BTreeMap, VecDeque};
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -34,6 +37,10 @@ const SEM_ACESSO_A_MEMORIA: u32 = 998;
 const CABE_POUCO: u32 = 122;
 pub const CANCELADO: u32 = 995;
 pub const PENDENTE: u32 = 997;
+const CAMINHO_INEXISTENTE: u32 = 3;
+const OUTRO_DISCO: u32 = 17;
+const EM_USO: u32 = 32;
+const DESLIGADO: u32 = 1167;
 pub const NADA_A_CANCELAR: u32 = 1168;
 
 /// Falha de arquivo, como o programa a recebe: um número negativo com o código do Windows.
@@ -50,6 +57,9 @@ pub enum Op {
     NoCaminho { qual: u64, a: String, b: String, valor: u64 },
     Fechar,
     Descarregar,
+    /// Um disco USB ficou pronto, ou saiu o que tinha este número de série.
+    Chegou,
+    Saiu(u32),
     /// O registro tem o que guardar.
     Registro,
     /// O programa inicial terminou com este código.
@@ -73,6 +83,19 @@ pub struct Pedido {
     pub resultado: Option<u64>,
 }
 
+impl Op {
+    /// Só para as operações em um arquivo já aberto.
+    fn copiar(&self) -> Op {
+        match self {
+            Op::Ler => Op::Ler,
+            Op::Gravar => Op::Gravar,
+            Op::Fechar => Op::Fechar,
+            Op::NoAberto { qual, valor } => Op::NoAberto { qual: *qual, valor: *valor },
+            _ => unreachable!("não é de um arquivo aberto"),
+        }
+    }
+}
+
 impl Pedido {
     pub fn novo(op: Op) -> Self {
         Pedido {
@@ -94,6 +117,8 @@ pub struct Fila {
     pub disco: Id,
     /// Abertos, leituras e gravações no disco e blocos no cache, para os testes.
     pub contas: [u64; 4],
+    /// Volumes que existem; o bit 0 é o A:.
+    pub letras: u32,
 }
 
 impl Fila {
@@ -332,7 +357,9 @@ pub type Arq = Arquivos<DoVolume>;
 pub fn iniciar() {
     if !disco::ha_volume() {
         com(|x| x.registro.entregar(&mut x.estado, Registro::sem_disco()));
-        return;
+        if !usb::ha_controlador() {
+            return;
+        }
     }
     com(|x| {
         let chegou = x.estado.criar_solto(Tipo::Semaforo { atual: 0, maximo: u32::MAX });
@@ -342,34 +369,181 @@ pub fn iniciar() {
     });
 }
 
+/// Discos USB prontos, à espera da dona dos volumes.
+static NOVOS: Celula<Vec<(Disco, usb::Chave)>> = Celula::nova(Vec::new());
+
+pub fn chegou_disco(d: Disco, k: usb::Chave) {
+    NOVOS.com(|n| n.push((d, k)));
+    com(|x| x.mandar(Op::Chegou, 0));
+}
+pub fn saiu_disco(k: usb::Chave) {
+    com(|x| x.mandar(Op::Saiu(k.serie), 0));
+}
+
+struct Removivel {
+    a: Arq,
+    serie: u32,
+    /// Já se avisou que ele não aceita gravações.
+    falhou: bool,
+}
+
+/// Marca os números de arquivos abertos que não são do volume do sistema.
+const DE_FORA: u32 = 1 << 31;
+
+struct Volumes {
+    /// O C: e o registro, ou o erro de quem tentar usá-lo.
+    sistema: Result<(Arq, Option<Guarda>), u32>,
+    /// Pela posição da letra no alfabeto.
+    outros: BTreeMap<u8, Removivel>,
+    /// Arquivos abertos nos outros volumes: número de série do disco e o número lá dentro.
+    de_fora: BTreeMap<u32, (u32, u32)>,
+    proximo: u32,
+}
+
+/// Separa a letra, se o caminho começa com uma: `D:\\x` vira 3 e `\\x`.
+fn separar(caminho: &str) -> (u8, &str) {
+    match caminho.as_bytes() {
+        [l, b':', resto @ ..] if l.is_ascii_alphabetic() && matches!(resto, [] | [b'\\' | b'/', ..]) => {
+            (l.to_ascii_uppercase() - b'A', if resto.is_empty() { "\\" } else { &caminho[2..] })
+        }
+        _ => (SISTEMA, caminho),
+    }
+}
+const SISTEMA: u8 = 2;
+
+impl Volumes {
+    fn anotar_letras(&self) {
+        let c = u32::from(self.sistema.is_ok()) << SISTEMA;
+        let letras = self.outros.keys().fold(c, |v, l| v | 1 << l);
+        com(|x| x.fila().letras = letras);
+    }
+
+    fn montar(&mut self, sinal: Id) {
+        while let Some((mut d, k)) = NOVOS.com(|n| (!n.is_empty()).then(|| n.remove(0))) {
+            let letra = (3..26).find(|l| !self.outros.contains_key(l));
+            let achou = d.achar_volume(sinal);
+            let Some(letra) = letra.filter(|_| achou == Ok(true)) else {
+                diga!("arquivos: disco USB sem volume que saibamos ler ({achou:?})");
+                continue;
+            };
+            let blocos = memoria::com(|g| g.livres() / 64).min(512) as usize;
+            match Volume::montar(DoVolume { d, sinal }, blocos) {
+                Ok(v) => {
+                    let nome = if v.formato() == Formato::Fat32 { "FAT32" } else { "exFAT" };
+                    diga!("arquivos: volume {nome} em {}:", char::from(b'A' + letra));
+                    self.outros.insert(letra, Removivel { a: Arquivos::novo(v), serie: k.serie, falhou: false });
+                }
+                Err((e, _)) => diga!("arquivos: volume do disco USB recusado: {e:?}"),
+            }
+        }
+        self.anotar_letras();
+    }
+
+    /// Esquece o volume. O que não foi gravado se perde.
+    fn largar(&mut self, serie: u32, retirado: bool) {
+        let Some((&l, _)) = self.outros.iter().find(|(_, o)| o.serie == serie) else { return };
+        let o = self.outros.remove(&l).expect("achado acima");
+        let faltava = retirado && o.a.v.pendente();
+        diga!("arquivos: {}: saiu{}", char::from(b'A' + l), if faltava { " com gravações pela metade" } else { "" });
+        o.a.v.largar().d.devolver();
+        self.anotar_letras();
+    }
+
+    fn atender(&mut self, id: u64, p: &Pedido, buf: &mut [u8]) -> Result<u64, u32> {
+        let letra = match &p.op {
+            Op::Abrir { caminho, .. } => Some(separar(caminho).0),
+            Op::NoCaminho { qual, a, b, .. } => {
+                let l = separar(a).0;
+                // Só um caminho inteiro muda de disco.
+                if *qual == 5 && separar(b).0 != l {
+                    return Err(OUTRO_DISCO);
+                }
+                Some(l)
+            }
+            _ => None,
+        };
+        if let Some(l) = letra.filter(|l| *l != SISTEMA) {
+            let o = self.outros.get_mut(&l).ok_or(CAMINHO_INEXISTENTE)?;
+            if let Op::NoCaminho { qual: 7, .. } = p.op {
+                return self.retirar(l);
+            }
+            let (serie, proximo, de_fora) = (o.serie, &mut self.proximo, &mut self.de_fora);
+            let mut novo = None;
+            let r = atender(&mut o.a, &mut None, id, p, buf, &mut |n| {
+                *proximo = proximo.wrapping_add(1) | DE_FORA;
+                de_fora.insert(*proximo, (serie, n));
+                novo = Some(*proximo);
+                *proximo
+            });
+            if let (Err(_), Some(n)) = (r, novo) {
+                de_fora.remove(&n);
+            }
+            return r;
+        }
+        if p.aberto & DE_FORA != 0 {
+            let (serie, aberto) = *self.de_fora.get(&p.aberto).ok_or(DESLIGADO)?;
+            if let Op::Fechar = p.op {
+                self.de_fora.remove(&p.aberto);
+            }
+            let o = self.outros.values_mut().find(|o| o.serie == serie).ok_or(DESLIGADO)?;
+            let p = Pedido { op: p.op.copiar(), aberto, ..*p };
+            return atender(&mut o.a, &mut None, id, &p, buf, &mut |n| n);
+        }
+        match (&mut self.sistema, &p.op) {
+            (_, Op::NoCaminho { qual: 7, .. }) => Err(EM_USO),
+            (Ok((a, g)), op) => {
+                if let Op::Desligar(_) = op {
+                    self.outros.values_mut().for_each(|o| _ = o.a.v.descarregar());
+                }
+                atender(a, g, id, p, buf, &mut |n| n)
+            }
+            (Err(_), Op::Desligar(c)) => {
+                let certo = self.outros.values_mut().all(|o| o.a.v.descarregar().is_ok());
+                crate::encerrar(*c == 0 && certo)
+            }
+            (Err(e), _) => Err(*e),
+        }
+    }
+
+    /// Prepara o disco para ser retirado. Com algo aberto nele, não.
+    fn retirar(&mut self, letra: u8) -> Result<u64, u32> {
+        let o = self.outros.get_mut(&letra).expect("conferido por quem chama");
+        if o.a.abertos() > 0 {
+            return Err(EM_USO);
+        }
+        o.a.v.descarregar().map_err(Falha::codigo)?;
+        let serie = o.serie;
+        self.largar(serie, false);
+        Ok(0)
+    }
+
+    /// Discos que podem sair a qualquer hora não ficam com gravações à espera.
+    fn guardar_removiveis(&mut self) {
+        for (l, o) in &mut self.outros {
+            if o.a.v.pendente() {
+                let falhou = o.a.v.descarregar().is_err();
+                if falhou && !o.falhou {
+                    diga!("arquivos: {}: não aceitou a gravação", char::from(b'A' + l));
+                }
+                o.falhou = falhou;
+            }
+        }
+    }
+}
+
 extern "C" fn trabalhar() -> ! {
     processos::recolher();
     let (chegou, sinal) = com(|x| (x.fila().chegou, x.fila().disco));
-    let d = disco::tomar_volume().expect("há volume");
-    let blocos = memoria::com(|g| g.livres() / 32).min(2048) as usize;
-    let mut a = match Volume::montar(DoVolume { d, sinal }, blocos) {
-        Ok(v) => {
-            let nome = if v.formato() == Formato::Fat32 { "FAT32" } else { "exFAT" };
-            let (livres, total) = v.espaco();
-            diga!("arquivos: volume {nome}, {} de {} KiB livres", livres / 1024, total / 1024);
-            let c = v.conserto;
-            if c.feito {
-                diga!(
-                    "arquivos: volume consertado: {} grupos soltos, {} itens e {} tamanhos",
-                    c.grupos_soltos, c.itens_ruins, c.tamanhos
-                );
-            }
-            let mut a = Arquivos::novo(v);
-            despejo::recolher(&mut a);
-            let g = carregar_registro(&mut a);
-            Ok((a, g))
-        }
-        Err((e, _)) => {
-            diga!("arquivos: volume recusado: {e:?}");
-            com(|x| x.registro.entregar(&mut x.estado, Registro::sem_disco()));
-            Err(e.codigo())
-        }
+    let mut volumes = Volumes {
+        sistema: match disco::tomar_volume() {
+            Some(d) => montar_sistema(d, sinal),
+            None => Err(CAMINHO_INEXISTENTE),
+        },
+        outros: BTreeMap::new(),
+        de_fora: BTreeMap::new(),
+        proximo: 0,
     };
+    volumes.anotar_letras();
     let mut buf = alloc::vec![0; PEDACO];
     let mut suja_desde = None;
     // Onde terminou a última leitura de cada arquivo.
@@ -379,7 +553,7 @@ extern "C" fn trabalhar() -> ! {
         let prazo = relogio::pulsos_ate(ESPERA_PARA_GRAVAR);
         let limite = suja_desde.map(|s: u64| (s + prazo).saturating_sub(agora));
         if processos::dormir(chegou, limite) == TEMPO_ESGOTADO || limite == Some(0) {
-            if let Ok((a, g)) = &mut a {
+            if let Ok((a, g)) = &mut volumes.sistema {
                 // Se falhar, tudo continua à espera e a próxima vez tenta de novo.
                 let certo = descarregar(a, g).is_ok();
                 suja_desde = (!certo).then(|| com(|x| x.estado.agora()));
@@ -403,32 +577,41 @@ extern "C" fn trabalhar() -> ! {
             Some((Pedido { op, ..*p }, id))
         });
         let Some((p, id)) = achado else { continue };
-        let r = match &mut a {
-            Ok((a, g)) => {
-                a.v.agora = relogio::hora();
-                atender(a, g, id, &p, &mut buf)
+        let agora = relogio::hora();
+        if let Ok((a, _)) = &mut volumes.sistema {
+            a.v.agora = agora;
+        }
+        volumes.outros.values_mut().for_each(|o| o.a.v.agora = agora);
+        let r = match p.op {
+            Op::Chegou => {
+                volumes.montar(sinal);
+                Ok(0)
             }
-            Err(e) => {
-                if let Op::Desligar(c) = p.op {
-                    crate::encerrar(c == 0);
-                }
-                Err(*e)
+            Op::Saiu(serie) => {
+                // Pode nem ter sido montado ainda.
+                NOVOS.com(|n| n.retain(|(_, k)| k.serie != serie));
+                volumes.largar(serie, true);
+                Ok(0)
             }
+            _ => volumes.atender(id, &p, &mut buf),
         };
-        if let Ok((a, _)) = &a {
+        if com(|x| x.fila().ordem.is_empty()) {
+            volumes.guardar_removiveis();
+        }
+        if let Ok((a, _)) = &volumes.sistema {
             let c = a.v.contas();
             let contas = [a.abertos() as u64, c.leituras, c.escritas, a.v.blocos() as u64];
             com(|x| x.fila().contas = contas);
         }
         com(|x| x.terminar(id, r));
-        let Ok((a, g)) = &mut a else { continue };
+        let Ok((a, g)) = &mut volumes.sistema else { continue };
         if !a.v.pendente() && !(g.is_some() && com(|x| x.registro.falta_guardar())) {
             suja_desde = None;
         } else if suja_desde.is_none() {
             suja_desde = Some(com(|x| x.estado.agora()));
         }
         // Quem lê em ordem provavelmente vai querer o que vem depois.
-        if let (Op::Ler, Ok(n)) = (&p.op, r) {
+        if let (Op::Ler, Ok(n), 0) = (&p.op, r, p.aberto & DE_FORA) {
             if let Ok(fim) = a.posicao(p.aberto).map(|f| if p.pos == NA_POSICAO { f } else { p.pos + n }) {
                 let seguida = leituras.insert(p.aberto, fim) == Some(fim - n);
                 if seguida && n > 0 && com(|x| x.fila().ordem.is_empty()) {
@@ -439,6 +622,33 @@ extern "C" fn trabalhar() -> ! {
             leituras.remove(&p.aberto);
         }
         processos::respirar();
+    }
+}
+
+fn montar_sistema(d: Disco, sinal: Id) -> Result<(Arq, Option<Guarda>), u32> {
+    let blocos = memoria::com(|g| g.livres() / 32).min(2048) as usize;
+    match Volume::montar(DoVolume { d, sinal }, blocos) {
+        Ok(v) => {
+            let nome = if v.formato() == Formato::Fat32 { "FAT32" } else { "exFAT" };
+            let (livres, total) = v.espaco();
+            diga!("arquivos: volume {nome}, {} de {} KiB livres", livres / 1024, total / 1024);
+            let c = v.conserto;
+            if c.feito {
+                diga!(
+                    "arquivos: volume consertado: {} grupos soltos, {} itens e {} tamanhos",
+                    c.grupos_soltos, c.itens_ruins, c.tamanhos
+                );
+            }
+            let mut a = Arquivos::novo(v);
+            despejo::recolher(&mut a);
+            let g = carregar_registro(&mut a);
+            Ok((a, g))
+        }
+        Err((e, _)) => {
+            diga!("arquivos: volume recusado: {e:?}");
+            com(|x| x.registro.entregar(&mut x.estado, Registro::sem_disco()));
+            Err(e.codigo())
+        }
     }
 }
 
@@ -474,19 +684,23 @@ fn descarregar(a: &mut Arq, g: &mut Option<Guarda>) -> Result<(), Falha> {
     a.v.descarregar().and(r)
 }
 
-fn atender(a: &mut Arq, g: &mut Option<Guarda>, id: u64, p: &Pedido, buf: &mut [u8]) -> Result<u64, u32> {
+/// `numerar` dá ao arquivo aberto o número que o programa vai usar.
+fn atender(
+    a: &mut Arq, g: &mut Option<Guarda>, id: u64, p: &Pedido, buf: &mut [u8], numerar: &mut dyn FnMut(u32) -> u32,
+) -> Result<u64, u32> {
     let codigo = Falha::codigo;
     match &p.op {
         Op::Abrir { caminho, acesso, compartilha, disposicao, opcoes, herda } => {
-            let (aberto, existia) = a.abrir(caminho, *acesso, *compartilha, *disposicao, *opcoes).map_err(codigo)?;
+            let (aberto, existia) = a.abrir(separar(caminho).1, *acesso, *compartilha, *disposicao, *opcoes).map_err(codigo)?;
             // Pode ser mais do que o pedido: excluir ao fechar já dá direito de excluir.
             let acesso = a.acesso(aberto).map_err(codigo)?;
+            let publico = numerar(aberto);
             let h = com(|x| {
                 if !x.vivo(id) {
                     return Err(CANCELADO);
                 }
                 let assincrono = opcoes & 0x4000_0000 != 0;
-                let o = x.estado.criar_solto(Tipo::Arquivo { sinal: true, aberto, assincrono });
+                let o = x.estado.criar_solto(Tipo::Arquivo { sinal: true, aberto: publico, assincrono });
                 let h = x.estado.abrir(p.processo, o, acesso, *herda);
                 x.estado.soltar(o);
                 // 1816: não cabe mais nada no processo.
@@ -515,7 +729,9 @@ fn atender(a: &mut Arq, g: &mut Option<Guarda>, id: u64, p: &Pedido, buf: &mut [
             }
             .map_err(codigo)
         }
-        Op::NoCaminho { qual, a: c, b, valor } => match qual {
+        Op::NoCaminho { qual, a: c, b, valor } => {
+            let (c, b) = (separar(c).1, separar(b).1);
+            match qual {
             0 => a.excluir(c, false).map(|_| 0),
             1 => a.excluir(c, true).map(|_| 0),
             2 => a.criar_pasta(c).map(|_| 0),
@@ -524,11 +740,12 @@ fn atender(a: &mut Arq, g: &mut Option<Guarda>, id: u64, p: &Pedido, buf: &mut [
             5 => a.mover(c, b, *valor != 0).map(|_| 0),
             _ => return listar(a, id, p, c),
         }
-        .map_err(codigo),
+        .map_err(codigo)
+        }
         Op::Fechar => a.fechar(p.aberto).map(|_| 0).map_err(codigo),
         Op::Descarregar => descarregar(a, g).map(|_| 0).map_err(codigo),
         // Vai junto com o resto, daqui a pouco.
-        Op::Registro => Ok(0),
+        Op::Registro | Op::Chegou | Op::Saiu(_) => Ok(0),
         Op::Desligar(c) => {
             let certo = descarregar(a, g).is_ok();
             let n = a.v.contas();

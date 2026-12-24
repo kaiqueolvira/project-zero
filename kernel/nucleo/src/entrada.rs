@@ -1,4 +1,4 @@
-//! Teclado e mouse PS/2 (spec D08). A tela de toque chega por `virtio`.
+//! Teclado e mouse, PS/2 (spec D08) ou USB (spec D04). A tela de toque chega por `virtio`.
 
 use crate::celula::Celula;
 use crate::cpu::{entrar8, sair8};
@@ -7,6 +7,7 @@ use crate::memoria;
 use crate::processos;
 use crate::relogio;
 use basculante_comum::acpi::Controladores;
+use basculante_comum::usb::ponteiro::{Aviso, Posicao};
 use basculante_comum::entrada::{Fase, Mouse, Movimento, Teclado, Tecla, Toque};
 
 const DADOS: u16 = 0x60;
@@ -69,6 +70,13 @@ fn pedir_roda() -> bool {
 
 /// Devolve (teclado, mouse). Chamada com interrupções desligadas.
 pub fn iniciar(c: &Controladores, largura: u32, altura: u32) -> Result<(bool, bool), &'static str> {
+    let entrada = |com_roda| Entrada {
+        teclado: Teclado::default(),
+        mouse: Mouse::novo(com_roda),
+        largura: largura.max(1),
+        altura: altura.max(1),
+    };
+    ENTRADA.com(|e| *e = Some(entrada(false)));
     if estado() == 0xff {
         return Ok((false, false));
     }
@@ -91,14 +99,7 @@ pub fn iniciar(c: &Controladores, largura: u32, altura: u32) -> Result<(bool, bo
     enviar(DADOS, 0xf4);
     let teclado = receber() == Some(0xfa);
     esvaziar();
-    ENTRADA.com(|e| {
-        *e = Some(Entrada {
-            teclado: Teclado::default(),
-            mouse: Mouse::novo(com_roda),
-            largura: largura.max(1),
-            altura: altura.max(1),
-        })
-    });
+    ENTRADA.com(|e| *e = Some(entrada(com_roda)));
     ligar_linha(c, 1, VETOR_TECLADO)?;
     ligar_linha(c, 12, VETOR_MOUSE)?;
     Ok((teclado, mouse))
@@ -148,16 +149,54 @@ pub fn atender() {
             Some((Mudanca::Mouse(m), l, a)) => {
                 processos::com(|x| x.ponteiro.mover(m, l, a));
             }
-            // Fila cheia: a tecla nova se perde, sem estragar a contagem.
-            Some((Mudanca::Tecla(t), ..)) => processos::com(|x| {
-                x.teclas.push_back(t);
-                if x.estado.soltar_semaforo(x.sinal_teclas, 1).is_err() {
-                    x.teclas.pop_back();
-                }
-            }),
+            Some((Mudanca::Tecla(t), ..)) => entregar_tecla(t),
             None => {}
         }
     }
+}
+
+fn entregar_tecla(t: Tecla) {
+    processos::com(|x| {
+        x.teclas.push_back(t);
+        // Fila cheia: a tecla nova se perde, sem estragar a contagem.
+        if x.estado.soltar_semaforo(x.sinal_teclas, 1).is_err() {
+            x.teclas.pop_back();
+        }
+    });
+}
+
+/// Tecla de um teclado USB, no conjunto 1, com 0x80 nas estendidas. Todos os teclados dividem
+/// Shift e a trava de maiúsculas.
+pub fn tecla(codigo: u8, solta: bool) {
+    let t = ENTRADA.com(|e| {
+        let t = &mut e.as_mut()?.teclado;
+        if codigo & 0x80 != 0 {
+            t.byte(0xe0);
+        }
+        t.byte(codigo & 0x7f | u8::from(solta) << 7)
+    });
+    t.into_iter().for_each(entregar_tecla);
+}
+
+pub fn maiusculas() -> bool {
+    ENTRADA.com(|e| e.as_ref().is_some_and(|e| e.teclado.trava()))
+}
+
+pub fn apontar(a: Aviso) {
+    let Some((l, h)) = ENTRADA.com(|e| e.as_ref().map(|e| (e.largura, e.altura))) else { return };
+    processos::com(|x| {
+        let p = &mut x.ponteiro;
+        let botoes = a.botoes.map_or(p.botoes, |b| b & 7);
+        let (x, y) = match a.posicao {
+            Some(Posicao::Andou(x, y)) => (x, y),
+            Some(Posicao::Em(x, y)) => {
+                p.por(x, y, l, h);
+                (0, 0)
+            }
+            None => (0, 0),
+        };
+        p.mover(Movimento { x, y, botoes, roda: a.roda }, l, h);
+    });
 }
 
 /// Entrega um toque aos programas. Movimento ainda não lido do mesmo dedo é trocado pelo novo.

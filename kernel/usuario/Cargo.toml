@@ -109,6 +109,11 @@ name = "eventos"
 path = "src/bin/eventos.rs"
 test = false
 
+[[bin]]
+name = "usb"
+path = "src/bin/usb.rs"
+test = false
+
 [lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
 

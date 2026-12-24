@@ -186,7 +186,10 @@ fn esperas() {
     dormir(500);
     let (h1, c1) = virada();
     let por_ms = (c1 - c0) / (h1 - h0);
-    for ms in [1, 16, 20, 50] {
+    // Um computador ocupado atrasa o processador imitado de vez em quando; um erro nosso, sempre.
+    let mut chances = 3;
+    let mut lista = [1, 16, 20, 50].into_iter().peekable();
+    while let Some(&ms) = lista.peek() {
         // Começa em pontos diferentes do pulso.
         let mut v: [u64; 15] = core::array::from_fn(|i| {
             let c = contador();
@@ -200,7 +203,12 @@ fn esperas() {
         diga!("[geral] espera de {ms} ms: de {} a {} décimos, metade até {}", v[0], v[14], v[7]);
         assert!(v[0] * 102 >= ms * 1000, "a espera encurtou");
         // Pela metade, porque o computador ocupado pode atrasar uma ou outra.
-        assert!(v[7] <= ms * 10 + 160, "a espera passou de um pulso");
+        if v[7] <= ms * 10 + 160 {
+            lista.next();
+        } else {
+            chances -= 1;
+            assert!(chances > 0, "a espera passou de um pulso");
+        }
     }
 }
 

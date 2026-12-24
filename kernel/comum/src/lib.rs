@@ -38,6 +38,9 @@ pub mod regioes;
 #[cfg(feature = "kernel")]
 pub mod registro;
 #[cfg(feature = "kernel")]
+#[cfg(feature = "kernel")]
+pub mod usb;
+#[cfg(feature = "kernel")]
 pub mod volume;
 
 /// Tamanho da página básica do x86-64.

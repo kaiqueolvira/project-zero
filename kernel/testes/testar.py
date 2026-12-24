@@ -653,6 +653,103 @@ def provar_disco(pasta, tipo):
     caso_troca_ruim(pasta, tipo)
 
 
+# Só USB: sem o controlador antigo de teclado e mouse. O teclado fica atrás de um hub.
+USB = [
+    "-machine", "i8042=off", "-device", "qemu-xhci,id=usb",
+    "-device", "usb-hub,bus=usb.0,port=1", "-device", "usb-kbd,bus=usb.0,port=1.3",
+    "-device", "usb-mouse,bus=usb.0,port=2",
+]
+
+
+def com_particao(onde, inicio=2048):
+    """Põe na frente do volume uma tabela com uma partição, como nos pendrives."""
+    b = onde.read_bytes()
+    item = struct.pack("<B3xB3xII", 0, 0x0C, inicio, len(b) // 512)
+    onde.write_bytes((bytes(446) + item + bytes(48) + b"\x55\xaa").ljust(inicio * 512, b"\0") + b)
+    return inicio * 512
+
+
+def caso_usb(pasta):
+    """Teclado atrás de um hub, mouse e disco USB, ligado e retirado com tudo rodando."""
+    onde = Path(pasta) / "pendrive.img"
+    volume.criar(onde, "fat32", 64, 1, {"OLA.TXT": b"ola do pendrive"})
+    antes = com_particao(onde)
+    tabela = onde.read_bytes()[:antes]
+    extras = [*USB, "-blockdev", "driver=file,node-name=pendrive,filename=pendrive.img"]
+    with Maquina(pasta, com_programas("usb"), extras) as m:
+        def ligar(porta="3"):
+            m.controle("device_add", driver="usb-storage", id="pendrive", drive="pendrive", bus="usb.0", port=porta)
+
+        def retirar(limite=20):
+            m.controle("device_del", id="pendrive")
+            fim = time.monotonic() + limite
+            while any(d["name"] == "pendrive" for d in m.controle("qom-list", path="/machine/peripheral")):
+                assert time.monotonic() < fim, "o QEMU não retirou o disco"
+                time.sleep(0.05)
+
+        m.esperar_condicao(lambda t: "[usb] digite" in t and "USB: teclado" in t and "USB: mouse" in t, "aparelhos USB")
+        for teclas in (["a"], ["shift", "b"], ["1"], ["b"]):
+            m.tecla(*teclas)
+        m.esperar_texto("[usb] segure")
+        segurar = lambda baixo: m.controle("input-send-event", events=[
+            {"type": "key", "data": {"down": baixo, "key": {"type": "qcode", "data": "z"}}}])
+        segurar(True)
+        m.esperar_texto("[usb] solte")
+        segurar(False)
+        m.esperar_texto("[usb] mexa o mouse")
+        m.mouse(x=40, y=25)
+        for botao in ("wheel-up", "wheel-up", "wheel-up", "wheel-down"):
+            time.sleep(0.1)
+            m.mouse(botao=botao)
+            m.controle("input-send-event", events=[{"type": "btn", "data": {"down": False, "button": botao}}])
+        m.mouse(botao="left")
+        m.esperar_texto("[usb] ligue o disco")
+        ligar()
+        m.esperar_texto("[usb] retire o disco")
+        retirar()
+        m.esperar_texto("[usb] ligue de novo")
+        ligar()
+        for i in range(6):
+            m.esperar_texto(f"[usb] troca {i}")
+            if i == 0:
+                retirar()
+            # Direto no controlador ou atrás do hub.
+            ligar("3" if i % 2 else "1.2")
+            m.esperar_texto(f"[usb] tire {i}")
+            retirar()
+        assert m.esperar_fim() == CERTO, m.texto()[-1500:]
+        t = m.texto()
+    b = onde.read_bytes()
+    assert b[:antes] == tabela, "gravou fora da partição"
+    onde.write_bytes(b[antes:])
+    achados = conferir_volume(onde)
+    assert set(achados) == {"OLA.TXT", "pasta", "pasta\\outro.bin"}, achados.keys()
+    print("   ", t.count("volume FAT32 em D:"), "ligações,", re.search(r"\[usb\] (teclado.*)", t)[1])
+
+
+def caso_usb_ruim(pasta):
+    """Outro modelo de controlador, disco que falha uma leitura e ponteiro que diz o lugar."""
+    onde = Path(pasta) / "pendrive.img"
+    # Sem partições. Cada bloco de 4 KiB tem o número dele.
+    volume.criar(onde, "fat32", 64, 1, {"GRANDE.BIN": b"".join(struct.pack("<Q", i) * 512 for i in range(256))})
+    setor = onde.read_bytes().index(struct.pack("<Q", 99) * 512) // 512
+    extras = [
+        "-machine", "i8042=off", "-device", "nec-usb-xhci,id=usb", "-device", "usb-kbd", "-device", "usb-tablet",
+        "-blockdev",
+        "driver=blkdebug,node-name=pendrive,image.driver=file,image.filename=pendrive.img,"
+        f"inject-error.0.event=none,inject-error.0.iotype=read,inject-error.0.sector={setor},inject-error.0.once=on",
+        "-device", "usb-storage,drive=pendrive,rerror=report",
+    ]
+    with Maquina(pasta, com_programas("usb"), extras) as m:
+        m.esperar_condicao(lambda t: "[usb] digite" in t and "em D:" in t and "USB: mouse" in t, "aparelhos USB")
+        m.tecla("x")
+        m.esperar_texto("[usb] aponte")
+        m.controle("input-send-event", events=[
+            {"type": "abs", "data": {"axis": e, "value": v}} for e, v in (("x", 0x2000), ("y", 0x4000))])
+        assert m.esperar_fim() == CERTO, m.texto()[-1500:]
+        tem(m.texto(), "o disco informou erro", "[usb] erros e mesa certos")
+
+
 def caso_dispositivos(pasta):
     """PCI igual ao do QEMU; disco lido e gravado; pacote enviado e recebido; imagem mostrada."""
     pasta = Path(pasta)

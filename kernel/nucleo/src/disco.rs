@@ -1,16 +1,19 @@
 //! Discos de qualquer tipo, vistos do mesmo jeito (spec D03): um pedido por vez, com limite.
 //!
 //! Só recebe gravações um disco que comece com uma marca nossa ou que seja, inteiro, um volume
-//! FAT32 ou exFAT sem partições. Os outros são apenas lidos.
+//! FAT32 ou exFAT sem partições. Os outros são apenas lidos. Discos USB podem ter partições: a
+//! pessoa os liga para serem usados.
 
 use crate::ahci::Porta;
 use crate::celula::Celula;
 use crate::dispositivo::{Resultado, Troca};
 use crate::nvme::Nvme;
+use crate::usb::Pendrive;
 use crate::virtio::Bloco;
 use crate::{cpu, diga, processos, relogio, troca};
 pub use basculante_comum::discos::Pedido;
 use basculante_comum::estado::Id;
+use basculante_comum::usb::particao;
 use basculante_comum::PAGINA;
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
@@ -26,11 +29,14 @@ pub enum Meio {
     Virtio(Bloco),
     Nvme(Nvme),
     Sata(Porta),
+    Usb(Pendrive),
 }
 
 pub struct Disco {
     meio: Meio,
     m: Troca,
+    /// Onde o volume começa; zero se ele é o disco todo.
+    comeco: u64,
     pub setores: u64,
     /// Guarda dados em memória própria até receber `Pedido::Guardar`.
     pub adia: bool,
@@ -40,7 +46,37 @@ pub struct Disco {
 
 impl Disco {
     pub fn novo(meio: Meio, setores: u64, adia: bool) -> Resultado<Self> {
-        Ok(Disco { meio, m: Troca::nova(PAGINA as usize)?, setores, adia, perdido: false })
+        Ok(Disco { meio, m: Troca::nova(PAGINA as usize)?, comeco: 0, setores, adia, perdido: false })
+    }
+
+    /// Só para um disco retirado, que não escreve mais na memória.
+    pub fn devolver(self) {
+        if !self.perdido {
+            self.m.devolver();
+        }
+    }
+
+    /// Acha o volume de um disco removível, com ou sem tabela de partições. Daqui em diante o
+    /// disco é só aquela parte.
+    pub fn achar_volume(&mut self, sinal: Id) -> Resultado<bool> {
+        if let Meio::Usb(d) = &mut self.meio {
+            d.sinal = sinal;
+        }
+        let (onde, bytes) = (self.m.fisico, SETOR as u32);
+        self.pedir_dormindo(Pedido::Ler { setor: 0, onde, bytes }, sinal)?;
+        if self.tem_volume() {
+            return Ok(true);
+        }
+        let tabela = core::array::from_fn(|i| self.m.ler(i));
+        let Some((comeco, setores)) = particao(&tabela, self.setores) else { return Ok(false) };
+        (self.comeco, self.setores) = (comeco, setores);
+        self.pedir_dormindo(Pedido::Ler { setor: 0, onde, bytes }, sinal)?;
+        Ok(self.tem_volume())
+    }
+
+    /// Assinatura de boot e o nome do formato. A descrição inteira é conferida ao montar.
+    fn tem_volume(&self) -> bool {
+        (self.m.igual(3, b"EXFAT   ") || self.m.igual(82, b"FAT32   ")) && self.m.igual(510, &[0x55, 0xaa])
     }
 
     fn pronto(&self) -> bool {
@@ -48,6 +84,7 @@ impl Disco {
             Meio::Virtio(d) => d.pronto(),
             Meio::Nvme(d) => d.pronto(),
             Meio::Sata(d) => d.pronto(),
+            Meio::Usb(d) => d.pronto(),
         }
     }
 
@@ -58,10 +95,12 @@ impl Disco {
         if !p.cabe(self.setores) {
             return Err("pedido fora do disco");
         }
+        let p = p.a_partir_de(self.comeco);
         match &mut self.meio {
             Meio::Virtio(d) => d.oferecer(p),
             Meio::Nvme(d) => d.oferecer(p),
             Meio::Sata(d) => d.oferecer(p),
+            Meio::Usb(d) => d.oferecer(p),
         }
         Ok(())
     }
@@ -75,6 +114,7 @@ impl Disco {
             Meio::Virtio(d) => d.colher(),
             Meio::Nvme(d) => d.colher(),
             Meio::Sata(d) => d.colher(),
+            Meio::Usb(d) => d.colher(),
         }
     }
 
@@ -130,9 +170,7 @@ pub fn estrear(mut d: Disco, tipo: &str) -> Resultado<()> {
         diga!("disco: usado para a troca, com {n} páginas");
         return Ok(());
     }
-    // Assinatura de boot e o nome do formato. A descrição inteira é conferida ao montar.
-    let formato = d.m.igual(3, b"EXFAT   ") || d.m.igual(82, b"FAT32   ");
-    if formato && d.m.igual(510, &[0x55, 0xaa]) && !ha_volume() {
+    if d.tem_volume() && !ha_volume() {
         VOLUME.com(|v| *v = Some(d));
         return Ok(());
     }

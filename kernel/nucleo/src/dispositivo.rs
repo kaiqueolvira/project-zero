@@ -26,7 +26,8 @@ impl Registros {
     }
 }
 
-/// Memória física seguida, que o dispositivo também acessa. Nunca é devolvida.
+/// Memória física seguida, que o dispositivo também acessa. Só volta com `devolver`: enquanto o
+/// dispositivo puder escrever nela, perder a memória é melhor que estragar a de outro.
 pub struct Troca {
     pub fisico: u64,
     p: NonNull<u8>,
@@ -46,6 +47,11 @@ impl Troca {
         unsafe { p.write_bytes(0, n * PAGINA as usize) };
         let p = NonNull::new(p).ok_or("endereço nulo")?;
         Ok(Troca { fisico, p, tamanho: n * PAGINA as usize })
+    }
+
+    /// O dispositivo não pode mais usar esta memória.
+    pub fn devolver(self) {
+        memoria::com(|g| (0..self.tamanho as u64 / PAGINA).for_each(|i| g.devolver(self.fisico + i * PAGINA)));
     }
 
     pub fn lugar<T>(&self, pos: usize) -> *mut T {

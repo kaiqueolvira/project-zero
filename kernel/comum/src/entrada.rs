@@ -32,6 +32,11 @@ const NORMAL: &[u8; 58] = b"\0\x1b1234567890-=\x08\tqwertyuiop[]\n\0asdfghjkl;'`
 const COM_SHIFT: &[u8; 58] = b"\0\x1b!@#$%^&*()_+\x08\tQWERTYUIOP{}\n\0ASDFGHJKL:\"~\0|ZXCVBNM<>?\0*\0 ";
 
 impl Teclado {
+    /// A trava de maiúsculas está ligada.
+    pub fn trava(&self) -> bool {
+        self.trava
+    }
+
     pub fn byte(&mut self, b: u8) -> Option<Tecla> {
         if self.ignorar > 0 {
             self.ignorar -= 1;
@@ -138,6 +143,12 @@ pub struct Ponteiro {
 }
 
 impl Ponteiro {
+    /// Lugar de 0 a 65535 em cada eixo.
+    pub fn por(&mut self, x: u32, y: u32, largura: u32, altura: u32) {
+        let pixel = |v: u32, n: u32| ((u64::from(v) * u64::from(n.max(1))) >> 16).min(u64::from(n.max(1) - 1)) as u32;
+        (self.x, self.y) = (pixel(x, largura), pixel(y, altura));
+    }
+
     pub fn mover(&mut self, m: Movimento, largura: u32, altura: u32) {
         let dentro = |v: u32, d: i32, max: u32| {
             v.saturating_add_signed(d).min(max.saturating_sub(1))

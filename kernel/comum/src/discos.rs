@@ -20,6 +20,15 @@ pub enum Pedido {
 }
 
 impl Pedido {
+    /// O mesmo pedido em um disco que começa `n` setores adiante.
+    pub fn a_partir_de(self, n: u64) -> Self {
+        match self {
+            Pedido::Guardar => self,
+            Pedido::Ler { setor, onde, bytes } => Pedido::Ler { setor: setor + n, onde, bytes },
+            Pedido::Gravar { setor, onde, bytes } => Pedido::Gravar { setor: setor + n, onde, bytes },
+        }
+    }
+
     /// Falso se o pedido passa do fim do disco ou não é feito de setores inteiros.
     pub fn cabe(self, setores: u64) -> bool {
         match self {

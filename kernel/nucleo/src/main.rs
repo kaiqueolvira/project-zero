@@ -35,7 +35,9 @@ mod registro;
 mod relogio;
 mod trava;
 mod troca;
+mod usb;
 mod virtio;
+mod xhci;
 
 use basculante_comum::entrega::*;
 
@@ -121,6 +123,7 @@ extern "C" fn entrada_kernel(e: *const Entrega) -> ! {
         x.paginas.medir();
     });
     arquivos::iniciar();
+    processos::com(usb::iniciar);
     if modulos.is_empty() {
         if teste {
             encerrar(true);
