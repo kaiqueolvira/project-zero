@@ -307,7 +307,7 @@ fn caminho(itens: &[&[u8]]) -> Option<String> {
 }
 
 #[test]
-fn r10_lista_com_unidade() {
+fn r12_r13_lista_com_unidade() {
     let (c, pasta) = (
         unidade(b"C:\\"),
         arquivo(0x31, b"CURTO~1\0", Some("pasta comprida")),
@@ -337,7 +337,7 @@ fn r10_lista_com_unidade() {
 }
 
 #[test]
-fn r11_lista_de_rede() {
+fn r11_r12_lista_de_rede() {
     let mut raiz = COMPUTADOR;
     raiz[4..].copy_from_slice(&[
         0x0D, 0x1A, 0x2C, 0xF0, 0x21, 0xBE, 0x50, 0x43, 0x88, 0xB0, 0x73, 0x67, 0xFC, 0x96, 0xEF,
@@ -369,7 +369,7 @@ fn r11_lista_de_rede() {
 }
 
 #[test]
-fn r12_lista_que_parte_de_outra_pasta() {
+fn r11_r14_lista_que_parte_de_outra_pasta() {
     let mut raiz = COMPUTADOR;
     raiz[4..].fill(7);
     let mut c = b"\x74\0\x18\0CFSF\x12\0\x31\0".to_vec();
@@ -405,7 +405,7 @@ fn r12_lista_que_parte_de_outra_pasta() {
 }
 
 #[test]
-fn r10_nome_longo_invalido_usa_o_curto() {
+fn r13_nome_longo_invalido_usa_o_curto() {
     let longo = arquivo(0x31, b"curto\0", Some("longo"));
     let c = unidade(b"C:\\");
     let ver = |i: &[u8]| caminho(&[&COMPUTADOR, &c, i]).unwrap();
@@ -420,7 +420,7 @@ fn r10_nome_longo_invalido_usa_o_curto() {
 }
 
 #[test]
-fn r13_destino_com_variaveis() {
+fn r10_destino_com_variaveis() {
     let montar = |opcoes, sobra: usize| {
         let mut d = cabecalho(opcoes, 1);
         let mut corpo = b"C:\\outro".to_vec();

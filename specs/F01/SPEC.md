@@ -122,7 +122,7 @@ O Windows ainda normaliza o caminho que devolve (tira espaço e ponto do fim, re
 - Textos sem UTF-16: precisa de amostra antiga ou montada à mão.
 
 ## Critérios de aceite
-- [ ] Reproduz todos os valores de E1.
+- [x] Reproduz todos os valores de E1 (refeito em 24/12/2026: só mudou o tamanho total, 1813 bytes, por causa dos caminhos).
 - [x] Um teste para cada requisito R1 a R14.
 - [x] Lê todos os atalhos do menu Iniciar de uma máquina de teste sem erro (E2).
 - [ ] Fuzzing de 1 hora sem pânico.
