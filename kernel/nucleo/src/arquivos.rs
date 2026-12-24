@@ -9,7 +9,7 @@
 use crate::celula::Celula;
 use crate::processos::{self, com, Exec};
 use crate::disco::{self, Disco, Pedido as AoDisco};
-use crate::{despejo, diga, energia, memoria, rastro, relogio, trava, usb};
+use crate::{despejo, diga, energia, mapeados, memoria, rastro, relogio, trava, usb};
 use alloc::collections::{BTreeMap, VecDeque};
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -57,6 +57,8 @@ pub enum Op {
     NoCaminho { qual: u64, a: String, b: String, valor: u64 },
     Fechar,
     Descarregar,
+    /// Seções ligadas a arquivos.
+    Mapa(mapeados::Op),
     /// Um disco USB ficou pronto, ou saiu o que tinha este número de série.
     Chegou,
     Saiu(u32),
@@ -188,7 +190,7 @@ impl Exec {
         self.arquivos.as_mut().expect("há volume")
     }
 
-    fn vivo(&mut self, id: u64) -> bool {
+    pub fn vivo(&mut self, id: u64) -> bool {
         self.fila().pedidos.get(&id).is_some_and(|p| p.resultado.is_none())
     }
 
@@ -433,7 +435,9 @@ impl Volumes {
                 Ok(v) => {
                     let nome = v.formato().nome();
                     diga!("arquivos: volume {nome} em {}:", char::from(b'A' + letra));
-                    self.outros.insert(letra, Removivel { a: Arquivos::novo(v), serie: k.serie, falhou: false });
+                    let mut a = Arquivos::novo(v);
+                    a.marca = k.serie;
+                    self.outros.insert(letra, Removivel { a, serie: k.serie, falhou: false });
                 }
                 Err((e, _)) => diga!("arquivos: volume do disco USB recusado: {e:?}"),
             }
@@ -451,7 +455,32 @@ impl Volumes {
         self.anotar_letras();
     }
 
+    /// Um pedido sobre o conteúdo mapeado de um arquivo. O arquivo já pode estar fechado.
+    fn no_mapa(&mut self, id: u64, p: &Pedido, op: &mapeados::Op) -> Result<u64, u32> {
+        let (marca, aberto) = if p.aberto & DE_FORA != 0 {
+            *self.de_fora.get(&p.aberto).ok_or(DESLIGADO)?
+        } else if p.aberto != 0 {
+            (0, p.aberto)
+        } else {
+            match mapeados::volume(op) {
+                Some(m) => (m, 0),
+                None => return Ok(0),
+            }
+        };
+        let a = match &mut self.sistema {
+            Ok((a, _)) if marca == 0 => Some(a),
+            _ => self.outros.values_mut().map(|o| &mut o.a).find(|a| a.marca == marca),
+        };
+        match a {
+            Some(a) => mapeados::atender(a, id, &Pedido { op: Op::Descarregar, aberto, ..*p }, op),
+            None => mapeados::perdido(op),
+        }
+    }
+
     fn atender(&mut self, id: u64, p: &Pedido, buf: &mut [u8]) -> Result<u64, u32> {
+        if let Op::Mapa(m) = &p.op {
+            return self.no_mapa(id, p, m);
+        }
         let letra = match &p.op {
             Op::Abrir { caminho, .. } => Some(separar(caminho).0),
             Op::NoCaminho { qual, a, b, .. } => {
@@ -495,12 +524,15 @@ impl Volumes {
             (_, Op::NoCaminho { qual: 7, .. }) => Err(EM_USO),
             (Ok((a, g)), op) => {
                 if let Op::Desligar(_) = op {
-                    self.outros.values_mut().for_each(|o| _ = o.a.v.descarregar());
+                    self.outros.values_mut().for_each(|o| _ = mapeados::igualar_todos(&mut o.a).and(o.a.v.descarregar()));
                 }
                 atender(a, g, id, p, buf, &mut |n| n)
             }
             (Err(_), Op::Desligar(c)) => {
-                let certo = self.outros.values_mut().all(|o| o.a.v.descarregar().is_ok());
+                let certo = self
+                    .outros
+                    .values_mut()
+                    .all(|o| mapeados::igualar_todos(&mut o.a).and(o.a.v.descarregar()).is_ok());
                 crate::encerrar(*c == 0 && certo)
             }
             (Err(e), _) => Err(*e),
@@ -510,7 +542,7 @@ impl Volumes {
     /// Prepara o disco para ser retirado. Com algo aberto nele, não.
     fn retirar(&mut self, letra: u8) -> Result<u64, u32> {
         let o = self.outros.get_mut(&letra).expect("conferido por quem chama");
-        if o.a.abertos() > 0 {
+        if o.a.abertos() > 0 || o.a.tem_mapeados() {
             return Err(EM_USO);
         }
         o.a.v.descarregar().map_err(Falha::codigo)?;
@@ -596,6 +628,7 @@ extern "C" fn trabalhar() -> ! {
                 Ok(0)
             }
             Op::Energia(m) => {
+                volumes.outros.values_mut().for_each(|o| _ = mapeados::igualar_todos(&mut o.a));
                 volumes.guardar_removiveis();
                 if let Ok((a, g)) = &mut volumes.sistema {
                     if descarregar(a, g).is_err() {
@@ -684,14 +717,15 @@ fn carregar_registro(a: &mut Arq) -> Option<Guarda> {
 
 /// Leva ao disco o registro e tudo o que os arquivos têm à espera.
 fn descarregar(a: &mut Arq, g: &mut Option<Guarda>) -> Result<(), Falha> {
-    let mut r = Ok(());
+    let mut r = mapeados::igualar_todos(a);
     if let Some(g) = g {
         let quer = g.quer_foto();
         let t = com(|x| x.registro.trabalho(quer));
-        r = g.salvar(a, &t);
-        if r.is_err() {
+        let salvou = g.salvar(a, &t);
+        if salvou.is_err() {
             com(|x| x.registro.devolver(t));
         }
+        r = r.and(salvou);
     }
     a.v.descarregar().and(r)
 }
@@ -732,8 +766,12 @@ fn atender(
             let (o, v) = (p.aberto, *valor);
             match qual {
                 0 => a.tamanho(o),
-                1 => a.definir_tamanho(o, v).map(|_| 0),
-                2 => a.descarregar(o).map(|_| 0),
+                1 => a.tamanho(o).and_then(|antes| {
+                    a.definir_tamanho(o, v)?;
+                    mapeados::cresceu(a, o, antes);
+                    Ok(0)
+                }),
+                2 => mapeados::igualar(a, o, 0, u64::MAX).and_then(|_| a.descarregar(o)).map(|_| 0),
                 3 => a.condenar(o, v != 0).map(|_| 0),
                 4 => a.posicao(o),
                 5 => a.mudar_posicao(o, v).map(|_| v),
@@ -757,7 +795,7 @@ fn atender(
         Op::Fechar => a.fechar(p.aberto).map(|_| 0).map_err(codigo),
         Op::Descarregar => descarregar(a, g).map(|_| 0).map_err(codigo),
         // Vai junto com o resto, daqui a pouco.
-        Op::Registro | Op::Chegou | Op::Saiu(_) | Op::Energia(_) => Ok(0),
+        Op::Registro | Op::Chegou | Op::Saiu(_) | Op::Energia(_) | Op::Mapa(_) => Ok(0),
         Op::Desligar(c) => {
             let certo = descarregar(a, g).is_ok();
             let n = a.v.contas();
@@ -770,6 +808,7 @@ fn atender(
 fn ler(a: &mut Arq, id: u64, p: &Pedido, buf: &mut [u8]) -> Result<u64, u32> {
     let na_posicao = p.pos == NA_POSICAO;
     let pos = if na_posicao { a.posicao(p.aberto).map_err(Falha::codigo)? } else { p.pos };
+    mapeados::igualar(a, p.aberto, pos, p.n).map_err(Falha::codigo)?;
     let mut feito = 0;
     loop {
         let m = (p.n - feito).min(PEDACO as u64) as usize;
@@ -799,6 +838,7 @@ fn gravar(a: &mut Arq, id: u64, p: &Pedido, buf: &mut [u8]) -> Result<u64, u32> 
     let pedida = if p.pos == NA_POSICAO { a.posicao(p.aberto).map_err(Falha::codigo)? } else { p.pos };
     let pos = a.onde_gravar(p.aberto, pedida).map_err(Falha::codigo)?;
     a.caber(p.aberto, pos.saturating_add(p.n)).map_err(Falha::codigo)?;
+    mapeados::igualar(a, p.aberto, pos, p.n).map_err(Falha::codigo)?;
     let mut feito = 0;
     loop {
         let m = (p.n - feito).min(PEDACO as u64) as usize;
@@ -808,7 +848,10 @@ fn gravar(a: &mut Arq, id: u64, p: &Pedido, buf: &mut [u8]) -> Result<u64, u32> 
             }
             x.copiar_do_usuario(p.processo, p.onde + feito, &mut buf[..m]).map_err(|_| SEM_ACESSO_A_MEMORIA)
         })?;
+        let antes = a.tamanho(p.aberto).map_err(Falha::codigo)?;
         a.gravar(p.aberto, pos + feito, &buf[..m]).map_err(Falha::codigo)?;
+        mapeados::gravou(a, p.aberto, pos + feito, &buf[..m]);
+        mapeados::cresceu(a, p.aberto, antes);
         feito += m as u64;
         if feito == p.n {
             break;

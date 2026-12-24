@@ -158,9 +158,10 @@ pub struct Arquivo {
         u64,
     ) -> Status,
     pub fechar: unsafe extern "efiapi" fn(*mut Arquivo) -> Status,
-    _apagar: usize,
+    /// Apaga e fecha.
+    pub apagar: unsafe extern "efiapi" fn(*mut Arquivo) -> Status,
     pub ler: unsafe extern "efiapi" fn(*mut Arquivo, *mut usize, *mut c_void) -> Status,
-    _gravar: usize,
+    pub gravar: unsafe extern "efiapi" fn(*mut Arquivo, *mut usize, *const c_void) -> Status,
     pub posicao: unsafe extern "efiapi" fn(*mut Arquivo, *mut u64) -> Status,
     pub ir_para: unsafe extern "efiapi" fn(*mut Arquivo, u64) -> Status,
 }
@@ -168,14 +169,19 @@ pub struct Arquivo {
 /// Seção 12.9.
 #[repr(C)]
 pub struct SaidaGrafica {
-    _funcoes: [usize; 3],
+    /// Número do modo, tamanho da descrição e descrição.
+    pub descrever:
+        unsafe extern "efiapi" fn(*mut SaidaGrafica, u32, *mut usize, *mut *const InfoTela) -> Status,
+    pub usar: unsafe extern "efiapi" fn(*mut SaidaGrafica, u32) -> Status,
+    _desenhar: usize,
     pub modo: *const ModoTela,
 }
 
 #[repr(C)]
 pub struct ModoTela {
-    _maximo: u32,
-    _atual: u32,
+    /// Quantos modos existem e qual está em uso.
+    pub total: u32,
+    pub atual: u32,
     pub info: *const InfoTela,
     _tamanho_info: usize,
     pub endereco: u64,

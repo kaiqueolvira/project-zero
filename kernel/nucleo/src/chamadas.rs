@@ -6,7 +6,7 @@ use crate::interrupcoes::Quadro;
 use crate::memoria::FIM_DO_USUARIO;
 use crate::processos::{self, agendar, handle, Exec, Opcoes};
 use crate::arquivos::{self, falha, Op as OpArquivo, Pedido};
-use crate::{canais, console, despejo, energia, entrada, excecoes, fichas, memoria, rastro, rede, registro, relogio, troca};
+use crate::{canais, console, despejo, energia, entrada, excecoes, fichas, mapeados, memoria, rastro, rede, registro, relogio, troca};
 use alloc::string::String;
 use alloc::vec::Vec;
 use basculante_comum::acessos::{Operacao as Op, TUDO};
@@ -33,6 +33,10 @@ pub fn tratar(q: &mut Quadro) {
             Ok(()) => return,
             Err(e) => Err(e),
         }
+    } else if q.rax == 113 {
+        // Garantia de pilha: depende de onde o programa está nela agora.
+        let (pedido, atual) = (q.rdi, q.rsp);
+        aqui(|x, p| x.garantir_pilha(p, atual, curto(pedido)?))
     } else {
         atender(q.rax, [q.rdi, q.rsi, q.rdx, q.r10, q.r8])
     };
@@ -396,14 +400,39 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
                 3 => Tipo::Job(Default::default()),
                 4 => {
                     acesso = acesso_aberto(acesso);
-                    Tipo::Secao(Secao { tamanho: 0, protecao: LEITURA })
+                    Tipo::Secao(Secao { tamanho: 0, protecao: LEITURA, dados: 0 })
                 }
                 _ => return Err(Erro::Parametro),
             };
             aqui(|x, p| x.estado.abrir_nome(p, &n, &especie, acesso, e & 1 != 0).map(u64::from))
         }
         // Pôr uma seção na memória: seção, acesso, posição, tamanho e endereço.
-        29 => aqui(|x, p| x.mapear(p, handle(a)?, curto(b)?, c, d, (e != 0).then_some(e))),
+        // As falhas do arquivo voltam com o código dele.
+        29 => {
+            let h = handle(a)?;
+            let falta = aqui(|x, p| x.falta_do_arquivo(p, h, curto(b)?, c, d))?;
+            if let Some((objeto, op)) = falta {
+                let r = arquivos::pedir(Pedido { objeto, ..Pedido::novo(OpArquivo::Mapa(op)) })?;
+                if r != 0 {
+                    return Ok(r);
+                }
+            }
+            aqui(|x, p| x.mapear(p, h, curto(b)?, c, d, (e != 0).then_some(e)))
+        }
+        // Seção de um arquivo: arquivo, nome (o tamanho dele nos 32 bits altos da proteção),
+        // tamanho da seção, proteção e descritor.
+        116 => {
+            let nome = nome(b, d >> 32)?;
+            let guarda = fichas::ler_descritor(e)?;
+            let (objeto, aberto, _) = aqui(|x, p| x.arquivo(p, handle(a)?, 0))?;
+            let op = mapeados::Op::Criar { nome, tamanho: c, protecao: d as u32, guarda };
+            arquivos::pedir(Pedido { objeto, aberto, ..Pedido::novo(OpArquivo::Mapa(op)) })
+        }
+        // Levar ao arquivo o que foi mudado em uma visão: endereço e tamanho; zero vai até o fim.
+        117 => match aqui(|x, p| x.mudado_na_visao(p, a, b))? {
+            Some((objeto, op)) => arquivos::pedir(Pedido { objeto, ..Pedido::novo(OpArquivo::Mapa(op)) }),
+            None => Ok(0),
+        },
         30 => aqui(|x, p| x.desmapear(p, a).map(|_| 0)),
         // Duplicar: processo e handle de origem, processo de destino, acesso (todo ligado mantém)
         // e 1 para poder ser herdado.
@@ -501,6 +530,22 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
         70..=77 => canais::atender(numero, [a, b, c, d, e]),
         78..=90 => registro::atender(numero, [a, b, c, d, e]),
         97..=105 => rede::atender_chamada(numero, [a, b, c, d, e]),
+        // Páginas gravadas do trecho `a`, de `b` bytes: até `d` endereços em `c`. `e` diz se as
+        // devolvidas deixam de contar. Devolve quantas são.
+        114 => aqui(|x, p| {
+            if e > 1 {
+                return Err(Erro::Parametro);
+            }
+            let v = x.gravadas(p, a, b, d, false)?;
+            let bytes: Vec<u8> = v.iter().flat_map(|e| e.to_le_bytes()).collect();
+            // O destino pode estar no próprio trecho: a lista já está pronta e só depois esquece.
+            x.copiar_ao_usuario(p, c, &bytes)?;
+            if e == 1 {
+                x.gravadas(p, a, b, d, true)?;
+            }
+            Ok(v.len() as u64)
+        }),
+        115 => aqui(|x, p| x.esquecer_gravadas(p, a, b).map(|_| 0)),
         // Pedir um pulso de até tantos milissegundos, desistir dele e ler o atual, em 100 ns.
         110 => aqui(|_, p| relogio::pedir(p, curto(a)?)),
         111 => aqui(|_, p| relogio::desistir(p, curto(a)?)),

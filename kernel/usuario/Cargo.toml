@@ -21,6 +21,11 @@ path = "src/bin/geral.rs"
 test = false
 
 [[bin]]
+name = "mapas"
+path = "src/bin/mapas.rs"
+test = false
+
+[[bin]]
 name = "duplas"
 path = "src/bin/duplas.rs"
 test = false

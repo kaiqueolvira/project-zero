@@ -12,10 +12,10 @@
 O kernel controla a memória física e dá a cada programa uma memória só dele, com as regras de `VirtualAlloc` e das seções do Windows.
 
 ## Fora do escopo
-Seção ligada a arquivo (precisa da K06), páginas grandes, vigia de gravação e garantia de pilha ajustável.
+Páginas grandes. No Windows, usar páginas grandes exige um privilégio que só o administrador dá: sem ele só dá para medir as recusas.
 
 ## Fontes
-Microsoft Learn: `VirtualAlloc`, `VirtualFree`, `VirtualProtect`, `VirtualQuery`, "Memory Protection Constants", "Creating Guard Pages", "File Mapping" e "Thread Stack Size". Intel SDM, volume 3, capítulo de paginação. "Medido" quer dizer observado no Windows 11 (compilação 26300) por `kernel/diferencial`, que só usa funções públicas e só olha o que elas devolvem. **Falta conferir as fontes na revisão.**
+Microsoft Learn: `VirtualAlloc`, `VirtualFree`, `VirtualProtect`, `VirtualQuery`, "Memory Protection Constants", "Creating Guard Pages", "File Mapping", "Thread Stack Size", `SetThreadStackGuarantee`, `GetWriteWatch` e `ResetWriteWatch`. Intel SDM, volume 3, capítulo de paginação. "Medido" quer dizer observado no Windows 11 (compilação 26300) por `kernel/diferencial`, que só usa funções públicas e só olha o que elas devolvem. **Falta conferir as fontes na revisão.**
 
 ## Comportamento
 - **R1** Só é usada a memória que o boot marcou como livre. Um quadro nunca é entregue duas vezes; devolver em dobro é erro.
@@ -28,9 +28,23 @@ Microsoft Learn: `VirtualAlloc`, `VirtualFree`, `VirtualProtect`, `VirtualQuery`
 - **R8** Quando falta memória, páginas pouco usadas vão para o disco de troca e voltam no próximo uso. Só é usado um disco que comece com `BASCULANTE TROCA`; os outros não são tocados. Sem disco, nada sai da memória.
 - **R9** Se o disco falhar ao devolver uma página, só o programa que a usou é encerrado.
 
+- **R10** Uma thread pode aumentar o espaço que terá para tratar o estouro da própria pilha. O pedido é arredondado a páginas, com mínimo de 8 KiB; as páginas de guarda passam a ser as do pedido mais uma. O valor nunca diminui, zero só consulta, e a resposta é o valor anterior. É recusado o pedido que faria a guarda chegar à página em uso (medido).
+- **R11** Uma reserva pode ser criada com vigia de gravação. O programa pergunta quais páginas de um trecho foram gravadas, em ordem de endereço e até encher a lista, e pode mandar esquecê-las. Em página com a proteção comum de leitura e gravação, o primeiro uso conta mesmo que seja leitura. Desfazer ou descartar a página apaga a marca, menos se a proteção mudou depois dela (medido).
+- **R12** Uma seção pode ter o conteúdo de um arquivo aberto. O handle precisa poder ler; também gravar, se a proteção for de leitura e gravação; e também executar, se ela deixar executar. Tamanho zero é o arquivo inteiro. Um tamanho maior aumenta o arquivo, se a seção é gravável. São recusados: arquivo vazio com tamanho zero (1006) e tamanho maior em seção que não grava (8) (medido).
+- **R13** Todas as visões de um arquivo, de qualquer seção ou processo, e as leituras e gravações comuns mostram sempre o mesmo conteúdo. A cópia ao gravar fica só na visão. O que foi escrito depois do fim aparece se o arquivo crescer (medido).
+- **R14** Enquanto há seção ou visão, o arquivo pode crescer, mudar de nome e ser excluído, mas não encolher nem ser esvaziado (1224) (medido).
+- **R15** O que as visões mudaram vai ao arquivo quando o programa pede, quando o arquivo é lido ou levado ao disco, quando o último uso acaba e ao desligar. Pedir fora de uma visão dá 487 (medido).
+
+Diferença conhecida: ao criar a visão, o kernel já lê do disco o trecho inteiro, em vez de uma página por vez. O programa vê o mesmo, mas uma visão grande demora mais para abrir e conta como memória prometida; sem espaço, a criação falha com 1455.
+
+Ainda falta: abrir um arquivo sem compartilhar gravação deve dar 32 enquanto houver visão que grava ou seção gravável aberta (medido pela K3, ainda não feito); seção de programa (`SEC_IMAGE`) e seção que só reserva (`SEC_RESERVE`), que não foram medidas nem feitas.
+
 ## Critérios de aceite
-- [x] Regras testadas no computador comum e comparadas com o Windows (`diferencial`, modo `memoria`).
-- [x] As mesmas operações, gravadas no Windows, dão as mesmas respostas dentro do kernel, com páginas de verdade (caso `rastro`: 15.342 operações; em outras quatro sementes, mais 122.609).
+- [ ] Regras testadas no computador comum e comparadas com o Windows (`diferencial`, modo `memoria`).
+- [ ] As mesmas operações, gravadas no Windows, dão as mesmas respostas dentro do kernel, com páginas de verdade (caso `rastro`: 15.342 operações; em outras quatro sementes, mais 122.609).
+- [ ] Crescimento e garantia da pilha comparados com uma thread do Windows, página a página (`diferencial`, modo `pilha`), e o tratador de estouro usando a garantia dentro do kernel (caso `programas`).
+- [ ] Vigia de gravação comparada com o Windows no mesmo modo `memoria` e repetida no kernel no caso `rastro`.
+- [ ] Seções ligadas a arquivo com as respostas medidas no Windows, em FAT32 e exFAT (caso `mapas`).
 - [x] Processo inválido morre sem derrubar o sistema (caso `programas`).
 - [x] Dois processos usam mais memória do que a máquina tem, e tudo volta igual do disco (caso `troca`).
 - [x] Criar, destruir e esgotar não perde memória (caso `programas`).

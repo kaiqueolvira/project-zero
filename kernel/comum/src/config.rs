@@ -11,8 +11,124 @@ pub struct Entrada<'a> {
     pub kernel: &'a str,
     /// Caminhos separados por espaço; o primeiro é o programa inicial.
     pub modulos: &'a str,
+    pub opcoes: &'a str,
     pub teste: bool,
     pub falha: bool,
+    /// Tamanho pedido para a tela; sem ele, fica o que o firmware escolheu.
+    pub tela: Option<Tamanho>,
+    texto_da_tela: &'a str,
+}
+
+/// Largura e altura da tela, em pixels.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Tamanho {
+    pub largura: u32,
+    pub altura: u32,
+}
+
+impl Tamanho {
+    /// Texto como `1280x720`.
+    pub fn ler(t: &str) -> Option<Self> {
+        let (l, a) = t.split_once('x')?;
+        let numero = |t: &str| t.parse().ok().filter(|n| (1..=16384).contains(n));
+        Some(Tamanho { largura: numero(l)?, altura: numero(a)? })
+    }
+
+    fn area(self) -> u64 {
+        u64::from(self.largura) * u64::from(self.altura)
+    }
+}
+
+/// O modo de vídeo que melhor atende ao pedido: o exato ou, sem ele, o maior que cabe nele.
+pub fn escolher_modo(pedido: Tamanho, modos: impl Iterator<Item = (u32, Tamanho)>) -> Option<u32> {
+    modos
+        .filter(|(_, m)| m.largura <= pedido.largura && m.altura <= pedido.altura)
+        // Entre iguais, o primeiro que o firmware ofereceu.
+        .max_by_key(|(n, m)| (m.area(), core::cmp::Reverse(*n)))
+        .map(|(n, _)| n)
+}
+
+impl<'a> Entrada<'a> {
+    /// As chaves de uma entrada, na ordem em que o menu as mostra para editar.
+    pub const CHAVES: [&'static str; 4] = ["kernel", "modulos", "opcoes", "tela"];
+
+    /// Texto atual de uma chave; vazio se ela falta.
+    pub fn valor(&self, chave: &str) -> &'a str {
+        match chave {
+            "nome" => self.nome,
+            "kernel" => self.kernel,
+            "modulos" => self.modulos,
+            "opcoes" => self.opcoes,
+            _ => self.texto_da_tela,
+        }
+    }
+
+    /// Troca o valor de uma chave. Vazio apaga, menos em `kernel`. Se falhar, nada muda.
+    pub fn mudar(&mut self, chave: &str, valor: &'a str) -> Result<(), Motivo> {
+        match chave {
+            "nome" => self.nome = valor,
+            "kernel" if valor.is_empty() => return Err(Motivo::SemKernel),
+            "kernel" => self.kernel = valor,
+            "modulos" if valor.split_whitespace().count() > MAXIMO_MODULOS => {
+                return Err(Motivo::ValorInvalido)
+            }
+            "modulos" => self.modulos = valor,
+            "opcoes" => {
+                let (mut teste, mut falha) = (false, false);
+                for o in valor.split_whitespace() {
+                    match o {
+                        "teste" => teste = true,
+                        "falha" => falha = true,
+                        _ => return Err(Motivo::ValorInvalido),
+                    }
+                }
+                (self.opcoes, self.teste, self.falha) = (valor, teste, falha);
+            }
+            "tela" => {
+                let tela = if valor.is_empty() { None } else { Some(Tamanho::ler(valor).ok_or(Motivo::ValorInvalido)?) };
+                (self.tela, self.texto_da_tela) = (tela, valor);
+            }
+            _ => return Err(Motivo::ChaveDesconhecida),
+        }
+        Ok(())
+    }
+}
+
+/// Linha que a pessoa edita no menu, sempre pelo fim.
+pub struct Linha {
+    texto: [u8; Self::MAXIMO],
+    n: usize,
+}
+
+impl Linha {
+    pub const MAXIMO: usize = 1024;
+
+    /// O que passar do máximo é cortado em uma letra inteira.
+    pub fn nova(texto: &str) -> Self {
+        let mut l = Linha { texto: [0; Self::MAXIMO], n: 0 };
+        texto.chars().all(|c| l.por(c));
+        l
+    }
+
+    pub fn texto(&self) -> &str {
+        core::str::from_utf8(&self.texto[..self.n]).unwrap_or("")
+    }
+
+    /// Falso se a letra não serve ou não cabe.
+    pub fn por(&mut self, c: char) -> bool {
+        if c.is_control() || self.n + c.len_utf8() > Self::MAXIMO {
+            return false;
+        }
+        self.n += c.encode_utf8(&mut self.texto[self.n..]).len();
+        true
+    }
+
+    /// Apaga a última letra. Falso se não havia.
+    pub fn apagar(&mut self) -> bool {
+        let ultima = self.texto().chars().next_back();
+        self.n -= ultima.map_or(0, char::len_utf8);
+        ultima.is_some()
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -22,6 +138,8 @@ pub struct Config<'a> {
     pub padrao: usize,
     /// Segundos de menu; zero inicia direto.
     pub espera: u32,
+    /// A última escolha vale como padrão na próxima vez.
+    pub lembrar: bool,
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -59,10 +177,13 @@ impl<'a> Config<'a> {
             total: 0,
             padrao: 0,
             espera: 0,
+            lembrar: false,
         };
         let mut padrao: Option<(usize, &str)> = None;
         let mut espera_vista = false;
-        let mut opcoes_vistas = false;
+        let mut lembrar_visto = false;
+        // Chaves já vistas na entrada atual, um bit por posição.
+        let mut vistas = 0u32;
 
         for (i, linha) in texto.lines().enumerate() {
             let erro = |motivo| Err(Erro { linha: i + 1, motivo });
@@ -83,7 +204,7 @@ impl<'a> Config<'a> {
                 }
                 c.entradas[c.total].id = id;
                 c.total += 1;
-                opcoes_vistas = false;
+                vistas = 0;
                 continue;
             }
             let Some((chave, valor)) = linha.split_once('=') else {
@@ -105,34 +226,28 @@ impl<'a> Config<'a> {
                         }
                         _ => return erro(Motivo::ValorInvalido),
                     },
+                    "lembrar" if lembrar_visto => return erro(Motivo::ChaveRepetida),
+                    "lembrar" => {
+                        c.lembrar = match valor {
+                            "sim" => true,
+                            "nao" | "não" => false,
+                            _ => return erro(Motivo::ValorInvalido),
+                        };
+                        lembrar_visto = true;
+                    }
                     _ => return erro(Motivo::ChaveDesconhecida),
                 }
                 continue;
             }
-            let e = &mut c.entradas[c.total - 1];
-            match chave {
-                "nome" if !e.nome.is_empty() => return erro(Motivo::ChaveRepetida),
-                "nome" => e.nome = valor,
-                "kernel" if !e.kernel.is_empty() => return erro(Motivo::ChaveRepetida),
-                "kernel" => e.kernel = valor,
-                "modulos" if !e.modulos.is_empty() => return erro(Motivo::ChaveRepetida),
-                "modulos" if valor.split_whitespace().count() > MAXIMO_MODULOS => {
-                    return erro(Motivo::ValorInvalido)
-                }
-                "modulos" => e.modulos = valor,
-                "opcoes" if opcoes_vistas => return erro(Motivo::ChaveRepetida),
-                "opcoes" => {
-                    opcoes_vistas = true;
-                    for o in valor.split_whitespace() {
-                        match o {
-                            "teste" => e.teste = true,
-                            "falha" => e.falha = true,
-                            _ => return erro(Motivo::ValorInvalido),
-                        }
-                    }
-                }
-                _ => return erro(Motivo::ChaveDesconhecida),
+            // `nome` não se edita no menu, então fica no último bit.
+            let bit = 1 << Entrada::CHAVES.iter().position(|k| *k == chave).unwrap_or(31);
+            if vistas & bit != 0 {
+                return erro(Motivo::ChaveRepetida);
             }
+            if let Err(m) = c.entradas[c.total - 1].mudar(chave, valor) {
+                return erro(m);
+            }
+            vistas |= bit;
         }
 
         if c.total == 0 {

@@ -26,6 +26,7 @@ mod fichas;
 mod firmware;
 mod fonte;
 mod interrupcoes;
+mod mapeados;
 mod memoria;
 mod monte;
 mod nvme;
@@ -94,8 +95,8 @@ extern "C" fn entrada_kernel(e: *const Entrega) -> ! {
     if let Err(m) = relogio::iniciar(c.local, locais.iter().copied().max().unwrap_or(0)) {
         panic!("relógio: {m}");
     }
-    let (execucao, acesso) = cpu::proteger_do_usuario();
     diga!("interrupções: modo {}", if relogio::em_x2() { "x2APIC" } else { "comum" });
+    let (execucao, acesso) = cpu::proteger_do_usuario();
     diga!("proteção contra programas: execução {execucao}, acesso {acesso}");
     let teste = e.opcoes & OPCAO_TESTE != 0;
     let modulos = &e.modulos[..(e.total_modulos as usize).min(MAXIMO_MODULOS)];
