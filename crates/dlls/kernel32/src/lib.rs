@@ -24,6 +24,7 @@ mod mapas;
 mod memoria;
 mod modulos;
 mod objetos;
+mod ordem;
 mod por_thread;
 mod processo;
 mod recursos;
@@ -179,6 +180,10 @@ funcoes! {
     b"CancelWaitableTimer" => objetos::cancel_waitable_timer,
     b"CloseHandle" => canais::close_handle,
     b"CompareFileTime" => tempo::compare_file_time,
+    b"CompareStringA" => ordem::compare_string_a,
+    b"CompareStringEx" => ordem::compare_string_ex,
+    b"CompareStringOrdinal" => ordem::compare_string_ordinal,
+    b"CompareStringW" => ordem::compare_string_w,
     b"CreateConsoleScreenBuffer" => console::create_screen_buffer,
     b"CreateDirectoryW" => arquivos::create_directory,
     b"CreateEventA" => objetos::create_event_a,
@@ -239,11 +244,14 @@ funcoes! {
     b"FindClose" => busca::find_close,
     b"FindFirstFileExW" => busca::find_first_file_ex,
     b"FindFirstFileW" => busca::find_first_file,
+    b"FindNLSString" => ordem::find_nls_string,
+    b"FindNLSStringEx" => ordem::find_nls_string_ex,
     b"FindNextFileW" => busca::find_next_file,
     b"FindResourceA" => recursos::find_resource_a,
     b"FindResourceExA" => recursos::find_resource_ex_a,
     b"FindResourceExW" => recursos::find_resource_ex_w,
     b"FindResourceW" => recursos::find_resource_w,
+    b"FindStringOrdinal" => ordem::find_string_ordinal,
     b"FlsAlloc" => por_thread::fls_alloc,
     b"FlsFree" => por_thread::fls_free,
     b"FlsGetValue" => por_thread::fls_get_value,
@@ -303,6 +311,8 @@ funcoes! {
     b"GetModuleHandleExA" => modulos::get_module_handle_ex_a,
     b"GetModuleHandleExW" => modulos::get_module_handle_ex_w,
     b"GetModuleHandleW" => modulos::get_module_handle_w,
+    b"GetNLSVersion" => ordem::get_nls_version,
+    b"GetNLSVersionEx" => ordem::get_nls_version_ex,
     b"GetNativeSystemInfo" => memoria::get_system_info,
     b"GetNumberOfConsoleInputEvents" => console::get_number_of_input_events,
     b"GetNumberOfConsoleMouseButtons" => console::get_number_of_mouse_buttons,
@@ -377,8 +387,10 @@ funcoes! {
     b"IsBadStringPtrW" => vizinhos::is_bad_string_ptr_w,
     b"IsBadWritePtr" => vizinhos::is_bad_write_ptr,
     b"IsDebuggerPresent" => processo::is_debugger_present,
+    b"IsNLSDefinedString" => ordem::is_nls_defined_string,
     b"IsProcessorFeaturePresent" => processo::is_processor_feature_present,
     b"IsValidCodePage" => texto::is_valid_code_page,
+    b"IsValidNLSVersion" => ordem::is_valid_nls_version,
     b"K32EnumProcessModules" => modulos::enum_process_modules,
     b"K32EnumProcessModulesEx" => modulos::enum_process_modules_ex,
     b"K32GetModuleBaseNameA" => modulos::get_module_base_name_a,
@@ -579,10 +591,16 @@ funcoes! {
     b"WriteConsoleW" => console::write_console_w,
     b"WriteFile" => canais::write_file,
     b"WriteProcessMemory" => vizinhos::write_process_memory,
+    b"lstrcmp" => ordem::lstrcmp_a,
+    b"lstrcmpA" => ordem::lstrcmp_a,
+    b"lstrcmpW" => ordem::lstrcmp_w,
+    b"lstrcmpi" => ordem::lstrcmpi_a,
+    b"lstrcmpiA" => ordem::lstrcmpi_a,
+    b"lstrcmpiW" => ordem::lstrcmpi_w,
 }
 
 pendentes! {
-    "CompareStringW" "EnumSystemLocalesW" "GetDateFormatW" "GetLocaleInfoW"
+    "EnumSystemLocalesW" "GetDateFormatW" "GetLocaleInfoW"
     "GetTimeFormatW" "GetUserDefaultLCID" "IsValidLocale"
 }
 

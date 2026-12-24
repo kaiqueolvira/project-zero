@@ -23,7 +23,7 @@ DLLS = {
 SO_LIB = {"inexistente": ("inexistente", "ninguem"), "sumida": ("dois", "ninguem"), "filha": ("filha", "quatro"), "dll_cpp": ("dll_cpp", "lancar|atraves|segura|soma_thread")}
 FRACOS = {"sem_dll": "inexistente", "sem_funcao": "sumida", "recusada": "recusa", "explodida": "explode"}
 USA_DLLS = {"registro": ["advapi32.lib"], "registro_nosso": ["advapi32.lib"], "dlls": ["-Wno-deprecated-non-prototype", "um.lib"], "recursos": ["recursos.res"], "dlls_cpp": ["dll_cpp.lib", "quatro.lib", "inexistente.lib", "-ldelayimp", "-Wl,-delayload:quatro.dll,-delayload:inexistente.dll"]}
-EM_C = ["texto", "registro", "registro_nosso", "sincronia", "tempo", "memoria", "memoria_protecao", "memoria_sorteio", "mapas", "acesso", "modulos", "recursos", "console", "heap", "moveis", "transicoes", "heap_threads", "ola_c", "linguagem", "arquivos_c", "excecoes", "fatal", "desenrolar", "threads", "processos", "dlls", "dlls_cpp", "excecoes_cpp", "threads_cpp"]
+EM_C = ["ordem", "paginas", "texto", "registro", "registro_nosso", "sincronia", "tempo", "memoria", "memoria_protecao", "memoria_sorteio", "mapas", "acesso", "modulos", "recursos", "console", "heap", "moveis", "transicoes", "heap_threads", "ola_c", "linguagem", "arquivos_c", "excecoes", "fatal", "desenrolar", "threads", "processos", "dlls", "dlls_cpp", "excecoes_cpp", "threads_cpp"]
 # Os mesmos programas, mas com a biblioteca C nas DLLs do sistema: `ola_c_md.exe` sai de `ola_c.c`.
 COM_DLL = [f"{p}_md" for p in ("ola_c", "linguagem", "arquivos_c", "excecoes", "fatal", "desenrolar", "threads", "processos", "fim", "gerados", "biblio", "fluxos")]
 NAS_DLLS = ["-D_DLL", "-D_MT", "-Xclang", "--dependent-lib=msvcrt", "-Wl,-nodefaultlib:libcmt"]

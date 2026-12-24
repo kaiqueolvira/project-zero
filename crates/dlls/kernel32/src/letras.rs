@@ -1,5 +1,6 @@
 //! Tipos de letra, trocas de letra e normalização, uma unidade ou um par de cada vez.
 
+use crate::ordem::Idioma;
 use crate::texto::{entrada, entregar};
 use crate::*;
 use basculante_formatos::nls::{self, Troca, SUMIU};
@@ -9,6 +10,7 @@ const TIRAR_ACENTOS: u32 = 0x02;
 const TIRAR_SIMBOLOS: u32 = 0x04;
 const MINUSCULA: u32 = 0x100;
 const MAIUSCULA: u32 = 0x200;
+const CHAVE: u32 = 0x400;
 const INVERTER_BYTES: u32 = 0x800;
 const RESUMO: u32 = 0x4_0000;
 const HIRAGANA: u32 = 0x10_0000;
@@ -268,24 +270,38 @@ fn opcoes_aceitas(opcoes: u32) -> bool {
 /// # Safety
 /// `de` com `n` letras, ou terminado em zero se `n` for negativo; `para` com `cabe` letras.
 unsafe fn lc_map(
-    turco: bool,
+    idioma: Option<Idioma>,
     opcoes: u32,
     de: *const u16,
     n: i32,
     para: *mut u16,
     cabe: i32,
 ) -> i32 {
+    if opcoes == ALCA_DE_ORDEM && de.is_null() && n == 0 && cabe == 8 && !para.is_null() {
+        let Some(idioma) = idioma else {
+            return falhar(ERRO_PARAMETRO_INVALIDO, 0);
+        };
+        // Um número qualquer, igual para idiomas de mesma ordem. As comparações não precisam dele.
+        let alca = 0x1_0000 + i32::from(idioma.ordem.numero);
+        // SAFETY: há espaço para os oito bytes.
+        unsafe { para.cast::<i64>().write_unaligned(alca.into()) };
+        return alca;
+    }
     // SAFETY: garantido por quem chama.
     let texto = unsafe { entrada(de, n) }.filter(|_| cabe >= 0 && (cabe == 0 || !para.is_null()));
-    let Some(texto) = texto else {
+    let (Some(idioma), Some(texto)) = (idioma, texto) else {
         return falhar(ERRO_PARAMETRO_INVALIDO, 0);
     };
-    // Resumo e alça de ordenação ficam para a etapa da ordenação.
     // No mesmo lugar, só maiúsculas e minúsculas, com os bytes invertidos ou não.
     let no_lugar = cabe != 0 && de.addr() == para.addr();
     let so_caixa = opcoes & CAIXA != 0 && opcoes & !(CAIXA | DO_IDIOMA | INVERTER_BYTES) == 0;
-    if opcoes & (RESUMO | ALCA_DE_ORDEM) != 0 || no_lugar && !so_caixa {
+    let alca = opcoes & (ALCA_DE_ORDEM | CHAVE) == ALCA_DE_ORDEM;
+    if alca || no_lugar && !so_caixa {
         return falhar(ERRO_PARAMETRO_INVALIDO, 0);
+    }
+    if opcoes & (CHAVE | RESUMO) != 0 {
+        // SAFETY: na chave, o espaço é contado em bytes.
+        return unsafe { ordem::mapear(&idioma, opcoes, texto, para.cast(), cabe) };
     }
     if !opcoes_aceitas(opcoes) {
         return falhar(ERRO_OPCOES_INVALIDAS, 0);
@@ -304,6 +320,7 @@ unsafe fn lc_map(
         }
         return falhar(ERRO_BUFFER_PEQUENO, 0);
     }
+    let turco = idioma.turco;
     let idioma = opcoes & DO_IDIOMA != 0;
     let caixa = Caixa { idioma, turco };
     match opcoes & CAIXA {
@@ -326,22 +343,6 @@ unsafe fn lc_map(
     total
 }
 
-/// Se o nome tem jeito de nome de idioma, e se é de um idioma com o "i" turco.
-fn idioma_do_nome(nome: &[u16]) -> Option<bool> {
-    let nome = String::from_utf16(nome).ok()?.to_ascii_lowercase();
-    if nome.is_empty() || nome == "!x-sys-default-locale" {
-        return Some(false);
-    }
-    let mut partes = nome.split(['-', '_']);
-    let primeira = partes.next()?;
-    let certa =
-        |p: &str| (1..=8).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_alphanumeric());
-    let certo = (2..=8).contains(&primeira.len())
-        && primeira.bytes().all(|b| b.is_ascii_lowercase())
-        && partes.all(certa);
-    certo.then(|| primeira == "tr" || primeira == "az" && !nome.contains("cyrl"))
-}
-
 /// # Safety
 /// `nome` nulo ou terminado em zero; o resto como em `lc_map`.
 pub unsafe extern "win64" fn lc_map_string_ex(
@@ -355,17 +356,8 @@ pub unsafe extern "win64" fn lc_map_string_ex(
     _reservado: *const c_void,
     _alca: isize,
 ) -> i32 {
-    let turco = if nome.is_null() {
-        Some(false)
-    } else {
-        // SAFETY: garantido por quem chama.
-        idioma_do_nome(unsafe { std::slice::from_raw_parts(nome, texto::tamanho(nome)) })
-    };
-    match turco {
-        // SAFETY: repassado a quem chama.
-        Some(turco) => unsafe { lc_map(turco, opcoes, de, n, para, cabe) },
-        None => falhar(ERRO_PARAMETRO_INVALIDO, 0),
-    }
+    // SAFETY: repassado a quem chama.
+    unsafe { lc_map(ordem::do_nome(nome), opcoes, de, n, para, cabe) }
 }
 
 /// # Safety
@@ -378,10 +370,8 @@ pub unsafe extern "win64" fn lc_map_string_w(
     para: *mut u16,
     cabe: i32,
 ) -> i32 {
-    // Turco e azeri em letras latinas; os bits de cima são a ordenação.
-    let turco = matches!(idioma & 0xffff, 0x1f | 0x41f | 0x2c | 0x42c);
     // SAFETY: repassado a quem chama.
-    unsafe { lc_map(turco, opcoes, de, n, para, cabe) }
+    unsafe { lc_map(ordem::do_codigo(idioma), opcoes, de, n, para, cabe) }
 }
 
 const COMPATIVEL: u32 = 0x10;

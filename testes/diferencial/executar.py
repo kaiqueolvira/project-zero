@@ -30,6 +30,8 @@ TODOS += tuple(f"tempo:{v}" for v in "datas dos anos bordas local fins fusos:0 f
 TODOS += tuple(f"sincronia:{v}" for v in "barreira secao listas pulso temporizador apc disputa unico nomes".split())
 TODOS += (*(f"registro:{v}" for v in "abrir valores get enumerar info apagar arvore acesso raizes ansi extras arquivo avisos".split()), *(f"registro:sorteio:{v}" for v in range(1, 7)))
 TODOS += (*(f"texto:paginas:{v}" for v in range(4)), "texto:letras", "texto:opcoes", "texto:maus", "texto:composicao", *(f"texto:sorteio:{v}" for v in range(1, 9)))
+TODOS += ("ordem:maus", "ordem:versoes", *(f"ordem:textos:{v}" for v in range(8)))
+TODOS += ("paginas:maus", *(f"paginas:tudo:{v}" for v in range(4)), "paginas:sorteio:1", "paginas:sorteio:2")
 NO_TERMINAL = RAIZ / "testes/diferencial/terminal.py"
 ESCOLHIDOS = [t for p in PEDIDOS for t in ([t for t in TODOS if p in (t, t.split(":")[0])] or [p])] if PEDIDOS else TODOS
 ESCOLHIDOS = [t for t in ESCOLHIDOS if t != "registro_nosso"]  # não tem o que comparar no Windows

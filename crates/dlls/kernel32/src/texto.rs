@@ -2,6 +2,7 @@
 //! Windows permite configurar; as outras saem das tabelas de `basculante_formatos::nls`.
 
 use crate::*;
+use basculante_formatos::nls::estado::{Convertido, Pagina7};
 use basculante_formatos::nls::{self, Pagina};
 
 const UTF8: u32 = 65001;
@@ -21,6 +22,7 @@ enum Conversao {
     Utf8,
     Simbolos,
     Tabela(&'static Pagina),
+    Estado(Pagina7),
 }
 
 /// 0 e 1 são as páginas padrão do sistema, 2 é a do Macintosh e 3 é a da thread.
@@ -29,7 +31,10 @@ fn conversao(pagina: u32) -> Option<Conversao> {
         0 | 1 | 3 | UTF8 => Some(Conversao::Utf8),
         SIMBOLOS => Some(Conversao::Simbolos),
         2 => conversao(10000),
-        _ => nls::paginas().pagina(pagina).map(Conversao::Tabela),
+        _ => match Pagina7::nova(pagina) {
+            Some(p) => Some(Conversao::Estado(p)),
+            None => nls::paginas().pagina(pagina).map(Conversao::Tabela),
+        },
     }
 }
 
@@ -38,7 +43,7 @@ pub extern "win64" fn get_acp() -> u32 {
 }
 
 pub extern "win64" fn is_valid_code_page(pagina: u32) -> i32 {
-    i32::from(pagina == UTF8 || nls::paginas().pagina(pagina).is_some())
+    i32::from(pagina > 3 && pagina != SIMBOLOS && conversao(pagina).is_some())
 }
 
 /// Lê UTF-8 trocando cada trecho inválido por U+FFFD, com o agrupamento do Windows: a continuação
@@ -96,9 +101,10 @@ pub fn comeco_no_fim(texto: &[u8]) -> usize {
         .unwrap_or(0)
 }
 
-/// Os 18 bytes de `CPINFO`, a letra padrão e o número da página.
-fn dados_da_pagina(pagina: u32) -> Option<([u8; 18], u16, u32)> {
-    let mut dados = [0; 18];
+/// Os bytes de `CPINFO`, a letra padrão e o número da página. Só as páginas com estado, menos a
+/// UTF-7, gravam os dois do fim, que não querem dizer nada.
+fn dados_da_pagina(pagina: u32) -> Option<([u8; 20], u16, u32)> {
+    let mut dados = [0; 20];
     match conversao(pagina)? {
         Conversao::Utf8 => {
             dados[0] = 4; // maior caractere, em bytes
@@ -109,8 +115,13 @@ fn dados_da_pagina(pagina: u32) -> Option<([u8; 18], u16, u32)> {
         Conversao::Tabela(p) => {
             dados[0] = p.maior;
             dados[4..6].copy_from_slice(&p.padrao);
-            dados[6..].copy_from_slice(&p.guias);
+            dados[6..18].copy_from_slice(&p.guias);
             Some((dados, p.padrao_largo, p.numero.into()))
+        }
+        Conversao::Estado(p) => {
+            let largo;
+            (dados[0], dados[4], largo) = p.dados();
+            Some((dados, largo, p.numero()))
         }
     }
 }
@@ -120,7 +131,13 @@ fn dados_da_pagina(pagina: u32) -> Option<([u8; 18], u16, u32)> {
 pub unsafe extern "win64" fn get_cp_info(pagina: u32, info: *mut u8) -> i32 {
     match dados_da_pagina(pagina).filter(|_| !info.is_null()) {
         // SAFETY: garantido por quem chama.
-        Some((dados, ..)) => unsafe { info.copy_from_nonoverlapping(dados.as_ptr(), dados.len()) },
+        Some((dados, _, numero)) => unsafe {
+            let n = match Pagina7::nova(numero) {
+                None | Some(Pagina7::Utf7) => 18,
+                Some(_) => 20,
+            };
+            info.copy_from_nonoverlapping(dados.as_ptr(), n);
+        },
         None => return falhar(ERRO_PARAMETRO_INVALIDO, FALSO),
     }
     VERDADEIRO
@@ -134,11 +151,12 @@ pub unsafe extern "win64" fn get_cp_info_ex(pagina: u32, opcoes: u32, info: *mut
     let Some((dados, padrao, numero)) = dados_da_pagina(pagina).filter(|_| !info.is_null()) else {
         return falhar(ERRO_PARAMETRO_INVALIDO, FALSO);
     };
-    if opcoes != 0 {
+    // As duas UTF não olham as opções.
+    if opcoes != 0 && !matches!(numero, 65000 | UTF8) {
         return falhar(ERRO_OPCOES_INVALIDAS, FALSO);
     }
     let mut tudo = [0; 544];
-    tudo[..18].copy_from_slice(&dados);
+    tudo[..18].copy_from_slice(&dados[..18]);
     tudo[18..20].copy_from_slice(&padrao.to_le_bytes());
     tudo[20..24].copy_from_slice(&numero.to_le_bytes());
     for (i, b) in numero.to_string().into_bytes().into_iter().enumerate() {
@@ -192,6 +210,26 @@ pub unsafe fn entregar<T: Copy>(texto: &[T], para: *mut T, cabe: i32) -> i32 {
         }
     }
     i32::try_from(texto.len()).unwrap_or_else(|_| falhar(ERRO_PARAMETRO_INVALIDO, 0))
+}
+
+/// Entrega o que coube de uma página com estado, até o último ponto em que o Windows para.
+///
+/// # Safety
+/// `para` precisa ter `cabe` itens graváveis.
+unsafe fn entregar_convertido<T: Copy>(texto: &Convertido<T>, para: *mut T, cabe: i32) -> i32 {
+    let limite = if cabe == 0 { usize::MAX } else { cabe as usize };
+    let vai = &texto.tudo[..texto.cabem(limite)];
+    if cabe != 0 {
+        // SAFETY: garantido por quem chama; não passa de `cabe`.
+        unsafe { para.copy_from_nonoverlapping(vai.as_ptr(), vai.len()) };
+    }
+    if texto.falta_espaco(limite) {
+        return falhar(ERRO_BUFFER_PEQUENO, 0);
+    }
+    if texto.recusado {
+        return falhar(ERRO_TEXTO_INVALIDO, 0);
+    }
+    i32::try_from(vai.len()).unwrap_or_else(|_| falhar(ERRO_PARAMETRO_INVALIDO, 0))
 }
 
 /// Lê bytes por uma tabela. O segundo valor é o erro que fez parar, ou zero.
@@ -258,6 +296,7 @@ pub unsafe extern "win64" fn multi_byte_to_wide_char(
         Conversao::Simbolos => opcoes == 0,
         // Letra pronta e letra separada ao mesmo tempo não dá.
         Conversao::Tabela(_) => opcoes & !0x0f == 0 && opcoes & 3 != 3,
+        Conversao::Estado(p) => opcoes == 0 || opcoes == RECUSAR_INVALIDO && p.recusa(),
     };
     if !aceitas {
         return falhar(ERRO_OPCOES_INVALIDAS, 0);
@@ -276,6 +315,15 @@ pub unsafe extern "win64" fn multi_byte_to_wide_char(
             (texto.iter().map(simbolo).collect::<Vec<_>>(), 0)
         }
         Conversao::Tabela(p) => alargar(p, opcoes, texto, limite),
+        Conversao::Estado(p) => {
+            let largo = p.ler(texto, opcoes != 0);
+            if cabe != 0 && p.marca_vazio() && largo.cabem(limite) == 0 {
+                // SAFETY: há espaço para uma letra; o Windows deixa um zero quando nada saiu.
+                unsafe { para.write_unaligned(0) };
+            }
+            // SAFETY: garantido por quem chama.
+            return unsafe { entregar_convertido(&largo, para, cabe) };
+        }
     };
     // SAFETY: garantido por quem chama.
     let total = unsafe { entregar(&largo, para, cabe) };
@@ -283,6 +331,15 @@ pub unsafe extern "win64" fn multi_byte_to_wide_char(
         return falhar(erro, 0);
     }
     total
+}
+
+/// Texto de uma página de código que se sabe que existe; as outras valem como a do sistema.
+pub fn alargar_na_pagina(pagina: u32, texto: &[u8]) -> Vec<u16> {
+    match conversao(pagina) {
+        Some(Conversao::Tabela(p)) => alargar(p, 0, texto, usize::MAX).0,
+        Some(Conversao::Estado(p)) => p.ler(texto, false).tudo,
+        _ => ler_utf8(texto).0.encode_utf16().collect(),
+    }
 }
 
 /// Bytes saindo de uma conversão por tabela.
@@ -412,6 +469,9 @@ pub unsafe extern "win64" fn wide_char_to_multi_byte(
     let (Some(texto), Some(conversao)) = (texto, conversao(pagina)) else {
         return falhar(ERRO_PARAMETRO_INVALIDO, 0);
     };
+    if matches!(conversao, Conversao::Estado(_)) && !(padrao.is_null() && usou.is_null()) {
+        return falhar(ERRO_PARAMETRO_INVALIDO, 0);
+    }
     const ACENTOS: u32 = DESCARTAR_ACENTOS | MANTER_ACENTOS | ACENTO_VIRA_PADRAO;
     let aceitas = match conversao {
         Conversao::Utf8 => {
@@ -426,6 +486,7 @@ pub unsafe extern "win64" fn wide_char_to_multi_byte(
             };
             opcoes & !(livres | JUNTAR_ACENTOS | SO_PAR_EXATO) == 0
         }
+        Conversao::Estado(p) => opcoes == 0 || opcoes == RECUSAR_INVALIDO_LARGO && p.recusa(),
     };
     if !aceitas {
         return falhar(ERRO_OPCOES_INVALIDAS, 0);
@@ -475,6 +536,10 @@ pub unsafe extern "win64" fn wide_char_to_multi_byte(
                 None => falhar(ERRO_TEXTO_INVALIDO, 0),
             }
         }
+        // SAFETY: garantido por quem chama.
+        Conversao::Estado(p) => unsafe {
+            entregar_convertido(&p.escrever(texto, opcoes != 0), para, cabe)
+        },
         Conversao::Tabela(p) => {
             let mut letra_padrao = vec![p.padrao[0]];
             if !padrao.is_null() {
