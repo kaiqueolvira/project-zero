@@ -22,8 +22,8 @@ DLLS = {
 # Bibliotecas de importação de DLLs que não têm a função, não existem ou são cópias com outro nome.
 SO_LIB = {"inexistente": ("inexistente", "ninguem"), "sumida": ("dois", "ninguem"), "filha": ("filha", "quatro"), "dll_cpp": ("dll_cpp", "lancar|atraves|segura|soma_thread")}
 FRACOS = {"sem_dll": "inexistente", "sem_funcao": "sumida", "recusada": "recusa", "explodida": "explode"}
-USA_DLLS = {"dlls": ["-Wno-deprecated-non-prototype", "um.lib"], "recursos": ["recursos.res"], "dlls_cpp": ["dll_cpp.lib", "quatro.lib", "inexistente.lib", "-ldelayimp", "-Wl,-delayload:quatro.dll,-delayload:inexistente.dll"]}
-EM_C = ["sincronia", "tempo", "memoria", "memoria_protecao", "memoria_sorteio", "mapas", "acesso", "modulos", "recursos", "console", "heap", "moveis", "transicoes", "heap_threads", "ola_c", "linguagem", "arquivos_c", "excecoes", "fatal", "desenrolar", "threads", "processos", "dlls", "dlls_cpp", "excecoes_cpp", "threads_cpp"]
+USA_DLLS = {"registro": ["advapi32.lib"], "registro_nosso": ["advapi32.lib"], "dlls": ["-Wno-deprecated-non-prototype", "um.lib"], "recursos": ["recursos.res"], "dlls_cpp": ["dll_cpp.lib", "quatro.lib", "inexistente.lib", "-ldelayimp", "-Wl,-delayload:quatro.dll,-delayload:inexistente.dll"]}
+EM_C = ["registro", "registro_nosso", "sincronia", "tempo", "memoria", "memoria_protecao", "memoria_sorteio", "mapas", "acesso", "modulos", "recursos", "console", "heap", "moveis", "transicoes", "heap_threads", "ola_c", "linguagem", "arquivos_c", "excecoes", "fatal", "desenrolar", "threads", "processos", "dlls", "dlls_cpp", "excecoes_cpp", "threads_cpp"]
 # Os mesmos programas, mas com a biblioteca C nas DLLs do sistema: `ola_c_md.exe` sai de `ola_c.c`.
 COM_DLL = [f"{p}_md" for p in ("ola_c", "linguagem", "arquivos_c", "excecoes", "fatal", "desenrolar", "threads", "processos", "fim", "gerados", "biblio", "fluxos")]
 NAS_DLLS = ["-D_DLL", "-D_MT", "-Xclang", "--dependent-lib=msvcrt", "-Wl,-nodefaultlib:libcmt"]
@@ -53,7 +53,7 @@ def dlls():
 
 def compilar(so=()):
     SAIDA.mkdir(parents=True, exist_ok=True)
-    for d in ("apis", "falta"): rodar("llvm-dlltool", "-m", "i386:x86-64", "-d", f"{d}.def", "-l", SAIDA / f"{d}.lib")
+    for d in ("apis", "falta", "advapi32"): rodar("llvm-dlltool", "-m", "i386:x86-64", "-d", f"{d}.def", "-l", SAIDA / f"{d}.lib")
     x64 = "x86_64-pc-windows-msvc"; libs = [SAIDA / "apis.lib", SAIDA / "falta.lib"]
     if not so or {"dlls", "dlls_cpp", "modulos", "recursos"} & set(so): dlls()
     if not so or "recursos" in so:

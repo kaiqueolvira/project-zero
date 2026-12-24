@@ -162,7 +162,7 @@ pub unsafe extern "win64" fn get_environment_variable_a(
 }
 
 /// Troca cada `%nome%` conhecido pelo valor. O valor não é expandido de novo.
-fn expandir(texto: &str, valor: impl Fn(&str) -> Option<String>) -> String {
+pub fn expandir(texto: &str, valor: impl Fn(&str) -> Option<String>) -> String {
     let mut saida = String::new();
     let mut resto = texto;
     while let Some(i) = resto.find('%') {

@@ -537,6 +537,11 @@ pub fn terminou(o: &Arc<Objeto>, codigo: u32) {
     n.avisar(o);
 }
 
+/// Evento sem nome, apagado, que volta a apagar sozinho.
+pub fn evento_solto() -> Arc<Objeto> {
+    Objeto::novo(evento(false, false), None)
+}
+
 /// Muda um evento de fora das funções do programa.
 pub fn acender(o: &Arc<Objeto>, sim: bool) {
     let mut n = travar(&NUCLEO);

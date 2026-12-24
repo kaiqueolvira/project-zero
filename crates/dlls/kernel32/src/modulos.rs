@@ -192,12 +192,47 @@ pub fn soltar_tranca() {
 /// Em ordem de carga; o programa é o primeiro.
 static MODULOS: Mutex<Vec<Arc<Modulo>>> = Mutex::new(Vec::new());
 static ORDEM: AtomicU32 = AtomicU32::new(1);
-/// O endereço desta variável representa a `kernel32` como módulo.
-static KERNEL32: usize = 0;
-const CAMINHO_KERNEL32: &str = "C:\\Windows\\System32\\KERNEL32.DLL";
 
-fn kernel32() -> usize {
-    &raw const KERNEL32 as usize
+/// Biblioteca que vem dentro do carregador. O endereço desta estrutura a representa como módulo.
+#[repr(align(8))]
+struct Nativa {
+    nome: &'static str,
+    caminho: &'static str,
+    funcao: fn(&[u8]) -> Option<usize>,
+    pendente: fn(&[u8]) -> Option<usize>,
+    /// Alguém já a pediu.
+    em_uso: AtomicBool,
+}
+
+static KERNEL32: Nativa = Nativa {
+    nome: "kernel32.dll",
+    caminho: "C:\\Windows\\System32\\KERNEL32.DLL",
+    funcao: procurar,
+    pendente: procurar_pendente,
+    em_uso: AtomicBool::new(true),
+};
+static ADVAPI32: Nativa = Nativa {
+    nome: "advapi32.dll",
+    caminho: "C:\\Windows\\System32\\advapi32.dll",
+    funcao: advapi32::procurar,
+    pendente: advapi32::procurar_pendente,
+    em_uso: AtomicBool::new(false),
+};
+static NATIVAS: [&Nativa; 2] = [&KERNEL32, &ADVAPI32];
+
+impl Nativa {
+    fn base(&self) -> usize {
+        std::ptr::from_ref(self) as usize
+    }
+
+    fn usar(&self) -> usize {
+        self.em_uso.store(true, SeqCst);
+        self.base()
+    }
+}
+
+fn nativa_em(base: usize) -> Option<&'static Nativa> {
+    NATIVAS.into_iter().find(|n| n.base() == base)
 }
 
 pub fn lista() -> Vec<Arc<Modulo>> {
@@ -333,11 +368,13 @@ fn normalizar(nome: &str) -> String {
 }
 
 /// `api-ms-win-core-*` são apelidos documentados de partes da mesma biblioteca.
-fn nossa(nome: &str) -> bool {
-    let nome = nome.to_ascii_lowercase();
-    nome == "kernel32.dll"
-        || nome.starts_with("api-ms-win-core-")
-        || nome.eq_ignore_ascii_case(CAMINHO_KERNEL32)
+fn nossa(nome: &str) -> Option<&'static Nativa> {
+    if nome.to_ascii_lowercase().starts_with("api-ms-win-core-") {
+        return Some(&KERNEL32);
+    }
+    let e_ela =
+        |n: &&Nativa| nome.eq_ignore_ascii_case(n.nome) || nome.eq_ignore_ascii_case(n.caminho);
+    NATIVAS.into_iter().find(e_ela)
 }
 
 /// Os apelidos `api-ms-win-crt-*` são partes documentadas da biblioteca C.
@@ -362,15 +399,15 @@ fn inteiro(nome: &str) -> bool {
 }
 
 enum Lugar {
-    Nosso,
+    Nosso(&'static Nativa),
     Carregado(Arc<Modulo>),
     Arquivo(String, Local),
 }
 
 /// Módulo já carregado com o nome, que já passou por `normalizar`.
 fn carregado(nome: &str, pastas: &[String]) -> Option<Lugar> {
-    if nossa(nome) {
-        return Some(Lugar::Nosso);
+    if let Some(n) = nossa(nome) {
+        return n.em_uso.load(SeqCst).then_some(Lugar::Nosso(n));
     }
     let nome = &sem_apelido(nome);
     if !nome.contains(['\\', ':']) {
@@ -388,6 +425,9 @@ fn carregado(nome: &str, pastas: &[String]) -> Option<Lugar> {
 fn procurar_lugar(nome: &str, pastas: &[String]) -> Option<Lugar> {
     if let Some(l) = carregado(nome, pastas) {
         return Some(l);
+    }
+    if let Some(n) = nossa(nome) {
+        return Some(Lugar::Nosso(n));
     }
     let nome = &sem_apelido(nome);
     let tentar = |n: &str| {
@@ -418,7 +458,7 @@ struct Carga {
 }
 
 enum Fonte {
-    Nossa,
+    Nossa(&'static Nativa),
     Modulo(Arc<Modulo>),
 }
 
@@ -473,7 +513,10 @@ impl Carga {
     fn trazer(&mut self, nome: &str, papel: Papel) -> Result<Fonte, Erro> {
         match procurar_lugar(nome, &self.pastas) {
             None => Err(Erro::dll_ausente(nome)),
-            Some(Lugar::Nosso) => Ok(Fonte::Nossa),
+            Some(Lugar::Nosso(n)) => {
+                n.usar();
+                Ok(Fonte::Nossa(n))
+            }
             Some(Lugar::Carregado(m)) => Ok(Fonte::Modulo(m)),
             Some(Lugar::Arquivo(caminho, local)) => self.abrir(caminho, &local, papel),
         }
@@ -521,7 +564,7 @@ impl Carga {
                         .erro
                         .get_or_insert_with(|| Erro::novo(codigo, saida, ""));
                     e.nosso |= match &fonte {
-                        Fonte::Nossa => true,
+                        Fonte::Nossa(_) => true,
                         Fonte::Modulo(m) => do_sistema(m),
                     };
                     continue;
@@ -545,10 +588,10 @@ impl Carga {
         const MAXIMO: u32 = 32;
         let m = match (fonte, simbolo) {
             (Fonte::Modulo(m), _) => m,
-            (Fonte::Nossa, Simbolo::Nome(n)) => {
-                return procurar(n).or_else(|| procurar_pendente(n).filter(|_| pendentes))
+            (Fonte::Nossa(d), Simbolo::Nome(n)) => {
+                return (d.funcao)(n).or_else(|| (d.pendente)(n).filter(|_| pendentes))
             }
-            (Fonte::Nossa, Simbolo::Ordinal(_)) => return None,
+            (Fonte::Nossa(_), Simbolo::Ordinal(_)) => return None,
         };
         let i = match simbolo {
             Simbolo::Nome(n) => m.nomes.get(n),
@@ -792,7 +835,7 @@ fn abrir_dados(nome: &str, opcoes: u32) -> Result<usize, u32> {
     let pastas = pastas(opcoes, None);
     // Medido: o que já está carregado vale mais que o arquivo, e conta mais um uso.
     match procurar_lugar(&normalizar(nome), &pastas) {
-        Some(Lugar::Nosso) => return Ok(kernel32()),
+        Some(Lugar::Nosso(n)) => return Ok(n.usar()),
         Some(Lugar::Carregado(m)) => {
             m.contagem.fetch_add(1, SeqCst);
             return Ok(m.base());
@@ -844,7 +887,7 @@ fn abrir(nome: Option<String>, arquivo: usize, opcoes: u32) -> Result<usize, u32
     let mut carga = Carga::nova(pastas(opcoes, None));
     let lugar = procurar_lugar(&nome, &carga.pastas);
     let (caminho, local) = match lugar {
-        Some(Lugar::Nosso) => return Ok(kernel32()),
+        Some(Lugar::Nosso(n)) => return Ok(n.usar()),
         Some(Lugar::Carregado(m)) => {
             m.contagem.fetch_add(1, SeqCst);
             return Ok(m.base());
@@ -891,7 +934,7 @@ fn soltar(handle: usize) -> Result<(), u32> {
         l.swap_remove(i.ok_or(ERRO_MODULO_NAO_ACHADO)?);
         return Ok(());
     }
-    if handle == kernel32() {
+    if nativa_em(handle).is_some() {
         return Ok(());
     }
     let _g = trancar();
@@ -947,7 +990,7 @@ fn achar_handle(nome: Option<String>) -> Result<usize, u32> {
         return Ok(processo::dados().base);
     };
     match carregado(&normalizar(&nome), &pastas(0, None)) {
-        Some(Lugar::Nosso) => Ok(kernel32()),
+        Some(Lugar::Nosso(n)) => Ok(n.base()),
         Some(Lugar::Carregado(m)) => Ok(m.base()),
         _ => Err(ERRO_MODULO_NAO_ACHADO),
     }
@@ -1030,9 +1073,9 @@ fn endereco_de(modulo: usize, simbolo: Simbolo) -> Result<usize, u32> {
         Simbolo::Ordinal(_) => ERRO_ORDINAL_INVALIDO,
         Simbolo::Nome(_) => ERRO_FUNCAO_NAO_ACHADA,
     };
-    if modulo == kernel32() {
+    if let Some(d) = nativa_em(modulo) {
         return match simbolo {
-            Simbolo::Nome(n) => procurar(&n).ok_or(erro),
+            Simbolo::Nome(n) => (d.funcao)(&n).ok_or(erro),
             Simbolo::Ordinal(_) => Err(erro),
         };
     }
@@ -1096,8 +1139,10 @@ unsafe fn copiar_caminho<T: Copy + Default>(caminho: &[T], para: *mut T, cabe: u
 fn caminho_de(modulo: usize) -> Option<String> {
     match modulo {
         0 => Some(processo::dados().caminho.clone()),
-        m if m == kernel32() => Some(CAMINHO_KERNEL32.into()),
-        m => por_base(m).map(|m| m.caminho.clone()),
+        m => match nativa_em(m) {
+            Some(n) => Some(n.caminho.into()),
+            None => por_base(m).map(|m| m.caminho.clone()),
+        },
     }
 }
 
@@ -1124,7 +1169,7 @@ pub unsafe extern "win64" fn get_module_file_name_a(m: usize, para: *mut u8, cab
 
 /// Módulo com variáveis por thread próprias continua sendo avisado.
 pub extern "win64" fn disable_thread_library_calls(m: usize) -> i32 {
-    if m == kernel32() {
+    if nativa_em(m).is_some() {
         return VERDADEIRO;
     }
     verdade(por_base(m).ok_or(ERRO_MODULO_NAO_ACHADO).map(|m| {
@@ -1210,7 +1255,9 @@ fn listar(processo: usize, para: *mut usize, cabe: u32, usa: *mut u32, tipos: u3
     if tipos == 0 || tipos & SO_64 != 0 {
         let programa = processo::dados().base;
         let outros = lista().into_iter().map(|m| m.base());
-        bases = vec![programa, kernel32()];
+        bases = vec![programa];
+        let em_uso = |n: &&Nativa| n.em_uso.load(SeqCst);
+        bases.extend(NATIVAS.into_iter().filter(em_uso).map(Nativa::base));
         bases.extend(outros.filter(|b| *b != programa));
     }
     let mut entregues = bases.iter().take(cabe as usize / 8).enumerate();
@@ -1251,7 +1298,7 @@ pub extern "win64" fn get_module_information(
         return falhar(ERRO_BUFFER_PEQUENO, FALSO);
     }
     let r = memoria::proprio(processo, VER_MODULOS).and_then(|()| {
-        if modulo == kernel32() {
+        if nativa_em(modulo).is_some() {
             return Ok((basculante_plataforma::PAGINA, 0));
         }
         let base = match modulo {

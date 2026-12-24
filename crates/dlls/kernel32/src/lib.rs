@@ -26,6 +26,7 @@ mod objetos;
 mod por_thread;
 mod processo;
 mod recursos;
+mod registro;
 mod sincronia;
 mod teclado;
 mod tela;
@@ -435,6 +436,33 @@ funcoes! {
     b"ReadConsoleW" => console::read_console_w,
     b"ReadFile" => canais::read_file,
     b"ReadProcessMemory" => vizinhos::read_process_memory,
+    b"RegCloseKey" => registro::reg_close_key,
+    b"RegCopyTreeW" => registro::reg_copy_tree_w,
+    b"RegCreateKeyExA" => registro::curtas::reg_create_key_ex_a,
+    b"RegCreateKeyExW" => registro::reg_create_key_ex_w,
+    b"RegDeleteKeyExA" => registro::curtas::reg_delete_key_ex_a,
+    b"RegDeleteKeyExW" => registro::reg_delete_key_ex_w,
+    b"RegDeleteTreeA" => registro::curtas::reg_delete_tree_a,
+    b"RegDeleteTreeW" => registro::reg_delete_tree_w,
+    b"RegDeleteValueA" => registro::curtas::reg_delete_value_a,
+    b"RegDeleteValueW" => registro::reg_delete_value_w,
+    b"RegEnumKeyExA" => registro::curtas::reg_enum_key_ex_a,
+    b"RegEnumKeyExW" => registro::reg_enum_key_ex_w,
+    b"RegEnumValueA" => registro::curtas::reg_enum_value_a,
+    b"RegEnumValueW" => registro::reg_enum_value_w,
+    b"RegFlushKey" => registro::reg_flush_key,
+    b"RegGetValueA" => registro::curtas::reg_get_value_a,
+    b"RegGetValueW" => registro::reg_get_value_w,
+    b"RegNotifyChangeKeyValue" => registro::reg_notify_change_key_value,
+    b"RegOpenCurrentUser" => registro::reg_open_current_user,
+    b"RegOpenKeyExA" => registro::curtas::reg_open_key_ex_a,
+    b"RegOpenKeyExW" => registro::reg_open_key_ex_w,
+    b"RegQueryInfoKeyA" => registro::curtas::reg_query_info_key_a,
+    b"RegQueryInfoKeyW" => registro::reg_query_info_key_w,
+    b"RegQueryValueExA" => registro::curtas::reg_query_value_ex_a,
+    b"RegQueryValueExW" => registro::reg_query_value_ex_w,
+    b"RegSetValueExA" => registro::curtas::reg_set_value_ex_a,
+    b"RegSetValueExW" => registro::reg_set_value_ex_w,
     b"ReleaseMutex" => objetos::release_mutex,
     b"ReleaseSRWLockExclusive" => sincronia::release_srw_lock_exclusive,
     b"ReleaseSRWLockShared" => sincronia::release_srw_lock_shared,
@@ -549,4 +577,74 @@ funcoes! {
 pendentes! {
     "CompareStringW" "EnumSystemLocalesW" "GetDateFormatW" "GetLocaleInfoW" "GetStringTypeW"
     "GetTimeFormatW" "GetUserDefaultLCID" "IsValidLocale" "LCMapStringW"
+}
+
+/// Funções da `advapi32`. As do registro também existem, em parte, na `kernel32`.
+pub mod advapi32 {
+    use crate::registro;
+
+    funcoes! {
+        b"RegCloseKey" => registro::reg_close_key,
+        b"RegConnectRegistryW" => registro::reg_connect_registry_w,
+        b"RegCopyTreeW" => registro::reg_copy_tree_w,
+        b"RegCreateKeyA" => registro::curtas::reg_create_key_a,
+        b"RegCreateKeyExA" => registro::curtas::reg_create_key_ex_a,
+        b"RegCreateKeyExW" => registro::reg_create_key_ex_w,
+        b"RegCreateKeyW" => registro::reg_create_key_w,
+        b"RegDeleteKeyA" => registro::curtas::reg_delete_key_a,
+        b"RegDeleteKeyExA" => registro::curtas::reg_delete_key_ex_a,
+        b"RegDeleteKeyExW" => registro::reg_delete_key_ex_w,
+        b"RegDeleteKeyValueA" => registro::curtas::reg_delete_key_value_a,
+        b"RegDeleteKeyValueW" => registro::reg_delete_key_value_w,
+        b"RegDeleteKeyW" => registro::reg_delete_key_w,
+        b"RegDeleteTreeA" => registro::curtas::reg_delete_tree_a,
+        b"RegDeleteTreeW" => registro::reg_delete_tree_w,
+        b"RegDeleteValueA" => registro::curtas::reg_delete_value_a,
+        b"RegDeleteValueW" => registro::reg_delete_value_w,
+        b"RegDisablePredefinedCache" => registro::reg_disable_predefined_cache,
+        b"RegEnumKeyA" => registro::curtas::reg_enum_key_a,
+        b"RegEnumKeyExA" => registro::curtas::reg_enum_key_ex_a,
+        b"RegEnumKeyExW" => registro::reg_enum_key_ex_w,
+        b"RegEnumKeyW" => registro::reg_enum_key_w,
+        b"RegEnumValueA" => registro::curtas::reg_enum_value_a,
+        b"RegEnumValueW" => registro::reg_enum_value_w,
+        b"RegFlushKey" => registro::reg_flush_key,
+        b"RegGetValueA" => registro::curtas::reg_get_value_a,
+        b"RegGetValueW" => registro::reg_get_value_w,
+        b"RegLoadAppKeyA" => registro::curtas::reg_load_app_key_a,
+        b"RegLoadAppKeyW" => registro::reg_load_app_key_w,
+        b"RegNotifyChangeKeyValue" => registro::reg_notify_change_key_value,
+        b"RegOpenCurrentUser" => registro::reg_open_current_user,
+        b"RegOpenKeyA" => registro::curtas::reg_open_key_a,
+        b"RegOpenKeyExA" => registro::curtas::reg_open_key_ex_a,
+        b"RegOpenKeyExW" => registro::reg_open_key_ex_w,
+        b"RegOpenKeyW" => registro::reg_open_key_w,
+        b"RegOverridePredefKey" => registro::reg_override_predef_key,
+        b"RegQueryInfoKeyA" => registro::curtas::reg_query_info_key_a,
+        b"RegQueryInfoKeyW" => registro::reg_query_info_key_w,
+        b"RegQueryMultipleValuesA" => registro::curtas::reg_query_multiple_values_a,
+        b"RegQueryMultipleValuesW" => registro::reg_query_multiple_values_w,
+        b"RegQueryValueA" => registro::curtas::reg_query_value_a,
+        b"RegQueryValueExA" => registro::curtas::reg_query_value_ex_a,
+        b"RegQueryValueExW" => registro::reg_query_value_ex_w,
+        b"RegQueryValueW" => registro::reg_query_value_w,
+        b"RegRenameKey" => registro::reg_rename_key,
+        b"RegSetKeyValueA" => registro::curtas::reg_set_key_value_a,
+        b"RegSetKeyValueW" => registro::reg_set_key_value_w,
+        b"RegSetValueA" => registro::curtas::reg_set_value_a,
+        b"RegSetValueExA" => registro::curtas::reg_set_value_ex_a,
+        b"RegSetValueExW" => registro::reg_set_value_ex_w,
+        b"RegSetValueW" => registro::reg_set_value_w,
+    }
+
+    pendentes! {
+        "AdjustTokenPrivileges" "AllocateAndInitializeSid" "CheckTokenMembership"
+        "CloseServiceHandle" "ConvertSidToStringSidW" "CryptAcquireContextW" "CryptGenRandom"
+        "CryptReleaseContext" "DeregisterEventSource" "FreeSid" "GetTokenInformation"
+        "GetUserNameA" "GetUserNameW" "InitializeSecurityDescriptor" "LookupPrivilegeValueW"
+        "OpenProcessToken" "OpenSCManagerW" "OpenServiceW" "OpenThreadToken" "RegGetKeySecurity"
+        "RegLoadKeyW" "RegOpenKeyTransactedW" "RegReplaceKeyW" "RegRestoreKeyW" "RegSaveKeyExW"
+        "RegSaveKeyW" "RegSetKeySecurity" "RegUnLoadKeyW" "RegisterEventSourceW" "ReportEventW"
+        "SetSecurityDescriptorDacl"
+    }
 }

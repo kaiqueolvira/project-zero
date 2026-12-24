@@ -72,6 +72,7 @@ pub fn dados() -> &'static Processo {
 pub fn encerrar(codigo: u32) -> ! {
     por_thread::encerrar();
     modulos::encerrar();
+    registro::encerrar();
     canais::encerrar();
     console::encerrar();
     basculante_plataforma::encerrar(codigo)

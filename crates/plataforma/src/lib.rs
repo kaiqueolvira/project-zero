@@ -4,6 +4,7 @@
 #![cfg(target_os = "linux")]
 
 pub mod arquivos;
+pub mod diario;
 pub mod espera;
 pub mod faltas;
 pub mod paginas;

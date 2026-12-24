@@ -52,6 +52,8 @@ pub enum Coisa {
     /// Mapeamento e o que este handle permite fazer com ele.
     Mapa(Arc<Objeto>, u32),
     Console(console::Ponta),
+    /// Chave do registro.
+    Chave(Arc<registro::ChaveAberta>),
 }
 
 /// Um handle: o que ele representa e as duas opções de `SetHandleInformation`.
@@ -265,6 +267,13 @@ pub fn objeto(handle: usize) -> Result<Arc<Objeto>, u32> {
     }
 }
 
+pub fn chave(handle: usize) -> Result<Arc<registro::ChaveAberta>, u32> {
+    match procurar(handle)? {
+        Coisa::Chave(c) => Ok(c),
+        _ => Err(ERRO_HANDLE_INVALIDO),
+    }
+}
+
 /// O que o handle, de um objeto que existe, permite fazer.
 pub fn permitido(handle: usize) -> u32 {
     match procurar(handle) {
@@ -276,7 +285,7 @@ pub fn permitido(handle: usize) -> u32 {
 /// Como `objeto`, mas distingue o que existe e não serve para esperar.
 pub fn para_esperar(handle: usize) -> Result<Arc<Objeto>, u32> {
     match procurar(handle) {
-        Ok(Coisa::Mapa(..)) => Err(ERRO_NEGADO),
+        Ok(Coisa::Mapa(..) | Coisa::Chave(_)) => Err(ERRO_NEGADO),
         Ok(Coisa::Console(_)) => Ok(console::para_esperar()),
         Ok(Coisa::Objeto(_, acesso)) if acesso & objetos::ESPERAR == 0 => Err(ERRO_NEGADO),
         _ => objeto(handle),
@@ -323,6 +332,9 @@ pub unsafe extern "win64" fn duplicate_handle(
                 Coisa::Objeto(o, _) if opcoes & MESMO_ACESSO == 0 => {
                     let acesso = o.acesso_da_copia(pedido).unwrap_or(Ok(acesso))?;
                     Coisa::Objeto(o, acesso)
+                }
+                Coisa::Chave(c) if opcoes & MESMO_ACESSO == 0 => {
+                    Coisa::Chave(registro::copia(&c, pedido))
                 }
                 Coisa::Console(p) if opcoes & MESMO_ACESSO == 0 => Coisa::Console(console::Ponta {
                     ler: pedido & 0x9000_0000 != 0,
@@ -392,12 +404,21 @@ pub extern "win64" fn set_std_handle(qual: u32, handle: usize) -> i32 {
 }
 
 pub extern "win64" fn close_handle(handle: usize) -> i32 {
+    verdade(soltar(handle))
+}
+
+/// Falso se o handle não existir.
+pub fn fechar(handle: usize) -> bool {
+    soltar(handle).is_ok()
+}
+
+fn soltar(handle: usize) -> Result<(), u32> {
     let tirado = posicao(handle).and_then(|i| {
         let mut t = tabela();
         t.get_mut(i)?.take_if(|i| !i.protegido)
     });
     // A trava já foi solta: descartar pode apagar o arquivo.
-    verdade(tirado.map(drop).ok_or(ERRO_HANDLE_INVALIDO))
+    tirado.map(drop).ok_or(ERRO_HANDLE_INVALIDO)
 }
 
 /// # Safety

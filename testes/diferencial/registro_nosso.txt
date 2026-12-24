@@ -1,0 +1,135 @@
+RegCreateKeyExW(CU, CHAVE, 0, 0, 0, TUDO, 0, &C, 0) = 0
+RegSetValueExW(k, L"texto", 0, 1, L"dado", 10) = 0
+RegCreateKeyExW(C, L"some", 0, L"Classe", 1, TUDO, 0, &k, 0) = 0
+RegSetValueExW(k, L"v", 0, 4, "abcd", 4) = 0
+RegRenameKey(C, L"velha", L"nova") = 0
+RegDeleteKeyW(C, L"apagada") = 0
+RegCopyTreeW(C, L"fixa", sub(L"copia", 0)) = 0
+RegSetKeyValueW(CU, L"Software\\Classes\\.teste", 0, 1, L"meu", 8) = 0
+RegCreateKeyExW(RAIZ(2), L"SOFTWARE\\Teste", 0, 0, 0, TUDO, 0, &k, 0) = 5
+RegCreateKeyExW(RAIZ(0), L".outro", 0, 0, 0, TUDO, 0, &k, 0) = 5
+RegDeleteKeyW(RAIZ(2), L"SOFTWARE\\Microsoft") = 5
+RegFlushKey(C) = 0
+fim
+código 0
+RegCreateKeyExW(CU, CHAVE, 0, 0, 0, TUDO, 0, &C, 0) = 0
+[copia] 
+  = texto t1 10 6400610064006f000000
+[fixa] 
+  = texto t1 10 6400610064006f000000
+[nova] 
+[some] Classe
+  = v t4 4 61626364
+RegGetValueW(RAIZ(0), L".teste", 0, 2, 0, w, &q) = 0
+meu
+RegGetValueW(RAIZ(0), L".txt", 0, 2, 0, w, &q) = 0
+txtfile
+fim
+código 0
+RegCreateKeyExW(CU, CHAVE, 0, 0, 0, TUDO, 0, &C, 0) = 0
+fim
+código 0
+RegCreateKeyExW(CU, CHAVE, 0, 0, 0, TUDO, 0, &C, 0) = 0
+fim
+código 0
+RegCreateKeyExW(CU, CHAVE, 0, 0, 0, TUDO, 0, &C, 0) = 0
+fim
+código 0
+RegCreateKeyExW(CU, CHAVE, 0, 0, 0, TUDO, 0, &C, 0) = 0
+fim
+código 0
+RegCreateKeyExW(CU, CHAVE, 0, 0, 0, TUDO, 0, &C, 0) = 0
+valores 1200 chaves 300
+certos 1200
+fim
+código 0
+RegCreateKeyExW(CU, CHAVE, 0, 0, 0, TUDO, 0, &C, 0) = 0
+RegCreateKeyExW(CU, CHAVE, 0, 0, 0, TUDO, 0, &C, 0) = 0
+RegDeleteKeyW(C, L"alheia") = 0
+fim
+filho 0
+RegSetValueExW(k, L"v", 0, 4, "abcd", 4) = 1018
+RegOpenKeyExW(C, L"alheia", 0, LER, &k) = 2
+RegDeleteTreeW(C, L"disputa") = 0
+fim
+código 0
+RegCreateKeyExW(CU, CHAVE, 0, 0, 0, TUDO, 0, &C, 0) = 0
+[copia] 
+  = texto t1 10 6400610064006f000000
+[fixa] 
+  = texto t1 10 6400610064006f000000
+[nova] 
+[some] Classe
+  = v t4 4 61626364
+RegGetValueW(RAIZ(0), L".teste", 0, 2, 0, w, &q) = 0
+meu
+RegGetValueW(RAIZ(0), L".txt", 0, 2, 0, w, &q) = 0
+txtfile
+fim
+código 0
+registro.dat
+registro.diario
+registro.trava
+registro.uso
+cortado no meio
+RegCreateKeyExW(CU, CHAVE, 0, 0, 0, TUDO, 0, &C, 0) = 0
+[alheia] 
+[copia] 
+  = texto t1 10 6400610064006f000000
+[fixa] 
+  = texto t1 10 6400610064006f000000
+[nova] 
+[some] Classe
+  = v t4 4 61626364
+RegGetValueW(RAIZ(0), L".teste", 0, 2, 0, w, &q) = 0
+meu
+RegGetValueW(RAIZ(0), L".txt", 0, 2, 0, w, &q) = 0
+txtfile
+fim
+código 0
+RegCreateKeyExW(CU, CHAVE, 0, 0, 0, TUDO, 0, &C, 0) = 0
+[alheia] 
+[copia] 
+  = texto t1 10 6400610064006f000000
+[fixa] 
+  = texto t1 10 6400610064006f000000
+[nova] 
+[velha] 
+[some] Classe
+  = v t4 4 61626364
+RegGetValueW(RAIZ(0), L".teste", 0, 2, 0, w, &q) = 0
+meu
+RegGetValueW(RAIZ(0), L".txt", 0, 2, 0, w, &q) = 0
+txtfile
+fim
+código 0
+ligou de novo
+RegCreateKeyExW(CU, CHAVE, 0, 0, 0, TUDO, 0, &C, 0) = 0
+[alheia] 
+[copia] 
+  = texto t1 10 6400610064006f000000
+[fixa] 
+  = texto t1 10 6400610064006f000000
+[nova] 
+[velha] 
+RegGetValueW(RAIZ(0), L".teste", 0, 2, 0, w, &q) = 0
+meu
+RegGetValueW(RAIZ(0), L".txt", 0, 2, 0, w, &q) = 0
+txtfile
+fim
+código 0
+RegCreateKeyExW(CU, CHAVE, 0, 0, 0, TUDO, 0, &C, 0) = 0
+[alheia] 
+[copia] 
+  = texto t1 10 6400610064006f000000
+[fixa] 
+  = texto t1 10 6400610064006f000000
+[nova] 
+[velha] 
+RegGetValueW(RAIZ(0), L".teste", 0, 2, 0, w, &q) = 0
+meu
+RegGetValueW(RAIZ(0), L".txt", 0, 2, 0, w, &q) = 0
+txtfile
+fim
+código 0
+novas 300

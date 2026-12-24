@@ -36,6 +36,8 @@ Se ele usa a biblioteca C como DLL, compile as nossas no Windows, com `cargo bui
 
 O programa roda com os mesmos poderes de quem o executa: o carregador não isola nada, e a unidade `C:` é a raiz do Linux. Use só com programas de confiança.
 
+O registro fica em `~/.local/share/basculante`; a variável `BASCULANTE_DADOS` escolhe outra pasta.
+
 As comparações com o Windows ficam em `testes/diferencial` (Python; a do `.exe` usa também o LLVM). Compile antes com `cargo build --release`.
 
 ## Contribuir
