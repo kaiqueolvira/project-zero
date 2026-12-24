@@ -3,7 +3,6 @@
 Uso: python testes/testar.py [--sem-compilar] [nome do caso...]
 """
 
-import hashlib
 import os
 import random
 import re
@@ -17,6 +16,7 @@ import time
 import traceback
 from pathlib import Path
 
+import assinar
 import despejo
 import ntfs
 import volume
@@ -41,6 +41,8 @@ def compilar():
     (ALVO / "reserva.elf").write_bytes(kernel.read_bytes())
     cargo("-p", "basculante-nucleo", "--target", "x86_64-unknown-none")
     (ALVO / "kernel.elf").write_bytes(kernel.read_bytes())
+    # Um driver no formato do Windows, que vai dentro de um dos programas.
+    subprocess.run(["cargo", "build", "--offline", "--release"], cwd=RAIZ / "driver-exemplo", check=True)
     cargo("-p", "basculante-usuario", "--target", "x86_64-unknown-none")
     cargo("-p", "basculante-comum", "--example", "volume")
 
@@ -852,7 +854,7 @@ def caso_botao(pasta):
 
 
 def caso_ntfs(pasta):
-    """Lê volumes NTFS feitos pelo ntfs-3g, em um disco USB e em um disco comum, sem mudar nada."""
+    """Lê volumes NTFS feitos pelo ntfs-3g, em um disco USB e em um disco comum, e grava neles."""
     origem = os.environ.get("BASCULANTE_NTFS")
     if not origem:
         print("    PULADO: faça os discos com testes/ntfs.sh e diga a pasta em BASCULANTE_NTFS")
@@ -860,7 +862,6 @@ def caso_ntfs(pasta):
     for grupo, extras in ((4096, [*USB, "-device", "usb-storage,drive=volume,bus=usb.0,port=3"]), (512, ligar_disco("virtio", "volume"))):
         onde = Path(pasta) / "volume.img"
         onde.write_bytes((Path(origem) / f"ntfs-{grupo}.img").read_bytes())
-        antes = hashlib.sha256(onde.read_bytes()).digest()
         achados, _ = ntfs.extrair(onde)
         soma = 0
         for caminho, b in achados.items():
@@ -873,12 +874,69 @@ def caso_ntfs(pasta):
         with Maquina(pasta, com_programas("ntfs"), disco + extras) as m:
             assert m.esperar_fim(200) == CERTO, m.texto()[-1500:]
             t = m.texto()
-        tem(t, "volume NTFS", "[ntfs] nada pôde ser mudado")
+        tem(t, "volume NTFS", "[ntfs] gravação certa")
         arquivos = [b for b in achados.values() if b is not None]
         certo = f"{len(arquivos)} arquivos, {len(achados) - len(arquivos) - 1} pastas, {sum(map(len, arquivos))} bytes, soma {soma % 2**64:016x}"
         tem(t, "[ntfs] " + certo)
-        assert hashlib.sha256(onde.read_bytes()).digest() == antes, "o volume mudou"
+        depois, _ = ntfs.extrair(onde)
+        letra = "D" if grupo == 4096 else "C"
+        novos = {"nova": None, "nova/grande.bin": b"".join(bytes([i + 1]) * 100_000 for i in range(10))}
+        novos |= {f"nova/fica {i:03}.txt": f"{letra}:\\nova\\sai {i:03}.txt".encode() for i in range(300)}
+        # O registro do sistema fica na raiz do primeiro volume.
+        sobra = {c for c in depois if c.startswith("registro.")}
+        assert {c: b for c, b in depois.items() if c not in sobra} == achados | novos, "o volume não ficou como devia"
+        guardar_imagem(onde, f"ntfs-qemu-{grupo}.img")
         print(f"    grupos de {grupo}: {certo}")
+
+
+def disco_ntfs(pasta, grupo=512):
+    """Copia um disco NTFS de `testes/ntfs.sh` e o liga como C:. `None` se não há."""
+    origem = os.environ.get("BASCULANTE_NTFS")
+    if not origem:
+        print("    PULADO: faça os discos com testes/ntfs.sh e diga a pasta em BASCULANTE_NTFS")
+        return None
+    (Path(pasta) / "volume.img").write_bytes((Path(origem) / f"ntfs-{grupo}.img").read_bytes())
+    return disco_de_arquivos()
+
+
+def caso_usuarios(pasta):
+    """Dois usuários com arquivos em um volume NTFS: um não lê, muda nem lista o que é do outro."""
+    if not (extras := disco_ntfs(pasta)):
+        return
+    with Maquina(pasta, com_programas("sessoes"), extras) as m:
+        assert m.esperar_fim(150) == CERTO, m.texto()[-1500:]
+        t = m.texto()
+    tem(t, "volume NTFS", "os arquivos de um ficaram fora do alcance do outro")
+    print("   ", *re.findall(r"\[sessoes\] (.*)", t), sep="\n    ")
+
+
+def caso_quedas_ntfs(pasta):
+    """A máquina é morta enquanto grava em NTFS; o que foi guardado volta e o resto do disco não muda."""
+    if not (extras := disco_ntfs(pasta)):
+        return
+    onde = Path(pasta) / "volume.img"
+    antes, _ = ntfs.extrair(onde)
+    sorte = random.Random(int(os.environ.get("BASCULANTE_SEMENTE", "7")))
+    vezes = int(os.environ.get("BASCULANTE_QUEDAS", "4"))
+    passo = 0
+    for vez in range(vezes + 1):
+        with Maquina(pasta, com_programas("passos"), extras) as m:
+            m.esperar_condicao(lambda t: t.count("[passos] passo") >= 2, "os primeiros passos")
+            if vez == vezes:
+                m.tecla("q")
+                assert m.esperar_fim() == CERTO
+            else:
+                time.sleep(sorte.random() * 2)
+                m.processo.kill()
+                m.processo.wait()
+            t = m.texto()
+        comeco = int(re.search(r"continua do passo (\d+)", t)[1])
+        assert comeco >= passo, f"o passo {passo} estava no disco e voltou ao {comeco}"
+        passo = max(map(int, re.findall(r"\[passos\] passo (\d+)\n", t)))
+    depois, _ = ntfs.extrair(onde)
+    assert {c: b for c, b in depois.items() if not c.startswith("registro.")} == antes, "outros arquivos mudaram"
+    guardar_imagem(onde, "ntfs-quedas.img")
+    print(f"    {vezes} quedas, {passo} passos")
 
 
 PLACAS_DE_REDE = ["virtio-net-pci", "e1000e", "e1000"]
@@ -1004,6 +1062,94 @@ def aguardar(f, limite, falha, detalhe=lambda: ""):
     while not f():
         assert time.monotonic() < fim, f"{falha}: {detalhe()[-1000:]}"
         time.sleep(0.1)
+
+
+def caso_virtuais(pasta):
+    """Uma máquina virtual mínima parte, roda e não alcança nada que não seja dela."""
+    dupla = [] if HARDWARE else ["-cpu", "qemu64,+smep,+smap,+svm,+npt"]
+    with Maquina(pasta, com_programas("virtuais"), dupla) as m:
+        assert m.esperar_fim(150) == CERTO
+        t = m.texto()
+    if HARDWARE and "não tem o recurso" in t:
+        print("    sem o recurso neste processador")
+        return
+    tem(t, "a máquina escreveu: ola de dentro da maquina", "devolve tudo")
+    print("   ", *re.findall(r"\[virtual\] (.*)", t), sep="\n    ")
+
+
+def caso_drivers(pasta):
+    """Um driver no formato do Windows é carregado, usado e descarregado."""
+    with Maquina(pasta, com_programas("drivers")) as m:
+        assert m.esperar_fim(120) == CERTO
+        t = m.texto()
+    chave = "\\Registry\\Machine\\System\\CurrentControlSet\\Services\\eco"
+    tem(t, f"[driver] eco: chave {chave}", "[driver] eco: ola de \\Device\\Eco, 0 abertura(s), 0x00000022",
+        "[driver] eco: adeus de \\Device\\Eco, 2 abertura(s), 0x0000BEEF", "recusado: falta IoCreateDevicX")
+    print("   ", *re.findall(r"\[drivers\] (.*)", t), sep="\n    ")
+
+
+def boot_assinado():
+    """Boot com a chave de teste dentro, em pasta própria, e as chaves. Nada disto vai para o repositório."""
+    onde = ALVO / "assinado"
+    if not (onde / "chaves/boot.bin").exists():
+        assinar.criar_chaves(onde / "chaves")
+    amb = dict(os.environ, BASCULANTE_CHAVE_BOOT=str(onde / "chaves/boot.bin"))
+    subprocess.run(
+        ["cargo", "build", "--offline", "-j", "2", "--release", "-p", "basculante-boot",
+         "--target", "x86_64-unknown-uefi", "--target-dir", onde],
+        cwd=RAIZ, env=amb, check=True,
+    )
+    return onde / "chaves", (onde / "x86_64-unknown-uefi/release/basculante-boot.efi").read_bytes()
+
+
+def caso_assinado(pasta):
+    """Secure Boot com chave própria: só inicia o que o dono assinou, do boot aos programas."""
+    chaves, efi = boot_assinado()
+    pasta = Path(pasta)
+    base = com_programas("quem")
+    base["EFI/BOOT/BOOTX64.EFI"] = assinar.assinar_efi(chaves, efi)
+    for c in [c for c in base if c.startswith("bascula/")]:
+        base[c.rsplit(".", 1)[0] + ".sig"] = assinar.assinar_arquivo(chaves, "\\" + c, base[c])
+
+    def ligar(troca, *textos, certo=False):
+        with Maquina(pasta, {**base, **troca}, seguro=True) as m:
+            if certo:
+                assert m.esperar_fim(90) == CERTO
+            else:
+                m.esperar_texto(textos[0], 60)
+            t = m.texto()
+        tem(t, *textos)
+        assert certo or "kernel principal no ar" not in t
+        return t
+
+    # A chave entra no firmware a pedido da pessoa.
+    with Maquina(pasta, {**base, "bascula/dono.var": assinar.variavel(chaves)}, seguro=True) as m:
+        m.esperar_texto("S grava a do disco", 60)
+        tem(m.texto(), "Secure Boot: desligado")
+        m.tecla("s")
+        # Com -no-reboot, o reinício encerra o QEMU.
+        m.processo.wait(60)
+        tem(m.texto(), "Chave gravada")
+    ligar({}, "Secure Boot: ligado. Arquivos assinados: sim", "kernel principal no ar", certo=True)
+    # O firmware recusa o boot sem assinatura, ou mudado depois de assinado.
+    mudado = bytearray(base["EFI/BOOT/BOOTX64.EFI"])
+    onde = mudado.index("Basculante: boot".encode())
+    mudado[onde] ^= 1
+    for ruim in (efi, bytes(mudado)):
+        t = ligar({"EFI/BOOT/BOOTX64.EFI": ruim}, "Access Denied")
+        assert "Basculante: boot" not in t, "o boot rodou"
+    # E o boot recusa o que não for do dono.
+    kernel = base["bascula/kernel.elf"]
+    ligar({"bascula/kernel.elf": kernel[:-1] + bytes([kernel[-1] ^ 1])}, "ERRO no boot: assinatura errada")
+    ligar({"bascula/kernel.elf": base["bascula/reserva.elf"], "bascula/kernel.sig": base["bascula/reserva.sig"]},
+          "ERRO no boot: assinatura errada")
+    ligar({"bascula/boot.cfg": config("falha").encode()}, "ERRO no boot: assinatura errada")
+    ligar({"bascula/quem.sig": b"x"}, "ERRO no boot: assinatura errada")
+    sem = {c: b for c, b in base.items() if c != "bascula/kernel.sig"}
+    base.clear()
+    base.update(sem)
+    ligar({}, "ERRO no boot: arquivo sem assinatura")
+    print("    chave própria gravada; um boot certo e sete recusados")
 
 
 def caso_dispositivos(pasta):

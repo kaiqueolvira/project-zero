@@ -5,7 +5,7 @@
 //! (fatgen103) e "exFAT file system specification" (Microsoft Learn).
 
 use crate::cache::{Cache, Classe, Contas, Disco, FalhaDeDisco};
-use crate::ntfs::{self, Ntfs};
+use crate::ntfs::{self, diario::Pendente, gravar::{Escrita, Estado}};
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;
 use alloc::vec;
@@ -217,10 +217,12 @@ impl Item {
         String::from_utf16_lossy(&self.nome)
     }
 
-    /// `numero` é o do registro, que também o identifica.
-    pub(crate) fn do_ntfs(nome: Vec<u16>, atributos: u16, numero: u32, tamanho: u64, hora: u64) -> Self {
+    /// `onde` é o registro da pasta e o do próprio item, que também o identifica.
+    pub(crate) fn do_ntfs(nome: Vec<u16>, atributos: u16, onde: (u32, u32), tamanho: u64, hora: u64) -> Self {
+        let (pasta, numero) = onde;
+        let lugares = vec![pasta.into(), numero.into()];
         Item {
-            nome, curto: [b' '; 11], caixa: 0, lugares: vec![numero.into()], atributos, primeiro: numero, tamanho,
+            nome, curto: [b' '; 11], caixa: 0, lugares, atributos, primeiro: numero, tamanho,
             valido: tamanho, contiguo: false, mudado: Hora::de_1601(hora).numero(),
         }
     }
@@ -271,8 +273,8 @@ pub struct Conserto {
 }
 
 pub struct Volume<D> {
-    c: Cache<D>,
-    ntfs: Option<Ntfs>,
+    c: Cache<Pendente<D>>,
+    ntfs: Option<Estado>,
     g: Geometria,
     ocupados: Vec<u64>,
     livres: u32,
@@ -349,42 +351,43 @@ impl<D: Disco> Volume<D> {
     /// Lê a descrição do volume e, se ele não foi desligado direito, conserta. Na falha, devolve
     /// também o disco.
     pub fn montar(disco: D, blocos: usize) -> Result<Self, (Falha, D)> {
-        let mut c = Cache::novo(disco, blocos);
+        let mut c = Cache::novo(Pendente::novo(disco), blocos);
         let g = match Self::reconhecer(&mut c) {
             Ok(g) => g,
-            Err(e) => return Err((e, c.largar())),
+            Err(e) => return Err((e, c.largar().disco)),
         };
         let ntfs = match Self::ver_ntfs(&mut c, g.formato) {
             Ok(n) => n,
-            Err(e) => return Err((e, c.largar())),
+            Err(e) => return Err((e, c.largar().disco)),
         };
-        let g = ntfs.as_ref().map_or(g, |n| Geometria { grupo: n.grupo, grupos: n.grupos, ..g });
+        let g = ntfs.as_ref().map_or(g, |e| Geometria { grupo: e.n.grupo, grupos: e.n.grupos, ..g });
         let mut v = Volume {
             c, ntfs, g, ocupados: vec![0; (g.grupos as usize).div_ceil(64)], livres: 0, proximo: 0,
             a_soltar: Vec::new(), cortes: BTreeSet::new(), marcado: false, maiusculas: Vec::new(),
             mapa: Vec::new(), nos: BTreeMap::new(), proximo_no: 0, agora: Hora::default(),
             conserto: Conserto::default(),
         };
-        if let Some(n) = &mut v.ntfs {
-            (v.livres, v.maiusculas, v.ocupados) = (n.livres, n.maiusculas.clone(), Vec::new());
+        if let Some(e) = &v.ntfs {
+            (v.maiusculas, v.ocupados) = (e.n.maiusculas.clone(), Vec::new());
+            v.conserto.feito = e.recuperado;
             return Ok(v);
         }
         match v.preparar() {
             Ok(()) => Ok(v),
-            Err(e) => Err((e, v.c.largar())),
+            Err(e) => Err((e, v.c.largar().disco)),
         }
     }
 
-    fn ver_ntfs(c: &mut Cache<D>, f: Formato) -> R<Option<Ntfs>> {
+    fn ver_ntfs(c: &mut Cache<Pendente<D>>, f: Formato) -> R<Option<Estado>> {
         if f != Formato::Ntfs {
             return Ok(None);
         }
         let mut b = [0; 512];
         c.ler(0, &mut b)?;
-        Ntfs::montar(c, &b).map(Some)
+        Estado::montar(c, &b).map(Some)
     }
 
-    fn reconhecer(c: &mut Cache<D>) -> R<Geometria> {
+    fn reconhecer(c: &mut Cache<Pendente<D>>) -> R<Geometria> {
         let mut b = [0; 512];
         c.ler(0, &mut b)?;
         if b[510..] != [0x55, 0xaa] {
@@ -445,7 +448,7 @@ impl<D: Disco> Volume<D> {
         })
     }
 
-    fn exfat(c: &mut Cache<D>, b: &[u8; 512]) -> R<Geometria> {
+    fn exfat(c: &mut Cache<Pendente<D>>, b: &[u8; 512]) -> R<Geometria> {
         let (setor, por_grupo) = (b[108], b[109]);
         let certo = b[11..64].iter().all(|x| *x == 0)
             && (9..=12).contains(&setor)
@@ -916,7 +919,7 @@ impl<D: Disco> Volume<D> {
 
     fn itens_de(&mut self, pasta: &Item) -> R<Vec<Item>> {
         if let Some(n) = &self.ntfs {
-            return n.listar(&mut self.c, pasta.primeiro);
+            return n.n.listar(&mut self.c, pasta.primeiro);
         }
         let g = self.grupos_da_pasta(pasta)?;
         Ok(self.ler_pasta(&g)?.itens)
@@ -924,7 +927,7 @@ impl<D: Disco> Volume<D> {
 
     fn achar(&mut self, pasta: &Item, nome: &[u16]) -> R<Option<Item>> {
         if let Some(n) = &self.ntfs {
-            return n.achar(&mut self.c, pasta.primeiro, nome);
+            return n.n.achar(&mut self.c, pasta.primeiro, nome);
         }
         let itens = self.itens_de(pasta)?;
         let fat = !self.exfat_e();
@@ -1255,8 +1258,22 @@ impl<D: Disco> Volume<D> {
 
     // --- o que os programas usam ---
 
-    pub fn so_leitura(&self) -> bool {
-        self.ntfs.is_some()
+    pub fn so_leitura(&mut self) -> bool {
+        // Se nem isso se consegue ler, também não se grava.
+        self.ntfs.as_mut().is_some_and(|e| !e.aceita(&mut self.c).unwrap_or(false))
+    }
+
+    /// As mudanças em NTFS passam por aqui; o resto deste arquivo trata do FAT32 e do exFAT.
+    fn no_ntfs(&mut self) -> Option<Escrita<'_, D>> {
+        let agora = self.agora.desde_1601();
+        self.ntfs.as_mut().map(|e| Escrita { c: &mut self.c, e, agora })
+    }
+
+    /// Relê o que uma mudança em NTFS trocou em um arquivo aberto.
+    fn reler(&mut self, n: u32) -> R<()> {
+        let (Some(e), Some(no)) = (&self.ntfs, self.nos.get_mut(&n)) else { return Ok(()) };
+        no.dados = e.n.abrir_item(&mut self.c, &mut no.item)?;
+        Ok(())
     }
 
     pub fn formato(&self) -> Formato {
@@ -1265,7 +1282,8 @@ impl<D: Disco> Volume<D> {
 
     /// Bytes livres e o total.
     pub fn espaco(&self) -> (u64, u64) {
-        let livres = u64::from(self.livres) + self.a_soltar.len() as u64;
+        let livres = self.ntfs.as_ref().map_or(self.livres, |e| e.n.livres);
+        let livres = u64::from(livres) + self.a_soltar.len() as u64;
         (livres * self.g.grupo, u64::from(self.g.grupos) * self.g.grupo)
     }
 
@@ -1279,18 +1297,18 @@ impl<D: Disco> Volume<D> {
     }
 
     pub fn disco(&mut self) -> &mut D {
-        self.c.disco()
+        &mut self.c.disco().disco
     }
 
     /// O volume fica como estiver no disco, sem gravar o que falta.
     pub fn largar(self) -> D {
-        self.c.largar()
+        self.c.largar().disco
     }
 
     fn novo_no(&mut self, mut item: Item) -> R<u32> {
         let mut dados = None;
         let grupos = if let Some(n) = &self.ntfs {
-            dados = n.abrir_item(&mut self.c, &mut item)?;
+            dados = n.n.abrir_item(&mut self.c, &mut item)?;
             Vec::new()
         } else {
             self.cadeia(item.primeiro, item.contiguo, if item.pasta() && !self.exfat_e() { 0 } else { item.tamanho })?
@@ -1314,6 +1332,10 @@ impl<D: Disco> Volume<D> {
         };
         let chave = item.chave();
         if let Some((n, no)) = self.nos.iter_mut().find(|n| n.1.item.chave() == chave && !n.1.apagado) {
+            // Outro nome do mesmo arquivo: apagar ou mover por um mexeria no outro.
+            if self.ntfs.is_some() && (no.item.lugares != item.lugares || no.item.nome != item.nome) {
+                return Err(Falha::EmUso);
+            }
             no.aberturas += 1;
             return Ok(*n);
         }
@@ -1322,7 +1344,14 @@ impl<D: Disco> Volume<D> {
 
     /// Cria e abre. O nome não pode existir.
     pub fn criar(&mut self, caminho: &str, atributos: u16) -> R<u32> {
-        self.folga()?;
+        self.criar_com(caminho, atributos, None)
+    }
+
+    /// O mesmo, com as permissões na forma binária, que só o NTFS guarda.
+    pub fn criar_com(&mut self, caminho: &str, atributos: u16, descritor: Option<&[u8]>) -> R<u32> {
+        if self.ntfs.is_none() {
+            self.folga()?;
+        }
         let (pastas, nome) = self.seguir(caminho)?;
         let pasta = pastas.last().expect("tem a raiz").clone();
         if nome.is_empty() {
@@ -1331,6 +1360,11 @@ impl<D: Disco> Volume<D> {
         Self::conferir_nome(&nome)?;
         if self.achar(&pasta, &nome)?.is_some() {
             return Err(Falha::JaExiste);
+        }
+        if let Some(mut e) = self.no_ntfs() {
+            let numero = e.criar(pasta.primeiro, &nome, atributos, descritor)?;
+            let hora = self.agora.desde_1601();
+            return self.novo_no(Item::do_ntfs(nome, atributos, (pasta.primeiro, numero), 0, hora));
         }
         self.sujar()?;
         let mut item = Item {
@@ -1385,6 +1419,9 @@ impl<D: Disco> Volume<D> {
             return Ok(());
         }
         let no = self.nos.remove(&n).expect("conferido");
+        if let Some(mut e) = self.no_ntfs() {
+            return if no.apagado { e.soltar(no.item.primeiro) } else { Ok(()) };
+        }
         if no.apagado {
             self.largar_grupos(&no.grupos);
         } else if no.mudou {
@@ -1469,7 +1506,7 @@ impl<D: Disco> Volume<D> {
         let total = no.item.tamanho.saturating_sub(pos).min(b.len() as u64);
         if let Some(x) = &self.ntfs {
             let d = self.nos.get_mut(&n).and_then(|n| n.dados.as_mut()).ok_or(Falha::Corrompido)?;
-            x.ler(&mut self.c, d, pos, &mut b[..total as usize])?;
+            x.n.ler(&mut self.c, d, pos, &mut b[..total as usize])?;
             return Ok(total as usize);
         }
         let gravados = no.item.valido.saturating_sub(pos).min(total);
@@ -1489,7 +1526,7 @@ impl<D: Disco> Volume<D> {
     pub fn adiantar(&mut self, n: u32, pos: u64, quanto: u64) -> R<()> {
         let Some(no) = self.nos.get(&n) else { return Ok(()) };
         if let Some(x) = &self.ntfs {
-            return no.dados.as_ref().map_or(Ok(()), |d| x.adiantar(&mut self.c, d, pos, quanto));
+            return no.dados.as_ref().map_or(Ok(()), |d| x.n.adiantar(&mut self.c, d, pos, quanto));
         }
         let quanto = no.item.valido.saturating_sub(pos).min(quanto);
         if no.item.pasta() || quanto == 0 || (no.grupos.len() as u64) * self.g.grupo < pos + quanto {
@@ -1502,7 +1539,7 @@ impl<D: Disco> Volume<D> {
     }
 
     fn maior(&self) -> u64 {
-        if self.exfat_e() { i64::MAX as u64 } else { u32::MAX.into() }
+        if self.exfat_e() || self.ntfs.is_some() { i64::MAX as u64 } else { u32::MAX.into() }
     }
 
     /// Diz se dá para o arquivo chegar a `total` bytes.
@@ -1510,11 +1547,16 @@ impl<D: Disco> Volume<D> {
         if self.no(n).item.pasta() {
             return Err(Falha::SoArquivo);
         }
-        if self.ntfs.is_some() {
+        if self.so_leitura() {
             return Err(Falha::SoLeitura);
         }
         if total > self.maior() {
             return Err(Falha::Grande);
+        }
+        if self.ntfs.is_some() {
+            // Um arquivo com buracos pode ocupar menos, mas o que será gravado precisa caber.
+            let faltam = total.saturating_sub(self.no(n).item.tamanho);
+            return if faltam > self.espaco().0 { Err(Falha::Cheio) } else { Ok(()) };
         }
         self.cabe(total.div_ceil(self.g.grupo).saturating_sub(self.no(n).grupos.len() as u64))
     }
@@ -1567,6 +1609,11 @@ impl<D: Disco> Volume<D> {
             return Ok(());
         }
         let fim = pos.checked_add(b.len() as u64).filter(|f| *f <= self.maior()).ok_or(Falha::Grande)?;
+        let numero = self.no(n).item.primeiro;
+        if let Some(mut e) = self.no_ntfs() {
+            e.gravar(numero, pos, b)?;
+            return self.reler(n);
+        }
         self.folga()?;
         self.sujar()?;
         self.garantir(n, fim)?;
@@ -1588,6 +1635,11 @@ impl<D: Disco> Volume<D> {
             return Err(Falha::Grande);
         }
         let antes = self.no(n).item.tamanho;
+        let numero = self.no(n).item.primeiro;
+        if let Some(mut e) = self.no_ntfs() {
+            if total == antes { e.tocar(numero)? } else { e.redimensionar(numero, total)? }
+            return self.reler(n);
+        }
         if total == antes {
             return Ok(());
         }
@@ -1624,12 +1676,44 @@ impl<D: Disco> Volume<D> {
     }
 
     pub fn mudar_atributos(&mut self, n: u32, atributos: u16) -> R<()> {
+        let podem = SO_LEITURA | OCULTO | SISTEMA | ARQUIVO;
+        let antes = &self.no(n).item;
+        let (numero, iguais) = (antes.primeiro, antes.atributos & podem == atributos & podem);
+        if let Some(mut e) = self.no_ntfs() {
+            if iguais {
+                return Ok(());
+            }
+            e.mudar_atributos(numero, atributos & podem)?;
+            return self.reler(n);
+        }
         self.sujar()?;
         let no = self.nos.get_mut(&n).expect("nó aberto");
-        let podem = SO_LEITURA | OCULTO | SISTEMA | ARQUIVO;
         no.item.atributos = atributos & podem | no.item.atributos & !podem;
         no.mudou = true;
         Ok(())
+    }
+
+    /// Se o volume guarda permissões.
+    pub fn tem_permissoes(&self) -> bool {
+        self.ntfs.is_some()
+    }
+
+    /// As permissões na forma binária, se o arquivo tem alguma.
+    pub fn seguranca(&mut self, n: u32) -> R<Option<Vec<u8>>> {
+        let numero = self.no(n).item.primeiro;
+        self.ntfs.as_ref().map_or(Ok(None), |e| e.n.seguranca(&mut self.c, numero))
+    }
+
+    pub fn proteger(&mut self, n: u32, descritor: &[u8]) -> R<()> {
+        let numero = self.no(n).item.primeiro;
+        self.no_ntfs().ok_or(Falha::Parametro)?.proteger(numero, descritor)
+    }
+
+    /// Só no NTFS: o arquivo passa a aceitar buracos ou a ser dos comprimidos.
+    pub fn especial(&mut self, n: u32, qual: u16) -> R<()> {
+        let numero = self.no(n).item.primeiro;
+        self.no_ntfs().ok_or(Falha::Parametro)?.especial(numero, qual)?;
+        self.reler(n)
     }
 
     /// Diz se `apagar` daria certo.
@@ -1650,6 +1734,12 @@ impl<D: Disco> Volume<D> {
             return Ok(());
         }
         self.pode_apagar(n)?;
+        let i = self.no(n).item.clone();
+        if let Some(mut e) = self.no_ntfs() {
+            e.tirar(i.primeiro, i.lugares[0] as u32, &i.nome)?;
+            self.nos.get_mut(&n).expect("nó aberto").apagado = true;
+            return Ok(());
+        }
         self.sujar()?;
         let lugares = self.no(n).item.lugares.clone();
         self.apagar_descricao(&lugares)?;
@@ -1693,6 +1783,14 @@ impl<D: Disco> Volume<D> {
                 return Err(Falha::EmUso);
             }
         }
+        if let Some(mut e) = self.no_ntfs() {
+            let sai = alvo.as_ref().map(|a| (a.primeiro, &a.nome[..]));
+            // Aqui vale a grafia pedida; nos outros formatos, fica a de quem deu lugar.
+            e.renomear(antigo.primeiro, (antigo.lugares[0] as u32, &antigo.nome), (pasta.primeiro, &nome), sai)?;
+            let item = &mut self.nos.get_mut(&n).expect("nó aberto").item;
+            (item.nome, item.lugares[0]) = (nome, pasta.primeiro.into());
+            return Ok(());
+        }
         self.sujar()?;
         let mut item = antigo.clone();
         let mut sobra = Vec::new();
@@ -1734,9 +1832,6 @@ impl<D: Disco> Volume<D> {
 
     /// Avisa o disco, antes da primeira mudança, que o volume está em uso.
     fn sujar(&mut self) -> R<()> {
-        if self.ntfs.is_some() {
-            return Err(Falha::SoLeitura);
-        }
         if self.marcado {
             return Ok(());
         }
@@ -1765,7 +1860,7 @@ impl<D: Disco> Volume<D> {
     }
 
     pub fn pendente(&self) -> bool {
-        self.marcado
+        self.marcado || self.ntfs.as_ref().is_some_and(Estado::pendente)
     }
 
     fn folga(&mut self) -> R<()> {
@@ -1819,6 +1914,9 @@ impl<D: Disco> Volume<D> {
 
     /// Leva tudo ao disco. Quando volta sem falha, nada do que foi feito antes se perde.
     pub fn descarregar(&mut self) -> R<()> {
+        if let Some(mut e) = self.no_ntfs() {
+            return e.descarregar();
+        }
         if !self.marcado {
             return Ok(());
         }

@@ -5,7 +5,7 @@
 use crate::interrupcoes::Quadro;
 use crate::memoria::FIM_DO_USUARIO;
 use crate::processos::{self, agendar, handle, Exec, Opcoes};
-use crate::arquivos::{self, falha, Op as OpArquivo, Pedido};
+use crate::arquivos::{self, falha, DeQuem, Op as OpArquivo, Pedido};
 use crate::{canais, console, despejo, energia, entrada, excecoes, fichas, memoria, rastro, rede, registro, relogio, troca};
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -36,6 +36,7 @@ pub fn tratar(q: &mut Quadro) {
     } else {
         atender(q.rax, [q.rdi, q.rsi, q.rdx, q.r10, q.r8])
     };
+    crate::drivers::atender_fechados();
     q.rax = match r {
         Ok(v) => v,
         Err(e) => e as i64 as u64,
@@ -567,6 +568,8 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
             };
             entrada::mudar_disposicao(nova).map(|d| d as u64).ok_or(Erro::NaoSuportado)
         }
+        140..=146 => crate::maquinas::atender(numero, [a, b, c, d, e]),
+        147..=149 => crate::drivers::atender(numero, [a, b, c, d, e]),
         _ => Err(Erro::ChamadaInvalida),
     }
 }
@@ -582,6 +585,7 @@ fn arquivo(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
     let aqui = |h: u64, acesso: u32| aqui(|x, p| x.arquivo(p, handle(h)?, acesso));
     match numero {
         // Abrir: caminho, tamanho, acesso e compartilhamento, disposição e opções, 1 para herdar.
+        // No último vai junto o endereço das permissões do arquivo novo, que é par, ou zero.
         49 => {
             let Some(disposicao) = Disposicao::de((d >> 32) as u32) else { return Ok(falha(87)) };
             arquivos::pedir(Pedido::novo(OpArquivo::Abrir {
@@ -591,6 +595,7 @@ fn arquivo(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
                 disposicao,
                 opcoes: d as u32,
                 herda: e & 1 != 0,
+                de: DeQuem::agora(fichas::ler_descritor(e & !1)?),
             }))
         }
         // Ler e gravar: arquivo, memória, quantos bytes, posição, estrutura do pedido sem espera.
@@ -653,7 +658,9 @@ fn arquivo(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
             } else {
                 String::new()
             };
-            let op = OpArquivo::NoCaminho { qual: a, a: t, b: segundo, valor: d & 0xffff_ffff };
+            // Ao criar uma pasta, o valor é o endereço das permissões dela, ou zero.
+            let de = DeQuem::agora(if a == 2 { fichas::ler_descritor(d)? } else { None });
+            let op = OpArquivo::NoCaminho { qual: a, a: t, b: segundo, valor: d & 0xffff_ffff, de };
             arquivos::pedir(Pedido { onde: e, n: if a == 6 { d } else { 0 }, ..Pedido::novo(op) })
         }
         // Levar ao disco tudo o que espera.

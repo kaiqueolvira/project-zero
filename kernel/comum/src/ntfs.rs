@@ -8,8 +8,9 @@ use alloc::collections::BTreeSet;
 use alloc::vec;
 use alloc::vec::Vec;
 
-mod diario;
+pub mod diario;
 pub mod gravar;
+pub mod permissoes;
 #[cfg(test)]
 mod testes;
 
@@ -32,7 +33,7 @@ pub const REDIRECIONADO: u16 = 0x400;
 /// Atributos que os programas veem: os comuns, esparso, redirecionado, comprimido e cifrado.
 const VISIVEIS: u16 = SO_LEITURA | OCULTO | SISTEMA | ARQUIVO | 0x80 | 0x100 | 0x200 | REDIRECIONADO | 0x800 | 0x1000 | 0x2000 | 0x4000;
 
-const COMPRIMIDO: u16 = 1;
+pub const COMPRIMIDO: u16 = 1;
 const CIFRADO: u16 = 0x4000;
 /// Listas e pastas maiores que isto só existem em volume estragado.
 const MAXIMO_NA_MEMORIA: u64 = 16 << 20;
@@ -79,6 +80,18 @@ pub struct Dados {
     unidade: u64,
     /// A última unidade aberta, para leituras pequenas não a refazerem.
     aberta: Option<(u64, Vec<u8>)>,
+    /// Os sinais e a unidade como estão no disco, para guardar de volta.
+    sinais: u16,
+    potencia: u16,
+}
+
+impl Dados {
+    fn vazio() -> Self {
+        Dados {
+            dentro: None, trechos: Vec::new(), tamanho: 0, valido: 0, cifrado: false, unidade: 0, aberta: None,
+            sinais: 0, potencia: 0,
+        }
+    }
 }
 
 /// Desfaz a troca que protege o fim de cada setor de um registro.
@@ -187,11 +200,11 @@ impl Entrada<'_> {
     fn curto(&self) -> bool {
         self.chave.get(0x41) == Some(&2)
     }
-    fn item(&self) -> R<Item> {
+    fn item(&self, pasta: u32) -> R<Item> {
         let sinais = n32(self.chave, 0x38)?;
-        let pasta = if sinais & 0x1000_0000 != 0 { PASTA } else { 0 };
+        let e_pasta = if sinais & 0x1000_0000 != 0 { PASTA } else { 0 };
         let tamanho = n64(self.chave, 0x30)?;
-        Ok(Item::do_ntfs(self.nome()?, sinais as u16 & VISIVEIS | pasta, self.numero, tamanho, n64(self.chave, 0x10)?))
+        Ok(Item::do_ntfs(self.nome()?, sinais as u16 & VISIVEIS | e_pasta, (pasta, self.numero), tamanho, n64(self.chave, 0x10)?))
     }
 }
 
@@ -314,9 +327,7 @@ impl Ntfs {
         }
         let mut n = Ntfs {
             grupo, grupos, livres: 0, registro: medida(b[64])?, bloco: medida(b[68])?,
-            tabela: Dados {
-                dentro: None, trechos: Vec::new(), tamanho: 0, valido: 0, cifrado: false, unidade: 0, aberta: None,
-            },
+            tabela: Dados::vazio(),
             maiusculas: Vec::new(),
         };
         // A cópia só é usada quando o original não presta.
@@ -402,16 +413,14 @@ impl Ntfs {
 
     fn abrir(&self, p: &Pedaco) -> R<Dados> {
         let sinais = n16(p.b, 12)? as u16;
-        let mut d = Dados {
-            dentro: None, trechos: Vec::new(), tamanho: 0, valido: 0, cifrado: sinais & CIFRADO != 0, unidade: 0,
-            aberta: None,
-        };
+        let mut d = Dados { cifrado: sinais & CIFRADO != 0, sinais, ..Dados::vazio() };
         if p.b[8] == 0 {
             let v = parte(p.b, n16(p.b, 0x14)?, n32(p.b, 0x10)? as usize)?.to_vec();
             (d.tamanho, d.valido, d.dentro) = (v.len() as u64, v.len() as u64, Some(v));
             return Ok(d);
         }
         (d.tamanho, d.valido) = (n64(p.b, 0x30)?, n64(p.b, 0x38)?);
+        d.potencia = n16(p.b, 0x22)? as u16;
         if d.valido > d.tamanho || d.tamanho > i64::MAX as u64 {
             return Err(Falha::Corrompido);
         }
@@ -643,13 +652,13 @@ impl Ntfs {
     pub fn listar<D: Disco>(&self, c: &mut Cache<D>, pasta: u32) -> R<Vec<Item>> {
         let (raiz, mut blocos) = self.indice(c, pasta)?;
         let (mut v, mut vistos) = (Vec::new(), BTreeSet::new());
-        self.percorrer(c, &raiz[16..], &mut blocos, &mut vistos, &mut v, 0)?;
+        self.percorrer(c, pasta, &raiz[16..], &mut blocos, &mut vistos, &mut v, 0)?;
         Ok(v)
     }
 
     fn percorrer<D: Disco>(
-        &self, c: &mut Cache<D>, b: &[u8], blocos: &mut Option<Dados>, vistos: &mut BTreeSet<u64>, v: &mut Vec<Item>,
-        nivel: u32,
+        &self, c: &mut Cache<D>, pasta: u32, b: &[u8], blocos: &mut Option<Dados>, vistos: &mut BTreeSet<u64>,
+        v: &mut Vec<Item>, nivel: u32,
     ) -> R<()> {
         for e in entradas(b)? {
             if let Some(q) = e.abaixo {
@@ -657,11 +666,11 @@ impl Ntfs {
                     return Err(Falha::Corrompido);
                 }
                 let b = self.bloco_de_nomes(c, blocos, q)?;
-                self.percorrer(c, &b[24..], blocos, vistos, v, nivel + 1)?;
+                self.percorrer(c, pasta, &b[24..], blocos, vistos, v, nivel + 1)?;
             }
             // O Windows também não mostra os arquivos do formato.
             if !e.chave.is_empty() && !e.curto() && e.numero >= PRIMEIRO_COMUM {
-                v.push(e.item()?);
+                v.push(e.item(pasta)?);
             }
         }
         Ok(())
@@ -681,7 +690,7 @@ impl Ntfs {
                     if e.numero < PRIMEIRO_COMUM {
                         return if e.numero == RAIZ { Ok(None) } else { Err(Falha::AcessoNegado) };
                     }
-                    return e.item().map(Some);
+                    return e.item(pasta).map(Some);
                 }
                 if ordem.is_gt() {
                     abaixo = e.abaixo;

@@ -155,3 +155,13 @@ test = false
 name = "pulso"
 path = "src/bin/pulso.rs"
 test = false
+
+[[bin]]
+name = "virtuais"
+path = "src/bin/virtuais.rs"
+test = false
+
+[[bin]]
+name = "drivers"
+path = "src/bin/drivers.rs"
+test = false

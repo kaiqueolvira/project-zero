@@ -10,6 +10,7 @@ pub mod acessos;
 pub mod acpi;
 #[cfg(feature = "kernel")]
 pub mod arquivos;
+pub mod assinatura;
 #[cfg(feature = "kernel")]
 pub mod cache;
 pub mod config;
@@ -25,9 +26,13 @@ pub mod escala;
 pub mod estado;
 pub mod falhas;
 #[cfg(feature = "kernel")]
+pub mod maquina;
+#[cfg(feature = "kernel")]
 pub mod ntfs;
 pub mod paginas;
 pub mod pci;
+#[cfg(feature = "kernel")]
+pub mod pe;
 #[cfg(feature = "kernel")]
 pub mod prioridade;
 #[cfg(feature = "kernel")]

@@ -123,11 +123,17 @@ impl Exec {
 
     /// Fecha no registro as chaves e transações cujo último handle se foi.
     pub fn recolher_chaves(&mut self) {
-        let (soquetes, lista): (Vec<_>, Vec<_>) =
-            self.estado.recolher_chaves().into_iter().partition(|t| matches!(t, Tipo::Soquete(_)));
-        for s in soquetes {
-            if let Tipo::Soquete(n) = s {
-                self.fechar_soquete(n);
+        let (lista, outros): (Vec<_>, Vec<_>) = self
+            .estado
+            .recolher_chaves()
+            .into_iter()
+            .partition(|t| matches!(t, Tipo::Chave { .. } | Tipo::Transacao(_)));
+        for o in outros {
+            match o {
+                Tipo::Soquete(n) => self.fechar_soquete(n),
+                Tipo::Maquina(n) => crate::maquinas::fechar(n),
+                Tipo::Dispositivo(n) => crate::drivers::fechou(n),
+                _ => {}
             }
         }
         if lista.is_empty() {

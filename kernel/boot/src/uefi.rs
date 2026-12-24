@@ -35,7 +35,7 @@ pub struct TabelaSistema {
     pub saida: *mut Texto,
     _handle_erro: Handle,
     _erro: usize,
-    _execucao: usize,
+    pub execucao: *const Execucao,
     pub boot: *mut Servicos,
     pub total_tabelas: usize,
     pub tabelas: *const TabelaExtra,
@@ -130,6 +130,40 @@ const _: () = {
     assert!(core::mem::offset_of!(ModoTela, endereco) == 24);
     assert!(core::mem::offset_of!(InfoTela, passo) == 32);
 };
+
+/// Seção 8: serviços que continuam depois do boot. Só os usamos antes.
+#[repr(C)]
+pub struct Execucao {
+    _cabecalho: [u64; 3],
+    _horas: [usize; 4],
+    _enderecos: [usize; 2],
+    /// Nome, de quem, atributos, tamanho, valor.
+    pub ler_variavel: unsafe extern "efiapi" fn(
+        *const u16,
+        *const Guid,
+        *mut u32,
+        *mut usize,
+        *mut c_void,
+    ) -> Status,
+    _proxima: usize,
+    pub gravar_variavel:
+        unsafe extern "efiapi" fn(*const u16, *const Guid, u32, usize, *const c_void) -> Status,
+    _contador: usize,
+    /// Tipo, situação, tamanho e dados.
+    pub reiniciar: unsafe extern "efiapi" fn(u32, Status, usize, *mut c_void) -> !,
+}
+
+const _: () = {
+    assert!(core::mem::offset_of!(Execucao, ler_variavel) == 72);
+    assert!(core::mem::offset_of!(Execucao, gravar_variavel) == 88);
+    assert!(core::mem::offset_of!(Execucao, reiniciar) == 104);
+};
+
+/// Variáveis do próprio firmware (seção 3.3) e listas do que ele aceita iniciar (32.4.1).
+pub const GLOBAL: Guid =
+    Guid(0x8be4df61, 0x93ca, 0x11d2, [0xaa, 0x0d, 0x00, 0xe0, 0x98, 0x03, 0x2b, 0x8c]);
+pub const BANCO_DE_IMAGENS: Guid =
+    Guid(0xd719b2cb, 0x3d3a, 0x4596, [0xa3, 0xbc, 0xda, 0xd0, 0x0e, 0x67, 0x65, 0x6f]);
 
 /// Seção 9.1.
 #[repr(C)]

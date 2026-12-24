@@ -11,6 +11,9 @@ raiz, lista = sys.argv[1:3]
 b, certo, p = open(lista, "rb").read(), {}, 0
 while True:
     fim = b.index(b"\n", p)
+    if fim == p:
+        p += 1
+        continue
     n, nome = b[p:fim].decode().split(" ", 1)
     p, n = fim + 1, int(n)
     if nome == "livres":

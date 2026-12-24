@@ -1,6 +1,6 @@
 //! Chamadas de segurança: fichas, descritores e auditoria (spec K09).
 
-use crate::arquivos::falha;
+use crate::arquivos::{self, falha, DeQuem, Op as OpArquivo, Pedido};
 use crate::chamadas::{aqui, com_id, curto, ler_bytes};
 use crate::processos::{self, handle, Exec};
 use alloc::boxed::Box;
@@ -43,6 +43,11 @@ pub fn entregar(x: &mut Exec, p: Id, onde: u64, cabe: u64, b: &[u8]) -> Result<u
 /// Põe uma ficha nova em um handle, protegida como manda a de quem a fez.
 fn guardar(x: &mut Exec, p: Id, f: Ficha) -> Result<u64, Erro> {
     x.estado.criar(p, None, Tipo::Ficha(Box::new(f)), DE_FICHA.tudo, false).map(|r| r.0.into())
+}
+
+/// As permissões de um arquivo moram no volume, e só a dona dele as lê.
+fn e_arquivo(h: u64) -> bool {
+    aqui(|x, p| x.arquivo(p, handle(h)?, 0).map(|_| ())).is_ok()
 }
 
 pub fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
@@ -133,6 +138,14 @@ pub fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
             })
         }
         // Ler e trocar partes do descritor de um objeto.
+        64 if e_arquivo(a) => {
+            let quais = curto(b)?;
+            let (objeto, aberto) = aqui(|x, p| {
+                x.estado.descritor_de(p, handle(a)?, quais, None)?;
+                x.arquivo(p, handle(a)?, 0).map(|v| (v.0, v.1))
+            })?;
+            arquivos::pedir(Pedido { objeto, aberto, onde: c, n: d, ..Pedido::novo(OpArquivo::Permissoes { quais }) })
+        }
         64 => aqui(|x, p| {
             let (h, quais) = (handle(a)?, curto(b)?);
             let dados = match x.descritor_da_chave(p, h) {
@@ -143,6 +156,17 @@ pub fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
             .gravar();
             entregar(x, p, c, d, &dados)
         }),
+        65 if e_arquivo(a) => {
+            let (quais, novo) = (curto(b)?, ler_descritor(c)?.ok_or(Erro::Parametro)?);
+            // Medido: os dois sinais juntos dizem que a lista segue a herança automática.
+            let automatica = ler_bytes(c + 7, 1)?[0] & 5 == 5;
+            let (objeto, aberto) = aqui(|x, p| {
+                x.estado.pode_trocar(p, handle(a)?, quais)?;
+                x.arquivo(p, handle(a)?, 0).map(|v| (v.0, v.1))
+            })?;
+            let op = OpArquivo::Proteger { quais, novo, automatica, de: DeQuem::agora(None) };
+            arquivos::pedir(Pedido { objeto, aberto, ..Pedido::novo(op) })
+        }
         65 => {
             let novo = ler_descritor(c)?.ok_or(Erro::Parametro)?;
             aqui(|x, p| {

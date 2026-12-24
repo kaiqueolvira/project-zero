@@ -17,6 +17,7 @@ use basculante_comum::arquivos::{Arquivos, Disposicao, NO_FIM};
 use basculante_comum::cache::{self, FalhaDeDisco};
 use basculante_comum::estado::{Erro, Id, Tipo, TEMPO_ESGOTADO};
 use basculante_comum::rastro::FALHA_DE_DISCO;
+use basculante_comum::seguranca::{Descritor, Ficha};
 use basculante_comum::registro::disco::Guarda;
 use basculante_comum::registro::Registro;
 use basculante_comum::volume::{Falha, Volume};
@@ -48,13 +49,29 @@ pub fn falha(codigo: u32) -> u64 {
     -(1000 + i64::from(codigo)) as u64
 }
 
+/// A ficha de quem pede, copiada na hora do pedido, e as permissões que quer no que criar.
+#[derive(Default, Clone)]
+pub struct DeQuem {
+    pub ficha: Option<Ficha>,
+    pub dado: Option<Descritor>,
+}
+
+impl DeQuem {
+    pub fn agora(dado: Option<Descritor>) -> Self {
+        DeQuem { ficha: com(|x| { let (_, p) = x.quem(); x.estado.valendo(p).cloned() }), dado }
+    }
+}
+
 pub enum Op {
-    Abrir { caminho: String, acesso: u32, compartilha: u32, disposicao: Disposicao, opcoes: u32, herda: bool },
+    Abrir { caminho: String, acesso: u32, compartilha: u32, disposicao: Disposicao, opcoes: u32, herda: bool, de: DeQuem },
     Ler,
     Gravar,
     /// Tamanho, posição e outras coisas de um arquivo aberto.
     NoAberto { qual: u64, valor: u64 },
-    NoCaminho { qual: u64, a: String, b: String, valor: u64 },
+    NoCaminho { qual: u64, a: String, b: String, valor: u64, de: DeQuem },
+    /// Ler ou trocar partes das permissões de um arquivo aberto.
+    Permissoes { quais: u32 },
+    Proteger { quais: u32, novo: Descritor, automatica: bool, de: DeQuem },
     Fechar,
     Descarregar,
     /// Um disco USB ficou pronto, ou saiu o que tinha este número de série.
@@ -93,6 +110,10 @@ impl Op {
             Op::Gravar => Op::Gravar,
             Op::Fechar => Op::Fechar,
             Op::NoAberto { qual, valor } => Op::NoAberto { qual: *qual, valor: *valor },
+            Op::Permissoes { quais } => Op::Permissoes { quais: *quais },
+            Op::Proteger { quais, novo, automatica, de } => {
+                Op::Proteger { quais: *quais, novo: novo.clone(), automatica: *automatica, de: de.clone() }
+            }
             _ => unreachable!("não é de um arquivo aberto"),
         }
     }
@@ -701,8 +722,23 @@ fn atender(
     a: &mut Arq, g: &mut Option<Guarda>, id: u64, p: &Pedido, buf: &mut [u8], numerar: &mut dyn FnMut(u32) -> u32,
 ) -> Result<u64, u32> {
     let codigo = Falha::codigo;
+    // Os pedidos do próprio kernel, como os do registro, não têm ficha.
+    let de = match &p.op {
+        Op::Abrir { de, .. } | Op::NoCaminho { de, .. } | Op::Proteger { de, .. } => de.clone(),
+        _ => DeQuem::default(),
+    };
+    (a.quem, a.dado) = (de.ficha, de.dado);
+    let r = fazer(a, g, id, p, buf, numerar, codigo);
+    (a.quem, a.dado) = (None, None);
+    r
+}
+
+fn fazer(
+    a: &mut Arq, g: &mut Option<Guarda>, id: u64, p: &Pedido, buf: &mut [u8], numerar: &mut dyn FnMut(u32) -> u32,
+    codigo: fn(Falha) -> u32,
+) -> Result<u64, u32> {
     match &p.op {
-        Op::Abrir { caminho, acesso, compartilha, disposicao, opcoes, herda } => {
+        Op::Abrir { caminho, acesso, compartilha, disposicao, opcoes, herda, .. } => {
             let (aberto, existia) = a.abrir(separar(caminho).1, *acesso, *compartilha, *disposicao, *opcoes).map_err(codigo)?;
             // Pode ser mais do que o pedido: excluir ao fechar já dá direito de excluir.
             let acesso = a.acesso(aberto).map_err(codigo)?;
@@ -741,7 +777,12 @@ fn atender(
             }
             .map_err(codigo)
         }
-        Op::NoCaminho { qual, a: c, b, valor } => {
+        Op::Permissoes { quais } => {
+            let b = a.seguranca(p.aberto).map_err(codigo)?.partes(*quais).gravar();
+            entregar(id, p, &b)
+        }
+        Op::Proteger { quais, novo, automatica, .. } => a.proteger(p.aberto, novo, *automatica, *quais).map(|_| 0).map_err(codigo),
+        Op::NoCaminho { qual, a: c, b, valor, .. } => {
             let (c, b) = (separar(c).1, separar(b).1);
             match qual {
             0 => a.excluir(c, false).map(|_| 0),
@@ -830,6 +871,10 @@ fn listar(a: &mut Arq, id: u64, p: &Pedido, caminho: &str) -> Result<u64, u32> {
         b.extend(if i.pasta() { 0 } else { i.tamanho }.to_le_bytes());
         b.extend(nome.as_bytes());
     }
+    entregar(id, p, &b)
+}
+
+fn entregar(id: u64, p: &Pedido, b: &[u8]) -> Result<u64, u32> {
     if b.len() as u64 > p.n {
         return Err(CABE_POUCO);
     }
@@ -837,7 +882,7 @@ fn listar(a: &mut Arq, id: u64, p: &Pedido, caminho: &str) -> Result<u64, u32> {
         if !x.vivo(id) {
             return Err(CANCELADO);
         }
-        x.copiar_ao_usuario(p.processo, p.onde, &b).map_err(|_| SEM_ACESSO_A_MEMORIA)
+        x.copiar_ao_usuario(p.processo, p.onde, b).map_err(|_| SEM_ACESSO_A_MEMORIA)
     })?;
     Ok(b.len() as u64)
 }

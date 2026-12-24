@@ -32,7 +32,7 @@ impl From<Recusa> for Erro {
 impl Tipo {
     pub fn mapa(&self) -> &'static Mapa {
         match self {
-            Tipo::Evento { .. } | Tipo::Arquivo { .. } | Tipo::Soquete(_) => &DE_EVENTO,
+            Tipo::Evento { .. } | Tipo::Arquivo { .. } | Tipo::Soquete(_) | Tipo::Maquina(_) | Tipo::Dispositivo(_) => &DE_EVENTO,
             Tipo::Mutex { .. } => &DE_MUTEX,
             Tipo::Semaforo { .. } => &DE_SEMAFORO,
             Tipo::Temporizador { .. } => &DE_TEMPORIZADOR,
@@ -237,10 +237,8 @@ impl Estado {
         Ok(())
     }
 
-    /// Como fica o descritor `atual` depois da troca, se o handle a permite.
-    pub fn trocar_descritor(
-        &self, processo: Id, handle: u32, quais: u32, novo: &Descritor, atual: Option<&Descritor>,
-    ) -> Result<Descritor, Erro> {
+    /// Se o handle permite trocar estas partes.
+    pub fn pode_trocar(&self, processo: Id, handle: u32, quais: u32) -> Result<Id, Erro> {
         let h = self.handle(processo, handle)?;
         let mut falta = 0;
         for (parte, direito) in [
@@ -250,11 +248,16 @@ impl Estado {
                 falta |= direito & !h.acesso;
             }
         }
-        if falta != 0 {
-            return Err(Erro::AcessoNegado);
-        }
+        if falta != 0 { Err(Erro::AcessoNegado) } else { Ok(h.objeto) }
+    }
+
+    /// Como fica o descritor `atual` depois da troca, se o handle a permite.
+    pub fn trocar_descritor(
+        &self, processo: Id, handle: u32, quais: u32, novo: &Descritor, atual: Option<&Descritor>,
+    ) -> Result<Descritor, Erro> {
+        let objeto = self.pode_trocar(processo, handle, quais)?;
         Ok(match self.valendo(processo) {
-            Some(f) => f.trocar_partes(atual.unwrap_or(&Descritor::default()), novo, quais, self.objetos[&h.objeto].tipo.mapa())?,
+            Some(f) => f.trocar_partes(atual.unwrap_or(&Descritor::default()), novo, quais, self.objetos[&objeto].tipo.mapa())?,
             None => novo.clone(),
         })
     }

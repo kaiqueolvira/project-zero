@@ -381,6 +381,17 @@ pub fn abrir_arquivo(caminho: &str, acesso: u32, compartilha: u32, disposicao: u
         0,
     ])
 }
+/// O mesmo, com as permissões do arquivo que for criado.
+pub fn abrir_arquivo_com(caminho: &str, acesso: u32, disposicao: u32, g: Guarda) -> i64 {
+    assert!(g.addr().is_multiple_of(2));
+    chamar5(49, [
+        caminho.as_ptr() as u64,
+        caminho.len() as u64,
+        u64::from(acesso) | u64::from(COMPARTILHA_TUDO) << 32,
+        u64::from(disposicao) << 32,
+        g as u64,
+    ])
+}
 pub fn ler_arquivo(h: i64, b: &mut [u8], pos: u64) -> i64 {
     chamar5(50, [h as u64, b.as_mut_ptr() as u64, b.len() as u64, pos, 0])
 }

@@ -17,6 +17,7 @@ mod despejo;
 mod disco;
 mod dispositivo;
 mod dispositivos;
+mod drivers;
 mod e1000;
 mod energia;
 mod entrada;
@@ -26,6 +27,7 @@ mod fichas;
 mod firmware;
 mod fonte;
 mod interrupcoes;
+mod maquinas;
 mod memoria;
 mod monte;
 mod nvme;
@@ -95,6 +97,7 @@ extern "C" fn entrada_kernel(e: *const Entrega) -> ! {
     }
     let (execucao, acesso) = cpu::proteger_do_usuario();
     diga!("proteção contra programas: execução {execucao}, acesso {acesso}");
+    maquinas::iniciar();
     let teste = e.opcoes & OPCAO_TESTE != 0;
     let modulos = &e.modulos[..(e.total_modulos as usize).min(MAXIMO_MODULOS)];
     processos::iniciar(modulos, teste);
