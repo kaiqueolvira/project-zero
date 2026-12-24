@@ -64,6 +64,7 @@ As regras dos 144 fusos em `fusos.rs` foram **medidas** por `ferramentas/fusos.p
 - **D4** Um fuso criado no Linux, ou mais novo que a tabela, vira UTC. A tabela é a do Windows medido; o Marrocos em 2026 e Cuba e Manitoba no fim de 2026 já diferem dos dados da IANA de 2026.
 - **D5** Para a thread principal de outro processo, os tempos são os do processo inteiro.
 - **D6** O erro 1314 de R17 foi escrito pela documentação: não tentamos acertar o relógio da máquina de teste.
+- **D7** `GetSystemTimeAdjustment` diz sempre que o ajuste periódico está ligado. No Windows isso depende do serviço de hora: antes do primeiro acerto depois de ligar a máquina, ele diz que está desligado. O teste só confere que o valor é 0 ou 1.
 
 ## Critérios de aceite
 - [x] Datas iguais de 1601 a 2100: um instante por dia, ida e volta, mais os extremos.
