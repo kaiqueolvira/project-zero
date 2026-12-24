@@ -150,7 +150,7 @@ def caso_editar(pasta):
         for t in [*"teste", "ret", *"800x600", "ret"]:
             m.tecla(t)
         assert m.esperar_fim() == CERTO
-        tem(m.texto(), "kernel reserva no ar")
+        tem(m.texto(), "kernel reserva no ar", "tela: 800 x 600")
 
 
 def caso_modo_de_tela(pasta):

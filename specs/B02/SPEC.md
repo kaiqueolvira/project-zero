@@ -31,8 +31,8 @@ Formato próprio. Teclado: UEFI Specification 2.10, seção 12.3.
 ## Critérios de aceite
 - [x] Cada erro de R5 é detectado, com a linha certa.
 - [x] Escolhe entre dois kernels pela tecla (caso `menu`) e pelo tempo (caso `padrao`).
-- [ ] Edita o kernel, as opções e a tela pelo menu, com desistência e valor errado no caminho (caso `editar`).
-- [ ] A escolha de uma partida é o padrão da seguinte (caso `lembrar`).
+- [x] Edita o kernel, as opções e a tela pelo menu, com desistência e valor errado no caminho (caso `editar`).
+- [x] A escolha de uma partida é o padrão da seguinte (caso `lembrar`).
 - [ ] Spec revisada por uma pessoa.
 
 ## Revisão
