@@ -34,7 +34,7 @@ Nenhuma DLL chama o sistema hospedeiro diretamente. Trocar de backend não pode 
 | 5 | Linux como primeiro hospedeiro das DLLs | Permite rodar um `.exe` sem kernel próprio | Proposta |
 | 6 | Identidade visual própria | Compatibilidade não exige copiar aparência | Fixa |
 | 7 | Codinome Basculante | O nome final precisa de busca de marca | Provisória |
-| 8 | DLLs acima da `kernel32` são arquivos PE nossos, em `sistema/`, que só usam a `kernel32` | O mesmo arquivo roda no Linux, no kernel próprio e no Windows, onde é comparado com o original | Proposta |
+| 8 | DLLs acima da `kernel32` e os utilitários são arquivos PE nossos, em `sistema/`, que só usam a `kernel32` | O mesmo arquivo roda no Linux, no kernel próprio e no Windows, onde é comparado com o original | Proposta |
 
 As decisões 3 e 4 têm um custo assumido: tudo é escrito do zero, então o caminho até um sistema usável é bem mais longo.
 
@@ -46,7 +46,7 @@ specs/<ID>/      spec, experimentos e exceções de cada parte
 crates/formatos/ F01 a F10, sem dependência de sistema
 crates/plataforma/
 crates/dlls/     uma por DLL compatível
-sistema/         DLLs em arquivo: ucrtbase, vcruntime140 (workspace à parte, sem biblioteca padrão)
+sistema/         DLLs em arquivo: ucrtbase, vcruntime140; e os utilitários `.exe` (workspace à parte, sem biblioteca padrão)
 ferramentas/     geradores de tabelas
 kernel/          trilha K
 testes/          testes diferenciais e resultados de referência

@@ -75,6 +75,9 @@ Um programa em C ligado à biblioteca C do sistema (`ucrtbase.dll` e `vcruntime1
 
 - **R30** `_y1(x)` dá `-inf`, com aviso de excesso e sem `errno`, quando `1/x` estoura (x até 5,56e-309), embora o valor exato ainda caiba. `_yn` dá infinito na primeira ordem que estoura e na seguinte, e NaN negativo, com aviso de inválido e de excesso, da segunda em diante. `_jn` com ordem acima de x tem a mesma fronteira: 0 com aviso de excesso, depois NaN; o sinal do 0 é o de `_j0` dividido pelo infinito da conta. Nada disso anota `errno`.
 
+### Ordenação
+- **R31** `qsort` e `qsort_s` pedem as mesmas comparações, na mesma sequência, e deixam os itens iguais na mesma ordem que o Windows. Medido em 3.000 listas (E3 da [U06](../U06/SPEC.md)); o teste `biblio` confere a sequência e a ordem.
+
 ### `__try` e saltos
 - **R29** `longjmp` roda os `__finally` do caminho. Medido com programas compilados pelo `clang`.
 

@@ -1,7 +1,6 @@
 //! `qsort`, `bsearch` e parentes.
 
 use crate::base::*;
-use alloc::vec::Vec;
 use core::ptr::null_mut;
 
 type Compara = unsafe extern "C-unwind" fn(*const u8, *const u8) -> i32;
@@ -13,64 +12,16 @@ unsafe fn trocar(a: *mut u8, b: *mut u8, t: usize) {
     }
 }
 
-/// Ordenação rápida com inserção nos trechos pequenos. A pilha é explícita e nunca passa de 64.
+/// Mesmas comparações e trocas que o Windows, medidas: ver R31 da A07.
+#[path = "../../utilitarios/src/ordem.rs"]
+#[allow(dead_code)]
+mod medida;
+
 unsafe fn ordenar(v: *mut u8, n: usize, t: usize, c: &dyn Fn(*const u8, *const u8) -> i32) {
-    let mut pilha: Vec<(usize, usize)> = Vec::with_capacity(64);
-    if n > 1 {
-        pilha.push((0, n))
-    }
     let item = |i: usize| v.add(i * t);
-    while let Some((mut a, mut b)) = pilha.pop() {
-        while b - a > 8 {
-            let meio = a + (b - a) / 2;
-            // Mediana de três vai para a primeira posição.
-            if c(item(a), item(meio)) > 0 {
-                trocar(item(a), item(meio), t)
-            }
-            if c(item(a), item(b - 1)) > 0 {
-                trocar(item(a), item(b - 1), t)
-            }
-            if c(item(meio), item(b - 1)) > 0 {
-                trocar(item(meio), item(b - 1), t)
-            }
-            trocar(item(a), item(meio), t);
-            let (mut i, mut j) = (a, b);
-            loop {
-                loop {
-                    i += 1;
-                    if i >= b || c(item(i), item(a)) >= 0 {
-                        break;
-                    }
-                }
-                loop {
-                    j -= 1;
-                    if j <= a || c(item(j), item(a)) <= 0 {
-                        break;
-                    }
-                }
-                if i >= j {
-                    break;
-                }
-                trocar(item(i), item(j), t);
-            }
-            trocar(item(a), item(j), t);
-            // O trecho maior espera; o menor continua, e a pilha fica curta.
-            if j - a > b - j - 1 {
-                pilha.push((a, j));
-                a = j + 1
-            } else {
-                pilha.push((j + 1, b));
-                b = j
-            }
-        }
-        for i in a + 1..b {
-            let mut j = i;
-            while j > a && c(item(j - 1), item(j)) > 0 {
-                trocar(item(j - 1), item(j), t);
-                j -= 1
-            }
-        }
-    }
+    medida::por_lugar(n, &|a, b| c(item(a), item(b)), &|a, b| {
+        trocar(item(a), item(b), t)
+    })
 }
 unsafe fn procurar(
     k: *const u8,

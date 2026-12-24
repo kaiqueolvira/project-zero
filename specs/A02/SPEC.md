@@ -74,7 +74,7 @@ Pipes com nome, grupos de processos (jobs), abrir `.bat`, consoles (ver [A04](..
 - Cada programa aberto é outro processo do carregador no hospedeiro.
 - Só arquivos, pipes e canais passam para outro processo. Eventos, mutex, semáforos e handles de processo ainda não.
 - `OpenProcess` só acha o próprio processo e os que ele abriu.
-- Ainda não há pastas do sistema na procura, e o `PATH` do hospedeiro não é traduzido.
+- Das pastas do sistema, a procura só conhece a `System32`, e o `PATH` do hospedeiro não é traduzido.
 - Um programa aceito na criação, mas que usa função que ainda não temos, termina com 0xc0000139.
 - As outras opções da lista de atributos são aceitas e ignoradas.
 - `SuspendThread` só funciona em thread que ainda não começou ou na própria. Nas outras, falha com erro 120; no Windows, funciona.

@@ -204,6 +204,7 @@ fn procurar(nome: &str) -> Option<(String, Caminho, Tipo)> {
     let mut pastas = [pasta]
         .into_iter()
         .chain((!so_no_caminho).then_some("."))
+        .chain([crate::caminhos::SISTEMA])
         .chain(caminho.split(';').map(|p| p.trim_matches('"')))
         .filter(|p| !p.is_empty());
     pastas.find_map(|p| achar(&format!("{p}\\{nome}")))

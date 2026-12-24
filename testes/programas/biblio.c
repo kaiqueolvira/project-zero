@@ -22,6 +22,8 @@ static void calado(const wchar_t *a, const wchar_t *b, const wchar_t *c, unsigne
 static int chamadas;
 static int cresce(const void *a, const void *b) { chamadas++; return *(const int *)a - *(const int *)b; }
 static int por_dezena(const void *a, const void *b) { return *(const int *)a / 10 - *(const int *)b / 10; }
+static unsigned pedidos;
+static int anota(const void *a, const void *b) { int x = *(const int *)a, y = *(const int *)b; pedidos = pedidos * 31 + x * 100 + y; return x / 10 - y / 10; }
 static int com_ctx(void *c, const void *a, const void *b) { ++*(int *)c; return *(const int *)b - *(const int *)a; }
 static void ordenar(void) {
     puts("ordem"); int v[200], x = 1;
@@ -33,6 +35,11 @@ static void ordenar(void) {
     int s[] = {1, 3, 5, 7, 9, 11}; for (int i = 0; i < 13; i++) { int *p = bsearch(&i, s, 6, 4, cresce); printf(" %d", p ? (int)(p - s) : -1); } puts("");
     unsigned n = 6; int novo = 4; int g[8] = {1, 3, 5, 7, 9, 11}; int *p = _lfind(&novo, g, &n, 4, cresce); printf("  lfind %d", p ? 1 : 0); p = _lsearch(&novo, g, &n, 4, cresce); printf(" lsearch %d %u %d\n", (int)(p - g), n, g[6]);
     int m[] = {31, 12, 35, 18, 11, 39}; qsort(m, 6, 4, por_dezena); for (int i = 0; i < 6; i++) printf(" %d", m[i] / 10); puts("");
+    // A ordem dos iguais e a sequência das comparações.
+    for (int n = 2; n < 120; n += n < 24 ? 1 : 19) {
+        for (int i = 0; i < n; i++) v[i] = ((x = x * 1103515245 + 12345) >> 16 & 7) * 10 + i % 10;
+        pedidos = 0; qsort(v, n, 4, anota); printf("  %d %08x", n, pedidos); for (int i = 0; i < n && n < 24; i++) printf(" %d", v[i]); puts("");
+    }
     I(abs(-5)); I(labs(-7)); I(_abs64(-9)); div_t d = div(-17, 5); ldiv_t l = ldiv(17, -5); lldiv_t q = lldiv(-17, -5); printf("  div %d %d %ld %ld %lld %lld\n", d.quot, d.rem, l.quot, l.rem, q.quot, q.rem);
     srand(1); for (int i = 0; i < 6; i++) printf(" %d", rand()); srand(12345); for (int i = 0; i < 6; i++) printf(" %d", rand()); puts("");
     printf("  %x %x %llx %x %x %llx\n", _rotl(0x80000001, 4), _rotr(0x80000001, 4), _rotl64(0x8000000000000001, 4), _byteswap_ushort(0x1234), (unsigned)_byteswap_ulong(0x12345678), _byteswap_uint64(0x123456789abcdef0));

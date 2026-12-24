@@ -35,6 +35,7 @@ TODOS += ("paginas:maus", *(f"paginas:tudo:{v}" for v in range(4)), "paginas:sor
 TODOS += ("idiomas:maus", "idiomas:tela", "idiomas:listas", "idiomas:codigos", *(f"idiomas:nomes:{v}" for v in range(8)), "idiomas:nomes:3:409", *(f"idiomas:sorteio:{v}" for v in range(1, 7)), "idiomas:sorteio:7:409")
 TODOS += ("moldes:maus", "moldes:bytes", *(f"moldes:calendarios:{v}" for v in range(8)), *(f"moldes:{g}:{v}" for g in ("datas", "horas", "duracoes", "numeros", "listas") for v in range(1, 5)))
 TODOS += (*(f"lugares:{v}" for v in "maus tudo grupos versoes opcoes linguas".split()), *(f"lugares:sorteio:{v}" for v in range(1, 5)))
+TODOS += ("utilitarios",)
 NO_TERMINAL = RAIZ / "testes/diferencial/terminal.py"
 ESCOLHIDOS = [t for p in PEDIDOS for t in ([t for t in TODOS if p in (t, t.split(":")[0])] or [p])] if PEDIDOS else TODOS
 ESCOLHIDOS = [t for t in ESCOLHIDOS if t != "registro_nosso"]  # não tem o que comparar no Windows
@@ -112,7 +113,7 @@ def main():
     # O Windows cai em _spawnve quando falta a variável oculta da pasta, que o cmd sempre cria (E4 da A07).
     ctypes.windll.kernel32.SetEnvironmentVariableW("=C:", "C:\\")
     binario = RAIZ / f"target/x86_64-unknown-linux-musl/{os.environ.get('PERFIL', 'release')}/basculante"
-    dlls = [no_linux(p) for p in sorted((RAIZ / "target/sistema/x86_64-pc-windows-msvc/release").glob("*.dll")) if not p.name.startswith("nossa")]
+    dlls = [no_linux(p) for p in sorted((RAIZ / "target/sistema/x86_64-pc-windows-msvc/release").glob("*.[de][lx][le]")) if not p.name.startswith("nossa")]
     # Os dois sistemas trabalham ao mesmo tempo.
     fila_windows = concurrent.futures.ThreadPoolExecutor(JUNTOS)
     pedidos = {p: fila_windows.submit(no_windows, exe(p), argumentos(p), ENTRADA.get(p, b"")) for p in ESCOLHIDOS}

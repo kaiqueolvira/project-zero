@@ -2,7 +2,7 @@
 # rodam em qualquer base (Linux, kernel próprio ou o próprio Windows, para comparar).
 [workspace]
 resolver = "2"
-members = ["ucrtbase", "vcruntime140", "vcruntime140_1"]
+members = ["utilitarios", "ucrtbase", "vcruntime140", "vcruntime140_1"]
 
 [workspace.package]
 version = "0.1.0"

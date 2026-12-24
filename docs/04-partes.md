@@ -36,7 +36,7 @@ Uma linha por parte do [mapa](01-mapa-do-sistema.md). Quando a parte começa, as
 | A07 | Biblioteca C universal | A01, A02, A03, A06 | Memória; texto; arquivos; matemática; início | Programa C comum roda sem mudança | parcial |
 | A08 | Tempo e fusos horários | N01 | Funções de fuso da `advapi32` | Datas iguais de 1601 a 2100 | parcial |
 | U02 | Interpretador de comandos compatível com `.bat` | A01, A02, A04 | Análise; variáveis; laços; redirecionamento | Mesma saída em scripts de teste | a fazer |
-| U06 | Utilitários de linha de comando | A01, A02 | Arquivos; processos; rede, só depois de R02 | Mesmos resultados nos casos de teste | a fazer |
+| U06 | Utilitários de linha de comando | A01, A02 | Arquivos; processos; rede, só depois de R02 | Mesmos resultados nos casos de teste | parcial |
 
 ## Fase 3 · Serviços e comunicação
 
