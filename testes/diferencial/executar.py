@@ -17,7 +17,7 @@ TODOS += ("excecoes", "excecoes_cpp", "desenrolar", "threads", "threads_cpp", *(
 HEAP = "criar blocos andar global_ local_ dobro dobro_nao dobro_filtro meio torto vizinho passou valida depois segue de_fora de_outro antes raspao realoca realoca_nao grande heap_nulo heap_solto destroi_dobro destroi_processo destroi_nulo global handle_meio handle_do_handle c_dobro".split()
 TODOS += (*(f"heap:{v}" for v in HEAP), *(f"moveis:{v}" for v in range(1, 5)), "transicoes", "heap_threads")
 TODOS += (*(f"memoria:{v}" for v in "alocar proteger consultar guarda copiar maus info".split()), "memoria_protecao", *(f"memoria_sorteio:{v}" for v in range(1, 5)), *(f"mapas:{v}" for v in "memoria proteger arquivo nomes ponteiro limites".split()))
-TODOS += ("acesso", "modulos", *(f"recursos:{v}" for v in "procurar modulo listar dados opcoes maus".split()))
+TODOS += ("acesso", "modulos", *(f"recursos:{v}" for v in "procurar modulo linguas listar dados opcoes maus".split()))
 # Com a biblioteca C em DLL: no Windows, a dele; no Linux, a nossa.
 FIM = "comum exit _exit quick processo abort abort3 abortsig raise raise2 segv segvdfl ign fpe thread cexit inval args".split()
 TODOS += tuple(f"{t.split(':')[0]}_md{t[len(t.split(':')[0]):]}" for t in TODOS if t.split(":")[0] in ("ola_c", "linguagem", "arquivos_c", "excecoes", "desenrolar", "threads", "processos", "fatal"))
@@ -34,6 +34,7 @@ TODOS += ("ordem:maus", "ordem:versoes", *(f"ordem:textos:{v}" for v in range(8)
 TODOS += ("paginas:maus", *(f"paginas:tudo:{v}" for v in range(4)), "paginas:sorteio:1", "paginas:sorteio:2")
 TODOS += ("idiomas:maus", "idiomas:tela", "idiomas:listas", "idiomas:codigos", *(f"idiomas:nomes:{v}" for v in range(8)), "idiomas:nomes:3:409", *(f"idiomas:sorteio:{v}" for v in range(1, 7)), "idiomas:sorteio:7:409")
 TODOS += ("moldes:maus", "moldes:bytes", *(f"moldes:calendarios:{v}" for v in range(8)), *(f"moldes:{g}:{v}" for g in ("datas", "horas", "duracoes", "numeros", "listas") for v in range(1, 5)))
+TODOS += (*(f"lugares:{v}" for v in "maus tudo grupos versoes opcoes linguas".split()), *(f"lugares:sorteio:{v}" for v in range(1, 5)))
 NO_TERMINAL = RAIZ / "testes/diferencial/terminal.py"
 ESCOLHIDOS = [t for p in PEDIDOS for t in ([t for t in TODOS if p in (t, t.split(":")[0])] or [p])] if PEDIDOS else TODOS
 ESCOLHIDOS = [t for t in ESCOLHIDOS if t != "registro_nosso"]  # não tem o que comparar no Windows
@@ -44,6 +45,7 @@ ARGUMENTOS["linguagem_md"] = ARGUMENTOS["linguagem"]
 ENTRADA = {p: b"um\ndois\nsem quebra" for p in ("arquivos_c", "arquivos_c_md")}
 # Cada programa roda numa pasta nova e vazia, com o mesmo nome nos dois sistemas.
 PASTA = "teste"
+SEM_JANELA = 0x08000000  # terminal só dele: troca a página, que é de todos os programas do mesmo terminal
 JUNTOS = 6  # programas ao mesmo tempo em cada sistema
 NUMA_PASTA = f'd=$(mktemp -d) && mkdir "$d/{PASTA}" && cd "$d/{PASTA}" && BASCULANTE_DADOS="$d/dados" "$@"; r=$?; cd /; rm -rf "$d"; exit $r'
 TESTE = "BASCULANTE_TESTE"; VALOR = "ação €"
@@ -60,7 +62,7 @@ def rodar(cmd, prazo=60, entrada=b""):
     return r.returncode, r.stdout, r.stderr
 def no_windows(nome, args=(), entrada=b""):
     """Código da thread principal, saída e erro. O do processo varia quando a entrada devolve (E1 da N01)."""
-    if nome == "console.exe": return rodar([sys.executable, str(NO_TERMINAL), "50", str(compilar.SAIDA / nome), *args])
+    if nome == "console.exe": return rodar([sys.executable, str(NO_TERMINAL), "240", str(compilar.SAIDA / nome), *args], 270)  # com a máquina cheia, o console do Windows passa de um minuto
     # O Windows às vezes demora a encerrar um processo, que segura a pasta; isso não muda o resultado.
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as raiz, tempfile.TemporaryFile() as s, tempfile.TemporaryFile() as e, tempfile.TemporaryFile() as i:
         i.write(entrada); i.seek(0); pasta = pathlib.Path(raiz, PASTA); pasta.mkdir()
@@ -69,7 +71,7 @@ def no_windows(nome, args=(), entrada=b""):
         for h in (si.hStdInput, si.hStdOutput, si.hStdError): os.set_handle_inheritable(h, True)
         # Só os três canais: um handle herdado a mais guardaria o número que tem aqui, e um teste de handle inválido o acharia válido.
         si.lpAttributeList = {"handle_list": [si.hStdInput, si.hStdOutput, si.hStdError]}
-        processo, thread, _, _ = _winapi.CreateProcess(str(compilar.SAIDA / nome), subprocess.list2cmdline([nome, *args]), None, None, True, 0, None, str(pasta), si)
+        processo, thread, _, _ = _winapi.CreateProcess(str(compilar.SAIDA / nome), subprocess.list2cmdline([nome, *args]), None, None, True, SEM_JANELA if nome == "lugares.exe" else 0, None, str(pasta), si)
         try:
             if _winapi.WaitForSingleObject(thread, 60000): raise TimeoutError(nome)
             codigo = ctypes.c_uint32()

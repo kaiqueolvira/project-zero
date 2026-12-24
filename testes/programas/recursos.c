@@ -42,10 +42,22 @@ static void listar(void *m) {
     parar = 2; T(EnumResourceTypesW(m, tipo, 1)); T(EnumResourceNamesW(m, N(10), nome, 1)); T(EnumResourceLanguagesW(m, N(10), N(1), idioma, 1)); parar = 0; T(EnumResourceNamesW(m, N(10), com_erro, 1));
     for (u32 o = 0; o <= 0x20; o = o ? o * 2 : 1) { T(EnumResourceNamesExW(m, N(300), nome, 1, o, 0)); T(EnumResourceTypesExW(m, tipo, 1, o, 0)); T(EnumResourceLanguagesExW(m, N(10), N(5), idioma, 1, o, 0)); } T(EnumResourceNamesExW(m, N(300), nome, 1, 1, 0x409)); T(EnumResourceLanguagesExW(m, N(10), N(5), idioma, 1, 1, 0x409)); T(EnumResourceTypesW(m, 0, 1)); T(EnumResourceNamesW(m, N(10), 0, 1));
 }
+/* Os idiomas que querem dizer "o do usuário" seguem as línguas preferidas da thread e do processo. */
+API int SetThreadPreferredUILanguages(u32, const W *, u32 *); API int SetProcessPreferredUILanguages(u32, const W *, u32 *);
+static void linguas(void) {
+    static const W *const T_[] = {L("fr-FR\0"), L("fr-CA\0"), L("ja-JP\0de-DE\0"), L("de-DE\0fr-FR\0"), L("pt-PT\0"), L("en-GB\0"), L("ko-KR\0"), L("en\0"), L("fr\0"), L("de-DE_phoneb\0"), L("x-IV_mathan\0"), L("aa\0ja-JP\0"), L("sr-Latn-RS\0en-US\0"), L("ar-SA\0ja-JP\0")};
+    static const W I[] = {0, 0x400, 0x800, 0x409, 0x80c, 0xc00, 0x1000, 0x1400, 0x2000, 0x5000, 0xfc00, 0x7f}; u32 n;
+    for (int k = 0; k < 42; k++) {
+        SetThreadPreferredUILanguages(1, 0, &n); SetThreadPreferredUILanguages(0, 0, &n); SetProcessPreferredUILanguages(0, 0, &n);
+        if (k < 28) SetThreadPreferredUILanguages(8, T_[k % 14], &n); if (k >= 28) SetProcessPreferredUILanguages(8, T_[k % 14], &n); if (k >= 14 && k < 28) SetThreadPreferredUILanguages(0x100, 0, &n);
+        for (int r = 0; r <= 37; r = r == 5 ? 20 : r + 1) for (int i = 0; i < 12; i++) { char s[40]; sprintf(s, "%d: %d idioma %x", k, r, I[i]); SetLastError(0xabcd); void *x = FindResourceExW(0, N(10), N(r), I[i]); ver(s, 0, x); }
+    }
+}
 int main(int c, char **a) {
     static char fora[1 << 16]; setvbuf(stdout, fora, _IOFBF, sizeof fora); eu = GetModuleHandleW(0); const char *q = c > 1 ? a[1] : "";
     if (!strcmp(q, "procurar")) procurar(0);
     if (!strcmp(q, "modulo")) procurar(eu);
+    if (!strcmp(q, "linguas")) linguas();
     if (!strcmp(q, "listar")) { listar(0); puts("eu"); listar(eu); }
     if (!strcmp(q, "dados")) { static const u32 O[] = {2, 0x20, 0x40, 0x22}; for (int i = 0; i < 4; i++) { SetLastError(0xabcd); eu = LoadLibraryExW(L("so_recursos.dll"), 0, O[i]); printf("opções %x: %d resto %d\n", O[i], eu != 0, (int)((u64)eu & 3)); procurar(eu); listar(eu); void *r = FindResourceW(eu, N(1), N(10)); u32 *x = (u32 *)r; V((u8 *)x > eu && (u8 *)x < eu + 0x10000); V(x[1]); V(LoadResource(eu, r) != 0); V(FreeLibrary(eu)); F(eu, FindResourceW(eu, N(1), N(10))); }
         SetLastError(0xabcd); eu = LoadLibraryExW(L("so_recursos.dll"), 0, 0); printf("carregada: %d\n", eu != 0); F(eu, FindResourceW(eu, L("nome"), N(10))); T(EnumResourceTypesW(eu, tipo, 1)); W cam[300]; GetModuleFileNameW(0, cam, 300); V(LoadLibraryExW(cam, 0, 2) == GetModuleHandleW(0)); }

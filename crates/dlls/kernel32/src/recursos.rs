@@ -162,26 +162,16 @@ fn idiomas(modulo: usize, tipo: &Id, nome: &Id) -> Result<Nivel, u32> {
     nomes.descer(nome).ok_or(ERRO_NOME_NAO_ACHADO)
 }
 
-const INGLES: u16 = 0x409;
-
-/// Medido: um idioma pedido só cede para o neutro da mesma língua e para o sem idioma. Os três
-/// valores que querem dizer "o do usuário" passam pelo dele, pelo inglês e pelo primeiro que houver.
-fn escolher(tem: &[u16], pedido: u16, usuario: u16) -> Option<usize> {
-    let so_a_lingua = |i: u16| i & 0x3ff;
-    let preferidos: &[u16] = if matches!(pedido, 0 | 0x400 | 0x800) {
-        &[
-            pedido,
-            usuario,
-            so_a_lingua(usuario),
-            INGLES,
-            so_a_lingua(INGLES),
-        ]
-    } else {
-        &[pedido, so_a_lingua(pedido), 0]
-    };
-    let achar = |i: &u16| tem.iter().position(|t| t == i);
-    let achado = preferidos.iter().find_map(achar);
-    achado.or((preferidos.len() == 5 && !tem.is_empty()).then_some(0))
+/// Medido: um idioma pedido só cede para o neutro da mesma língua e para o sem idioma. Os códigos sem língua, que querem
+/// dizer "o do usuário", passam pelas línguas preferidas da thread e pelo primeiro que houver.
+fn escolher(tem: &[u16], pedido: u16, preferidas: impl FnOnce() -> Vec<u16>) -> Option<usize> {
+    let so_a_lingua = pedido & 0x3ff;
+    let achar = |i: u16| tem.iter().position(|t| *t == i);
+    if so_a_lingua != 0 {
+        return [pedido, so_a_lingua, 0].into_iter().find_map(achar);
+    }
+    let achado = achar(pedido).or_else(|| preferidas().into_iter().find_map(achar));
+    achado.or((!tem.is_empty()).then_some(0))
 }
 
 fn procurar(modulo: usize, tipo: Id, nome: Id, idioma: u16) -> Result<usize, u32> {
@@ -191,7 +181,7 @@ fn procurar(modulo: usize, tipo: Id, nome: Id, idioma: u16) -> Result<usize, u32
         Id::Texto(_) => u16::MAX,
     };
     let tem: Vec<u16> = nivel.itens.iter().map(numero).collect();
-    let i = escolher(&tem, idioma, crate::idiomas::da_tela()).ok_or(ERRO_IDIOMA_NAO_ACHADO)?;
+    let i = escolher(&tem, idioma, crate::linguas::preferidas).ok_or(ERRO_IDIOMA_NAO_ACHADO)?;
     let onde = nivel.raiz + nivel.itens[i].1 as usize;
     // Quem recebe vai ler estes 16 bytes sem conferir.
     let cabe = nivel.bytes.ler::<[u32; 4]>(onde);
@@ -578,7 +568,9 @@ mod testes {
 
     #[test]
     fn escolhe_o_idioma() {
-        let e = |tem: &[u16], pedido| escolher(tem, pedido, 0x416).map(|i| tem[i]);
+        let e = |tem: &[u16], pedido| {
+            escolher(tem, pedido, || vec![0x416, 0x16, 0x409, 9]).map(|i| tem[i])
+        };
         assert_eq!(e(&[0, 0x409, 0x416], 0), Some(0));
         assert_eq!(e(&[0, 0x409, 0x416], 0x400), Some(0x416));
         assert_eq!(e(&[0x407, 0x809], 0), Some(0x407));

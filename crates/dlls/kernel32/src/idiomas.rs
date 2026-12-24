@@ -1,12 +1,11 @@
 //! Idiomas: nomes, códigos, listas e os dados de cada um. Requisitos em `specs/A06/SPEC.md`.
 
+use crate::linguas::tela;
 use crate::texto::{entregar, tamanho, wide_char_to_multi_byte};
 use crate::*;
-use basculante_formatos::nls::idiomas::{self, idiomas, Idioma, Tela, GENITIVO, SEM_CODIGO};
+use basculante_formatos::nls::idiomas::{self, idiomas, Idioma, GENITIVO, SEM_CODIGO};
 use std::sync::OnceLock;
 
-const INGLES: u32 = 0x409;
-const PORTUGUES: u32 = 0x416;
 /// O da pessoa, quando ele não tem código próprio.
 const DA_PESSOA_SEM_CODIGO: u32 = 0xc00;
 /// Nos códigos e nos nomes: não trocar uma língua sozinha pelo lugar mais comum.
@@ -21,7 +20,6 @@ const ERRO_DO_BUFFER_DA_PESSOA: u32 = 266;
 
 thread_local! {
     static DA_THREAD: Cell<Option<u32>> = const { Cell::new(None) };
-    static TELA_DA_THREAD: Cell<Option<u32>> = const { Cell::new(None) };
 }
 /// O primeiro nome sem código que o programa usou: é dele que fala o código que quer dizer "sem código".
 static PRIMEIRO_SEM_CODIGO: OnceLock<Idioma> = OnceLock::new();
@@ -55,29 +53,20 @@ fn com_codigo(idioma: &Idioma) -> u32 {
     }
 }
 
-/// Código da língua em que a pessoa vê o sistema.
-pub fn da_tela() -> u16 {
-    static CODIGO: OnceLock<u16> = OnceLock::new();
-    *CODIGO.get_or_init(|| {
+/// Nome da língua em que a pessoa vê o sistema. Uma sem código não serve: quase tudo a pede por ele.
+pub fn nome_da_tela() -> &'static str {
+    static NOME: OnceLock<&str> = OnceLock::new();
+    NOME.get_or_init(|| {
         let nome = do_hospedeiro(["LC_ALL", "LC_MESSAGES", "LANG"]);
-        let codigo = idiomas().do_nome(nome).codigo(false);
-        let codigo = if codigo == SEM_CODIGO { INGLES } else { codigo };
-        codigo as u16
+        match idiomas().do_nome(nome).codigo(false) {
+            SEM_CODIGO => "en-US",
+            _ => nome,
+        }
     })
 }
 
-/// Só há textos em português do Brasil e em inglês; em outra língua, valem os da pessoa.
-fn tela() -> Tela {
-    match TELA_DA_THREAD.get() {
-        Some(PORTUGUES) => Tela::Portugues,
-        Some(INGLES) => Tela::Ingles,
-        _ if u32::from(da_tela()) & 0x3ff == PORTUGUES & 0x3ff => Tela::Portugues,
-        _ => Tela::Ingles,
-    }
-}
-
 /// Os códigos que querem dizer "o da pessoa" ou "o do sistema".
-fn e_da_pessoa(codigo: u32) -> bool {
+pub fn e_da_pessoa(codigo: u32) -> bool {
     let livres = matches!(codigo, SEM_CODIGO | 0x1800 | 0x1c00);
     codigo < 0x5000 && codigo & 0x3ff == 0 && !livres
 }
@@ -369,7 +358,7 @@ pub extern "win64" fn get_default_langid() -> u16 {
 }
 
 pub extern "win64" fn get_default_ui_language() -> u16 {
-    da_tela()
+    idiomas().do_nome(nome_da_tela()).codigo(false) as u16
 }
 
 /// # Safety
@@ -418,38 +407,6 @@ pub extern "win64" fn set_thread_locale(codigo: u32) -> i32 {
     };
     DA_THREAD.set(Some(novo));
     VERDADEIRO
-}
-
-pub extern "win64" fn get_thread_ui_language() -> u16 {
-    TELA_DA_THREAD.get().map_or(da_tela(), |c| c as u16)
-}
-
-/// Devolve o idioma pedido. Se ele não se escreve num terminal comum, fica valendo o da pessoa.
-pub extern "win64" fn set_thread_ui_language(codigo: u16) -> u16 {
-    let largo = u32::from(codigo);
-    let erro = match largo {
-        0 => return get_thread_ui_language(),
-        0x7f | 0x400 | 0x800 | 0xc00 | SEM_CODIGO | 0x1400 => ERRO_PEDIDO_SEM_SUPORTE,
-        c if e_da_pessoa(c) => ERRO_FALHA_GERAL,
-        _ => ERRO_ARQUIVO_NAO_ACHADO,
-    };
-    if erro != ERRO_ARQUIVO_NAO_ACHADO {
-        return falhar(erro, get_thread_ui_language());
-    }
-    let Some(idioma) = idiomas().do_codigo(largo, false) else {
-        return falhar(erro, get_thread_ui_language());
-    };
-    TELA_DA_THREAD.set(serve_no_terminal(&idioma).then_some(largo));
-    codigo
-}
-
-/// Medido: só letras latinas, e com página de código antiga que não seja a do vietnamita.
-fn serve_no_terminal(idioma: &Idioma) -> bool {
-    const ESCRITAS: u32 = 0x6c;
-    const PAGINA_ANTIGA: u32 = 0xb;
-    let escritas = idioma.dado(ESCRITAS, false, Tela::Ingles);
-    let latinas = escritas.is_some_and(|e| String::from_utf16_lossy(&e) == "Latn;");
-    latinas && !matches!(idioma.numero(PAGINA_ANTIGA), Some(1 | 1258))
 }
 
 type AvisoDoNome = unsafe extern "win64" fn(*const u16, u32, isize) -> i32;

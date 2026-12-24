@@ -7,6 +7,8 @@
 pub mod calendarios;
 pub mod estado;
 pub mod idiomas;
+pub mod linguas;
+pub mod lugares;
 pub mod moldes;
 pub mod ordem;
 

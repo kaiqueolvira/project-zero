@@ -64,7 +64,7 @@ Carga de DLLs e busca de função estão na [N01](../N01/SPEC.md).
 ### Recursos
 - **R25** Nomes são procurados em maiúsculas; um nome gravado em minúsculas nunca é achado. `#` seguido de número vale o número, lido até onde der, com 32 bits; acima de 65.535, ou sem nada depois do `#`, erro 87.
 - **R26** Erros: 1812 sem recursos, 1813 tipo, 1814 nome, 1815 idioma.
-- **R27** Pedir um idioma procura ele, o neutro da mesma língua e o sem idioma. Pedir 0, 0x400 ou 0x800 procura esse valor, o idioma do usuário, o neutro dele, o inglês (0x409 e 9) e o primeiro que houver.
+- **R27** Pedir um idioma procura ele, o neutro da mesma língua e o sem idioma. Pedir um código sem língua, como 0, 0x400 ou 0x800, procura esse valor, as línguas preferidas da thread (R69 da [A06](../A06/SPEC.md)) e o primeiro que houver.
 - **R28** O handle do recurso aponta para o registro de 16 bytes dentro do módulo. `LoadResource` devolve o endereço do conteúdo, `LockResource` o repete e `FreeResource` devolve 0.
 - **R29** As listagens seguem a ordem do arquivo. Se a função do programa mandar parar, erro 15106, qualquer que seja o que ela anotou. Listar idiomas com sucesso zera o erro. Nas formas `W`, tipo e nome voltam como o programa os passou; nas `A`, já traduzidos.
 
