@@ -491,3 +491,21 @@ fn leitura_e_escrita_em_poucos_pedidos() {
     assert_eq!(v.ler(n, 512 << 10, &mut p), Err(Falha::Disco));
     assert_eq!(v.ler(n, 0, &mut p), Ok(256 << 10));
 }
+
+#[test]
+fn hora_de_1601() {
+    let mut sorte = Sorte(5);
+    let mut t = 0u64;
+    let mut antes = (0, 0, 0);
+    while t < 200_000_000_000_000_000 {
+        let h = Hora::de_1601(t);
+        assert_eq!(h.desde_1601(), t, "{h:?}");
+        assert!((1..=12).contains(&h.mes) && (1..=31).contains(&h.dia) && antes <= (h.ano, h.mes, h.dia), "{h:?}");
+        antes = (h.ano, h.mes, h.dia);
+        // Até um dia por vez, em segundos.
+        t += (1 + sorte.ate(86_400)) * 10_000_000;
+    }
+    // Valor conhecido: 1º de janeiro de 1970.
+    let h = Hora::de_1601(116_444_736_000_000_000);
+    assert_eq!((h.ano, h.mes, h.dia, h.hora), (1970, 1, 1, 0));
+}

@@ -140,7 +140,7 @@ Uma linha por parte do [mapa](01-mapa-do-sistema.md). Quando a parte começa, as
 | K11 | Plug and Play e energia | K01, K06, D01 | Enumeração; conectar e remover; suspensão | USB conectado a quente; suspende e volta | parcial |
 | D03 | NVMe e AHCI | D01, K06 | NVMe; depois AHCI | Lê e grava disco virtual e real | parcial |
 | D04 | USB (xHCI, HID, armazenamento) | D01, K11 | xHCI; HID; armazenamento | Teclado e pendrive reais | parcial |
-| D06 | NTFS leitura | K06 | Metadados; arquivos; compressão | Mesmos arquivos e somas que o Windows | a fazer |
+| D06 | NTFS leitura | K06 | Metadados; arquivos; compressão | Mesmos arquivos e somas que o Windows | parcial |
 | R01 | Pilha TCP/IP | D02, K06 | IPv4 e IPv6; TCP; UDP | Interopera com Linux sob perda de pacotes | a fazer |
 | R03 | DNS, DHCP e configuração | R01 | DHCP; DNS; interfaces | Navega após ligar o cabo, sem configurar | a fazer |
 | S05 | Contas locais e logon | K09, S02 | Contas; senhas; sessão | Dois usuários isolados | a fazer |

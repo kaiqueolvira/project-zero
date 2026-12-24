@@ -23,6 +23,8 @@ pub mod escala;
 #[cfg(feature = "kernel")]
 pub mod estado;
 pub mod falhas;
+#[cfg(feature = "kernel")]
+pub mod ntfs;
 pub mod paginas;
 pub mod pci;
 #[cfg(feature = "kernel")]

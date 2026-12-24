@@ -115,6 +115,11 @@ path = "src/bin/botao.rs"
 test = false
 
 [[bin]]
+name = "ntfs"
+path = "src/bin/ntfs.rs"
+test = false
+
+[[bin]]
 name = "usb"
 path = "src/bin/usb.rs"
 test = false

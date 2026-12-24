@@ -3,6 +3,7 @@
 Uso: python testes/testar.py [--sem-compilar] [nome do caso...]
 """
 
+import hashlib
 import os
 import random
 import re
@@ -15,6 +16,7 @@ import traceback
 from pathlib import Path
 
 import despejo
+import ntfs
 import volume
 from maquina import CERTO, ERRADO, HARDWARE, Maquina
 
@@ -802,6 +804,36 @@ def caso_botao(pasta):
         esperas = [int(x) for x in re.findall(r"voltou \d depois de (\d+) ms", m.texto())]
         assert min(esperas) >= 1000, esperas
     print("    três formas de acabar, botão com e sem dono, três suspensões de", esperas, "ms")
+
+
+def caso_ntfs(pasta):
+    """Lê volumes NTFS feitos pelo ntfs-3g, em um disco USB e em um disco comum, sem mudar nada."""
+    origem = os.environ.get("BASCULANTE_NTFS")
+    if not origem:
+        print("    PULADO: faça os discos com testes/ntfs.sh e diga a pasta em BASCULANTE_NTFS")
+        return
+    for grupo, extras in ((4096, [*USB, "-device", "usb-storage,drive=volume,bus=usb.0,port=3"]), (512, ligar_disco("virtio", "volume"))):
+        onde = Path(pasta) / "volume.img"
+        onde.write_bytes((Path(origem) / f"ntfs-{grupo}.img").read_bytes())
+        antes = hashlib.sha256(onde.read_bytes()).digest()
+        achados, _ = ntfs.extrair(onde)
+        soma = 0
+        for caminho, b in achados.items():
+            if b is not None:
+                s = 0xCBF29CE484222325
+                for x in b"\\" + caminho.replace("/", "\\").encode() + b:
+                    s = (s ^ x) * 0x100000001B3 & 0xFFFFFFFFFFFFFFFF
+                soma += s
+        disco = ["-drive", "if=none,id=volume,format=raw,file=volume.img"]
+        with Maquina(pasta, com_programas("ntfs"), disco + extras) as m:
+            assert m.esperar_fim(200) == CERTO, m.texto()[-1500:]
+            t = m.texto()
+        tem(t, "volume NTFS", "[ntfs] nada pôde ser mudado")
+        arquivos = [b for b in achados.values() if b is not None]
+        certo = f"{len(arquivos)} arquivos, {len(achados) - len(arquivos) - 1} pastas, {sum(map(len, arquivos))} bytes, soma {soma % 2**64:016x}"
+        tem(t, "[ntfs] " + certo)
+        assert hashlib.sha256(onde.read_bytes()).digest() == antes, "o volume mudou"
+        print(f"    grupos de {grupo}: {certo}")
 
 
 def caso_dispositivos(pasta):

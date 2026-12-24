@@ -76,7 +76,7 @@ impl Disco {
 
     /// Assinatura de boot e o nome do formato. A descrição inteira é conferida ao montar.
     fn tem_volume(&self) -> bool {
-        (self.m.igual(3, b"EXFAT   ") || self.m.igual(82, b"FAT32   ")) && self.m.igual(510, &[0x55, 0xaa])
+        (self.m.igual(3, b"EXFAT   ") || self.m.igual(3, b"NTFS    ") || self.m.igual(82, b"FAT32   ")) && self.m.igual(510, &[0x55, 0xaa])
     }
 
     fn pronto(&self) -> bool {

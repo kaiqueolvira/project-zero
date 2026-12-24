@@ -18,6 +18,7 @@ pub fn formatar<D: Disco>(d: &mut D, formato: Formato, por_grupo: u32) -> Result
     match formato {
         Formato::Fat32 => fat32(d, setores as u32, por_grupo),
         Formato::ExFat => exfat(d, setores, por_grupo),
+        Formato::Ntfs => Err(FalhaDeDisco),
     }?;
     d.barreira()
 }

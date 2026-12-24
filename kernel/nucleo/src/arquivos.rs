@@ -19,7 +19,7 @@ use basculante_comum::estado::{Erro, Id, Tipo, TEMPO_ESGOTADO};
 use basculante_comum::rastro::FALHA_DE_DISCO;
 use basculante_comum::registro::disco::Guarda;
 use basculante_comum::registro::Registro;
-use basculante_comum::volume::{Falha, Formato, Volume};
+use basculante_comum::volume::{Falha, Volume};
 
 /// Leituras e gravações andam aos pedaços, para o cancelamento valer logo.
 const PEDACO: usize = 64 << 10;
@@ -431,7 +431,7 @@ impl Volumes {
             let blocos = memoria::com(|g| g.livres() / 64).min(512) as usize;
             match Volume::montar(DoVolume { d, sinal }, blocos) {
                 Ok(v) => {
-                    let nome = if v.formato() == Formato::Fat32 { "FAT32" } else { "exFAT" };
+                    let nome = v.formato().nome();
                     diga!("arquivos: volume {nome} em {}:", char::from(b'A' + letra));
                     self.outros.insert(letra, Removivel { a: Arquivos::novo(v), serie: k.serie, falhou: false });
                 }
@@ -641,7 +641,7 @@ fn montar_sistema(d: Disco, sinal: Id) -> Result<(Arq, Option<Guarda>), u32> {
     let blocos = memoria::com(|g| g.livres() / 32).min(2048) as usize;
     match Volume::montar(DoVolume { d, sinal }, blocos) {
         Ok(v) => {
-            let nome = if v.formato() == Formato::Fat32 { "FAT32" } else { "exFAT" };
+            let nome = v.formato().nome();
             let (livres, total) = v.espaco();
             diga!("arquivos: volume {nome}, {} de {} KiB livres", livres / 1024, total / 1024);
             let c = v.conserto;

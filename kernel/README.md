@@ -1,6 +1,6 @@
 # Kernel próprio (trilha K)
 
-Boot UEFI, kernel e programas de teste para x86-64. As partes K01 a K12 e D03 a D05 rodam no QEMU, com até 16 processadores (provado com 4); **nada foi testado iniciando um PC real**.
+Boot UEFI, kernel e programas de teste para x86-64. As partes K01 a K12 e D03 a D06 rodam no QEMU, com até 16 processadores (provado com 4); **nada foi testado iniciando um PC real**.
 
 | Pasta | O que é |
 |---|---|
@@ -48,7 +48,7 @@ Casos de arquivos:
 
 Para conferir com o `chkdsk` do Windows, `python testes/chkdsk.py preparar` cria quatro discos virtuais em `target/chkdsk`. Rode `testes/chkdsk.ps1` como administrador: ele abre cada um só para leitura. Depois, `python testes/chkdsk.py conferir` mostra o resultado.
 
-O kernel usa como volume o primeiro disco virtio que comece com FAT32 ou exFAT, sem partições.
+O kernel usa como volume do sistema o primeiro disco que comece com FAT32, exFAT ou NTFS (este, só para leitura), sem partições.
 
 ## Quando o kernel cai
 
@@ -80,3 +80,14 @@ Modos: `objetos`, `processos`, `memoria`, `falhas`, `acessos`, `afinidade`, `tem
 Os modos `gravar-memoria`, `gravar-objetos`, `gravar-processos` e `gravar-seguranca` recebem também um arquivo e guardam as respostas do Windows. O modo `arquivos` também grava, se receber um arquivo. Os programas `rastro`, `objetos`, `familia`, `arquivos` e `quem` repetem os arquivos de `usuario/src/*.bin` dentro do nosso kernel e exigem as mesmas respostas. Para testar com outra semente, grave por cima do arquivo e rode o caso de mesmo nome. Na gravação de segurança, as identidades deste computador são trocadas por fictícias.
 
 Rode de dentro de `kernel/`: o endereço do kernel depende de `kernel/.cargo/config.toml`.
+
+## NTFS
+
+O caso `ntfs` precisa de discos feitos por outro programa. No Linux, como root e com o `ntfs-3g`, `sh testes/ntfs.sh pasta` cria dois, em arquivos comuns. Depois:
+
+```
+cargo build --release -p basculante-comum --examples
+python testes/ntfs.py pasta
+```
+
+compara cada arquivo com a soma que o `ntfs-3g` calculou, e a variável `BASCULANTE_NTFS=pasta` liga o caso. Sem ela, ele é pulado e avisa. O kernel só lê NTFS.

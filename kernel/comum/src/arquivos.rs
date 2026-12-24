@@ -171,6 +171,9 @@ impl<D: Disco> Arquivos<D> {
         if antes & SO_LEITURA != 0 && (grava || refaz || opcoes & EXCLUIR_AO_FECHAR != 0) {
             return Err(Falha::AcessoNegado);
         }
+        if self.v.so_leitura() && (grava || refaz || acesso & EXCLUIR != 0) {
+            return Err(Falha::SoLeitura);
+        }
         // Criar por cima não pode fazer um arquivo deixar de ser oculto ou do sistema sem querer.
         if d == CriarSempre && antes & (OCULTO | SISTEMA) & !atributos != 0 {
             return Err(Falha::AcessoNegado);
