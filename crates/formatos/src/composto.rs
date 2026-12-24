@@ -1,6 +1,9 @@
 //! F06: arquivo composto OLE. Requisitos em `specs/F06/SPEC.md`.
 
+mod gravar;
+
 use crate::leitor::{Erro, Leitor};
+pub use gravar::{gravar, Novo, Versao};
 
 const ASSINATURA: [u8; 8] = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
 const FIM_DA_CADEIA: u32 = 0xFFFF_FFFE;
@@ -53,6 +56,7 @@ pub struct Composto<'a> {
     /// Setores do fluxo da raiz, onde moram os fluxos pequenos.
     mini: Vec<u32>,
     pub classe_raiz: [u8; 16],
+    pub estado_raiz: u32,
     itens: Vec<Item>,
 }
 
@@ -93,6 +97,7 @@ impl<'a> Composto<'a> {
             minitabela: Vec::new(),
             mini: Vec::new(),
             classe_raiz: [0; 16],
+            estado_raiz: 0,
             itens: Vec::new(),
         };
         c.ler_tabela()?;
@@ -112,6 +117,7 @@ impl<'a> Composto<'a> {
             motivo: "arquivo composto sem raiz",
         })?;
         c.classe_raiz = raiz.classe;
+        c.estado_raiz = raiz.estado;
         if raiz.tamanho > 0 {
             c.mini = c.cadeia(&c.tabela, raiz.primeiro)?;
         }

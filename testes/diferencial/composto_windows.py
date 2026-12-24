@@ -20,7 +20,7 @@ def andar(pasta, prefixo, saida):
         if met(e, 3, D, P, P)(1, C.byref(i), C.byref(n)) or n.value == 0: break
         nome = C.wstring_at(i.nome); O.CoTaskMemFree(P(i.nome)); c = prefixo + esc(nome.encode("utf-16-le", "surrogatepass")); x = P()
         if i.tipo == 1:
-            saida.append(("pasta", c, bytes(i.classe).hex(), str(i.cri), str(i.alt)))
+            saida.append(("pasta", c, bytes(i.classe).hex(), f"{i.estado:x}", str(i.cri), str(i.alt)))
             met(pasta, 6, C.c_wchar_p, P, D, P, D, P)(nome, None, SO_LEITURA, None, 0, C.byref(x)); andar(x, c + "/", saida)
         else:
             met(pasta, 4, C.c_wchar_p, P, D, D, P)(nome, None, SO_LEITURA, 0, C.byref(x))
@@ -47,7 +47,7 @@ def main():
             n["recusados pelo Windows"] += 1
             if not any(l[0] == "erro" for l in nosso): difs.append((f, "só o nosso abriu", e.winerror))
             continue
-        real = []; i = Info(); met(s, 17, P, D)(C.byref(i), 1); real.append(("raiz", bytes(i.classe).hex()))
+        real = []; i = Info(); met(s, 17, P, D)(C.byref(i), 1); real.append(("raiz", bytes(i.classe).hex(), f"{i.estado:x}"))
         try: andar(s, "", real)
         except OSError as e: difs.append((f, "Windows falhou ao ler", e))
         met(s, 2)(); n["arquivos"] += 1; n["itens"] += len(real); n["MB"] += sum(int(x[2]) for x in real if x[0] == "fluxo") // 1000000
