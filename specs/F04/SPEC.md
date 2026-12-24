@@ -1,21 +1,21 @@
-# F04 · Texto do registro `.reg` (leitura)
+# F04 · Texto do registro `.reg` (leitura e gravação)
 
 | Campo | Valor |
 |---|---|
 | Estado | em revisão; implementação em `crates/formatos/src/reg.rs` |
-| Analista | sessão assistida por IA, 22/12/2026 |
+| Analista | sessões assistidas por IA, 22 e 24/12/2026 |
 | Revisor | pendente |
 | Exceção da seção 4 usada? | não |
-| Depende de | nada |
+| Depende de | F10, para as páginas de código |
 
 ## Objetivo
-Converter um `.reg` na mesma sequência de mudanças que o Windows faria.
+Converter um `.reg` na mesma sequência de mudanças que o Windows faria, e escrever chaves e valores com os mesmos bytes que o `reg export`.
 
 ## Fora do escopo
-Gravar `.reg`, aplicar no registro e nomes que o próprio registro recusa (por exemplo, longos demais).
+Gravar no formato antigo (o `reg export` não faz isso), aplicar no registro e nomes que o próprio registro recusa (por exemplo, longos demais).
 
 ## Fontes
-Só caixa-preta: `reg import` e `reg export` do Windows 11 Pro 10.0.26300, com página de código 1252. Todos os requisitos abaixo vêm de observação.
+Só caixa-preta: `reg import` e `reg export` do Windows 11 Pro 10.0.26300, com página de código 1252, e as funções públicas de conversão de texto, para as outras páginas. Todos os requisitos abaixo vêm de observação.
 
 ## Comportamento
 
@@ -40,15 +40,28 @@ Só caixa-preta: `reg import` e `reg export` do Windows 11 Pro 10.0.26300, com p
 - **R14** `\` no lugar de um byte continua na próxima linha com conteúdo. Linhas vazias ou só com comentário são puladas. Uma linha que já comece com `\` invalida o valor.
 - **R15** Depois do valor só pode haver espaço ou comentário `;`.
 - **R16** Em `hex` dos tipos 1, 2 e 7, com tamanho par, não vazio e sem dois zeros no fim, são acrescentados dois zeros.
-- **R17** No formato antigo, `hex(2)` e `hex(7)` trazem texto na página de código, convertido para UTF-16. O nome desses valores também passa por ela, e o que não existe nela vira `?`.
+- **R17** No formato antigo, `hex(2)` e `hex(7)` trazem texto na página de código, convertido para UTF-16. O nome desses valores também passa por ela, ida e volta: letra que ela não tem vira a mais parecida (`Ā` vira `A`) e, sem parecida, a letra padrão, quase sempre `?`. (Até 24/12/2026 esta spec dizia que era sempre `?`: estava errado, e E2 não tinha letra parecida no sorteio.)
+
+**Gravação** (formato 5, observada no `reg export`)
+- **R18** Marca FF FE, UTF-16, linhas com CR LF. Cabeçalho; depois, para cada chave, uma linha vazia, `[caminho]` e os valores na ordem recebida; no fim, uma linha vazia. Apagar chave é `[-caminho]` e apagar valor é `"nome"=-`; o `reg export` nunca escreve esses dois, e a forma é a que R5 e R12 leem.
+- **R19** Tipo 1 é texto entre aspas, até o primeiro nulo; byte ímpar no fim conta como letra. Tipo 4 com 4 bytes é `dword:` com 8 dígitos. O resto é `hex:` (tipo 3) ou `hex(n):`, em minúsculas. Aspas e barra levam `\` antes; cada LF, em texto, nome ou caminho, vira CR LF. Por isso texto com nulo no meio ou com LF não volta igual, como no Windows.
+- **R20** Depois de uma vírgula que passe da coluna 76, vem `\` e a linha seguinte começa com dois espaços. A coluna conta desde o último LF, mesmo dentro do nome.
+- **R21** Fora os casos de R19, ler o que foi gravado devolve as mesmas operações.
 
 ## Experimentos
 - **E1** Sondagem dirigida de cabeçalho, escapes, quebras de linha e fins de arquivo.
-- **E2** `testes/diferencial/reg_windows.py`: 20.000 casos aleatórios malformados, nos dois formatos e nas duas codificações, **0 divergentes** (semente 5).
+- **E2** `testes/diferencial/reg_windows.py`: 20.000 casos aleatórios malformados, nos dois formatos e nas duas codificações, **0 divergentes** (semente 5). Em 24/12/2026, com letras parecidas no sorteio: mais 17.000 casos (sementes 11 e 12), 0 divergentes.
 - **E3** `testes/diferencial/reg_real.py`: seis chaves reais exportadas e reimportadas pelo Windows numa chave de teste, 5.246 itens, **0 divergentes**.
 
+- **E4** `reg_gravar.py`: dez chaves reais, só lidas, 19.751 itens; os 6,4 MB do `reg export` saem **iguais byte a byte**.
+- **E5** `reg_gravar.py --sorteados`: 18.405 itens com nomes, caminhos e dados estranhos (sementes 1 e 2), arquivos **iguais byte a byte**. Em cada rodada, o `reg import` também aplica um arquivo nosso que apaga chaves e valores, com o resultado esperado.
+- **E6** `reg_gravar.py --paginas`: nomes e dados do formato antigo nas 115 páginas de um ou dois bytes que o Windows tem, 138.000 valores (sementes 1 a 3), **0 diferenças** em relação às funções de conversão do Windows.
+
+## Limites conhecidos
+- O `reg import` só usa a página do sistema, que aqui é a 1252, e trocar isso muda a configuração do PC. Nas outras páginas foi conferida a conversão (E6), não o programa. Falta ver, num Windows em japonês ou chinês, se ele converte o arquivo inteiro de uma vez, como o leitor, quando uma sequência dupla é cortada por aspas ou fim de linha.
+- UTF-8 como página do sistema (opção experimental do Windows) não é aceita.
+
 ## Dúvidas abertas
-- Páginas de código diferentes da 1252, inclusive as que aproximam caracteres em vez de usar `?`.
 - Se o `regedit.exe` difere do `reg import`.
 
 ## Critérios de aceite
