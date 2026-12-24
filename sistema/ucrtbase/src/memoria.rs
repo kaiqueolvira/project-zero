@@ -137,7 +137,7 @@ api! {
     }
     fn _memicmp(a: *const u8, b: *const u8, n: usize) -> i32 {
         for i in 0..n {
-            let (x, y) = ((*a.add(i)).to_ascii_lowercase(), (*b.add(i)).to_ascii_lowercase());
+            let (x, y) = (crate::letras::minuscula_curta(*a.add(i) as u16), crate::letras::minuscula_curta(*b.add(i) as u16));
             if x != y { return x as i32 - y as i32; }
         }
         0

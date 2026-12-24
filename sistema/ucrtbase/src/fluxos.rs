@@ -1,10 +1,10 @@
 //! `FILE`: arquivos com espera na memória (`fopen`, `fgetc`, `fwrite`, `printf`).
 
 use crate::base::*;
-use crate::converte::{largo, Fonte};
+use crate::converte::{um_largo, Fonte, PARTIDA};
 use crate::descritores::*;
 use crate::formata::{formatar, Args, OP_RIGOROSO};
-use crate::letras::curto;
+use crate::letras::{comeca, curto, IDIOMA, UTF8};
 use crate::texto::*;
 use crate::varredura::varrer;
 use alloc::boxed::Box;
@@ -554,27 +554,27 @@ impl Fluxo {
 
     unsafe fn pegar_largo(&mut self) -> Option<u16> {
         if self.texto() && self.codigo() == Codigo::Curto {
-            let mut t = [0u8; 4];
-            let mut k = 0;
-            loop {
+            let c = self.pegar();
+            if c < 0 {
+                return None;
+            }
+            let (mut t, mut k) = ([c as u8, 0], 1);
+            if comeca(t[0]) {
                 let c = self.pegar();
                 if c < 0 {
-                    if k > 0 {
-                        anotar(EILSEQ)
-                    }
+                    self.devolve_byte(t[0]);
                     return None;
                 }
-                t[k] = c as u8;
-                k += 1;
-                match largo(t.as_ptr(), k) {
-                    Ok((_, c)) if c < 0x10000 => return Some(c as u16),
-                    Err(true) if k < 4 => {}
-                    _ => {
-                        anotar(EILSEQ);
-                        return None;
-                    }
-                }
+                (t[1], k) = (c as u8, 2)
             }
+            // Observado: lê no máximo dois bytes. O começo de uma letra maior fica guardado com o da
+            // `mbtowc`, a chamada falha, e a letra só sai numa das próximas.
+            let mut l = 0;
+            if um_largo(&mut *PARTIDA.p(), &mut l, t.as_ptr(), k) < 0 {
+                anotar(EILSEQ);
+                return None;
+            }
+            return Some(l);
         }
         let (a, b) = (self.pegar(), self.pegar());
         (a >= 0 && b >= 0).then_some((b << 8 | a) as u16)
@@ -585,7 +585,8 @@ impl Fluxo {
             let mut t = [0; 4];
             let Some(n) = curto(c as u32, &mut t) else {
                 anotar(EILSEQ);
-                return false;
+                // Observado: na UTF-8, meio par some e a gravação segue.
+                return IDIOMA.ler() == UTF8;
             };
             v.extend(&t[..n]);
         } else {

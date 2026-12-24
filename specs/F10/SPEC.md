@@ -23,7 +23,7 @@ Converter texto entre bytes e letras, classificar e trocar letras, normalizar, o
 - **Para a revisão humana:** as tabelas inteiras são respostas do Windows a funções públicas, gravadas letra por letra. Decidir se isso basta ou se alguma deve vir de outra fonte.
 
 ## Páginas de código
-- **R1** 115 páginas são só tabelas: 1 byte por letra ou, a partir de um byte guia, 2. Os bytes guia são os de `GetCPInfo`.
+- **R1** 115 páginas são só tabelas: 1 byte por letra ou, a partir de um byte guia, 2. Os bytes guia são os de `GetCPInfo`, e `IsDBCSLeadByteEx` responde por eles; página desconhecida, e a 42: 87. `IsDBCSLeadByte` usa a página ANSI.
 - **R2** Guia no fim do texto, ou seguida de zero, dá a letra padrão da página e consome 1 byte.
 - **R3** `MB_ERR_INVALID_CHARS` recusa com 1113 a guia sem par, o byte sozinho que dá uma letra entre F700 e F8FF, e o que dá a letra padrão sem ser a volta dela. O que veio antes já está gravado.
 - **R4** `MB_COMPOSITE` troca a letra pronta por letra e acentos, por uma tabela antiga de 346 letras, diferente da normalização; se a letra couber e os acentos não, eles se perdem sem erro. `MB_USEGLYPHCHARS` troca os bytes 01 a 1F e 7F por desenhos nas páginas de DOS; na 864, só o 7F.

@@ -45,7 +45,7 @@ As cinco specs ainda aguardam revisão humana e fuzzing longo.
 2. **N01** (etapas 1 e 2 prontas: [spec](../specs/N01/SPEC.md)), **N03** (primeira etapa pronta: [spec](../specs/N03/SPEC.md)), **A03** (primeira etapa pronta: [spec](../specs/A03/SPEC.md)): carregar um executável sem importações externas
 3. **A04** (primeira etapa pronta: [spec](../specs/A04/SPEC.md)): console completo no terminal, sem o pseudoconsole
 4. **A01** (primeira etapa pronta: [spec](../specs/A01/SPEC.md)), **A02** (threads, processos e pipes prontos: [spec](../specs/A02/SPEC.md)), **A08** (primeira etapa pronta: [spec](../specs/A08/SPEC.md)), **N05** (primeira etapa pronta: [spec](../specs/N05/SPEC.md))
-5. **A07** (primeira etapa pronta: [spec](../specs/A07/SPEC.md)), **N02** (primeira etapa pronta: [spec](../specs/N02/SPEC.md)), **N04** (primeira etapa pronta: [spec](../specs/N04/SPEC.md))
+5. **A07** (duas etapas prontas; a segunda, letras e nomes de idiomas. Próxima: ordem, números e datas do idioma: [spec](../specs/A07/SPEC.md)), **N02** (primeira etapa pronta: [spec](../specs/N02/SPEC.md)), **N04** (primeira etapa pronta: [spec](../specs/N04/SPEC.md))
 6. **F05** (primeira etapa pronta: [spec](../specs/F05/SPEC.md)), **A05** (primeira etapa pronta: [spec](../specs/A05/SPEC.md)), **F10** (etapas prontas, falta a revisão: [spec](../specs/F10/SPEC.md)), **A06** (três etapas prontas: [spec](../specs/A06/SPEC.md))
 7. **U06** (cinco etapas prontas: [spec](../specs/U06/SPEC.md)) e **U02**
 

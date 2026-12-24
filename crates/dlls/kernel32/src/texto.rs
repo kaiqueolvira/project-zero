@@ -143,6 +143,20 @@ pub unsafe extern "win64" fn get_cp_info(pagina: u32, info: *mut u8) -> i32 {
     VERDADEIRO
 }
 
+/// Se o byte começa uma letra de dois.
+pub extern "win64" fn is_dbcs_lead_byte_ex(pagina: u32, byte: u8) -> i32 {
+    let Some((dados, ..)) = dados_da_pagina(pagina) else {
+        return falhar(ERRO_PARAMETRO_INVALIDO, FALSO);
+    };
+    let guia = dados[6..18]
+        .chunks(2)
+        .any(|f| f[0] != 0 && (f[0]..=f[1]).contains(&byte));
+    i32::from(guia)
+}
+pub extern "win64" fn is_dbcs_lead_byte(byte: u8) -> i32 {
+    is_dbcs_lead_byte_ex(0, byte)
+}
+
 /// O nome é só o número da página.
 ///
 /// # Safety

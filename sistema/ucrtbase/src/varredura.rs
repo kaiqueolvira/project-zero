@@ -1,9 +1,9 @@
 //! `scanf` e parentes. O mesmo código lê texto curto e largo.
 
 use crate::base::*;
-use crate::converte::{largo, real, Fonte};
+use crate::converte::{largo_solto, real, Fonte};
 use crate::formata::Args;
-use crate::letras::curto;
+use crate::letras::{algarismo, comeca, curto, espaco_em, IDIOMA, UTF8};
 use crate::texto::*;
 use alloc::vec::Vec;
 
@@ -12,12 +12,16 @@ const OP_LARGO_ANTIGO: u64 = 2;
 /// No modo antigo, `%5c` aceita texto mais curto.
 const OP_ANTIGO: u64 = 4;
 
-fn branco(c: u16) -> bool {
-    c == 32 || (9..=13).contains(&c)
+/// Tira do texto até `max` unidades, contando o que passou.
+/// O que a letra larga sem lugar na página deixa no destino; `false` na UTF-8, onde só falta a uma
+/// metade de par.
+fn falta_letra(t: &mut [u8; 4]) -> bool {
+    t[0] = if IDIOMA.ler() == 0 { 0 } else { b'?' };
+    IDIOMA.ler() != UTF8
 }
 
-/// Tira do texto até `max` unidades, contando o que passou.
 struct Leitor<'a> {
+    branco: fn(u16) -> bool,
     f: &'a mut dyn Fonte,
     lidos: i32,
     resta: usize,
@@ -52,7 +56,7 @@ impl Leitor<'_> {
         t.bytes().all(|c| self.letra(c, v))
     }
     fn brancos(&mut self) {
-        while self.f.ver().is_some_and(branco) {
+        while self.f.ver().is_some_and(self.branco) {
             self.f.andar();
             self.lidos += 1
         }
@@ -89,14 +93,8 @@ impl Leitor<'_> {
                 algum = false
             }
         }
-        let digito = |c: u16| {
-            c < 128
-                && if hexa {
-                    (c as u8).is_ascii_hexdigit()
-                } else {
-                    (c as u8).is_ascii_digit()
-                }
-        };
+        let digito =
+            |c: u16| algarismo(c).is_some() || hexa && c < 128 && (c as u8).is_ascii_hexdigit();
         while self.se(digito, v) {
             algum = true
         }
@@ -111,7 +109,7 @@ impl Leitor<'_> {
         if self.letra(if hexa { b'p' } else { b'e' }, v) {
             self.se(|c| c == 43 || c == 45, v);
             let mut n = 0;
-            while self.se(|c| (48..58).contains(&c), v) {
+            while self.se(|c| algarismo(c).is_some(), v) {
                 n += 1
             }
             return n > 0;
@@ -126,7 +124,7 @@ impl Leitor<'_> {
             false
         };
         let mut algum = false;
-        if (base == 0 || base == 16) && self.se(|c| c == 48, &mut v) {
+        if (base == 0 || base == 16) && self.se(|c| algarismo(c) == Some(0), &mut v) {
             algum = true;
             if self.letra(b'x', &mut v) {
                 base = 16;
@@ -140,10 +138,10 @@ impl Leitor<'_> {
         }
         let mut n = 0u64;
         let mut estourou = false;
-        while let Some(d) = self
-            .ver()
-            .and_then(|c| char::from_u32(c as u32)?.to_digit(base as u32))
-        {
+        while let Some(d) = self.ver().and_then(|c| match algarismo(c) {
+            Some(d) => ((d as u64) < base).then_some(d),
+            None => char::from_u32(c as u32)?.to_digit(base as u32),
+        }) {
             self.andar();
             algum = true;
             match n.checked_mul(base).and_then(|n| n.checked_add(d as u64)) {
@@ -189,7 +187,9 @@ pub unsafe fn varrer<T: Letra>(
 ) -> i32 {
     let largo_aqui = size_of::<T>() == 2;
     let mut p = modelo;
+    let branco = espaco_em::<T>;
     let mut l = Leitor {
+        branco,
         f,
         lidos: 0,
         resta: usize::MAX,
@@ -232,11 +232,9 @@ pub unsafe fn varrer<T: Letra>(
         }
         let mut largura = 0usize;
         let mut tem_largura = false;
-        while (48..58).contains(&(*p).n()) {
+        while let Some(d) = algarismo((*p).n()) {
             tem_largura = true;
-            largura = largura
-                .saturating_mul(10)
-                .saturating_add((*p).n() as usize - 48);
+            largura = largura.saturating_mul(10).saturating_add(d as usize);
             p = p.add(1)
         }
         if tem_largura && largura == 0 {
@@ -417,7 +415,8 @@ pub unsafe fn varrer<T: Letra>(
                 let mut tirados = 0;
                 while let Some(c) = l.ver() {
                     let serve = match tipo {
-                        b's' | b'S' => !branco(c),
+                        // Observado: aqui só os espaços comuns param a leitura.
+                        b's' | b'S' => c != 32 && !(9..=13).contains(&c),
                         b'[' => lista.1.iter().any(|(a, b)| (*a..=*b).contains(&c)) != lista.0,
                         _ => true,
                     };
@@ -434,33 +433,39 @@ pub unsafe fn varrer<T: Letra>(
                         t[..2].copy_from_slice(&c.to_le_bytes());
                         1
                     } else if e_largo {
-                        t[0] = c as u8;
-                        let mut k = 1;
-                        let w = loop {
-                            match largo(t.as_ptr(), k) {
-                                Ok((_, w)) => break w,
-                                Err(true) if k < 4 => match l.ver() {
-                                    Some(c) => {
-                                        l.andar();
-                                        t[k] = c as u8;
-                                        k += 1
-                                    }
-                                    None => break 63,
-                                },
-                                _ => break 63,
-                            }
-                        };
-                        t = [0; 4];
-                        let mut u = [0; 2];
-                        let s = char::from_u32(w).unwrap_or('?').encode_utf16(&mut u).len();
-                        for i in 0..s {
-                            t[2 * i..2 * i + 2].copy_from_slice(&u[i].to_le_bytes())
+                        // Observado: a letra larga é o byte com sinal, qualquer que seja a página; o que
+                        // o idioma decide é se o byte seguinte some junto.
+                        let c = c as u8;
+                        t[..2].copy_from_slice(&(c as i8 as u16).to_le_bytes());
+                        // O segundo byte não conta na largura.
+                        l.resta = l.resta.saturating_add(comeca(c) as usize);
+                        let seguinte = if comeca(c) { l.ver() } else { None };
+                        if seguinte.is_some() {
+                            l.andar()
                         }
-                        s
+                        let b = [c, seguinte.unwrap_or(0xff) as u8];
+                        if largo_solto(b.as_ptr(), 2).is_err() {
+                            anotar(EILSEQ)
+                        }
+                        1
                     } else {
                         match curto(c as u32, &mut t) {
                             Some(k) => k,
-                            None => continue,
+                            None => {
+                                if !falta_letra(&mut t) {
+                                    if solto {
+                                        anotar(EILSEQ);
+                                        continue;
+                                    }
+                                    anotar(ENOMEM);
+                                    break 'fora;
+                                }
+                                anotar(EILSEQ);
+                                let cabem =
+                                    cabe.saturating_sub(n).min(if t[0] == 0 { 5 } else { 1 });
+                                destino.add(n).write_bytes(t[0], cabem);
+                                continue;
+                            }
                         }
                     };
                     if n + quantos + !solto as usize > cabe {

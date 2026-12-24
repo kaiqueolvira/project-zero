@@ -14,17 +14,16 @@ pub trait Fonte {
 
 fn digito(c: u16) -> u32 {
     match c {
-        48..=57 => c as u32 - 48,
         65..=90 => c as u32 - 55,
         97..=122 => c as u32 - 87,
-        _ => 99,
+        _ => algarismo(c).unwrap_or(99),
     }
 }
 
 /// Lê um inteiro. Devolve sinal, valor, se estourou 64 bits e onde parou (nulo se não havia número).
 unsafe fn inteiro<T: Letra>(s: *const T, base: i32) -> (bool, u64, bool, *const T) {
     let mut p = s;
-    while espaco((*p).n()) {
+    while espaco_em::<T>((*p).n()) {
         p = p.add(1)
     }
     let menos = (*p).n() == b'-' as u16;
@@ -33,7 +32,7 @@ unsafe fn inteiro<T: Letra>(s: *const T, base: i32) -> (bool, u64, bool, *const 
     }
     let mut base = base as u32;
     let mut leu = false;
-    if (*p).n() == b'0' as u16 && matches!(base, 0 | 16) {
+    if digito((*p).n()) == 0 && matches!(base, 0 | 16) {
         if (*p.add(1)).n() | 32 == b'x' as u16 {
             p = p.add(2);
             base = 16;
@@ -155,13 +154,9 @@ pub fn real(ver: &mut dyn FnMut(usize) -> u16, de_32: bool) -> (f64, usize, bool
     let mut digitos = 0;
     let mut zero = true;
     for parte in 0..2 {
-        loop {
-            let c = ver(i);
-            if !(48..=57).contains(&c) {
-                break;
-            }
-            zero &= c == 48;
-            t.push(c as u8 as char);
+        while let Some(d) = algarismo(ver(i)) {
+            zero &= d == 0;
+            t.push((b'0' + d as u8) as char);
             digitos += 1;
             i += 1;
         }
@@ -170,7 +165,7 @@ pub fn real(ver: &mut dyn FnMut(usize) -> u16, de_32: bool) -> (f64, usize, bool
                 break;
             }
             // Um ponto só vale perto de um dígito.
-            if digitos == 0 && !(48..=57).contains(&ver(i + 1)) {
+            if digitos == 0 && algarismo(ver(i + 1)).is_none() {
                 break;
             }
             t.push('.');
@@ -186,10 +181,10 @@ pub fn real(ver: &mut dyn FnMut(usize) -> u16, de_32: bool) -> (f64, usize, bool
         if neg || ver(k) == b'+' as u16 {
             k += 1
         }
-        if (48..=57).contains(&ver(k)) {
+        if algarismo(ver(k)).is_some() {
             let mut e = 0i32;
-            while (48..=57).contains(&ver(k)) {
-                e = (e * 10 + ver(k) as i32 - 48).min(99_999_999);
+            while let Some(d) = algarismo(ver(k)) {
+                e = (e * 10 + d as i32).min(99_999_999);
                 k += 1
             }
             t.push_str(if neg { "e-" } else { "e" });
@@ -258,10 +253,10 @@ fn hexadecimal(
         if neg || ver(k) == b'+' as u16 {
             k += 1
         }
-        if (48..=57).contains(&ver(k)) {
+        if algarismo(ver(k)).is_some() {
             let mut x = 0i64;
-            while (48..=57).contains(&ver(k)) {
-                x = (x * 10 + ver(k) as i64 - 48).min(99_999_999);
+            while let Some(d) = algarismo(ver(k)) {
+                x = (x * 10 + d as i64).min(99_999_999);
                 k += 1
             }
             e += if neg { -x } else { x };
@@ -327,7 +322,7 @@ unsafe fn para_real<T: Letra>(s: *const T, fim: *mut *const T, de_32: bool) -> f
     }
     exigir!(!s.is_null(), 0.0);
     let mut p = s;
-    while espaco((*p).n()) {
+    while espaco_em::<T>((*p).n()) {
         p = p.add(1)
     }
     // Nunca lê depois do zero final: cada posição só é vista se as anteriores valeram.
@@ -446,7 +441,17 @@ pub unsafe fn largo(s: *const u8, n: usize) -> Result<(usize, u32), bool> {
     }
     let c = *s;
     if IDIOMA.ler() != UTF8 || c < 128 {
-        return Ok((1, c as u32));
+        if sem_letra(c) {
+            return Err(false);
+        }
+        if comeca(c) {
+            if n < 2 {
+                return Err(true);
+            }
+            let b = [c, *s.add(1)];
+            return par(b, true).map(|l| (2, l as u32)).ok_or(false);
+        }
+        return Ok((1, larga(c) as u32));
     }
     let quer = match c {
         0xc2..=0xdf => 2,
@@ -461,15 +466,23 @@ pub unsafe fn largo(s: *const u8, n: usize) -> Result<(usize, u32), bool> {
     }
 }
 
+/// Como `largo`, mas o par de bytes que não é letra vira a de substituição, sem erro.
+pub unsafe fn largo_solto(s: *const u8, n: usize) -> Result<(usize, u32), bool> {
+    if n > 1 && IDIOMA.ler() != UTF8 && comeca(*s) && *s.add(1) != 0 {
+        return Ok((2, par([*s, *s.add(1)], false).unwrap_or(0) as u32));
+    }
+    largo(s, n)
+}
+
 /// Começo de uma letra UTF-8 que chegou partida.
 #[derive(Clone, Copy, Default)]
-struct Partida {
+pub struct Partida {
     b: [u8; 4],
     n: usize,
 }
 /// `mbtowc` guarda a letra partida de uma chamada para a outra; `mblen`, não.
-static PARTIDA: Global<Partida> = Global::new(Partida { b: [0; 4], n: 0 });
-unsafe fn um_largo(g: &mut Partida, d: *mut u16, s: *const u8, n: usize) -> i32 {
+pub static PARTIDA: Global<Partida> = Global::new(Partida { b: [0; 4], n: 0 });
+pub unsafe fn um_largo(g: &mut Partida, d: *mut u16, s: *const u8, n: usize) -> i32 {
     if s.is_null() || n == 0 {
         *g = Partida::default();
         return 0;
@@ -484,7 +497,21 @@ unsafe fn um_largo(g: &mut Partida, d: *mut u16, s: *const u8, n: usize) -> i32 
         return 0;
     }
     if IDIOMA.ler() != UTF8 || g.n == 0 && *s < 128 {
-        por(*s as u16);
+        if comeca(*s) {
+            // Página de dois bytes: o segundo tem de estar aqui. Observado: se o par não é uma letra,
+            // vem a de substituição, sem erro.
+            if n < 2 || *s.add(1) == 0 {
+                anotar(EILSEQ);
+                return -1;
+            }
+            por(par([*s, *s.add(1)], false).unwrap_or(0));
+            return 2;
+        }
+        por(larga(*s));
+        if sem_letra(*s) {
+            anotar(EILSEQ);
+            return -1;
+        }
         return 1;
     }
     let falha = |g: &mut Partida| {
@@ -531,7 +558,7 @@ unsafe fn um_largo(g: &mut Partida, d: *mut u16, s: *const u8, n: usize) -> i32 
     usados as i32
 }
 
-unsafe fn curtos_para_largos(d: *mut u16, s: *const u8, max: usize) -> Option<usize> {
+pub unsafe fn curtos_para_largos(d: *mut u16, s: *const u8, max: usize) -> Option<usize> {
     let (mut i, mut n) = (0, 0);
     while d.is_null() || n < max {
         if *s.add(i) == 0 {
@@ -542,6 +569,18 @@ unsafe fn curtos_para_largos(d: *mut u16, s: *const u8, max: usize) -> Option<us
         }
         let Ok((k, c)) = largo(s.add(i), tamanho_ate(s.add(i), 4)) else {
             anotar(EILSEQ);
+            // Observado: a página simples escreve até a letra ruim e então apaga a primeira.
+            if !d.is_null() && simples() {
+                let c = *s.add(i);
+                if !comeca(c) {
+                    *d.add(n) = larga(c)
+                } else if *s.add(i + 1) != 0 {
+                    *d.add(n) = par([c, *s.add(i + 1)], false).unwrap_or(0)
+                }
+                *d = 0
+            } else if !d.is_null() && n == 0 {
+                *d = 0
+            }
             return None;
         };
         i += k;
@@ -552,8 +591,11 @@ unsafe fn curtos_para_largos(d: *mut u16, s: *const u8, max: usize) -> Option<us
         } else {
             char::from_u32(c)?.encode_utf16(&mut p).len()
         };
+        if !d.is_null() && n + quantos > max {
+            break;
+        }
         for u in &p[..quantos] {
-            if !d.is_null() && n < max {
+            if !d.is_null() {
                 *d.add(n) = *u
             }
             n += 1
@@ -561,19 +603,31 @@ unsafe fn curtos_para_largos(d: *mut u16, s: *const u8, max: usize) -> Option<us
     }
     Some(n)
 }
-unsafe fn largos_para_curtos(d: *mut u8, s: *const u16, max: usize) -> Option<usize> {
+/// Uma página de um byte por letra, fora o idioma "C".
+fn simples() -> bool {
+    !matches!(IDIOMA.ler(), 0 | UTF8)
+}
+pub unsafe fn largos_para_curtos(d: *mut u8, s: *const u16, max: usize) -> Option<usize> {
     let (mut i, mut n) = (0, 0);
+    // Observado: numa página simples o texto vai até o fim, com `?` no que faltou, e só então falha.
+    let mut faltou = false;
+    let fim = |n, faltou| {
+        if faltou {
+            anotar(EILSEQ)
+        }
+        (!faltou).then_some(n)
+    };
     loop {
         let mut c = *s.add(i) as u32;
         i += 1;
         if !d.is_null() && n >= max {
-            return Some(n);
+            return fim(n, faltou);
         }
         if c == 0 {
             if !d.is_null() {
                 *d.add(n) = 0
             }
-            return Some(n);
+            return fim(n, faltou);
         }
         if IDIOMA.ler() == UTF8
             && (0xd800..0xdc00).contains(&c)
@@ -583,13 +637,21 @@ unsafe fn largos_para_curtos(d: *mut u8, s: *const u16, max: usize) -> Option<us
             i += 1;
         }
         let mut t = [0; 4];
-        let Some(k) = curto(c, &mut t) else {
-            anotar(EILSEQ);
-            return None;
+        let k = match curto(c, &mut t) {
+            Some(k) => k,
+            None if simples() => {
+                faltou = true;
+                t[0] = b'?';
+                1
+            }
+            None => {
+                anotar(EILSEQ);
+                return None;
+            }
         };
         if !d.is_null() {
             if n + k > max {
-                return Some(n);
+                return fim(n, faltou);
             }
             for j in 0..k {
                 *d.add(n + j) = t[j]
@@ -600,7 +662,13 @@ unsafe fn largos_para_curtos(d: *mut u8, s: *const u16, max: usize) -> Option<us
 }
 
 api! {
-    fn mblen(s: *const u8, n: usize) -> i32 { um_largo(&mut Partida::default(), null_mut(), s, n) }
+    fn mblen(s: *const u8, n: usize) -> i32 {
+        if IDIOMA.ler() != UTF8 && !s.is_null() && n > 0 && *s != 0 {
+            // Observado: nas páginas simples ela valida o par e não mexe no `errno`.
+            return largo(s, n).map_or(-1, |x| x.0 as i32);
+        }
+        um_largo(&mut Partida::default(), null_mut(), s, n)
+    }
     fn mbtowc(d: *mut u16, s: *const u8, n: usize) -> i32 { um_largo(&mut *PARTIDA.p(), d, s, n) }
     fn mbstowcs(d: *mut u16, s: *const u8, n: usize) -> usize {
         if !d.is_null() && n == 0 { return 0; }
@@ -654,21 +722,39 @@ api! {
         let mut t = [0; 4];
         match curto(c as u32, &mut t) {
             Some(k) => { for (j, b) in t[..k].iter().enumerate() { *d.add(j) = *b } k as i32 }
-            None => { *d = 0; anotar(EILSEQ); -1 }
+            None => { match IDIOMA.ler() { 0 => *d = 0, UTF8 => {} _ => *d = b'?' } anotar(EILSEQ); -1 }
         }
     }
     fn wctomb_s(quantos: *mut i32, d: *mut u8, cabe: usize, c: u16) -> i32 {
         if d.is_null() && cabe > 0 { if !quantos.is_null() { *quantos = 0 } return 0; }
         if !quantos.is_null() { *quantos = -1 }
         let mut t = [0; 4];
-        let Some(k) = curto(c as u32, &mut t) else { anotar(EILSEQ); return EILSEQ };
+        let Some(k) = curto(c as u32, &mut t) else {
+            anotar(EILSEQ);
+            match IDIOMA.ler() {
+                // Observado: metade de um par falha só no tamanho.
+                UTF8 => return 0,
+                0 => d.write_bytes(0, cabe),
+                _ if cabe > 0 => *d = b'?',
+                _ => {}
+            }
+            return EILSEQ;
+        };
         exigir!(k <= cabe, ERANGE, ERANGE);
         for (j, b) in t[..k].iter().enumerate() { *d.add(j) = *b }
         if !quantos.is_null() { *quantos = k as i32 }
         0
     }
-    fn btowc(c: i32) -> u16 { if c == -1 || c as u8 >= 128 && IDIOMA.ler() == UTF8 { 0xffff } else { c as u8 as u16 } }
-    fn wctob(c: u16) -> i32 { if c < 128 || c < 256 && IDIOMA.ler() != UTF8 { c as u8 as i8 as i32 } else { -1 } }
+    fn btowc(c: i32) -> u16 { if c == -1 || c as u8 >= 128 && IDIOMA.ler() == UTF8 || comeca(c as u8) || sem_letra(c as u8) { 0xffff } else { larga(c as u8) } }
+    fn wctob(c: u16) -> i32 {
+        if c == 0xffff { return -1; }
+        let mut t = [0; 4];
+        match curto(c as u32, &mut t) {
+            Some(1) => t[0] as i8 as i32,
+            Some(_) => -1,
+            None => { anotar(EILSEQ); -1 }
+        }
+    }
     fn abs(v: i32) -> i32 { v.wrapping_abs() }
     fn labs(v: i32) -> i32 { v.wrapping_abs() }
     fn llabs(v: i64) -> i64 { v.wrapping_abs() }

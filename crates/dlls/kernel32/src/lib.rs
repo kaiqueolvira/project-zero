@@ -302,6 +302,8 @@ funcoes! {
     b"GetACP" => texto::get_acp,
     b"GetCPInfo" => texto::get_cp_info,
     b"GetCPInfoExW" => texto::get_cp_info_ex,
+    b"IsDBCSLeadByte" => texto::is_dbcs_lead_byte,
+    b"IsDBCSLeadByteEx" => texto::is_dbcs_lead_byte_ex,
     b"GetCalendarInfoA" => moldes::get_calendar_info_a,
     b"GetCalendarInfoEx" => moldes::get_calendar_info_ex,
     b"GetCalendarInfoW" => moldes::get_calendar_info_w,

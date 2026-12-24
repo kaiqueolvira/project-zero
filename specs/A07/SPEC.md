@@ -2,8 +2,8 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | rascunho, primeira etapa implementada; código em `sistema/` |
-| Analista | sessão assistida por IA, 22 e 23/12/2026 |
+| Estado | rascunho, duas etapas implementadas; código em `sistema/` |
+| Analista | sessão assistida por IA, 22 a 24/12/2026 |
 | Revisor | pendente |
 | Exceção da seção 4 usada? | não |
 | Depende de | N02, N04, A01, A02 |
@@ -14,11 +14,12 @@ Um programa em C ligado à biblioteca C do sistema (`ucrtbase.dll` e `vcruntime1
 ## Fora do escopo desta etapa
 - Exceções e tipos de C++ entre DLLs (`_CxxThrowException`, `__CxxFrameHandler3/4`, RTTI). Um quadro de C++ encerra o programa em vez de seguir calado.
 - As famílias `_o_*`, `*_l` (idioma por chamada) e `_mbs*`; console (`_getch`, `_cputs`), números complexos, `_popen` e `system`.
-- Páginas de código além de ANSI e UTF-8 em `setlocale`; por isso letras de dois bytes (`.932`) não funcionam. Nomes de dias, meses e moeda de outros idiomas.
-- 921 das 2.484 funções que a `ucrtbase` do Windows exporta existem aqui.
+- Do idioma só `LC_CTYPE` vale. Ordem de textos, vírgula decimal e nomes de dias, meses e moeda (`LC_COLLATE`, `LC_NUMERIC`, `LC_TIME`, `LC_MONETARY`) ainda são os do "C".
+- 922 das 2.484 funções que a `ucrtbase` do Windows exporta existem aqui.
 
 ## Fontes
 - "C runtime library reference", "UCRT alphabetical function reference" e "x64 exception handling", Microsoft Learn; norma C17; IEEE 754.
+- "Language strings", "Country/Region strings" e "setlocale", Microsoft Learn, para os apelidos do R32; cada um foi conferido no Windows.
 - Escrita de conhecimento prévio; **falta conferir com as páginas na revisão**.
 - Fórmulas matemáticas: séries, produtos e recorrências de domínio público, com tabelas geradas por `ferramentas/tabelas_mat.py`.
 - Nenhum código da biblioteca C da Microsoft, do SDK ou de outra biblioteca C foi consultado.
@@ -62,7 +63,23 @@ Um programa em C ligado à biblioteca C do sistema (`ucrtbase.dll` e `vcruntime1
 
 ### Idioma
 - **R24** `setlocale("")` dá `Portuguese_Brazil.1252` na máquina medida, e `.UTF8`, `Portuguese_Brazil.utf8`. `POSIX` e `C.UTF-8` são recusados.
+- **R32** Nomes de `setlocale`:
+  - Por extenso, `língua` ou `língua_país`, sem diferença de caixa, com os nomes em inglês ou as siglas de três letras da `kernel32`. O resultado é `Língua_País.página`. Três letras são sempre sigla. Os apelidos (`american`, `uk`, `german-swiss`...) são os documentados.
+  - Só a língua: vale o primeiro idioma da lista com ela. Língua que não existe no país: serve o primeiro do país com nome que comece pela mesma palavra, ou sigla que comece pelas mesmas duas letras; senão, a primeira língua do país sem lugar no nome (`french_brazil` dá `Kaingang_Brazil.utf8`). Essa última saída não vale para nomes de uma palavra que só existem com lugar, como `bengali`. `norwegian` não casa com as normas dela.
+  - Curto, como `pt-BR`: qualquer nome que a `kernel32` aceite, e fica como veio. Só `.utf8` pode vir junto; um ponto sem nada depois também passa.
+  - Página: a do idioma, ou UTF-8 se ele não tem. `.ACP` e `.OCP` são as dele. Número é lido como em `atoi`; 0, 65000 e as desconhecidas são recusadas. País com ponto no nome sai pela sigla (`English_KNA.1252`).
+  - O nome curto entra pela página em uso e sai pela nova; se não couber nela, a resposta é nula, embora a troca já tenha sido feita.
 - **R25** Em UTF-8, `mbtowc` guarda a letra partida para a próxima chamada e devolve -1 sem `errno`; `mblen` não guarda. Letra fora do plano básico vira U+FFFD. Sequência inválida: 42.
+- **R33** Classes largas: as de `GetStringTypeW`, em qualquer idioma. Até 0xFF não têm a marca de "definida"; a tabulação e U+00A0 não têm a de "branco"; U+FFFF não tem classe.
+- **R34** Classes de um byte: no "C", só as do ASCII, e letra não tem a marca própria. Nos outros, a do byte convertido pela página. Bytes que começam uma letra de vários (0xC2 a 0xF4 na UTF-8) só têm a marca 0x8000.
+- **R35** Caixa de um byte: converte, muda e converte de volta; se o resultado não cabe em um byte, não muda. Fora de -1 a 255, `toupper` e parentes usam um ou dois bytes do número.
+- **R36** `towupper` e `towlower`: no "C", só ASCII. Até 0xFF, em página que não seja a UTF-8, vale a tabela do byte, se a classe for a da outra caixa. No resto, a da `kernel32`. `_wcsupr` e `_wcslwr` usam sempre a da `kernel32`; `_wcsicmp` é como `towlower`, mas na UTF-8 não desce de 0x80 a 0xFF.
+- **R37** `_strupr` e `_strlwr`: letra inválida na página deixa o texto como estava e dá 42. `_stricmp`, `_strnicmp` e `_memicmp` usam a tabela de bytes.
+- **R38** Letra larga sem lugar na página: no "C" grava zeros, nas outras `?`, na UTF-8 nada; devolve -1 e 42. As parecidas passam (`ā` vira `a`). `wcstombs` vai até o fim e só então falha. `wctomb_s` com meio par na UTF-8 devolve 0, com tamanho -1.
+- **R39** `mbstowcs` com letra inválida: na página simples grava até ela e apaga a primeira; na UTF-8 para antes dela. `mbtowc` aceita qualquer par de bytes e devolve a letra de substituição; `mblen` recusa o par, sem `errno`.
+- **R40** `fgetwc` em texto lê no máximo dois bytes. Letra maior falha com 42 e sai numa das chamadas seguintes, mesmo em outro arquivo, porque o pedaço fica guardado junto com o da `mbtowc`. Primeiro byte sozinho no fim volta para o fluxo, sem erro.
+- **R41** Números em texto largo aceitam os algarismos de 17 escritas (as que começam em U+0660, 06F0, 0966, 09E6, 0A66, 0AE6, 0B66, 0C66, 0CE6, 0D66, 0E50, 0ED0, 0F20, 1040, 17E0, 1810 e FF10).
+- **R42** `scanf` largo: `%s` só para nos espaços do ASCII; o resto pula todos. `%ls` em texto curto guarda o byte com sinal, qualquer que seja a página, e o segundo byte da letra some.
 
 ### Matemática
 - **R26** Domínio: 33, com a exceção "inválido". Estouro: 34. Zero por falta de alcance: sem erro em `exp`; 34 em `erfc`, `scalbn`, `ldexp`, `tgamma`; em `pow`, 34 só enquanto `|y·ln x| < 1024`; em `powf`, nunca.
@@ -102,6 +119,9 @@ Aqui, portanto, "1 para 1" não é bit a bit. Igualar o último bit exigiria con
 - **E3** `lgamma` perto dos inteiros negativos: o Windows perde precisão, o nosso não. O comparador conta esses casos à parte, como "perto de polo".
 - **E4** `_spawnve` com ambiente próprio derruba o Windows se o processo não tiver nenhuma variável `=X:`. O nosso funciona. O teste cria a variável.
 - **E5** Exportamos `getpid`, `unlink`, `hypotf`, `hypotl` e mais seis nomes que a DLL do Windows não tem.
+- **E7** Mais de 15 letras depois do ponto, ou nome inválido na UTF-8 em uso, derrubam o Windows em `setlocale`. O nosso devolve nulo.
+- **E8** Letra fora do plano básico lida com `%hs` por `swscanf` na UTF-8: o Windows desconta 1 do tamanho e grava no lugar errado. O nosso para, com 12.
+- **E9** `wctomb_s` do Windows, fora do "C", ignora o tamanho do destino na UTF-8 e grava além dele. O nosso recusa com 34.
 - **E6** Bessel: a tolerância acima é larga porque o Windows perde precisão perto dos zeros dessas funções, e isso não aparece como "1 vizinho". Comparado com a conta exata (cerca de 30 mil valores), o maior erro foi:
 
   | Faixa de x | Windows, erro absoluto | Windows, em vizinhos | Nosso, em vizinhos |
@@ -122,6 +142,10 @@ Aqui, portanto, "1 para 1" não é bit a bit. Igualar o último bit exigiria con
 `nan.py` passa NaN comuns e sinalizadores, dos dois sinais, por todas as funções matemáticas, em C, e compara os bits, o `errno` e os avisos: 8.110 casos, 0 diferenças. Até 24/12/2026 `biblioteca_c.py` não comparava os avisos quando havia NaN; agora compara.
 
 `bessel.py` confere as funções de Bessel: compara com o Windows os números minúsculos as ordens até 900 e a fronteira em que a conta do Windows estoura, com os casos que já falharam fixos no começo, e mede o nosso valor contra a conta exata do pacote `mpmath`, usado só no teste.
+
+`nomes_c.py` sorteia nomes para `setlocale` e compara resposta e página: 5 sementes, cerca de 1.400 nomes cada, 0 diferenças.
+
+`idioma_c.c` percorre todas as letras e pares de bytes em dez idiomas (páginas 1250 a 1254, 852, 932, 936, UTF-8 e "C"), nas conversões, comparações, leituras e arquivos.
 
 ## Resultado
 Rodada de 24/12/2026, semente 20261224, **0 diferenças** fora das listadas acima:
@@ -148,7 +172,7 @@ No Linux, `executar.py` fez 212 execuções sem falha, contando os programas das
 
 ## Critérios de aceite
 - [x] Sorteio sem diferenças nos nove grupos, com as tolerâncias acima.
-- [x] No Linux, com as nossas DLLs e em duas bases, saída igual à do Windows: `ola_c`, `linguagem`, `arquivos_c`, `excecoes`, `desenrolar`, `threads`, `processos`, `fatal`, `fim`, `gerados`, `biblio` e `fluxos`.
+- [x] No Linux, com as nossas DLLs e em duas bases, saída igual à do Windows: `ola_c`, `linguagem`, `arquivos_c`, `excecoes`, `desenrolar`, `threads`, `processos`, `fatal`, `fim`, `gerados`, `biblio`, `fluxos` e `idioma_c`.
 - [ ] Programa em C++ ligado às DLLs.
 - [ ] Um programa open source real, sem mudança.
 - [ ] Fontes conferidas e spec revisada por uma pessoa.

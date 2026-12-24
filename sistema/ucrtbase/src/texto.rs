@@ -1,8 +1,10 @@
 //! Texto terminado em zero, curto (`u8`) e largo (`u16`), com o mesmo código para os dois.
 
 use crate::base::*;
-use crate::letras::{maiuscula, minuscula};
+use crate::converte::largo;
+use crate::letras::*;
 use crate::memoria::pegar;
+use alloc::vec::Vec;
 use core::ptr::{null, null_mut};
 
 pub trait Letra: Copy + PartialEq + PartialOrd + 'static {
@@ -55,15 +57,6 @@ pub unsafe fn fatia<'a, T: Letra>(s: *const T) -> &'a [T] {
 fn igual(c: u16) -> u16 {
     c
 }
-/// Só as letras de A a Z, como no idioma "C".
-fn dobra(c: u16) -> u16 {
-    if (65..=90).contains(&c) {
-        c + 32
-    } else {
-        c
-    }
-}
-
 unsafe fn comparar<T: Letra>(a: *const T, b: *const T, max: usize, f: fn(u16) -> u16) -> i32 {
     for i in 0..max {
         let (x, y) = (f((*a.add(i)).n()), f((*b.add(i)).n()));
@@ -214,15 +207,14 @@ unsafe fn seguro<T: Letra>(
 }
 
 /// Confere o fim do texto antes de trocar.
-unsafe fn trocar_seguro<T: Letra>(s: *mut T, cabe: usize, f: impl Fn(u16) -> u16) -> i32 {
+unsafe fn trocar_seguro<T: Caixa>(s: *mut T, cabe: usize, sobe: bool) -> i32 {
     exigir!(!s.is_null(), EINVAL);
     if tamanho_ate(s, cabe) == cabe {
         *s = T::de(0);
         invalido(EINVAL);
         return EINVAL;
     }
-    trocar(s, cabe, f);
-    0
+    T::mudar(s, cabe, sobe)
 }
 /// Troca enquanto procura o fim, então o que foi trocado fica mesmo em caso de erro.
 unsafe fn encher_seguro<T: Letra>(s: *mut T, cabe: usize, c: u16, n: usize) -> i32 {
@@ -241,30 +233,77 @@ unsafe fn inverter<T: Letra>(s: *mut T) -> *mut T {
     s
 }
 
-fn sobe(c: u16) -> u16 {
-    if (97..=122).contains(&c) {
-        c - 32
-    } else {
-        c
-    }
-}
-fn sobe_larga(c: u16) -> u16 {
-    if crate::letras::IDIOMA.ler() == 0 {
-        sobe(c)
-    } else {
-        maiuscula(c)
-    }
-}
 fn desce_larga(c: u16) -> u16 {
-    if crate::letras::IDIOMA.ler() == 0 {
-        dobra(c)
-    } else {
-        minuscula(c)
+    // Observado: na UTF-8 a comparação não desce as letras de 128 a 255, que a `towlower` desce.
+    if IDIOMA.ler() == UTF8 && (128..256).contains(&c) {
+        return c;
+    }
+    caixa_larga(c, false)
+}
+
+/// O texto inteiro em maiúsculas ou minúsculas, sem mudar de tamanho.
+trait Caixa: Letra {
+    unsafe fn mudar(s: *mut Self, cabe: usize, sobe: bool) -> i32;
+}
+impl Caixa for u16 {
+    unsafe fn mudar(s: *mut u16, _: usize, sobe: bool) -> i32 {
+        let c_puro = IDIOMA.ler() == 0;
+        trocar(s, CORTAR, |c| match (c_puro && c > 127, sobe) {
+            (true, _) => c,
+            (_, true) => maiuscula(c),
+            _ => minuscula(c),
+        });
+        0
+    }
+}
+impl Caixa for u8 {
+    unsafe fn mudar(s: *mut u8, cabe: usize, sobe: bool) -> i32 {
+        if IDIOMA.ler() != UTF8 && !(128..=255).any(comeca) {
+            if fatia(s).iter().any(|c| sem_letra(*c)) {
+                anotar(EILSEQ);
+                return EILSEQ;
+            }
+            trocar(
+                s,
+                CORTAR,
+                if sobe {
+                    maiuscula_curta
+                } else {
+                    minuscula_curta
+                },
+            );
+            return 0;
+        }
+        let t = fatia(s);
+        let (mut v, mut i) = (Vec::with_capacity(t.len()), 0);
+        while i < t.len() {
+            let Ok((n, l)) = largo(s.add(i), t.len() - i) else {
+                anotar(EILSEQ);
+                return EILSEQ;
+            };
+            let velha = &t[i..i + n];
+            i += n;
+            let mut b = [0; 4];
+            let nova = u16::try_from(l).ok().and_then(|c| {
+                curto(
+                    if sobe { maiuscula(c) } else { minuscula(c) } as u32,
+                    &mut b,
+                )
+            });
+            v.extend_from_slice(nova.map_or(velha, |n| &b[..n]))
+        }
+        if v.len() >= cabe {
+            *s = 0;
+            invalido(ERANGE);
+            return ERANGE;
+        }
+        copiar(s, v.as_ptr(), v.len());
+        0
     }
 }
 
 macro_rules! duplas {
-    ($T:ty, $baixo:ident, $cima:ident, $nlen:ident $cmp:ident $ncmp:ident $icmp:ident $nicmp:ident $icmpl:ident $nicmpl:ident $coll:ident $colll:ident $icoll:ident $ncoll:ident $nicoll:ident
+    ($T:ty, $baixo:ident, $nlen:ident $cmp:ident $ncmp:ident $icmp:ident $nicmp:ident $icmpl:ident $nicmpl:ident $coll:ident $colll:ident $icoll:ident $ncoll:ident $nicoll:ident
      $chr:ident $rchr:ident $str:ident $spn:ident $cspn:ident $pbrk:ident $toks:ident
      $cpy:ident $cat:ident $ncpy:ident $ncat:ident $cpys:ident $cats:ident $ncpys:ident $ncats:ident
      $dup:ident $rev:ident $set:ident $nset:ident $sets:ident $nsets:ident $lwr:ident $upr:ident $lwrs:ident $uprs:ident $xfrm:ident) => { api! {
@@ -321,10 +360,10 @@ macro_rules! duplas {
             if n == 0 && s.is_null() && cabe == 0 { return 0; }
             encher_seguro(s, cabe, c as u16, n)
         }
-        fn $lwr(s: *mut $T) -> *mut $T { exigir!(!s.is_null(), s); trocar(s, CORTAR, $baixo) }
-        fn $upr(s: *mut $T) -> *mut $T { exigir!(!s.is_null(), s); trocar(s, CORTAR, $cima) }
-        fn $lwrs(s: *mut $T, cabe: usize) -> i32 { trocar_seguro(s, cabe, $baixo) }
-        fn $uprs(s: *mut $T, cabe: usize) -> i32 { trocar_seguro(s, cabe, $cima) }
+        fn $lwr(s: *mut $T) -> *mut $T { exigir!(!s.is_null(), s); <$T>::mudar(s, tamanho(s) + 1, false); s }
+        fn $upr(s: *mut $T) -> *mut $T { exigir!(!s.is_null(), s); <$T>::mudar(s, tamanho(s) + 1, true); s }
+        fn $lwrs(s: *mut $T, cabe: usize) -> i32 { trocar_seguro(s, cabe, false) }
+        fn $uprs(s: *mut $T, cabe: usize) -> i32 { trocar_seguro(s, cabe, true) }
         fn $xfrm(d: *mut $T, s: *const $T, n: usize) -> usize {
             exigir!(n <= i32::MAX as usize && (n == 0 || !d.is_null()) && !s.is_null(), i32::MAX as usize);
             let t = tamanho(s);
@@ -333,11 +372,11 @@ macro_rules! duplas {
         }
     } };
 }
-duplas!(u8, dobra, sobe, strnlen strcmp strncmp _stricmp _strnicmp _stricmp_l _strnicmp_l strcoll _strcoll_l _stricoll _strncoll _strnicoll
+duplas!(u8, minuscula_curta, strnlen strcmp strncmp _stricmp _strnicmp _stricmp_l _strnicmp_l strcoll _strcoll_l _stricoll _strncoll _strnicoll
     strchr strrchr strstr strspn strcspn strpbrk strtok_s
     strcpy strcat strncpy strncat strcpy_s strcat_s strncpy_s strncat_s
     _strdup _strrev _strset _strnset _strset_s _strnset_s _strlwr _strupr _strlwr_s _strupr_s strxfrm);
-duplas!(u16, desce_larga, sobe_larga, wcsnlen wcscmp wcsncmp _wcsicmp _wcsnicmp _wcsicmp_l _wcsnicmp_l wcscoll _wcscoll_l _wcsicoll _wcsncoll _wcsnicoll
+duplas!(u16, desce_larga, wcsnlen wcscmp wcsncmp _wcsicmp _wcsnicmp _wcsicmp_l _wcsnicmp_l wcscoll _wcscoll_l _wcsicoll _wcsncoll _wcsnicoll
     wcschr wcsrchr wcsstr wcsspn wcscspn wcspbrk wcstok_s
     wcscpy wcscat wcsncpy wcsncat wcscpy_s wcscat_s wcsncpy_s wcsncat_s
     _wcsdup _wcsrev _wcsset _wcsnset _wcsset_s _wcsnset_s _wcslwr _wcsupr _wcslwr_s _wcsupr_s wcsxfrm);

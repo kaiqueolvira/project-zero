@@ -37,8 +37,8 @@ extern "system" {
         op: u32,
     ) -> i32;
     fn CreatePipe(l: *mut Handle, e: *mut Handle, s: *const Seguranca, n: u32) -> i32;
-    fn MultiByteToWideChar(cp: u32, op: u32, s: *const u8, n: i32, d: *mut u16, m: i32) -> i32;
-    fn WideCharToMultiByte(
+    pub fn MultiByteToWideChar(cp: u32, op: u32, s: *const u8, n: i32, d: *mut u16, m: i32) -> i32;
+    pub fn WideCharToMultiByte(
         cp: u32,
         op: u32,
         s: *const u16,

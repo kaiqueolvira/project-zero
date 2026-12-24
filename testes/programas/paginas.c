@@ -28,6 +28,7 @@ static void maus(unsigned p) {
     int r; char c[16]; WCHAR l[16]; BOOL usou = 7; CPINFO i; CPINFOEXW x;
     memset(&i, 0xaa, sizeof i); VER(GetCPInfo(p, &i)); for (int k = 0; k < sizeof i; k++) printf(" %02x", ((unsigned char *)&i)[k]); printf("\n");
     memset(&x, 0xaa, sizeof x); VER(GetCPInfoExW(p, 0, &x)); printf(" %u %x\n", x.CodePage, x.UnicodeDefaultChar); VER(GetCPInfoExW(p, 1, &x)); VER(IsValidCodePage(p));
+    VER(IsDBCSLeadByteEx(p, 0x81)); printf(" guias"); for (int c = 0; c < 256; c++) if (IsDBCSLeadByteEx(p, (BYTE)c)) printf(" %02x", c); printf("\n");
     VER(MultiByteToWideChar(p, 0, NULL, 1, l, 9)); VER(MultiByteToWideChar(p, 0, "a", 0, l, 9)); VER(MultiByteToWideChar(p, 0, "a", 1, NULL, 9)); VER(MultiByteToWideChar(p, 0, "a", 1, l, -1)); VER(MultiByteToWideChar(p, 0, "ab", -1, l, 9)); VER(MultiByteToWideChar(p, 0, "ab", -5, l, 9)); VER(MultiByteToWideChar(p, 0, "ab", -1, NULL, 0));
     VER(MultiByteToWideChar(p, 0, (char *)l, 2, l, 9)); VER(MultiByteToWideChar(p, 0x100, "", 0, l, 9)); VER(MultiByteToWideChar(p, 0x100, "a", 1, l, -1));
     VER(WideCharToMultiByte(p, 0, NULL, 1, c, 9, NULL, NULL)); VER(WideCharToMultiByte(p, 0, L"a", 0, c, 9, NULL, NULL)); VER(WideCharToMultiByte(p, 0, L"a", 1, NULL, 9, NULL, NULL)); VER(WideCharToMultiByte(p, 0, L"a", 1, c, -1, NULL, NULL)); VER(WideCharToMultiByte(p, 0, L"ab", -1, c, 9, NULL, NULL)); VER(WideCharToMultiByte(p, 0, L"ab", -1, NULL, 0, NULL, NULL)); VER(WideCharToMultiByte(p, 0, (WCHAR *)c, 2, c, 9, NULL, NULL));
@@ -66,7 +67,7 @@ static void sorteio(int parte) {
 int main(int n, char **v) {
     const char *que = n > 1 ? v[1] : ""; int x = n > 2 ? atoi(v[2]) : 0;
     if (!strcmp(que, "maus")) for (int k = 0; k < QUANTAS; k++) maus(paginas[k]);
-    if (!strcmp(que, "maus")) { unsigned p = 65001; int r; CPINFOEXW i; VER(GetCPInfoExW(p, 1, &i)); }
+    if (!strcmp(que, "maus")) { unsigned p = 65001; int r; CPINFOEXW i; VER(GetCPInfoExW(p, 1, &i)); VER(IsDBCSLeadByteEx(42, 0x81)); VER(IsDBCSLeadByteEx(12345, 0x81)); VER(IsDBCSLeadByte(0x81)); }
     if (!strcmp(que, "tudo")) for (int k = x; k < QUANTAS; k += 4) tudo(paginas[k]);
     if (!strcmp(que, "sorteio")) sorteio(x);
     return 0;

@@ -1,7 +1,7 @@
 //! `printf` e parentes. O mesmo código escreve texto curto e largo.
 
 use crate::base::*;
-use crate::converte::largo;
+use crate::converte::{largo, largo_solto};
 use crate::letras::{curto, IDIOMA, UTF8};
 use crate::texto::*;
 use alloc::string::String;
@@ -597,7 +597,7 @@ pub unsafe fn formatar<T: Letra>(
                                 q = q.add(1);
                                 continue;
                             }
-                            let Ok((n, c)) = largo(q, tamanho_ate(q, 4)) else {
+                            let Ok((n, c)) = largo_solto(q, tamanho_ate(q, 4)) else {
                                 anotar(EILSEQ);
                                 return None;
                             };
