@@ -61,6 +61,14 @@ pub enum Falha {
     Vazio,
     /// Um arquivo mapeado não encolhe.
     Mapeado,
+    /// Não é um programa que se possa pôr na memória.
+    NaoEPrograma,
+    /// Programa que exige assinatura conferida.
+    SemAssinatura,
+    /// As relocações de um programa saem dele.
+    ForaDaImagem,
+    /// A seção pedida é maior que o programa.
+    PassaDaImagem,
     SemMemoria,
     /// O volume não aceita gravações.
     SoLeitura,
@@ -83,6 +91,10 @@ impl Falha {
             Falha::Fim => 38,
             Falha::Vazio => 1006,
             Falha::Mapeado => 1224,
+            Falha::NaoEPrograma => 193,
+            Falha::SemAssinatura => 577,
+            Falha::ForaDaImagem => 998,
+            Falha::PassaDaImagem => 14,
             Falha::ArquivoExiste => 80,
             Falha::Parametro | Falha::DentroDeSi => 87,
             Falha::Cheio => 112,
@@ -255,8 +267,10 @@ struct No {
     apagado: bool,
     /// Alguém pediu que saia ao ser fechado por todos. Até lá ninguém mais entra.
     condenado: bool,
-    /// Uma das aberturas é só do conteúdo mapeado na memória.
-    mapeado: bool,
+    /// Quantas das aberturas são só do conteúdo mapeado na memória.
+    na_memoria: u8,
+    /// Está na memória como programa, e por isso não pode ser excluído.
+    programa: bool,
 }
 
 /// O que há em uma pasta.
@@ -1304,7 +1318,7 @@ impl<D: Disco> Volume<D> {
             self.cadeia(item.primeiro, item.contiguo, if item.pasta() && !self.exfat_e() { 0 } else { item.tamanho })?
         };
         self.proximo_no += 1;
-        self.nos.insert(self.proximo_no, No { item, dados, grupos, aberturas: 1, mudou: false, apagado: false, condenado: false, mapeado: false });
+        self.nos.insert(self.proximo_no, No { item, dados, grupos, aberturas: 1, mudou: false, apagado: false, condenado: false, na_memoria: 0, programa: false });
         Ok(self.proximo_no)
     }
 
@@ -1369,7 +1383,7 @@ impl<D: Disco> Volume<D> {
             return Err(e);
         }
         self.proximo_no += 1;
-        self.nos.insert(self.proximo_no, No { item, dados: None, grupos, aberturas: 1, mudou: false, apagado: false, condenado: false, mapeado: false });
+        self.nos.insert(self.proximo_no, No { item, dados: None, grupos, aberturas: 1, mudou: false, apagado: false, condenado: false, na_memoria: 0, programa: false });
         Ok(self.proximo_no)
     }
 
@@ -1387,21 +1401,23 @@ impl<D: Disco> Volume<D> {
     }
 
     /// O conteúdo de um arquivo já aberto passa a ser usado pela memória.
-    pub fn segurar(&mut self, n: u32) {
+    pub fn segurar(&mut self, n: u32, programa: bool) {
         let no = self.nos.get_mut(&n).expect("nó aberto");
-        assert!(!no.mapeado, "um uso pela memória por arquivo");
-        no.mapeado = true;
+        no.na_memoria += 1;
+        no.programa |= programa;
         no.aberturas += 1;
     }
 
     /// Desfaz `segurar`. Quem chama ainda precisa fechar.
-    pub fn desligar_da_memoria(&mut self, n: u32) {
-        self.nos.get_mut(&n).expect("nó aberto").mapeado = false;
+    pub fn desligar_da_memoria(&mut self, n: u32, programa: bool) {
+        let no = self.nos.get_mut(&n).expect("nó aberto");
+        no.na_memoria -= 1;
+        no.programa &= !programa;
     }
 
     /// Quantas vezes o arquivo está aberto, sem contar o uso pela memória.
     pub fn aberturas_de_programas(&self, n: u32) -> u32 {
-        self.no(n).aberturas - u32::from(self.no(n).mapeado)
+        self.no(n).aberturas - u32::from(self.no(n).na_memoria)
     }
 
     pub fn fechar(&mut self, n: u32) -> R<()> {
@@ -1664,6 +1680,10 @@ impl<D: Disco> Volume<D> {
         if i.lugares.is_empty() {
             return Err(Falha::EmUso);
         }
+        if self.no(n).programa {
+            return Err(Falha::AcessoNegado);
+        }
+        let i = &self.no(n).item;
         if i.pasta() && !self.listar(n)?.is_empty() {
             return Err(Falha::NaoVazia);
         }
@@ -1718,7 +1738,10 @@ impl<D: Disco> Volume<D> {
                 return Err(Falha::EPasta);
             }
             if let Some((k, x)) = self.nos.iter().find(|(_, x)| x.item.chave() == a.chave() && !x.apagado) {
-                if !x.mapeado || x.aberturas > 1 {
+                if x.programa {
+                    return Err(Falha::AcessoNegado);
+                }
+                if x.aberturas > u32::from(x.na_memoria) {
                     return Err(Falha::EmUso);
                 }
                 na_memoria = Some(*k);

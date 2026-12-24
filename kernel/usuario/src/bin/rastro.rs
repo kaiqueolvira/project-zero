@@ -5,6 +5,8 @@
 #![no_main]
 
 use basculante_usuario::*;
+#[path = "../programas.rs"]
+mod programas;
 use core::arch::{asm, global_asm};
 use core::sync::atomic::{AtomicU32, Ordering::SeqCst};
 
@@ -69,6 +71,7 @@ fn erro(e: i64) -> u64 {
         -15 => 50,
         -16 => 170,
         -17 => 1132,
+        ..=-1000 => (-e - 1000) as u64,
         e => panic!("erro inesperado {e}"),
     }
 }
@@ -81,11 +84,42 @@ fn limpar(secoes: &mut [i64], n: &mut usize) {
             e = v[0] + v[3];
             continue;
         }
-        let r = if v[6] == 0x4_0000 { desmapear(v[1]) } else { liberar(v[1], 0, 0x8000) };
+        let r = if matches!(v[6], 0x4_0000 | 0x100_0000) { desmapear(v[1]) } else { liberar(v[1], 0, 0x8000) };
         assert_eq!(r, 0);
     }
     secoes[..*n].iter().filter(|h| **h > 0).for_each(|h| assert_eq!(fechar(*h), 0));
     *n = 0;
+}
+
+/// Seção do programa inventado `n`, que vai para o volume na primeira vez.
+fn secao_de_programa(protecao: u32, tamanho: u64, n: u64) -> i64 {
+    static mut BYTES: [u8; programas::MAIOR] = [0; programas::MAIOR];
+    let mut nome = *b"\\p0000000";
+    let mut v = n;
+    nome[2..].iter_mut().rev().for_each(|b| {
+        *b = b'0' + (v % 10) as u8;
+        v /= 10;
+    });
+    let nome = core::str::from_utf8(&nome).unwrap();
+    // Como no comparador: só os pares ficam abertos também para gravar.
+    let acesso = if n % 2 == 0 { 0xe000_0000 } else { 0xa000_0000 };
+    let mut h = abrir_arquivo(nome, acesso, COMPARTILHA_TUDO, ABRIR_EXISTENTE, 0);
+    if h < 0 {
+        // SAFETY: este programa tem uma thread só, e ninguém mais usa esta memória.
+        let b = unsafe { &mut *(&raw mut BYTES) };
+        b.fill(0);
+        let k = programas::programa(n, false, b);
+        h = abrir_arquivo(nome, 0xe000_0000, COMPARTILHA_TUDO, CRIAR_SEMPRE, 0);
+        assert!(h > 0, "criar {nome}: {h}");
+        let novo = h & 0xffff_ffff;
+        assert!(k == 0 || gravar_arquivo(novo, &b[..k], 0) == k as i64);
+        fechar(novo);
+        h = abrir_arquivo(nome, acesso, COMPARTILHA_TUDO, ABRIR_EXISTENTE, 0);
+    }
+    let h = h & 0xffff_ffff;
+    let s = secao_de_arquivo(h, "", tamanho, protecao);
+    fechar(h);
+    if s < 0 { s } else { s & 0xffff_ffff }
 }
 
 #[no_mangle]
@@ -134,6 +168,12 @@ extern "C" fn inicio(_: u64) -> ! {
                 mapear(h, a[1] as u32, a[2], a[3], AQUI.wrapping_add(a[4]))
             }
             7 => desmapear(e),
+            10 => {
+                let h = secao_de_programa(a[0] as u32, a[1], a[2]);
+                secoes[quantas] = h.max(0);
+                quantas += 1;
+                h.min(0)
+            }
             8 => {
                 let mut l = [0u64; 512];
                 let r = gravadas(e, a[1], &mut l[..a[2] as usize], a[3] != 0);

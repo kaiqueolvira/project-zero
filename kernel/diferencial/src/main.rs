@@ -15,6 +15,9 @@ mod afinidade;
 #[cfg(windows)]
 mod memoria;
 #[cfg(windows)]
+#[path = "../../usuario/src/programas.rs"]
+mod programas;
+#[cfg(windows)]
 mod pilha;
 #[cfg(windows)]
 mod tempo;
@@ -162,6 +165,13 @@ fn main() {
             std::process::exit(1);
         }
         println!("FALHAS E SAÍDAS IGUAIS AO WINDOWS");
+        return;
+    }
+    if std::env::args().nth(3).as_deref() == Some("programas") {
+        if !memoria::programas(semente, total) {
+            std::process::exit(1);
+        }
+        println!("PROGRAMAS NA MEMÓRIA IGUAIS AO WINDOWS: {total}, a partir do número {semente}");
         return;
     }
     if std::env::args().nth(3).as_deref() == Some("memoria") {

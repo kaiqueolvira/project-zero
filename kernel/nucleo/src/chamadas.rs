@@ -375,6 +375,7 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
             };
             let tipo = match c.situacao {
                 Situacao::Livre => 0,
+                _ if c.imagem => 0x100_0000,
                 _ if c.visao.is_some() => 0x4_0000,
                 _ => 0x2_0000,
             };
@@ -400,7 +401,7 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
                 3 => Tipo::Job(Default::default()),
                 4 => {
                     acesso = acesso_aberto(acesso);
-                    Tipo::Secao(Secao { tamanho: 0, protecao: LEITURA, dados: 0 })
+                    Tipo::Secao(Secao { tamanho: 0, protecao: LEITURA, dados: 0, reserva: false, cache: 0, imagem: None })
                 }
                 _ => return Err(Erro::Parametro),
             };

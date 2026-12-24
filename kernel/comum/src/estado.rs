@@ -70,6 +70,8 @@ pub enum Erro {
     DescritorInvalido = -20,
     /// Rótulo de integridade acima do permitido; 1299.
     RotuloInvalido = -21,
+    /// O conteúdo é de um arquivo na memória; no Windows, 1224.
+    Mapeado = -2224,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

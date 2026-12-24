@@ -1,6 +1,8 @@
 //! Compara reservar, efetivar, proteger, consultar e tocar em memória.
 
 use crate::operacoes::Sorte;
+use crate::programas::{programa, MAIOR, RUINS};
+use basculante_comum::imagem::{Defeito, Imagem, Zeradas};
 use basculante_comum::regioes::*;
 use std::arch::{asm, global_asm};
 use std::ffi::c_void;
@@ -20,6 +22,8 @@ enum Op {
     Tocar(u64, Acesso),
     /// Proteção e tamanho; a seção fica no próximo lugar da lista.
     Criar(u32, u64),
+    /// O mesmo, de um programa inventado: proteção, tamanho e número dele.
+    CriarPrograma(u32, u64, u64),
     /// Seção, acesso, posição nela, tamanho e endereço.
     Mapear(usize, u32, u64, u64, u64),
     Desmapear(u64),
@@ -47,43 +51,169 @@ struct Nosso {
     s: Vec<Option<Secao>>,
     /// Seção e posição das páginas que já existem.
     existem: std::collections::HashSet<(u32, u64)>,
+    /// Páginas efetivadas das seções que só reservam.
+    efetivadas: std::collections::HashMap<u32, std::collections::BTreeSet<u64>>,
+    /// Programas em uso, pelo número do conteúdo.
+    programas: std::collections::HashMap<u32, (Imagem, Zeradas)>,
+}
+
+/// Lugar que é zero em qualquer página dos programas inventados. Executado, só toca em `toque_dado`.
+const SO_ZEROS: u64 = 0x30;
+
+/// Diferença entre o número de um programa e o do conteúdo dele.
+const PROGRAMA: u32 = 0x100_0000;
+
+/// O que o kernel faz ao abrir um programa: a imagem e os lugares a acertar, se ela pode mudar.
+fn abrir_programa(b: &[u8], so_dados: bool, com_gravador: bool) -> Result<(Imagem, Option<Vec<(u64, bool)>>), u32> {
+    let erro = |d| -> u32 {
+        match d {
+            Defeito::Ruim => 193,
+            Defeito::Fora => 998,
+            Defeito::Leitura(()) => unreachable!(),
+        }
+    };
+    let i = Imagem::ler(b.len() as u64, |de, p| {
+        p.copy_from_slice(&b[de as usize..de as usize + p.len()]);
+        Ok(())
+    }).map_err(erro)?;
+    if i.assinada && !so_dados {
+        return Err(577);
+    }
+    if !i.movel {
+        return Ok((i, None));
+    }
+    let Some((de, n)) = i.onde_relocar().map_err(erro)? else { return Ok((i, None)) };
+    let m = montar(&i, b, com_gravador);
+    let Some(lista) = m.get(de as usize..de as usize + n) else { return Err(998) };
+    let l = i.acertos(lista).map_err(erro)?;
+    Ok((i, l))
+}
+
+/// O conteúdo na memória, antes das relocações.
+fn montar(i: &Imagem, b: &[u8], com_gravador: bool) -> Vec<u8> {
+    let mut m = vec![0; i.tamanho as usize];
+    for t in &i.trechos {
+        let n = (t.bytes as usize).min(b.len().saturating_sub(t.arquivo as usize));
+        m[t.de as usize..][..n].copy_from_slice(b.get(t.arquivo as usize..).map_or(&[], |b| &b[..n]));
+    }
+    i.apagar(0, &mut m, com_gravador);
+    m
+}
+
+/// Se o arquivo do programa fica aberto também para gravar.
+fn grava(qual: u64) -> bool {
+    qual % 2 == 0
+}
+
+fn bytes_do_programa(n: u64, cheio: bool) -> Vec<u8> {
+    let mut b = vec![0; MAIOR];
+    let k = programa(n, cheio, &mut b);
+    b.truncate(k);
+    b
 }
 
 fn nosso(n: &mut Nosso, op: Op) -> Resultado {
     let m = &mut n.m;
+    let mut primeira = false;
     let r = match op {
         Criar(p, t) => {
             let s = Secao::nova(p, t);
+            if s.is_ok_and(|s| s.reserva) {
+                n.efetivadas.insert(n.s.len() as u32, Default::default());
+            }
             n.s.push(s.ok());
             s.map(|_| um(0))
         }
+        CriarPrograma(p, t, qual) => {
+            let r = Secao::de_programa(p).map_err(|_| 87).and_then(|mut s| {
+                if !grava(qual) && p & (ESCRITA | EXECUCAO_ESCRITA) != 0 {
+                    return Err(5);
+                }
+                let (i, acertos) = abrir_programa(&bytes_do_programa(qual, false), s.imagem == Some(true), grava(qual))?;
+                let conteudo = PROGRAMA + qual as u32;
+                if t > i.tamanho {
+                    return Err(if n.programas.contains_key(&conteudo) { 8 } else { 14 });
+                }
+                (s.tamanho, s.dados) = (if t == 0 { i.tamanho } else { t }, conteudo);
+                let z = Zeradas::novas(&i, grava(qual), &acertos.unwrap_or_default());
+                n.programas.entry(s.dados).or_insert((i, z));
+                Ok(s)
+            });
+            n.s.push(r.ok());
+            return r.map(|_| um(0));
+        }
+        Mapear(s, a, de, t, e) if n.s.get(s).copied().flatten().is_some_and(|s| s.imagem.is_some()) => {
+            let s = n.s[s].expect("conferida");
+            s.visao(s.acesso(), a, de, t).and_then(|(p, t)| {
+                let r = m.mapear(Some(AQUI + e), Visao { secao: s.dados, de }, t, p)?;
+                m.e_imagem(r, &n.programas[&s.dados].0.trechos, s.imagem == Some(true));
+                primeira = s.imagem == Some(false);
+                Ok(um(r))
+            })
+        }
         Mapear(s, a, de, t, e) => n.s.get(s).copied().flatten().ok_or(Falha::HandleInvalido).and_then(|x| x.visao(x.acesso(), a, de, t)).and_then(|(p, t)| {
-            m.mapear(Some(AQUI + e), Visao { secao: s as u32, de }, t, p).map(um)
+            let r = m.mapear(Some(AQUI + e), Visao { secao: s as u32, de }, t, p)?;
+            if let Some(ja) = n.efetivadas.get(&(s as u32)) {
+                m.so_reservar(r, ja);
+            }
+            Ok(um(r))
         }),
-        Desmapear(e) => m.desmapear(AQUI + e).map(|_| um(0)),
+        Desmapear(e) => m.desmapear(AQUI + e).map(|(i, f, v)| {
+            if let Some(q) = n.programas.get_mut(&v.secao) {
+                q.1.saiu(0, i, f);
+            }
+            um(0)
+        }),
         Gravadas(e, n, cabem, z) => m.gravadas(AQUI + e, n, cabem, z).map(|r| mapa(&r.0)),
         Esquecer(e, n) => m.esquecer_gravadas(AQUI + e, n).map(|_| um(0)),
-        Alocar(e, n, t, p) => m.alocar(Some(AQUI.wrapping_add(e)), n, t, p).map(|x| um(x.0)),
+        Alocar(e, tamanho, t, p) => m.alocar(Some(AQUI.wrapping_add(e)), tamanho, t, p).map(|x| {
+            if let Some((secao, de, ate)) = m.trecho_da_secao(x.0, x.1 - x.0).filter(|_| t == EFETIVAR) {
+                if let Some(ja) = n.efetivadas.get_mut(&secao) {
+                    ja.extend((de..ate).step_by(0x1000));
+                    m.efetivou(secao, de, ate);
+                }
+            }
+            um(x.0)
+        }),
         Liberar(e, n, t) => m.liberar(AQUI.wrapping_add(e), n, t).map(|_| um(0)),
-        Proteger(e, n, p) => m.proteger(AQUI.wrapping_add(e), n, p).map(|x| um(x.0.into())),
+        Proteger(e, t, p) => m.proteger(AQUI.wrapping_add(e), t, p).map(|x| {
+            for e in (x.1..x.2).step_by(0x1000) {
+                if let Some((i, v)) = m.compartilhada(e).and_then(|v| Some((n.programas.get_mut(&v.secao)?, v))) {
+                    i.1.protegeu(v.de, 0, e, p);
+                }
+            }
+            um(x.0.into())
+        }),
         Consultar(e) => m.consultar(AQUI + e).map(|c| {
             let s = match c.situacao {
                 Situacao::Livre => 0x1_0000,
                 Situacao::Reservada => 0x2000,
                 Situacao::Efetivada => 0x1000,
             };
-            let tipo = if s == 0x1_0000 { 0 } else if c.visao.is_some() { 0x4_0000 } else { 0x2_0000 };
+            let tipo = if s == 0x1_0000 { 0 } else if c.imagem { 0x100_0000 } else if c.visao.is_some() { 0x4_0000 } else { 0x2_0000 };
             [c.inicio, c.reserva, c.protecao_reserva.into(), c.tamanho, s, c.protecao.into(), tipo]
         }),
         Tocar(e, a) => {
-            let (s, existem) = (&n.s, &mut n.existem);
+            let (s, existem, programas) = (&n.s, &mut n.existem, &mut n.programas);
+            let visao = m.compartilhada(AQUI + e);
             let r = m.tocar(AQUI + e, a, |v| {
+                if let Some(i) = programas.get(&v.secao) {
+                    return i.1.ausente(v.de);
+                }
                 let grava = s[v.secao as usize].is_some_and(|s| s.gravavel());
                 !grava && !existem.contains(&(v.secao, v.de))
             });
             let protecao = m.consultar(AQUI + e).map_or(0, |c| c.protecao);
             // A execução proibida também chega a trazer a página.
-            if r == Toque::Certo || (r == Toque::Violacao && a == Acesso::Executar && protecao > NADA) {
+            let trouxe = r == Toque::Certo || (r == Toque::Violacao && a == Acesso::Executar && protecao > NADA);
+            if let Some((i, v)) = visao.and_then(|v| Some((programas.get_mut(&v.secao)?, v))) {
+                let pagina = (AQUI + e) / 0x1000 * 0x1000;
+                if m.compartilhada(AQUI + e).is_none() {
+                    i.1.deixou(v.de, 0, pagina);
+                } else if trouxe {
+                    i.1.usou(v.de, 0, pagina);
+                }
+            } else if trouxe {
                 existem.extend(m.compartilhada(AQUI + e).map(|v| (v.secao, v.de)));
             }
             Ok(um(match r {
@@ -93,6 +223,10 @@ fn nosso(n: &mut Nosso, op: Op) -> Resultado {
             }))
         }
     };
+    if let (true, Ok(r)) = (primeira, &r) {
+        // O sistema lê o começo de uma visão de programa ao criá-la.
+        _ = nosso(n, Tocar(r[0] - AQUI, Acesso::Ler));
+    }
     r.map_err(|f| match f {
         Falha::Parametro => 87,
         Falha::NaoSuportado => 50,
@@ -101,6 +235,7 @@ fn nosso(n: &mut Nosso, op: Op) -> Resultado {
         Falha::Alinhamento => 1132,
         Falha::HandleInvalido => 6,
         Falha::Endereco => 487,
+        Falha::Mapeado => 1224,
     })
 }
 
@@ -201,6 +336,23 @@ pub fn tocar(e: u64, a: Acesso) -> u64 {
     VISTO.load(SeqCst).into()
 }
 
+/// Arquivo com o programa, só desta comparação, que some quando o último uso acabar.
+fn arquivo(b: &[u8], grava: bool) -> std::fs::File {
+    use std::os::windows::fs::OpenOptionsExt;
+    static N: AtomicU32 = AtomicU32::new(0);
+    let nome = format!("basculante-programa-{}-{}", std::process::id(), N.fetch_add(1, SeqCst));
+    let onde = std::env::temp_dir().join(nome);
+    std::fs::write(&onde, b).expect("arquivo temporário");
+    // Ler, executar, excluir e talvez gravar; sai sozinho ao fechar.
+    std::fs::OpenOptions::new().access_mode(if grava { 0xe001_0000 } else { 0xa001_0000 }).share_mode(7).custom_flags(0x0400_0000).open(onde).expect("abrir")
+}
+
+thread_local! {
+    /// Arquivos dos programas de um roteiro. O seguinte começa com arquivos novos, porque o Windows
+    /// guarda por um tempo o que estava na memória.
+    static ABERTOS: std::cell::RefCell<std::collections::HashMap<u64, std::fs::File>> = Default::default();
+}
+
 fn windows(secoes: &mut Vec<isize>, op: Op) -> Resultado {
     // SAFETY: só mexe na área reservada para esta comparação.
     unsafe {
@@ -208,6 +360,16 @@ fn windows(secoes: &mut Vec<isize>, op: Op) -> Resultado {
         match op {
             Criar(p, t) => {
                 let h = CreateFileMappingW(-1, std::ptr::null(), p, (t >> 32) as u32, t as u32, std::ptr::null());
+                let r = sim((h != 0).into(), 0);
+                secoes.push(h);
+                r
+            }
+            CriarPrograma(p, t, qual) => {
+                use std::os::windows::io::AsRawHandle;
+                let f = ABERTOS.with_borrow_mut(|m| {
+                    m.entry(qual).or_insert_with(|| arquivo(&bytes_do_programa(qual, false), grava(qual))).as_raw_handle() as isize
+                });
+                let h = CreateFileMappingW(f, std::ptr::null(), p, (t >> 32) as u32, t as u32, std::ptr::null());
                 let r = sim((h != 0).into(), 0);
                 secoes.push(h);
                 r
@@ -259,7 +421,7 @@ fn limpar() {
         unsafe {
             assert!(VirtualQuery(e, &mut i, size_of::<Info>()) != 0);
             if i.situacao != 0x1_0000 {
-                let certo = if i.tipo == 0x4_0000 { UnmapViewOfFile(i.reserva) } else { VirtualFree(i.reserva, 0, SOLTAR) };
+                let certo = if matches!(i.tipo, 0x4_0000 | 0x100_0000) { UnmapViewOfFile(i.reserva) } else { VirtualFree(i.reserva, 0, SOLTAR) };
                 assert!(certo != 0);
                 continue;
             }
@@ -270,7 +432,7 @@ fn limpar() {
 
 fn comparar(nome: &str, ops: &[Op]) -> bool {
     limpar();
-    let mut m = Nosso { m: Regioes::nova(AQUI, AQUI + AREA * 4), s: Vec::new(), existem: Default::default() };
+    let mut m = Nosso { m: Regioes::nova(AQUI, AQUI + AREA * 4), s: Vec::new(), existem: Default::default(), efetivadas: Default::default(), programas: Default::default() };
     let mut secoes = Vec::new();
     let mut historia = String::new();
     let mut certo = true;
@@ -292,10 +454,12 @@ fn comparar(nome: &str, ops: &[Op]) -> bool {
     limpar();
     // SAFETY: seções criadas acima.
     secoes.iter().filter(|h| **h != 0).for_each(|h| unsafe { _ = CloseHandle(*h) });
+    ABERTOS.with_borrow_mut(|m| m.clear());
     certo
 }
 
 const RE: u32 = RESERVAR | EFETIVAR;
+const RESERVA: u32 = SECAO_RESERVA;
 
 fn roteiros() -> Vec<(String, Vec<Op>)> {
     let mut v: Vec<(String, Vec<Op>)> = Vec::new();
@@ -310,6 +474,14 @@ fn roteiros() -> Vec<(String, Vec<Op>)> {
     for t in [0, 1, 0x1000, 0x2000, 0x3000, 0x4000, 0x8000, 0x5000, 0x7000, 0x8_0000, 0x8_1000, 0x10_0000, 0x10_1000, 0x10_3000, 0x20_0000, 0x20_1000, 0x20_2000, 0x28_0000, 0x8_2000, 0x100_1000, 0x118_0000, 0x108_0000, 0x18_0000, 0x20_3000, 0x40_0000, 0x40_3000, 0x100_0000, 0x4000_3000] {
         v.push((format!("tipo {t:#x}"), vec![Alocar(0, 0x1000, t, ESCRITA), Consultar(0), Alocar(0x1_0000, 0x2000, RE, ESCRITA), Alocar(0x1_0000, 0x1000, t, LEITURA), Consultar(0x1_0000)]));
         v.push((format!("liberar com tipo {t:#x}"), vec![Alocar(0, 0x3000, RE, ESCRITA), Liberar(0, 0, t), Consultar(0), Alocar(0x1_0000, 0x3000, RE, ESCRITA), Liberar(0x1_1000, 0x1000, t), Consultar(0x1_0000), Consultar(0x1_1000)]));
+    }
+    for t in [DESCARTAR, RECUPERAR] {
+        for p in [1, 2, 4, 8, 0x40, 0x80, 0x104, 0x108, 0x204, 0x404, 6] {
+            let mut o = vec![Alocar(0, 0x4000, RESERVAR, 4), Alocar(0x1000, 0x1000, EFETIVAR, 2)];
+            o.extend([(0, 0x1000), (0x1000, 0x1000), (0, 0x2000), (0x1000, 0x2000), (0x3000, 0x2000), (0x1_0000, 0x1000)].map(|(e, n)| Alocar(e, n, t, p)));
+            o.extend([Consultar(0), Consultar(0x1000)]);
+            v.push((format!("descartar com {t:#x} e proteção {p:#x}"), o));
+        }
     }
     for e in [0, 1, 0xfff, 0x1000, 0x1001, 0x3fff, 0x1_0000, 0x1_8000] {
         for n in [0, 1, 0x1000, 0x1001, 0x4000, 0x1_0000, 0x2_0000] {
@@ -326,6 +498,32 @@ fn roteiros() -> Vec<(String, Vec<Op>)> {
         v.push((format!("criar seção {p:#x}"), vec![Criar(p, 0x2_3000), Mapear(0, 4, 0, 0, 0)]));
     }
     v.push(("seções ruins".into(), vec![Criar(4, 0), Criar(4, 1), Mapear(1, 4, 0, 0, 0), Consultar(0), Mapear(0, 4, 0, 0, 0x1_0000), Mapear(9, 4, 0, 0, 0x1_0000), Mapear(1, 4, 0, 2, 0x1_0000), Mapear(1, 4, 0, 0x1000, 0x1_0000), Mapear(1, 4, 0, 0x1001, 0x1_0000)]));
+    for p in [2, 4, 8, 0x20, 0x40, 0x80] {
+        for i in [0x400_0000, 0x800_0000, 0xc00_0000, 0x1000_0000, 0x1400_0000, 0x1800_0000, 0x4000_0000, 0x4400_0000, 0x4800_0000, 0x5400_0000, 0x5800_0000, 0x200_0000, 0x80_0000, 0x8400_0000] {
+            // As combinações que não valem e as que só mudam o cache não precisam de todos os acessos.
+            let acessos: &[u32] = match i {
+                0x400_0000 => &[1, 2, 4, 0x21, 0x22, 0x24, 0x20],
+                0x800_0000 | 0x1400_0000 | 0x1800_0000 | 0x4400_0000 | 0x4800_0000 | 0x5800_0000 => &[2, 0x20],
+                _ => &[4],
+            };
+            for &a in acessos {
+                let c = [0, 0x1000, 0x2000, 0x3000, 0x4000, 0x1_0000, 0x1_1000, 0x1_2000, 0x1_4000].map(Consultar);
+                let mut o = vec![Criar(p | i, 0x5000), Mapear(0, a, 0, 0, 0), Mapear(0, 4, 0, 0, 0x1_0000), Tocar(0x2000, Acesso::Ler)];
+                o.extend(c);
+                for q in [1, 2, 4, 8, 0x10, 0x20, 0x40, 0x80, 0x104, 0x204] {
+                    o.extend([Alocar(0x1000, 0x1000, EFETIVAR, q), Consultar(0x1000)]);
+                }
+                o.extend([Tocar(0x1000, Acesso::Gravar), Tocar(0x1_1000, Acesso::Ler), Alocar(0x1_2000, 0x2000, EFETIVAR, 2)]);
+                o.extend(c);
+                o.extend([Proteger(0x4000, 0x1000, 2), Proteger(0x1000, 0x2000, 2), Liberar(0x1000, 0x1000, DESFAZER), Alocar(0x4000, 0x2000, EFETIVAR, 2)]);
+                o.extend([Alocar(0x1000, 0x1000, DESCARTAR, 4), Alocar(0x4000, 0x1000, DESCARTAR, 4), Alocar(0x1000, 0x1000, RESERVAR, 4)]);
+                o.extend(c);
+                // Outra visão nasce com o que já foi efetivado.
+                o.extend([Mapear(0, 4, 0, 0, 0x2_0000), Consultar(0x2_0000), Consultar(0x2_1000), Consultar(0x2_4000), Desmapear(0), Tocar(0x1_1000, Acesso::Ler)]);
+                v.push((format!("seção {p:#x} com {i:#x} acesso {a:#x}"), o));
+            }
+        }
+    }
     for sec in [2, 4, 8, 0x20, 0x40, 0x80] {
         for a in [0, 1, 2, 3, 4, 5, 6, 7, 0x20, 0x21, 0x22, 0x24, 0x25, 0x26, 0x27, 0xf_001f, 0xf_003f, 0x8, 0x4000_0004] {
             let mut o = vec![Criar(sec, 0x2_3000), Mapear(0, a, 0, 0, 0), Consultar(0), Consultar(0x2_2000)];
@@ -390,9 +588,135 @@ fn roteiros() -> Vec<(String, Vec<Op>)> {
         }
         v.push((format!("vigia {i}"), o));
     }
+    v.push(("vigia com página nunca mexida".into(), vec![Alocar(0, 0x1_0000, RE | VIGIAR, NADA), Proteger(0x1000, 0x1000, ESCRITA), Esquecer(0x1000, 0x1000), Tocar(0x1000, Acesso::Gravar), Alocar(0, 0x3000, EFETIVAR, ESCRITA), Gravadas(0, 0x8000, 8, false), Liberar(0, 0x3000, DESFAZER), Gravadas(0, 0x8000, 8, false)]));
     v.push(("pedidos de vigia".into(), vec![Alocar(0, 0x8000, RESERVAR | VIGIAR, ESCRITA), Alocar(0x1_0000, 0x4000, RE, ESCRITA), Alocar(0x2_0000, 0x1000, EFETIVAR | VIGIAR, ESCRITA), Gravadas(0, 0x8000, 8, false), Gravadas(0, 0x8000, 0, false), Gravadas(0, 0, 8, false), Gravadas(0, 0x8001, 8, false), Gravadas(0x1_0000, 0x1000, 8, false), Gravadas(0x3_0000, 0x1000, 8, false), Gravadas(0, u64::MAX, 8, false), Esquecer(0, 0), Esquecer(0, 0x8000), Esquecer(0, 0x8001), Esquecer(0x1_0000, 1), Esquecer(0x3_0000, 1), Alocar(0x1000, 0x4000, EFETIVAR, ESCRITA), Tocar(0x1000, Acesso::Gravar), Tocar(0x3000, Acesso::Gravar), Tocar(0x4000, Acesso::Gravar), Gravadas(0x1fff, 0x1002, 8, false), Gravadas(0x1fff, 2, 8, false), Gravadas(0, 0x8000, 2, true), Gravadas(0, 0x8000, 2, true), Gravadas(0, 0x8000, 2, true)]));
     v.push(("enorme".into(), vec![Alocar(0, u64::MAX, RESERVAR, ESCRITA), Alocar(0, 1 << 47, RESERVAR, ESCRITA), Alocar(0, u64::MAX - 0x2000_0000_0fff, RESERVAR, ESCRITA), Alocar(0, 0x1000, RE, ESCRITA), Proteger(0, u64::MAX, ESCRITA), Proteger(0, 1 << 50, ESCRITA), Liberar(0, u64::MAX, DESFAZER), Liberar(0, 1 << 50, DESFAZER), Liberar(0, u64::MAX, SOLTAR)]));
+    // Programas: cada proteção de seção, cada acesso, e o que se pode fazer com cada parte.
+    for (qual, s) in (0..4).flat_map(|q| [2, 4, 8, 0x20, 0x40, 0x80].map(|s| (q, s))) {
+        let mut o = vec![CriarPrograma(s | SECAO_IMAGEM, 0, qual)];
+        for a in [0, 1, 2, 4, 6, 0x20, 0x21, 0x22, 0x24, 0x26, 0xf_001f, 0xf_003f, 8] {
+            o.extend([Mapear(0, a, 0, 0, 0), Consultar(0), Consultar(0x1000), Desmapear(0)]);
+        }
+        v.push((format!("programa {qual}, seção {s:#x}"), o));
+    }
+    for qual in 0..4 {
+        let mut o = vec![CriarPrograma(2 | SECAO_SO_DADOS, 0, qual)];
+        for a in [0, 1, 2, 4, 5, 6, 0x20, 0x21, 0x22, 0x24, 0x25, 0x26, 0xf_001f, 0xf_003f, 8] {
+            o.extend([Mapear(0, a, 0, 0, 0), Consultar(0), Consultar(0x1000), Desmapear(0)]);
+        }
+        v.push((format!("programa {qual} só de dados"), o));
+    }
+    for (qual, i) in (0..4).flat_map(|q| [SECAO_IMAGEM, SECAO_SO_DADOS].map(|i| (q, i))) {
+        for pagina in 0..16u64 {
+            let e = pagina * 0x1000;
+            let mut o = vec![CriarPrograma(2 | i, 0, qual), Mapear(0, 4, 0, 0, 0), Mapear(0, 4, 0, 0, 0x4_0000), Consultar(e)];
+            for a in [Acesso::Ler, Acesso::Executar, Acesso::Gravar] {
+                o.extend([Tocar(e + SO_ZEROS, a), Consultar(e), Consultar(e + 0x4_0000)]);
+            }
+            for p in [1, 2, 4, 8, 0x10, 0x20, 0x40, 0x80, 0x102, 0x104, 0x108, 0x120, 0x140, 0x202, 0x204, 0x404, 6] {
+                o.extend([Proteger(e, 0x1000, p), Consultar(e), Alocar(e, 0x1000, EFETIVAR, p), Alocar(e, 0x1000, DESCARTAR, p)]);
+                o.extend([Proteger(e + 0x4_0000, 0x1000, p), Tocar(e + 0x4_0000, Acesso::Ler), Consultar(e + 0x4_0000)]);
+            }
+            o.extend([Alocar(e, 0x1000, RESERVAR, 4), Alocar(e, 0x1000, RECUPERAR, 4), Liberar(e, 0x1000, DESFAZER), Liberar(0, 0, SOLTAR), Desmapear(e), Consultar(0)]);
+            v.push((format!("programa {qual} com {i:#x}, página {pagina}"), o));
+        }
+    }
+    for p in [2, 4, 0x10, 6] {
+        for i in [0x100_0000, 0x1100_0000, 0x500_0000, 0x900_0000, 0x4100_0000, 0x8100_0000] {
+            v.push((format!("programa com {i:#x} e proteção {p:#x}"), vec![CriarPrograma(p | i, 0, 0), Mapear(0, 4, 0, 0, 0), Consultar(0)]));
+        }
+    }
+    let mut o = Vec::new();
+    for (k, n) in [0, 1, 0x1000, 0xe000, 0xe001, 0x1_0000, 0x1_0001].into_iter().enumerate() {
+        o.extend([CriarPrograma(0x100_0002, n, 0), Mapear(k, 4, 0, 0, 0), Consultar(0), Consultar(0x3000), Desmapear(0)]);
+        o.extend([Mapear(k, 4, 0, n, 0), Consultar(0), Consultar(0x3000), Desmapear(0), Mapear(k, 4, 0x1000, 0, 0), Mapear(k, 4, 0x1_0000, 0, 0)]);
+    }
+    v.push(("tamanhos de um programa".into(), o));
     v
+}
+
+/// Programa de uma semente: um em quatro está certo, e os outros têm um campo estragado.
+fn escolher(semente: u64) -> u64 {
+    (semente.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 40).rem_euclid(RUINS * 4).max(1)
+}
+
+/// Um programa sorteado, talvez estragado, e o que se vê dele na memória.
+fn sortear_programa(semente: u64) -> Vec<Op> {
+    let mut s = Sorte(semente);
+    let qual = escolher(semente);
+    let mut ops = vec![CriarPrograma(2 | if s.ate(4) == 0 { SECAO_SO_DADOS } else { SECAO_IMAGEM }, 0, qual), Mapear(0, 4, 0, 0, 0), Mapear(0, 4, 0, 0, 0x4_0000)];
+    ops.extend((0..24).map(|i| Consultar(i * 0x1000)));
+    let n = [0, 1, 0x1000, 0x2800][s.ate(4)];
+    ops.extend([Mapear(0, 4, 0x1_0000, n, 0x8_0000), Mapear(0, 4, 0x2_0000, n, 0xc_0000)]);
+    ops.extend((0..8).flat_map(|i| [Consultar(0x8_0000 + i * 0x1000), Consultar(0xc_0000 + i * 0x1000)]));
+    let protecoes = [NADA, LEITURA, ESCRITA, COPIA, EXECUCAO, EXECUCAO_LEITURA, EXECUCAO_ESCRITA, EXECUCAO_COPIA, LEITURA | GUARDA, ESCRITA | GUARDA];
+    for _ in 0..30 {
+        let e = s.ate(20) as u64 * 0x1000 + if s.ate(2) == 0 { 0x4_0000 } else { 0 };
+        ops.push(match s.ate(4) {
+            0 => Proteger(e, 0x1000 * (1 + s.ate(3) as u64), protecoes[s.ate(protecoes.len())]),
+            x => Tocar(e + SO_ZEROS, [Acesso::Ler, Acesso::Gravar, Acesso::Executar][x - 1]),
+        });
+        ops.push(Consultar(e));
+    }
+    ops
+}
+
+/// O conteúdo inteiro de um programa sorteado, com as relocações da base que o Windows escolheu.
+fn comparar_conteudo(qual: u64) -> bool {
+    use std::os::windows::io::AsRawHandle;
+    let b = bytes_do_programa(qual, true);
+    let f = arquivo(&b, grava(qual));
+    let nosso = abrir_programa(&b, false, grava(qual));
+    // SAFETY: seção e visão só desta comparação; só se lê o que está efetivado e se pode ler.
+    unsafe {
+        let h = CreateFileMappingW(f.as_raw_handle() as isize, std::ptr::null(), 0x100_0002, 0, 0, std::ptr::null());
+        let dele = if h == 0 { Err(GetLastError()) } else { Ok(()) };
+        if dele != nosso.as_ref().map(|_| ()).map_err(|e| *e) {
+            println!("DIFERENÇA ao abrir o programa {qual}: nosso {:?}, Windows {dele:?}", nosso.map(|_| ()));
+            return false;
+        }
+        let Ok((i, lista)) = nosso else { return true };
+        let v = MapViewOfFileEx(h, 4, 0, 0, 0, AQUI);
+        assert!(v == AQUI);
+        let numero = |m: &[u8], (e, longo): (u64, bool)| {
+            (0..if longo { 8 } else { 4 }).rev().fold(0u64, |v, k| v << 8 | u64::from(m[e as usize + k]))
+        };
+        let mut m = montar(&i, &b, grava(qual));
+        let campo = std::slice::from_raw_parts((v + i.campo_da_base.0) as *const u8, 8);
+        let base = numero(campo, (0, i.campo_da_base.1));
+        let mudanca = base.wrapping_sub(i.base);
+        let pode = lista.is_some();
+        for (e, longo) in lista.into_iter().flatten().chain([i.campo_da_base]).filter(|_| mudanca != 0) {
+            let novo = numero(&m, (e, longo)).wrapping_add(mudanca).to_le_bytes();
+            let n = if longo { 8 } else { 4 };
+            for (e, b) in (e..).zip(&novo[..n]).filter(|(e, _)| i.acerta(e / 0x1000 * 0x1000, grava(qual))) {
+                m[e as usize] = *b;
+            }
+        }
+        let mut certo = mudanca == 0 || pode;
+        for p in (0..i.tamanho).step_by(0x1000) {
+            let mut c = Info::default();
+            assert!(VirtualQuery(v + p, &mut c, size_of::<Info>()) != 0);
+            if c.situacao == EFETIVAR && !matches!(c.protecao, NADA | EXECUCAO) {
+                let dele = std::slice::from_raw_parts((v + p) as *const u8, 0x1000);
+                if let Some(k) = (0..0x1000).find(|k| dele[*k] != m[p as usize + k]) {
+                    println!("  posição {:#x}: nosso {:#x}, Windows {:#x}", p + k as u64, m[p as usize + k], dele[k]);
+                    certo = false;
+                }
+            }
+        }
+        if !certo {
+            println!("DIFERENÇA no conteúdo do programa {qual}: mudou {mudanca:#x}, podia {pode}");
+        }
+        UnmapViewOfFile(v);
+        CloseHandle(h);
+        certo
+    }
+}
+
+/// Abre e lê inteiros os programas de um trecho de números.
+pub fn programas(de: u64, quantos: u64) -> bool {
+    (de..de + quantos).filter(|n| !comparar_conteudo(*n)).count() == 0
 }
 
 /// Poucas páginas de uma reserva vigiada, muito mexidas.
@@ -428,8 +752,9 @@ fn sortear(semente: u64) -> Vec<Op> {
         let p = protecoes[s.ate(protecoes.len())];
         if s.ate(5) == 0 {
             let e = e / 0x1_0000 * 0x1_0000;
-            ops.push(match s.ate(4) {
-                0 => Criar([2, 4, 8, 0x20, 0x40, 0x80][s.ate(6)], n),
+            ops.push(match s.ate(5) {
+                4 => CriarPrograma([2, 4, 8, 0x20, 0x40, 0x80][s.ate(6)] | SECAO_IMAGEM, 0, 1 + s.ate(11) as u64),
+                0 => Criar([2, 4, 8, 0x20, 0x40, 0x80][s.ate(6)] | [0, 0, 0, RESERVA, RESERVA, RESERVA, 0x1800_0000, 0x1400_0000, 0x4400_0000, 0x5800_0000][s.ate(10)], n),
                 1 | 2 => Mapear(s.ate(4), [1, 2, 4, 0x21, 0x22, 0x24][s.ate(6)], s.ate(2) as u64 * 0x1_0000, if s.ate(2) == 0 { 0 } else { n }, e),
                 _ => Desmapear(e + s.ate(3) as u64 * 0x1000),
             });
@@ -448,8 +773,8 @@ fn sortear(semente: u64) -> Vec<Op> {
             8 => Liberar(e, n, DESFAZER),
             9 => Liberar(e / 0x1_0000 * 0x1_0000, 0, [DESFAZER, SOLTAR][s.ate(2)]),
             10..=12 => Proteger(e, n, [p, COPIA, EXECUCAO_COPIA][s.ate(3)]),
-            // A instrução feita de zeros tem dois bytes: no último da página, ela tocaria também a seguinte.
-            15 => Tocar(e - u64::from(e % 0x1000 == 0xfff), Acesso::Executar),
+            // No cabeçalho de um programa, só alguns bytes são zero.
+            15 => Tocar(e / 0x1000 * 0x1000 + SO_ZEROS, Acesso::Executar),
             x => Tocar(e, [Acesso::Ler, Acesso::Gravar][x - 13]),
         });
         ops.extend((0..3).map(|_| Consultar(s.ate(80) as u64 * 0x1000 + s.ate(2) as u64 * 5)));
@@ -505,7 +830,8 @@ pub fn gravar(arquivo: &str, total: u64, semente: u64) {
         saida.push(v as u8);
     };
     let vigias = (0..total).map(|i| sortear_vigia(semente * 1_000_003 + i));
-    let sorteios = (0..total).map(|i| sortear(semente * 1_000_003 + i)).chain(vigias);
+    let programas = (0..total * 10).map(|i| sortear_programa(semente * 1_000_003 + i));
+    let sorteios = (0..total).map(|i| sortear(semente * 1_000_003 + i)).chain(vigias).chain(programas);
     let mut n = 0;
     for ops in roteiros().into_iter().map(|r| r.1).chain(sorteios) {
         limpar();
@@ -519,6 +845,7 @@ pub fn gravar(arquivo: &str, total: u64, semente: u64) {
                 Consultar(e) => [3, e, 0, 0, 0, 0],
                 Tocar(e, a) => [4, e, a as u64, 0, 0, 0],
                 Criar(p, t) => [5, p.into(), t, 0, 0, 0],
+                CriarPrograma(p, t, qual) => [10, p.into(), t, qual, 0, 0],
                 Mapear(s, a, de, t, e) => [6, s as u64, a.into(), de, t, e],
                 Desmapear(e) => [7, e, 0, 0, 0, 0],
                 Gravadas(e, n, c, z) => [8, e, n, c, z.into(), 0],
@@ -559,6 +886,11 @@ pub fn rodar(total: u64, semente: u64) -> bool {
         }
         ruins += u32::from(!comparar(&format!("sorteio {i}"), &sortear(semente * 1_000_003 + i))) * 20;
         ruins += u32::from(!comparar(&format!("sorteio de vigia {i}"), &sortear_vigia(semente * 1_000_003 + i))) * 10;
+        for k in 0..10 {
+            let n = semente * 1_000_003 + i * 10 + k;
+            ruins += u32::from(!comparar(&format!("programa sorteado {n}"), &sortear_programa(n))) * 5;
+            ruins += u32::from(!comparar_conteudo(escolher(n)));
+        }
     }
     ruins == 0
 }
