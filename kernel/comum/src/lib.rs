@@ -13,6 +13,7 @@ pub mod arquivos;
 #[cfg(feature = "kernel")]
 pub mod cache;
 pub mod config;
+pub mod despejo;
 pub mod discos;
 pub mod elf;
 pub mod entrada;
@@ -29,6 +30,7 @@ pub mod prioridade;
 #[cfg(feature = "kernel")]
 pub mod formatar;
 pub mod quadros;
+pub mod rastro;
 #[cfg(feature = "kernel")]
 pub mod seguranca;
 #[cfg(feature = "kernel")]

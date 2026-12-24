@@ -183,7 +183,34 @@ impl Write for Emergencia {
     }
 }
 
+/// As últimas mensagens, para o relatório de uma falha.
+struct Diario {
+    b: [u8; 8192],
+    total: usize,
+}
+
+static DIARIO: Celula<Diario> = Celula::nova(Diario { b: [0; 8192], total: 0 });
+
+impl Write for Diario {
+    fn write_str(&mut self, s: &str) -> fmt::Result {
+        for c in s.bytes() {
+            self.b[self.total % self.b.len()] = c;
+            self.total += 1;
+        }
+        Ok(())
+    }
+}
+
+/// Dá a `f` o que há no diário, do mais antigo ao mais novo.
+pub fn diario<R>(f: impl FnOnce([&[u8]; 2]) -> R) -> Option<R> {
+    DIARIO.tentar(|d| {
+        let (novos, velhos) = d.b.split_at(d.total % d.b.len());
+        f([if d.total > d.b.len() { velhos } else { &[] }, novos])
+    })
+}
+
 pub fn escrever(a: fmt::Arguments) {
+    DIARIO.tentar(|d| { let _ = d.write_fmt(a); });
     if SAIDA.tentar(|s| { let _ = s.write_fmt(a); }).is_none() {
         let _ = Emergencia.write_fmt(a);
     }

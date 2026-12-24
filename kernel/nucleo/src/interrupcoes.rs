@@ -1,7 +1,7 @@
 //! Segmentos, tabela de interrupções e entrada comum (spec K01).
 
 use crate::celula::Celula;
-use crate::{arquivos, chamadas, cpu, diga, entrada, excecoes, memoria, processos, relogio, trava, disco, virtio};
+use crate::{arquivos, chamadas, cpu, despejo, diga, entrada, excecoes, memoria, processos, relogio, trava, disco, virtio};
 use basculante_comum::estado::MAXIMO_CPUS;
 use core::arch::{asm, global_asm};
 use core::mem::size_of;
@@ -309,10 +309,21 @@ extern "C" fn tratar(q: &mut Quadro) {
             let nome = EXCECOES.get(usize::from(v)).unwrap_or(&"reservada");
             diga!("FALHA no kernel: {nome} (vetor {v}, erro {:#x})", q.erro);
             diga!("  processador {}, instrução {:#x}, pilha {:#x}", indice(), q.rip, q.rsp);
-            if v == 14 {
-                diga!("  endereço {:#x}", cpu::endereco_da_falha());
+            let acesso = (v == 14).then(|| {
+                let tipo = if q.erro & 16 != 0 { 8 } else { q.erro >> 1 & 1 };
+                (tipo, cpu::endereco_da_falha())
+            });
+            if let Some((_, e)) = acesso {
+                diga!("  endereço {e:#x}");
             }
-            crate::encerrar(false)
+            // Os códigos que o Windows dá às mesmas falhas em um programa.
+            let codigo = match v {
+                0 => 0xc000_0094,
+                6 => 0xc000_001d,
+                8 => 0xc000_00fd,
+                _ => 0xc000_0005,
+            };
+            despejo::falhar(Some(codigo), q, acesso)
         }
         VETOR_RELOGIO => processos::avancar(relogio::pulso()),
         VETOR_TECLADO | VETOR_MOUSE => {

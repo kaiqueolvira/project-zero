@@ -99,6 +99,16 @@ name = "passos"
 path = "src/bin/passos.rs"
 test = false
 
+[[bin]]
+name = "cair"
+path = "src/bin/cair.rs"
+test = false
+
+[[bin]]
+name = "eventos"
+path = "src/bin/eventos.rs"
+test = false
+
 [lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
 

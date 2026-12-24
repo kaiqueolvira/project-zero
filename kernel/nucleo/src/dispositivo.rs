@@ -48,7 +48,7 @@ impl Troca {
         Ok(Troca { fisico, p, tamanho: n * PAGINA as usize })
     }
 
-    fn lugar<T>(&self, pos: usize) -> *mut T {
+    pub fn lugar<T>(&self, pos: usize) -> *mut T {
         assert!(pos + size_of::<T>() <= self.tamanho && pos.is_multiple_of(align_of::<T>()));
         // SAFETY: conferido acima.
         unsafe { self.p.as_ptr().add(pos).cast() }

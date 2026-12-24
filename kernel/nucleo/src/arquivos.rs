@@ -6,13 +6,14 @@
 
 use crate::processos::{self, com, Exec};
 use crate::disco::{self, Disco, Pedido as AoDisco};
-use crate::{diga, memoria, relogio, trava};
+use crate::{despejo, diga, memoria, rastro, relogio, trava};
 use alloc::collections::{BTreeMap, VecDeque};
 use alloc::string::String;
 use alloc::vec::Vec;
 use basculante_comum::arquivos::{Arquivos, Disposicao, NO_FIM};
 use basculante_comum::cache::{self, FalhaDeDisco};
 use basculante_comum::estado::{Erro, Id, Tipo, TEMPO_ESGOTADO};
+use basculante_comum::rastro::FALHA_DE_DISCO;
 use basculante_comum::registro::disco::Guarda;
 use basculante_comum::registro::Registro;
 use basculante_comum::volume::{Falha, Formato, Volume};
@@ -293,7 +294,7 @@ pub fn pedir_sem_esperar(mut p: Pedido) -> Result<u64, Erro> {
 }
 
 /// O disco visto pelo volume. Só a dona do volume o usa, porque dorme durante os pedidos.
-struct DoVolume {
+pub struct DoVolume {
     d: Disco,
     sinal: Id,
 }
@@ -302,6 +303,8 @@ impl DoVolume {
     fn pedir(&mut self, p: AoDisco) -> Result<(), FalhaDeDisco> {
         self.d.pedir_dormindo(p, self.sinal).map_err(|m| {
             diga!("[kernel] arquivos: {m} em {p:?}");
+            let setor = if let AoDisco::Ler { setor, .. } | AoDisco::Gravar { setor, .. } = p { setor } else { 0 };
+            rastro::anotar(FALHA_DE_DISCO, 0, setor, matches!(p, AoDisco::Gravar { .. }).into());
             FalhaDeDisco
         })
     }
@@ -323,7 +326,7 @@ impl cache::Disco for DoVolume {
     }
 }
 
-type Arq = Arquivos<DoVolume>;
+pub type Arq = Arquivos<DoVolume>;
 
 /// Se há um disco com volume, cria a fila e a thread dona dele.
 pub fn iniciar() {
@@ -357,6 +360,7 @@ extern "C" fn trabalhar() -> ! {
                 );
             }
             let mut a = Arquivos::novo(v);
+            despejo::recolher(&mut a);
             let g = carregar_registro(&mut a);
             Ok((a, g))
         }

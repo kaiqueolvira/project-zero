@@ -587,3 +587,36 @@ pub fn ficha_do_outro(canal: i64, b: &mut [u8]) -> i64 {
 pub fn agir_como_outro(canal: i64) -> i64 {
     chamar(77, canal as u64, 0, 0, 0)
 }
+
+/// Anotação de um acontecimento; ver `basculante_comum::rastro`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(C)]
+pub struct Evento {
+    pub hora: u64,
+    pub tipo: u16,
+    pub processador: u16,
+    pub processo: u32,
+    pub a: u64,
+    pub b: u64,
+}
+
+/// Lê a partir do acontecimento `de`. Devolve o número do primeiro lido e quantos vieram, ou o erro.
+pub fn ler_rastro(de: u64, b: &mut [Evento]) -> (u64, i64) {
+    #[repr(C)]
+    struct Lote(u64, [Evento; 64]);
+    let mut l = Lote(0, [Evento::default(); 64]);
+    let n = chamar(91, de, &raw mut l as u64, b.len().min(64) as u64, 0);
+    let k = n.max(0) as usize;
+    b[..k].copy_from_slice(&l.1[..k]);
+    (l.0, n)
+}
+pub fn escolher_rastro(quais: u64) -> i64 {
+    chamar(92, quais, 0, 0, 0)
+}
+pub fn anotar(a: u64, b: u64) -> i64 {
+    chamar(93, a, b, 0, 0)
+}
+/// Derruba o kernel, se ele estiver em teste.
+pub fn derrubar(como: u64) -> i64 {
+    chamar(94, como, 0, 0, 0)
+}

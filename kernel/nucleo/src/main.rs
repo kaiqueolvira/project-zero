@@ -13,6 +13,7 @@ mod celula;
 mod chamadas;
 mod console;
 mod cpu;
+mod despejo;
 mod disco;
 mod dispositivo;
 mod dispositivos;
@@ -29,6 +30,7 @@ mod nvme;
 mod partida;
 mod pci;
 mod processos;
+mod rastro;
 mod registro;
 mod relogio;
 mod trava;
@@ -144,5 +146,14 @@ fn panico(i: &core::panic::PanicInfo) -> ! {
     // Outro processador pode estar com a trava, e não vai mais importar.
     trava::tomar();
     diga!("PÂNICO: {i}");
-    encerrar(false)
+    // SAFETY: só há números, e zero vale para todos.
+    let mut q: interrupcoes::Quadro = unsafe { core::mem::zeroed() };
+    // SAFETY: só lê registradores.
+    unsafe {
+        core::arch::asm!(
+            "mov {}, rsp", "mov {}, rbp", "lea {}, [rip]",
+            out(reg) q.rsp, out(reg) q.rbp, out(reg) q.rip, options(nomem, nostack)
+        );
+    }
+    despejo::falhar(None, &q, None)
 }

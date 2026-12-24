@@ -6,7 +6,7 @@ use crate::celula::Celula;
 use crate::espaco::{Espaco, Paginas};
 use crate::interrupcoes::{self, indice, Quadro};
 use crate::memoria::{self, FIM_DO_USUARIO, INICIO_DO_USUARIO, PILHAS};
-use crate::{cpu, diga, relogio, trava};
+use crate::{cpu, diga, rastro, relogio, trava};
 use alloc::boxed::Box;
 use alloc::collections::{BTreeMap, VecDeque};
 use alloc::vec::Vec;
@@ -16,15 +16,16 @@ use basculante_comum::entrega::Modulo;
 use basculante_comum::estado::{Erro, Estado, Id, Tipo, MAXIMO_CPUS};
 use basculante_comum::paginas::{mapear, GRAVAVEL, NAO_EXECUTAVEL};
 use basculante_comum::prioridade::Classe;
+use basculante_comum::rastro::*;
 use basculante_comum::regioes::*;
 use basculante_comum::seguranca::Ficha;
 use basculante_comum::PAGINA;
 use core::arch::global_asm;
 use core::sync::atomic::{AtomicU64, Ordering::*};
 
-const PAGINAS_PILHA: u64 = 8;
+pub const PAGINAS_PILHA: u64 = 8;
 /// Distância entre pilhas do kernel; o que sobra fica sem mapear e apanha estouros.
-const PASSO_PILHA: u64 = 16 * PAGINA;
+pub const PASSO_PILHA: u64 = 16 * PAGINA;
 /// Avisos de tecla, e de toque, à espera de leitura.
 const MAXIMO_TECLAS: u32 = 256;
 
@@ -57,7 +58,7 @@ pub struct Exec {
     modulos: &'static [Modulo],
     /// Programa cujo fim encerra o teste.
     inicial: Id,
-    teste: bool,
+    pub teste: bool,
     /// Conta as teclas à espera de leitura.
     pub sinal_teclas: Id,
     pub teclas: VecDeque<Tecla>,
@@ -105,6 +106,11 @@ pub fn tentar(f: impl FnOnce(&mut Exec)) {
             f(x);
         }
     });
+}
+
+/// Quantos processadores estão ligados, mesmo se o estado estiver em uso.
+pub fn ligados() -> u8 {
+    EXEC.tentar(|x| x.as_ref().map(|x| x.estado.processadores() as u8)).flatten().unwrap_or(1)
 }
 
 /// Bloqueia a thread atual até o objeto sinalizar ou o limite, em pulsos, passar.
@@ -252,6 +258,7 @@ impl Exec {
         };
         let elf = Elf::ler(dados, INICIO_DO_USUARIO, FIM_DO_USUARIO).map_err(|_| Erro::Parametro)?;
         let (id, h) = self.estado.criar_processo(dono)?;
+        rastro::anotar(NASCEU_PROCESSO, id, dono.unwrap_or(0).into(), 0);
         let r = self.montar(id, dono, nome, &elf, argumento, o);
         r.map(|ht| (id, h, ht)).inspect_err(|_| {
             self.estado.encerrar_processo(id, 0);
@@ -346,6 +353,7 @@ impl Exec {
         if suspensa {
             self.estado.suspender(id)?;
         }
+        rastro::anotar(NASCEU_THREAD, processo, id.into(), entrada);
         // Do topo para baixo: o quadro inicial, o endereço de partida e seis registradores.
         let pilha = topo - size_of::<Quadro>() as u64;
         // SAFETY: a pilha está mapeada e ninguém mais a usa.
@@ -407,6 +415,7 @@ impl Exec {
     /// Informa e encerra quem fez algo proibido.
     pub fn encerrar_por_falha(&mut self, codigo: u32, onde: u64, endereco: u64) {
         let (_, p) = self.quem();
+        rastro::anotar(FALHA_DE_PROGRAMA, p, codigo.into(), onde);
         let nome = self.espacos.get(&p).map_or([0; 16], |e| e.nome);
         let n = nome.iter().position(|b| *b == 0).unwrap_or(16);
         let nome = core::str::from_utf8(&nome[..n]).unwrap_or("?");
@@ -433,6 +442,9 @@ pub fn agendar() {
             Some(t) => &**x.contextos.get(&t).expect("contexto de quem vai rodar"),
             None => &x.ociosos[eu],
         };
+        if rastro::quer(TROCA_DE_THREAD) {
+            rastro::anotar(TROCA_DE_THREAD, 0, antes.unwrap_or(0).into(), novo.unwrap_or(0).into());
+        }
         Some((de, &raw const *para, para.raiz, para.topo))
     });
     if let Some((de, para, raiz, topo)) = troca {
@@ -483,6 +495,7 @@ pub fn recolher() {
         let (threads, processos) = x.estado.recolher();
         let mut fim = None;
         for (t, p) in threads {
+            rastro::anotar(ACABOU_THREAD, p, t.into(), 0);
             x.cancelar_da_thread(t);
             x.no_registro(|r| r.thread_acabou(t));
             let c = x.contextos.remove(&t).expect("contexto de thread encerrada");
@@ -493,6 +506,7 @@ pub fn recolher() {
             }
         }
         for (p, codigo) in processos {
+            rastro::anotar(ACABOU_PROCESSO, p, codigo.into(), 0);
             x.liberar_espaco(p);
             if p == x.inicial {
                 fim = Some((codigo, x.teste));

@@ -17,5 +17,6 @@ SECTIONS
     . = ALIGN(4096);
     .data : { *(.data .data.*) *(.got .got.*) } :dados
     .bss : { *(.bss .bss.*) *(COMMON) } :dados
+    fim_do_nucleo = .;
     /DISCARD/ : { *(.comment) *(.note*) *(.gnu*) }
 }

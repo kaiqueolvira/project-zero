@@ -14,6 +14,7 @@ import time
 import traceback
 from pathlib import Path
 
+import despejo
 import volume
 from maquina import CERTO, ERRADO, HARDWARE, Maquina
 
@@ -263,6 +264,57 @@ def caso_relogio(pasta):
         f" em {len(pontos)} pontos; maior atraso ao acordar {max(atrasos)} ms"
     )
     assert abs(durou - contou) <= 0.2 and pior <= 1, "o relógio se afastou"
+
+
+def caso_eventos(pasta):
+    """Os acontecimentos do kernel são lidos em ordem, só por quem pode."""
+    with Maquina(pasta, com_programas("eventos")) as m:
+        assert m.esperar_fim() == CERTO, m.texto()[-1500:]
+        print("   ", re.search(r"\[eventos\] (.*)", m.texto())[1])
+
+
+# Como derrubar o kernel, o código esperado e uma função que precisa aparecer no caminho.
+QUEDAS = [
+    ("0", 0xE0424153, "provocar"), ("1", 0xC0000005, "provocar"), ("2", 0xC00000FD, "sem_fim"),
+    ("3", 0xE0424153, "provocar"), ("4", 0xC000001D, "provocar"),
+]
+
+
+def caso_despejo(pasta):
+    """O kernel é derrubado de cinco jeitos; o relatório chega ao volume e o Windows o entende."""
+    funcoes = despejo.funcoes((ALVO / "kernel.elf").read_bytes())
+    onde = Path(pasta) / "volume.img"
+    volume.criar(onde, *FORMATOS[0])
+    for i, (tecla, codigo, nome) in enumerate(QUEDAS):
+        tipo = ["virtio", "nvme", "sata"][i % 3]
+        extras = disco_de_arquivos() + disco_de_troca(pasta, "driver=file,node-name=troca,filename=troca.img", tipo)
+        for apertar in (tecla, "n"):
+            with Maquina(pasta, com_programas("cair"), extras) as m:
+                m.esperar_texto("[cair] esperando tecla")
+                m.tecla(apertar)
+                assert m.esperar_fim() == (CERTO if apertar == "n" else ERRADO)
+                t = m.texto()
+            if apertar != "n":
+                tem(t, "relatório da falha guardado")
+        tem(t, "está em \\despejo.dmp")
+        b = conferir_volume(onde)["despejo.dmp"]
+        guardar = os.environ.get("BASCULANTE_GUARDAR")
+        if guardar:
+            (Path(guardar) / f"despejo-{i}.dmp").write_bytes(b)
+        d = despejo.ler(b)
+        assert d["codigo"] == codigo, hex(d["codigo"])
+        assert abs(d["hora"] - time.time()) < 26 * 3600, d["hora"]
+        caminho = [nome for _, nome in despejo.caminho(d, funcoes)]
+        assert any(nome in c for c in caminho), caminho
+        if tecla != "2":
+            assert any("chamadas" in c for c in caminho), caminho
+        assert any(e[1] == 8 and e[4:] == (0x1234, 0x5678) for e in d["eventos"]), "sem a nota do programa"
+        assert d["eventos"][-1][1] == 6 and "[cair] esperando tecla" in d["texto"]
+        if codigo == 0xC0000005:
+            assert d["acesso"] == (1, 0xFFFF_FFFF_0000_0000), d["acesso"]
+        if os.name == "nt":
+            subprocess.run([sys.executable, "-B", RAIZ / "testes/dbghelp.py", "-"], input=b, check=True)
+        print(f"    {codigo:#x} por {tipo}: {len(b)} bytes, {len(caminho)} passos no caminho")
 
 
 def ligar_disco(tipo, nome):

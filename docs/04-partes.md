@@ -150,7 +150,7 @@ Uma linha por parte do [mapa](01-mapa-do-sistema.md). Quando a parte começa, as
 | ID | Parte | Depende de | Tarefas | Prova | Estado |
 |---|---|---|---|---|---|
 | B03 | Boot seguro e assinatura | B01, S03 | Assinar; medir no TPM | Inicia com Secure Boot usando chave própria | a fazer |
-| K12 | Rastreamento e diagnóstico | K02 | Eventos; despejo de falha | Falha proposital gera despejo legível | a fazer |
+| K12 | Rastreamento e diagnóstico | K02 | Eventos; despejo de falha | Falha proposital gera despejo legível | parcial |
 | K13 | Virtualização e isolamento | K03 | Hipervisor básico; isolamento | Inicia uma máquina virtual mínima | a fazer |
 | D07 | NTFS escrita segura | D06, K07 | Diário; alocação; recuperação | `chkdsk` limpo após cortes de energia simulados | a fazer |
 | D09 | Compatibilidade com drivers binários (WDM/WDF) | K06, K11 | Interface de drivers; carregar binário | Um driver de exemplo público funciona | a fazer |

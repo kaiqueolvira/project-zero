@@ -1,6 +1,6 @@
 # Kernel próprio (trilha K)
 
-Boot UEFI, kernel e programas de teste para x86-64. As partes K01 a K10, D03 e D05 rodam no QEMU, com até 16 processadores (provado com 4); **nada foi testado iniciando um PC real**.
+Boot UEFI, kernel e programas de teste para x86-64. As partes K01 a K10, K12, D03 e D05 rodam no QEMU, com até 16 processadores (provado com 4); **nada foi testado iniciando um PC real**.
 
 | Pasta | O que é |
 |---|---|
@@ -49,6 +49,18 @@ Casos de arquivos:
 Para conferir com o `chkdsk` do Windows, `python testes/chkdsk.py preparar` cria quatro discos virtuais em `target/chkdsk`. Rode `testes/chkdsk.ps1` como administrador: ele abre cada um só para leitura. Depois, `python testes/chkdsk.py conferir` mostra o resultado.
 
 O kernel usa como volume o primeiro disco virtio que comece com FAT32 ou exFAT, sem partições.
+
+## Quando o kernel cai
+
+Com disco de troca, ele guarda um relatório e, na partida seguinte, o grava em `\despejo.dmp`. Para ler, com o `kernel.elf` da mesma compilação:
+
+```
+python testes/despejo.py despejo.dmp target/kernel.elf
+```
+
+É um minidump comum. O caso `despejo` derruba o kernel de cinco jeitos e confere o relatório, no Windows também com a `dbghelp`.
+
+## Prova longa do relógio
 
 A prova de uma hora do relógio (K01):
 
