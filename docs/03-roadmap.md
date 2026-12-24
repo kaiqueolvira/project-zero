@@ -46,7 +46,7 @@ As cinco specs ainda aguardam revisão humana e fuzzing longo.
 3. **A04** (primeira etapa pronta: [spec](../specs/A04/SPEC.md)): console completo no terminal, sem o pseudoconsole
 4. **A01** (primeira etapa pronta: [spec](../specs/A01/SPEC.md)), **A02** (threads, processos e pipes prontos: [spec](../specs/A02/SPEC.md)), **A08** (primeira etapa pronta: [spec](../specs/A08/SPEC.md)), **N05** (primeira etapa pronta: [spec](../specs/N05/SPEC.md))
 5. **A07** (primeira etapa pronta: [spec](../specs/A07/SPEC.md)), **N02** (primeira etapa pronta: [spec](../specs/N02/SPEC.md)), **N04** (primeira etapa pronta: [spec](../specs/N04/SPEC.md))
-6. **F05** (primeira etapa pronta: [spec](../specs/F05/SPEC.md)), **A05** (primeira etapa pronta: [spec](../specs/A05/SPEC.md)), **F10** (etapas prontas, falta a revisão: [spec](../specs/F10/SPEC.md)), **A06**
+6. **F05** (primeira etapa pronta: [spec](../specs/F05/SPEC.md)), **A05** (primeira etapa pronta: [spec](../specs/A05/SPEC.md)), **F10** (etapas prontas, falta a revisão: [spec](../specs/F10/SPEC.md)), **A06** (primeira etapa pronta: [spec](../specs/A06/SPEC.md))
 7. **U06** e **U02**
 
 **Provas, em ordem:** "olá mundo" sem CRT (cumprida em 22/12/2026) → "olá mundo" em C (cumprida em 22/12/2026, com a biblioteca C embutida) → um utilitário open source de console rodando sem alteração.
@@ -87,10 +87,10 @@ As cinco specs ainda aguardam revisão humana e fuzzing longo.
 
 | # | Tarefa | Pronto quando |
 |---|---|---|
-| 1 | Revisão humana das specs [F01](../specs/F01/SPEC.md), [F04](../specs/F04/SPEC.md), [F02](../specs/F02/SPEC.md), [F03](../specs/F03/SPEC.md), [F06](../specs/F06/SPEC.md), [N01](../specs/N01/SPEC.md), [N02](../specs/N02/SPEC.md), [N03](../specs/N03/SPEC.md), [N04](../specs/N04/SPEC.md), [A01](../specs/A01/SPEC.md), [A02](../specs/A02/SPEC.md), [A03](../specs/A03/SPEC.md), [A04](../specs/A04/SPEC.md), [A07](../specs/A07/SPEC.md), [A08](../specs/A08/SPEC.md), [N05](../specs/N05/SPEC.md), [F05](../specs/F05/SPEC.md), [A05](../specs/A05/SPEC.md) e [F10](../specs/F10/SPEC.md) | Estado "aprovada" |
+| 1 | Revisão humana das specs [F01](../specs/F01/SPEC.md), [F04](../specs/F04/SPEC.md), [F02](../specs/F02/SPEC.md), [F03](../specs/F03/SPEC.md), [F06](../specs/F06/SPEC.md), [N01](../specs/N01/SPEC.md), [N02](../specs/N02/SPEC.md), [N03](../specs/N03/SPEC.md), [N04](../specs/N04/SPEC.md), [A01](../specs/A01/SPEC.md), [A02](../specs/A02/SPEC.md), [A03](../specs/A03/SPEC.md), [A04](../specs/A04/SPEC.md), [A07](../specs/A07/SPEC.md), [A08](../specs/A08/SPEC.md), [N05](../specs/N05/SPEC.md), [F05](../specs/F05/SPEC.md), [A05](../specs/A05/SPEC.md), [F10](../specs/F10/SPEC.md) e [A06](../specs/A06/SPEC.md) | Estado "aprovada" |
 | 2 | Integração contínua | Testes passam no Windows e no Linux |
 | 3 | F03: ícones, diálogos e menus | Critérios de aceite passam |
-| 4 | Fase 2: A06, primeira etapa: idiomas e seus dados | Mesmas respostas para todos os nomes e códigos de idioma |
+| 4 | Fase 2: A06, segunda etapa: datas, horas, números e moedas | Mesmo texto do Windows em todos os idiomas |
 | 5 | F01: destino de rede | Caminho de rede lido e testado |
 
 ## O que esperar

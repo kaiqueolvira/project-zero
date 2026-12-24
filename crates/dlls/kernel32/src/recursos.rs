@@ -164,47 +164,6 @@ fn idiomas(modulo: usize, tipo: &Id, nome: &Id) -> Result<Nivel, u32> {
 
 const INGLES: u16 = 0x409;
 
-/// Idioma do usuário, tirado das variáveis do hospedeiro. A lista completa é da A06.
-fn do_usuario() -> u16 {
-    /// Números publicados pela Microsoft em [MS-LCID].
-    const IDIOMAS: [(&str, u16); 24] = [
-        ("pt_BR", 0x416),
-        ("pt_PT", 0x816),
-        ("en_GB", 0x809),
-        ("en", INGLES),
-        ("es_MX", 0x80a),
-        ("es", 0xc0a),
-        ("fr_CA", 0xc0c),
-        ("fr", 0x40c),
-        ("de", 0x407),
-        ("it", 0x410),
-        ("nl", 0x413),
-        ("pl", 0x415),
-        ("ru", 0x419),
-        ("uk", 0x422),
-        ("tr", 0x41f),
-        ("sv", 0x41d),
-        ("da", 0x406),
-        ("nb", 0x414),
-        ("fi", 0x40b),
-        ("cs", 0x405),
-        ("ja", 0x411),
-        ("ko", 0x412),
-        ("zh_TW", 0x404),
-        ("zh", 0x804),
-    ];
-    static USUARIO: std::sync::OnceLock<u16> = std::sync::OnceLock::new();
-    *USUARIO.get_or_init(|| {
-        let valor = |n| std::env::var(n).ok().filter(|v| !v.is_empty());
-        let nome = ["LC_ALL", "LC_MESSAGES", "LANG"]
-            .into_iter()
-            .find_map(valor);
-        let nome = nome.unwrap_or_default();
-        let achado = IDIOMAS.iter().find(|(n, _)| nome.starts_with(n));
-        achado.map_or(INGLES, |(_, i)| *i)
-    })
-}
-
 /// Medido: um idioma pedido só cede para o neutro da mesma língua e para o sem idioma. Os três
 /// valores que querem dizer "o do usuário" passam pelo dele, pelo inglês e pelo primeiro que houver.
 fn escolher(tem: &[u16], pedido: u16, usuario: u16) -> Option<usize> {
@@ -232,7 +191,7 @@ fn procurar(modulo: usize, tipo: Id, nome: Id, idioma: u16) -> Result<usize, u32
         Id::Texto(_) => u16::MAX,
     };
     let tem: Vec<u16> = nivel.itens.iter().map(numero).collect();
-    let i = escolher(&tem, idioma, do_usuario()).ok_or(ERRO_IDIOMA_NAO_ACHADO)?;
+    let i = escolher(&tem, idioma, crate::idiomas::da_tela()).ok_or(ERRO_IDIOMA_NAO_ACHADO)?;
     let onde = nivel.raiz + nivel.itens[i].1 as usize;
     // Quem recebe vai ler estes 16 bytes sem conferir.
     let cabe = nivel.bytes.ler::<[u32; 4]>(onde);

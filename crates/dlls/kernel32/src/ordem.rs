@@ -6,8 +6,6 @@ use basculante_formatos::maiusculas::maiuscula;
 use basculante_formatos::nls::ordem::{self, Onde, Ordem};
 use std::ffi::c_void;
 
-/// O idioma da pessoa, enquanto não houver onde escolher: inglês dos Estados Unidos.
-const IDIOMA_DA_PESSOA: u32 = 0x409;
 /// Versão das tabelas: a que o Windows 11 informa, já que os pesos são os mesmos.
 const VERSAO: u32 = 0x6_0502;
 /// Quantas ordens o Windows numera.
@@ -54,7 +52,11 @@ pub struct Idioma {
 
 pub fn do_codigo(codigo: u32) -> Option<Idioma> {
     let codigo = match codigo {
-        0 | 0x400 | 0x800 | 0xc00 => IDIOMA_DA_PESSOA,
+        0 | 0x400 | 0x800 | 0xc00 => match idiomas::codigo_da_pessoa() {
+            // Sem código próprio, vale o nome.
+            0xc00 => return Some(do_nome_certo(idiomas::da_pessoa())),
+            c => c,
+        },
         c => c,
     };
     let (ordem, efetivo, pagina) = ordem::ordens().do_codigo(codigo)?;
@@ -67,32 +69,16 @@ pub fn do_codigo(codigo: u32) -> Option<Idioma> {
     })
 }
 
-/// Idioma, escrita, lugar e o que vier depois, separados por hífen ou sublinhado.
-fn nome_certo(nome: &str) -> bool {
-    let letras = |p: &str| p.bytes().all(|b| b.is_ascii_alphabetic());
-    let mut partes = nome.split('-').peekable();
-    let primeira = partes.next().unwrap_or_default();
-    let solto = matches!(primeira, "x" | "i");
-    if solto {
-        if partes.peek().is_none() {
-            return false;
-        }
-    } else if !matches!(primeira.len(), 2 | 3) || !letras(primeira) {
-        return false;
+fn do_nome_certo(nome: &str) -> Idioma {
+    let nome = nome.to_ascii_lowercase().replace('_', "-");
+    let (ordem, codigo) = ordem::ordens().do_nome(&nome);
+    Idioma {
+        ordem,
+        codigo,
+        pagina: 0,
+        turco: nome.split('-').next() == Some("tr")
+            || nome.starts_with("az") && !nome.contains("cyrl"),
     }
-    if !solto {
-        partes.next_if(|p| p.len() == 4 && letras(p));
-        let numero = |p: &str| p.len() == 3 && p.bytes().all(|b| b.is_ascii_digit());
-        let lugar = partes.next_if(|p| p.len() == 2 && letras(p) || numero(p));
-        // Sem lugar, só pode vir um pedaço de uma letra, que abre o que é particular.
-        if lugar.is_none() && partes.peek().is_some() {
-            let abre = partes.next().is_some_and(|p| p.len() == 1 && letras(p));
-            if !abre || partes.peek().is_none() {
-                return false;
-            }
-        }
-    }
-    partes.all(|p| (1..=8).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_alphanumeric()))
 }
 
 /// Nulo é o idioma da pessoa; vazio, o de quem não tem idioma.
@@ -100,27 +86,9 @@ fn nome_certo(nome: &str) -> bool {
 /// # Safety
 /// `nome` nulo ou terminado em zero.
 pub unsafe fn do_nome(nome: *const u16) -> Option<Idioma> {
-    if nome.is_null() {
-        return do_codigo(IDIOMA_DA_PESSOA);
-    }
     // SAFETY: garantido por quem chama.
-    let nome = unsafe { std::slice::from_raw_parts(nome, tamanho(nome)) };
-    let nome = String::from_utf16(nome).ok()?.to_ascii_lowercase();
-    if nome == "!x-sys-default-locale" {
-        return do_codigo(IDIOMA_DA_PESSOA);
-    }
-    let nome = nome.replace('_', "-");
-    if !nome.is_empty() && !nome_certo(&nome) {
-        return None;
-    }
-    let (ordem, codigo) = ordem::ordens().do_nome(&nome);
-    Some(Idioma {
-        ordem,
-        codigo,
-        pagina: 0,
-        turco: nome.split('-').next() == Some("tr")
-            || nome.starts_with("az") && !nome.contains("cyrl"),
-    })
+    let idioma = unsafe { idiomas::do_nome(nome) }?;
+    Some(do_nome_certo(idioma.nome()))
 }
 
 /// Chave ou resumo, a parte de `LCMapString` que ordena. Devolve o que a função devolve.

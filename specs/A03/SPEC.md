@@ -76,8 +76,8 @@ Carga de DLLs e busca de função estão na [N01](../N01/SPEC.md).
 - **D5** Guarda posta por `VirtualProtect` em memória do heap ou da pilha não é vigiada.
 - **D6** `VirtualLock` anota as páginas presas, mas não simula a cota (erro 1453).
 - **D7** `MEM_WRITE_WATCH` é aceito, sem `GetWriteWatch`.
-- **D8** O idioma do usuário sai de `LC_ALL`, `LC_MESSAGES` ou `LANG`, com 24 idiomas conhecidos; fora deles, inglês. A lista completa é da A06.
-- **D9** Texto de 8 bits é UTF-8, e não a página 1252 (ver [A06](../../docs/04-partes.md)). Os testes não comparam letras acentuadas nas formas `A`.
+- **D8** O idioma do usuário sai de `LC_ALL`, `LC_MESSAGES` ou `LANG`, pela tabela da [A06](../A06/SPEC.md); sem nada conhecido, inglês.
+- **D9** Texto de 8 bits é UTF-8, e não a página 1252 (ver [A06](../A06/SPEC.md)). Os testes não comparam letras acentuadas nas formas `A`.
 - **D10** Nossa `kernel32` não é um arquivo: não tem recursos, e o tamanho e a entrada informados não são reais.
 
 ## Critérios de aceite

@@ -59,7 +59,7 @@ Converter texto entre bytes e letras, classificar e trocar letras, normalizar, o
 - **R29** A comparação não é a das duas chaves: anda pelos dois textos ao mesmo tempo. A primeira letra diferente decide; sem ela, a primeira diferença de acento, depois de caixa, de kana e de pontuação. Só acentos colados somam antes de comparar. Entre 々 e a letra que ele repete, o terceiro byte vale como acento. Com acentos ignorados, a repetição à esquerda é igual à letra, e a letra à esquerda é maior que a repetição.
 - **R30** Na busca, o que não conta é pulado; se os dois lados estão em algo que não conta, andam juntos. O zero só é igual a ele mesmo. O achado não começa nem termina no meio de um grupo ou de uma letra que vale por várias, nem antes dos acentos dela, e não vê o que vem antes dele. Com acentos ignorados, 々 no texto serve para a letra procurada, mas não o contrário. Valor que não conta nada é achado no começo ou no fim, com tamanho 0.
 - **R31** `CompareStringOrdinal` e `FindStringOrdinal` usam o número da unidade e, sem caixa, a maiúscula simples.
-- **R32** Nomes de idioma: 2 ou 3 letras, escrita de 4 letras e lugar de 2 letras ou 3 algarismos; depois do lugar, pedaços de 1 a 8 letras ou algarismos; sem lugar, um pedaço de uma letra só, se algo vier depois. Começo "x-" ou "i-" libera o resto, que precisa existir. Hífen e sublinhado são iguais. Nome bem formado e desconhecido usa a ordem do idioma pai, com código 1000; o nome de uma ordem alternativa, como "de-DE_phoneb", só vale inteiro; malformado dá 87. Número de idioma precisa existir.
+- **R32** Nomes de idioma: 2 ou 3 letras, escrita de 4 letras e lugar de 2 letras ou 3 algarismos; depois do lugar, pedaços de 1 a 8 letras ou algarismos; sem lugar, um pedaço de uma letra só, se algo vier depois. Uma letra só no começo, como "x-", libera o resto, que precisa existir. O sublinhado segue o R2 da [A06](../A06/SPEC.md). Nome bem formado e desconhecido usa a ordem do idioma pai, com código 1000; o nome de uma ordem alternativa, como "de-DE_phoneb", só vale inteiro; malformado dá 87. Número de idioma precisa existir.
 - **R33** A versão é 60502, com tamanho 12 ou 32. Os erros vêm nesta ordem: idioma ou ponteiro (87), tamanho (122), função diferente de 1 (1004). O identificador vai de 1 a 75. `IsValidNLSVersion` troca as versões antigas pela conhecida mais próxima: 100, 60102, 6020F, 60305, 60403 e 60502.
 - **R34** `IsNLSDefinedString` recusa letras sem peso, menos 52 conhecidas, metades soltas de par e uso privado. Acima de U+FFFF, aceita até U+3FFFF e de U+E0100 a U+E01EF.
 - **R35** `NORM_LINGUISTIC_CASING` (0x8000000) em turco e azeri latino: I pesa como ı maiúsculo e İ como i maiúsculo, também dentro de Ĳ e ㍺.
@@ -81,7 +81,6 @@ Converter texto entre bytes e letras, classificar e trocar letras, normalizar, o
 ## Escolhas nossas
 - A página padrão do sistema é a 65001. A 2, do Macintosh, é a 10000.
 - `GetCPInfoExW` dá o número da página como nome.
-- O idioma da pessoa é sempre 0409, até a A06.
 
 ## Diferenças conhecidas
 - **D2** O Windows dá o nome da página por extenso e traduzido. Nós damos só o número. Para 1147 e 20949 os dois preenchem o resto e devolvem falha.

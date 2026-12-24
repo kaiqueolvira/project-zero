@@ -5,6 +5,7 @@
 //! uma vez só e citada pelo número; uma lista começa pela quantidade de itens.
 
 pub mod estado;
+pub mod idiomas;
 pub mod ordem;
 
 use std::collections::HashMap;

@@ -18,6 +18,7 @@ mod excecoes;
 mod fusos;
 mod globais;
 mod heap;
+mod idiomas;
 mod imagem;
 mod letras;
 mod mapas;
@@ -184,6 +185,7 @@ funcoes! {
     b"CompareStringEx" => ordem::compare_string_ex,
     b"CompareStringOrdinal" => ordem::compare_string_ordinal,
     b"CompareStringW" => ordem::compare_string_w,
+    b"ConvertDefaultLocale" => idiomas::convert_default_locale,
     b"CreateConsoleScreenBuffer" => console::create_screen_buffer,
     b"CreateDirectoryW" => arquivos::create_directory,
     b"CreateEventA" => objetos::create_event_a,
@@ -232,6 +234,9 @@ funcoes! {
     b"EnumResourceTypesExA" => recursos::enum_resource_types_ex_a,
     b"EnumResourceTypesExW" => recursos::enum_resource_types_ex_w,
     b"EnumResourceTypesW" => recursos::enum_resource_types_w,
+    b"EnumSystemLocalesA" => idiomas::enum_system_locales_a,
+    b"EnumSystemLocalesEx" => idiomas::enum_system_locales_ex,
+    b"EnumSystemLocalesW" => idiomas::enum_system_locales_w,
     b"ExitProcess" => processo::exit_process,
     b"ExitThread" => thread::exit_thread,
     b"ExpandEnvironmentStringsW" => ambiente::expand_environment_strings,
@@ -304,6 +309,9 @@ funcoes! {
     b"GetLargestConsoleWindowSize" => console::get_largest_window_size,
     b"GetLastError" => get_last_error,
     b"GetLocalTime" => tempo::get_local_time,
+    b"GetLocaleInfoA" => idiomas::get_locale_info_a,
+    b"GetLocaleInfoEx" => idiomas::get_locale_info_ex,
+    b"GetLocaleInfoW" => idiomas::get_locale_info_w,
     b"GetLogicalDrives" => caminhos::get_logical_drives,
     b"GetModuleFileNameA" => modulos::get_module_file_name_a,
     b"GetModuleFileNameW" => modulos::get_module_file_name_w,
@@ -327,6 +335,10 @@ funcoes! {
     b"GetStdHandle" => canais::get_std_handle,
     b"GetStringTypeExW" => letras::get_string_type_ex_w,
     b"GetStringTypeW" => letras::get_string_type_w,
+    b"GetSystemDefaultLCID" => idiomas::get_default_lcid,
+    b"GetSystemDefaultLangID" => idiomas::get_default_langid,
+    b"GetSystemDefaultLocaleName" => idiomas::get_system_default_locale_name,
+    b"GetSystemDefaultUILanguage" => idiomas::get_default_ui_language,
     b"GetSystemInfo" => memoria::get_system_info,
     b"GetSystemTime" => tempo::get_system_time,
     b"GetSystemTimeAdjustment" => tempo::get_system_time_adjustment,
@@ -335,12 +347,18 @@ funcoes! {
     b"GetSystemTimes" => tempo::get_system_times,
     b"GetTempPathW" => caminhos::get_temp_path,
     b"GetThreadId" => thread::get_thread_id,
+    b"GetThreadLocale" => idiomas::get_thread_locale,
     b"GetThreadPriority" => thread::get_thread_priority,
     b"GetThreadTimes" => tempo::get_thread_times,
+    b"GetThreadUILanguage" => idiomas::get_thread_ui_language,
     b"GetTickCount" => tempo::get_tick_count,
     b"GetTickCount64" => tempo::get_tick_count64,
     b"GetTimeZoneInformation" => tempo::get_time_zone_information,
     b"GetTimeZoneInformationForYear" => tempo::get_time_zone_information_for_year,
+    b"GetUserDefaultLCID" => idiomas::get_default_lcid,
+    b"GetUserDefaultLangID" => idiomas::get_default_langid,
+    b"GetUserDefaultLocaleName" => idiomas::get_user_default_locale_name,
+    b"GetUserDefaultUILanguage" => idiomas::get_default_ui_language,
     b"GlobalAlloc" => globais::global_alloc,
     b"GlobalFlags" => globais::global_flags,
     b"GlobalFree" => globais::global_free,
@@ -390,6 +408,8 @@ funcoes! {
     b"IsNLSDefinedString" => ordem::is_nls_defined_string,
     b"IsProcessorFeaturePresent" => processo::is_processor_feature_present,
     b"IsValidCodePage" => texto::is_valid_code_page,
+    b"IsValidLocale" => idiomas::is_valid_locale,
+    b"IsValidLocaleName" => idiomas::is_valid_locale_name,
     b"IsValidNLSVersion" => ordem::is_valid_nls_version,
     b"K32EnumProcessModules" => modulos::enum_process_modules,
     b"K32EnumProcessModulesEx" => modulos::enum_process_modules_ex,
@@ -398,6 +418,7 @@ funcoes! {
     b"K32GetModuleFileNameExA" => modulos::get_module_file_name_ex_a,
     b"K32GetModuleFileNameExW" => modulos::get_module_file_name_ex_w,
     b"K32GetModuleInformation" => modulos::get_module_information,
+    b"LCIDToLocaleName" => idiomas::lcid_to_locale_name,
     b"LCMapStringEx" => letras::lc_map_string_ex,
     b"LCMapStringW" => letras::lc_map_string_w,
     b"LeaveCriticalSection" => sincronia::leave_critical_section,
@@ -415,6 +436,7 @@ funcoes! {
     b"LocalReAlloc" => globais::local_realloc,
     b"LocalSize" => globais::global_size,
     b"LocalUnlock" => globais::local_unlock,
+    b"LocaleNameToLCID" => idiomas::locale_name_to_lcid,
     b"LockResource" => recursos::lock_resource,
     b"MapViewOfFile" => mapas::map_view_of_file,
     b"MapViewOfFileEx" => mapas::map_view_of_file_ex,
@@ -491,6 +513,7 @@ funcoes! {
     b"RemoveVectoredContinueHandler" => excecoes::remove_vectored_continue_handler,
     b"RemoveVectoredExceptionHandler" => excecoes::remove_vectored_exception_handler,
     b"ResetEvent" => objetos::reset_event,
+    b"ResolveLocaleName" => idiomas::resolve_locale_name,
     b"ResumeThread" => thread::resume_thread,
     b"RtlCaptureContext" => excecoes::capture_context,
     b"RtlLookupFunctionEntry" => excecoes::lookup_function_entry,
@@ -531,7 +554,9 @@ funcoes! {
     b"SetLocalTime" => tempo::set_system_time,
     b"SetStdHandle" => canais::set_std_handle,
     b"SetSystemTime" => tempo::set_system_time,
+    b"SetThreadLocale" => idiomas::set_thread_locale,
     b"SetThreadPriority" => thread::set_thread_priority,
+    b"SetThreadUILanguage" => idiomas::set_thread_ui_language,
     b"SetTimeZoneInformation" => tempo::set_time_zone_information,
     b"SetUnhandledExceptionFilter" => excecoes::set_unhandled_exception_filter,
     b"SetWaitableTimer" => objetos::set_waitable_timer,
@@ -600,8 +625,7 @@ funcoes! {
 }
 
 pendentes! {
-    "EnumSystemLocalesW" "GetDateFormatW" "GetLocaleInfoW"
-    "GetTimeFormatW" "GetUserDefaultLCID" "IsValidLocale"
+    "GetDateFormatW" "GetTimeFormatW"
 }
 
 /// Funções da `advapi32`. As do registro também existem, em parte, na `kernel32`.

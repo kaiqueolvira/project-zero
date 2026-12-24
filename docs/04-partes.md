@@ -32,7 +32,7 @@ Uma linha por parte do [mapa](01-mapa-do-sistema.md). Quando a parte começa, as
 | A03 | Memória e módulos | N01 | Memória de outro processo; Toolhelp; `.mui` | Mesmos retornos e códigos de erro | parcial |
 | A04 | Console e pseudoconsole | A02 | Pseudoconsole; console partilhado entre processos | Programa interativo de console funciona | parcial |
 | A05 | Registro (API) | F04, F05, N01 | Segurança das chaves; salvar e restaurar; transações; visão de 32 bits | Mesmos retornos que a API real | parcial |
-| A06 | Texto, locale e conversões | F10, N01 | Conversões; comparação; formatos regionais | Mesmo resultado para lista ampla de idiomas | a fazer |
+| A06 | Texto, locale e conversões | F10, N01 | Conversões; comparação; formatos regionais | Mesmo resultado para lista ampla de idiomas | parcial |
 | A07 | Biblioteca C universal | A01, A02, A03, A06 | Memória; texto; arquivos; matemática; início | Programa C comum roda sem mudança | parcial |
 | A08 | Tempo e fusos horários | N01 | Funções de fuso da `advapi32` | Datas iguais de 1601 a 2100 | parcial |
 | U02 | Interpretador de comandos compatível com `.bat` | A01, A02, A04 | Análise; variáveis; laços; redirecionamento | Mesma saída em scripts de teste | a fazer |
