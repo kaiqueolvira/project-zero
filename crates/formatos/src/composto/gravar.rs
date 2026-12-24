@@ -194,13 +194,18 @@ impl Entrada {
 /// Os nomes de cada pasta, já na ordem da árvore, com o número do item. A pasta 0 é a raiz.
 type Filhos = BTreeMap<usize, BTreeMap<Chave, usize>>;
 /// Nome mais curto vem antes; com o mesmo tamanho, decidem as maiúsculas.
-type Chave = (usize, Vec<u16>);
+pub(super) type Chave = (usize, Vec<u16>);
 
-fn chave(nome: &[u16]) -> Chave {
+pub(super) fn chave(nome: &[u16]) -> Chave {
     (
         nome.len(),
         nome.iter().map(|u| maiuscula_no_composto(*u)).collect(),
     )
+}
+
+/// Nulo e `!`, `/`, `:`, `\`: nem o Windows abre um item com elas no nome.
+pub(super) fn proibida(letra: &u16) -> bool {
+    [0, 0x21, 0x2F, 0x3A, 0x5C].contains(letra)
 }
 
 fn agrupar(itens: &[Novo]) -> Result<Filhos, Erro> {
@@ -218,7 +223,6 @@ fn agrupar(itens: &[Novo]) -> Result<Filhos, Erro> {
     for (i, (novo, mut caminho)) in itens.iter().zip(caminhos).enumerate() {
         let erro = |motivo| Erro { posicao: i, motivo };
         let nome = novo.caminho.last().ok_or(erro("item sem nome"))?;
-        let proibida = |u: &u16| [0, 0x21, 0x2F, 0x3A, 0x5C].contains(u);
         if nome.is_empty() || nome.len() > 31 || nome.iter().any(proibida) {
             return Err(erro("nome inválido"));
         }

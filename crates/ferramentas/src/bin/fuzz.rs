@@ -500,6 +500,7 @@ fn testar_composto(d: &[u8]) -> u64 {
         let mut novos = Vec::new();
         let mut motivos = Vec::new();
         for i in c.itens() {
+            let _ = c.ler_parte(i, 5000);
             match c.conteudo(i) {
                 Ok(conteudo) => novos.push(Novo {
                     caminho: i.caminho.clone(),
@@ -529,7 +530,8 @@ fn conferir_composto(gravado: &[u8], novos: &[Novo]) {
     let Ok(c) = Composto::ler(gravado) else {
         panic!("não lemos o que gravamos");
     };
-    assert!(c.itens().len() == novos.len(), "faltam itens no gravado");
+    let completo = c.falhas().is_empty() && c.itens().len() == novos.len();
+    assert!(completo, "faltam itens no gravado");
     let mut lidos: Vec<_> = c
         .itens()
         .iter()
