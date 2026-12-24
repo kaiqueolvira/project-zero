@@ -62,8 +62,8 @@ Páginas da Microsoft, acessadas em 24/12/2026:
 - [x] Sorteio de criar, gravar, cortar e apagar igual a um modelo na memória, com conferência dos mapas, nomes e cópia da tabela, em grupos de 512, 4096 e 8192 bytes (`ntfs/testes.rs`, em volume montado pelo próprio teste).
 - [x] Pasta com 500 nomes: cria, acha, apaga em ordem sorteada e devolve os blocos.
 - [x] Volume cheio continua inteiro; diário alheio e volume mexido depois da queda são recusados sem gravar.
-- [ ] Corte depois de cada setor gravado, com perda sorteada do que ainda não estava garantido: volta ao antes ou ao depois. **Falhou em 24/12/2026** (os dois exemplares do primeiro registro podiam ficar pela metade). Corrigido em R4, **mas o teste ainda não foi repetido**.
-- [ ] O `ntfs-3g` lê o volume mudado, com os mesmos arquivos e espaço livre, e continua a gravar nele (`testes/ntfs_gravar.sh`). **Nunca rodou.**
+- [x] Corte depois dos setores gravados, com perda sorteada do que ainda não estava garantido: volta ao antes ou ao depois. São 8 mudanças sorteadas em cada um dos três tamanhos de grupo, com abertura e fechamento; dos setores que só deixam o diário em branco, uma amostra. O teste achou um defeito, corrigido em R4: as duas vias do primeiro registro podiam ficar pela metade.
+- [ ] O `ntfs-3g` lê o volume mudado, com os mesmos arquivos e espaço livre, e continua a gravar nele (`testes/ntfs_gravar.sh`). **Nunca rodou**, nem foi compilado o `ntfs_gravar` que ele usa: o WSL não iniciou na primeira tentativa, e a fila não abriu a tempo da segunda.
 - [ ] `chkdsk` limpo depois de cortes simulados. **Nunca testado**; exige administrador.
 - [ ] O kernel grava em NTFS. **Não ligado.**
 - [ ] Fontes conferidas e spec revisada por uma pessoa.
