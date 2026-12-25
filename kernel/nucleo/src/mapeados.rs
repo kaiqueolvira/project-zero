@@ -1,11 +1,12 @@
 //! Seções ligadas a arquivos (spec K03, R12 a R15).
 //!
 //! O conteúdo de um arquivo mapeado fica em páginas, as mesmas para todas as seções e visões dele.
-//! Só a dona dos volumes o traz e o devolve; por isso tudo aqui roda na thread dela. As páginas de
-//! uma visão vêm antes de ela existir, então usar a visão nunca espera pelo arquivo.
+//! Só a dona dos volumes o traz e o devolve; por isso quase tudo aqui roda na thread dela. Cada
+//! página vem quando alguém a toca: `buscar` e `supriu` são o lado de quem tocou, que espera.
 
-use crate::arquivos::{Arq, Pedido, CANCELADO};
+use crate::arquivos::{self, Arq, Pedido, CANCELADO};
 use crate::celula::Celula;
+use crate::espaco::Falta;
 use crate::processos::com;
 use crate::{diga, processos};
 use alloc::collections::BTreeMap;
@@ -19,8 +20,10 @@ use basculante_comum::PAGINA;
 
 pub enum Op {
     Criar { nome: Option<String>, tamanho: u64, protecao: u32, guarda: Option<Descritor> },
-    /// Põe na memória as páginas do trecho.
-    Trazer { dados: Id, de: u64, n: u64 },
+    /// Põe na memória a página, e as seguintes se der.
+    Trazer { dados: Id, de: u64 },
+    /// Leva aos arquivos tudo o que as visões mudaram, em todos os volumes, porque falta memória.
+    Aliviar,
     /// Leva ao arquivo o que as visões mudaram no trecho.
     Guardar { dados: Id, de: u64, n: u64 },
     /// Ninguém mais usa o conteúdo.
@@ -30,7 +33,7 @@ pub enum Op {
 impl Op {
     fn dados(&self) -> Id {
         match self {
-            Op::Criar { .. } => 0,
+            Op::Criar { .. } | Op::Aliviar => 0,
             Op::Trazer { dados, .. } | Op::Guardar { dados, .. } | Op::Soltar { dados } => *dados,
         }
     }
@@ -41,7 +44,31 @@ static MAPAS: Celula<BTreeMap<Id, (u32, u32)>> = Celula::nova(BTreeMap::new());
 
 // Códigos de erro públicos do Windows.
 const DISCO_SAIU: u32 = 1167;
-const FALTA_COMPROMISSO: u32 = 1455;
+pub const FALTA_COMPROMISSO: u32 = 1455;
+
+/// O pedido que resolve uma falta.
+pub fn para(f: Falta) -> Op {
+    match f {
+        Falta::Pagina { dados, de } => Op::Trazer { dados, de },
+        Falta::Lugar => Op::Aliviar,
+    }
+}
+
+/// Pede o que faltou a esta thread e espera. O erro é o código do Windows. Como em
+/// `arquivos::pedir`, quem chama não pode ter memória alocada na pilha.
+pub fn buscar(f: Falta) -> Result<(), u32> {
+    let objeto = if let Falta::Pagina { dados, .. } = f { dados } else { 0 };
+    match arquivos::pedir(Pedido { objeto, ..Pedido::novo(arquivos::Op::Mapa(para(f))) }) {
+        Ok(0) => Ok(()),
+        Ok(r) => Err((-(r as i64) - 1000) as u32),
+        Err(_) => Err(DISCO_SAIU),
+    }
+}
+
+/// Se a última cópia desta thread falhou só porque faltava uma página de arquivo, e ela já veio.
+pub fn supriu() -> bool {
+    com(|x| x.tirar_falta()).is_some_and(|f| buscar(f).is_ok())
+}
 
 /// Volume em que está o conteúdo de um pedido.
 pub fn volume(op: &Op) -> Option<u32> {
@@ -56,6 +83,19 @@ pub fn perdido(op: &Op) -> Result<u64, u32> {
         return Ok(0);
     }
     Err(DISCO_SAIU)
+}
+
+/// O conteúdo já foi solto: não há mais o que guardar, nem de onde trazer.
+pub fn sem_conteudo(op: &Op) -> Result<u64, u32> {
+    if let Op::Trazer { .. } = op { Err(DISCO_SAIU) } else { Ok(0) }
+}
+
+/// Atende `Aliviar`: `guardar` leva aos arquivos o que der. Só é erro se não adiantou nada.
+pub fn aliviar(guardar: impl FnOnce()) -> Result<u64, u32> {
+    let antes = com(|x| x.mudadas());
+    guardar();
+    let (depois, cabe) = com(|x| (x.mudadas(), x.cabe_mais_uma()));
+    if cabe && (depois == 0 || depois < antes) { Ok(0) } else { Err(FALTA_COMPROMISSO) }
 }
 
 fn de(a: &Arq, no: u32) -> Option<Id> {
@@ -103,45 +143,59 @@ pub fn atender(a: &mut Arq, id: u64, p: &Pedido, op: &Op) -> Result<u64, u32> {
                 r.map(|(h, existia)| u64::from(h) | u64::from(existia) << 32)
             })
         }
-        (Op::Trazer { dados, de, n }, Some(no)) => trazer(a, id, *dados, no, *de, *n),
+        (Op::Trazer { dados, de }, Some(no)) => trazer(a, id, *dados, no, *de),
         (Op::Guardar { dados, de, n }, Some(no)) => guardar(a, *dados, no, *de, *n).map(|_| 0).map_err(codigo),
         (Op::Soltar { dados }, Some(no)) => {
             soltar(a, *dados, no);
             Ok(0)
         }
-        // Já foi solto.
-        _ => Ok(0),
+        (op, _) => sem_conteudo(op),
     }
 }
 
-fn trazer(a: &mut Arq, id: u64, dados: Id, no: u32, de: u64, n: u64) -> Result<u64, u32> {
+/// Traz a página e, no mesmo pedido ao disco, as seguintes do mesmo pedaço de 64 KiB. Só a falta da
+/// primeira é erro.
+fn trazer(a: &mut Arq, id: u64, dados: Id, no: u32, de: u64) -> Result<u64, u32> {
     const PEDACO: u64 = 16 * PAGINA;
     let mut b = alloc::vec![0; PEDACO as usize];
-    let fim = (de + n).next_multiple_of(PAGINA);
-    let mut e = de / PAGINA * PAGINA;
-    while e < fim {
-        let m = PEDACO.min(fim - e);
-        let paginas = || (e..e + m).step_by(PAGINA as usize);
-        if com(|x| paginas().any(|p| !x.tem_pagina(dados, p))) {
-            let b = &mut b[..m as usize];
-            let k = a.v.ler(no, e, b).map_err(Falha::codigo)?;
-            b[k..].fill(0);
-            com(|x| {
-                if !x.vivo(id) {
-                    return Err(CANCELADO);
-                }
-                for (p, b) in paginas().zip(b.chunks(PAGINA as usize)) {
-                    if !x.tem_pagina(dados, p) {
-                        x.por_pagina(dados, p, b).ok_or(FALTA_COMPROMISSO)?;
-                    }
-                }
-                Ok(())
-            })?;
+    let fim = (de / PEDACO + 1) * PEDACO;
+    // Depois do fim do arquivo não há o que adiantar.
+    let fim = fim.min(a.v.item(no).tamanho.next_multiple_of(PAGINA)).max(de + PAGINA);
+    let mut n = (fim - de) as usize;
+    let k = a.v.ler(no, de, &mut b[..n]).or_else(|_| {
+        n = PAGINA as usize;
+        a.v.ler(no, de, &mut b[..n])
+    });
+    b[k.map_err(Falha::codigo)?..].fill(0);
+    let por = |n: usize| com(|x| {
+        // Zero: quem espera é a própria dona dos volumes.
+        if id != 0 && !x.vivo(id) {
+            return Err(CANCELADO);
         }
-        e += m;
-        processos::respirar();
+        for (i, b) in b[..n].chunks(PAGINA as usize).enumerate() {
+            let p = de + i as u64 * PAGINA;
+            if !x.tem_pagina(dados, p) && x.por_pagina(dados, p, b).is_none() {
+                return if i == 0 { Err(FALTA_COMPROMISSO) } else { Ok(0) };
+            }
+        }
+        Ok(0)
+    });
+    let r = por(n);
+    if r != Err(FALTA_COMPROMISSO) {
+        return r;
     }
-    Ok(0)
+    // As mudadas ocupam tudo: guardadas, elas podem sair. O que se leu das seguintes pode ter ficado
+    // velho com isso; a primeira nem estava na memória, então ninguém a mudou.
+    let _ = igualar_todos(a);
+    por(PAGINA as usize)
+}
+
+/// Diz a `a` que arquivos dele ainda podem ser gravados pela memória.
+pub fn acertar_divisao(a: &mut Arq) {
+    if a.tem_mapeados() {
+        let meus: Vec<(Id, u32)> = MAPAS.com(|m| m.iter().filter(|v| v.1 .0 == a.marca).map(|v| (*v.0, v.1 .1)).collect());
+        a.pela_memoria = com(|x| meus.into_iter().filter(|(d, _)| x.pode_mudar(*d)).map(|(_, no)| no).collect());
+    }
 }
 
 /// Leva ao arquivo o que as visões mudaram no trecho. O arquivo não cresce por isso.
@@ -155,7 +209,9 @@ fn guardar(a: &mut Arq, dados: Id, no: u32, de: u64, n: u64) -> Result<(), Falha
         if p < total {
             let m = (total - p).min(PAGINA) as usize;
             if let Err(f) = a.v.gravar(no, p, &b[..m]) {
-                com(|x| x.marcar_mudada(dados, p));
+                if com(|x| x.devolver_mudada(dados, p, &b)).is_none() {
+                    diga!("arquivos: uma mudança em um arquivo mapeado se perdeu");
+                }
                 return Err(f);
             }
         }

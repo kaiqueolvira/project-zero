@@ -4,6 +4,8 @@
 //! número foi medido no Windows com `usuario/src/proibido.rs`; o comparador repete a medida.
 
 pub const ACESSO: u32 = 0xc000_0005;
+/// O disco não entregou a página de um arquivo na memória.
+pub const PAGINA_NAO_VEIO: u32 = 0xc000_0006;
 pub const INSTRUCAO: u32 = 0xc000_001d;
 pub const DIVISAO: u32 = 0xc000_0094;
 pub const ESTOURO: u32 = 0xc000_0095;

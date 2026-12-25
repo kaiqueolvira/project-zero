@@ -578,6 +578,33 @@ def caso_mapas(pasta, tipo="virtio"):
         print("   ", formato[0], *re.findall(r"\[mapas\] (.*)", t), sep="\n    ")
 
 
+def caso_demanda(pasta):
+    """Páginas de arquivo vêm só quando usadas: um arquivo maior que a memória, e um disco que falha."""
+    # Cada página do arquivo começa com o número dela.
+    grande = b"".join(struct.pack("<Q", i) * 512 for i in range(512))
+    for formato in [("fat32", 192, 4), ("exfat", 192, 8)]:
+        onde = Path(pasta) / "volume.img"
+        volume.criar(onde, *formato, {"GRANDE.BIN": grande})
+        # A página 99 nunca vem.
+        setor = onde.read_bytes().index(struct.pack("<Q", 99) * 512) // 512
+        extras = [
+            "-blockdev",
+            "driver=blkdebug,node-name=volume,image.driver=file,image.filename=volume.img,"
+            f"inject-error.0.event=none,inject-error.0.iotype=read,inject-error.0.sector={setor},inject-error.0.once=off",
+            "-device", "virtio-blk-pci,drive=volume,rerror=report",
+        ]
+        with Maquina(pasta, com_programas("demanda"), extras) as m:
+            assert m.esperar_fim(400) == CERTO, m.texto()[-1500:]
+            t = m.texto()
+        tem(t, "encerrado: 0xc0000006")
+        achados = conferir_volume(onde)
+        assert achados["GRANDE.BIN"] == grande
+        g = achados["g.bin"]
+        assert len(g) % 4096 == 0 and all(
+            g[i:i + 8] == struct.pack("<Q", i // 4096 * 0x10001 + 7) for i in range(0, len(g), 4096))
+        print("   ", formato[0], *re.findall(r"\[demanda\] (.*)", t), sep="\n    ")
+
+
 def caso_cancelar(pasta):
     """Leituras sem espera, canceladas de todos os jeitos em um disco lento, não deixam nada."""
     grande = b"".join(struct.pack("<Q", i) * 512 for i in range(4096))

@@ -6,6 +6,10 @@
 //! - presente: ligada a um quadro, que é da seção se tiver `DA_SECAO`;
 //! - `GUARDADA`: o quadro existe, mas a proteção atual não deixa ninguém usá-lo;
 //! - `EM_TROCA`: o conteúdo está no disco, no lugar dado pelo endereço.
+//!
+//! As páginas de um arquivo só vêm quando alguém as toca, e quem as traz é a dona dos volumes. Por
+//! isso um toque pode responder com uma `Falta`: quem tocou pede a página, espera e tenta de novo.
+//! As que ninguém mudou saem da memória sem ir ao disco, porque o arquivo já as tem.
 
 use crate::memoria::{self, espelho, FIM_DO_USUARIO, INICIO_DO_USUARIO, RESERVA};
 use crate::processos::{limpar, Exec};
@@ -50,7 +54,23 @@ enum Lugar {
     Troca(u64),
 }
 
+/// O que impede um toque de terminar agora, e a dona dos volumes resolve.
+#[derive(Clone, Copy)]
+pub enum Falta {
+    /// A página `de` deste conteúdo de arquivo.
+    Pagina { dados: Id, de: u64 },
+    /// Memória, tomada por páginas de arquivo mudadas: elas precisam ir ao arquivo antes.
+    Lugar,
+}
+
+pub enum Parada {
+    /// O código da falha do programa.
+    Codigo(u32),
+    Falta(Falta),
+}
+
 struct Conteudo {
+    /// Quantas foram prometidas. De um arquivo só contam as mudadas.
     paginas: u64,
     lugares: BTreeMap<u64, Lugar>,
     /// O de um arquivo tem anotadas as páginas que as visões mudaram.
@@ -231,7 +251,8 @@ impl Exec {
     /// desde a última passagem fica.
     fn despejar(&mut self) -> Option<()> {
         self.apertar_cache();
-        if troca::livres() == 0 {
+        let ha_troca = troca::livres() > 0;
+        if !ha_troca && self.paginas.secoes.values().all(|c| c.mudadas.is_none()) {
             return None;
         }
         let n = self.paginas.donos.len();
@@ -239,10 +260,21 @@ impl Exec {
             let i = self.paginas.ponteiro;
             self.paginas.ponteiro = (i + 1) % n;
             let dono = self.paginas.donos[i];
-            if dono == Dono::Ninguem || self.usada(dono) {
+            let igual_ao_arquivo = match dono {
+                Dono::Secao(secao, de) if self.sem_marca(Visao { secao, de }) => Some((secao, de)),
+                _ => None,
+            };
+            if dono == Dono::Ninguem || !ha_troca && igual_ao_arquivo.is_none() || self.usada(dono) {
                 continue;
             }
             let quadro = i as u64 * PAGINA;
+            if let Some((s, de)) = igual_ao_arquivo {
+                self.esconder(s, de);
+                self.paginas.secoes.get_mut(&s).expect("seção dona de quadro").lugares.remove(&de);
+                self.paginas.donos[i] = Dono::Ninguem;
+                memoria::com(|g| g.devolver(quadro));
+                return Some(());
+            }
             let lugar = troca::reservar()?;
             // Primeiro ninguém mais alcança o quadro; só depois ele é copiado.
             match dono {
@@ -313,11 +345,15 @@ impl Exec {
         }
     }
 
-    /// Quadro de uma página de seção, criado ou trazido do disco se preciso.
+    /// Quadro de uma página de seção, criado ou trazido do disco se preciso. A de um arquivo não se
+    /// cria aqui.
     fn quadro_da_secao(&mut self, v: Visao) -> Option<u64> {
         let antes = self.paginas.secoes.get(&v.secao)?.lugares.get(&v.de).copied();
         if let Some(Lugar::Quadro(q)) = antes {
             return Some(q);
+        }
+        if antes.is_none() && self.do_arquivo(v.secao) {
+            return None;
         }
         let q = self.quadro()?;
         if let Some(Lugar::Troca(t)) = antes {
@@ -384,36 +420,52 @@ impl Exec {
     }
 
     /// O programa quer usar o endereço. `pilha` é a da thread que toca, que pode crescer.
-    /// O erro é o código da falha.
     pub fn tocar(
         &mut self,
         p: Id,
         pilha: Option<(u64, u64)>,
         e: u64,
         acesso: Acesso,
-    ) -> Result<(), u32> {
+    ) -> Result<(), Parada> {
+        const SEM_MEMORIA: Parada = Parada::Codigo(falhas::SEM_MEMORIA);
+        // Com folga, nenhuma página sai da memória até o fim deste toque.
+        if self.garantir_folga().is_none() && self.mudadas() > 0 {
+            return Err(Parada::Falta(Falta::Lugar));
+        }
+        if let Some(v) = self.visao_de_arquivo(p, e) {
+            let protecao = self.espacos[&p].regioes.consultar(e).map_or(NADA, |c| c.protecao);
+            if protecao & GUARDA == 0 && permite(protecao, acesso) {
+                if !self.tem_pagina(v.secao, v.de) {
+                    return Err(Parada::Falta(Falta::Pagina { dados: v.secao, de: v.de }));
+                }
+                let muda = acesso == Acesso::Gravar && protecao & (COPIA | EXECUCAO_COPIA) == 0;
+                if muda && self.sem_marca(v) && self.cabe(1).is_err() {
+                    return Err(Parada::Falta(Falta::Lugar));
+                }
+            }
+        }
         let (estado, secoes) = (&self.estado, &self.paginas.secoes);
-        let x = self.espacos.get_mut(&p).ok_or(falhas::ACESSO)?;
+        let x = self.espacos.get_mut(&p).ok_or(Parada::Codigo(falhas::ACESSO))?;
         let visao = x.regioes.compartilhada(e);
         let toque = x.regioes.tocar(e, acesso, |v| {
             let fixa = matches!(estado.tipo(v.secao), Some(Tipo::Secao(s)) if !s.gravavel());
             fixa && secoes.get(&v.secao).is_some_and(|c| !c.lugares.contains_key(&v.de))
         });
         match toque {
-            Toque::Violacao => Err(falhas::ACESSO),
+            Toque::Violacao => Err(Parada::Codigo(falhas::ACESSO)),
             Toque::Certo => {
                 if let Some(v) = visao.filter(|v| acesso == Acesso::Gravar && self.sem_marca(*v)) {
                     self.marcar_mudada(v.secao, v.de);
                 }
-                self.trazer(p, e).map(|_| ()).ok_or(falhas::SEM_MEMORIA)
+                self.trazer(p, e).map(|_| ()).ok_or(SEM_MEMORIA)
             }
             Toque::Copia => {
                 let v = visao.expect("só visão tem cópia");
-                self.copiar_pagina(p, e / PAGINA * PAGINA, v).ok_or(falhas::SEM_MEMORIA)
+                self.copiar_pagina(p, e / PAGINA * PAGINA, v).ok_or(SEM_MEMORIA)
             }
             Toque::Guarda => {
                 let Some((base, topo)) = pilha.filter(|(b, t)| (*b..*t).contains(&e)) else {
-                    return Err(falhas::GUARDA);
+                    return Err(Parada::Codigo(falhas::GUARDA));
                 };
                 let pagina = e / PAGINA * PAGINA;
                 let guardas = x.regioes.guardas(base);
@@ -424,9 +476,9 @@ impl Exec {
                         Ok((coube, base, if coube { pagina } else { topo }))
                     }) == Ok(true);
                 if !coube {
-                    return Err(falhas::PILHA);
+                    return Err(Parada::Codigo(falhas::PILHA));
                 }
-                self.trazer(p, e).map(|_| ()).ok_or(falhas::SEM_MEMORIA)
+                self.trazer(p, e).map(|_| ()).ok_or(SEM_MEMORIA)
             }
         }
     }
@@ -586,17 +638,42 @@ impl Exec {
         Ok((h, existia))
     }
 
-    /// O pedido que traz as páginas de uma visão nova, se ela é de um arquivo e alguma falta.
-    /// Devolve também a seção, que o pedido mantém viva.
-    pub fn falta_do_arquivo(&mut self, p: Id, handle: u32, acesso: u32, de: u64, n: u64) -> Result<Option<(Id, OpMapa)>, Erro> {
-        let h = self.estado.handle(p, handle)?;
-        let Some(&Tipo::Secao(s)) = self.estado.tipo(h.objeto) else { return Err(Erro::HandleInvalido) };
-        if s.dados == 0 {
-            return Ok(None);
-        }
-        let (_, n) = s.visao(h.acesso, acesso, de, n).map_err(erro)?;
-        let falta = (de..de + n).step_by(PAGINA as usize).any(|e| !self.tem_pagina(s.dados, e));
-        Ok(falta.then_some((h.objeto, OpMapa::Trazer { dados: s.dados, de, n })))
+    fn do_arquivo(&self, dados: Id) -> bool {
+        self.paginas.secoes.get(&dados).is_some_and(|c| c.mudadas.is_some())
+    }
+
+    /// Se este conteúdo de arquivo ainda pode ser mudado pela memória: há uma visão que grava, ou
+    /// uma seção gravável aberta.
+    pub fn pode_mudar(&self, dados: Id) -> bool {
+        let secoes = self.paginas.de_arquivo.iter().filter(|(_, d)| **d == dados);
+        secoes.into_iter().any(|(s, _)| matches!(self.estado.tipo(*s), Some(Tipo::Secao(s)) if s.gravavel()))
+            || self.espacos.values().any(|e| e.regioes.grava_na(dados))
+    }
+
+    /// Quantas páginas de arquivo as visões mudaram e ainda não foram guardadas.
+    pub fn mudadas(&self) -> usize {
+        self.paginas.secoes.values().filter_map(|c| c.mudadas.as_ref()).map(BTreeSet::len).sum()
+    }
+
+    /// Se cabe mais uma página mudada.
+    pub fn cabe_mais_uma(&self) -> bool {
+        self.cabe(1).is_ok()
+    }
+
+    /// A página de arquivo que está neste endereço, se ainda não é só do processo.
+    fn visao_de_arquivo(&self, p: Id, e: u64) -> Option<Visao> {
+        self.espacos.get(&p)?.regioes.compartilhada(e).filter(|v| self.do_arquivo(v.secao))
+    }
+
+    /// Anota o que faltou a uma cópia. Quem a pediu resolve com `tirar_falta` e a refaz.
+    fn faltou(&mut self, f: Falta) -> Erro {
+        self.faltas.insert(self.estado.atual().unwrap_or(0), f);
+        Erro::MemoriaInvalida
+    }
+
+    /// O que faltou à última cópia desta thread.
+    pub fn tirar_falta(&mut self) -> Option<Falta> {
+        self.faltas.remove(&self.estado.atual().unwrap_or(0))
     }
 
     /// O pedido que leva ao arquivo as mudanças de um trecho de uma visão.
@@ -609,7 +686,7 @@ impl Exec {
             return Err(Erro::Endereco);
         }
         let n = if n == 0 { fim - e } else { n };
-        let do_arquivo = self.paginas.secoes.get(&v.secao).is_some_and(|c| c.mudadas.is_some());
+        let do_arquivo = self.do_arquivo(v.secao);
         let op = OpMapa::Guardar { dados: v.secao, de: v.de + (e - c.reserva), n };
         Ok(do_arquivo.then_some((v.secao, op)))
     }
@@ -625,18 +702,32 @@ impl Exec {
     }
 
     pub fn marcar_mudada(&mut self, dados: Id, de: u64) {
-        if let Some(m) = self.paginas.secoes.get_mut(&dados).and_then(|c| c.mudadas.as_mut()) {
-            m.insert(de);
+        let Some(c) = self.paginas.secoes.get_mut(&dados) else { return };
+        if c.mudadas.as_mut().is_some_and(|m| m.insert(de)) {
+            c.paginas += 1;
+            self.paginas.efetivadas += 1;
         }
     }
 
     /// Página nova de um arquivo, com o conteúdo dado.
     pub fn por_pagina(&mut self, dados: Id, de: u64, b: &[u8]) -> Option<()> {
-        self.cabe(1).ok()?;
-        self.paginas.secoes.get(&dados)?;
-        self.copiar_para_pagina(dados, de, 0, b)?;
-        self.paginas.secoes.get_mut(&dados)?.paginas += 1;
-        self.paginas.efetivadas += 1;
+        let q = self.quadro()?;
+        let Some(c) = self.paginas.secoes.get_mut(&dados) else {
+            memoria::com(|g| g.devolver(q));
+            return None;
+        };
+        c.lugares.insert(de, Lugar::Quadro(q));
+        self.paginas.donos[numero(q)] = Dono::Secao(dados, de);
+        self.copiar_para_pagina(dados, de, 0, b)
+    }
+
+    /// O arquivo não aceitou uma página mudada: ela volta a contar como mudada. Pode já ter saído da
+    /// memória.
+    pub fn devolver_mudada(&mut self, dados: Id, de: u64, b: &[u8]) -> Option<()> {
+        if !self.tem_pagina(dados, de) {
+            self.por_pagina(dados, de, b)?;
+        }
+        self.marcar_mudada(dados, de);
         Some(())
     }
 
@@ -668,9 +759,12 @@ impl Exec {
         if de >= fim {
             return None;
         }
-        let m = self.paginas.secoes.get_mut(&dados)?.mudadas.as_mut()?;
+        let c = self.paginas.secoes.get_mut(&dados)?;
+        let m = c.mudadas.as_mut()?;
         let e = *m.range(de..fim).next()?;
         m.remove(&e);
+        c.paginas -= 1;
+        self.paginas.efetivadas -= 1;
         // Primeiro ninguém mais grava sem ser percebido; só depois ela é copiada.
         self.esconder(dados, e);
         let Some(q) = self.quadro_da_secao(Visao { secao: dados, de: e }) else {
@@ -691,6 +785,23 @@ impl Exec {
 
     // --- cópias entre o kernel e os programas ---
 
+    /// Confere se o programa pode acessar o trecho inteiro, e traz o que falta dele.
+    pub fn preparar(&mut self, p: Id, inicio: u64, tamanho: usize, acesso: Acesso) -> Result<(), Erro> {
+        if tamanho == 0 {
+            return Ok(());
+        }
+        let fim = inicio.checked_add(tamanho as u64).ok_or(Erro::MemoriaInvalida)?;
+        let pilha = self.pilha_atual();
+        for e in (inicio / PAGINA * PAGINA..fim).step_by(PAGINA as usize) {
+            match self.tocar(p, pilha, e.max(inicio), acesso) {
+                Ok(()) => {}
+                Err(Parada::Falta(f)) => return Err(self.faltou(f)),
+                Err(Parada::Codigo(_)) => return Err(Erro::MemoriaInvalida),
+            }
+        }
+        Ok(())
+    }
+
     /// Chama `f` para cada pedaço de um trecho que o programa pode acessar. Nunca toca no
     /// endereço do programa: usa o espelho.
     fn pedacos(
@@ -704,17 +815,19 @@ impl Exec {
         if tamanho == 0 {
             return Ok(());
         }
-        let ruim = |_| Erro::MemoriaInvalida;
-        let fim = inicio.checked_add(tamanho as u64).ok_or(Erro::MemoriaInvalida)?;
-        let pilha = self.pilha_atual();
-        let paginas = || (inicio / PAGINA * PAGINA..fim).step_by(PAGINA as usize);
         // Confere tudo antes, para nunca copiar só uma parte.
-        paginas().try_for_each(|e| self.tocar(p, pilha, e.max(inicio), acesso).map_err(ruim))?;
-        for e in paginas() {
+        self.preparar(p, inicio, tamanho, acesso)?;
+        let fim = inicio + tamanho as u64;
+        for e in (inicio / PAGINA * PAGINA..fim).step_by(PAGINA as usize) {
             let de = e.max(inicio);
             let n = (e + PAGINA).min(fim) - de;
             // As primeiras páginas podem ter ido ao disco enquanto as últimas vinham.
-            let q = self.trazer(p, e).ok_or(Erro::SemMemoria)?;
+            let Some(q) = self.trazer(p, e) else {
+                return Err(match self.visao_de_arquivo(p, e) {
+                    Some(v) if !self.tem_pagina(v.secao, v.de) => self.faltou(Falta::Pagina { dados: v.secao, de: v.de }),
+                    _ => Erro::SemMemoria,
+                });
+            };
             f(espelho(q + de - e), (de - inicio) as usize, n as usize);
         }
         Ok(())

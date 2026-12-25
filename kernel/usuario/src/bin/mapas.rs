@@ -181,6 +181,64 @@ fn variantes() {
     [a, b, h].iter().for_each(|h| assert_eq!(fechar(*h), 0));
 }
 
+/// Quem pode gravar pela memória conta como quem grava, mesmo sem handle do arquivo (spec K07, R13).
+fn divisao() {
+    let tentar = |acesso: u32, divide: u32| {
+        let h = abrir_arquivo(NOME, acesso, divide, ABRIR_EXISTENTE, 0);
+        if h > 0 {
+            fechar(h);
+        }
+        erro(h)
+    };
+    // Proteção da seção, acesso da visão (zero: só a seção aberta) e se isso ainda pode gravar.
+    for (protecao, acesso, grava) in [(4, 6, true), (4, 2, true), (4, 0, true), (4, 4, false), (4, 1, false), (2, 4, false), (2, 0, false), (8, 1, false)] {
+        let h = novo(5000);
+        let m = secao(h, protecao, 0);
+        assert!(m > 0);
+        let v = if acesso != 0 { visao(m, acesso) as u64 } else { 0 };
+        fechar(h);
+        if v != 0 {
+            fechar(m);
+        }
+        for a in [LEITURA, ESCRITA, TUDO, 0x1_0000] {
+            let caso = (protecao, acesso, a);
+            assert_eq!([0, 1, 4, 5].map(|d| tentar(a, d)), [if grava { 32 } else { 0 }; 4], "{caso:?}");
+            assert_eq!([2, 3, 7].map(|d| tentar(a, d)), [0; 3], "{caso:?}");
+        }
+        assert_eq!((tentar(0, 0), tentar(0x80, 0)), (0, 0), "só atributos");
+        assert_eq!(if v != 0 { desmapear(v) } else { fechar(m) }, 0);
+        assert_eq!(tentar(TUDO, 0), 0, "nada mais grava");
+    }
+}
+
+/// Gravar pela memória não avisa quem acompanha a pasta (spec K07, R15).
+fn avisos_da_pasta() {
+    let h = novo(5000);
+    let m = secao(h, 4, 0);
+    let v = visao(m, 6);
+    let pasta = abrir_arquivo("\\", LEITURA, COMPARTILHA_TUDO, ABRIR_EXISTENTE, SEM_ESPERAR | 0x0200_0000) & 0xffff_ffff;
+    let mut o = Sobreposto { evento: criar_evento("", true, false), ..Default::default() };
+    let o = &raw mut o;
+    let mut b = [0u8; 512];
+    let b = &raw mut b;
+    // SAFETY: os dois vivem até o fim da função, e o pedido termina antes.
+    assert_eq!(unsafe { avisos_sem_esperar(pasta, b.cast(), 512, true, 0x17f, o) }, PENDENTE);
+    por(v, 10, 200);
+    assert_eq!((guardar_visao(v as u64, 0), no_disco(h, 10)), (0, Some(200)));
+    por(v, 11, 201);
+    assert_eq!((desmapear(v as u64), fechar(m), fechar(h)), (0, 0, 0));
+    dormir(1500);
+    // SAFETY: como acima.
+    let (s, evento) = unsafe { ((*o).ver(), (*o).evento) };
+    assert_eq!(s, (PENDENTE, 0), "a gravação pela memória avisou");
+    // O primeiro aviso é o do que vem depois.
+    assert_eq!((no_caminho(2, "\\av", 0), esperar_um(evento, 5000)), (0, 0));
+    // SAFETY: o pedido terminou.
+    let (s, b) = unsafe { ((*o).ver(), *b) };
+    assert_eq!((s, b[4], &b[12..16]), ((0, 16), 1, &b"a\0v\0"[..]));
+    assert_eq!((fechar(pasta), fechar(evento), no_caminho(1, "\\av", 0)), (0, 0, 0));
+}
+
 const COMBINADO: &str = "mapa-dividido";
 
 /// Outro processo muda o arquivo pela visão e termina sem desfazer nada.
@@ -220,6 +278,8 @@ extern "C" fn inicio(argumento: u64) -> ! {
     acessos();
     coerencia();
     variantes();
+    divisao();
+    avisos_da_pasta();
     entre_processos();
     // O kernel devolve tudo: nada aberto e nenhuma memória prometida a mais.
     let antes = sistema(1);
@@ -233,6 +293,6 @@ extern "C" fn inicio(argumento: u64) -> ! {
     });
     assert!(certo, "sobrou: {} abertos, {antes} e {} páginas", sistema(8), sistema(1));
     assert_eq!(descarregar(), 0);
-    diga!("[mapas] coerência, cópia, dois processos e fim certos");
+    diga!("[mapas] coerência, cópia, divisão, avisos, dois processos e fim certos");
     sair(0)
 }

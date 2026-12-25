@@ -35,9 +35,9 @@ Microsoft Learn: `VirtualAlloc`, `VirtualFree`, `VirtualProtect`, `VirtualQuery`
 - **R14** Enquanto há seção ou visão, o arquivo pode crescer, mudar de nome e ser excluído, mas não encolher nem ser esvaziado (1224) (medido).
 - **R15** O que as visões mudaram vai ao arquivo quando o programa pede, quando o arquivo é lido ou levado ao disco, quando o último uso acaba e ao desligar. Pedir fora de uma visão dá 487 (medido).
 
-Diferença conhecida: ao criar a visão, o kernel já lê do disco o trecho inteiro, em vez de uma página por vez. O programa vê o mesmo, mas uma visão grande demora mais para abrir e conta como memória prometida; sem espaço, a criação falha com 1455.
+As páginas de um arquivo vêm do disco quando são tocadas, pelo programa ou por uma chamada ao kernel (K07, R14). Só as que as visões mudaram, e o arquivo ainda não tem, contam como memória prometida; as outras saem da memória sem ir ao disco de troca. Quantas páginas vizinhas vêm juntas é escolha nossa, não medida.
 
-Ainda falta: abrir um arquivo sem compartilhar gravação deve dar 32 enquanto houver visão que grava ou seção gravável aberta (medido pela K3, ainda não feito); seção de programa (`SEC_IMAGE`) e seção que só reserva (`SEC_RESERVE`), que não foram medidas nem feitas.
+Ainda falta: seção de programa (`SEC_IMAGE`) e seção que só reserva (`SEC_RESERVE`), que não foram medidas nem feitas.
 
 ## Critérios de aceite
 - [x] Regras testadas no computador comum e comparadas com o Windows (`diferencial`, modo `memoria`).
@@ -45,6 +45,7 @@ Ainda falta: abrir um arquivo sem compartilhar gravação deve dar 32 enquanto h
 - [x] Crescimento e garantia da pilha comparados com uma thread do Windows, página a página (`diferencial`, modo `pilha`; ele para quando a guarda encosta na thread, porque aí a consulta já muda a pilha), e o tratador de estouro usando a garantia dentro do kernel (caso `programas`).
 - [x] Vigia de gravação comparada com o Windows no mesmo modo `memoria` e repetida no kernel no caso `rastro`.
 - [x] Seções ligadas a arquivo com as respostas medidas no Windows, em FAT32 e exFAT (caso `mapas`).
+- [ ] Arquivo maior que a memória, página que o disco não entrega e chamadas do kernel com páginas ausentes (caso `demanda`).
 - [x] Processo inválido morre sem derrubar o sistema (caso `programas`).
 - [x] Dois processos usam mais memória do que a máquina tem, e tudo volta igual do disco (caso `troca`).
 - [x] Criar, destruir e esgotar não perde memória (caso `programas`).

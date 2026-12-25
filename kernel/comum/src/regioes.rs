@@ -654,6 +654,13 @@ impl Regioes {
         self.reservas.iter().map(|(i, r)| (*i, r.fim, r.visao)).collect()
     }
 
+    /// Se alguma visão desta seção foi pedida para gravar nela. A de cópia não grava.
+    pub fn grava_na(&self, secao: u32) -> bool {
+        self.reservas.values().any(|r| {
+            r.visao.is_some_and(|v| v.secao == secao) && r.protecao & (ESCRITA | EXECUCAO_ESCRITA) != 0
+        })
+    }
+
     /// Endereços em que a página `de` de uma seção aparece e ainda é compartilhada.
     pub fn onde(&self, secao: u32, de: u64) -> Vec<u64> {
         self.reservas

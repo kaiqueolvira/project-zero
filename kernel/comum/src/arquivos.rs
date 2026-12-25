@@ -82,6 +82,8 @@ pub struct Arquivos<D> {
     proximo: u32,
     /// Arquivos com conteúdo mapeado na memória.
     mapeados: BTreeSet<u32>,
+    /// Dos mapeados, os que ainda podem ser gravados pela memória. Quem usa acerta antes de abrir.
+    pub pela_memoria: BTreeSet<u32>,
     /// Diferencia este volume dos outros; quem monta escolhe.
     pub marca: u32,
     partes: Partes,
@@ -98,7 +100,7 @@ pub struct Arquivos<D> {
 
 impl<D: Disco> Arquivos<D> {
     pub fn novo(v: Volume<D>) -> Self {
-        Arquivos { v, abertos: BTreeMap::new(), proximo: 0, partes: Partes::default(), avisos: Avisos::default(), contado: BTreeMap::new(), nome_novo: BTreeSet::new(), ja_travados: BTreeSet::new(), quem: 0, mapeados: BTreeSet::new(), marca: 0 }
+        Arquivos { v, abertos: BTreeMap::new(), proximo: 0, partes: Partes::default(), avisos: Avisos::default(), contado: BTreeMap::new(), nome_novo: BTreeSet::new(), ja_travados: BTreeSet::new(), quem: 0, mapeados: BTreeSet::new(), pela_memoria: BTreeSet::new(), marca: 0 }
     }
 
     /// Prepara um arquivo aberto para uma seção: confere o acesso e, se o tamanho pedido passa do
@@ -135,6 +137,7 @@ impl<D: Disco> Arquivos<D> {
 
     pub fn largar(&mut self, no: u32) -> R<()> {
         self.mapeados.remove(&no);
+        self.pela_memoria.remove(&no);
         self.v.desligar_da_memoria(no);
         self.soltar(no)
     }
@@ -169,6 +172,10 @@ impl<D: Disco> Arquivos<D> {
             c
         };
         let eu = quer(acesso);
+        // Medido: quem pode gravar pela memória conta como quem grava, mesmo sem handle do arquivo.
+        if eu != 0 && compartilha & COMPARTILHA_GRAVAR == 0 && self.pela_memoria.contains(&no) {
+            return Err(Falha::EmUso);
+        }
         // Quem só mexe em atributos não disputa com ninguém.
         let outros = || self.abertos.values().filter(|a| a.no == no && quer(a.acesso) != 0);
         if eu != 0 && outros().any(|a| eu & !a.compartilha != 0 || quer(a.acesso) & !compartilha != 0) {
@@ -463,6 +470,11 @@ impl<D: Disco> Arquivos<D> {
     /// O que mudou desde a última vez, ou nada ainda. Vazio quer dizer que não coube.
     pub fn colher_avisos(&mut self, a: u32, cabe: usize) -> R<Option<Vec<u8>>> {
         self.avisos.colher(a, cabe).map_err(|_| Falha::AcessoNegado)
+    }
+
+    /// Quantos bytes `colher_avisos` daria agora, para quem precisa preparar o lugar antes.
+    pub fn avisos_prontos(&self, a: u32, cabe: usize) -> usize {
+        self.avisos.prontos(a, cabe)
     }
 
     /// Se alguma pasta é acompanhada.
