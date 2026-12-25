@@ -140,7 +140,8 @@ fn transacoes_sorteadas() {
         let maximo = if volta % 2 == 0 { 1 } else { 4 };
         let mut r = Registro::default();
         let mut m = Registro::default();
-        let mut abertas: Vec<(u32, Vec<(u64, u64, u64, u64)>, bool)> = Vec::new();
+        type Operacoes = Vec<(u64, u64, u64, u64)>;
+        let mut abertas: Vec<(u32, Operacoes, bool)> = Vec::new();
         for _ in 0..60 {
             match s.ate(12) {
                 0 if abertas.len() < maximo => abertas.push((r.comecar().unwrap(), Vec::new(), false)),
@@ -185,7 +186,7 @@ fn transacoes_sorteadas() {
 
 fn operar(r: &mut Registro, t: Option<u32>, (o, a, b, c): (u64, u64, u64, u64)) -> Result<(), u32> {
     let raiz = r.raiz(t).unwrap();
-    let nome = u(&["a", "b", "a\\b", "b\\a"][a as usize]);
+    let nome = u(["a", "b", "a\\b", "b\\a"][a as usize]);
     let feito = match o {
         0 => r.criar(raiz, &nome, false).map(|x| r.fechar(x.0).unwrap()),
         1 | 2 => r.abrir(raiz, &nome).and_then(|x| {

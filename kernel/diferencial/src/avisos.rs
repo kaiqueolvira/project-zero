@@ -182,7 +182,8 @@ fn pastas(raiz: &str, dentro: &str, v: &mut Vec<String>) {
 fn comparar(pasta: &str, quem: &[Quem], ops: &[Op]) -> (usize, Option<String>) {
     let (mut w, mut n) = (Windows::novo(pasta), Nosso::novo(Formato::ExFat));
     let p: Op = [CRIAR_PASTA, 3, 0, 0, 0, 0];
-    (w.fazer(&p), n.fazer(&p));
+    w.fazer(&p);
+    n.fazer(&p);
     let largo = |c: &str| -> Vec<u16> { format!("{pasta}\\{c}").encode_utf16().chain([0]).collect() };
     let mut deles: Vec<Vigia> = quem.iter().map(|q| Vigia::novo(&largo(q.0), q.1, q.2, 16384)).collect();
     deles.iter_mut().for_each(|v| assert_eq!(v.pedir(), 0));

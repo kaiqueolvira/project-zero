@@ -501,7 +501,7 @@ impl<D: Disco> Arquivos<D> {
 
     /// Sem cache, o começo e o tamanho são de setores inteiros.
     pub fn alinhado(&self, a: u32, pos: u64, n: u64) -> R<()> {
-        let torto = pos % SETOR != 0 || !n.is_multiple_of(SETOR);
+        let torto = !pos.is_multiple_of(SETOR) || !n.is_multiple_of(SETOR);
         if self.aberto(a)?.sem_cache && torto { Err(Falha::Parametro) } else { Ok(()) }
     }
 
