@@ -133,15 +133,9 @@ impl<'a> Composto<'a> {
         let mut saida = Vec::new();
         if tamanho >= LIMITE_MINI {
             let trechos = self.trechos(primeiro, 0, n, self.setor, teto, &|x| self.seguinte(x))?;
+            // O pedaço que falta no arquivo é pulado, e o seguinte vem emendado.
             for (posicao, tamanho) in trechos {
-                let pedaco = self.fatia(posicao, tamanho);
-                if saida.len() + pedaco.len() > teto {
-                    return Err(erro(primeiro, "fluxo em ciclo, maior que o arquivo"));
-                }
-                saida.extend(pedaco);
-                if (pedaco.len() as u64) < tamanho {
-                    break;
-                }
+                saida.extend(self.fatia(posicao, tamanho));
             }
             return Ok(saida);
         }
@@ -149,22 +143,13 @@ impl<'a> Composto<'a> {
         let seguinte = |x| self.seguinte_mini(x);
         for (posicao, tamanho) in self.trechos(primeiro, 0, n, TAMANHO_MINI, teto, &seguinte)? {
             let cabe = tamanho.min(self.tamanho_mini.saturating_sub(posicao));
-            let mut lidos = 0;
             if cabe > 0 {
                 let setor = self.setor as u64;
                 let x = self.setor_da_raiz(posicao / setor)?;
                 let tabela = |x| self.seguinte(x);
                 for (p, t) in self.trechos(x, posicao % setor, cabe, self.setor, teto, &tabela)? {
-                    let pedaco = self.fatia(p, t);
-                    saida.extend(pedaco);
-                    lidos += pedaco.len() as u64;
-                    if (pedaco.len() as u64) < t {
-                        break;
-                    }
+                    saida.extend(self.fatia(p, t));
                 }
-            }
-            if lidos < tamanho {
-                break;
             }
         }
         Ok(saida)
@@ -187,9 +172,9 @@ impl<'a> Composto<'a> {
         let mut dentro = inicio % tamanho_setor;
         let mut falta = n;
         let mut marca = None;
-        // Mais passos que a tabela é ciclo, e dali em diante não há erro novo a achar.
+        // Mais passos que a tabela é ciclo.
         let mut passos = if n > teto as u64 {
-            self.tabela.len() * self.setor / 4 + 1
+            self.tabela.len() * self.setor / 4 + 2
         } else {
             usize::MAX
         };
@@ -208,7 +193,11 @@ impl<'a> Composto<'a> {
             falta -= cabe;
             dentro = 0;
             passos -= 1;
-            if falta == 0 || passos == 0 {
+            if passos == 0 {
+                return Err(erro(primeiro, "fluxo em ciclo, maior que o arquivo"));
+            }
+            if falta == 0 {
+                self.conferir_resto(atual, proximo, seguinte)?;
                 return Ok(trechos);
             }
             atual = if proximo == FIM_DA_CADEIA {
@@ -218,6 +207,21 @@ impl<'a> Composto<'a> {
                 proximo
             };
         }
+    }
+
+    /// O trecho seguido em que a leitura termina é conferido até o fim, mesmo além do pedido.
+    fn conferir_resto(
+        &self,
+        ultimo: u32,
+        proximo: u32,
+        seguinte: &dyn Fn(u32) -> Result<u32, Erro>,
+    ) -> Result<(), Erro> {
+        let (mut ultimo, mut proximo) = (ultimo, proximo);
+        while ultimo.checked_add(1) == Some(proximo) {
+            ultimo = proximo;
+            proximo = seguinte(ultimo)?;
+        }
+        Ok(())
     }
 
     /// Setor número `k` do fluxo da raiz.
@@ -236,10 +240,12 @@ impl<'a> Composto<'a> {
         &self.dados[limitar(inicio)..limitar(inicio.saturating_add(tamanho))]
     }
 
-    /// Setor de tabela ou de entradas, que não pode estar cortado.
+    /// Setor de tabela ou de entradas, que não pode estar cortado. O número 0xFFFFFFFF dá a volta e
+    /// cai no cabeçalho, como no Windows.
     fn setor_inteiro(&self, numero: u32) -> Result<&'a [u8], Erro> {
-        let setor = self.setor as u64;
-        let bytes = self.fatia(u64::from(numero) * setor, setor);
+        let inicio = (numero.wrapping_add(1) as usize).saturating_mul(self.setor);
+        let resto = self.dados.get(inicio..).unwrap_or_default();
+        let bytes = &resto[..resto.len().min(self.setor)];
         if bytes.len() < self.setor {
             return Err(erro(numero, "setor fora do arquivo"));
         }
@@ -261,16 +267,33 @@ impl<'a> Composto<'a> {
         self.valor(&self.minitabela, x)
     }
 
-    /// Até `quantos` setores de uma cadeia, parando antes no primeiro erro.
+    /// Até `quantos` setores de uma cadeia de tabela ou de entradas, parando antes no primeiro erro.
+    /// Um trecho seguido que sai da tabela não vale desde o começo, pois é conferido até o fim.
     fn cadeia(&self, primeiro: u32, quantos: usize) -> Vec<u32> {
         let mut saida = Vec::new();
+        let mut trecho = 0;
         let mut atual = primeiro;
         while saida.len() < quantos {
             saida.push(atual);
-            atual = match self.seguinte(atual) {
-                Ok(FIM_DA_CADEIA) => atual.saturating_add(1),
-                Ok(x) => x,
-                Err(_) => break,
+            let Ok(proximo) = self.seguinte(atual) else {
+                saida.truncate(trecho);
+                return saida;
+            };
+            let seguido = atual.checked_add(1) == Some(proximo);
+            if saida.len() == quantos
+                && self
+                    .conferir_resto(atual, proximo, &|x| self.seguinte(x))
+                    .is_err()
+            {
+                saida.truncate(trecho);
+            }
+            if !seguido {
+                trecho = saida.len();
+            }
+            atual = if proximo == FIM_DA_CADEIA {
+                atual.saturating_add(1)
+            } else {
+                proximo
             };
         }
         saida

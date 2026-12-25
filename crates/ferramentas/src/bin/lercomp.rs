@@ -1,8 +1,8 @@
 //! Lista o conteúdo de arquivos compostos OLE, uma informação por linha, separada por TAB.
 //! Uso: `lercomp <arquivo>...`
 //!
-//! `lercomp --limites <fundo> <teto> <arquivo>...` lista só até essa profundidade e essa quantidade
-//! de itens, e lê no máximo 1 MB de cada fluxo, numa leitura só.
+//! `lercomp --limites <fundo> <teto> <pedido> <arquivo>...` lista só até essa profundidade e essa
+//! quantidade de itens, e faz uma só leitura de `pedido` bytes em cada fluxo.
 //!
 //! `lercomp --regravar <3|4> <de> <para>` lê um arquivo e grava outro com o mesmo conteúdo.
 
@@ -32,11 +32,11 @@ fn main() -> ExitCode {
     }
     let numero = |i: usize| arquivos.get(i)?.to_str()?.parse::<usize>().ok();
     let (limites, arquivos) = if arquivos[0] == "--limites" {
-        let (Some(fundo), Some(teto)) = (numero(1), numero(2)) else {
-            eprintln!("uso: lercomp --limites <fundo> <teto> <arquivo>...");
+        let (Some(fundo), Some(teto), Some(pedido)) = (numero(1), numero(2), numero(3)) else {
+            eprintln!("uso: lercomp --limites <fundo> <teto> <pedido> <arquivo>...");
             return ExitCode::from(2);
         };
-        (Some((fundo, teto)), &arquivos[3..])
+        (Some((fundo, teto, pedido)), &arquivos[4..])
     } else {
         (None, &arquivos[..])
     };
@@ -85,7 +85,10 @@ fn regravar(quatro: bool, de: &Path, para: &Path) -> Result<(), String> {
     std::fs::write(para, saida).map_err(|e| e.to_string())
 }
 
-fn mostrar(dados: &[u8], limites: Option<(usize, usize)>) -> Result<(), basculante_formatos::Erro> {
+fn mostrar(
+    dados: &[u8],
+    limites: Option<(usize, usize, usize)>,
+) -> Result<(), basculante_formatos::Erro> {
     let hex = |c: &[u8]| c.iter().map(|b| format!("{b:02x}")).collect::<String>();
     let caminho = |partes: &[Vec<u16>]| {
         let partes: Vec<_> = partes.iter().map(|p| escapar(p)).collect();
@@ -93,7 +96,7 @@ fn mostrar(dados: &[u8], limites: Option<(usize, usize)>) -> Result<(), basculan
     };
     let c = Composto::ler(dados)?;
     println!("raiz\t{}\t{:x}", hex(&c.classe_raiz), c.estado_raiz);
-    let listado = limites.map(|(fundo, teto)| c.listar(fundo, teto));
+    let listado = limites.map(|(fundo, teto, _)| c.listar(fundo, teto));
     let (itens, falhas) = match &listado {
         Some((itens, falhas)) => (&itens[..], &falhas[..]),
         None => (c.itens(), c.falhas()),
@@ -106,7 +109,7 @@ fn mostrar(dados: &[u8], limites: Option<(usize, usize)>) -> Result<(), basculan
         let Some(i) = itens.get(n) else { break };
         let caminho = caminho(&i.caminho);
         let conteudo = match limites {
-            Some(_) => c.ler_parte(i, 1 << 20),
+            Some((_, _, pedido)) => c.ler_parte(i, pedido),
             None => c.conteudo(i),
         };
         match (i.tipo, conteudo) {

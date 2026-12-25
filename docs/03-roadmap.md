@@ -34,7 +34,7 @@ Ordem: **F01** → **F04** → **F02** → **F03** → **F06**
 | F04 `.reg` | Leitura e gravação prontas | Leitura: 37.000 casos hostis e 5.246 itens reais. Gravação: 38.156 itens iguais byte a byte. 0 divergências |
 | F02 `.exe`/`.dll` | Leitor pronto, com o mapa da memória | 432.957 buscas de função, 30,7 milhões de relocações, 7.329 arquivos aceitos ou recusados igual, 0 divergências |
 | F03 recursos | Leitor pronto, com ícones, menus, diálogos e teclas | 45.097 recursos, 28.184 imagens, 5.096 diálogos e 524 menus, 0 divergências |
-| F06 composto OLE | Leitura e gravação prontas | Leitura: 7.084 itens. Gravação: 12.488 itens reais. 0 divergências. Em arquivos estragados, 139 de 374 só um dos dois aceita |
+| F06 composto OLE | Leitura e gravação prontas | Leitura: 7.084 itens. Gravação: 12.488 itens reais. 0 divergências. Arquivos estragados: 15.771 comparados, 0 diferenças; duas exceções explicadas na spec |
 
 As cinco specs ainda aguardam revisão humana e a prova de 24 h. O [executor de fuzzing](05-fuzzing.md) está pronto; a rodada de teste fez 1,9 milhão de casos em 18 minutos, sem falha.
 
@@ -91,7 +91,7 @@ As cinco specs ainda aguardam revisão humana e a prova de 24 h. O [executor de 
 | 2 | Integração contínua | Testes passam no Windows e no Linux |
 | 3 | Fase 1: prova de 24 h de [fuzzing](05-fuzzing.md) | Nenhuma falha nos cinco formatos |
 | 4 | Fase 2: A06, segunda etapa: datas, horas, números e moedas | Mesmo texto do Windows em todos os idiomas |
-| 5 | F06: arquivos estragados que só um dos dois aceita | Cada diferença explicada ou corrigida |
+| 5 | F06: arquivos estragados que só um dos dois aceita | Feito: as 139 corrigidas |
 
 ## O que esperar
 

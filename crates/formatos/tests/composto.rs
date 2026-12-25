@@ -48,7 +48,7 @@ fn arquivo() -> Vec<u8> {
         &[0xFFFF_FFFD, FIM, FIM, FIM, 5, 6, 7, 8, 9, 10, 11, 12, FIM],
     );
     entrada(&mut d, 0, "Raiz", 5, [NADA, NADA, 1], 3, 128);
-    entrada(&mut d, 1, "pasta", 1, [2, NADA, 3], 0, 0);
+    entrada(&mut d, 1, "pasta", 1, [NADA, 2, 3], 0, 0);
     entrada(&mut d, 2, "grande", 2, [NADA; 3], 4, 4500);
     entrada(&mut d, 3, "p", 2, [NADA; 3], 0, 70);
     por(&mut d, 1536, &[1, FIM]);
@@ -74,23 +74,210 @@ fn r1_a_r6_arvore_e_conteudo() {
     assert_eq!(c.conteudo(achar(&["pasta", "p"])).unwrap(), [7; 70]);
 }
 
+/// O arquivo de teste com alguns números trocados.
+fn com(trocas: &[(usize, u32)]) -> Vec<u8> {
+    let mut d = arquivo();
+    for (posicao, valor) in trocas {
+        por(&mut d, *posicao, &[*valor]);
+    }
+    d
+}
+
+/// Um item por linha, com o tamanho lido ou `erro`; depois, as pastas interrompidas.
+fn resumo(d: &[u8]) -> Vec<String> {
+    let c = Composto::ler(d).unwrap();
+    let nome = |partes: &[Vec<u16>]| {
+        let partes: Vec<_> = partes.iter().map(|p| String::from_utf16_lossy(p)).collect();
+        partes.join("/")
+    };
+    let item = |i| {
+        let lido = c.conteudo(i).map_or("erro".into(), |b| b.len().to_string());
+        format!("{} {lido}", nome(&i.caminho))
+    };
+    let itens = c.itens().iter().map(item);
+    let falhas = c.falhas().iter().map(|f| format!("{}!", nome(&f.pasta)));
+    itens.chain(falhas).collect()
+}
+
+const TUDO: [&str; 3] = ["pasta 0", "pasta/p 70", "grande 4500"];
+/// Posição da tabela, das entradas e dos campos de uma entrada.
+const TABELA: usize = 512;
+const PASTA: usize = 1024 + 128;
+const GRANDE: usize = PASTA + 128;
+const P: usize = GRANDE + 128;
+const ESQUERDA: usize = 68;
+const DIREITA: usize = 72;
+const FILHA: usize = 76;
+
 #[test]
-fn r1_r3_r5_arquivos_invalidos() {
-    // Assinatura, versão, ciclo na tabela e entrada que é irmã de si mesma.
-    for (posicao, valor) in [(0, 0), (0x18, 0x0009_003E), (516, 1), (1024 + 128 + 68, 1)] {
-        let mut d = arquivo();
-        por(&mut d, posicao, &[valor]);
-        assert!(Composto::ler(&d).is_err(), "posição {posicao}");
+fn r1_r18_r19_cabecalho_recusado() {
+    let n = 13;
+    for (posicao, valor) in [
+        (0, 0),
+        (0x18, 0x0005_003E),
+        (0x1C, 0x000A_FFFE),
+        (0x20, 7),
+        (0x28, 1),
+        (0x2C, 0),
+        (0x2C, n + 1),
+        (0x2C, 2),
+        (0x30, n),
+        (0x3C, n),
+        (0x3C, FIM),
+        (0x40, 0),
+        (0x40, n + 1),
+        (0x44, 3),
+        (0x48, 1),
+        (0x4C, n),
+        (0x50, 3),
+    ] {
+        assert!(
+            Composto::ler(&com(&[(posicao, valor)])).is_err(),
+            "{posicao:X} {valor:X}"
+        );
+    }
+    assert!(Composto::ler(&arquivo()[..511]).is_err());
+    // Lista de entradas em ciclo ou que sai da tabela.
+    for valor in [1, 128, NADA] {
+        assert!(Composto::ler(&com(&[(TABELA + 4, valor)])).is_err());
     }
 }
 
 #[test]
-fn r8_fluxo_curto_nao_afeta_os_outros() {
+fn r1_r18_campos_ignorados() {
+    for (posicao, valor) in [
+        (8, 5),
+        (0x18, 0),
+        (0x18, 0x0004_0000),
+        (0x1C, 0x0009_0000),
+        (0x24, 9),
+        (0x34, 9),
+        (0x38, 0),
+        (0x44, NADA),
+    ] {
+        assert_eq!(resumo(&com(&[(posicao, valor)])), TUDO, "{posicao:X}");
+    }
+}
+
+#[test]
+fn r8_r20_cadeia_quebrada_so_afeta_o_fluxo() {
+    let quebrado = ["pasta 0", "pasta/p 70", "grande erro"];
+    for valor in [NADA, 128, 0xFFFF_FFFD] {
+        assert_eq!(resumo(&com(&[(TABELA + 5 * 4, valor)])), quebrado);
+    }
+    // A marca de fim antes da hora continua no setor seguinte.
+    assert_eq!(resumo(&com(&[(TABELA + 5 * 4, FIM)])), TUDO);
+    // O arquivo acaba antes do fluxo.
+    let curto = ["pasta 0", "pasta/p 70", "grande 4096"];
+    assert_eq!(
+        resumo(&com(&[(TABELA + 11 * 4, 50), (TABELA + 50 * 4, FIM)])),
+        curto
+    );
+    // O setor que falta no meio é pulado.
+    let d = com(&[(TABELA + 5 * 4, 50), (TABELA + 50 * 4, 7)]);
+    assert_eq!(resumo(&d), ["pasta 0", "pasta/p 70", "grande 3988"]);
+    // Minissetor fora da minitabela, e fluxo da raiz menor que o necessário.
+    assert_eq!(resumo(&com(&[(1536, 128)]))[1], "pasta/p erro");
+    assert_eq!(resumo(&com(&[(1024 + 120, 64)]))[1], "pasta/p 64");
+}
+
+#[test]
+fn r21_marca_de_fim_esquecida() {
+    // Setores alternados, um por trecho, com a marca de fim logo no começo.
+    let ler = |quantos: u32| {
+        let itens = [fluxo(&["a"], &vec![1; quantos as usize * 512])];
+        let mut d = gravar(Versao::Tres, &[0; 16], 0, &itens).unwrap();
+        let campo = |d: &[u8], p: usize| u32::from_le_bytes(d[p..p + 4].try_into().unwrap());
+        let tabela = (campo(&d, 0x4C) as usize + 1) * 512;
+        let inicio = campo(&d, (campo(&d, 0x30) as usize + 1) * 512 + 128 + 116);
+        // 0, 1, 3, 5, …, e na volta 2, 4, 6, …
+        let pares = (2..quantos).step_by(2);
+        let ordem: Vec<u32> = [0]
+            .into_iter()
+            .chain((1..quantos).step_by(2))
+            .chain(pares)
+            .collect();
+        for par in ordem.windows(2) {
+            por(
+                &mut d,
+                tabela + (inicio + par[0]) as usize * 4,
+                &[inicio + par[1]],
+            );
+        }
+        let ultimo = ordem[ordem.len() - 1];
+        por(&mut d, tabela + (inicio + ultimo) as usize * 4, &[FIM]);
+        por(&mut d, tabela + inicio as usize * 4, &[FIM]);
+        let c = Composto::ler(&d).unwrap();
+        c.conteudo(&c.itens()[0]).map(|b| b.len())
+    };
+    // O primeiro trecho tem dois setores: 33 setores são 32 trechos.
+    assert_eq!(ler(33), Ok(33 * 512));
+    assert!(ler(34).is_err());
+}
+
+#[test]
+fn r22_trecho_conferido_ate_o_fim() {
+    let mut trocas: Vec<(usize, u32)> = (12..128).map(|x| (TABELA + x * 4, x as u32 + 1)).collect();
+    assert_eq!(resumo(&com(&trocas))[2], "grande erro");
+    trocas[115].1 = FIM;
+    assert_eq!(resumo(&com(&trocas)), TUDO);
+    // Um salto encerra a conferência, qualquer que seja o destino.
+    assert_eq!(resumo(&com(&[(TABELA + 12 * 4, 999)])), TUDO);
+}
+
+#[test]
+fn r24_lista_interrompida() {
+    // Direita inexistente: `pasta` e `p` já tinham vindo.
+    assert_eq!(
+        resumo(&com(&[(PASTA + DIREITA, 9)])),
+        ["pasta 0", "pasta/p 70", "!"]
+    );
+    // Irmã fora de ordem, ciclo e entrada sem nome.
+    assert_eq!(resumo(&com(&[(PASTA + ESQUERDA, 2)])), ["!"]);
+    assert_eq!(
+        resumo(&com(&[(PASTA + DIREITA, 1)])),
+        ["pasta 0", "pasta/p 70", "!"]
+    );
     let mut d = arquivo();
-    por(&mut d, 512 + 5 * 4, &[FIM]);
+    d[GRANDE + 64] = 0;
+    assert_eq!(resumo(&d), ["pasta 0", "pasta/p 70", "!"]);
+    // Tipo e nome inválidos só contam quando chega a vez da entrada.
+    for (campo, valor) in [(66, 5), (64, 13), (64, 12)] {
+        let mut d = arquivo();
+        d[P + campo] = valor;
+        assert_eq!(resumo(&d), ["pasta 0", "grande 4500", "pasta!"]);
+    }
+    // Cor, irmãs da raiz e filha de fluxo não importam.
+    let mut d = com(&[(1024 + ESQUERDA, 77), (GRANDE + FILHA, 77)]);
+    d[PASTA + 67] = 9;
+    assert_eq!(resumo(&d), TUDO);
+}
+
+#[test]
+fn r25_abrir_pelo_nome() {
+    let mut d = arquivo();
+    d[GRANDE] = b'/';
+    assert_eq!(resumo(&d).last().unwrap(), "/rande erro");
+    // Filha que é a própria pasta: aparece uma vez dentro dela, e não abre.
+    let d = com(&[(PASTA + FILHA, 1), (PASTA + DIREITA, NADA)]);
+    assert_eq!(resumo(&d), ["pasta 0", "pasta/pasta erro"]);
+}
+
+#[test]
+fn r9_pasta_dentro_dela_mesma() {
+    // `q` contém `p`, que tem `q`… por outro caminho.
+    let mut d = com(&[
+        (P + ESQUERDA, NADA),
+        (P + DIREITA, 1),
+        (GRANDE + ESQUERDA, NADA),
+    ]);
+    d[P + 66] = 1;
     let c = Composto::ler(&d).unwrap();
-    let certos = c.itens().iter().filter(|i| c.conteudo(i).is_ok()).count();
-    assert_eq!(certos, c.itens().len() - 1);
+    assert!(!c.falhas().is_empty());
+    assert!(c.itens().len() <= 4 + 256);
+    assert!(c.itens().iter().all(|i| i.caminho.len() <= 256));
+    let (itens, falhas) = c.listar(2, 1000);
+    assert!(itens.iter().all(|i| i.caminho.len() <= 2) && !falhas.is_empty());
 }
 
 #[test]

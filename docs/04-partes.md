@@ -14,7 +14,7 @@ Uma linha por parte do [mapa](01-mapa-do-sistema.md). Quando a parte começa, as
 | F02 | Executável PE/COFF | — | Fuzzing longo; revisão humana | Mesmas tabelas que o carregador real | parcial |
 | F03 | Recursos (ícones, diálogos, versão, strings) | F02 | Fuzzing longo; revisão humana | Mesmos bytes que a API de recursos | parcial |
 | F04 | Texto do registro `.reg` | — | Fuzzing longo; revisão humana | Importar dá o mesmo registro | parcial |
-| F06 | Composto OLE (CFB) | — | Diferenças em arquivos estragados; fuzzing longo; revisão humana | Mesma árvore e bytes que a API de armazenamento | parcial |
+| F06 | Composto OLE (CFB) | — | Fuzzing longo; revisão humana | Mesma árvore e bytes que a API de armazenamento | parcial |
 
 ## Fase 2 · Primeiro `.exe`
 
