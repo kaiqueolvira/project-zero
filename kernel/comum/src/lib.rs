@@ -27,6 +27,10 @@ pub mod falhas;
 #[cfg(feature = "kernel")]
 pub mod ntfs;
 pub mod paginas;
+#[cfg(feature = "kernel")]
+pub mod avisos;
+#[cfg(feature = "kernel")]
+pub mod partes;
 pub mod pci;
 #[cfg(feature = "kernel")]
 pub mod prioridade;

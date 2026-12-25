@@ -23,6 +23,7 @@ impl From<Recusa> for Erro {
             Recusa::DescritorInvalido => Erro::DescritorInvalido,
             Recusa::GenericoSemMapa => Erro::Parametro,
             Recusa::FaltaPrivilegio => Erro::FaltaPrivilegio,
+            Recusa::SoIdentifica => Erro::SoIdentifica,
             Recusa::DonoInvalido => Erro::DonoInvalido,
             Recusa::RotuloInvalido => Erro::RotuloInvalido,
         }
@@ -194,11 +195,28 @@ impl Estado {
         self.acesso_permitido(processo, objeto, pedido)
     }
 
-    /// Se quem chama pode agir com esta ficha: por privilégio ou porque ela não passa da sua.
+    /// Se quem chama pode dar esta ficha a um filho: por privilégio ou porque ela serve à sua.
     pub fn pode_usar(&self, processo: Id, ficha: Id, privilegio: u32) -> Result<(), Erro> {
         let nova = self.ficha(ficha)?;
+        if nova.so_identifica {
+            return Err(Erro::SoIdentifica);
+        }
         let minha = self.ficha_do_processo(processo).and_then(|f| self.ficha(f).ok());
-        if minha.is_none_or(|m| m.tem(privilegio) || nova.cabe_em(m)) { Ok(()) } else { Err(Erro::FaltaPrivilegio) }
+        if minha.is_none_or(|m| m.tem(privilegio) || nova.serve_a_filho_de(m)) { Ok(()) } else { Err(Erro::FaltaPrivilegio) }
+    }
+
+    /// A thread passa a agir com uma cópia da ficha. Se quem chama não pode usá-la por inteiro, ela
+    /// só diz quem é: como no Windows, o pedido dá certo e o que vier depois é recusado.
+    pub fn agir_com(&mut self, thread: Id, processo: Id, ficha: &Ficha) -> Result<(), Erro> {
+        let minha = self.ficha_do_processo(processo).and_then(|f| self.ficha(f).ok());
+        let inteira = minha.is_none_or(|m| m.tem(crate::seguranca::PRIVILEGIO_REPRESENTAR) || ficha.serve_a(m));
+        let mut copia = ficha.clone();
+        copia.so_identifica |= !inteira;
+        // Uma cópia, para que mudar a original depois não mude a thread.
+        let f = self.criar_solto(Tipo::Ficha(Box::new(copia)));
+        let r = self.emprestar(thread, Some(f));
+        self.soltar(f);
+        r.map(|_| ())
     }
 
     /// Handle para um processo ou thread, conferido pelo descritor.

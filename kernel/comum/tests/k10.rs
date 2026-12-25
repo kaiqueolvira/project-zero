@@ -170,6 +170,35 @@ fn quem_inunda_so_enche_a_propria_conta() {
 }
 
 #[test]
+fn espera_por_espaco_na_conta() {
+    let Par { mut e, s, c, tc, porta, .. } = par(4);
+    let (h, outro) = (e.ligar(c, "p", Confianca::Anonimo).unwrap(), e.ligar(c, "p", Confianca::Anonimo).unwrap());
+    let (a, b) = (e.atender(s, porta).unwrap(), e.atender(s, porta).unwrap());
+    let encher = |e: &mut Estado| while e.enviar(c, h, vec![0; MAXIMO_MENSAGEM], &[]).is_ok() {};
+    let espera = |e: &mut Estado| {
+        assert!(!e.cabe_enviar(c, MAXIMO_MENSAGEM));
+        rodar(e, tc);
+        let o = e.espaco_para_enviar(c).unwrap();
+        assert_eq!(e.esperar(vec![o], false, None), Ok(None));
+    };
+    encher(&mut e);
+    espera(&mut e);
+    receber(&mut e, s, a).unwrap();
+    assert!(!e.esperando(tc) && e.cabe_enviar(c, MAXIMO_MENSAGEM));
+    encher(&mut e);
+    espera(&mut e);
+    // O canal usado fecha sem ter nenhuma mensagem: a espera acaba e a nova tentativa sabe.
+    e.fechar(s, b).unwrap();
+    assert!(!e.esperando(tc));
+    assert_eq!(e.enviar(c, outro, vec![], &[]), Err(Erro::Terminou));
+    espera(&mut e);
+    e.encerrar_processo(s, 0);
+    assert!(!e.esperando(tc));
+    e.encerrar_processo(c, 0);
+    assert_eq!(e.objetos_vivos(), 0, "o evento some com o processo");
+}
+
+#[test]
 fn agir_como_o_cliente() {
     let Par { mut e, s, c, ts, porta, .. } = par(4);
     let forte = Ficha::sistema();

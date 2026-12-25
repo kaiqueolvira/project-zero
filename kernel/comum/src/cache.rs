@@ -14,6 +14,8 @@ const POR_BLOCO: usize = 8;
 const BLOCO: usize = SETOR * POR_BLOCO;
 /// Maior pedido ao disco, em setores.
 const MAXIMO_PEDIDO: usize = 128;
+/// Por maior que seja o cache, só isto em blocos pode esperar para ir ao disco.
+const MAXIMO_SUJOS: usize = 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FalhaDeDisco;
@@ -97,9 +99,15 @@ impl<D: Disco> Cache<D> {
         self.sujos
     }
 
+    /// Passa a guardar até cerca de tantos blocos e solta já os que passam disso.
+    pub fn mudar_maximo(&mut self, maximo: usize) {
+        self.maximo = maximo.max(64);
+        self.folga();
+    }
+
     /// Metade do lugar já é de mudanças que esperam: é hora de gravar.
     pub fn cheio(&self) -> bool {
-        self.sujos > self.maximo * POR_BLOCO / 2
+        self.sujos > (self.maximo / 2).min(MAXIMO_SUJOS) * POR_BLOCO
     }
 
     fn bloco(&mut self, n: u64) -> &mut Bloco {

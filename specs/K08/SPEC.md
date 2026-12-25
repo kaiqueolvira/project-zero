@@ -12,7 +12,7 @@
 Guardar as configurações dos programas em uma árvore de chaves e valores, com avisos, transações e segurança, e com as respostas que o Windows dá.
 
 ## Fora do escopo
-O formato de arquivo do Windows (F05); as funções das DLLs (A05), inclusive o zero que elas põem e tiram do fim dos textos; quais chaves existem em um sistema pronto e a área de cada usuário (A05, S05); classe de chave e atalhos entre chaves.
+O formato de arquivo do Windows (F05); as funções das DLLs (A05), inclusive o zero que elas põem e tiram do fim dos textos; quais chaves existem em um sistema pronto e a área de cada usuário (A05, S05).
 
 ## Fontes
 - Microsoft Learn: "Registry Functions", "Registry Element Size Limits", "Registry Key Security and Access Rights", `RegNotifyChangeKeyValue`, `RegCreateKeyTransacted` e `CreatePrivateObjectSecurityEx`. **Falta conferir as fontes na revisão.**
@@ -29,6 +29,9 @@ O formato de arquivo do Windows (F05); as funções das DLLs (A05), inclusive o 
 - **R7** Uma chave volátil some ao desligar e não aceita filha fixa (1021).
 - **R8** Só se exclui chave sem filhas. Quem a tem aberta passa a receber 1018, mas pedidos impossíveis (nome longo, barra no começo, filtro inválido) respondem o erro deles antes. Handle ruim é 6 antes de tudo.
 - **R9** Renomear para um nome já usado é 5, mesmo que só mudem as maiúsculas.
+
+- **R25** A classe dada ao criar vale para todas as chaves criadas no caminho, e abrir de novo com outra não a troca. Ela tem até 32.766 letras (mais é 206) e continua depois de renomear.
+- **R26** Um atalho é uma chave com o valor `SymbolicLinkValue`, do tipo 6. Quem passa por ele vai ao destino; quem pede o próprio atalho o recebe. Criar um sobre uma chave que existe é 183, gravar nele outro valor ou outro tipo é 5, e abrir sem destino é 2. Mais de 16 saltos é erro, limite nosso.
 
 ### Avisos
 - **R10** O primeiro pedido fixa o que aquela abertura acompanha. O que muda entre dois pedidos sinaliza o seguinte na hora.
@@ -78,6 +81,7 @@ As 22 à parte têm a mesma causa: a ficha perdeu o privilégio de atravessar pa
 - Quando o caminho cria várias chaves, damos o descritor pedido só à última. Não foi medido.
 - Os volumes FAT e exFAT não têm permissões: antes de o registro abrir os arquivos dele, um programa pode mexer neles. Só o NTFS (D06, D07) resolve isso.
 - A hora vem do relógio do computador, sem fuso.
+- O registro particular cria atalhos, mas recusa segui-los (5). Seguir foi feito pela documentação.
 
 ## Critérios de aceite
 - [ ] Testes de A05 passam no kernel próprio. **A A05 e a F05 ainda não existem.**
@@ -86,6 +90,7 @@ As 22 à parte têm a mesma causa: a ficha perdeu o privilégio de atravessar pa
 - [x] Dentro do kernel: valores de até 1 MiB, avisos entre processos, 800 transações disputadas por 4 processos sem perder nenhuma, um programa fraco barrado e 20.000 pedidos ruins, sem deixar chave aberta nem memória presa (caso `registro`).
 - [x] A máquina é morta no meio das gravações: nada do que foi guardado se perde e nenhuma transação volta pela metade (caso `quedas`).
 - [x] Gravação cortada em pontos sorteados, foto e diário estragados (`cargo test`).
+- [x] Classe das chaves e atalhos com as respostas medidas no Windows por `classes` (`cargo test`, `classe_das_chaves` e `atalhos`; caso `registro`).
 - [ ] Spec revisada por uma pessoa.
 
 ## Revisão

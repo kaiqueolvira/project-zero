@@ -11,35 +11,41 @@ fn por(b: &mut [u8], i: usize, v: &[u8]) {
 
 /// `setores` do disco e `por_grupo` setores em cada grupo, uma potência de dois.
 pub fn formatar<D: Disco>(d: &mut D, formato: Formato, por_grupo: u32) -> Result<(), FalhaDeDisco> {
+    formatar_em(d, formato, por_grupo, 1)
+}
+
+/// O mesmo, para um disco que se diz de setores de `k` vezes 512 bytes, até 4096. As medidas
+/// pedidas continuam em setores de 512.
+pub fn formatar_em<D: Disco>(d: &mut D, formato: Formato, por_grupo: u32, k: u32) -> Result<(), FalhaDeDisco> {
     let setores = d.setores();
-    if !por_grupo.is_power_of_two() || por_grupo > 128 || setores < 65_536 {
+    if !matches!(k, 1 | 2 | 4 | 8) || por_grupo < k || !setores.is_multiple_of(k.into()) || !por_grupo.is_power_of_two() || por_grupo > 128 || setores < 65_536 {
         return Err(FalhaDeDisco);
     }
     match formato {
-        Formato::Fat32 => fat32(d, setores as u32, por_grupo),
-        Formato::ExFat => exfat(d, setores, por_grupo),
+        Formato::Fat32 => fat32(d, setores as u32, por_grupo, k),
+        Formato::ExFat => exfat(d, setores, por_grupo, k),
         Formato::Ntfs => Err(FalhaDeDisco),
     }?;
     d.barreira()
 }
 
-fn fat32<D: Disco>(d: &mut D, setores: u32, por_grupo: u32) -> Result<(), FalhaDeDisco> {
-    const RESERVADOS: u32 = 32;
+fn fat32<D: Disco>(d: &mut D, setores: u32, por_grupo: u32, k: u32) -> Result<(), FalhaDeDisco> {
+    let reservados = 32 * k;
     // A tabela descreve um pouco mais do que existe; nunca menos.
-    let tabela = ((setores - RESERVADOS) / por_grupo + 2).div_ceil(128);
-    let grupos = (setores - RESERVADOS - 2 * tabela) / por_grupo;
+    let tabela = ((setores - reservados) / por_grupo + 2).div_ceil(128).next_multiple_of(k);
+    let grupos = (setores - reservados - 2 * tabela) / por_grupo;
     if grupos < 65_525 {
         return Err(FalhaDeDisco);
     }
     let mut b = vec![0; 512];
     por(&mut b, 0, b"\xeb\x58\x90BASCULA ");
-    por(&mut b, 11, &512u16.to_le_bytes());
-    b[13] = por_grupo as u8;
-    por(&mut b, 14, &(RESERVADOS as u16).to_le_bytes());
+    por(&mut b, 11, &(512 * k as u16).to_le_bytes());
+    b[13] = (por_grupo / k) as u8;
+    por(&mut b, 14, &((reservados / k) as u16).to_le_bytes());
     (b[16], b[21]) = (2, 0xf8);
     por(&mut b, 24, &[63, 0, 255, 0]);
-    por(&mut b, 32, &setores.to_le_bytes());
-    por(&mut b, 36, &tabela.to_le_bytes());
+    por(&mut b, 32, &(setores / k).to_le_bytes());
+    por(&mut b, 36, &(tabela / k).to_le_bytes());
     por(&mut b, 44, &2u32.to_le_bytes());
     por(&mut b, 48, &[1, 0, 6, 0]);
     (b[64], b[66]) = (0x80, 0x29);
@@ -52,21 +58,22 @@ fn fat32<D: Disco>(d: &mut D, setores: u32, por_grupo: u32) -> Result<(), FalhaD
     por(&mut r, 492, &3u32.to_le_bytes());
     por(&mut r, 510, &[0x55, 0xaa]);
     for copia in [0, 6] {
-        d.gravar(copia, &b)?;
-        d.gravar(copia + 1, &r)?;
+        d.gravar(copia * u64::from(k), &b)?;
+        d.gravar((copia + 1) * u64::from(k), &r)?;
     }
     let mut t = vec![0; 512];
     for (i, v) in [0x0fff_fff8u32, 0x0fff_ffff, 0x0fff_ffff].into_iter().enumerate() {
         por(&mut t, i * 4, &v.to_le_bytes());
     }
-    d.gravar(RESERVADOS.into(), &t)?;
-    d.gravar((RESERVADOS + tabela).into(), &t)
+    d.gravar(reservados.into(), &t)?;
+    d.gravar((reservados + tabela).into(), &t)
 }
 
-fn exfat<D: Disco>(d: &mut D, setores: u64, por_grupo: u32) -> Result<(), FalhaDeDisco> {
-    const INICIO: u32 = 128;
-    let tabela = (((setores - u64::from(INICIO)) / u64::from(por_grupo)) as u32 + 2).div_ceil(128);
-    let dados = (INICIO + tabela).next_multiple_of(por_grupo);
+fn exfat<D: Disco>(d: &mut D, setores: u64, por_grupo: u32, k: u32) -> Result<(), FalhaDeDisco> {
+    // Antes da tabela vão os doze setores do começo e a cópia deles.
+    let inicio = (24 * k).max(128);
+    let tabela = (((setores - u64::from(inicio)) / u64::from(por_grupo)) as u32 + 2).div_ceil(128).next_multiple_of(k);
+    let dados = (inicio + tabela).next_multiple_of(por_grupo);
     let grupos = ((setores - u64::from(dados)) / u64::from(por_grupo)) as u32;
     let bytes = por_grupo as usize * 512;
     // Maiúsculas de todas as letras que têm uma só, com os trechos que não mudam resumidos.
@@ -116,7 +123,7 @@ fn exfat<D: Disco>(d: &mut D, setores: u64, por_grupo: u32) -> Result<(), FalhaD
             por(&mut t, g as usize * 4, &v.to_le_bytes());
         }
     }
-    d.gravar(INICIO.into(), &t)?;
+    d.gravar(inicio.into(), &t)?;
     let mut mapa = vec![0; (tamanho_mapa as usize).next_multiple_of(512)];
     (0..usados).for_each(|i| mapa[i as usize / 8] |= 1 << (i % 8));
     d.gravar(posicao(primeiros[0]), &mapa)?;
@@ -134,20 +141,23 @@ fn exfat<D: Disco>(d: &mut D, setores: u64, por_grupo: u32) -> Result<(), FalhaD
     por(&mut raiz, 56, &(n as u64).to_le_bytes());
     d.gravar(posicao(primeiros[2]), &raiz)?;
 
-    let mut boot = vec![0; 12 * 512];
+    let setor = 512 * k as usize;
+    let mut boot = vec![0; 12 * setor];
     por(&mut boot, 0, b"\xeb\x76\x90EXFAT   ");
-    por(&mut boot, 72, &setores.to_le_bytes());
-    for (i, v) in [INICIO, tabela, dados, grupos, primeiros[2], 0x2026_1223].into_iter().enumerate() {
+    por(&mut boot, 72, &(setores / u64::from(k)).to_le_bytes());
+    for (i, v) in [inicio / k, tabela / k, dados / k, grupos, primeiros[2], 0x2026_1223].into_iter().enumerate() {
         por(&mut boot, 80 + i * 4, &v.to_le_bytes());
     }
     por(&mut boot, 104, &[0, 1]);
-    por(&mut boot, 108, &[9, por_grupo.trailing_zeros() as u8, 1, 0x80, 0xff]);
-    for s in 0..9 {
-        por(&mut boot, s * 512 + 510, &[0x55, 0xaa]);
+    por(&mut boot, 108, &[9 + k.trailing_zeros() as u8, (por_grupo / k).trailing_zeros() as u8, 1, 0x80, 0xff]);
+    // O primeiro setor tem a marca no byte 510; os outros, no fim.
+    por(&mut boot, 510, &[0x55, 0xaa]);
+    for s in 1..9 {
+        por(&mut boot, (s + 1) * setor - 2, &[0x55, 0xaa]);
     }
-    let bytes = boot[..11 * 512].iter().enumerate().filter(|(i, _)| !matches!(i, 106 | 107 | 112));
+    let bytes = boot[..11 * setor].iter().enumerate().filter(|(i, _)| !matches!(i, 106 | 107 | 112));
     let soma = bytes.fold(0u32, |s, (_, x)| s.rotate_right(1).wrapping_add((*x).into()));
-    boot[11 * 512..].chunks_mut(4).for_each(|x| x.copy_from_slice(&soma.to_le_bytes()));
-    d.gravar(12, &boot)?;
+    boot[11 * setor..].chunks_mut(4).for_each(|x| x.copy_from_slice(&soma.to_le_bytes()));
+    d.gravar(12 * u64::from(k), &boot)?;
     d.gravar(0, &boot)
 }

@@ -70,6 +70,8 @@ pub enum Erro {
     DescritorInvalido = -20,
     /// Rótulo de integridade acima do permitido; 1299.
     RotuloInvalido = -21,
+    /// A ficha com que a thread age só diz quem é; 1346.
+    SoIdentifica = -40,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -234,6 +236,8 @@ struct Processo {
     ficha: Option<Id>,
     /// Bytes de mensagens dele que ninguém recebeu.
     a_caminho: usize,
+    /// Evento ligado quando a conta acima diminui. Só existe se alguém já esperou por isso.
+    espaco: Option<Id>,
     afinidade: u64,
     sem_aumento: bool,
 }
@@ -525,6 +529,11 @@ impl Estado {
         // Fechar uma ligação pode liberar quem esperava.
         self.concluir();
         Ok(())
+    }
+
+    /// Se o processo ainda tem algum handle deste objeto.
+    pub fn tem_handle(&self, processo: Id, objeto: Id) -> bool {
+        self.processos.get(&processo).is_some_and(|p| p.handles.iter().flatten().any(|h| h.objeto == objeto))
     }
 
     /// Quantos objetos existem, para os testes acharem vazamentos.
@@ -857,7 +866,7 @@ impl Estado {
         let afinidade = pai.map_or(u64::MAX, |p| p.afinidade);
         self.processos.insert(
             id,
-            Processo { objeto, handles: Vec::new(), threads: 0, codigo: None, job: None, ficha: None, a_caminho: 0, afinidade, sem_aumento: false },
+            Processo { objeto, handles: Vec::new(), threads: 0, codigo: None, job: None, ficha: None, a_caminho: 0, espaco: None, afinidade, sem_aumento: false },
         );
         // O filho é quem o pai é, sem o que a thread do pai tenha emprestado.
         if let Some(f) = dono.and_then(|d| self.ficha_do_processo(d)).and_then(|f| self.ficha(f).ok()).cloned() {
@@ -949,7 +958,7 @@ impl Estado {
             let codigo = p.codigo.unwrap_or(codigo);
             let p = self.processos.remove(&t.processo).expect("conferido");
             self.sair_do_job(p.job);
-            p.ficha.into_iter().for_each(|f| self.soltar(f));
+            p.ficha.into_iter().chain(p.espaco).for_each(|o| self.soltar(o));
             p.handles.into_iter().flatten().for_each(|h| self.soltar_handle(h.objeto));
             self.terminar_objeto(p.objeto, codigo);
             self.processos_mortos.push((t.processo, codigo));
@@ -975,7 +984,7 @@ impl Estado {
             // Ainda em construção: não há thread cuja saída o encerre.
             let p = self.processos.remove(&processo).expect("conferido");
             self.sair_do_job(p.job);
-            p.ficha.into_iter().for_each(|f| self.soltar(f));
+            p.ficha.into_iter().chain(p.espaco).for_each(|o| self.soltar(o));
             p.handles.into_iter().flatten().for_each(|h| self.soltar_handle(h.objeto));
             self.terminar_objeto(p.objeto, codigo);
             self.processos_mortos.push((processo, codigo));

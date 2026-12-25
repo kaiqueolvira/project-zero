@@ -10,7 +10,8 @@ use crate::{canais, console, despejo, energia, entrada, excecoes, fichas, mapead
 use alloc::string::String;
 use alloc::vec::Vec;
 use basculante_comum::acessos::{Operacao as Op, TUDO};
-use basculante_comum::arquivos::{Disposicao, ACRESCENTAR, EXCLUIR, GRAVAR_DADOS, LER_DADOS};
+use basculante_comum::avisos::filtro_certo;
+use basculante_comum::arquivos::{Disposicao, ACRESCENTAR, EXCLUIR, GRAVAR_ATRIBUTOS, GRAVAR_DADOS, LER_DADOS};
 use basculante_comum::entrada::Disposicao as Impressas;
 use basculante_comum::estado::{Erro, Id, Limites, Tipo, MAXIMO_ESPERA, TEMPO_ESGOTADO};
 use basculante_comum::prioridade::Classe;
@@ -253,7 +254,15 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
         12 => aqui(|x, p| {
             // Fechar os que valem sempre não faz nada.
             if a < ESTA_THREAD {
-                x.estado.fechar(p, handle(a)?)?;
+                let h = handle(a)?;
+                let o = x.estado.handle(p, h)?.objeto;
+                x.estado.fechar(p, h)?;
+                // Outro processo pode continuar com o arquivo, mas não com o que este travou nele.
+                if let Some(&Tipo::Arquivo { aberto, .. }) = x.estado.tipo(o) {
+                    if !x.estado.tem_handle(p, o) {
+                        x.mandar(arquivos::Op::Largou(p), aberto);
+                    }
+                }
                 x.recolher_secoes();
             }
             Ok(0)
@@ -525,7 +534,7 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
             x.espacos.get_mut(&p).ok_or(Erro::NaoEncontrado)?.tratador = a;
             Ok(0)
         }),
-        49..=56 => arquivo(numero, [a, b, c, d, e]),
+        49..=56 | 130..=134 => arquivo(numero, [a, b, c, d, e]),
         57..=69 => fichas::atender(numero, [a, b, c, d, e]),
         70..=77 => canais::atender(numero, [a, b, c, d, e]),
         78..=90 => registro::atender(numero, [a, b, c, d, e]),
@@ -684,12 +693,13 @@ fn arquivo(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
         // Coisas de um caminho: qual, texto, tamanho, valor e onde gravar a lista. Ao mover, o texto
         // tem os dois caminhos, e o tamanho do primeiro vai nos 32 bits altos do valor.
         55 => {
-            // O 7 prepara o disco da letra para ser retirado.
-            if a > 7 {
+            // O 7 prepara o disco da letra para ser retirado; 8 descreve o volume e 9 muda o rótulo,
+            // que vem depois do caminho.
+            if a > 9 {
                 return Err(Erro::Parametro);
             }
             let mut t = caminho(b, c)?;
-            let segundo = if a == 5 {
+            let segundo = if matches!(a, 5 | 9) {
                 let n = (d >> 32) as usize;
                 if !t.is_char_boundary(n) {
                     return Err(Erro::Parametro);
@@ -699,7 +709,50 @@ fn arquivo(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
                 String::new()
             };
             let op = OpArquivo::NoCaminho { qual: a, a: t, b: segundo, valor: d & 0xffff_ffff };
-            arquivos::pedir(Pedido { onde: e, n: if a == 6 { d } else { 0 }, ..Pedido::novo(op) })
+            arquivos::pedir(Pedido { onde: e, n: if matches!(a, 6 | 8) { d } else { 0 }, ..Pedido::novo(op) })
+        }
+        // Travar uma parte: arquivo, 1 para não esperar e 2 para exclusiva, começo, tamanho e estrutura
+        // do pedido sem espera, de onde vem então o começo.
+        130 => {
+            let (objeto, aberto, assincrono) = aqui(a, LER_DADOS | GRAVAR_DADOS)?;
+            if b > 3 {
+                return Err(Erro::Parametro);
+            }
+            let op = OpArquivo::Travar { exclusiva: b & 2 != 0, espera: b & 1 == 0 };
+            let p = Pedido { objeto, aberto, n: d, pos: c, sobreposto: e, ..Pedido::novo(op) };
+            match (assincrono, e) {
+                (true, 0) => Ok(falha(87)),
+                (true, _) => arquivos::pedir_sem_esperar(p),
+                (false, _) => arquivos::pedir(p),
+            }
+        }
+        // Destravar: arquivo, começo e tamanho.
+        131 => {
+            let (objeto, aberto, _) = aqui(a, LER_DADOS | GRAVAR_DADOS)?;
+            arquivos::pedir(Pedido { objeto, aberto, pos: b, n: c, ..Pedido::novo(OpArquivo::Destravar) })
+        }
+        // Avisos de mudança: pasta, memória, tamanho e 1 no bit 32 para as de dentro, filtro e estrutura.
+        132 => {
+            let (objeto, aberto, assincrono) = aqui(a, LER_DADOS)?;
+            if !filtro_certo(d as u32) {
+                return Ok(falha(87));
+            }
+            let op = OpArquivo::Avisos { arvore: c >> 32 & 1 != 0, filtro: curto(d)? };
+            let p = Pedido { objeto, aberto, onde: b, n: c & 0xffff_ffff, sobreposto: e, ..Pedido::novo(op) };
+            match (assincrono, e) {
+                (true, 0) => Ok(falha(87)),
+                (true, _) => arquivos::pedir_sem_esperar(p),
+                (false, _) => arquivos::pedir(p),
+            }
+        }
+        // Datas de criação, acesso e gravação: arquivo e onde pôr as três; ou arquivo e as três novas.
+        133 => {
+            let (objeto, aberto, _) = aqui(a, 0)?;
+            arquivos::pedir(Pedido { objeto, aberto, onde: b, ..Pedido::novo(OpArquivo::Datas(None)) })
+        }
+        134 => {
+            let (objeto, aberto, _) = aqui(a, GRAVAR_ATRIBUTOS)?;
+            arquivos::pedir(Pedido { objeto, aberto, ..Pedido::novo(OpArquivo::Datas(Some([b, c, d]))) })
         }
         // Levar ao disco tudo o que espera.
         _ => arquivos::pedir(Pedido::novo(OpArquivo::Descarregar)),

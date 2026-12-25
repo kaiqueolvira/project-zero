@@ -14,7 +14,7 @@ use alloc::vec::Vec;
 use basculante_comum::acessos::Operacao;
 use basculante_comum::estado::{Erro, Estado, Id, Tipo};
 use basculante_comum::registro::disco::Trabalho;
-use basculante_comum::registro::{Registro, Valor, MAXIMO_VALOR, NEGADO, PARAMETRO, SEM_RECURSOS};
+use basculante_comum::registro::{Jeito, Registro, Valor, CLASSE_COMPRIDA, MAXIMO_CLASSE, MAXIMO_VALOR, NEGADO, PARAMETRO, SEM_RECURSOS};
 use basculante_comum::seguranca::{Descritor, Ficha, Recusa, DE_CHAVE, LISTA_DE_AUDITORIA, O_MAXIMO, PRIVILEGIO_AUDITORIA};
 
 // Direitos sobre uma chave, com os números públicos.
@@ -22,6 +22,7 @@ const LER_VALOR: u32 = 1;
 const MUDAR_VALOR: u32 = 2;
 const CRIAR_FILHA: u32 = 4;
 const LISTAR: u32 = 8;
+const CRIAR_ATALHO: u32 = 0x20;
 const ACOMPANHAR: u32 = 0x10;
 const GRAVAR: u32 = 0x2_0006;
 const EXCLUIR: u32 = 0x1_0000;
@@ -85,7 +86,7 @@ fn decorrido(estado: &Estado) -> u64 {
     basculante_comum::pulso::em_100_ns(estado.agora())
 }
 
-fn codigo(e: Erro) -> u32 {
+pub fn codigo(e: Erro) -> u32 {
     match e {
         Erro::HandleInvalido | Erro::TipoErrado => HANDLE_INVALIDO,
         Erro::AcessoNegado => NEGADO,
@@ -93,6 +94,7 @@ fn codigo(e: Erro) -> u32 {
         // Não cabe mais nada no processo.
         Erro::Limite => 1816,
         Erro::FaltaPrivilegio => 1314,
+        Erro::SoIdentifica => 1346,
         Erro::DescritorInvalido => 1338,
         _ => PARAMETRO,
     }
@@ -279,17 +281,23 @@ fn chamada(numero: u64, [a, b, c, d, e]: [u64; 5]) -> R {
             let v = r.resumo(x.chave(p, a, LER_VALOR)?)?;
             let m = v.maiores;
             let mut s = Vec::with_capacity(32);
-            [v.filhos, v.valores, m.nome_de_filho, m.nome_de_valor, m.valor, 0].iter().for_each(|n| s.extend(n.to_le_bytes()));
+            [v.filhos, v.valores, m.nome_de_filho, m.nome_de_valor, m.valor, m.classe].iter().for_each(|n| s.extend(n.to_le_bytes()));
             s.extend(v.hora.to_le_bytes());
             x.copiar_ao_usuario(p, b, &s).map_err(codigo)?;
-            Ok(0)
+            // A classe, se cabe em `d` bytes no endereço `c`. Devolve quantas letras ela tem.
+            let classe = r.classe(x.chave(p, a, LER_VALOR)?)?;
+            if !classe.is_empty() && classe.len() as u64 * 2 <= d {
+                x.copiar_ao_usuario(p, c, &bytes(classe)).map_err(codigo)?;
+            }
+            Ok(classe.len() as u64)
         }),
-        // Filho número `b`: hora, letras do nome e o nome.
+        // Filho número `b`: hora, letras do nome e da classe, 4 bytes cada, o nome e a classe.
         82 => fazer(|x, p, r| {
-            let (nome, hora) = r.filho(x.chave(p, a, LISTAR)?, curto(b).map_err(codigo)?)?;
+            let (nome, classe, hora) = r.filho_com_classe(x.chave(p, a, LISTAR)?, curto(b).map_err(codigo)?)?;
             let mut s = hora.to_le_bytes().to_vec();
-            s.extend((nome.len() as u64).to_le_bytes());
+            s.extend((nome.len() as u64 | (classe.len() as u64) << 32).to_le_bytes());
             s.extend(bytes(nome));
+            s.extend(bytes(classe));
             entregar(x, p, c, d, &s, &[], 16)
         }),
         // Valor pelo nome: tipo, tamanho e os dados.
@@ -377,6 +385,11 @@ fn entregar(x: &mut Exec, p: Id, onde: u64, cabe: u64, a: &[u8], b: &[u8], comec
     Ok(total)
 }
 
+/// Medido: com uma ficha que só diz quem é, uma chave responde 5, e não 1346.
+fn recusa(r: Recusa) -> u32 {
+    if r == Recusa::SoIdentifica { NEGADO } else { r.codigo() }
+}
+
 /// Direitos do handle de uma chave que acabou de ser criada: os pedidos, sem conferir.
 fn direitos_da_nova(f: &Ficha, pedido: u32) -> Result<u32, u32> {
     if pedido & LISTA_DE_AUDITORIA != 0 && !f.tem(PRIVILEGIO_AUDITORIA) {
@@ -388,13 +401,22 @@ fn direitos_da_nova(f: &Ficha, pedido: u32) -> Result<u32, u32> {
 
 /// Abrir ou criar. O pedido na memória do programa tem 40 bytes: chave de partida (zero é a raiz),
 /// transação (ou zero), endereço e letras do caminho, acesso, opções (1 cria, 2 some ao desligar,
-/// 4 handle herdável) e descritor. Devolve o handle e, no bit 32, se a chave já existia.
+/// 4 handle herdável, 8 cria um atalho, 16 abre o próprio atalho), letras da classe e descritor. Se há
+/// classe, o endereço dela vem depois dos 40 bytes. Devolve o handle e, no bit 32, se a chave já existia.
 fn abrir(pedido: u64) -> R {
     let b = ler_bytes(pedido, 40).map_err(codigo)?;
     let n = |i: usize| u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]);
     let longo = |i: usize| u64::from(n(i)) | u64::from(n(i + 4)) << 32;
     let (raiz, transacao, acesso, opcoes) = (n(0), n(4), n(20), n(24));
     let caminho = letras(longo(8), n(16).into())?;
+    let classe = match n(28) {
+        0 => Vec::new(),
+        n if n as usize > MAXIMO_CLASSE => return Err(CLASSE_COMPRIDA),
+        n => {
+            let onde = ler_bytes(pedido + 40, 8).map_err(codigo)?;
+            letras(u64::from_le_bytes(onde[..].try_into().expect("pedidos 8")), n.into())?
+        }
+    };
     let dado = ler_descritor(longo(32)).map_err(codigo)?;
     fazer(|x, p, r| {
         let t = if transacao != 0 { Some(x.transacao(p, transacao.into(), USAR)?) } else { None };
@@ -411,19 +433,21 @@ fn abrir(pedido: u64) -> R {
         };
         let f = x.estado.valendo(p);
         let achada = if opcoes & 1 == 0 {
-            r.abrir(base, &caminho).map(|a| (a, true))
+            if opcoes & 16 != 0 { r.abrir_atalho(base, &caminho) } else { r.abrir(base, &caminho) }.map(|a| (a, true))
         } else {
-            r.criar_com(base, &caminho, opcoes & 2 != 0, |mae, ultima| {
+            let atalho = opcoes & 8 != 0;
+            let jeito = Jeito { volatil: opcoes & 2 != 0, classe: &classe, atalho, no_atalho: opcoes & 16 != 0 };
+            r.criar_com(base, &caminho, jeito, |mae, ultima| {
                 let dado = dado.as_ref().filter(|_| ultima);
                 let Some(f) = f else { return Ok(dado.unwrap_or(mae).clone()) };
-                f.abrir(mae, CRIAR_FILHA, &DE_CHAVE).and_then(|_| f.nova_chave(mae, dado)).map_err(Recusa::codigo)
+                f.abrir(mae, CRIAR_FILHA | if atalho && ultima { CRIAR_ATALHO } else { 0 }, &DE_CHAVE).and_then(|_| f.nova_chave(mae, dado)).map_err(recusa)
             })
         };
         r.fechar(base)?;
         let (aberta, existia) = achada?;
         let direitos = match f {
             None => Ok(acesso),
-            Some(f) if existia => r.seguranca(aberta).and_then(|d| f.abrir(d, acesso, &DE_CHAVE).map_err(Recusa::codigo)),
+            Some(f) if existia => r.seguranca(aberta).and_then(|d| f.abrir(d, acesso, &DE_CHAVE).map_err(recusa)),
             Some(f) => direitos_da_nova(f, acesso),
         };
         let h = direitos.and_then(|direitos| {

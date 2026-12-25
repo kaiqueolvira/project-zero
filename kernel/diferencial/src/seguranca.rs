@@ -94,7 +94,7 @@ fn ler_ficha(t: H, restringe_so_gravar: bool) -> Ficha {
     Ficha {
         usuario, usuario_so_nega: atributos & SO_PARA_NEGAR != 0, grupos: grupos(t, 2),
         restritos: grupos(t, 11).into_iter().map(|g| g.0).collect(), restringe_so_gravar, privilegios, privilegios_que_tem, integridade,
-        obedece_integridade: informacao(t, 27)[0] & 1 != 0, sessao: 0,
+        obedece_integridade: informacao(t, 27)[0] & 1 != 0, so_identifica: false, sessao: 0,
         // SAFETY: ponteiros para SIDs e para uma lista, todos no vetor da resposta.
         dono: unsafe { let b = informacao(t, 4); sid(b[0] as *const u8) },
         // SAFETY: o bloco começa com um ponteiro para dentro dele mesmo.

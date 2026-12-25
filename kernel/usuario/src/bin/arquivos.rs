@@ -11,6 +11,9 @@ static DADOS: &[u8] = include_bytes!("../arquivos.bin");
 const NOMES: [&str; 12] =
     ["a.txt", "b", "Nome comprido.dados", "p", "p\\a.txt", "p\\q", "p\\q\\fundo.txt", "nada\\x", "r", "A.TXT", "r\\b", "a*b"];
 const PASTA: u16 = 0x10;
+/// Cada sequência tem uma pasta só dela, como no comparador: um nome novo recebe a data de quem o
+/// tinha há pouco na mesma pasta, e assim nada passa de uma sequência para a outra.
+const RAIZ: &str = "s";
 
 fn ler(i: &mut usize) -> u32 {
     let (mut v, mut d) = (0, 0);
@@ -23,6 +26,29 @@ fn ler(i: &mut usize) -> u32 {
             return v;
         }
     }
+}
+
+/// Começos e tamanhos de trava além dos 32 bits, como em `diferencial/src/arquivos.rs`.
+fn longo(v: u32) -> u64 {
+    match v {
+        u32::MAX => u64::MAX,
+        0xffff_fffe => i64::MAX as u64,
+        0xffff_fffd => 1 << 63,
+        v => v.into(),
+    }
+}
+
+const DIA: u64 = 864_000_000_000;
+const MARCO: u64 = 126_227_808_000_000_000;
+const DATAS: [u64; 6] = [0, MARCO, MARCO + DIA, MARCO + 2 * DIA, u64::MAX, 1 << 63];
+
+fn resumo_das_datas(d: [u64; 3]) -> u32 {
+    d.iter().fold(0, |r, t| r << 4 | DATAS[1..4].iter().position(|m| m == t).map_or(0, |i| i as u32 + 1))
+}
+
+/// Um código do Windows como as chamadas o devolvem.
+fn falha(e: u32) -> i64 {
+    if e == 0 { 0 } else { -1000 - i64::from(e) }
 }
 
 fn resumo(b: &[u8]) -> u32 {
@@ -66,17 +92,41 @@ fn itens(pasta: &str) -> Result<([(Texto, bool); 16], usize), i64> {
     Ok((v, n))
 }
 
-fn esvaziar(pasta: &str, dentro: bool) {
+fn esvaziar(pasta: &str) {
     let (v, n) = itens(pasta).expect("listar para limpar");
     for (nome, e_pasta) in &v[..n] {
-        let c = if dentro { Texto::novo(&[pasta, "\\", nome.ver()]) } else { *nome };
+        let c = Texto::novo(&[pasta, "\\", nome.ver()]);
         no_caminho(4, c.ver(), 0);
         if *e_pasta {
-            esvaziar(c.ver(), true);
+            esvaziar(c.ver());
         }
         let r = no_caminho((*e_pasta).into(), c.ver(), 0);
         assert_eq!(r, 0, "não saiu: {}", c.ver());
     }
+}
+
+/// O nome do volume muda, tem limite e volta igual (spec D05).
+fn rotulo() {
+    let mut b = [0u8; 80];
+    let ler = |b: &mut [u8; 80]| {
+        let n = volume("", b);
+        assert!(n >= 24, "volume: {n}");
+        n as usize
+    };
+    ler(&mut b);
+    let exfat = b[0] == 64;
+    let comeco: [u8; 16] = b[..16].try_into().expect("16");
+    assert!(b[16..24] != [0; 8] && volume("", &mut b[..20]) < 0, "não cabe");
+    assert_eq!(erro_de_arquivo(mudar_rotulo("", "doze letras!")), 154);
+    assert_eq!(erro_de_arquivo(mudar_rotulo("", "a*b")), 123);
+    for (pede, fica) in [("Meu disco", if exfat { "Meu disco" } else { "MEU DISCO" }), ("", ""), ("DADOS 2", "DADOS 2")] {
+        assert_eq!(mudar_rotulo("", pede), 0);
+        let n = ler(&mut b);
+        assert_eq!((&b[..16], &b[24..n]), (&comeco[..], fica.as_bytes()));
+    }
+    // O nome do volume não é um arquivo.
+    assert!(itens("").is_ok_and(|v| v.1 == 0));
+    diga!("[arquivos] rótulo do volume certo");
 }
 
 #[no_mangle]
@@ -84,6 +134,10 @@ extern "C" fn inicio(_: u64) -> ! {
     let (mut i, mut operacoes, mut sequencias) = (0, 0, 0);
     let mut handles = [0i64; 64];
     let mut abertos = 0;
+    let dentro = |a: u32| NOMES.get(a as usize).map_or(Texto::novo(&[RAIZ]), |n| Texto::novo(&[RAIZ, "\\", n]));
+    // O disco vem com coisas de quem o criou e do firmware.
+    esvaziar("");
+    assert_eq!(no_caminho(2, RAIZ, 0), 0);
     let mut b = [0u8; 4096];
     loop {
         let fim = i >= DADOS.len();
@@ -91,16 +145,19 @@ extern "C" fn inicio(_: u64) -> ! {
         if v[0] == u32::MAX {
             handles[..abertos].iter().filter(|h| **h != 0).for_each(|h| _ = fechar(*h));
             abertos = 0;
-            esvaziar("", false);
+            esvaziar(RAIZ);
+            assert_eq!(no_caminho(1, RAIZ, 0), 0);
             assert_eq!(sistema(8), 0, "sobrou arquivo aberto");
             if fim {
                 break;
             }
+            assert_eq!(no_caminho(2, RAIZ, 0), 0);
             sequencias += 1;
             continue;
         }
         let [tipo, a, x, y, z, w, codigo, valor] = v;
-        let nome = NOMES.get(a as usize).copied().unwrap_or("");
+        let nome = dentro(a);
+        let nome = nome.ver();
         let h = handles.get(a as usize).copied().unwrap_or(0);
         let r = match tipo {
             0 => {
@@ -125,7 +182,7 @@ extern "C" fn inicio(_: u64) -> ! {
             8 => no_caminho(0, nome, 0),
             9 => no_caminho(2, nome, 0),
             10 => no_caminho(1, nome, 0),
-            11 => mover(nome, NOMES[x as usize], y != 0),
+            11 => mover(nome, dentro(x).ver(), y != 0),
             12 => no_arquivo(h, 3, u64::from(x != 0)),
             13 => match itens(nome) {
                 Err(e) => e,
@@ -137,6 +194,13 @@ extern "C" fn inicio(_: u64) -> ! {
                     .into(),
             },
             14 => no_arquivo(h, 2, 0),
+            15 => falha(travar_parte(h, SEM_AGUARDAR | if z != 0 { EXCLUSIVA } else { 0 }, longo(x), longo(y))),
+            16 => falha(destravar_parte(h, longo(x), longo(y))),
+            17 => match datas(h) {
+                Ok(d) => resumo_das_datas(d).into(),
+                Err(e) => falha(e),
+            },
+            18 => falha(mudar_datas(h, [x, y, z].map(|i| DATAS[i as usize]))),
             t => panic!("arquivo estragado: {t}"),
         };
         let nosso = match (tipo, erro_de_arquivo(r)) {
@@ -150,5 +214,6 @@ extern "C" fn inicio(_: u64) -> ! {
         operacoes += 1;
     }
     diga!("[arquivos] {operacoes} operações em {sequencias} sequências com as respostas do Windows");
+    rotulo();
     sair(0)
 }

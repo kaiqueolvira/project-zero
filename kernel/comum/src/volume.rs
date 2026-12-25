@@ -21,6 +21,8 @@ pub const ARQUIVO: u16 = 0x20;
 /// Só existe no disco durante a troca, para o conserto saber qual dos dois nomes fica.
 const SAINDO: u16 = 0x80;
 const ROTULO: u16 = 8;
+/// Letras no nome de um volume.
+const MAXIMO_ROTULO: usize = 11;
 const NOME_LONGO: u8 = 0x0f;
 const MAXIMO_NOME: usize = 255;
 /// Lugares livres a olhar depois do fim: a maior descrição e o que se pula para ela não ficar
@@ -47,6 +49,12 @@ pub enum Falha {
     Grande,
     /// Outro programa está com ele aberto.
     EmUso,
+    /// Parte do arquivo está travada.
+    ParteTravada,
+    NaoTravada,
+    /// O trecho passa do último byte que um arquivo poderia ter.
+    TrechoImpossivel,
+    RotuloComprido,
     /// Uma pasta não pode ir para dentro dela mesma.
     DentroDeSi,
     AcessoNegado,
@@ -79,6 +87,10 @@ impl Falha {
             Falha::SoLeitura => 19,
             Falha::SemAcesso => 1920,
             Falha::EmUso => 32,
+            Falha::ParteTravada => 33,
+            Falha::NaoTravada => 158,
+            Falha::TrechoImpossivel => 307,
+            Falha::RotuloComprido => 154,
             Falha::SemMemoria => 8,
             Falha::Fim => 38,
             Falha::Vazio => 1006,
@@ -169,6 +181,29 @@ impl Default for Hora {
     }
 }
 
+/// O começo de 1980 e o fim de 2107: o que os dois formatos sabem escrever.
+const PRIMEIRA_DATA: u64 = 119_600_064_000_000_000;
+const DEPOIS_DA_ULTIMA: u64 = 159_992_928_000_000_000;
+/// Unidades de 100 ns em um centésimo de segundo.
+const CENTESIMO: u64 = 100_000;
+
+/// Uma data como os discos a guardam, em 100 ns, com os centésimos à parte. Zero é "nenhuma".
+fn data_de(numero: u32, centesimos: u8) -> u64 {
+    if numero >> 16 == 0 {
+        return 0;
+    }
+    let h = Hora {
+        ano: 1980 + (numero >> 25) as u16, mes: (numero >> 21 & 15) as u8, dia: (numero >> 16 & 31) as u8,
+        hora: (numero >> 11 & 31) as u8, minuto: (numero >> 5 & 63) as u8, segundo: (numero as u8 & 31) * 2,
+    };
+    h.desde_1601() + u64::from(centesimos.min(199)) * CENTESIMO
+}
+
+/// O contrário: data e hora em um número, e os centésimos desde o último segundo par.
+fn numero_de(t: u64) -> (u32, u8) {
+    if t == 0 { (0, 0) } else { (Hora::de_1601(t).numero(), (t / CENTESIMO % 200) as u8) }
+}
+
 impl Hora {
     /// Data na metade alta e hora na baixa, como nos dois formatos.
     fn numero(self) -> u32 {
@@ -211,12 +246,41 @@ pub struct Item {
     valido: u64,
     /// Os grupos são seguidos e não estão na tabela (só no exFAT).
     contiguo: bool,
-    pub mudado: u32,
+    /// Criação, último acesso e última gravação, em 100 ns desde 1601; zero é "não se sabe".
+    pub datas: [u64; 3],
+    /// Espaço que pedaços desconhecidos da descrição dizem ser do item (só no exFAT).
+    extras: Vec<Extra>,
 }
+
+/// Grupos citados por um pedaço que não conhecemos.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Extra {
+    primeiro: u32,
+    tamanho: u64,
+    contiguo: bool,
+}
+
+impl Extra {
+    /// De um pedaço do exFAT; `sinais` diz se ele pode ter grupos (bit 0) e se são seguidos (bit 1).
+    fn de(s: &[u8; SLOT], sinais: u8) -> Option<Self> {
+        let e = Extra { primeiro: u32_em(s, 20), tamanho: u64_em(s, 24), contiguo: sinais & 2 != 0 };
+        (sinais & 1 != 0 && e.primeiro != 0 && e.tamanho != 0).then_some(e)
+    }
+}
+
+/// Lugares em `Item::datas`.
+pub const CRIADO: usize = 0;
+pub const ACESSADO: usize = 1;
+pub const GRAVADO: usize = 2;
 
 impl Item {
     pub fn pasta(&self) -> bool {
         self.atributos & PASTA != 0
+    }
+
+    /// Data da última gravação na metade alta e hora na baixa, como no FAT.
+    pub fn mudado(&self) -> u32 {
+        numero_de(self.datas[GRAVADO]).0
     }
 
     pub fn texto(&self) -> String {
@@ -224,27 +288,26 @@ impl Item {
     }
 
     /// `numero` é o do registro, que também o identifica.
-    pub(crate) fn do_ntfs(nome: Vec<u16>, atributos: u16, numero: u32, tamanho: u64, hora: u64) -> Self {
+    pub(crate) fn do_ntfs(nome: Vec<u16>, atributos: u16, numero: u32, tamanho: u64, datas: [u64; 3]) -> Self {
         Item {
             nome, curto: [b' '; 11], caixa: 0, lugares: vec![numero.into()], atributos, primeiro: numero, tamanho,
-            valido: tamanho, contiguo: false, mudado: Hora::de_1601(hora).numero(),
+            valido: tamanho, contiguo: false, datas, extras: Vec::new(),
         }
-    }
-    pub(crate) fn hora_do_ntfs(&mut self, hora: u64) {
-        self.mudado = Hora::de_1601(hora).numero();
     }
     pub(crate) fn por_tamanho(&mut self, n: u64) {
         (self.tamanho, self.valido) = (n, n);
     }
 
     /// O que identifica o item enquanto ele não muda de nome.
-    fn chave(&self) -> u64 {
+    pub(crate) fn chave(&self) -> u64 {
         self.lugares.last().copied().unwrap_or(0)
     }
 }
 
 struct No {
     item: Item,
+    /// Da raiz até ele, com as letras como estão no disco. Vazio na raiz.
+    caminho: Vec<u16>,
     /// O conteúdo, em um volume NTFS.
     dados: Option<ntfs::Dados>,
     grupos: Vec<u32>,
@@ -259,6 +322,22 @@ struct No {
     mapeado: bool,
 }
 
+/// Um nome que saiu de uma pasta. Quem o ganhar logo depois fica com a data de criação e o nome
+/// curto do antigo: é como os programas que gravam em um arquivo novo e trocam os nomes não
+/// mudam a data do documento.
+struct Saida {
+    /// Começo da pasta no disco.
+    pasta: u32,
+    nome: Vec<u16>,
+    criado: u64,
+    curto: [u8; 11],
+    quando: u64,
+}
+
+/// Por quanto tempo uma saída vale, em 100 ns, e quantas são lembradas.
+const VALE_A_SAIDA: u64 = 15 * 10_000_000;
+const MAXIMO_SAIDAS: usize = 256;
+
 /// O que há em uma pasta.
 #[derive(Default)]
 struct Conteudo {
@@ -267,6 +346,8 @@ struct Conteudo {
     orfaos: Vec<u64>,
     /// Lugar de cada pedaço e se está livre. Depois do fim vão só alguns.
     lugares: Vec<(u64, bool)>,
+    /// Espaço de itens de tipos que não conhecemos.
+    alheios: Vec<Extra>,
 }
 
 /// O que `montar` consertou em um volume que não foi desligado direito.
@@ -298,6 +379,9 @@ pub struct Volume<D> {
     nos: BTreeMap<u32, No>,
     proximo_no: u32,
     pub agora: Hora,
+    saidas: Vec<Saida>,
+    /// Distância do relógio ao horário universal, em quartos de hora, se é conhecida.
+    pub fuso: Option<i8>,
     pub conserto: Conserto,
 }
 
@@ -370,7 +454,7 @@ impl<D: Disco> Volume<D> {
         let mut v = Volume {
             c, ntfs, g, ocupados: vec![0; (g.grupos as usize).div_ceil(64)], livres: 0, proximo: 0,
             a_soltar: Vec::new(), cortes: BTreeSet::new(), marcado: false, maiusculas: Vec::new(),
-            mapa: Vec::new(), nos: BTreeMap::new(), proximo_no: 0, agora: Hora::default(),
+            mapa: Vec::new(), nos: BTreeMap::new(), proximo_no: 0, agora: Hora::default(), saidas: Vec::new(), fuso: None,
             conserto: Conserto::default(),
         };
         if let Some(n) = &mut v.ntfs {
@@ -761,12 +845,22 @@ impl<D: Disco> Volume<D> {
         }
     }
 
+    /// Solta o espaço dos pedaços desconhecidos de um item que saiu.
+    fn largar_extras(&mut self, i: &Item) {
+        for e in &i.extras {
+            // Uma sequência quebrada fica para o conserto.
+            if let Ok(g) = self.cadeia(e.primeiro, e.contiguo, e.tamanho) {
+                self.largar_grupos(&g);
+            }
+        }
+    }
+
     // --- pastas ---
 
     fn raiz(&self) -> Item {
         Item {
             nome: Vec::new(), curto: [b' '; 11], caixa: 0, lugares: Vec::new(), atributos: PASTA,
-            primeiro: self.g.raiz, tamanho: 0, valido: 0, contiguo: false, mudado: 0,
+            primeiro: self.g.raiz, tamanho: 0, valido: 0, contiguo: false, datas: [0; 3], extras: Vec::new(),
         }
     }
 
@@ -782,7 +876,7 @@ impl<D: Disco> Volume<D> {
         }
     }
 
-    fn mesmo_nome(&self, a: &[u16], b: &[u16]) -> bool {
+    pub(crate) fn mesmo_nome(&self, a: &[u16], b: &[u16]) -> bool {
         a.len() == b.len() && a.iter().zip(b).all(|(a, b)| self.maiuscula(*a) == self.maiuscula(*b))
     }
 
@@ -871,16 +965,29 @@ impl<D: Disco> Volume<D> {
             nome, curto, caixa: s[12], lugares, atributos,
             primeiro: u32::from(u16_em(s, 20)) << 16 | u32::from(u16_em(s, 26)),
             tamanho, valido: tamanho, contiguo: false,
-            mudado: u32::from(u16_em(s, 24)) << 16 | u32::from(u16_em(s, 22)),
+            datas: [
+                data_de(u32::from(u16_em(s, 16)) << 16 | u32::from(u16_em(s, 14)), s[13]),
+                data_de(u32::from(u16_em(s, 18)) << 16, 0),
+                data_de(u32::from(u16_em(s, 24)) << 16 | u32::from(u16_em(s, 22)), 0),
+            ],
+            extras: Vec::new(),
         });
     }
 
     fn juntar_exfat(&self, r: &mut Conteudo, parte: &mut Vec<(u64, [u8; SLOT])>, onde: u64, s: &[u8; SLOT], livre: bool) {
         // Os secundários têm o bit 6; qualquer outra coisa interrompe a descrição.
         let secundario = !livre && s[0] & 0x40 != 0;
+        // Principal que não conhecemos e que podemos ignorar, com os secundários dele.
+        let alheio = |s: &[u8; SLOT]| s[0] & 0xe0 == 0xa0;
         if !secundario {
-            r.orfaos.extend(parte.drain(..).map(|p| p.0));
-            if !livre && s[0] == 0x85 {
+            let velho = core::mem::take(parte);
+            if !velho.first().is_some_and(|p| alheio(&p.1)) {
+                r.orfaos.extend(velho.iter().map(|p| p.0));
+            }
+            if !livre && alheio(s) {
+                r.alheios.extend(Extra::de(s, s[4]));
+            }
+            if !livre && (s[0] == 0x85 || alheio(s) && s[1] > 0) {
                 parte.push((onde, *s));
             }
             return;
@@ -893,6 +1000,9 @@ impl<D: Disco> Volume<D> {
             return;
         }
         let parte = core::mem::take(parte);
+        if alheio(&parte[0].1) {
+            return r.alheios.extend(parte[1..].iter().filter_map(|p| Extra::de(&p.1, p.1[1])));
+        }
         let slots: Vec<[u8; SLOT]> = parte.iter().map(|p| p.1).collect();
         let lugares: Vec<u64> = parte.iter().map(|p| p.0).collect();
         let n = usize::from(slots[1][3]);
@@ -918,7 +1028,10 @@ impl<D: Disco> Volume<D> {
             tamanho,
             valido: u64_em(&slots[1], 8).min(tamanho),
             contiguo: slots[1][1] & 2 != 0,
-            mudado: u32_em(&slots[0], 12),
+            datas: [(8, slots[0][20], 22), (16, 0, 24), (12, slots[0][21], 23)]
+                .map(|(onde, centesimos, fuso)| self.no_meu_fuso(data_de(u32_em(&slots[0], onde), centesimos), slots[0][fuso])),
+            // Os dispensáveis têm também o bit 5.
+            extras: slots[2..].iter().filter(|s| s[0] & 0x20 != 0).filter_map(|s| Extra::de(s, s[1])).collect(),
         });
     }
 
@@ -969,6 +1082,17 @@ impl<D: Disco> Volume<D> {
             pastas.push(p);
         }
         Ok((pastas, ultimo))
+    }
+
+    /// Caminho de um item, dadas as pastas da raiz até a de cima.
+    fn juntar(pastas: &[Item], item: &Item) -> Vec<u16> {
+        let nomes: Vec<&[u16]> = pastas.iter().skip(1).chain([item]).map(|p| &p.nome[..]).collect();
+        nomes.join(&u16::from(b'\\'))
+    }
+
+    /// Caminho de um item aberto, com as letras como estão no disco.
+    pub fn caminho(&self, n: u32) -> &[u16] {
+        &self.no(n).caminho
     }
 
     fn conferir_nome(n: &[u16]) -> R<()> {
@@ -1048,15 +1172,11 @@ impl<D: Disco> Volume<D> {
 
     /// Pedaços de 32 bytes que descrevem um item novo.
     fn descrever(&self, i: &Item, so_curto: bool) -> Vec<[u8; SLOT]> {
-        let agora = self.agora.numero();
         let mut v = Vec::new();
         if self.exfat_e() {
             let mut a = [0; SLOT];
             a[0] = 0x85;
             a[1] = 1 + i.nome.len().div_ceil(15) as u8;
-            for onde in [8, 12, 16] {
-                por(&mut a, onde, &agora.to_le_bytes());
-            }
             let mut b = [0; SLOT];
             (b[0], b[3]) = (0xc0, i.nome.len() as u8);
             por(&mut b, 4, &self.resumo_do_nome(&i.nome).to_le_bytes());
@@ -1083,8 +1203,6 @@ impl<D: Disco> Volume<D> {
             let mut s = [0; SLOT];
             por(&mut s, 0, &i.curto);
             s[12] = if so_curto { i.caixa } else { 0 };
-            por(&mut s, 14, &(agora as u16).to_le_bytes());
-            por(&mut s, 16, &((agora >> 16) as u16).to_le_bytes());
             v.push(s);
         }
         self.completar(&mut v, i);
@@ -1093,11 +1211,14 @@ impl<D: Disco> Volume<D> {
 
     /// Escreve na descrição o que pode mudar em um item.
     fn completar(&self, v: &mut [[u8; SLOT]], i: &Item) {
-        let (data, hora) = ((i.mudado >> 16) as u16, i.mudado as u16);
+        let datas = i.datas.map(numero_de);
         if self.exfat_e() {
             por(&mut v[0], 4, &i.atributos.to_le_bytes());
-            por(&mut v[0], 12, &i.mudado.to_le_bytes());
-            v[0][21] = 0;
+            for (d, onde) in datas.iter().zip([8, 16, 12]) {
+                por(&mut v[0], onde, &d.0.to_le_bytes());
+            }
+            (v[0][20], v[0][21]) = (datas[CRIADO].1, datas[GRAVADO].1);
+            v[0][22..25].fill(self.fuso.map_or(0, |f| 0x80 | f as u8 & 0x7f));
             // Bit 0: pode ter grupos; bit 1: são seguidos.
             v[1][1] = 1 | if i.contiguo { 2 } else { 0 };
             por(&mut v[1], 8, &i.valido.to_le_bytes());
@@ -1108,10 +1229,15 @@ impl<D: Disco> Volume<D> {
         } else {
             let s = v.last_mut().expect("tem o nome curto");
             s[11] = i.atributos as u8;
-            por(s, 18, &data.to_le_bytes());
+            let metades = |d: u32| (((d >> 16) as u16).to_le_bytes(), (d as u16).to_le_bytes());
+            let ((criado, criado_h), (gravado, gravado_h)) = (metades(datas[CRIADO].0), metades(datas[GRAVADO].0));
+            s[13] = datas[CRIADO].1;
+            por(s, 14, &criado_h);
+            por(s, 16, &criado);
+            por(s, 18, &metades(datas[ACESSADO].0).0);
             por(s, 20, &((i.primeiro >> 16) as u16).to_le_bytes());
-            por(s, 22, &hora.to_le_bytes());
-            por(s, 24, &data.to_le_bytes());
+            por(s, 22, &gravado_h);
+            por(s, 24, &gravado);
             por(s, 26, &(i.primeiro as u16).to_le_bytes());
             let n = if i.pasta() { 0 } else { i.tamanho as u32 };
             por(s, 28, &n.to_le_bytes());
@@ -1149,6 +1275,12 @@ impl<D: Disco> Volume<D> {
     /// Grava a descrição de `i` em lugares livres da pasta, que cresce se preciso.
     fn guardar(&mut self, pasta: &Item, i: &mut Item, so_curto: bool) -> R<()> {
         let v = self.descrever(i, so_curto);
+        i.lugares = self.por_pedacos(pasta, &v)?;
+        Ok(())
+    }
+
+    /// Grava pedaços seguidos na pasta e diz onde ficaram.
+    fn por_pedacos(&mut self, pasta: &Item, v: &[[u8; SLOT]]) -> R<Vec<u64>> {
         let mut grupos = self.grupos_da_pasta(pasta)?;
         let mut lugares = self.ler_pasta(&grupos)?.lugares;
         let mut pasta = pasta.clone();
@@ -1224,8 +1356,7 @@ impl<D: Disco> Volume<D> {
         for (s, e) in v.iter().zip(&onde).filter(|x| x.1 / 512 == ultimo_setor) {
             self.c.gravar(*e, s, Classe::Pasta)?;
         }
-        i.lugares = onde;
-        Ok(())
+        Ok(onde)
     }
 
     fn apagar_descricao(&mut self, lugares: &[u64]) -> R<()> {
@@ -1282,6 +1413,11 @@ impl<D: Disco> Volume<D> {
         self.c.blocos()
     }
 
+    /// Deixa o cache com até cerca de tantos blocos.
+    pub fn mudar_cache(&mut self, maximo: usize) {
+        self.c.mudar_maximo(maximo);
+    }
+
     pub fn contas(&self) -> Contas {
         self.c.contas
     }
@@ -1295,7 +1431,28 @@ impl<D: Disco> Volume<D> {
         self.c.largar()
     }
 
-    fn novo_no(&mut self, mut item: Item) -> R<u32> {
+    /// Lembra um nome que saiu de uma pasta, e esquece os que ela tinha se ela mesma saiu.
+    fn saiu(&mut self, pasta: u32, item: &Item) {
+        let agora = self.agora.desde_1601();
+        self.saidas.retain(|s| {
+            agora.abs_diff(s.quando) < VALE_A_SAIDA && !(item.pasta() && s.pasta == item.primeiro)
+        });
+        if self.saidas.len() >= MAXIMO_SAIDAS {
+            self.saidas.remove(0);
+        }
+        self.saidas.push(Saida { pasta, nome: item.nome.clone(), criado: item.datas[CRIADO], curto: item.curto, quando: agora });
+    }
+
+    /// O que um nome recém-posto na pasta recebe de quem o tinha há pouco.
+    fn herdado(&mut self, pasta: u32, nome: &[u16]) -> Option<Saida> {
+        let agora = self.agora.desde_1601();
+        let i = self.saidas.iter().rposition(|s| {
+            s.pasta == pasta && agora.abs_diff(s.quando) < VALE_A_SAIDA && self.mesmo_nome(&s.nome, nome)
+        })?;
+        Some(self.saidas.remove(i))
+    }
+
+    fn novo_no(&mut self, mut item: Item, caminho: Vec<u16>) -> R<u32> {
         let mut dados = None;
         let grupos = if let Some(n) = &self.ntfs {
             dados = n.abrir_item(&mut self.c, &mut item)?;
@@ -1304,7 +1461,7 @@ impl<D: Disco> Volume<D> {
             self.cadeia(item.primeiro, item.contiguo, if item.pasta() && !self.exfat_e() { 0 } else { item.tamanho })?
         };
         self.proximo_no += 1;
-        self.nos.insert(self.proximo_no, No { item, dados, grupos, aberturas: 1, mudou: false, apagado: false, condenado: false, mapeado: false });
+        self.nos.insert(self.proximo_no, No { item, caminho, dados, grupos, aberturas: 1, mudou: false, apagado: false, condenado: false, mapeado: false });
         Ok(self.proximo_no)
     }
 
@@ -1315,6 +1472,7 @@ impl<D: Disco> Volume<D> {
     pub fn abrir(&mut self, caminho: &str) -> R<u32> {
         let (pastas, nome) = self.seguir(caminho)?;
         let pasta = pastas.last().expect("tem a raiz").clone();
+        let pastas_do_caminho = if nome.is_empty() { Vec::new() } else { pastas };
         let item = if nome.is_empty() { pasta } else {
             // Um nome que não poderia existir é outro erro.
             let falta = |_| Self::conferir_nome(&nome).err().unwrap_or(Falha::NaoExiste);
@@ -1325,7 +1483,8 @@ impl<D: Disco> Volume<D> {
             no.aberturas += 1;
             return Ok(*n);
         }
-        self.novo_no(item)
+        let caminho = Self::juntar(&pastas_do_caminho, &item);
+        self.novo_no(item, caminho)
     }
 
     /// Cria e abre. O nome não pode existir.
@@ -1341,9 +1500,10 @@ impl<D: Disco> Volume<D> {
             return Err(Falha::JaExiste);
         }
         self.sujar()?;
+        let agora = self.agora.desde_1601();
         let mut item = Item {
             nome, curto: [b' '; 11], caixa: 0, lugares: Vec::new(), atributos, primeiro: 0, tamanho: 0,
-            valido: 0, contiguo: false, mudado: self.agora.numero(),
+            valido: 0, contiguo: false, datas: [CRIADO, ACESSADO, GRAVADO].map(|q| self.guardavel(q, agora)), extras: Vec::new(),
         };
         let mut grupos = Vec::new();
         if item.pasta() {
@@ -1363,18 +1523,23 @@ impl<D: Disco> Volume<D> {
                 }
             }
         }
-        let r = self.por_na_pasta(&pasta, &mut item, 0);
+        let antigo = if item.pasta() { None } else { self.herdado(pasta.primeiro, &item.nome) };
+        if let Some(s) = &antigo {
+            item.datas[CRIADO] = s.criado;
+        }
+        let r = self.por_na_pasta(&pasta, &mut item, 0, antigo.map(|s| s.curto));
         if let Err(e) = r {
             self.largar_grupos(&grupos);
             return Err(e);
         }
         self.proximo_no += 1;
-        self.nos.insert(self.proximo_no, No { item, dados: None, grupos, aberturas: 1, mudou: false, apagado: false, condenado: false, mapeado: false });
+        let caminho = Self::juntar(&pastas, &item);
+        self.nos.insert(self.proximo_no, No { item, caminho, dados: None, grupos, aberturas: 1, mudou: false, apagado: false, condenado: false, mapeado: false });
         Ok(self.proximo_no)
     }
 
     /// `sai` é a chave do item que está mudando de nome, cujo nome curto fica livre.
-    fn por_na_pasta(&mut self, pasta: &Item, item: &mut Item, sai: u64) -> R<()> {
+    fn por_na_pasta(&mut self, pasta: &Item, item: &mut Item, sai: u64, preferido: Option<[u8; 11]>) -> R<()> {
         let mut so_curto = false;
         if !self.exfat_e() {
             let g = self.grupos_da_pasta(pasta)?;
@@ -1382,6 +1547,10 @@ impl<D: Disco> Volume<D> {
             itens.retain(|i| i.chave() != sai);
             let (curto, caixa) = self.nome_curto(&item.nome, &itens)?;
             (item.curto, item.caixa, so_curto) = (curto, caixa.unwrap_or(0), caixa.is_some());
+            // Só quando já haveria um nome curto à parte.
+            if let Some(p) = preferido.filter(|p| !so_curto && p[0] != b' ' && !itens.iter().any(|i| i.curto == *p)) {
+                item.curto = p;
+            }
         }
         self.guardar(pasta, item, so_curto)
     }
@@ -1399,11 +1568,6 @@ impl<D: Disco> Volume<D> {
         self.nos.get_mut(&n).expect("nó aberto").mapeado = false;
     }
 
-    /// Quantas vezes o arquivo está aberto, sem contar o uso pela memória.
-    pub fn aberturas_de_programas(&self, n: u32) -> u32 {
-        self.no(n).aberturas - u32::from(self.no(n).mapeado)
-    }
-
     pub fn fechar(&mut self, n: u32) -> R<()> {
         let no = self.nos.get_mut(&n).expect("nó aberto");
         no.aberturas -= 1;
@@ -1413,6 +1577,7 @@ impl<D: Disco> Volume<D> {
         let no = self.nos.remove(&n).expect("conferido");
         if no.apagado {
             self.largar_grupos(&no.grupos);
+            self.largar_extras(&no.item);
         } else if no.mudou {
             self.atualizar(&no.item)?;
         }
@@ -1598,11 +1763,10 @@ impl<D: Disco> Volume<D> {
         self.garantir(n, fim)?;
         self.preencher(n, pos)?;
         self.escrever_em(n, pos, b)?;
-        let agora = self.agora.numero();
+        self.gravado_agora(n);
         let no = self.nos.get_mut(&n).expect("nó aberto");
         no.item.valido = no.item.valido.max(fim);
         no.item.tamanho = no.item.tamanho.max(fim);
-        (no.item.mudado, no.mudou) = (agora, true);
         Ok(())
     }
 
@@ -1641,11 +1805,58 @@ impl<D: Disco> Volume<D> {
                 }
             }
         }
-        let agora = self.agora.numero();
+        self.gravado_agora(n);
         let no = self.nos.get_mut(&n).expect("nó aberto");
         no.item.tamanho = total;
         no.item.valido = no.item.valido.min(total);
-        (no.item.mudado, no.mudou) = (agora, true);
+        Ok(())
+    }
+
+    pub fn gravado_agora(&mut self, n: u32) {
+        let agora = self.agora.desde_1601();
+        let datas = [ACESSADO, GRAVADO].map(|q| self.guardavel(q, agora));
+        let no = self.nos.get_mut(&n).expect("nó aberto");
+        ([no.item.datas[ACESSADO], no.item.datas[GRAVADO]], no.mudou) = (datas, true);
+    }
+
+    /// A data como o formato consegue guardar. No FAT32 o acesso só tem o dia, e a gravação vai de
+    /// dois em dois segundos; no exFAT só o acesso perde os centésimos.
+    fn guardavel(&self, qual: usize, t: u64) -> u64 {
+        let segundo = 100 * CENTESIMO;
+        let passo = match (qual, self.g.formato) {
+            (_, Formato::Ntfs) => 1,
+            (ACESSADO, Formato::Fat32) => 86_400 * segundo,
+            (GRAVADO, Formato::Fat32) | (ACESSADO, _) => 2 * segundo,
+            _ => CENTESIMO,
+        };
+        t - t % passo
+    }
+
+    /// Uma data do exFAT que diz de que fuso é, no fuso deste computador, se ele é conhecido.
+    fn no_meu_fuso(&self, t: u64, dela: u8) -> u64 {
+        const QUARTO: i64 = 15 * 60 * 10_000_000;
+        // Sete bits com sinal, em quartos de hora; o oitavo diz se valem.
+        let quartos = |f: u8| i64::from((f << 1) as i8 >> 1);
+        match self.fuso {
+            Some(f) if dela & 0x80 != 0 && t != 0 => t.saturating_add_signed((i64::from(f) - quartos(dela)) * QUARTO),
+            _ => t,
+        }
+    }
+
+    /// Troca as datas dadas; as outras ficam. O formato só guarda de 1980 a 2107.
+    pub fn mudar_datas(&mut self, n: u32, novas: [Option<u64>; 3]) -> R<()> {
+        if novas.iter().flatten().any(|t| !(PRIMEIRA_DATA..DEPOIS_DA_ULTIMA).contains(t)) {
+            return Err(Falha::Parametro);
+        }
+        if self.no(n).item.lugares.is_empty() {
+            return Err(Falha::AcessoNegado);
+        }
+        self.sujar()?;
+        for (q, t) in novas.into_iter().enumerate().filter_map(|(q, t)| Some((q, t?))) {
+            let t = self.guardavel(q, t);
+            self.nos.get_mut(&n).expect("nó aberto").item.datas[q] = t;
+        }
+        self.nos.get_mut(&n).expect("nó aberto").mudou = true;
         Ok(())
     }
 
@@ -1678,8 +1889,14 @@ impl<D: Disco> Volume<D> {
         self.pode_apagar(n)?;
         self.sujar()?;
         let lugares = self.no(n).item.lugares.clone();
+        let caminho = String::from_utf16_lossy(&self.no(n).caminho);
+        let pasta = self.seguir(&caminho).ok().and_then(|p| p.0.last().map(|p| p.primeiro));
         self.apagar_descricao(&lugares)?;
         self.nos.get_mut(&n).expect("nó aberto").apagado = true;
+        if let Some(p) = pasta {
+            let item = self.no(n).item.clone();
+            self.saiu(p, &item);
+        }
         Ok(())
     }
 
@@ -1727,12 +1944,15 @@ impl<D: Disco> Volume<D> {
         self.sujar()?;
         let mut item = antigo.clone();
         let mut sobra = Vec::new();
+        let de = String::from_utf16_lossy(&self.no(n).caminho);
+        let pasta_antiga = self.seguir(&de)?.0.last().map_or(0, |p| p.primeiro);
+        self.saiu(pasta_antiga, &antigo);
         if let Some(a) = alvo {
             // A descrição do outro passa a apontar para este conteúdo, de uma vez só.
             if na_memoria.is_none() {
                 sobra = self.cadeia(a.primeiro, a.contiguo, a.tamanho)?;
             }
-            (item.nome, item.curto, item.caixa, item.lugares) = (a.nome, a.curto, a.caixa, a.lugares);
+            (item.nome, item.curto, item.caixa, item.lugares, item.extras) = (a.nome, a.curto, a.caixa, a.lugares, a.extras);
             self.no_saindo(n, true);
             let foi = self.levar();
             self.no_saindo(n, false);
@@ -1740,12 +1960,21 @@ impl<D: Disco> Volume<D> {
             self.atualizar(&item)?;
             if let Some(k) = na_memoria {
                 // O espaço dele volta quando a memória o largar.
-                self.nos.get_mut(&k).expect("nó aberto").apagado = true;
+                // Os pedaços que não conhecemos foram para quem tomou o nome.
+                let velho = self.nos.get_mut(&k).expect("nó aberto");
+                velho.apagado = true;
+                velho.item.extras.clear();
             }
         } else {
             self.levar()?;
+            // A descrição nova não leva os pedaços que não conhecemos.
             item.nome = nome;
-            self.por_na_pasta(&pasta, &mut item, antigo.chave())?;
+            item.extras.clear();
+            let herdado = if item.pasta() { None } else { self.herdado(pasta.primeiro, &item.nome) };
+            if let Some(s) = &herdado {
+                item.datas[CRIADO] = s.criado;
+            }
+            self.por_na_pasta(&pasta, &mut item, antigo.chave(), herdado.map(|s| s.curto))?;
         }
         if item.pasta() && !self.exfat_e() {
             // O ".." de uma pasta que mudou de lugar.
@@ -1754,10 +1983,13 @@ impl<D: Disco> Volume<D> {
             self.c.gravar(onde + 20, &((cima >> 16) as u16).to_le_bytes(), Classe::Pasta)?;
             self.c.gravar(onde + 26, &(cima as u16).to_le_bytes(), Classe::Pasta)?;
         }
-        self.nos.get_mut(&n).expect("nó aberto").item = item;
+        let caminho = Self::juntar(&pastas, &item);
+        let no = self.nos.get_mut(&n).expect("nó aberto");
+        (no.item, no.caminho) = (item, caminho);
         self.gravar_grupos()?;
         self.apagar_descricao(&antigo.lugares)?;
         self.largar_grupos(&sobra);
+        self.largar_extras(&antigo);
         Ok(())
     }
 
@@ -1765,6 +1997,90 @@ impl<D: Disco> Volume<D> {
         let no = self.nos.get_mut(&n).expect("nó aberto");
         no.item.atributos = no.item.atributos & !SAINDO | if sim { SAINDO } else { 0 };
         no.mudou = true;
+    }
+
+    // --- rótulo ---
+
+    /// O pedaço da pasta principal que guarda o nome do volume.
+    fn achar_rotulo(&mut self) -> R<Option<(u64, [u8; SLOT])>> {
+        for g in self.cadeia(self.g.raiz, false, 0)? {
+            let inicio = self.posicao(g);
+            for onde in (inicio..inicio + self.g.grupo).step_by(SLOT) {
+                let mut s = [0; SLOT];
+                self.c.ler(onde, &mut s)?;
+                let e_ele = if self.exfat_e() { s[0] & 0x7f == 3 } else { s[0] != 0xe5 && s[11] & 0x3f == ROTULO as u8 };
+                match s[0] {
+                    0 => return Ok(None),
+                    _ if e_ele => return Ok(Some((onde, s))),
+                    _ => {}
+                }
+            }
+        }
+        Ok(None)
+    }
+
+    /// Nome do volume; vazio se não tem.
+    pub fn rotulo(&mut self) -> R<Vec<u16>> {
+        if self.ntfs.is_some() {
+            return Err(Falha::SoLeitura);
+        }
+        Ok(match self.achar_rotulo()? {
+            None => Vec::new(),
+            Some((_, s)) if self.exfat_e() => {
+                let n = if s[0] & 0x80 != 0 { usize::from(s[1]).min(MAXIMO_ROTULO) } else { 0 };
+                (0..n).map(|i| u16_em(&s, 2 + i * 2)).collect()
+            }
+            Some((_, s)) => {
+                let n = s[..11].iter().rposition(|c| *c != b' ').map_or(0, |i| i + 1);
+                s[..n].iter().map(|c| if c.is_ascii() { (*c).into() } else { b'_'.into() }).collect()
+            }
+        })
+    }
+
+    /// Troca o nome do volume. No FAT32 ele é guardado em maiúsculas e só com letras simples.
+    pub fn mudar_rotulo(&mut self, nome: &[u16]) -> R<()> {
+        if nome.len() > MAXIMO_ROTULO {
+            return Err(Falha::RotuloComprido);
+        }
+        let ruim = |c: &u16| *c < 32 || u8::try_from(*c).is_ok_and(|c| b"\"*/:<>?\\|".contains(&c));
+        let ruim_no_fat = |c: &u16| *c > 126 || u8::try_from(*c).is_ok_and(|c| b"+,.;=[]".contains(&c));
+        if nome.iter().any(ruim) || !self.exfat_e() && nome.iter().any(ruim_no_fat) {
+            return Err(Falha::NomeInvalido);
+        }
+        self.sujar()?;
+        let mut s = [0; SLOT];
+        if self.exfat_e() {
+            (s[0], s[1]) = (if nome.is_empty() { 3 } else { 0x83 }, nome.len() as u8);
+            nome.iter().enumerate().for_each(|(i, c)| por(&mut s, 2 + i * 2, &c.to_le_bytes()));
+        } else {
+            s[..11].fill(b' ');
+            s.iter_mut().zip(nome).for_each(|(s, c)| *s = (*c as u8).to_ascii_uppercase());
+            s[11] = ROTULO as u8;
+            let agora = self.agora.numero();
+            por(&mut s, 22, &(agora as u16).to_le_bytes());
+            por(&mut s, 24, &((agora >> 16) as u16).to_le_bytes());
+            if nome.is_empty() {
+                s[0] = 0xe5;
+            }
+        }
+        match self.achar_rotulo()? {
+            Some((onde, _)) => self.c.gravar(onde, &s, Classe::Pasta)?,
+            None if nome.is_empty() => {}
+            None => _ = self.por_pedacos(&self.raiz(), &[s])?,
+        }
+        self.gravar_grupos()
+    }
+
+    /// Número de série dado ao formatar.
+    pub fn serie(&mut self) -> R<u32> {
+        let mut b = [0; 4];
+        let onde = match self.g.formato {
+            Formato::Fat32 => 67,
+            Formato::ExFat => 100,
+            Formato::Ntfs => 72,
+        };
+        self.c.ler(onde, &mut b)?;
+        Ok(u32_em(&b, 0))
     }
 
     // --- ordem das gravações ---
@@ -1899,7 +2215,7 @@ impl<D: Disco> Volume<D> {
         let mut saindo: Vec<Item> = Vec::new();
         loop {
             let itens = match pastas.pop() {
-                Some(grupos) => self.itens_bons(&grupos, &mut r)?,
+                Some(grupos) => self.itens_bons(&grupos, &mut r, &mut vistos)?,
                 None if saindo.is_empty() => break,
                 None => core::mem::take(&mut saindo).into_iter().map(|i| Item { atributos: i.atributos & !SAINDO, ..i }).collect(),
             };
@@ -1979,7 +2295,7 @@ impl<D: Disco> Volume<D> {
     }
 
     /// O que há em uma pasta, já sem o que ficou pela metade.
-    fn itens_bons(&mut self, grupos: &[u32], r: &mut Conserto) -> R<Vec<Item>> {
+    fn itens_bons(&mut self, grupos: &[u32], r: &mut Conserto, vistos: &mut [u64]) -> R<Vec<Item>> {
         self.zerar_sobras(grupos)?;
         let mut c = self.ler_pasta(grupos)?;
         r.itens_ruins += c.orfaos.len() as u32;
@@ -1991,6 +2307,10 @@ impl<D: Disco> Volume<D> {
             r.itens_ruins += 1;
         }
         c.itens.retain(|i| !i.lugares.is_empty());
+        for e in c.itens.iter().flat_map(|i| &i.extras).chain(&c.alheios) {
+            let i = Item { primeiro: e.primeiro, tamanho: e.tamanho, contiguo: e.contiguo, ..self.raiz() };
+            self.seguir_grupos(&i, vistos, e.tamanho.div_ceil(self.g.grupo), false)?;
+        }
         Ok(c.itens)
     }
 
@@ -2030,7 +2350,7 @@ impl<D: Disco> Volume<D> {
             }
             for n in dele {
                 match nomes.get(&n).copied().filter(|j| *j != i && !fora.contains(j)) {
-                    Some(j) if itens[j].mudado > item.mudado => _ = fora.insert(i),
+                    Some(j) if itens[j].datas[GRAVADO] > item.datas[GRAVADO] => _ = fora.insert(i),
                     outro => {
                         fora.extend(outro);
                         nomes.insert(n, i);

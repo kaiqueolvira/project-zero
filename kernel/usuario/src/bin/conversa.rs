@@ -15,7 +15,11 @@ const GRANDE: usize = 2 << 20;
 /// Papéis: 1 a `CLIENTES` são clientes comuns.
 const FRACO: u64 = 50;
 const RUIM: u64 = 60;
+const LENTO: u64 = 71;
 const ELO: u64 = 100;
+/// Primeiro byte de um pedido a quem recebe devagar.
+const PEDE_SOMA: u8 = 1;
+const FIM: u8 = 2;
 
 /// Descritor com o tamanho na frente: todos podem `0x1f0003`, e até a integridade baixa grava.
 fn para_todos() -> [u8; 80] {
@@ -107,7 +111,7 @@ fn ruim() {
     }
     for n in [u64::MAX, 1 << 40, (16 << 10) + 1] {
         assert!(chamar5(73, [c as u64, b.as_ptr() as u64, n, 0, 0]) < 0);
-        assert!(chamar5(73, [c as u64, b.as_ptr() as u64, 1, b.as_ptr() as u64, n]) < 0);
+        assert!(chamar5(73, [c as u64, b.as_ptr() as u64, 1, b.as_ptr() as u64, n | 1 << 20]) < 0);
     }
     assert_eq!(enviar(c, b"x", &[(c as u32, u32::MAX)]), NAO_SUPORTADO);
     let e = criar_evento("", false, false) as u32;
@@ -233,6 +237,51 @@ fn eco(c: i64) {
     }
 }
 
+/// Recebe devagar e devolve a soma de tudo; com `FIM` no começo, acaba sem ler o resto.
+fn lento(c: i64) {
+    let (mut b, mut total) = ([0; 4096], 0u64);
+    while let Ok((n, _)) = receber(c, &mut b, &mut []) {
+        match b[0] {
+            PEDE_SOMA => assert_eq!(enviar(c, &total.to_le_bytes(), &[]), 0),
+            FIM => {
+                dormir(1500);
+                return;
+            }
+            _ => total = total.wrapping_mul(31).wrapping_add(soma(&b[..n])),
+        }
+        if total % 8 == 0 {
+            dormir(1);
+        }
+    }
+}
+
+/// Quem manda mais do que cabe espera por espaço, sem perder nada (spec K10).
+fn conta_cheia(porta: i64) {
+    let p = criar(LENTO);
+    assert_eq!(esperar_um(porta, 20_000), 0);
+    let c = atender(porta);
+    let (mut b, mut total) = ([0u8; 4096], 0u64);
+    for i in 0..2000u32 {
+        b[4..8].copy_from_slice(&i.to_le_bytes());
+        total = total.wrapping_mul(31).wrapping_add(soma(&b));
+        assert_eq!(enviar_esperando(c, &b, &[], u32::MAX), 0, "mensagem {i}");
+    }
+    assert_eq!(enviar_esperando(c, &[PEDE_SOMA], &[], u32::MAX), 0);
+    let mut r = [0; 8];
+    assert_eq!(receber(c, &mut r, &mut []), Ok((8, 0)));
+    assert_eq!(u64::from_le_bytes(r), total, "as 2000 chegaram inteiras e em ordem");
+    // O outro para de ler: um prazo curto vence, e quem espera sem prazo acorda quando ele acaba.
+    assert_eq!(enviar(c, &[FIM], &[]), 0);
+    while enviar(c, &b, &[]) == 0 {}
+    let antes = agora();
+    assert_eq!(enviar_esperando(c, &b, &[], 50), OCUPADO);
+    assert!(agora() - antes >= 50, "o prazo venceu cedo demais");
+    assert_eq!(enviar_esperando(c, &b, &[], u32::MAX), FECHOU);
+    fechar(c);
+    terminar(p);
+    diga!("[conversa] 8 MiB enviados esperando por espaço, e nenhuma espera presa");
+}
+
 /// Cada elo cria o próximo dentro de um job que só ele segura.
 fn elo(n: u64) -> ! {
     if n < ELO + 40 {
@@ -253,6 +302,7 @@ fn elo(n: u64) -> ! {
 extern "C" fn inicio(papel: u64) -> ! {
     match papel {
         0 => {}
+        LENTO => { lento(ligar("eco", ANONIMO)); sair(0) }
         1..=CLIENTES => { cliente(papel); sair(0) }
         FRACO => { fraco(); sair(0) }
         RUIM => { ruim(); sair(0) }
@@ -279,6 +329,7 @@ extern "C" fn inicio(papel: u64) -> ! {
     fechar(c);
     terminar(p);
     diga!("[conversa] 5000 idas e voltas em {ms} ms");
+    conta_cheia(porta);
 
     let pronta = criar_evento("corrente pronta", true, false);
     let p = criar(ELO);

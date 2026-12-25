@@ -1,14 +1,22 @@
 //! Chamadas de portas e canais (spec K10).
 
-use crate::chamadas::{aqui, curto, ler_bytes, nome};
+use crate::chamadas::{aqui, curto, esperar, ler_bytes, limite, nome};
 use crate::fichas::{entregar, ler_descritor};
-use crate::processos::handle;
+use crate::processos::{self, handle};
 use alloc::vec::Vec;
-use basculante_comum::estado::{Confianca, Erro, MAXIMO_ANEXOS};
+use basculante_comum::estado::{Confianca, Erro, MAXIMO_ANEXOS, TEMPO_ESGOTADO};
 
 /// Tamanho da mensagem e, na metade alta, quantos anexos ela tem.
 fn medidas(bytes: usize, anexos: usize) -> u64 {
     bytes as u64 | (anexos as u64) << 32
+}
+
+fn enviar(canal: u64, onde: u64, bytes: u64, anexos: u64, quantos: u64) -> Result<u64, Erro> {
+    let dados = ler_bytes(onde, bytes)?;
+    let lista = ler_bytes(anexos, quantos * 8)?;
+    let n = |b: &[u8]| u32::from_le_bytes([b[0], b[1], b[2], b[3]]);
+    let anexos: Vec<_> = lista.chunks(8).map(|v| (n(v), Some(n(&v[4..])).filter(|a| *a != u32::MAX))).collect();
+    aqui(|x, p| x.estado.enviar(p, handle(canal)?, dados, &anexos).map(|_| 0))
 }
 
 pub fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
@@ -31,16 +39,34 @@ pub fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
             aqui(|x, p| x.estado.ligar(p, &n, confianca).map(u64::from))
         }
         72 => aqui(|x, p| x.estado.atender(p, handle(a)?).map(u64::from)),
-        // Enviar: canal, bytes e anexos, cada um com handle e direitos (tudo ligado mantém).
+        // Enviar: canal, bytes e anexos, cada um com handle e direitos (tudo ligado mantém). A
+        // metade alta do último número diz quantos milissegundos esperar por espaço na conta.
         73 => {
-            if e > MAXIMO_ANEXOS as u64 {
+            let (quantos, ms) = (e as u32 as u64, e >> 32);
+            if quantos > MAXIMO_ANEXOS as u64 {
                 return Err(Erro::Parametro);
             }
-            let dados = ler_bytes(b, c)?;
-            let lista = ler_bytes(d, e * 8)?;
-            let n = |b: &[u8]| u32::from_le_bytes([b[0], b[1], b[2], b[3]]);
-            let anexos: Vec<_> = lista.chunks(8).map(|v| (n(v), Some(n(&v[4..])).filter(|a| *a != u32::MAX))).collect();
-            aqui(|x, p| x.estado.enviar(p, handle(a)?, dados, &anexos).map(|_| 0))
+            let ms = if ms == u32::MAX.into() { u64::MAX } else { ms };
+            let fim = processos::com(|x| limite(x.quem().1, ms).map(|l| x.estado.agora().saturating_add(l)));
+            loop {
+                let r = enviar(a, b, c, d, quantos);
+                if ms == 0 || !matches!(r, Err(Erro::Ocupado)) {
+                    return r;
+                }
+                // Nada fica alocado durante a espera: a thread pode ser encerrada nela.
+                let r = esperar(|x, p| {
+                    // Alguém pode ter liberado a conta desde a tentativa.
+                    if x.estado.cabe_enviar(p, c as usize) {
+                        return Ok(Some(0));
+                    }
+                    let o = x.estado.espaco_para_enviar(p)?;
+                    let resta = fim.map(|f| f.saturating_sub(x.estado.agora()));
+                    x.estado.esperar([o].into(), false, resta)
+                })?;
+                if r == TEMPO_ESGOTADO {
+                    return Err(Erro::Ocupado);
+                }
+            }
         }
         // Receber: canal, lugar e tamanho para os bytes e para os handles. Se algo não cabe, a
         // mensagem continua à espera.

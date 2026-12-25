@@ -518,6 +518,9 @@ pub fn recolher() {
         for (p, codigo) in processos {
             rastro::anotar(ACABOU_PROCESSO, p, codigo.into(), 0);
             x.liberar_espaco(p);
+            if x.arquivos.is_some() {
+                x.mandar(crate::arquivos::Op::FimDoProcesso(p), 0);
+            }
             if p == x.inicial {
                 fim = Some((codigo, x.teste));
             }

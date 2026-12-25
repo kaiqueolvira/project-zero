@@ -1,7 +1,7 @@
 //! Provas de D05 e K07 fora do kernel: comparação com um modelo simples e quedas de energia.
 
 use basculante_comum::cache::{Disco, FalhaDeDisco};
-use basculante_comum::formatar::formatar;
+use basculante_comum::formatar::{formatar, formatar_em};
 use basculante_comum::volume::{Falha, Formato, Hora, Volume, ARQUIVO, PASTA};
 use std::collections::{BTreeMap, HashMap};
 
@@ -561,5 +561,267 @@ fn arquivo_mapeado() {
         let (h, _) = a.abrir("\\x", le, 7, Disposicao::AbrirExistente, 0).unwrap();
         assert_eq!((a.tamanho(h).unwrap(), a.abrir("\\y", le, 7, Disposicao::AbrirExistente, 0)), (4, Err(Falha::NaoExiste)));
         a.fechar(h).unwrap();
+    }
+}
+
+/// Datas pedidas voltam depois de religar, no que cada formato guarda, e sobrevivem à troca de nome.
+#[test]
+fn datas_guardadas() {
+    use basculante_comum::volume::{ACESSADO, CRIADO, GRAVADO};
+    const SEGUNDO: u64 = 10_000_000;
+    let dia = Hora { ano: 2001, mes: 2, dia: 28, hora: 0, minuto: 0, segundo: 0 }.desde_1601();
+    let t = dia + (13 * 3600 + 7 * 60 + 5) * SEGUNDO + 6_789_012;
+    for (f, por_grupo) in [(Formato::Fat32, 1), (Formato::ExFat, 8)] {
+        let mut v = montar(vazio(f, 300_000, por_grupo), 64);
+        let agora = v.agora.desde_1601();
+        let n = v.criar("a", ARQUIVO).unwrap();
+        let so_dia = |t: u64| if f == Formato::Fat32 { t - t % (86_400 * SEGUNDO) } else { t - t % (2 * SEGUNDO) };
+        assert_eq!(v.item(n).datas[CRIADO], agora);
+        for ruim in [1, dia - 40 * 365 * 86_400 * SEGUNDO, Hora { ano: 2108, ..Hora::default() }.desde_1601()] {
+            assert_eq!(v.mudar_datas(n, [Some(ruim), None, None]), Err(Falha::Parametro), "{ruim}");
+        }
+        v.mudar_datas(n, [Some(t), Some(t), Some(t)]).unwrap();
+        let certas = [t - t % 100_000, so_dia(t), if f == Formato::Fat32 { t - t % (2 * SEGUNDO) } else { t - t % 100_000 }];
+        assert_eq!(v.item(n).datas, certas);
+        v.renomear(n, "pasta nova com nome comprido.txt", false).unwrap();
+        v.fechar(n).unwrap();
+        v.descarregar().unwrap();
+        let mut v = Volume::montar(v.largar(), 64).map_err(|e| e.0).unwrap();
+        v.agora = Hora { ano: 2030, ..Hora::default() };
+        let n = v.abrir("pasta nova com nome comprido.txt").unwrap();
+        assert_eq!(v.item(n).datas, certas, "{f:?}");
+        v.gravar(n, 0, b"oi").unwrap();
+        let depois = v.item(n).datas;
+        assert_eq!((depois[CRIADO], depois[GRAVADO]), (certas[CRIADO], v.agora.desde_1601()));
+        assert_eq!(depois[ACESSADO], v.agora.desde_1601());
+    }
+}
+
+/// Quem gravou em outro fuso: a hora lida é a deste computador.
+#[test]
+fn fuso_no_exfat() {
+    use basculante_comum::volume::GRAVADO;
+    const HORA: u64 = 36_000_000_000;
+    let mut v = montar(vazio(Formato::ExFat, 300_000, 8), 64);
+    // Três horas a menos que o universal, em quartos de hora.
+    v.fuso = Some(-12);
+    let n = v.criar("a", ARQUIVO).unwrap();
+    let t = v.item(n).datas[GRAVADO];
+    v.fechar(n).unwrap();
+    v.descarregar().unwrap();
+    let mut r = v.largar();
+    for (fuso, esperado) in [(Some(-12), t), (Some(0), t + 3 * HORA), (Some(22), t + 8 * HORA + HORA / 2), (None, t)] {
+        let mut v = Volume::montar(r, 64).map_err(|e| e.0).unwrap();
+        v.fuso = fuso;
+        let n = v.abrir("a").unwrap();
+        assert_eq!(v.item(n).datas[GRAVADO], esperado, "{fuso:?}");
+        v.fechar(n).unwrap();
+        v.descarregar().unwrap();
+        r = v.largar();
+    }
+}
+
+#[test]
+fn rotulo_do_volume() {
+    let largo = |t: &str| t.encode_utf16().collect::<Vec<u16>>();
+    for (f, por_grupo, fica) in [(Formato::Fat32, 1, "MEU DISCO"), (Formato::ExFat, 8, "Meu disco")] {
+        let mut v = montar(vazio(f, 300_000, por_grupo), 64);
+        assert_eq!(v.rotulo(), Ok(vec![]));
+        // Com a pasta cheia de itens antes e depois dele.
+        for i in 0..40 {
+            let n = v.criar(&format!("arquivo de nome comprido {i}"), ARQUIVO).unwrap();
+            v.fechar(n).unwrap();
+            if i == 20 {
+                v.mudar_rotulo(&largo("Meu disco")).unwrap();
+            }
+        }
+        assert_eq!(v.mudar_rotulo(&largo("doze letras!")), Err(Falha::RotuloComprido));
+        assert_eq!(v.mudar_rotulo(&largo("a/b")), Err(Falha::NomeInvalido));
+        v.descarregar().unwrap();
+        let mut v = montar(v.largar(), 64);
+        assert_eq!(v.rotulo(), Ok(largo(fica)));
+        assert_eq!(arvore(&mut v).len(), 40);
+        v.mudar_rotulo(&[]).unwrap();
+        assert_eq!(v.rotulo(), Ok(vec![]));
+        assert_eq!(arvore(&mut v).len(), 40);
+    }
+}
+
+/// Itens e pedaços do exFAT que não conhecemos: o espaço deles não se perde nem é dado a outro.
+#[test]
+fn exfat_desconhecido() {
+    let mut v = montar(vazio(Formato::ExFat, 300_000, 8), 64);
+    // Dois grupos com dono, cujos nomes viram outra coisa logo abaixo, e um arquivo comum.
+    let mut grupos = vec![];
+    for nome in ["p", "q", "x"] {
+        let n = v.criar(nome, ARQUIVO).unwrap();
+        if nome != "x" {
+            v.gravar(n, 0, &[7; 100]).unwrap();
+            grupos.push(v.item(n).primeiro);
+        }
+        v.fechar(n).unwrap();
+    }
+    v.descarregar().unwrap();
+    let mut r = v.largar();
+    // O setor da pasta principal é o que tem o nome "x" no terceiro item.
+    let setor = *r.setores.iter().find(|(_, b)| {
+        b.as_chunks::<32>().0.windows(3).any(|s| s[0][0] == 0x85 && s[1][0] == 0xc0 && s[2][..4] == [0xc1, 0, b'x', 0])
+    }).unwrap().0;
+    let b = r.setores.get_mut(&setor).unwrap();
+    let s = b.as_chunks_mut::<32>().0;
+    let de: Vec<usize> = (0..16).filter(|i| s[*i][0] == 0x85).collect();
+    assert_eq!((de.len(), s[de[2] + 3][0]), (3, 0), "cabe mais um pedaço");
+    let espaco = |s: &mut [u8; 32], g: u32| {
+        s[20..24].copy_from_slice(&g.to_le_bytes());
+        s[24..32].copy_from_slice(&100u64.to_le_bytes());
+    };
+    // "p" vira um principal desconhecido com um secundário que tem o grupo; "q" some, e o grupo dele
+    // passa a ser de um pedaço a mais de "x".
+    s[de[0]..de[0] + 3].fill([0; 32]);
+    (s[de[0]][0], s[de[0]][1], s[de[0] + 1][0], s[de[0] + 1][1], s[de[0] + 2][0]) = (0xa7, 1, 0xe7, 3, 5);
+    espaco(&mut s[de[0] + 1], grupos[0]);
+    (0..3).for_each(|i| s[de[1] + i][0] &= 0x7f);
+    let x = de[2];
+    s[x][1] = 3;
+    s[x + 3] = [0; 32];
+    (s[x + 3][0], s[x + 3][1]) = (0xe5, 3);
+    espaco(&mut s[x + 3], grupos[1]);
+    let soma = s[x..x + 4].as_flattened().iter().enumerate().filter(|(i, _)| !matches!(i, 2 | 3))
+        .fold(0u16, |s, (_, x)| s.rotate_right(1).wrapping_add((*x).into()));
+    s[x][2..4].copy_from_slice(&soma.to_le_bytes());
+    // Marcado como em uso, para o conserto passar.
+    r.setores.get_mut(&0).unwrap()[106] |= 2;
+    {
+        // Outro arquivo toma o nome de "x", que só está na memória: o pedaço passa a ser do novo, e
+        // largar o antigo não solta o espaço dele.
+        let mut v = montar(r.clone(), 64);
+        let livres = v.espaco().0;
+        let x = v.abrir("x").unwrap();
+        v.segurar(x);
+        v.fechar(x).unwrap();
+        let z = v.criar("z", ARQUIVO).unwrap();
+        v.renomear(z, "x", true).unwrap();
+        v.fechar(z).unwrap();
+        v.desligar_da_memoria(x);
+        v.fechar(x).unwrap();
+        v.descarregar().unwrap();
+        assert_eq!(v.espaco().0, livres);
+        let mut r = v.largar();
+        r.setores.get_mut(&0).unwrap()[106] |= 2;
+        assert_eq!(montar(r, 64).conserto.grupos_soltos, 0);
+    }
+    let mut v = montar(r, 64);
+    assert!(v.conserto.feito);
+    assert_eq!((v.conserto.grupos_soltos, v.conserto.itens_ruins), (0, 0));
+    let livres = v.espaco().0;
+    let n = v.abrir("x").unwrap();
+    // Mudar o nome não leva o pedaço desconhecido, e o espaço dele fica livre.
+    v.renomear(n, "y", false).unwrap();
+    v.fechar(n).unwrap();
+    v.descarregar().unwrap();
+    assert_eq!(v.espaco().0, livres + 4096);
+    let mut r = v.largar();
+    r.setores.get_mut(&0).unwrap()[106] |= 2;
+    let mut v = montar(r, 64);
+    assert_eq!((v.conserto.grupos_soltos, v.conserto.itens_ruins), (0, 0));
+    assert_eq!(arvore(&mut v).into_keys().collect::<Vec<_>>(), ["/y"]);
+}
+
+/// Discos que se dizem de setores maiores, até 4096 bytes.
+#[test]
+fn setores_maiores() {
+    for (f, g, k) in [(Formato::Fat32, 8, 8), (Formato::Fat32, 8, 2), (Formato::ExFat, 8, 8), (Formato::ExFat, 16, 4)] {
+        let mut r = Ram::nova(u64::from(g) * 70_000);
+        formatar_em(&mut r, f, g, k).unwrap();
+        let mut v = montar(r, 64);
+        let (mut m, mut s) = (Arvore::new(), Sorte(5 + u64::from(k)));
+        for _ in 0..3 {
+            (0..300).for_each(|_| passo(&mut v, &mut m, &mut s).unwrap());
+            v.descarregar().unwrap();
+            let mut r = v.largar();
+            // Marca como em uso, para o conserto percorrer tudo.
+            let mut b = [0; 512];
+            if f == Formato::ExFat {
+                r.ler(0, &mut b).unwrap();
+                b[106] |= 2;
+                r.gravar(0, &b).unwrap();
+            } else {
+                r.ler(u64::from(32 * k), &mut b).unwrap();
+                b[7] &= !8;
+                r.gravar(u64::from(32 * k), &b).unwrap();
+            }
+            v = montar(r, 200);
+            let c = v.conserto;
+            assert!(c.feito && (c.grupos_soltos, c.itens_ruins, c.tamanhos) == (0, 0, 0), "{f:?} {k}: {c:?}");
+            assert_eq!(arvore(&mut v), m, "{f:?} {k}");
+        }
+    }
+}
+
+/// O cache muda de tamanho com o volume em uso, sem perder o que ainda não foi ao disco.
+#[test]
+fn cache_que_muda_de_tamanho() {
+    let mut v = montar(vazio(Formato::ExFat, 200_000, 8), 4000);
+    let dados: Vec<u8> = (0..8 << 20).map(|i: u32| (i / 7) as u8).collect();
+    let n = v.criar("/grande", 0x20).unwrap();
+    v.gravar(n, 0, &dados[..4 << 20]).unwrap();
+    v.descarregar().unwrap();
+    assert!(v.blocos() > 1000);
+    // O que espera ir ao disco fica; o resto sai na hora.
+    v.gravar(n, 4 << 20, &dados[4 << 20..5 << 20]).unwrap();
+    v.mudar_cache(0);
+    assert!((256..400).contains(&v.blocos()), "{}", v.blocos());
+    v.descarregar().unwrap();
+    v.mudar_cache(0);
+    assert!(v.blocos() <= 64, "{}", v.blocos());
+    v.mudar_cache(6000);
+    v.gravar(n, 5 << 20, &dados[5 << 20..]).unwrap();
+    assert!(ler_tudo(&mut v, n).unwrap() == dados);
+    assert!(v.blocos() > 2000);
+    v.fechar(n).unwrap();
+    v.descarregar().unwrap();
+    conferir_estrutura(v.largar());
+}
+
+/// Quem ganha um nome solto há pouco fica com a data de criação de quem o tinha.
+#[test]
+fn nome_solto_ha_pouco() {
+    for (f, g) in TIPOS {
+        let mut v = montar(vazio(f, 140_000 * u64::from(g.min(2)), g), 64);
+        const VELHA: u64 = 130_000_000_000_000_000;
+        let criar = |v: &mut Volume<Ram>, c: &str, velha: bool| {
+            let n = v.criar(c, 0x20).unwrap();
+            if velha {
+                v.mudar_datas(n, [Some(VELHA), None, None]).unwrap();
+            }
+            let d = v.item(n).datas[0];
+            v.fechar(n).unwrap();
+            d == VELHA
+        };
+        let tirar = |v: &mut Volume<Ram>, c: &str| {
+            let n = v.abrir(c).unwrap();
+            v.apagar(n).unwrap();
+            v.fechar(n).unwrap();
+        };
+        assert!(criar(&mut v, "/Um nome comprido.txt", true));
+        tirar(&mut v, "/um nome comprido.txt");
+        assert!(criar(&mut v, "/UM NOME comprido.txt", false), "excluído e criado");
+        // Gravar em um novo e trocar os nomes.
+        assert!(!criar(&mut v, "/novo", false));
+        let n = v.abrir("/Um nome comprido.txt").unwrap();
+        v.renomear(n, "/antigo", false).unwrap();
+        v.fechar(n).unwrap();
+        let n = v.abrir("/novo").unwrap();
+        v.renomear(n, "/Um nome comprido.txt", false).unwrap();
+        assert_eq!(v.item(n).datas[0], VELHA);
+        v.fechar(n).unwrap();
+        // Em outra pasta, ou tarde demais, não.
+        v.criar("/p", 0x10).and_then(|n| v.fechar(n)).unwrap();
+        tirar(&mut v, "/Um nome comprido.txt");
+        assert!(!criar(&mut v, "/p/Um nome comprido.txt", false));
+        v.agora.segundo += 20;
+        assert!(!criar(&mut v, "/Um nome comprido.txt", false));
+        v.descarregar().unwrap();
+        conferir_estrutura(v.largar());
     }
 }

@@ -110,13 +110,8 @@ pub fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
                 return x.estado.emprestar(t, None).map(|_| 0);
             }
             let f = x.estado.para_ficha(p, handle(a)?, EMPRESTAR)?;
-            x.estado.pode_usar(p, f, PRIVILEGIO_REPRESENTAR)?;
-            // Uma cópia, para que mudar a original depois não mude a thread.
-            let copia = x.estado.ficha(f)?.clone();
-            let copia = x.estado.criar_solto(Tipo::Ficha(Box::new(copia)));
-            let r = x.estado.emprestar(t, Some(copia));
-            x.estado.soltar(copia);
-            r.map(|_| 0)
+            let ficha = x.estado.ficha(f)?.clone();
+            x.estado.agir_com(t, p, &ficha).map(|_| 0)
         }),
         // Decidir sem abrir nada: ficha, descritor com o tamanho antes, pedido e mapa.
         63 => {

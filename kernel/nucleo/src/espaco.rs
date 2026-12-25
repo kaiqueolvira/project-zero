@@ -230,6 +230,7 @@ impl Exec {
     /// Manda ao disco uma página pouco usada. A escolha dá uma segunda chance: quem foi usada
     /// desde a última passagem fica.
     fn despejar(&mut self) -> Option<()> {
+        self.apertar_cache();
         if troca::livres() == 0 {
             return None;
         }

@@ -408,6 +408,8 @@ pub struct Ficha {
     pub integridade: u32,
     /// Obedece à regra de não gravar em quem tem integridade maior.
     pub obedece_integridade: bool,
+    /// Só serve para saber quem é: quem age com ela não abre nada.
+    pub so_identifica: bool,
     /// Cada sessão tem seus nomes de objetos; a zero é a dos serviços (spec S05).
     pub sessao: u16,
     /// O que ganha um objeto criado sem dizer dono, grupo ou permissões.
@@ -430,6 +432,8 @@ pub enum Recusa {
     DonoInvalido,
     /// 1299
     RotuloInvalido,
+    /// 1346
+    SoIdentifica,
 }
 
 impl Recusa {
@@ -441,6 +445,7 @@ impl Recusa {
             Recusa::FaltaPrivilegio => 1314,
             Recusa::DonoInvalido => 1307,
             Recusa::RotuloInvalido => 1299,
+            Recusa::SoIdentifica => 1346,
         }
     }
 }
@@ -465,7 +470,7 @@ impl Ficha {
             ],
             restritos: Vec::new(), restringe_so_gravar: false,
             privilegios: TODOS_OS_PRIVILEGIOS, privilegios_que_tem: TODOS_OS_PRIVILEGIOS,
-            integridade: 0x4000, obedece_integridade: true, sessao: 0,
+            integridade: 0x4000, obedece_integridade: true, so_identifica: false, sessao: 0,
             permissoes: Some(alloc::vec![regra(0x1000_0000, &eu), regra(0xa002_0000, &administradores)]),
             dono: administradores, grupo: eu,
         }
@@ -473,7 +478,7 @@ impl Ficha {
 
     /// Forma em bytes, nossa: oito números, as listas de identidades e o descritor padrão.
     pub fn gravar(&self) -> Vec<u8> {
-        let sinais = u32::from(self.usuario_so_nega) | u32::from(self.restringe_so_gravar) << 1 | u32::from(self.obedece_integridade) << 2 | u32::from(self.sessao) << 16;
+        let sinais = u32::from(self.usuario_so_nega) | u32::from(self.restringe_so_gravar) << 1 | u32::from(self.obedece_integridade) << 2 | u32::from(self.so_identifica) << 3 | u32::from(self.sessao) << 16;
         let mut b = Vec::new();
         for v in [
             sinais, self.integridade, self.privilegios as u32, (self.privilegios >> 32) as u32,
@@ -511,10 +516,27 @@ impl Ficha {
         let d = Descritor::ler(b.get(i..)?)?;
         let sinais = n(0)?;
         Some(Ficha {
-            usuario, usuario_so_nega: sinais & 1 != 0, restringe_so_gravar: sinais & 2 != 0, obedece_integridade: sinais & 4 != 0, sessao: (sinais >> 16) as u16,
+            usuario, usuario_so_nega: sinais & 1 != 0, restringe_so_gravar: sinais & 2 != 0, obedece_integridade: sinais & 4 != 0, so_identifica: sinais & 8 != 0, sessao: (sinais >> 16) as u16,
             grupos, restritos, integridade: n(1)?, privilegios: duplo(2)?, privilegios_que_tem: duplo(4)?,
             dono: d.dono?, grupo: d.grupo?, permissoes: d.permissoes,
         })
+    }
+
+    /// Se um processo com a ficha `minha` pode usar esta por inteiro sem ter um privilégio: é da
+    /// mesma pessoa, na mesma sessão, com integridade que não passa da dele e, se ele é restrito,
+    /// restrita ao menos do mesmo modo (medido).
+    pub fn serve_a(&self, minha: &Ficha) -> bool {
+        self.usuario == minha.usuario
+            && self.sessao == minha.sessao
+            && self.integridade <= minha.integridade
+            && (minha.restritos.is_empty()
+                || !self.restritos.is_empty() && (minha.restringe_so_gravar || !self.restringe_so_gravar))
+    }
+
+    /// Se um processo com a ficha `minha` pode dar esta a um filho sem ter um privilégio. Aqui as
+    /// restrições dele não contam (medido).
+    pub fn serve_a_filho_de(&self, minha: &Ficha) -> bool {
+        self.usuario == minha.usuario && self.sessao == minha.sessao && self.integridade <= minha.integridade
     }
 
     /// Se não pode nada que `outra` não possa: vale como cópia enfraquecida dela.
@@ -541,7 +563,7 @@ impl Ficha {
     }
 
     pub fn tem(&self, privilegio: u32) -> bool {
-        self.privilegios & 1 << privilegio != 0
+        !self.so_identifica && self.privilegios & 1 << privilegio != 0
     }
 
     /// Cópia mais fraca: `nega` só contam contra, `restritos` passam a ser exigidos.
@@ -749,6 +771,9 @@ impl Ficha {
 
     /// Decide um pedido. Devolve o que foi concedido.
     pub fn decidir(&self, d: &Descritor, pedido: u32, mapa: &Mapa) -> Result<u32, Recusa> {
+        if self.so_identifica {
+            return Err(Recusa::SoIdentifica);
+        }
         if pedido & GENERICOS != 0 {
             return Err(Recusa::GenericoSemMapa);
         }
