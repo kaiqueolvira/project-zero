@@ -249,7 +249,7 @@ impl<D: Disco> Arquivos<D> {
                     self.avisar_tamanho(no);
                 }
                 if !self.usado(no) {
-                    self.largar(no);
+                    self.esquecer(no);
                 }
                 self.v.fechar(no)?;
                 Err(e)
@@ -271,8 +271,8 @@ impl<D: Disco> Arquivos<D> {
         e
     }
 
-    /// Ninguém mais tem este arquivo aberto. Que ele já teve travas continua sabido, como no Windows.
-    /// Nenhum programa tem mais o arquivo aberto.
+    /// Nenhum programa tem mais o arquivo aberto, mesmo que a memória ainda o use. Que ele já teve
+    /// travas continua sabido, como no Windows.
     fn esquecer(&mut self, no: u32) {
         self.contado.remove(&no);
         self.nome_novo.remove(&no);
