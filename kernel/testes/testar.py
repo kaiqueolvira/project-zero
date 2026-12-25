@@ -130,6 +130,63 @@ def caso_padrao(pasta):
         tem(m.texto(), "2) Reserva (padr", "kernel reserva no ar")
 
 
+def caso_editar(pasta):
+    """Pelo menu, muda o kernel, as opções e a tela de uma entrada, só para esta partida."""
+    a = disco(config(opcoes="", espera=30))
+    with Maquina(pasta, a) as m:
+        m.esperar_texto("E edita")
+        for t in ("e", "1"):
+            m.tecla(t)
+        m.esperar_texto("kernel = \\bascula\\kernel.elf")
+        # Desiste, volta ao menu e começa de novo; um valor errado não é aceito.
+        m.tecla("esc")
+        m.esperar_condicao(lambda t: t.count("E edita") == 2, "o menu outra vez")
+        for t in ("e", "ret"):
+            m.tecla(t)
+        m.esperar_condicao(lambda t: t.count("kernel = ") == 2, "a edição outra vez")
+        for t in ["backspace"] * 10 + [*"reserva", "dot", *"elf", "ret", "ret", *"testar", "ret"]:
+            m.tecla(t)
+        m.esperar_texto("Não serve: ValorInvalido")
+        for t in [*"teste", "ret", *"800x600", "ret"]:
+            m.tecla(t)
+        assert m.esperar_fim() == CERTO
+        tem(m.texto(), "kernel reserva no ar", "tela: 800 x 600")
+
+
+def caso_modo_de_tela(pasta):
+    """A tela fica do tamanho pedido ou, se não houver, do maior que cabe nele."""
+    for i, (pedido, certo) in enumerate([
+        ("800x600", lambda t: t == (800, 600)),
+        ("1000x700", lambda t: 640 <= t[0] <= 1000 and 480 <= t[1] <= 700),
+        ("100x100", lambda t: t[0] >= 640),
+    ]):
+        p = Path(pasta) / str(i)
+        p.mkdir()
+        with Maquina(p, disco(config(opcoes="", extra=f"tela = {pedido}\n"))) as m:
+            m.esperar_texto("Pronto.")
+            tamanho = m.foto()[:2]
+        assert certo(tamanho), f"pediu {pedido} e ficou {tamanho}"
+        assert ("A tela não aceita" in m.texto()) == (pedido == "100x100")
+        print(f"    {pedido}: {tamanho[0]}x{tamanho[1]}")
+
+
+def caso_lembrar(pasta):
+    """A última escolha vira o padrão da próxima partida; um arquivo estragado é ignorado."""
+    a = disco("lembrar = sim\n" + config(espera=2))
+    with Maquina(pasta, a, boot_grava=True) as m:
+        m.esperar_texto("1) Basculante (padr")
+        m.tecla("2")
+        assert m.esperar_fim() == CERTO
+        tem(m.texto(), "kernel reserva no ar")
+    with Maquina(pasta, None, boot_grava=True) as m:
+        assert m.esperar_fim() == CERTO
+        tem(m.texto(), "2) Reserva (padr", "kernel reserva no ar")
+    a["bascula/ultima.txt"] = b"\xff\xfenada"
+    with Maquina(pasta, a) as m:
+        assert m.esperar_fim() == CERTO
+        tem(m.texto(), "1) Basculante (padr", "kernel principal no ar")
+
+
 def caso_falha(pasta):
     """Uma falha no kernel é informada e o código de saída é de erro."""
     with Maquina(pasta, disco(config(opcoes="teste falha"))) as m:
@@ -153,6 +210,19 @@ def caso_disco_ruim(pasta):
         with Maquina(p, a) as m:
             m.esperar_texto(texto)
             assert "no ar" not in m.texto()
+
+
+def caso_x2apic(pasta):
+    """Controlador de interrupções no modo x2APIC, e um processador que só ele alcança."""
+    cpu = ["-cpu", "qemu64,+smep,+smap,+x2apic"]
+    # Dois soquetes de 129 núcleos: o segundo soquete começa no número 256.
+    longe = ["-smp", "1,sockets=2,cores=129,threads=1,maxcpus=258",
+             "-device", "qemu64-x86_64-cpu,smep=on,smap=on,x2apic=on,socket-id=1,core-id=0,thread-id=0"]
+    for nome, extras, n in [("quatro", cpu, 4), ("longe", cpu + longe, 2)]:
+        with Maquina(pasta, com_programas("eventos"), extras) as m:
+            assert m.esperar_fim(100) == CERTO, nome
+            t = m.texto()
+        tem(t, "interrupções: modo x2APIC", f"processadores: {n} ligados de {n}")
 
 
 def caso_programas(pasta):
@@ -493,6 +563,19 @@ def caso_arquivos(pasta, tipo="virtio", formatos=FORMATOS):
         # O programa esvazia o disco entre as sequências; no fim não sobra nada.
         assert conferir_volume(onde) == {}, conferir_volume(onde).keys()
         print("   ", formato[0], re.search(r"\[arquivos\] (.*)", t)[1])
+
+
+def caso_mapas(pasta, tipo="virtio"):
+    """Seções ligadas a arquivos dão as respostas do Windows, e o arquivo fica com o que elas mudaram."""
+    for formato in FORMATOS:
+        onde = Path(pasta) / "volume.img"
+        volume.criar(onde, *formato, {})
+        with Maquina(pasta, com_programas("mapas"), disco_de_arquivos(tipo=tipo)) as m:
+            assert m.esperar_fim(150) == CERTO, m.texto()[-1500:]
+            t = m.texto()
+        achado = conferir_volume(onde)["x.bin"]
+        assert achado == bytes(i * 3 % 256 for i in range(5000))
+        print("   ", formato[0], *re.findall(r"\[mapas\] (.*)", t), sep="\n    ")
 
 
 def caso_cancelar(pasta):

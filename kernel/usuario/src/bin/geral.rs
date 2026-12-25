@@ -261,8 +261,40 @@ extern "C" fn descer(n: u64) -> ! {
     sair_da_thread(3)
 }
 
+static SOBROU: AtomicU64 = AtomicU64::new(0);
+
+/// Usa cerca de 3 KiB da pilha em cada volta.
+#[inline(never)]
+fn gastar(n: u64) {
+    let mut b = [0u8; 3000];
+    core::hint::black_box(&mut b);
+    if n > 0 {
+        gastar(n - 1);
+    }
+    core::hint::black_box(&mut b);
+}
+
+/// O tratador recebe o estouro na própria pilha e ainda tem nela o que a thread pediu.
+extern "C" fn no_estouro(f: &mut Falha) -> ! {
+    assert_eq!(f.codigo, 0xc000_00fd);
+    gastar(18);
+    SOBROU.fetch_add(1, SeqCst);
+    sair_da_thread(9)
+}
+
+extern "C" fn com_garantia(n: u64) -> ! {
+    // Mais do que cabe acima da guarda não vale e nada muda.
+    assert_eq!((garantir_pilha(0), garantir_pilha(1 << 20), garantir_pilha(0)), (0, -3, 0));
+    assert_eq!((garantir_pilha(1), garantir_pilha(n), garantir_pilha(0)), (0, 8192, n as i64));
+    descer(5000)
+}
+
 /// Controle de threads e processos: suspensão, fim forçado, pilhas, heranças e jobs.
 fn controle() {
+    tratar_falhas(no_estouro);
+    let t = criar_thread(com_garantia, 65536);
+    assert_eq!((esperar_um(t, 10_000), codigo(t), fechar(t), SOBROU.load(SeqCst)), (0, 9, 0, 1));
+    chamar(46, 0, 0, 0, 0);
     // Pilha que cresce sozinha até perto do fim da reserva.
     let t = criar_thread(descer, 450);
     assert_eq!((esperar_um(t, 10_000), codigo(t), fechar(t)), (0, 3, 0));

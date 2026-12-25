@@ -15,6 +15,8 @@ mod afinidade;
 #[cfg(windows)]
 mod memoria;
 #[cfg(windows)]
+mod pilha;
+#[cfg(windows)]
 mod tempo;
 #[cfg(windows)]
 mod donos;
@@ -75,6 +77,13 @@ fn main() {
     }
     if std::env::args().nth(3).as_deref() == Some("gravar-processos") {
         return processos::gravar(&a[4], total, semente);
+    }
+    if a.get(3).is_some_and(|x| x == "pilha") {
+        if !pilha::rodar(total, semente) {
+            std::process::exit(1);
+        }
+        println!("PILHAS IGUAIS ÀS DO WINDOWS: {total} sequências sorteadas (semente {semente})");
+        return;
     }
     if std::env::args().nth(3).as_deref() == Some("arquivos") {
         if !arquivos::rodar(total, semente, a.get(4).map(String::as_str)) {

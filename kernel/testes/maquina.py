@@ -46,11 +46,14 @@ def achar_firmware(qemu):
 
 
 class Maquina:
-    def __init__(self, pasta, arquivos, extras=(), memoria=128):
+    def __init__(self, pasta, arquivos, extras=(), memoria=128, boot_grava=False):
+        """Sem `arquivos`, liga de novo com o disco que já está na pasta. Com `boot_grava`, o que a
+        máquina gravar no disco de boot fica no arquivo."""
         self.pasta = Path(pasta)
         self.serial = self.pasta / "serial.txt"
         qemu = achar_qemu()
-        imagem.criar(self.pasta / "boot.img", arquivos)
+        if arquivos is not None:
+            imagem.criar(self.pasta / "boot.img", arquivos)
         # Caminhos relativos à pasta de trabalho evitam vírgulas e espaços nas opções.
         shutil.copyfile(achar_firmware(qemu), self.pasta / "code.fd")
         comando = [
@@ -60,7 +63,7 @@ class Maquina:
             "-device", "isa-debug-exit,iobase=0xf4,iosize=0x04",
             # Sem arquivo de variáveis, o firmware as guarda só na memória.
             "-drive", "if=pflash,format=raw,unit=0,readonly=on,file=code.fd",
-            "-drive", "format=raw,file=boot.img,snapshot=on",
+            "-drive", f"format=raw,file=boot.img,snapshot={'off' if boot_grava else 'on'}",
             *extras,
         ]
         self.erros = open(self.pasta / "qemu.txt", "wb")

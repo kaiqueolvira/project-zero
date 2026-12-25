@@ -75,6 +75,47 @@ fn pilha_que_cresce() {
     }
 }
 
+/// Medido no Windows com uma pilha de 1 MiB e a thread na página 255.
+#[test]
+fn garantia_da_pilha() {
+    let nova = || {
+        let mut m = Regioes::nova(BASE, 1 << 40);
+        let p = m.nova_pilha(0).unwrap();
+        (m, p, p.1 - 8)
+    };
+    let guardas = |m: &Regioes, base: u64| {
+        let mut e = base;
+        loop {
+            let c = m.consultar(e).unwrap();
+            if c.protecao == 0x104 {
+                return ((e - base) >> 12, c.tamanho >> 12);
+            }
+            e += c.tamanho;
+        }
+    };
+    for (pedido, valor, n) in [(1, 8192, 3), (8192, 8192, 3), (12288, 12288, 4), (20480, 20480, 6), (65536, 65536, 17), (500_000, 503_808, 124), (900_000, 901_120, 221)] {
+        let (mut m, p, sp) = nova();
+        assert_eq!(m.garantir_pilha(p.0, sp, pedido).unwrap().0, 0, "{pedido}");
+        assert_eq!(m.garantir_pilha(p.0, sp, 0).unwrap().0, valor);
+        assert_eq!(guardas(&m, p.0), (0xfe - n, n));
+    }
+    let (mut m, p, sp) = nova();
+    assert_eq!(m.garantir_pilha(p.0, sp, 1_040_000), Err(Falha::Parametro));
+    assert_eq!(m.garantir_pilha(p.0, sp, 0).unwrap().0, 0);
+    m.garantir_pilha(p.0, sp, 1_036_288).unwrap();
+    assert_eq!(guardas(&m, p.0), (1, 254));
+
+    // A pilha estoura quando a garantia já não cabe, e então sobra ela inteira para usar.
+    let (mut m, p, sp) = nova();
+    m.garantir_pilha(p.0, sp, 65536).unwrap();
+    for n in (17..=0xfd).rev() {
+        let e = p.0 + n * 0x1000;
+        assert_eq!(m.tocar(e, Acesso::Gravar, |_| false), Toque::Guarda);
+        assert_eq!(m.descer_pilha(p.0, e), n > 17, "{n}");
+    }
+    assert_eq!(m.consultar(p.0 + 0x1000).unwrap().tamanho, 0xff000);
+}
+
 /// Linhas medidas no Windows: que pedidos de visão cada handle aceita.
 #[test]
 fn permissoes_de_secao() {
@@ -136,4 +177,57 @@ fn codigos_de_excecao() {
         assert_eq!(cod(13, b), ACESSO, "{b:x?}");
     }
     assert_eq!([1, 3, 6, 12, 16, 19].map(|v| cod(v, &[])), [PASSO, PARADA, INSTRUCAO, ACESSO, VIRGULA_INVALIDA, VIRGULA_DIVISAO]);
+}
+
+/// Respostas medidas no Windows.
+#[test]
+fn vigia_de_gravacao() {
+    let mut m = Regioes::nova(BASE, 1 << 40);
+    let marcadas = |m: &mut Regioes| m.gravadas(BASE, 0x4000, 9, false).unwrap().0;
+    m.alocar(Some(BASE), 0x4000, EFETIVAR | RESERVAR | VIGIAR, ESCRITA).unwrap();
+    assert!(marcadas(&mut m).is_empty());
+
+    // O primeiro uso conta, mesmo só lendo. Depois de esquecer, só a gravação conta.
+    assert_eq!(m.na_tabela(BASE), NADA);
+    m.tocar(BASE, Acesso::Ler, |_| false);
+    assert_eq!((marcadas(&mut m), m.na_tabela(BASE)), (vec![BASE], ESCRITA));
+    m.esquecer_gravadas(BASE, 0x4000).unwrap();
+    assert_eq!(m.na_tabela(BASE), LEITURA);
+    m.tocar(BASE, Acesso::Ler, |_| false);
+    assert!(marcadas(&mut m).is_empty());
+    m.tocar(BASE, Acesso::Gravar, |_| false);
+    assert_eq!(marcadas(&mut m), [BASE]);
+
+    // Desfazer apaga a marca, mas não depois de uma troca de proteção.
+    m.tocar(BASE + 0x1000, Acesso::Gravar, |_| false);
+    m.proteger(BASE + 0x1000, 0x1000, LEITURA).unwrap();
+    m.liberar(BASE, 0x2000, DESFAZER).unwrap();
+    assert_eq!(marcadas(&mut m), [BASE + 0x1000]);
+
+    // Efetivar de novo com a mesma proteção não é uma troca: a marca ainda se perde.
+    m.tocar(BASE + 0x3000, Acesso::Gravar, |_| false);
+    m.alocar(Some(BASE + 0x3000), 0x1000, EFETIVAR, ESCRITA).unwrap();
+    m.liberar(BASE + 0x3000, 0x1000, DESFAZER).unwrap();
+    assert_eq!(marcadas(&mut m), [BASE + 0x1000]);
+
+    // Descartar só mexe na página se houver outra em uso nos mesmos 2 MiB.
+    for usa in [false, true] {
+        let mut m = Regioes::nova(BASE, 1 << 40);
+        m.alocar(Some(BASE), 0x4000, EFETIVAR | RESERVAR | VIGIAR, ESCRITA | basculante_comum::regioes::GUARDA).unwrap();
+        if usa {
+            m.tocar(BASE + 0x1000, Acesso::Ler, |_| false);
+        }
+        m.alocar(Some(BASE), 0x1000, DESCARTAR, ESCRITA).unwrap();
+        assert_eq!(m.tocar(BASE, Acesso::Ler, |_| false), Toque::Guarda);
+        assert_eq!(m.gravadas(BASE, 0x4000, 9, false).unwrap().0.contains(&BASE), usa);
+    }
+
+    // Tirar o acesso e devolver faz a próxima leitura ser outra vez o primeiro uso.
+    m.tocar(BASE + 0x2000, Acesso::Ler, |_| false);
+    m.esquecer_gravadas(BASE, 0x4000).unwrap();
+    m.proteger(BASE + 0x2000, 0x1000, NADA).unwrap();
+    m.proteger(BASE + 0x2000, 0x1000, ESCRITA).unwrap();
+    assert_eq!(m.na_tabela(BASE + 0x2000), NADA);
+    m.tocar(BASE + 0x2000, Acesso::Ler, |_| false);
+    assert_eq!(marcadas(&mut m), [BASE + 0x2000]);
 }

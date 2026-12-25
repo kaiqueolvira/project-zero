@@ -116,6 +116,7 @@ extern "C" fn inicio(_: u64) -> ! {
         }
         let a: [u64; 5] = core::array::from_fn(|_| ler().0);
         let e = AQUI.wrapping_add(a[0]);
+        let mut achadas = [0u64; 6];
         let r = match tipo {
             0 => alocar_em(e, a[1], a[2] as u32, a[3] as u32),
             1 => liberar(e, a[1], a[2] as u32),
@@ -133,6 +134,20 @@ extern "C" fn inicio(_: u64) -> ! {
                 mapear(h, a[1] as u32, a[2], a[3], AQUI.wrapping_add(a[4]))
             }
             7 => desmapear(e),
+            8 => {
+                let mut l = [0u64; 512];
+                let r = gravadas(e, a[1], &mut l[..a[2] as usize], a[3] != 0);
+                if r >= 0 {
+                    achadas = l[..r as usize].iter().fold([0; 6], |mut m, p| {
+                        let i = (p - AQUI) / 0x1000;
+                        assert!(p % 0x1000 == 0);
+                        m[(i / 64) as usize] |= 1 << (i % 64);
+                        m
+                    });
+                }
+                r
+            }
+            9 => esquecer_gravadas(e, a[1]),
             _ => panic!("arquivo estragado"),
         };
         let mut nosso = [0u64; 8];
@@ -145,6 +160,7 @@ extern "C" fn inicio(_: u64) -> ! {
             nosso[1..].copy_from_slice(&v);
         } else {
             nosso[1] = r as u64;
+            nosso[2..].copy_from_slice(&achadas);
         }
         let mut dele = [0u64; 8];
         let (codigo, mut fim) = ler();

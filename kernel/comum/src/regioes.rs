@@ -9,11 +9,14 @@ use alloc::vec::Vec;
 
 /// Reservas começam em múltiplos disto.
 pub const GRANULO: u64 = 0x1_0000;
+const BLOCO: u64 = 0x20_0000;
 
 /// Pilha de uma thread que não pede tamanho.
 pub const PILHA_COMUM: u64 = 1 << 20;
 const TOPO_DA_PILHA: u64 = 2;
 const GUARDAS: u64 = 3;
+/// Menor espaço que uma thread pode guardar para tratar o estouro da pilha.
+const MENOR_GARANTIA: u64 = 2 * PAGINA;
 
 pub const EFETIVAR: u32 = 0x1000;
 pub const RESERVAR: u32 = 0x2000;
@@ -24,7 +27,7 @@ pub const DESCARTAR: u32 = 0x8_0000;
 /// Tenta recuperar o que foi descartado.
 pub const RECUPERAR: u32 = 0x100_0000;
 pub const DO_ALTO: u32 = 0x10_0000;
-/// Aceito só junto com reserva; o acompanhamento de escritas ainda não existe.
+/// Anota as páginas gravadas. Só junto com reserva.
 pub const VIGIAR: u32 = 0x20_0000;
 
 pub const NADA: u32 = 0x01;
@@ -99,6 +102,24 @@ pub enum Toque {
     Copia,
 }
 
+/// Páginas de uma reserva criada com `VIGIAR`.
+#[derive(Default)]
+struct Vigia {
+    /// As que estão prontas para uso. Tirar o acesso ou pôr a guarda desfaz isso.
+    usadas: BTreeSet<u64>,
+    /// As gravadas desde a última vez que o programa mandou esquecer. Desfazer ou descartar a
+    /// página ainda tira daqui.
+    novas: BTreeSet<u64>,
+    /// As gravadas antes de uma troca de proteção: só saem quando o programa manda esquecer.
+    gravadas: BTreeSet<u64>,
+}
+
+impl Vigia {
+    fn tem(&self, p: u64) -> bool {
+        self.novas.contains(&p) || self.gravadas.contains(&p)
+    }
+}
+
 struct Reserva {
     fim: u64,
     protecao: u32,
@@ -107,12 +128,34 @@ struct Reserva {
     /// Páginas usadas ou com proteção escolhida depois da reserva. O Windows as trata diferente
     /// das que ninguém mexeu ainda.
     mexidas: BTreeSet<u64>,
+    /// Blocos de 2 MiB em que alguma página desta reserva já foi mexida, mesmo que desfeita depois.
+    blocos: BTreeSet<u64>,
     visao: Option<Visao>,
     /// Páginas da visão que já foram copiadas e são só deste processo.
     particulares: BTreeSet<u64>,
+    /// Só em pilhas: bytes que a thread pediu para tratar o estouro, ou zero.
+    garantia: u64,
+    /// Só em pilhas: até onde a thread já desceu.
+    limite: u64,
+    vigia: Option<Vigia>,
 }
 
 impl Reserva {
+    /// Páginas de guarda da pilha: as da garantia e a que dá o aviso.
+    fn guardas(&self) -> u64 {
+        if self.garantia == 0 { GUARDAS } else { self.garantia / PAGINA + 1 }
+    }
+
+    /// Uma página vigiada foi usada. A primeira leitura só conta com a proteção comum de gravação.
+    fn anotar(&mut self, p: u64, a: Acesso) {
+        let comum = self.em(p) & 0xff == ESCRITA;
+        if let Some(v) = &mut self.vigia {
+            if v.usadas.insert(p) && comum || a == Acesso::Gravar {
+                v.novas.insert(p);
+            }
+        }
+    }
+
     /// O tipo de cache é da reserva inteira; o pedido para uma parte dela não muda isso.
     fn com_cache(&self, p: u32) -> u32 {
         const CACHE: u32 = SEM_CACHE | COMBINADA;
@@ -170,9 +213,27 @@ impl Reserva {
         }
     }
 
-    fn trocar_protecao(&mut self, inicio: u64, fim: u64, protecao: u32) {
+    fn usar_blocos(&mut self, inicio: u64, fim: u64) {
+        self.blocos.extend(inicio / BLOCO..fim.div_ceil(BLOCO));
+    }
+
+    /// `igual` diz que nada muda no trecho; então a vigia continua como está.
+    fn trocar_protecao(&mut self, inicio: u64, fim: u64, protecao: u32, igual: bool) {
         self.por(inicio, fim, self.com_cache(protecao));
         self.mexidas.extend((inicio..fim).step_by(PAGINA as usize));
+        self.usar_blocos(inicio, fim);
+        // Com cache especial não há guarda, e tirar o acesso não desfaz o primeiro uso.
+        let comum = self.protecao & (SEM_CACHE | COMBINADA) == 0;
+        if let Some(v) = &mut self.vigia {
+            if !igual {
+                let ficam: Vec<u64> = v.novas.range(inicio..fim).copied().collect();
+                ficam.iter().for_each(|p| _ = v.novas.remove(p));
+                v.gravadas.extend(ficam);
+            }
+            if comum && (protecao & 0xff == NADA || protecao & GUARDA != 0) {
+                v.usadas.retain(|p| !(inicio..fim).contains(p));
+            }
+        }
         let copia = protecao & (COPIA | EXECUCAO_COPIA);
         if copia != 0 {
             // O que já foi copiado não precisa ser copiado de novo.
@@ -301,9 +362,20 @@ impl Regioes {
         }
         if descarta {
             let (inicio, fim) = self.paginas(endereco.unwrap_or(0), tamanho)?;
+            // Em um bloco de 2 MiB sem nenhuma página em uso, descartar não mexe em nada (medido).
+            let blocos = inicio / BLOCO..fim.div_ceil(BLOCO);
+            let usados: BTreeSet<u64> =
+                self.reservas.values().flat_map(|r| r.blocos.range(blocos.clone())).copied().collect();
             let r = self.da_reserva(inicio, fim)?;
-            if r.pedacos(inicio, fim).iter().any(|p| p.2 == 0) {
+            let pedacos = r.pedacos(inicio, fim);
+            if r.vigia.is_none() && pedacos.iter().any(|p| p.2 == 0) {
                 return Err(Falha::Endereco);
+            }
+            if let Some(v) = r.vigia.as_mut().filter(|_| tipo == DESCARTAR) {
+                v.novas.retain(|p| !(inicio..fim).contains(p));
+                for (i, f, _) in pedacos.iter().filter(|p| p.2 != 0) {
+                    r.mexidas.extend((*i..*f).step_by(PAGINA as usize).filter(|p| usados.contains(&(p / BLOCO))));
+                }
             }
             // Nunca guardamos o que foi descartado.
             return if tipo == RECUPERAR { Err(Falha::Ocupado) } else { Ok((inicio, fim)) };
@@ -326,7 +398,7 @@ impl Regioes {
             }
             self.reservas.insert(
                 inicio,
-                Reserva { fim, protecao, trechos: [(inicio, efetivada)].into(), mexidas: BTreeSet::new(), visao: None, particulares: BTreeSet::new() },
+                Reserva { fim, protecao, trechos: [(inicio, efetivada)].into(), mexidas: BTreeSet::new(), blocos: BTreeSet::new(), visao: None, particulares: BTreeSet::new(), garantia: 0, limite: 0, vigia: (tipo & VIGIAR != 0).then(Vigia::default) },
             );
             return Ok((inicio, fim));
         }
@@ -335,7 +407,9 @@ impl Regioes {
         if !r.aceita(protecao) {
             return Err(Falha::Parametro);
         }
-        r.trocar_protecao(inicio, fim, protecao);
+        let nova = r.com_cache(protecao);
+        let igual = r.pedacos(inicio, fim).iter().all(|p| p.2 == 0 || p.2 == nova);
+        r.trocar_protecao(inicio, fim, protecao, igual);
         Ok((inicio, fim))
     }
 
@@ -368,8 +442,16 @@ impl Regioes {
             self.reservas.remove(&base);
         } else {
             let r = self.da_reserva(inicio, fim).map_err(|_| Falha::Parametro)?;
+            // Só o que estava efetivado, para um trecho enorme e vazio não custar nada.
+            for (i, f, _) in r.pedacos(inicio, fim).into_iter().filter(|p| p.2 != 0) {
+                r.usar_blocos(i, f);
+            }
             r.por(inicio, fim, 0);
             r.mexidas.retain(|p| !(inicio..fim).contains(p));
+            if let Some(v) = &mut r.vigia {
+                v.usadas.retain(|p| !(inicio..fim).contains(p));
+                v.novas.retain(|p| !(inicio..fim).contains(p));
+            }
         }
         Ok((inicio, fim))
     }
@@ -394,7 +476,7 @@ impl Regioes {
             return Err(Falha::Endereco);
         }
         let antes = r.em(inicio);
-        r.trocar_protecao(inicio, fim, protecao);
+        r.trocar_protecao(inicio, fim, protecao, false);
         Ok((antes, inicio, fim))
     }
 
@@ -427,6 +509,62 @@ impl Regioes {
         })
     }
 
+    /// Proteção que a página deve ter na tabela agora. Página vigiada fica sem acesso até ser usada
+    /// e sem gravação até ser anotada, para o primeiro uso e a primeira gravação serem percebidos.
+    pub fn na_tabela(&self, endereco: u64) -> u32 {
+        let p = baixo(endereco, PAGINA);
+        let Some((_, r)) = self.dona(p) else { return 0 };
+        let protecao = r.em(p);
+        let grava = protecao & (ESCRITA | EXECUCAO_ESCRITA);
+        match &r.vigia {
+            Some(v) if protecao != 0 && !v.usadas.contains(&p) => NADA,
+            Some(v) if !v.tem(p) => protecao & !grava | grava >> 1,
+            _ => protecao,
+        }
+    }
+
+    fn vigia(&mut self, endereco: u64, tamanho: u64) -> Result<(u64, u64, &mut Vigia), Falha> {
+        if tamanho == 0 {
+            return Err(Falha::Parametro);
+        }
+        let (inicio, fim) = self.paginas(endereco, tamanho)?;
+        let r = self.da_reserva(inicio, fim).map_err(|_| Falha::Parametro)?;
+        Ok((inicio, fim, r.vigia.as_mut().ok_or(Falha::Parametro)?))
+    }
+
+    /// Páginas gravadas no trecho, em ordem, até `cabem`. Com `esquecer`, as devolvidas deixam de
+    /// contar. Devolve também o trecho mudado.
+    pub fn gravadas(
+        &mut self,
+        endereco: u64,
+        tamanho: u64,
+        cabem: u64,
+        esquecer: bool,
+    ) -> Result<(Vec<u64>, u64, u64), Falha> {
+        let (inicio, fim, v) = self.vigia(endereco, tamanho)?;
+        if cabem == 0 {
+            return Err(Falha::Parametro);
+        }
+        let n = usize::try_from(cabem).unwrap_or(usize::MAX);
+        let todas: BTreeSet<u64> = v.gravadas.range(inicio..fim).chain(v.novas.range(inicio..fim)).copied().collect();
+        let r: Vec<u64> = todas.into_iter().take(n).collect();
+        if esquecer {
+            for p in &r {
+                v.gravadas.remove(p);
+                v.novas.remove(p);
+            }
+        }
+        Ok((r, inicio, fim))
+    }
+
+    /// Nenhuma página do trecho conta mais como gravada. Devolve o trecho.
+    pub fn esquecer_gravadas(&mut self, endereco: u64, tamanho: u64) -> Result<(u64, u64), Falha> {
+        let (inicio, fim, v) = self.vigia(endereco, tamanho)?;
+        v.gravadas.retain(|p| !(inicio..fim).contains(p));
+        v.novas.retain(|p| !(inicio..fim).contains(p));
+        Ok((inicio, fim))
+    }
+
     /// `virgem` diz se a página da seção, na posição dada, ainda não existe e nunca poderá ser
     /// escrita por ninguém. Nesse caso uma visão de cópia já recebe a sua no primeiro toque.
     pub fn tocar(
@@ -442,12 +580,15 @@ impl Regioes {
         if protecao == 0 {
             return Toque::Violacao;
         }
+        r.usar_blocos(p, p + PAGINA);
         // Em página já mexida, gravar onde não pode é percebido antes da guarda. No resto, a
         // guarda vem primeiro.
         let certo = permite(protecao, a);
         if protecao & GUARDA != 0 && (certo || a != Acesso::Gravar || !r.mexidas.contains(&p)) {
             r.por(p, p + PAGINA, protecao & !GUARDA);
-            r.mexidas.insert(p);
+            if !r.mexidas.insert(p) {
+                r.anotar(p, Acesso::Ler);
+            }
             return Toque::Guarda;
         }
         let copia = protecao & (COPIA | EXECUCAO_COPIA) != 0 && !r.particulares.contains(&p);
@@ -459,9 +600,17 @@ impl Regioes {
             r.por(p, p + PAGINA, de_copia(protecao));
         }
         if !certo {
+            match (a, &mut r.vigia) {
+                _ if protecao & 0xff == NADA => {}
+                (Acesso::Executar, _) => r.anotar(p, a),
+                // Em página nunca mexida, a gravação recusada também vale como primeiro uso.
+                (Acesso::Gravar, Some(v)) if !r.mexidas.contains(&p) => _ = v.usadas.insert(p),
+                _ => {}
+            }
             return Toque::Violacao;
         }
         r.mexidas.insert(p);
+        r.anotar(p, a);
         if copiou { Toque::Copia } else { Toque::Certo }
     }
 
@@ -531,7 +680,13 @@ impl Regioes {
         let guarda = topo - (TOPO_DA_PILHA + GUARDAS) * PAGINA;
         self.alocar(Some(guarda), (TOPO_DA_PILHA + GUARDAS) * PAGINA, EFETIVAR, ESCRITA)?;
         self.proteger(guarda, GUARDAS * PAGINA, ESCRITA | GUARDA)?;
+        self.reservas.get_mut(&base).expect("criada").limite = guarda + GUARDAS * PAGINA;
         Ok((base, topo))
+    }
+
+    /// Páginas de guarda da pilha que começa em `base`.
+    pub fn guardas(&self, base: u64) -> u64 {
+        self.reservas.get(&base).map_or(GUARDAS, Reserva::guardas)
     }
 
     /// A thread dona da pilha tocou em `pagina`, que era de guarda. A guarda desce; falso quer
@@ -539,14 +694,46 @@ impl Regioes {
     pub fn descer_pilha(&mut self, base: u64, pagina: u64) -> bool {
         // A última página nunca é efetivada.
         let ultima = base + PAGINA;
-        let de = pagina.saturating_sub(GUARDAS * PAGINA);
-        if de >= ultima {
-            return self.alocar(Some(de), pagina - de, EFETIVAR, ESCRITA | GUARDA).is_ok();
+        let n = self.guardas(base) * PAGINA;
+        let de = pagina.saturating_sub(n);
+        if let Some(r) = self.reservas.get_mut(&base) {
+            r.limite = pagina;
         }
-        if pagina > ultima {
-            _ = self.alocar(Some(ultima), pagina - ultima, EFETIVAR, ESCRITA);
+        if de >= ultima {
+            return self.alocar(Some(de), n, EFETIVAR, ESCRITA | GUARDA).is_ok();
+        }
+        // Só com a guarda já no fim é que ela inteira vira espaço de uso. Tocar fora de ordem pode
+        // estourar antes disso, e então nada mais muda.
+        if self.reservas.get(&base).is_some_and(|r| r.em(ultima) != 0) {
+            _ = self.alocar(Some(ultima), n, EFETIVAR, ESCRITA);
         }
         false
+    }
+
+    /// Muda o espaço que a thread terá para tratar o estouro da pilha. `atual` é onde ela está
+    /// agora. Devolve o valor anterior e o trecho mudado. Pedir zero só consulta.
+    pub fn garantir_pilha(
+        &mut self,
+        base: u64,
+        atual: u64,
+        pedido: u64,
+    ) -> Result<(u64, u64, u64), Falha> {
+        let r = self.reservas.get_mut(&base).ok_or(Falha::Endereco)?;
+        let antes = r.garantia;
+        let pedido = pedido.next_multiple_of(PAGINA).max(MENOR_GARANTIA) * u64::from(pedido != 0);
+        if pedido <= antes {
+            return Ok((antes, base, base));
+        }
+        let n = (pedido / PAGINA + 1) * PAGINA;
+        let de = r.limite.saturating_sub(n).max(base + PAGINA);
+        // A página em uso agora não pode virar guarda.
+        if de + n > baixo(atual, PAGINA) {
+            return Err(Falha::Parametro);
+        }
+        r.garantia = pedido;
+        r.limite = de + n;
+        self.alocar(Some(de), n, EFETIVAR, ESCRITA | GUARDA)?;
+        Ok((antes, de, de + n))
     }
 
     // --- visões de seções ---
@@ -578,8 +765,12 @@ impl Regioes {
                 protecao,
                 trechos: [(inicio, protecao)].into(),
                 mexidas: BTreeSet::new(),
+                blocos: BTreeSet::new(),
                 visao: Some(visao),
                 particulares: BTreeSet::new(),
+                garantia: 0,
+                limite: 0,
+                vigia: None,
             },
         );
         Ok(inicio)
@@ -616,6 +807,8 @@ pub fn acesso_aberto(pedido: u32) -> u32 {
 pub struct Secao {
     pub tamanho: u64,
     pub protecao: u32,
+    /// Objeto com o conteúdo, quando ele é de um arquivo e pode servir a várias seções; senão, zero.
+    pub dados: u32,
 }
 
 impl Secao {
@@ -624,7 +817,7 @@ impl Secao {
         if !aceitas.contains(&protecao) || tamanho == 0 {
             return Err(Falha::Parametro);
         }
-        Ok(Secao { tamanho, protecao })
+        Ok(Secao { tamanho, protecao, dados: 0 })
     }
 
     /// Direitos de um handle que nasce com esta proteção: consultar, ler e os comuns a todo objeto.

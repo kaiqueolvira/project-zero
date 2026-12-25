@@ -1,4 +1,4 @@
-use basculante_comum::config::{Config, Motivo};
+use basculante_comum::config::{escolher_modo, Config, Entrada, Linha, Motivo, Tamanho};
 use basculante_comum::elf::{Elf, Erro as ErroElf};
 use basculante_comum::paginas::{self, Memoria, *};
 use basculante_comum::quadros::Quadros;
@@ -44,6 +44,40 @@ fn config_ruim() {
     assert_eq!(Config::ler(&[0xff]).unwrap_err().motivo, Motivo::NaoEUtf8);
     let muitas: String = (0..10).map(|i| format!("[e{i}]\nkernel=x\n")).collect();
     assert_eq!(motivo(&muitas), (19, Motivo::EntradasDemais));
+}
+
+#[test]
+fn editar_uma_entrada() {
+    let c = Config::ler("lembrar = sim\n[a]\nkernel = x\nopcoes = teste\ntela = 800x600".as_bytes()).unwrap();
+    let mut e = c.entradas()[0];
+    assert!(c.lembrar);
+    assert_eq!(Entrada::CHAVES.map(|k| e.valor(k)), ["x", "", "teste", "800x600"]);
+    assert_eq!((e.mudar("opcoes", "teste ruim"), e.mudar("kernel", ""), e.mudar("tela", "0x5")), (Err(Motivo::ValorInvalido), Err(Motivo::SemKernel), Err(Motivo::ValorInvalido)));
+    assert_eq!(e, c.entradas()[0], "um erro não muda nada");
+    assert_eq!((e.mudar("opcoes", "falha"), e.mudar("kernel", "y"), e.mudar("tela", "")), (Ok(()), Ok(()), Ok(())));
+    assert_eq!((e.kernel, e.teste, e.falha, e.tela), ("y", false, true, None));
+    for (t, m) in [("lembrar = talvez", Motivo::ValorInvalido), ("[a]\ntela = 800", Motivo::ValorInvalido), ("[a]\ntela = 800x99999", Motivo::ValorInvalido), ("lembrar=sim\nlembrar=sim", Motivo::ChaveRepetida)] {
+        assert_eq!(motivo(t).1, m, "{t}");
+    }
+}
+
+#[test]
+fn linha_editada() {
+    let mut l = Linha::nova("aé");
+    assert!(l.por('日') && !l.por('\n') && l.apagar() && l.apagar());
+    assert_eq!(l.texto(), "a");
+    assert!(l.apagar() && !l.apagar());
+    let l = Linha::nova(&"é".repeat(Linha::MAXIMO));
+    assert_eq!(l.texto().len(), Linha::MAXIMO);
+    let mut l = Linha::nova(&format!("a{}", "é".repeat(Linha::MAXIMO)));
+    assert!(l.texto().len() == Linha::MAXIMO - 1 && !l.por('é') && l.por('b'));
+}
+
+#[test]
+fn modo_de_video() {
+    let modos = [(1024, 768), (640, 480), (800, 600), (1280, 720), (800, 600)];
+    let m = |l, a| escolher_modo(Tamanho { largura: l, altura: a }, (0..).zip(modos.map(|(l, a)| Tamanho { largura: l, altura: a })));
+    assert_eq!([m(800, 600), m(1024, 768), m(1100, 700), m(9999, 9999), m(639, 480)], [Some(2), Some(0), Some(2), Some(3), None]);
 }
 
 // --- B01: leitor de ELF ---
@@ -237,8 +271,8 @@ fn acpi_tabelas() {
     let mut c = Vec::new();
     c.extend(0xfee0_0000u32.to_le_bytes());
     c.extend(1u32.to_le_bytes());
-    for ligado in [1u8, 1, 0] {
-        c.extend([0, 8, 0, 0, ligado, 0, 0, 0]);
+    for (local, ligado) in [(0, 1u8), (1, 1), (2, 0)] {
+        c.extend([0, 8, 0, local, ligado, 0, 0, 0]);
     }
     c.extend([1, 12, 0, 0, 0, 0, 0xc0, 0xfe, 0, 0, 0, 0]);
     c.extend([2, 10, 0, 9, 9, 0, 0, 0, 13, 0]);
@@ -247,6 +281,13 @@ fn acpi_tabelas() {
     assert_eq!((r.local, r.processadores), (0xfee0_0000, 2));
     assert_eq!(r.entrada_saida, Some((0xfec0_0000, 0)));
     assert_eq!(r.trocas[0], acpi::Troca { irq: 9, entrada: 9, ativo_baixo: false, por_nivel: true });
+    // Número de 32 bits: um repetido, um desligado e um novo.
+    for (local, ligado) in [(0u32, 1u32), (299, 0), (300, 1)] {
+        c.extend([9, 16, 0, 0]);
+        [local, ligado, 7].iter().for_each(|v| c.extend(v.to_le_bytes()));
+    }
+    let r = acpi::controladores(&tabela(b"APIC", &c)).unwrap();
+    assert_eq!((r.processadores, &r.locais[..3]), (3, &[0, 1, 300][..]));
     // Item de tamanho zero não pode prender o leitor.
     assert_eq!(acpi::controladores(&tabela(b"APIC", &[0; 12])), None);
 

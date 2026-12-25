@@ -123,7 +123,7 @@ pub fn ligar_linha(c: &Controladores, irq: u8, vetor: u8, da_acpi: bool) -> Resu
     let n = entrada.checked_sub(primeira).filter(|n| *n < 120).ok_or("linha fora da faixa")?;
     let baixo = u32::from(troca.map_or(da_acpi, |t| t.ativo_baixo)) << 13;
     let nivel = u32::from(troca.map_or(da_acpi, |t| t.por_nivel)) << 15;
-    gravar(0x11 + n * 2, u32::from(relogio::identidade()) << 24);
+    gravar(0x11 + n * 2, relogio::destino() << 24);
     gravar(0x10 + n * 2, u32::from(vetor) | baixo | nivel);
     Ok(())
 }

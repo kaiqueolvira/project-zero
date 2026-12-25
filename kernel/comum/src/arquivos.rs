@@ -4,7 +4,8 @@
 
 use crate::cache::Disco;
 use crate::volume::{Falha, Item, Volume, ARQUIVO, OCULTO, PASTA, SISTEMA, SO_LEITURA};
-use alloc::collections::BTreeMap;
+use crate::regioes::{ESCRITA, EXECUCAO, EXECUCAO_ESCRITA};
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
 
 type R<T> = Result<T, Falha>;
@@ -66,11 +67,62 @@ pub struct Arquivos<D> {
     pub v: Volume<D>,
     abertos: BTreeMap<u32, Aberto>,
     proximo: u32,
+    /// Arquivos com conteúdo mapeado na memória.
+    mapeados: BTreeSet<u32>,
+    /// Diferencia este volume dos outros; quem monta escolhe.
+    pub marca: u32,
 }
 
 impl<D: Disco> Arquivos<D> {
     pub fn novo(v: Volume<D>) -> Self {
-        Arquivos { v, abertos: BTreeMap::new(), proximo: 0 }
+        Arquivos { v, abertos: BTreeMap::new(), proximo: 0, mapeados: BTreeSet::new(), marca: 0 }
+    }
+
+    /// Prepara um arquivo aberto para uma seção: confere o acesso e, se o tamanho pedido passa do
+    /// arquivo, aumenta-o. Zero quer dizer o arquivo inteiro. Devolve o arquivo e o tamanho.
+    pub fn para_mapear(&mut self, a: u32, protecao: u32, tamanho: u64) -> R<(u32, u64)> {
+        let x = self.aberto(a)?;
+        let grava = protecao & (ESCRITA | EXECUCAO_ESCRITA) != 0;
+        let precisa = LER_DADOS
+            | if grava { GRAVAR_DADOS } else { 0 }
+            | if protecao >= EXECUCAO { EXECUTAR } else { 0 };
+        let no = x.no;
+        if precisa & !x.acesso != 0 || self.v.item(no).pasta() {
+            return Err(Falha::AcessoNegado);
+        }
+        let atual = self.v.item(no).tamanho;
+        if tamanho == 0 && atual == 0 {
+            return Err(Falha::Vazio);
+        }
+        if tamanho > atual {
+            if !grava {
+                return Err(Falha::SemMemoria);
+            }
+            // Um tamanho impossível tem aqui outro erro (medido).
+            self.definir_tamanho(a, tamanho).map_err(|e| if e == Falha::Grande { Falha::SemMemoria } else { e })?;
+        }
+        Ok((no, if tamanho == 0 { atual } else { tamanho }))
+    }
+
+    /// Mantém o arquivo no volume, mesmo sem ninguém com ele aberto, até `largar`.
+    pub fn segurar(&mut self, no: u32) {
+        self.v.segurar(no);
+        self.mapeados.insert(no);
+    }
+
+    pub fn largar(&mut self, no: u32) -> R<()> {
+        self.mapeados.remove(&no);
+        self.v.desligar_da_memoria(no);
+        self.soltar(no)
+    }
+
+    /// Se algum arquivo está mapeado.
+    pub fn tem_mapeados(&self) -> bool {
+        !self.mapeados.is_empty()
+    }
+
+    pub fn no(&self, a: u32) -> R<u32> {
+        Ok(self.aberto(a)?.no)
     }
 
     /// Quantos estão abertos.
@@ -181,6 +233,9 @@ impl<D: Disco> Arquivos<D> {
         // Refazer conta como gravar para os outros que o têm aberto.
         self.combina(no, acesso | if refaz { GRAVAR_DADOS } else { 0 }, compartilha)?;
         if refaz {
+            if self.mapeados.contains(&no) {
+                return Err(Falha::Mapeado);
+            }
             self.v.definir_tamanho(no, 0)?;
             let mantem = if d == CriarSempre { atributos } else { antes };
             self.v.mudar_atributos(no, mantem | ARQUIVO)?;
@@ -203,14 +258,19 @@ impl<D: Disco> Arquivos<D> {
         if x.excluir_ao_fechar && self.v.pode_apagar(x.no).is_ok() {
             self.v.condenar(x.no, true);
         }
-        if self.v.aberturas(x.no) == 1 && self.v.condenado(x.no) {
+        self.soltar(x.no)
+    }
+
+    /// Um uso a menos. O último leva embora o que estava marcado para sair.
+    fn soltar(&mut self, no: u32) -> R<()> {
+        if self.v.aberturas(no) == 1 && self.v.condenado(no) {
             // Uma pasta pode ter ganhado algo depois de ser marcada.
-            if let Err(e) = self.v.apagar(x.no) {
-                self.v.fechar(x.no)?;
+            if let Err(e) = self.v.apagar(no) {
+                self.v.fechar(no)?;
                 return if e == Falha::Disco { Err(e) } else { Ok(()) };
             }
         }
-        self.v.fechar(x.no)
+        self.v.fechar(no)
     }
 
     /// Tamanho do conteúdo; o de uma pasta é zero.
@@ -285,6 +345,9 @@ impl<D: Disco> Arquivos<D> {
         let no = self.com(a, GRAVAR_DADOS)?;
         if self.v.item(no).pasta() {
             return Err(Falha::Parametro);
+        }
+        if n < self.v.item(no).tamanho && self.mapeados.contains(&no) {
+            return Err(Falha::Mapeado);
         }
         self.v.definir_tamanho(no, n)?;
         let antes = self.v.item(no).atributos;
@@ -405,7 +468,7 @@ impl<D: Disco> Arquivos<D> {
             }
             if substituir {
                 if let Ok(alvo) = x.v.abrir(para) {
-                    let (i, usos) = (x.v.item(alvo).atributos, x.v.aberturas(alvo));
+                    let (i, usos) = (x.v.item(alvo).atributos, x.v.aberturas_de_programas(alvo));
                     x.v.fechar(alvo)?;
                     if alvo != no && (i & (PASTA | SO_LEITURA) != 0 || usos > 1) {
                         return Err(Falha::AcessoNegado);

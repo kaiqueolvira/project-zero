@@ -57,6 +57,10 @@ pub enum Falha {
     SoArquivo,
     /// Leitura depois do fim.
     Fim,
+    /// Um arquivo sem nada não pode ser mapeado.
+    Vazio,
+    /// Um arquivo mapeado não encolhe.
+    Mapeado,
     SemMemoria,
     /// O volume não aceita gravações.
     SoLeitura,
@@ -77,6 +81,8 @@ impl Falha {
             Falha::EmUso => 32,
             Falha::SemMemoria => 8,
             Falha::Fim => 38,
+            Falha::Vazio => 1006,
+            Falha::Mapeado => 1224,
             Falha::ArquivoExiste => 80,
             Falha::Parametro | Falha::DentroDeSi => 87,
             Falha::Cheio => 112,
@@ -249,6 +255,8 @@ struct No {
     apagado: bool,
     /// Alguém pediu que saia ao ser fechado por todos. Até lá ninguém mais entra.
     condenado: bool,
+    /// Uma das aberturas é só do conteúdo mapeado na memória.
+    mapeado: bool,
 }
 
 /// O que há em uma pasta.
@@ -1296,7 +1304,7 @@ impl<D: Disco> Volume<D> {
             self.cadeia(item.primeiro, item.contiguo, if item.pasta() && !self.exfat_e() { 0 } else { item.tamanho })?
         };
         self.proximo_no += 1;
-        self.nos.insert(self.proximo_no, No { item, dados, grupos, aberturas: 1, mudou: false, apagado: false, condenado: false });
+        self.nos.insert(self.proximo_no, No { item, dados, grupos, aberturas: 1, mudou: false, apagado: false, condenado: false, mapeado: false });
         Ok(self.proximo_no)
     }
 
@@ -1361,7 +1369,7 @@ impl<D: Disco> Volume<D> {
             return Err(e);
         }
         self.proximo_no += 1;
-        self.nos.insert(self.proximo_no, No { item, dados: None, grupos, aberturas: 1, mudou: false, apagado: false, condenado: false });
+        self.nos.insert(self.proximo_no, No { item, dados: None, grupos, aberturas: 1, mudou: false, apagado: false, condenado: false, mapeado: false });
         Ok(self.proximo_no)
     }
 
@@ -1376,6 +1384,24 @@ impl<D: Disco> Volume<D> {
             (item.curto, item.caixa, so_curto) = (curto, caixa.unwrap_or(0), caixa.is_some());
         }
         self.guardar(pasta, item, so_curto)
+    }
+
+    /// O conteúdo de um arquivo já aberto passa a ser usado pela memória.
+    pub fn segurar(&mut self, n: u32) {
+        let no = self.nos.get_mut(&n).expect("nó aberto");
+        assert!(!no.mapeado, "um uso pela memória por arquivo");
+        no.mapeado = true;
+        no.aberturas += 1;
+    }
+
+    /// Desfaz `segurar`. Quem chama ainda precisa fechar.
+    pub fn desligar_da_memoria(&mut self, n: u32) {
+        self.nos.get_mut(&n).expect("nó aberto").mapeado = false;
+    }
+
+    /// Quantas vezes o arquivo está aberto, sem contar o uso pela memória.
+    pub fn aberturas_de_programas(&self, n: u32) -> u32 {
+        self.no(n).aberturas - u32::from(self.no(n).mapeado)
     }
 
     pub fn fechar(&mut self, n: u32) -> R<()> {
@@ -1682,6 +1708,8 @@ impl<D: Disco> Volume<D> {
         Self::conferir_nome(&nome)?;
         let pasta = pastas.last().expect("tem a raiz").clone();
         let alvo = self.achar(&pasta, &nome)?.filter(|a| a.chave() != antigo.chave());
+        // Quem só está na memória perde o nome, e as visões ficam com o conteúdo antigo.
+        let mut na_memoria = None;
         if let Some(a) = &alvo {
             if !substituir {
                 return Err(Falha::JaExiste);
@@ -1689,8 +1717,11 @@ impl<D: Disco> Volume<D> {
             if a.pasta() {
                 return Err(Falha::EPasta);
             }
-            if self.nos.values().any(|x| x.item.chave() == a.chave() && !x.apagado) {
-                return Err(Falha::EmUso);
+            if let Some((k, x)) = self.nos.iter().find(|(_, x)| x.item.chave() == a.chave() && !x.apagado) {
+                if !x.mapeado || x.aberturas > 1 {
+                    return Err(Falha::EmUso);
+                }
+                na_memoria = Some(*k);
             }
         }
         self.sujar()?;
@@ -1698,13 +1729,19 @@ impl<D: Disco> Volume<D> {
         let mut sobra = Vec::new();
         if let Some(a) = alvo {
             // A descrição do outro passa a apontar para este conteúdo, de uma vez só.
-            sobra = self.cadeia(a.primeiro, a.contiguo, a.tamanho)?;
+            if na_memoria.is_none() {
+                sobra = self.cadeia(a.primeiro, a.contiguo, a.tamanho)?;
+            }
             (item.nome, item.curto, item.caixa, item.lugares) = (a.nome, a.curto, a.caixa, a.lugares);
             self.no_saindo(n, true);
             let foi = self.levar();
             self.no_saindo(n, false);
             foi?;
             self.atualizar(&item)?;
+            if let Some(k) = na_memoria {
+                // O espaço dele volta quando a memória o largar.
+                self.nos.get_mut(&k).expect("nó aberto").apagado = true;
+            }
         } else {
             self.levar()?;
             item.nome = nome;

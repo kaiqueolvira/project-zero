@@ -145,6 +145,10 @@ pub fn criar_thread(f: extern "C" fn(u64) -> !, argumento: u64) -> i64 {
 pub fn criar_suspensa(f: extern "C" fn(u64) -> !, argumento: u64, pilha: u64) -> i64 {
     chamar(13, f as *const () as u64, argumento, pilha, 1)
 }
+/// Bytes guardados para tratar o estouro da pilha desta thread. Zero só consulta. Devolve o anterior.
+pub fn garantir_pilha(n: u64) -> i64 {
+    chamar(113, n, 0, 0, 0)
+}
 pub fn suspender(h: i64) -> i64 {
     chamar(35, h as u64, 0, 0, 0)
 }
@@ -213,8 +217,24 @@ pub fn consultar(e: u64) -> Result<[u64; 7], i64> {
         e => Err(e),
     }
 }
+/// Páginas gravadas de um trecho reservado com vigia, até encher `lista`. Devolve quantas são.
+pub fn gravadas(e: u64, tamanho: u64, lista: &mut [u64], esquecer: bool) -> i64 {
+    chamar5(114, [e, tamanho, lista.as_mut_ptr() as u64, lista.len() as u64, esquecer.into()])
+}
+pub fn esquecer_gravadas(e: u64, tamanho: u64) -> i64 {
+    chamar(115, e, tamanho, 0, 0)
+}
 pub fn criar_secao(nome: &str, tamanho: u64, protecao: u32) -> i64 {
     com_nome(27, nome, tamanho, protecao.into())
+}
+/// Seção com o conteúdo de um arquivo aberto; tamanho zero é o arquivo inteiro. Nome vazio, sem nome.
+/// Handle e, no bit 32, se a seção já existia; as falhas são como as de arquivos.
+pub fn secao_de_arquivo(arquivo: i64, nome: &str, tamanho: u64, protecao: u32) -> i64 {
+    chamar5(116, [arquivo as u64, nome.as_ptr() as u64, tamanho, u64::from(protecao) | (nome.len() as u64) << 32, 0])
+}
+/// Leva ao arquivo o que foi mudado em um trecho de uma visão. Zero vai até o fim dela.
+pub fn guardar_visao(e: u64, tamanho: u64) -> i64 {
+    chamar(117, e, tamanho, 0, 0)
 }
 pub fn mapear(h: i64, acesso: u32, de: u64, tamanho: u64, e: u64) -> i64 {
     chamar5(29, [h as u64, acesso.into(), de, tamanho, e])

@@ -4,7 +4,7 @@
 
 mod uefi;
 
-use basculante_comum::config::{Config, Entrada};
+use basculante_comum::config::{escolher_modo, Config, Entrada, Linha, Tamanho};
 use basculante_comum::elf::Elf;
 use basculante_comum::entrega::*;
 use basculante_comum::paginas::{
@@ -17,8 +17,13 @@ use core::ptr::{null, null_mut};
 use uefi::*;
 
 const ARQUIVO_CONFIG: &str = "\\bascula\\boot.cfg";
+/// Guarda a última escolha, quando a configuração pede.
+const ARQUIVO_ULTIMA: &str = "\\bascula\\ultima.txt";
 const PAGINAS_PILHA: usize = 16;
 const PAGINAS_MAPA: usize = 16;
+/// Espera entre duas olhadas no teclado, em microssegundos.
+const PAUSA_US: usize = 50_000;
+const ESC: u16 = 27;
 /// Um kernel maior que isto é recusado, para um arquivo ruim não esgotar a memória.
 const MAXIMO_ARQUIVO: u64 = 64 << 20;
 
@@ -73,8 +78,8 @@ impl Boot {
         Ok(raiz)
     }
 
-    /// Lê um arquivo inteiro, só leitura.
-    fn arquivo(&self, raiz: *mut Arquivo, caminho: &str) -> Result<&'static [u8], Falha> {
+    /// Modos de abrir: 1 lê, 3 lê e grava, e o bit mais alto cria (seção 13.5).
+    fn abrir(&self, raiz: *mut Arquivo, caminho: &str, modo: u64) -> Result<*mut Arquivo, Falha> {
         let mut nome = [0u16; 256];
         if caminho.encode_utf16().count() >= nome.len() {
             return Err(Falha("caminho longo demais", 0));
@@ -82,8 +87,14 @@ impl Boot {
         nome.iter_mut().zip(caminho.encode_utf16()).for_each(|(d, c)| *d = c);
         let mut arq = null_mut();
         // SAFETY: `raiz` está aberta e o nome termina em zero.
-        let s = unsafe { ((*raiz).abrir)(raiz, &mut arq, nome.as_ptr(), 1, 0) };
+        let s = unsafe { ((*raiz).abrir)(raiz, &mut arq, nome.as_ptr(), modo, 0) };
         conferir(s, "arquivo não encontrado")?;
+        Ok(arq)
+    }
+
+    /// Lê um arquivo inteiro, só leitura.
+    fn arquivo(&self, raiz: *mut Arquivo, caminho: &str) -> Result<&'static [u8], Falha> {
+        let arq = self.abrir(raiz, caminho, 1)?;
         let r = self.conteudo(arq);
         // SAFETY: `arq` foi aberto acima e não é mais usado.
         unsafe { ((*arq).fechar)(arq) };
@@ -118,6 +129,42 @@ impl Boot {
         Ok(unsafe { core::slice::from_raw_parts(destino, tamanho) })
     }
 
+    /// Troca o conteúdo de um arquivo pequeno. Se a energia cair no meio, ele pode sumir ou ficar
+    /// incompleto, e quem lê precisa aceitar isso.
+    fn guardar(&self, raiz: *mut Arquivo, caminho: &str, texto: &str) -> Result<(), Falha> {
+        const FALHOU: &str = "não gravou na partição de boot";
+        const CRIAR: u64 = 1 << 63 | 3;
+        let velho = self.abrir(raiz, caminho, CRIAR)?;
+        // SAFETY: arquivo aberto acima; apagar também o fecha.
+        conferir(unsafe { ((*velho).apagar)(velho) }, FALHOU)?;
+        let novo = self.abrir(raiz, caminho, CRIAR)?;
+        let mut n = texto.len();
+        // SAFETY: arquivo aberto acima, com `n` bytes legíveis em `texto`; depois não é mais usado.
+        let (gravou, fechou) = unsafe {
+            (((*novo).gravar)(novo, &mut n, texto.as_ptr().cast()), ((*novo).fechar)(novo))
+        };
+        conferir(gravou, FALHOU)?;
+        conferir(fechou, FALHOU)
+    }
+
+    /// Cópia que vale até o kernel começar.
+    fn copiar(&self, texto: &str) -> Result<&'static str, Falha> {
+        if texto.is_empty() {
+            return Ok("");
+        }
+        let p = self.paginas(texto.len().div_ceil(PAGINA as usize))? as *mut u8;
+        // SAFETY: páginas novas, nossas e nunca devolvidas; o texto copiado continua sendo UTF-8.
+        unsafe {
+            core::ptr::copy_nonoverlapping(texto.as_ptr(), p, texto.len());
+            Ok(core::str::from_utf8_unchecked(core::slice::from_raw_parts(p, texto.len())))
+        }
+    }
+
+    fn pausa(&self) {
+        // SAFETY: só espera.
+        unsafe { (self.servicos().esperar)(PAUSA_US) };
+    }
+
     fn tecla(&self) -> Option<u16> {
         let mut t = Tecla::default();
         // SAFETY: o teclado da tabela do sistema vale até `sair`.
@@ -128,32 +175,142 @@ impl Boot {
             }
             ((*e).ler)(e, &mut t)
         };
-        (s == 0).then_some(t.letra)
+        // Esc não tem letra; vira a que o representa nos outros lugares.
+        (s == 0).then_some(if t.codigo == 0x17 { ESC } else { t.letra })
     }
 
-    fn escolher<'a>(&mut self, c: &Config<'a>) -> Entrada<'a> {
+    fn esperar_tecla(&self) -> u16 {
+        loop {
+            match self.tecla() {
+                Some(t) => return t,
+                None => self.pausa(),
+            }
+        }
+    }
+
+    /// Uma linha digitada pela pessoa, que já começa com um texto. `None` se ela desistiu.
+    fn editar_linha(&mut self, nome: &str, antes: &str) -> Option<Linha> {
+        let mut l = Linha::nova(antes);
+        let _ = write!(self, "{nome} = {}", l.texto());
+        loop {
+            match self.esperar_tecla() {
+                ESC => {
+                    let _ = writeln!(self);
+                    return None;
+                }
+                13 => {
+                    let _ = writeln!(self);
+                    return Some(l);
+                }
+                8 => {
+                    if l.apagar() {
+                        let _ = write!(self, "\u{8} \u{8}");
+                    }
+                }
+                t => {
+                    if let Some(c) = char::from_u32(t.into()).filter(|c| *c != '\0' && l.por(*c)) {
+                        let _ = write!(self, "{c}");
+                    }
+                }
+            }
+        }
+    }
+
+    /// Deixa a pessoa mudar uma entrada só para esta partida. `None` se ela desistiu.
+    fn editar(&mut self, mut e: Entrada<'static>) -> Result<Option<Entrada<'static>>, Falha> {
+        let _ = writeln!(self, "Editando {}, só desta vez. Enter aceita a linha, Esc desiste.", e.nome);
+        for chave in Entrada::CHAVES {
+            loop {
+                let Some(l) = self.editar_linha(chave, e.valor(chave)) else { return Ok(None) };
+                match e.mudar(chave, self.copiar(l.texto().trim())?) {
+                    Ok(()) => break,
+                    Err(m) => _ = writeln!(self, "Não serve: {m:?}"),
+                }
+            }
+        }
+        Ok(Some(e))
+    }
+
+    fn escolher(&mut self, c: &Config<'static>) -> Result<Entrada<'static>, Falha> {
         let e = c.entradas();
         if c.espera == 0 {
-            return e[c.padrao];
+            return Ok(e[c.padrao]);
         }
+        // Depois de desistir de uma edição, a pessoa está presente: o tempo não corre mais.
+        let mut com_pressa = true;
+        loop {
+            let (qual, editar) = self.menu(c, com_pressa);
+            if !editar {
+                return Ok(e[qual]);
+            }
+            if let Some(x) = self.editar(e[qual])? {
+                return Ok(x);
+            }
+            com_pressa = false;
+        }
+    }
+
+    /// Mostra o menu. Devolve a entrada e se é para editá-la.
+    fn menu(&mut self, c: &Config, com_pressa: bool) -> (usize, bool) {
+        let e = c.entradas();
         let _ = writeln!(self, "Escolha o sistema:");
         for (i, x) in e.iter().enumerate() {
             let marca = if i == c.padrao { " (padrão)" } else { "" };
             let _ = writeln!(self, "  {}) {}{}", i + 1, x.nome, marca);
         }
-        let _ = writeln!(self, "Número escolhe, Enter usa o padrão. Início em {} s.", c.espera);
-        for _ in 0..c.espera * 20 {
+        let _ = writeln!(self, "Número escolhe, Enter usa o padrão, E edita.");
+        if com_pressa {
+            let _ = writeln!(self, "Início em {} s.", c.espera);
+        }
+        let (mut resta, mut editar) = (com_pressa.then_some(c.espera * (1_000_000 / PAUSA_US as u32)), false);
+        while resta != Some(0) {
             match self.tecla() {
                 Some(13) => break,
                 Some(l @ 0x31..=0x39) if usize::from(l - 0x31) < e.len() => {
-                    return e[usize::from(l - 0x31)];
+                    return (usize::from(l - 0x31), editar);
+                }
+                // `E` ou `e`.
+                Some(0x45 | 0x65) if !editar => {
+                    (editar, resta) = (true, None);
+                    let _ = writeln!(self, "Editar qual? Número, ou Enter para o padrão.");
                 }
                 _ => {}
             }
-            // SAFETY: só espera.
-            unsafe { (self.servicos().esperar)(50_000) };
+            self.pausa();
+            resta = resta.map(|r| r - 1);
         }
-        e[c.padrao]
+        (c.padrao, editar)
+    }
+
+    /// Troca o tamanho da tela pelo mais próximo que não passe do pedido.
+    fn mudar_tela(&mut self, pedido: Tamanho) {
+        let mut p = null_mut();
+        // SAFETY: a função só escreve em `p`.
+        let s =
+            unsafe { (self.servicos().localizar_protocolo)(&SAIDA_GRAFICA, null_mut(), &mut p) };
+        if s != 0 {
+            return;
+        }
+        let g: *mut SaidaGrafica = p.cast();
+        // SAFETY: protocolo devolvido pelo firmware.
+        let (total, atual) = unsafe { ((*(*g).modo).total, (*(*g).modo).atual) };
+        let modos = (0..total).filter_map(|n| {
+            let (mut tamanho, mut info) = (0, null());
+            // SAFETY: a função só escreve nos dois; a descrição é lida logo, e a memória dela é
+            // dos serviços de boot, que o kernel recebe como livre.
+            unsafe {
+                if ((*g).descrever)(g, n, &mut tamanho, &mut info) != 0 {
+                    return None;
+                }
+                let i = &*info;
+                (i.formato <= 1).then_some((n, Tamanho { largura: i.largura, altura: i.altura }))
+            }
+        });
+        let modo = escolher_modo(pedido, modos);
+        // SAFETY: o número veio da lista do firmware. Se a troca falhar, a tela continua como está.
+        if modo.is_none_or(|n| n != atual && unsafe { ((*g).usar)(g, n) } != 0) {
+            let _ = writeln!(self, "A tela não aceita {} x {}.", pedido.largura, pedido.altura);
+        }
     }
 
     fn tela(&self) -> Tela {
@@ -292,14 +449,26 @@ fn iniciar(b: &mut Boot) -> Result<core::convert::Infallible, Falha> {
 
     let raiz_disco = b.raiz()?;
     let texto = b.arquivo(raiz_disco, ARQUIVO_CONFIG)?;
-    let config = match Config::ler(texto) {
+    let mut config = match Config::ler(texto) {
         Ok(c) => c,
         Err(e) => {
             let _ = writeln!(b, "boot.cfg, linha {}: {:?}", e.linha, e.motivo);
             return Err(Falha("configuração inválida", 0));
         }
     };
-    let escolhida = b.escolher(&config);
+    if config.lembrar {
+        let ultima = b.arquivo(raiz_disco, ARQUIVO_ULTIMA).ok().and_then(|t| core::str::from_utf8(t).ok());
+        if let Some(i) = ultima.and_then(|u| config.entradas().iter().position(|e| e.id == u.trim())) {
+            config.padrao = i;
+        }
+    }
+    let escolhida = b.escolher(&config)?;
+    if config.lembrar && escolhida.id != config.entradas()[config.padrao].id {
+        // Sem poder gravar, o sistema inicia do mesmo jeito.
+        if let Err(Falha(texto, _)) = b.guardar(raiz_disco, ARQUIVO_ULTIMA, escolhida.id) {
+            let _ = writeln!(b, "A escolha não foi lembrada: {texto}");
+        }
+    }
     let _ = writeln!(b, "Iniciando {}", escolhida.nome);
 
     let arquivo = b.arquivo(raiz_disco, escolhida.kernel)?;
@@ -332,6 +501,9 @@ fn iniciar(b: &mut Boot) -> Result<core::convert::Infallible, Falha> {
         return Err(Falha("o firmware usa 5 níveis de páginas, ainda sem suporte", 0));
     }
 
+    if let Some(t) = escolhida.tela {
+        b.mudar_tela(t);
+    }
     let tela = b.tela();
     let mapa = b.paginas(PAGINAS_MAPA)?;
     let (bytes, item, _) = b.mapa(mapa)?;

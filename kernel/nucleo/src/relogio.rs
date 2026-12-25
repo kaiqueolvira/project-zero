@@ -8,7 +8,7 @@ use basculante_comum::acpi::{Cronometro, CRONOMETRO_HZ};
 use basculante_comum::estado::{Erro, Id, MAXIMO_CPUS};
 use basculante_comum::pulso::{self, avanco, em_100_ns, Pedidos};
 use basculante_comum::volume::Hora;
-use core::sync::atomic::{AtomicU32, AtomicU64, AtomicU8, Ordering::Relaxed};
+use core::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
 
 /// O tempo é contado pelo pulso mais curto que existe.
 pub const PULSOS_POR_SEGUNDO: u64 = pulso::POR_SEGUNDO;
@@ -28,7 +28,9 @@ static LOCAL: AtomicU64 = AtomicU64::new(0);
 /// Contagem do relógio local em um pulso comum; os processadores usam a mesma fonte.
 static POR_PULSO: AtomicU32 = AtomicU32::new(0);
 /// Número do controlador local de cada processador.
-static LOCAIS: [AtomicU8; MAXIMO_CPUS] = [const { AtomicU8::new(0) }; MAXIMO_CPUS];
+static LOCAIS: [AtomicU32; MAXIMO_CPUS] = [const { AtomicU32::new(0) }; MAXIMO_CPUS];
+/// Modo x2APIC: os registradores são do processador, e não de uma página de memória.
+static X2: AtomicBool = AtomicBool::new(false);
 
 /// Cronômetro da ACPI: porta, ou zero sem ele, e os bits que ele conta.
 static PORTA: AtomicU32 = AtomicU32::new(0);
@@ -46,16 +48,30 @@ const LINHA_1: u64 = 0x360;
 const INICIAL: u64 = 0x380;
 const ATUAL: u64 = 0x390;
 const DIVISOR: u64 = 0x3e0;
+const IDENTIDADE: u64 = 0x20;
 const COMANDO: u64 = 0x300;
 const DESTINO: u64 = 0x310;
 const MASCARADO: u32 = 1 << 16;
 const PERIODICO: u32 = 1 << 17;
 
+/// Número do registrador no modo x2APIC.
+fn numero(r: u64) -> u32 {
+    0x800 + (r >> 4) as u32
+}
+
 fn gravar(r: u64, v: u32) {
+    if X2.load(Relaxed) {
+        // SAFETY: os registradores usados aqui existem nos dois modos.
+        return unsafe { gravar_msr(numero(r), v.into()) };
+    }
     // SAFETY: `LOCAL` aponta para a página do controlador, mapeada em `iniciar`.
     unsafe { ((LOCAL.load(Relaxed) + r) as *mut u32).write_volatile(v) }
 }
 fn ler(r: u64) -> u32 {
+    if X2.load(Relaxed) {
+        // SAFETY: como em `gravar`.
+        return unsafe { ler_msr(numero(r)) as u32 };
+    }
     // SAFETY: como em `gravar`.
     unsafe { ((LOCAL.load(Relaxed) + r) as *const u32).read_volatile() }
 }
@@ -65,9 +81,15 @@ pub fn confirmar() {
     gravar(FIM, 0);
 }
 
-/// Número deste processador, para os outros controladores mandarem interrupções a ele.
-pub fn identidade() -> u8 {
-    (ler(0x20) >> 24) as u8
+/// Número do controlador local deste processador.
+pub fn identidade() -> u32 {
+    let v = ler(IDENTIDADE);
+    if X2.load(Relaxed) { v } else { v >> 24 }
+}
+
+/// Número do primeiro processador, a quem os dispositivos mandam interrupções. Cabe em 8 bits.
+pub fn destino() -> u32 {
+    LOCAIS[0].load(Relaxed)
 }
 
 /// Trata o pulso deste processador e devolve quantas partes de tempo se passaram desde o último
@@ -221,11 +243,21 @@ pub fn aguardar(ms: u64, mut pronto: impl FnMut() -> bool) -> bool {
     }
 }
 
-fn comandar(local: u8, comando: u32) {
+fn comandar(local: u32, comando: u32) {
+    if X2.load(Relaxed) {
+        // Neste modo o comando não espera as gravações anteriores na memória; as barreiras, sim.
+        // SAFETY: o registrador existe no modo x2APIC, e as barreiras não têm outro efeito.
+        unsafe {
+            core::arch::x86_64::_mm_mfence();
+            core::arch::x86_64::_mm_lfence();
+            gravar_msr(numero(COMANDO), u64::from(local) << 32 | u64::from(comando));
+        }
+        return;
+    }
     while ler(COMANDO) & 1 << 12 != 0 {
         core::hint::spin_loop();
     }
-    gravar(DESTINO, u32::from(local) << 24);
+    gravar(DESTINO, local << 24);
     gravar(COMANDO, comando);
 }
 
@@ -236,7 +268,7 @@ pub fn avisar(n: usize) {
 
 /// Manda um processador parado começar na página dada, abaixo de 1 MiB. Fonte: manual da Intel,
 /// volume 3, "MP Initialization".
-pub fn acordar(n: usize, local: u8, pagina: u8) {
+pub fn acordar(n: usize, local: u32, pagina: u8) {
     LOCAIS[n].store(local, Relaxed);
     comandar(local, 5 << 8 | 1 << 14);
     esperar_10_ms();
@@ -248,11 +280,34 @@ pub fn acordar(n: usize, local: u8, pagina: u8) {
 
 /// Liga o controlador e o relógio de um processador que não é o primeiro.
 pub fn iniciar_local() {
-    // SAFETY: o registrador 0x1b existe em todo x86-64; liga o controlador no mesmo endereço.
-    unsafe { gravar_msr(0x1b, ler_msr(0x1b) | 1 << 11) };
+    ligar();
     preparar();
     gravar(TEMPORIZADOR, PERIODICO | u32::from(VETOR_RELOGIO));
     gravar(INICIAL, POR_PULSO.load(Relaxed));
+}
+
+/// Liga o controlador deste processador, no modo escolhido.
+fn ligar() {
+    // SAFETY: o registrador 0x1b existe em todo x86-64. O modo x2APIC só é escolhido se o
+    // processador o tem, e só pode ser ligado depois do comum.
+    unsafe {
+        let base = ler_msr(0x1b) | 1 << 11;
+        gravar_msr(0x1b, base);
+        if X2.load(Relaxed) {
+            gravar_msr(0x1b, base | 1 << 10);
+        }
+    }
+}
+
+/// Se o modo x2APIC deve ser usado: quando o firmware já o ligou (sair dele exigiria desligar o
+/// controlador), quando algum processador só é alcançado por ele e em máquina virtual, onde é mais
+/// rápido. Em computador real, a Intel pede que ele venha com o remapeamento de interrupções.
+fn escolher_x2(maior: u32) -> bool {
+    // SAFETY: o registrador 0x1b existe em todo x86-64.
+    let ligado = unsafe { ler_msr(0x1b) } & 1 << 10 != 0;
+    let c = core::arch::x86_64::__cpuid(1).ecx;
+    let (tem, virtual_) = (c & 1 << 21 != 0, c & 1 << 31 != 0);
+    ligado || tem && (virtual_ || maior > 254)
 }
 
 fn preparar() {
@@ -298,22 +353,29 @@ fn esperar_10_ms() -> bool {
     }
 }
 
-/// Liga o relógio periódico. As interrupções ainda precisam ser permitidas.
-pub fn iniciar(endereco: u64) -> Result<(), &'static str> {
-    desligar_antigos();
-    // SAFETY: o registrador 0x1b existe em todo x86-64.
-    let base = unsafe { ler_msr(0x1b) };
-    if base & (1 << 10) != 0 {
-        return Err("controlador local em modo x2APIC, ainda sem suporte");
-    }
-    // SAFETY: liga o controlador (bit 11) sem mudar o endereço.
-    unsafe { gravar_msr(0x1b, base | 1 << 11) };
-    let v = memoria::mapear_dispositivo(endereco, 4096)
-        .map_err(|_| "não mapeou o controlador local")?;
-    LOCAL.store(v, Relaxed);
+/// Se o controlador está no modo x2APIC.
+pub fn em_x2() -> bool {
+    X2.load(Relaxed)
+}
 
+/// Liga o relógio periódico. As interrupções ainda precisam ser permitidas. `maior` é o maior
+/// número de controlador local da máquina.
+pub fn iniciar(endereco: u64, maior: u32) -> Result<(), &'static str> {
+    desligar_antigos();
+    let x2 = escolher_x2(maior);
+    X2.store(x2, Relaxed);
+    if !x2 {
+        let v = memoria::mapear_dispositivo(endereco, 4096)
+            .map_err(|_| "não mapeou o controlador local")?;
+        LOCAL.store(v, Relaxed);
+    }
+    ligar();
     preparar();
     LOCAIS[0].store(identidade(), Relaxed);
+    // Dispositivos só sabem mandar interrupções a números de 8 bits, e 255 quer dizer todos.
+    if destino() > 254 {
+        return Err("o número do primeiro processador não cabe nas interrupções dos dispositivos");
+    }
     // Qualquer atraso nosso só aumenta a contagem, então a menor medida é a mais certa.
     let mut em_10_ms = u32::MAX;
     for _ in 0..8 {

@@ -509,3 +509,57 @@ fn hora_de_1601() {
     let h = Hora::de_1601(116_444_736_000_000_000);
     assert_eq!((h.ano, h.mes, h.dia, h.hora), (1970, 1, 1, 0));
 }
+
+/// O que uma seção exige do arquivo, e o que ele não pode mais fazer enquanto está mapeado.
+#[test]
+fn arquivo_mapeado() {
+    use basculante_comum::arquivos::{Arquivos, Disposicao};
+    for f in [Formato::Fat32, Formato::ExFat] {
+        let mut a = Arquivos::novo(montar(vazio(f, 140_000, 1), 64));
+        let (le, tudo) = (0x8000_0000, 0xc000_0000);
+        let (h, _) = a.abrir("\\x", tudo, 7, Disposicao::CriarNovo, 0).unwrap();
+        assert_eq!(a.para_mapear(h, 4, 0), Err(Falha::Vazio));
+        assert_eq!(a.para_mapear(h, 2, 1), Err(Falha::SemMemoria));
+        let no = a.para_mapear(h, 4, 5000).unwrap().0;
+        assert_eq!((a.tamanho(h).unwrap(), a.para_mapear(h, 2, 0)), (5000, Ok((no, 5000))));
+        assert_eq!(a.para_mapear(h, 0x20, 0), Err(Falha::AcessoNegado));
+        let (so_le, _) = a.abrir("\\x", le, 7, Disposicao::AbrirExistente, 0).unwrap();
+        assert_eq!((a.para_mapear(so_le, 4, 0), a.para_mapear(so_le, 8, 10)), (Err(Falha::AcessoNegado), Ok((no, 10))));
+
+        a.segurar(no);
+        assert_eq!((a.definir_tamanho(h, 4999), a.definir_tamanho(h, 9000)), (Err(Falha::Mapeado), Ok(())));
+        assert_eq!(a.abrir("\\x", tudo, 7, Disposicao::CriarSempre, 0), Err(Falha::Mapeado));
+        // Some da pasta, mas continua servindo a quem o mapeou.
+        a.excluir("\\x", false).unwrap();
+        a.fechar(h).unwrap();
+        a.fechar(so_le).unwrap();
+        assert!(a.tem_mapeados() && a.abertos() == 0);
+        a.v.gravar(no, 8000, &[7]).unwrap();
+        let mut b = [0];
+        assert_eq!((a.v.ler(no, 8000, &mut b), b), (Ok(1), [7]));
+        a.largar(no).unwrap();
+        assert!(!a.tem_mapeados());
+        assert_eq!(a.abrir("\\x", le, 7, Disposicao::AbrirExistente, 0), Err(Falha::NaoExiste));
+        let (h, _) = a.abrir("\\x", tudo, 7, Disposicao::CriarNovo, 0).unwrap();
+        // No exFAT um arquivo pode ter esse tamanho; o que falta é espaço.
+        let enorme = if f == Formato::ExFat { Falha::Cheio } else { Falha::SemMemoria };
+        assert_eq!(a.para_mapear(h, 4, 1 << 62), Err(enorme));
+
+        // Outro arquivo pode tomar o nome de um que só está na memória, que guarda o conteúdo.
+        a.gravar(h, 0, b"velho").unwrap();
+        let no = a.para_mapear(h, 4, 0).unwrap().0;
+        a.segurar(no);
+        let (n, _) = a.abrir("\\y", tudo, 7, Disposicao::CriarNovo, 0).unwrap();
+        a.gravar(n, 0, b"novo").unwrap();
+        a.fechar(n).unwrap();
+        assert_eq!(a.mover("\\y", "\\x", true), Err(Falha::AcessoNegado));
+        a.fechar(h).unwrap();
+        a.mover("\\y", "\\x", true).unwrap();
+        let mut b = [0; 5];
+        assert_eq!((a.v.ler(no, 0, &mut b), &b), (Ok(5), b"velho"));
+        a.largar(no).unwrap();
+        let (h, _) = a.abrir("\\x", le, 7, Disposicao::AbrirExistente, 0).unwrap();
+        assert_eq!((a.tamanho(h).unwrap(), a.abrir("\\y", le, 7, Disposicao::AbrirExistente, 0)), (4, Err(Falha::NaoExiste)));
+        a.fechar(h).unwrap();
+    }
+}
