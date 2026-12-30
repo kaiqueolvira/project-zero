@@ -1,0 +1,4064 @@
+{
+ "gatilhos": [
+  {
+   "tipo": "manual",
+   "nome": "Início manual",
+   "icone": "play_circle",
+   "desc": "Começa quando alguém aperta Executar, ou quando um aplicativo, agente ou outro fluxo chama",
+   "params": [
+    {
+     "nome": "entradas",
+     "rotulo": "Entradas",
+     "tipo": "entradas"
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "recorrencia",
+   "nome": "Recorrência",
+   "icone": "calendar_clock",
+   "desc": "Começa de tempos em tempos, com o SuperOffice aberto",
+   "params": [
+    {
+     "nome": "a_cada",
+     "rotulo": "A cada",
+     "tipo": "numero",
+     "padrao": 1,
+     "obrigatorio": true
+    },
+    {
+     "nome": "unidade",
+     "rotulo": "Unidade",
+     "tipo": "opcao",
+     "padrao": "dia",
+     "opcoes": [
+      {
+       "value": "segundo",
+       "label": "Segundo"
+      },
+      {
+       "value": "minuto",
+       "label": "Minuto"
+      },
+      {
+       "value": "hora",
+       "label": "Hora"
+      },
+      {
+       "value": "dia",
+       "label": "Dia"
+      },
+      {
+       "value": "semana",
+       "label": "Semana"
+      },
+      {
+       "value": "mes",
+       "label": "Mês"
+      }
+     ]
+    },
+    {
+     "nome": "inicio",
+     "rotulo": "Início",
+     "tipo": "texto",
+     "dica": "AAAA-MM-DDTHH:MM. Vazio: agora"
+    },
+    {
+     "nome": "fuso",
+     "rotulo": "Fuso horário",
+     "tipo": "fuso",
+     "avancado": true
+    },
+    {
+     "nome": "dias",
+     "rotulo": "Nestes dias da semana",
+     "tipo": "dias",
+     "mostra": {
+      "unidade": [
+       "semana"
+      ]
+     },
+     "avancado": true
+    },
+    {
+     "nome": "dias_mes",
+     "rotulo": "Nestes dias do mês",
+     "tipo": "texto",
+     "dica": "Ex.: 1, 15, -1 (último dia)",
+     "mostra": {
+      "unidade": [
+       "mes"
+      ]
+     },
+     "avancado": true
+    },
+    {
+     "nome": "horas",
+     "rotulo": "Nestas horas",
+     "tipo": "texto",
+     "dica": "Ex.: 8, 12, 18",
+     "mostra": {
+      "unidade": [
+       "dia",
+       "semana",
+       "mes"
+      ]
+     },
+     "avancado": true
+    },
+    {
+     "nome": "minutos",
+     "rotulo": "Nestes minutos",
+     "tipo": "texto",
+     "dica": "Ex.: 0, 30",
+     "mostra": {
+      "unidade": [
+       "dia",
+       "semana",
+       "mes"
+      ]
+     },
+     "avancado": true
+    }
+   ],
+   "saidas": [
+    "agendado"
+   ]
+  },
+  {
+   "tipo": "registro",
+   "nome": "Quando um registro muda",
+   "icone": "table_lightning",
+   "desc": "Começa quando um registro do app Dados é criado, alterado ou excluído",
+   "params": [
+    {
+     "nome": "tabela",
+     "rotulo": "Tabela",
+     "tipo": "tabela",
+     "obrigatorio": true
+    },
+    {
+     "nome": "acao",
+     "rotulo": "Quando for",
+     "tipo": "opcao",
+     "padrao": "criar",
+     "opcoes": [
+      {
+       "value": "criar",
+       "label": "Criado"
+      },
+      {
+       "value": "alterar",
+       "label": "Alterado"
+      },
+      {
+       "value": "criar_alterar",
+       "label": "Criado ou alterado"
+      },
+      {
+       "value": "excluir",
+       "label": "Excluído"
+      },
+      {
+       "value": "criar_excluir",
+       "label": "Criado ou excluído"
+      },
+      {
+       "value": "alterar_excluir",
+       "label": "Alterado ou excluído"
+      },
+      {
+       "value": "todas",
+       "label": "Criado, alterado ou excluído"
+      }
+     ]
+    },
+    {
+     "nome": "colunas",
+     "rotulo": "Só se mudar as colunas",
+     "tipo": "texto",
+     "dica": "Nomes separados por vírgula. Vazio: qualquer uma"
+    },
+    {
+     "nome": "condicao",
+     "rotulo": "Condição",
+     "tipo": "condicao"
+    }
+   ],
+   "saidas": [
+    "_id",
+    "_acao"
+   ]
+  },
+  {
+   "tipo": "arquivo",
+   "nome": "Quando um arquivo aparece",
+   "icone": "folder_lightning",
+   "desc": "Começa quando um arquivo é criado ou modificado na pasta",
+   "params": [
+    {
+     "nome": "pasta",
+     "rotulo": "Pasta",
+     "tipo": "texto",
+     "dica": "Relativa à pasta do fluxo. Vazio: a própria pasta"
+    },
+    {
+     "nome": "padrao",
+     "rotulo": "Nome",
+     "tipo": "texto",
+     "dica": "Ex.: *.csv",
+     "padrao": "*"
+    },
+    {
+     "nome": "quando",
+     "rotulo": "Quando for",
+     "tipo": "opcao",
+     "padrao": "criado",
+     "opcoes": [
+      {
+       "value": "criado",
+       "label": "Criado"
+      },
+      {
+       "value": "modificado",
+       "label": "Criado ou modificado"
+      }
+     ]
+    }
+   ],
+   "saidas": [
+    "nome",
+    "caminho",
+    "tamanho",
+    "modificado"
+   ]
+  },
+  {
+   "tipo": "aprovacao",
+   "nome": "Quando uma aprovação é respondida",
+   "icone": "person_available",
+   "desc": "Começa quando alguém responde um pedido de aprovação",
+   "params": [
+    {
+     "nome": "titulo",
+     "rotulo": "Título contém",
+     "tipo": "texto"
+    }
+   ],
+   "saidas": [
+    "id",
+    "titulo",
+    "resposta",
+    "comentario",
+    "quando",
+    "quem"
+   ]
+  },
+  {
+   "tipo": "http",
+   "nome": "Quando uma solicitação HTTP é recebida",
+   "icone": "globe",
+   "desc": "Começa quando outro programa deste computador chama o endereço do fluxo",
+   "params": [
+    {
+     "nome": "metodo",
+     "rotulo": "Método",
+     "tipo": "opcao",
+     "padrao": "POST",
+     "opcoes": [
+      {
+       "value": "GET",
+       "label": "GET"
+      },
+      {
+       "value": "POST",
+       "label": "POST"
+      },
+      {
+       "value": "PUT",
+       "label": "PUT"
+      },
+      {
+       "value": "PATCH",
+       "label": "PATCH"
+      },
+      {
+       "value": "DELETE",
+       "label": "DELETE"
+      }
+     ]
+    },
+    {
+     "nome": "esquema",
+     "rotulo": "Esquema do corpo",
+     "tipo": "longo",
+     "dica": "JSON Schema. Pode sair de um exemplo"
+    },
+    {
+     "nome": "validar",
+     "rotulo": "Recusar corpo fora do esquema",
+     "tipo": "logico",
+     "padrao": false,
+     "avancado": true
+    },
+    {
+     "nome": "caminho",
+     "rotulo": "Caminho com campos",
+     "tipo": "texto",
+     "dica": "Ex.: clientes/{id}",
+     "avancado": true
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "http_sonda",
+   "nome": "Quando uma consulta HTTP responde",
+   "icone": "globe_clock",
+   "desc": "Consulta um endereço de tempos em tempos e começa quando ele responde",
+   "params": [
+    {
+     "nome": "metodo",
+     "rotulo": "Método",
+     "tipo": "opcao",
+     "padrao": "GET",
+     "opcoes": [
+      {
+       "value": "GET",
+       "label": "GET"
+      },
+      {
+       "value": "POST",
+       "label": "POST"
+      },
+      {
+       "value": "PUT",
+       "label": "PUT"
+      },
+      {
+       "value": "PATCH",
+       "label": "PATCH"
+      },
+      {
+       "value": "DELETE",
+       "label": "DELETE"
+      }
+     ]
+    },
+    {
+     "nome": "url",
+     "rotulo": "Endereço",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "cabecalhos",
+     "rotulo": "Cabeçalhos",
+     "tipo": "mapa"
+    },
+    {
+     "nome": "consulta",
+     "rotulo": "Parâmetros do endereço",
+     "tipo": "mapa"
+    },
+    {
+     "nome": "corpo",
+     "rotulo": "Corpo",
+     "tipo": "longo"
+    },
+    {
+     "nome": "conexao",
+     "rotulo": "Conexão",
+     "tipo": "conexao"
+    },
+    {
+     "nome": "a_cada",
+     "rotulo": "A cada",
+     "tipo": "numero",
+     "padrao": 5,
+     "obrigatorio": true
+    },
+    {
+     "nome": "unidade",
+     "rotulo": "Unidade",
+     "tipo": "opcao",
+     "padrao": "minuto",
+     "opcoes": [
+      {
+       "value": "minuto",
+       "label": "Minuto"
+      },
+      {
+       "value": "hora",
+       "label": "Hora"
+      },
+      {
+       "value": "dia",
+       "label": "Dia"
+      }
+     ]
+    },
+    {
+     "nome": "inicio",
+     "rotulo": "Início",
+     "tipo": "texto",
+     "dica": "AAAA-MM-DDTHH:MM. Vazio: agora",
+     "avancado": true
+    }
+   ],
+   "saidas": [],
+   "rede": true
+  },
+  {
+   "tipo": "http_gancho",
+   "nome": "Webhook HTTP",
+   "icone": "plug_connected",
+   "desc": "Assina um serviço e começa a cada aviso que ele manda",
+   "params": [
+    {
+     "nome": "assinar_metodo",
+     "rotulo": "Método da assinatura",
+     "tipo": "opcao",
+     "padrao": "POST",
+     "opcoes": [
+      {
+       "value": "GET",
+       "label": "GET"
+      },
+      {
+       "value": "POST",
+       "label": "POST"
+      },
+      {
+       "value": "PUT",
+       "label": "PUT"
+      },
+      {
+       "value": "PATCH",
+       "label": "PATCH"
+      },
+      {
+       "value": "DELETE",
+       "label": "DELETE"
+      }
+     ]
+    },
+    {
+     "nome": "assinar_url",
+     "rotulo": "Endereço da assinatura",
+     "tipo": "texto"
+    },
+    {
+     "nome": "assinar_corpo",
+     "rotulo": "Corpo da assinatura",
+     "tipo": "longo",
+     "dica": "Use @{listCallbackUrl()} para o endereço deste fluxo"
+    },
+    {
+     "nome": "cabecalhos",
+     "rotulo": "Cabeçalhos",
+     "tipo": "mapa"
+    },
+    {
+     "nome": "conexao",
+     "rotulo": "Conexão",
+     "tipo": "conexao"
+    },
+    {
+     "nome": "cancelar_metodo",
+     "rotulo": "Método do cancelamento",
+     "tipo": "opcao",
+     "padrao": "DELETE",
+     "opcoes": [
+      {
+       "value": "GET",
+       "label": "GET"
+      },
+      {
+       "value": "POST",
+       "label": "POST"
+      },
+      {
+       "value": "PUT",
+       "label": "PUT"
+      },
+      {
+       "value": "PATCH",
+       "label": "PATCH"
+      },
+      {
+       "value": "DELETE",
+       "label": "DELETE"
+      }
+     ],
+     "avancado": true
+    },
+    {
+     "nome": "cancelar_url",
+     "rotulo": "Endereço do cancelamento",
+     "tipo": "texto",
+     "avancado": true
+    },
+    {
+     "nome": "cancelar_corpo",
+     "rotulo": "Corpo do cancelamento",
+     "tipo": "longo",
+     "avancado": true
+    }
+   ],
+   "saidas": [],
+   "rede": true
+  },
+  {
+   "tipo": "nenhum",
+   "nome": "Adicionar gatilho",
+   "icone": "add_circle",
+   "desc": "Escolha o que começa o fluxo",
+   "params": [],
+   "saidas": []
+  }
+ ],
+ "acoes": [
+  {
+   "tipo": "condicao",
+   "nome": "Condição",
+   "grupo": "Controle",
+   "icone": "branch_fork",
+   "desc": "Segue por um caminho ou outro",
+   "params": [
+    {
+     "nome": "condicao",
+     "rotulo": "Condição",
+     "tipo": "condicao",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": [],
+   "ramos": [
+    "Se sim",
+    "Se não"
+   ]
+  },
+  {
+   "tipo": "escolha",
+   "nome": "Escolha",
+   "grupo": "Controle",
+   "icone": "arrow_split",
+   "desc": "Um caminho para cada valor",
+   "params": [
+    {
+     "nome": "valor",
+     "rotulo": "Comparar",
+     "tipo": "texto",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": [],
+   "ramos": [
+    "Caso 1",
+    "Padrão"
+   ],
+   "ramo_novo": "caso"
+  },
+  {
+   "tipo": "para_cada",
+   "nome": "Aplicar a cada",
+   "grupo": "Controle",
+   "icone": "arrow_repeat_all",
+   "desc": "Repete as ações para cada item de uma lista",
+   "params": [
+    {
+     "nome": "itens",
+     "rotulo": "Lista",
+     "tipo": "expr",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": [],
+   "ramos": [
+    "Ações"
+   ]
+  },
+  {
+   "tipo": "ate",
+   "nome": "Repetir até",
+   "grupo": "Controle",
+   "icone": "arrow_sync",
+   "desc": "Repete até a condição ser verdadeira",
+   "params": [
+    {
+     "nome": "condicao",
+     "rotulo": "Até que",
+     "tipo": "condicao",
+     "obrigatorio": true
+    },
+    {
+     "nome": "limite",
+     "rotulo": "Máximo de voltas",
+     "tipo": "numero",
+     "padrao": 60
+    },
+    {
+     "nome": "tempo",
+     "rotulo": "Tempo máximo",
+     "tipo": "texto",
+     "padrao": "PT1H",
+     "dica": "Duração no formato PT1H, PT30M ou P1D",
+     "avancado": true
+    }
+   ],
+   "saidas": [],
+   "ramos": [
+    "Ações"
+   ]
+  },
+  {
+   "tipo": "escopo",
+   "nome": "Escopo",
+   "grupo": "Controle",
+   "icone": "group",
+   "desc": "Agrupa ações; o resultado do grupo vale para o passo seguinte",
+   "params": [],
+   "saidas": [],
+   "ramos": [
+    "Ações"
+   ]
+  },
+  {
+   "tipo": "paralelo",
+   "nome": "Ramificação",
+   "grupo": "Controle",
+   "icone": "branch_fork",
+   "desc": "Caminhos independentes: a falha de um não impede os outros",
+   "params": [],
+   "saidas": [],
+   "ramos": [
+    "Ramo 1",
+    "Ramo 2"
+   ],
+   "ramo_novo": "ramo"
+  },
+  {
+   "tipo": "terminar",
+   "nome": "Terminar",
+   "grupo": "Controle",
+   "icone": "record_stop",
+   "desc": "Encerra o fluxo aqui",
+   "params": [
+    {
+     "nome": "estado",
+     "rotulo": "Resultado",
+     "tipo": "opcao",
+     "padrao": "ok",
+     "opcoes": [
+      {
+       "value": "ok",
+       "label": "Com êxito"
+      },
+      {
+       "value": "falha",
+       "label": "Com falha"
+      },
+      {
+       "value": "cancelada",
+       "label": "Cancelado"
+      }
+     ]
+    },
+    {
+     "nome": "mensagem",
+     "rotulo": "Mensagem",
+     "tipo": "texto"
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "esperar",
+   "nome": "Atraso",
+   "grupo": "Controle",
+   "icone": "timer",
+   "desc": "Espera um tempo",
+   "params": [
+    {
+     "nome": "quanto",
+     "rotulo": "Quanto",
+     "tipo": "numero",
+     "padrao": 5,
+     "obrigatorio": true
+    },
+    {
+     "nome": "unidade",
+     "rotulo": "Unidade",
+     "tipo": "opcao",
+     "padrao": "segundo",
+     "opcoes": [
+      {
+       "value": "segundo",
+       "label": "Segundo"
+      },
+      {
+       "value": "minuto",
+       "label": "Minuto"
+      },
+      {
+       "value": "hora",
+       "label": "Hora"
+      },
+      {
+       "value": "dia",
+       "label": "Dia"
+      },
+      {
+       "value": "semana",
+       "label": "Semana"
+      },
+      {
+       "value": "mes",
+       "label": "Mês"
+      }
+     ]
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "esperar_ate",
+   "nome": "Atraso até",
+   "grupo": "Controle",
+   "icone": "clock",
+   "desc": "Espera até uma data e hora",
+   "params": [
+    {
+     "nome": "quando",
+     "rotulo": "Data e hora",
+     "tipo": "texto",
+     "dica": "AAAA-MM-DDTHH:MM",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "responder",
+   "nome": "Responder",
+   "grupo": "Controle",
+   "icone": "arrow_reply",
+   "desc": "Devolve valores a quem chamou o fluxo: aplicativo, agente ou outro fluxo",
+   "params": [
+    {
+     "nome": "saidas",
+     "rotulo": "Valores",
+     "tipo": "mapa"
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "fluxo",
+   "nome": "Executar outro fluxo",
+   "grupo": "Controle",
+   "icone": "flow",
+   "desc": "Chama um fluxo filho e recebe a resposta dele",
+   "params": [
+    {
+     "nome": "fluxo",
+     "rotulo": "Fluxo",
+     "tipo": "fluxo",
+     "obrigatorio": true
+    },
+    {
+     "nome": "entradas",
+     "rotulo": "Entradas",
+     "tipo": "mapa"
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "fluxo_desktop",
+   "nome": "Executar um fluxo de desktop",
+   "grupo": "Computador",
+   "icone": "desktop_flow",
+   "desc": "Roda um fluxo de desktop nesta máquina, na vez dele, e recebe as saídas",
+   "params": [
+    {
+     "nome": "fluxo",
+     "rotulo": "Fluxo de desktop",
+     "tipo": "fluxo",
+     "obrigatorio": true,
+     "desk": true
+    },
+    {
+     "nome": "modo",
+     "rotulo": "Modo de execução",
+     "tipo": "opcao",
+     "padrao": "assistida",
+     "opcoes": [
+      {
+       "value": "assistida",
+       "label": "Assistida: com a pessoa na sessão"
+      },
+      {
+       "value": "autonoma",
+       "label": "Autônoma: sem ninguém olhando"
+      }
+     ]
+    },
+    {
+     "nome": "prioridade",
+     "rotulo": "Prioridade",
+     "tipo": "opcao",
+     "padrao": "normal",
+     "opcoes": [
+      {
+       "value": "normal",
+       "label": "Normal"
+      },
+      {
+       "value": "alta",
+       "label": "Alta"
+      }
+     ]
+    },
+    {
+     "nome": "entradas",
+     "rotulo": "Entradas",
+     "tipo": "mapa"
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "iniciar_var",
+   "nome": "Inicializar variável",
+   "grupo": "Variáveis",
+   "icone": "braces_variable",
+   "desc": "Cria uma variável",
+   "params": [
+    {
+     "nome": "nome",
+     "rotulo": "Nome da variável",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "tipo",
+     "rotulo": "Tipo",
+     "tipo": "opcao",
+     "padrao": "texto",
+     "opcoes": [
+      {
+       "value": "texto",
+       "label": "Texto"
+      },
+      {
+       "value": "inteiro",
+       "label": "Inteiro"
+      },
+      {
+       "value": "decimal",
+       "label": "Decimal"
+      },
+      {
+       "value": "logico",
+       "label": "Verdadeiro ou falso"
+      },
+      {
+       "value": "lista",
+       "label": "Lista"
+      },
+      {
+       "value": "objeto",
+       "label": "Objeto"
+      }
+     ]
+    },
+    {
+     "nome": "valor",
+     "rotulo": "Valor",
+     "tipo": "longo"
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "definir_var",
+   "nome": "Definir variável",
+   "grupo": "Variáveis",
+   "icone": "braces_variable",
+   "desc": "Troca o valor",
+   "params": [
+    {
+     "nome": "nome",
+     "rotulo": "Nome da variável",
+     "tipo": "variavel",
+     "obrigatorio": true
+    },
+    {
+     "nome": "valor",
+     "rotulo": "Valor",
+     "tipo": "longo"
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "somar_var",
+   "nome": "Incrementar variável",
+   "grupo": "Variáveis",
+   "icone": "add_circle",
+   "desc": "Soma um número",
+   "params": [
+    {
+     "nome": "nome",
+     "rotulo": "Nome da variável",
+     "tipo": "variavel",
+     "obrigatorio": true
+    },
+    {
+     "nome": "valor",
+     "rotulo": "Somar",
+     "tipo": "expr",
+     "padrao": 1
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "subtrair_var",
+   "nome": "Diminuir variável",
+   "grupo": "Variáveis",
+   "icone": "subtract_circle",
+   "desc": "Subtrai um número",
+   "params": [
+    {
+     "nome": "nome",
+     "rotulo": "Nome da variável",
+     "tipo": "variavel",
+     "obrigatorio": true
+    },
+    {
+     "nome": "valor",
+     "rotulo": "Subtrair",
+     "tipo": "expr",
+     "padrao": 1
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "anexar_lista",
+   "nome": "Acrescentar à lista",
+   "grupo": "Variáveis",
+   "icone": "text_bullet_list_add",
+   "desc": "Põe um item no fim da lista",
+   "params": [
+    {
+     "nome": "nome",
+     "rotulo": "Nome da variável",
+     "tipo": "variavel",
+     "obrigatorio": true
+    },
+    {
+     "nome": "valor",
+     "rotulo": "Valor",
+     "tipo": "longo"
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "anexar_texto",
+   "nome": "Acrescentar ao texto",
+   "grupo": "Variáveis",
+   "icone": "text_add",
+   "desc": "Põe um texto no fim",
+   "params": [
+    {
+     "nome": "nome",
+     "rotulo": "Nome da variável",
+     "tipo": "variavel",
+     "obrigatorio": true
+    },
+    {
+     "nome": "valor",
+     "rotulo": "Valor",
+     "tipo": "longo"
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "compor",
+   "nome": "Compor",
+   "grupo": "Operações de dados",
+   "icone": "braces",
+   "desc": "Calcula e guarda um valor",
+   "params": [
+    {
+     "nome": "valor",
+     "rotulo": "Valor",
+     "tipo": "longo",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "codigo",
+   "nome": "Código Python",
+   "grupo": "Operações de dados",
+   "icone": "code",
+   "desc": "Roda main(inputs) numa pasta à parte, sem rede. Usa o Python deste computador",
+   "params": [
+    {
+     "nome": "codigo",
+     "rotulo": "Código",
+     "tipo": "codigo",
+     "obrigatorio": true
+    },
+    {
+     "nome": "entradas",
+     "rotulo": "Entradas",
+     "tipo": "mapa",
+     "dica": "Chegam em inputs"
+    },
+    {
+     "nome": "formato",
+     "rotulo": "Saída",
+     "tipo": "opcao",
+     "padrao": "livre",
+     "opcoes": [
+      {
+       "value": "livre",
+       "label": "Como o código devolver"
+      },
+      {
+       "value": "campos",
+       "label": "Conferir campos"
+      },
+      {
+       "value": "esquema",
+       "label": "Conferir com um esquema JSON"
+      }
+     ]
+    },
+    {
+     "nome": "campos",
+     "rotulo": "Campos da saída",
+     "tipo": "campos_ia",
+     "mostra": {
+      "formato": [
+       "campos"
+      ]
+     }
+    },
+    {
+     "nome": "esquema",
+     "rotulo": "Esquema JSON",
+     "tipo": "longo",
+     "mostra": {
+      "formato": [
+       "esquema"
+      ]
+     }
+    },
+    {
+     "nome": "limite",
+     "rotulo": "Tempo limite em segundos",
+     "tipo": "numero",
+     "padrao": 60,
+     "dica": "De 1 a 300",
+     "avancado": true
+    }
+   ],
+   "saidas": [
+    "resultado",
+    "saida",
+    "arquivos"
+   ],
+   "isolado": true
+  },
+  {
+   "tipo": "json",
+   "nome": "Analisar JSON",
+   "grupo": "Operações de dados",
+   "icone": "code",
+   "desc": "Transforma texto JSON em objeto",
+   "params": [
+    {
+     "nome": "valor",
+     "rotulo": "Conteúdo",
+     "tipo": "longo",
+     "obrigatorio": true
+    },
+    {
+     "nome": "esquema",
+     "rotulo": "Esquema",
+     "tipo": "longo",
+     "dica": "JSON Schema para conferir o conteúdo. Pode sair de um exemplo"
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "filtrar",
+   "nome": "Filtrar lista",
+   "grupo": "Operações de dados",
+   "icone": "filter",
+   "desc": "Fica só com os itens que passam. Use item() na condição",
+   "params": [
+    {
+     "nome": "de",
+     "rotulo": "De",
+     "tipo": "expr",
+     "dica": "Uma lista. Ex.: @body('Listar registros')?['value']",
+     "obrigatorio": true
+    },
+    {
+     "nome": "condicao",
+     "rotulo": "Condição",
+     "tipo": "condicao",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "selecionar",
+   "nome": "Selecionar",
+   "grupo": "Operações de dados",
+   "icone": "table_cell_edit",
+   "desc": "Transforma cada item. Use item() nos valores",
+   "params": [
+    {
+     "nome": "de",
+     "rotulo": "De",
+     "tipo": "expr",
+     "dica": "Uma lista. Ex.: @body('Listar registros')?['value']",
+     "obrigatorio": true
+    },
+    {
+     "nome": "mapa",
+     "rotulo": "Colunas",
+     "tipo": "mapa",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "juntar",
+   "nome": "Juntar",
+   "grupo": "Operações de dados",
+   "icone": "merge",
+   "desc": "Une os itens em um texto",
+   "params": [
+    {
+     "nome": "de",
+     "rotulo": "De",
+     "tipo": "expr",
+     "dica": "Uma lista. Ex.: @body('Listar registros')?['value']",
+     "obrigatorio": true
+    },
+    {
+     "nome": "separador",
+     "rotulo": "Separador",
+     "tipo": "texto",
+     "padrao": ", "
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "csv",
+   "nome": "Criar tabela CSV",
+   "grupo": "Operações de dados",
+   "icone": "document_table",
+   "desc": "Lista de objetos para CSV",
+   "params": [
+    {
+     "nome": "de",
+     "rotulo": "De",
+     "tipo": "expr",
+     "dica": "Uma lista. Ex.: @body('Listar registros')?['value']",
+     "obrigatorio": true
+    },
+    {
+     "nome": "separador",
+     "rotulo": "Separador",
+     "tipo": "texto",
+     "padrao": ";"
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "html",
+   "nome": "Criar tabela HTML",
+   "grupo": "Operações de dados",
+   "icone": "table",
+   "desc": "Lista de objetos para HTML",
+   "params": [
+    {
+     "nome": "de",
+     "rotulo": "De",
+     "tipo": "expr",
+     "dica": "Uma lista. Ex.: @body('Listar registros')?['value']",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "converter_fuso",
+   "nome": "Converter fuso horário",
+   "grupo": "Data e hora",
+   "icone": "clock_arrow_download",
+   "desc": "Passa uma data de um fuso para outro",
+   "params": [
+    {
+     "nome": "base",
+     "rotulo": "Data base",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "origem",
+     "rotulo": "Fuso de origem",
+     "tipo": "fuso",
+     "obrigatorio": true
+    },
+    {
+     "nome": "destino",
+     "rotulo": "Fuso de destino",
+     "tipo": "fuso",
+     "obrigatorio": true
+    },
+    {
+     "nome": "formato",
+     "rotulo": "Formato",
+     "tipo": "texto",
+     "dica": "Ex.: dd/MM/yyyy HH:mm. Vazio: ISO 8601"
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "conector",
+   "nome": "Conector próprio",
+   "grupo": "HTTP",
+   "icone": "plug_connected",
+   "desc": "Usa uma operação de um conector que você criou",
+   "params": [
+    {
+     "nome": "conector",
+     "rotulo": "Conector",
+     "tipo": "conector",
+     "obrigatorio": true
+    },
+    {
+     "nome": "operacao",
+     "rotulo": "Operação",
+     "tipo": "operacao",
+     "obrigatorio": true
+    },
+    {
+     "nome": "conexao",
+     "rotulo": "Conexão",
+     "tipo": "conexao"
+    },
+    {
+     "nome": "valores",
+     "rotulo": "Parâmetros",
+     "tipo": "valores_op"
+    }
+   ],
+   "saidas": [],
+   "rede": true
+  },
+  {
+   "tipo": "http",
+   "nome": "HTTP",
+   "grupo": "HTTP",
+   "icone": "globe",
+   "desc": "Chama um endereço e devolve a resposta",
+   "params": [
+    {
+     "nome": "metodo",
+     "rotulo": "Método",
+     "tipo": "opcao",
+     "padrao": "GET",
+     "opcoes": [
+      {
+       "value": "GET",
+       "label": "GET"
+      },
+      {
+       "value": "POST",
+       "label": "POST"
+      },
+      {
+       "value": "PUT",
+       "label": "PUT"
+      },
+      {
+       "value": "PATCH",
+       "label": "PATCH"
+      },
+      {
+       "value": "DELETE",
+       "label": "DELETE"
+      }
+     ]
+    },
+    {
+     "nome": "url",
+     "rotulo": "Endereço",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "cabecalhos",
+     "rotulo": "Cabeçalhos",
+     "tipo": "mapa"
+    },
+    {
+     "nome": "consulta",
+     "rotulo": "Parâmetros do endereço",
+     "tipo": "mapa"
+    },
+    {
+     "nome": "corpo",
+     "rotulo": "Corpo",
+     "tipo": "longo"
+    },
+    {
+     "nome": "conexao",
+     "rotulo": "Conexão",
+     "tipo": "conexao"
+    },
+    {
+     "nome": "assincrono",
+     "rotulo": "Acompanhar resposta 202",
+     "tipo": "logico",
+     "padrao": true,
+     "avancado": true
+    }
+   ],
+   "saidas": [],
+   "rede": true
+  },
+  {
+   "tipo": "web_gancho",
+   "nome": "Webhook HTTP",
+   "grupo": "HTTP",
+   "icone": "plug_connected",
+   "desc": "Assina um serviço e espera a chamada dele",
+   "params": [
+    {
+     "nome": "metodo",
+     "rotulo": "Método",
+     "tipo": "opcao",
+     "padrao": "GET",
+     "opcoes": [
+      {
+       "value": "GET",
+       "label": "GET"
+      },
+      {
+       "value": "POST",
+       "label": "POST"
+      },
+      {
+       "value": "PUT",
+       "label": "PUT"
+      },
+      {
+       "value": "PATCH",
+       "label": "PATCH"
+      },
+      {
+       "value": "DELETE",
+       "label": "DELETE"
+      }
+     ]
+    },
+    {
+     "nome": "url",
+     "rotulo": "Endereço",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "cabecalhos",
+     "rotulo": "Cabeçalhos",
+     "tipo": "mapa"
+    },
+    {
+     "nome": "consulta",
+     "rotulo": "Parâmetros do endereço",
+     "tipo": "mapa"
+    },
+    {
+     "nome": "corpo",
+     "rotulo": "Corpo",
+     "tipo": "longo"
+    },
+    {
+     "nome": "conexao",
+     "rotulo": "Conexão",
+     "tipo": "conexao"
+    },
+    {
+     "nome": "cancelar_metodo",
+     "rotulo": "Método do cancelamento",
+     "tipo": "opcao",
+     "padrao": "DELETE",
+     "opcoes": [
+      {
+       "value": "GET",
+       "label": "GET"
+      },
+      {
+       "value": "POST",
+       "label": "POST"
+      },
+      {
+       "value": "PUT",
+       "label": "PUT"
+      },
+      {
+       "value": "PATCH",
+       "label": "PATCH"
+      },
+      {
+       "value": "DELETE",
+       "label": "DELETE"
+      }
+     ],
+     "avancado": true
+    },
+    {
+     "nome": "cancelar_url",
+     "rotulo": "Endereço do cancelamento",
+     "tipo": "texto",
+     "avancado": true
+    },
+    {
+     "nome": "cancelar_corpo",
+     "rotulo": "Corpo do cancelamento",
+     "tipo": "longo",
+     "avancado": true
+    }
+   ],
+   "saidas": [],
+   "rede": true
+  },
+  {
+   "tipo": "responder_http",
+   "nome": "Resposta",
+   "grupo": "HTTP",
+   "icone": "arrow_reply",
+   "desc": "Responde a quem chamou o endereço do fluxo",
+   "params": [
+    {
+     "nome": "codigo",
+     "rotulo": "Código",
+     "tipo": "numero",
+     "padrao": 200,
+     "obrigatorio": true
+    },
+    {
+     "nome": "cabecalhos",
+     "rotulo": "Cabeçalhos",
+     "tipo": "mapa"
+    },
+    {
+     "nome": "corpo",
+     "rotulo": "Corpo",
+     "tipo": "longo"
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "dados_listar",
+   "nome": "Listar registros",
+   "grupo": "Tabelas",
+   "icone": "table_search",
+   "desc": "Procura registros de uma tabela",
+   "params": [
+    {
+     "nome": "tabela",
+     "rotulo": "Tabela",
+     "tipo": "tabela",
+     "obrigatorio": true
+    },
+    {
+     "nome": "condicao",
+     "rotulo": "Filtro",
+     "tipo": "filtro"
+    },
+    {
+     "nome": "ordem",
+     "rotulo": "Ordenar por",
+     "tipo": "texto",
+     "dica": "Coluna; com - na frente, decrescente"
+    },
+    {
+     "nome": "n",
+     "rotulo": "Máximo",
+     "tipo": "numero",
+     "padrao": 100
+    },
+    {
+     "nome": "colunas",
+     "rotulo": "Só estas colunas",
+     "tipo": "texto",
+     "dica": "Separadas por vírgula. Aceita cliente.cidade",
+     "avancado": true
+    },
+    {
+     "nome": "expandir",
+     "rotulo": "Trazer ligados",
+     "tipo": "texto",
+     "dica": "Coluna de pesquisa ou tabela de filhos",
+     "avancado": true
+    },
+    {
+     "nome": "pular",
+     "rotulo": "Pular",
+     "tipo": "numero",
+     "avancado": true
+    },
+    {
+     "nome": "fetch",
+     "rotulo": "Consulta FetchXML",
+     "tipo": "longo",
+     "avancado": true
+    }
+   ],
+   "saidas": [
+    "value",
+    "total"
+   ]
+  },
+  {
+   "tipo": "dados_obter",
+   "nome": "Obter registro",
+   "grupo": "Tabelas",
+   "icone": "table_simple",
+   "desc": "Lê um registro pelo ID",
+   "params": [
+    {
+     "nome": "tabela",
+     "rotulo": "Tabela",
+     "tipo": "tabela",
+     "obrigatorio": true
+    },
+    {
+     "nome": "id",
+     "rotulo": "ID do registro",
+     "tipo": "texto",
+     "dica": "Ex.: @{triggerBody()?['_id']}",
+     "obrigatorio": true
+    },
+    {
+     "nome": "colunas",
+     "rotulo": "Só estas colunas",
+     "tipo": "texto",
+     "avancado": true
+    },
+    {
+     "nome": "expandir",
+     "rotulo": "Trazer ligados",
+     "tipo": "texto",
+     "avancado": true
+    }
+   ],
+   "saidas": [
+    "_id"
+   ]
+  },
+  {
+   "tipo": "dados_criar",
+   "nome": "Criar registro",
+   "grupo": "Tabelas",
+   "icone": "table_add",
+   "desc": "Acrescenta um registro",
+   "params": [
+    {
+     "nome": "tabela",
+     "rotulo": "Tabela",
+     "tipo": "tabela",
+     "obrigatorio": true
+    },
+    {
+     "nome": "valores",
+     "rotulo": "Colunas",
+     "tipo": "linha",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": [
+    "_id"
+   ]
+  },
+  {
+   "tipo": "dados_alterar",
+   "nome": "Alterar registro",
+   "grupo": "Tabelas",
+   "icone": "table_edit",
+   "desc": "Muda colunas de um registro",
+   "params": [
+    {
+     "nome": "tabela",
+     "rotulo": "Tabela",
+     "tipo": "tabela",
+     "obrigatorio": true
+    },
+    {
+     "nome": "id",
+     "rotulo": "ID do registro",
+     "tipo": "texto",
+     "dica": "Ex.: @{triggerBody()?['_id']}",
+     "obrigatorio": true
+    },
+    {
+     "nome": "valores",
+     "rotulo": "Colunas",
+     "tipo": "linha",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": [
+    "_id"
+   ]
+  },
+  {
+   "tipo": "dados_excluir",
+   "nome": "Excluir registro",
+   "grupo": "Tabelas",
+   "icone": "table_dismiss",
+   "desc": "Exclui um registro",
+   "params": [
+    {
+     "nome": "tabela",
+     "rotulo": "Tabela",
+     "tipo": "tabela",
+     "obrigatorio": true
+    },
+    {
+     "nome": "id",
+     "rotulo": "ID do registro",
+     "tipo": "texto",
+     "dica": "Ex.: @{triggerBody()?['_id']}",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "dados_nota",
+   "nome": "Anotar em registro",
+   "grupo": "Tabelas",
+   "icone": "note_add",
+   "desc": "Escreve uma anotação na linha do tempo",
+   "params": [
+    {
+     "nome": "tabela",
+     "rotulo": "Tabela",
+     "tipo": "tabela",
+     "obrigatorio": true
+    },
+    {
+     "nome": "id",
+     "rotulo": "ID do registro",
+     "tipo": "texto",
+     "dica": "Ex.: @{triggerBody()?['_id']}",
+     "obrigatorio": true
+    },
+    {
+     "nome": "texto",
+     "rotulo": "Anotação",
+     "tipo": "longo",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "dados_upsert",
+   "nome": "Criar ou alterar registro",
+   "grupo": "Tabelas",
+   "icone": "table_edit",
+   "desc": "Altera o registro se ele existe; se não, cria",
+   "params": [
+    {
+     "nome": "tabela",
+     "rotulo": "Tabela",
+     "tipo": "tabela",
+     "obrigatorio": true
+    },
+    {
+     "nome": "id",
+     "rotulo": "Id",
+     "tipo": "texto"
+    },
+    {
+     "nome": "chave",
+     "rotulo": "Colunas da chave",
+     "tipo": "texto",
+     "dica": "Usadas quando o Id está vazio. Ex.: email"
+    },
+    {
+     "nome": "valores",
+     "rotulo": "Valores",
+     "tipo": "linha",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": [
+    "_id",
+    "_criou"
+   ]
+  },
+  {
+   "tipo": "dados_buscar",
+   "nome": "Pesquisar registros",
+   "grupo": "Tabelas",
+   "icone": "table_search",
+   "desc": "Procura um texto em várias tabelas",
+   "params": [
+    {
+     "nome": "texto",
+     "rotulo": "Procurar",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "tabelas",
+     "rotulo": "Tabelas",
+     "tipo": "texto",
+     "dica": "Separadas por vírgula. Vazio: todas"
+    },
+    {
+     "nome": "n",
+     "rotulo": "Máximo",
+     "tipo": "numero",
+     "padrao": 50
+    }
+   ],
+   "saidas": [
+    "value",
+    "total"
+   ]
+  },
+  {
+   "tipo": "dados_relacionar",
+   "nome": "Relacionar registros",
+   "grupo": "Tabelas",
+   "icone": "table_link",
+   "desc": "Liga dois registros numa relação de muitos para muitos",
+   "params": [
+    {
+     "nome": "relacao",
+     "rotulo": "Relação",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "a",
+     "rotulo": "Id do primeiro",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "b",
+     "rotulo": "Id do segundo",
+     "tipo": "texto",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "dados_desrelacionar",
+   "nome": "Desfazer relação",
+   "grupo": "Tabelas",
+   "icone": "table_link",
+   "desc": "Desliga dois registros relacionados",
+   "params": [
+    {
+     "nome": "relacao",
+     "rotulo": "Relação",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "a",
+     "rotulo": "Id do primeiro",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "b",
+     "rotulo": "Id do segundo",
+     "tipo": "texto",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "dados_estado",
+   "nome": "Ativar ou desativar registro",
+   "grupo": "Tabelas",
+   "icone": "table_settings",
+   "desc": "Muda o estado do registro",
+   "params": [
+    {
+     "nome": "tabela",
+     "rotulo": "Tabela",
+     "tipo": "tabela",
+     "obrigatorio": true
+    },
+    {
+     "nome": "id",
+     "rotulo": "Id",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "estado",
+     "rotulo": "Estado",
+     "tipo": "opcao",
+     "padrao": "inativo",
+     "opcoes": [
+      {
+       "value": "ativo",
+       "label": "Ativo"
+      },
+      {
+       "value": "inativo",
+       "label": "Inativo"
+      }
+     ]
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "dados_arquivo_ler",
+   "nome": "Baixar arquivo ou imagem",
+   "grupo": "Tabelas",
+   "icone": "arrow_download",
+   "desc": "Lê o arquivo guardado numa coluna",
+   "params": [
+    {
+     "nome": "tabela",
+     "rotulo": "Tabela",
+     "tipo": "tabela",
+     "obrigatorio": true
+    },
+    {
+     "nome": "id",
+     "rotulo": "Id",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "coluna",
+     "rotulo": "Coluna",
+     "tipo": "texto",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": [
+    "conteudo",
+    "nome",
+    "tipo",
+    "tamanho"
+   ]
+  },
+  {
+   "tipo": "dados_arquivo_gravar",
+   "nome": "Enviar arquivo ou imagem",
+   "grupo": "Tabelas",
+   "icone": "arrow_upload",
+   "desc": "Guarda um arquivo numa coluna do registro",
+   "params": [
+    {
+     "nome": "tabela",
+     "rotulo": "Tabela",
+     "tipo": "tabela",
+     "obrigatorio": true
+    },
+    {
+     "nome": "id",
+     "rotulo": "Id",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "coluna",
+     "rotulo": "Coluna",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "caminho",
+     "rotulo": "Arquivo da pasta",
+     "tipo": "texto",
+     "dica": "Ou use Conteúdo"
+    },
+    {
+     "nome": "conteudo",
+     "rotulo": "Conteúdo",
+     "tipo": "longo"
+    },
+    {
+     "nome": "nome",
+     "rotulo": "Nome do arquivo",
+     "tipo": "texto"
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "dados_acao",
+   "nome": "Executar ação associada",
+   "grupo": "Tabelas",
+   "icone": "play_circle",
+   "desc": "Chama uma ação criada no app Dados, com ou sem registro, e devolve as saídas dela",
+   "params": [
+    {
+     "nome": "acao",
+     "rotulo": "Ação",
+     "tipo": "texto",
+     "obrigatorio": true,
+     "dica": "Nome da ação, como aparece em Processos no app Dados"
+    },
+    {
+     "nome": "tabela",
+     "rotulo": "Tabela",
+     "tipo": "tabela",
+     "dica": "Vazio: a tabela da própria ação"
+    },
+    {
+     "nome": "id",
+     "rotulo": "Id do registro",
+     "tipo": "texto",
+     "dica": "Obrigatório nas ações de uma tabela"
+    },
+    {
+     "nome": "entradas",
+     "rotulo": "Entradas",
+     "tipo": "mapa"
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "dados_lote",
+   "nome": "Conjunto de alterações",
+   "grupo": "Tabelas",
+   "icone": "database_multiple",
+   "desc": "Ou todas as ações de registro aqui dentro dão certo, ou nenhuma vale",
+   "params": [],
+   "saidas": [],
+   "ramos": [
+    "Ações"
+   ]
+  },
+  {
+   "tipo": "arq_criar",
+   "nome": "Criar arquivo",
+   "grupo": "Arquivos",
+   "icone": "document_add",
+   "desc": "Grava um arquivo de texto",
+   "params": [
+    {
+     "nome": "caminho",
+     "rotulo": "Arquivo",
+     "tipo": "texto",
+     "dica": "Relativo à pasta do fluxo. Ex.: relatorios/vendas.csv",
+     "obrigatorio": true
+    },
+    {
+     "nome": "conteudo",
+     "rotulo": "Conteúdo",
+     "tipo": "longo"
+    },
+    {
+     "nome": "sobrescrever",
+     "rotulo": "Se já existir",
+     "tipo": "opcao",
+     "padrao": "erro",
+     "opcoes": [
+      {
+       "value": "erro",
+       "label": "Dar erro"
+      },
+      {
+       "value": "trocar",
+       "label": "Substituir"
+      },
+      {
+       "value": "novo",
+       "label": "Criar com outro nome"
+      }
+     ]
+    }
+   ],
+   "saidas": [
+    "nome",
+    "caminho",
+    "tamanho"
+   ]
+  },
+  {
+   "tipo": "arq_ler",
+   "nome": "Ler arquivo",
+   "grupo": "Arquivos",
+   "icone": "document_text",
+   "desc": "Lê o texto de um arquivo",
+   "params": [
+    {
+     "nome": "caminho",
+     "rotulo": "Arquivo",
+     "tipo": "texto",
+     "dica": "Relativo à pasta do fluxo. Ex.: relatorios/vendas.csv",
+     "obrigatorio": true
+    },
+    {
+     "nome": "formato",
+     "rotulo": "Conteúdo",
+     "tipo": "opcao",
+     "padrao": "texto",
+     "opcoes": [
+      {
+       "value": "texto",
+       "label": "Texto"
+      },
+      {
+       "value": "binario",
+       "label": "Binário"
+      }
+     ],
+     "avancado": true
+    }
+   ],
+   "saidas": [
+    "conteudo",
+    "nome",
+    "caminho",
+    "tamanho"
+   ]
+  },
+  {
+   "tipo": "arq_anexar",
+   "nome": "Acrescentar ao arquivo",
+   "grupo": "Arquivos",
+   "icone": "document_edit",
+   "desc": "Escreve no fim do arquivo",
+   "params": [
+    {
+     "nome": "caminho",
+     "rotulo": "Arquivo",
+     "tipo": "texto",
+     "dica": "Relativo à pasta do fluxo. Ex.: relatorios/vendas.csv",
+     "obrigatorio": true
+    },
+    {
+     "nome": "conteudo",
+     "rotulo": "Conteúdo",
+     "tipo": "longo",
+     "obrigatorio": true
+    },
+    {
+     "nome": "linha",
+     "rotulo": "Em nova linha",
+     "tipo": "logico",
+     "padrao": true
+    }
+   ],
+   "saidas": [
+    "nome",
+    "caminho",
+    "tamanho"
+   ]
+  },
+  {
+   "tipo": "arq_copiar",
+   "nome": "Copiar arquivo",
+   "grupo": "Arquivos",
+   "icone": "document_copy",
+   "desc": "Copia para outro lugar",
+   "params": [
+    {
+     "nome": "caminho",
+     "rotulo": "Arquivo",
+     "tipo": "texto",
+     "dica": "Relativo à pasta do fluxo. Ex.: relatorios/vendas.csv",
+     "obrigatorio": true
+    },
+    {
+     "nome": "destino",
+     "rotulo": "Para",
+     "tipo": "texto",
+     "dica": "Relativo à pasta do fluxo. Ex.: relatorios/vendas.csv",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": [
+    "nome",
+    "caminho",
+    "tamanho"
+   ]
+  },
+  {
+   "tipo": "arq_mover",
+   "nome": "Mover ou renomear arquivo",
+   "grupo": "Arquivos",
+   "icone": "document_arrow_right",
+   "desc": "Muda de lugar ou de nome",
+   "params": [
+    {
+     "nome": "caminho",
+     "rotulo": "Arquivo",
+     "tipo": "texto",
+     "dica": "Relativo à pasta do fluxo. Ex.: relatorios/vendas.csv",
+     "obrigatorio": true
+    },
+    {
+     "nome": "destino",
+     "rotulo": "Para",
+     "tipo": "texto",
+     "dica": "Relativo à pasta do fluxo. Ex.: relatorios/vendas.csv",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": [
+    "nome",
+    "caminho",
+    "tamanho"
+   ]
+  },
+  {
+   "tipo": "arq_excluir",
+   "nome": "Excluir arquivo",
+   "grupo": "Arquivos",
+   "icone": "document_dismiss",
+   "desc": "Manda o arquivo para a lixeira do fluxo",
+   "params": [
+    {
+     "nome": "caminho",
+     "rotulo": "Arquivo",
+     "tipo": "texto",
+     "dica": "Relativo à pasta do fluxo. Ex.: relatorios/vendas.csv",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "arq_listar",
+   "nome": "Listar arquivos",
+   "grupo": "Arquivos",
+   "icone": "folder_list",
+   "desc": "Arquivos de uma pasta",
+   "params": [
+    {
+     "nome": "pasta",
+     "rotulo": "Pasta",
+     "tipo": "texto"
+    },
+    {
+     "nome": "padrao",
+     "rotulo": "Nome",
+     "tipo": "texto",
+     "padrao": "*"
+    },
+    {
+     "nome": "sub",
+     "rotulo": "Incluir subpastas",
+     "tipo": "logico",
+     "padrao": false
+    }
+   ],
+   "saidas": [
+    "value"
+   ]
+  },
+  {
+   "tipo": "arq_pasta",
+   "nome": "Criar pasta",
+   "grupo": "Arquivos",
+   "icone": "folder_add",
+   "desc": "Cria uma pasta",
+   "params": [
+    {
+     "nome": "pasta",
+     "rotulo": "Pasta",
+     "tipo": "texto",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "arq_atualizar",
+   "nome": "Atualizar arquivo",
+   "grupo": "Arquivos",
+   "icone": "document_edit",
+   "desc": "Troca o conteúdo de um arquivo que já existe",
+   "params": [
+    {
+     "nome": "caminho",
+     "rotulo": "Arquivo",
+     "tipo": "texto",
+     "dica": "Relativo à pasta do fluxo",
+     "obrigatorio": true
+    },
+    {
+     "nome": "conteudo",
+     "rotulo": "Conteúdo",
+     "tipo": "longo",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": [
+    "nome",
+    "caminho",
+    "tamanho",
+    "modificado"
+   ]
+  },
+  {
+   "tipo": "arq_meta",
+   "nome": "Obter propriedades do arquivo",
+   "grupo": "Arquivos",
+   "icone": "document_search",
+   "desc": "Nome, tamanho, tipo e datas de um arquivo ou pasta",
+   "params": [
+    {
+     "nome": "caminho",
+     "rotulo": "Arquivo",
+     "tipo": "texto",
+     "dica": "Relativo à pasta do fluxo",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": [
+    "nome",
+    "caminho",
+    "tamanho",
+    "tipo",
+    "extensao",
+    "criado",
+    "modificado"
+   ]
+  },
+  {
+   "tipo": "arq_extrair",
+   "nome": "Extrair arquivo compactado",
+   "grupo": "Arquivos",
+   "icone": "folder_zip",
+   "desc": "Abre um .zip numa pasta",
+   "params": [
+    {
+     "nome": "caminho",
+     "rotulo": "Arquivo .zip",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "destino",
+     "rotulo": "Pasta de destino",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "sobrescrever",
+     "rotulo": "Substituir os que existem",
+     "tipo": "logico",
+     "padrao": false
+    }
+   ],
+   "saidas": [
+    "value"
+   ]
+  },
+  {
+   "tipo": "arq_compactar",
+   "nome": "Compactar em .zip",
+   "grupo": "Arquivos",
+   "icone": "folder_zip",
+   "desc": "Junta um arquivo ou uma pasta num .zip",
+   "params": [
+    {
+     "nome": "caminho",
+     "rotulo": "Arquivo ou pasta",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "destino",
+     "rotulo": "Arquivo .zip",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "sobrescrever",
+     "rotulo": "Substituir se existir",
+     "tipo": "logico",
+     "padrao": false
+    }
+   ],
+   "saidas": [
+    "nome",
+    "caminho",
+    "tamanho",
+    "arquivos"
+   ]
+  },
+  {
+   "tipo": "planilha_ler",
+   "nome": "Ler planilha",
+   "grupo": "Arquivos",
+   "icone": "document_table_search",
+   "desc": "Lê CSV ou XLSX como lista de objetos",
+   "params": [
+    {
+     "nome": "caminho",
+     "rotulo": "Arquivo",
+     "tipo": "texto",
+     "dica": "Relativo à pasta do fluxo. Ex.: relatorios/vendas.csv",
+     "obrigatorio": true
+    },
+    {
+     "nome": "aba",
+     "rotulo": "Planilha",
+     "tipo": "texto",
+     "dica": "Só para XLSX. Vazio: a primeira"
+    }
+   ],
+   "saidas": [
+    "value",
+    "colunas"
+   ]
+  },
+  {
+   "tipo": "planilha_criar",
+   "nome": "Criar planilha",
+   "grupo": "Arquivos",
+   "icone": "document_table",
+   "desc": "Grava uma lista de objetos em XLSX",
+   "params": [
+    {
+     "nome": "caminho",
+     "rotulo": "Arquivo",
+     "tipo": "texto",
+     "dica": "Relativo à pasta do fluxo. Ex.: relatorios/vendas.csv",
+     "obrigatorio": true
+    },
+    {
+     "nome": "de",
+     "rotulo": "De",
+     "tipo": "expr",
+     "dica": "Uma lista. Ex.: @body('Listar registros')?['value']",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": [
+    "nome",
+    "caminho",
+    "tamanho"
+   ]
+  },
+  {
+   "tipo": "tab_listar",
+   "nome": "Listar linhas da tabela",
+   "grupo": "Excel",
+   "icone": "table",
+   "desc": "Linhas de uma tabela do Excel",
+   "params": [
+    {
+     "nome": "caminho",
+     "rotulo": "Pasta de trabalho",
+     "tipo": "texto",
+     "dica": "Arquivo .xlsx na pasta do fluxo",
+     "obrigatorio": true
+    },
+    {
+     "nome": "tabela",
+     "rotulo": "Tabela do Excel",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "filtro",
+     "rotulo": "Filtro",
+     "tipo": "texto",
+     "dica": "Ex.: Cidade eq 'Recife'"
+    },
+    {
+     "nome": "ordem",
+     "rotulo": "Ordenar por",
+     "tipo": "texto",
+     "dica": "Ex.: Valor desc"
+    },
+    {
+     "nome": "n",
+     "rotulo": "Máximo",
+     "tipo": "numero",
+     "padrao": 256
+    },
+    {
+     "nome": "pular",
+     "rotulo": "Pular",
+     "tipo": "numero",
+     "avancado": true
+    },
+    {
+     "nome": "colunas",
+     "rotulo": "Só estas colunas",
+     "tipo": "texto",
+     "avancado": true
+    },
+    {
+     "nome": "datas",
+     "rotulo": "Formato das datas",
+     "tipo": "opcao",
+     "padrao": "iso",
+     "opcoes": [
+      {
+       "value": "iso",
+       "label": "Data ISO 8601"
+      },
+      {
+       "value": "serie",
+       "label": "Número de série"
+      }
+     ],
+     "avancado": true
+    }
+   ],
+   "saidas": [
+    "value",
+    "total"
+   ]
+  },
+  {
+   "tipo": "tab_obter",
+   "nome": "Obter linha",
+   "grupo": "Excel",
+   "icone": "table_simple",
+   "desc": "Primeira linha com o valor da chave",
+   "params": [
+    {
+     "nome": "caminho",
+     "rotulo": "Pasta de trabalho",
+     "tipo": "texto",
+     "dica": "Arquivo .xlsx na pasta do fluxo",
+     "obrigatorio": true
+    },
+    {
+     "nome": "tabela",
+     "rotulo": "Tabela do Excel",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "chave",
+     "rotulo": "Coluna-chave",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "valor",
+     "rotulo": "Valor da chave",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "datas",
+     "rotulo": "Formato das datas",
+     "tipo": "opcao",
+     "padrao": "iso",
+     "opcoes": [
+      {
+       "value": "iso",
+       "label": "Data ISO 8601"
+      },
+      {
+       "value": "serie",
+       "label": "Número de série"
+      }
+     ],
+     "avancado": true
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "tab_adicionar",
+   "nome": "Adicionar linha",
+   "grupo": "Excel",
+   "icone": "table_insert_row",
+   "desc": "Escreve uma linha no fim da tabela",
+   "params": [
+    {
+     "nome": "caminho",
+     "rotulo": "Pasta de trabalho",
+     "tipo": "texto",
+     "dica": "Arquivo .xlsx na pasta do fluxo",
+     "obrigatorio": true
+    },
+    {
+     "nome": "tabela",
+     "rotulo": "Tabela do Excel",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "valores",
+     "rotulo": "Valores",
+     "tipo": "mapa",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "tab_atualizar",
+   "nome": "Atualizar linha",
+   "grupo": "Excel",
+   "icone": "table_edit",
+   "desc": "Muda a primeira linha com o valor da chave",
+   "params": [
+    {
+     "nome": "caminho",
+     "rotulo": "Pasta de trabalho",
+     "tipo": "texto",
+     "dica": "Arquivo .xlsx na pasta do fluxo",
+     "obrigatorio": true
+    },
+    {
+     "nome": "tabela",
+     "rotulo": "Tabela do Excel",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "chave",
+     "rotulo": "Coluna-chave",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "valor",
+     "rotulo": "Valor da chave",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "valores",
+     "rotulo": "Valores",
+     "tipo": "mapa",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "tab_excluir",
+   "nome": "Excluir linha",
+   "grupo": "Excel",
+   "icone": "table_delete_row",
+   "desc": "Tira a primeira linha com o valor da chave",
+   "params": [
+    {
+     "nome": "caminho",
+     "rotulo": "Pasta de trabalho",
+     "tipo": "texto",
+     "dica": "Arquivo .xlsx na pasta do fluxo",
+     "obrigatorio": true
+    },
+    {
+     "nome": "tabela",
+     "rotulo": "Tabela do Excel",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "chave",
+     "rotulo": "Coluna-chave",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "valor",
+     "rotulo": "Valor da chave",
+     "tipo": "texto",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "tab_chave",
+   "nome": "Adicionar coluna-chave",
+   "grupo": "Excel",
+   "icone": "table_insert_column",
+   "desc": "Cria uma coluna com um identificador em cada linha",
+   "params": [
+    {
+     "nome": "caminho",
+     "rotulo": "Pasta de trabalho",
+     "tipo": "texto",
+     "dica": "Arquivo .xlsx na pasta do fluxo",
+     "obrigatorio": true
+    },
+    {
+     "nome": "tabela",
+     "rotulo": "Tabela do Excel",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "nome",
+     "rotulo": "Nome da coluna",
+     "tipo": "texto",
+     "padrao": "Chave",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "tab_criar",
+   "nome": "Criar tabela",
+   "grupo": "Excel",
+   "icone": "table_add",
+   "desc": "Transforma um intervalo em tabela",
+   "params": [
+    {
+     "nome": "caminho",
+     "rotulo": "Pasta de trabalho",
+     "tipo": "texto",
+     "dica": "Arquivo .xlsx na pasta do fluxo",
+     "obrigatorio": true
+    },
+    {
+     "nome": "planilha",
+     "rotulo": "Planilha",
+     "tipo": "texto",
+     "dica": "Vazio: a primeira"
+    },
+    {
+     "nome": "intervalo",
+     "rotulo": "Intervalo",
+     "tipo": "texto",
+     "dica": "Ex.: A1:D10",
+     "obrigatorio": true
+    },
+    {
+     "nome": "nome",
+     "rotulo": "Nome da tabela",
+     "tipo": "texto"
+    },
+    {
+     "nome": "colunas",
+     "rotulo": "Nomes das colunas",
+     "tipo": "texto",
+     "dica": "Vazio: usa a primeira linha"
+    }
+   ],
+   "saidas": [
+    "nome"
+   ]
+  },
+  {
+   "tipo": "tab_planilha",
+   "nome": "Criar planilha",
+   "grupo": "Excel",
+   "icone": "document_table",
+   "desc": "Acrescenta uma planilha à pasta de trabalho",
+   "params": [
+    {
+     "nome": "caminho",
+     "rotulo": "Pasta de trabalho",
+     "tipo": "texto",
+     "dica": "Arquivo .xlsx na pasta do fluxo",
+     "obrigatorio": true
+    },
+    {
+     "nome": "nome",
+     "rotulo": "Nome",
+     "tipo": "texto",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": [
+    "nome"
+   ]
+  },
+  {
+   "tipo": "tab_tabelas",
+   "nome": "Listar tabelas",
+   "grupo": "Excel",
+   "icone": "text_bullet_list_square",
+   "desc": "Tabelas da pasta de trabalho, com colunas e intervalo",
+   "params": [
+    {
+     "nome": "caminho",
+     "rotulo": "Pasta de trabalho",
+     "tipo": "texto",
+     "dica": "Arquivo .xlsx na pasta do fluxo",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": [
+    "value"
+   ]
+  },
+  {
+   "tipo": "tab_planilhas",
+   "nome": "Listar planilhas",
+   "grupo": "Excel",
+   "icone": "document_multiple",
+   "desc": "Planilhas da pasta de trabalho",
+   "params": [
+    {
+     "nome": "caminho",
+     "rotulo": "Pasta de trabalho",
+     "tipo": "texto",
+     "dica": "Arquivo .xlsx na pasta do fluxo",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": [
+    "value"
+   ]
+  },
+  {
+   "tipo": "tab_comentarios",
+   "nome": "Listar comentários",
+   "grupo": "Excel",
+   "icone": "comment_multiple",
+   "desc": "Comentários de todas as planilhas, com as respostas",
+   "params": [
+    {
+     "nome": "caminho",
+     "rotulo": "Pasta de trabalho",
+     "tipo": "texto",
+     "dica": "Arquivo .xlsx na pasta do fluxo",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": [
+    "value"
+   ]
+  },
+  {
+   "tipo": "tab_comentario",
+   "nome": "Obter comentário",
+   "grupo": "Excel",
+   "icone": "comment",
+   "desc": "Um comentário pelo identificador",
+   "params": [
+    {
+     "nome": "caminho",
+     "rotulo": "Pasta de trabalho",
+     "tipo": "texto",
+     "dica": "Arquivo .xlsx na pasta do fluxo",
+     "obrigatorio": true
+    },
+    {
+     "nome": "id",
+     "rotulo": "Id do comentário",
+     "tipo": "texto",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": [
+    "texto",
+    "autor",
+    "celula",
+    "respostas"
+   ]
+  },
+  {
+   "tipo": "tab_responder",
+   "nome": "Responder comentário",
+   "grupo": "Excel",
+   "icone": "comment_arrow_right",
+   "desc": "Acrescenta uma resposta à conversa",
+   "params": [
+    {
+     "nome": "caminho",
+     "rotulo": "Pasta de trabalho",
+     "tipo": "texto",
+     "dica": "Arquivo .xlsx na pasta do fluxo",
+     "obrigatorio": true
+    },
+    {
+     "nome": "id",
+     "rotulo": "Id do comentário",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "texto",
+     "rotulo": "Resposta",
+     "tipo": "longo",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": [
+    "id"
+   ]
+  },
+  {
+   "tipo": "ia_texto",
+   "nome": "Pedir à IA",
+   "grupo": "IA local",
+   "icone": "sparkle",
+   "desc": "Resposta livre da IA local",
+   "params": [
+    {
+     "nome": "instrucao",
+     "rotulo": "Pedido",
+     "tipo": "longo",
+     "obrigatorio": true
+    },
+    {
+     "nome": "conteudo",
+     "rotulo": "Conteúdo",
+     "tipo": "longo"
+    }
+   ],
+   "saidas": [
+    "texto"
+   ]
+  },
+  {
+   "tipo": "ia_classificar",
+   "nome": "Classificar com IA",
+   "grupo": "IA local",
+   "icone": "tag_multiple",
+   "desc": "Escolhe uma das categorias",
+   "params": [
+    {
+     "nome": "conteudo",
+     "rotulo": "Texto",
+     "tipo": "longo",
+     "obrigatorio": true
+    },
+    {
+     "nome": "categorias",
+     "rotulo": "Categorias",
+     "tipo": "texto",
+     "dica": "Separadas por vírgula",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": [
+    "categoria"
+   ]
+  },
+  {
+   "tipo": "ia_ramos",
+   "nome": "Classificar em ramos",
+   "grupo": "IA local",
+   "icone": "arrow_split",
+   "desc": "A IA local lê o conteúdo e segue o ramo da categoria. O que não combina vai para Outros",
+   "params": [
+    {
+     "nome": "conteudo",
+     "rotulo": "Conteúdo",
+     "tipo": "longo",
+     "obrigatorio": true
+    },
+    {
+     "nome": "minimo",
+     "rotulo": "Confiança mínima",
+     "tipo": "numero",
+     "dica": "De 0 a 1. Abaixo dela, vai para Outros",
+     "avancado": true
+    },
+    {
+     "nome": "modelo",
+     "rotulo": "Modelo de IA",
+     "tipo": "modelo_local",
+     "avancado": true
+    }
+   ],
+   "saidas": [
+    "categoria",
+    "confianca",
+    "probabilidades"
+   ],
+   "ramos": [
+    "Categoria 1",
+    "Outros"
+   ],
+   "ramo_novo": "categoria"
+  },
+  {
+   "tipo": "ia_extrair",
+   "nome": "Extrair dados com IA",
+   "grupo": "IA local",
+   "icone": "scan_text",
+   "desc": "Tira campos e tabelas de um texto ou documento",
+   "params": [
+    {
+     "nome": "conteudo",
+     "rotulo": "Texto",
+     "tipo": "longo"
+    },
+    {
+     "nome": "arquivo",
+     "rotulo": "Ou arquivo",
+     "tipo": "texto",
+     "dica": "Texto, Word, PDF ou imagem da pasta dos fluxos"
+    },
+    {
+     "nome": "campos",
+     "rotulo": "Campos",
+     "tipo": "campos_ia",
+     "obrigatorio": true
+    },
+    {
+     "nome": "modelo",
+     "rotulo": "Modelo de IA",
+     "tipo": "modelo_local",
+     "avancado": true
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "ia_modelo",
+   "nome": "Usar um modelo de IA",
+   "grupo": "IA local",
+   "icone": "brain_circuit",
+   "desc": "Roda um modelo próprio publicado em Modelos de IA, com um texto ou um arquivo",
+   "params": [
+    {
+     "nome": "modelo",
+     "rotulo": "Modelo",
+     "tipo": "modelo_ia",
+     "obrigatorio": true
+    },
+    {
+     "nome": "entrada",
+     "rotulo": "Texto",
+     "tipo": "longo"
+    },
+    {
+     "nome": "arquivo",
+     "rotulo": "Ou arquivo",
+     "tipo": "texto",
+     "dica": "Texto, Word, PDF ou imagem da pasta dos fluxos"
+    }
+   ],
+   "saidas": [
+    "categoria",
+    "texto"
+   ]
+  },
+  {
+   "tipo": "agente",
+   "nome": "Mandar a um agente",
+   "grupo": "IA local",
+   "icone": "bot",
+   "desc": "Manda uma mensagem a um agente publicado e recebe a resposta. Com Conversa, continua uma que esta ação abriu",
+   "params": [
+    {
+     "nome": "agente",
+     "rotulo": "Agente",
+     "tipo": "agente",
+     "obrigatorio": true
+    },
+    {
+     "nome": "mensagem",
+     "rotulo": "Mensagem",
+     "tipo": "longo",
+     "obrigatorio": true
+    },
+    {
+     "nome": "conversa",
+     "rotulo": "Conversa",
+     "tipo": "texto",
+     "dica": "Vazio: começa outra"
+    },
+    {
+     "nome": "formato",
+     "rotulo": "Formato da saída",
+     "tipo": "opcao",
+     "padrao": "texto",
+     "opcoes": [
+      {
+       "value": "texto",
+       "label": "Só a resposta em texto"
+      },
+      {
+       "value": "campos",
+       "label": "Também em campos"
+      },
+      {
+       "value": "esquema",
+       "label": "Também num esquema JSON próprio"
+      }
+     ]
+    },
+    {
+     "nome": "campos",
+     "rotulo": "Campos da saída",
+     "tipo": "campos_ia",
+     "mostra": {
+      "formato": [
+       "campos"
+      ]
+     }
+    },
+    {
+     "nome": "esquema",
+     "rotulo": "Esquema JSON",
+     "tipo": "longo",
+     "mostra": {
+      "formato": [
+       "esquema"
+      ]
+     }
+    },
+    {
+     "nome": "arquivo",
+     "rotulo": "Criar um arquivo com a resposta",
+     "tipo": "opcao",
+     "padrao": "",
+     "opcoes": [
+      {
+       "value": "",
+       "label": "Não"
+      },
+      {
+       "value": "docx",
+       "label": "Word (.docx)"
+      },
+      {
+       "value": "xlsx",
+       "label": "Excel (.xlsx)"
+      },
+      {
+       "value": "pptx",
+       "label": "PowerPoint (.pptx)"
+      },
+      {
+       "value": "pdf",
+       "label": "PDF"
+      },
+      {
+       "value": "csv",
+       "label": "CSV"
+      }
+     ]
+    },
+    {
+     "nome": "arquivo_nome",
+     "rotulo": "Nome do arquivo",
+     "tipo": "texto",
+     "mostra": {
+      "arquivo": [
+       "docx",
+       "xlsx",
+       "pptx",
+       "pdf",
+       "csv"
+      ]
+     }
+    },
+    {
+     "nome": "arquivo_pasta",
+     "rotulo": "Guardar na pasta",
+     "tipo": "texto",
+     "dica": "Vazio: só devolve o conteúdo",
+     "mostra": {
+      "arquivo": [
+       "docx",
+       "xlsx",
+       "pptx",
+       "pdf",
+       "csv"
+      ]
+     }
+    },
+    {
+     "nome": "criterios",
+     "rotulo": "Critérios de sucesso",
+     "tipo": "longo",
+     "dica": "Um por linha, até 10. A IA local confere no fim",
+     "avancado": true
+    }
+   ],
+   "saidas": [
+    "resposta",
+    "conversa",
+    "estado",
+    "dados",
+    "arquivo",
+    "criterios"
+   ]
+  },
+  {
+   "tipo": "agente_embutido",
+   "nome": "Agente deste fluxo",
+   "grupo": "IA local",
+   "icone": "bot",
+   "desc": "Um agente só deste fluxo, com instruções, ferramentas e conhecimento próprios",
+   "params": [
+    {
+     "nome": "instrucoes",
+     "rotulo": "Instruções",
+     "tipo": "longo",
+     "obrigatorio": true
+    },
+    {
+     "nome": "mensagem",
+     "rotulo": "Mensagem",
+     "tipo": "longo",
+     "obrigatorio": true
+    },
+    {
+     "nome": "acoes",
+     "rotulo": "Ferramentas",
+     "tipo": "liberadas"
+    },
+    {
+     "nome": "conhecimento",
+     "rotulo": "Conhecimento",
+     "tipo": "texto",
+     "dica": "Arquivos da pasta dos fluxos, separados por vírgula"
+    },
+    {
+     "nome": "passos",
+     "rotulo": "Máximo de passos",
+     "tipo": "numero",
+     "padrao": 8,
+     "avancado": true
+    },
+    {
+     "nome": "modelo",
+     "rotulo": "Modelo de IA",
+     "tipo": "modelo_local",
+     "avancado": true
+    },
+    {
+     "nome": "formato",
+     "rotulo": "Formato da saída",
+     "tipo": "opcao",
+     "padrao": "texto",
+     "opcoes": [
+      {
+       "value": "texto",
+       "label": "Só a resposta em texto"
+      },
+      {
+       "value": "campos",
+       "label": "Também em campos"
+      },
+      {
+       "value": "esquema",
+       "label": "Também num esquema JSON próprio"
+      }
+     ]
+    },
+    {
+     "nome": "campos",
+     "rotulo": "Campos da saída",
+     "tipo": "campos_ia",
+     "mostra": {
+      "formato": [
+       "campos"
+      ]
+     }
+    },
+    {
+     "nome": "esquema",
+     "rotulo": "Esquema JSON",
+     "tipo": "longo",
+     "mostra": {
+      "formato": [
+       "esquema"
+      ]
+     }
+    },
+    {
+     "nome": "arquivo",
+     "rotulo": "Criar um arquivo com a resposta",
+     "tipo": "opcao",
+     "padrao": "",
+     "opcoes": [
+      {
+       "value": "",
+       "label": "Não"
+      },
+      {
+       "value": "docx",
+       "label": "Word (.docx)"
+      },
+      {
+       "value": "xlsx",
+       "label": "Excel (.xlsx)"
+      },
+      {
+       "value": "pptx",
+       "label": "PowerPoint (.pptx)"
+      },
+      {
+       "value": "pdf",
+       "label": "PDF"
+      },
+      {
+       "value": "csv",
+       "label": "CSV"
+      }
+     ]
+    },
+    {
+     "nome": "arquivo_nome",
+     "rotulo": "Nome do arquivo",
+     "tipo": "texto",
+     "mostra": {
+      "arquivo": [
+       "docx",
+       "xlsx",
+       "pptx",
+       "pdf",
+       "csv"
+      ]
+     }
+    },
+    {
+     "nome": "arquivo_pasta",
+     "rotulo": "Guardar na pasta",
+     "tipo": "texto",
+     "dica": "Vazio: só devolve o conteúdo",
+     "mostra": {
+      "arquivo": [
+       "docx",
+       "xlsx",
+       "pptx",
+       "pdf",
+       "csv"
+      ]
+     }
+    },
+    {
+     "nome": "criterios",
+     "rotulo": "Critérios de sucesso",
+     "tipo": "longo",
+     "dica": "Um por linha, até 10. A IA local confere no fim",
+     "avancado": true
+    }
+   ],
+   "saidas": [
+    "resposta",
+    "acoes",
+    "dados",
+    "arquivo",
+    "criterios"
+   ]
+  },
+  {
+   "tipo": "generativa",
+   "nome": "Ação generativa",
+   "grupo": "IA local",
+   "icone": "sparkle",
+   "desc": "A IA local lê o pedido e escolhe, passo a passo, quais das ações liberadas usar",
+   "params": [
+    {
+     "nome": "pedido",
+     "rotulo": "O que a ação deve fazer",
+     "tipo": "longo",
+     "obrigatorio": true,
+     "dica": "Até 2.500 letras"
+    },
+    {
+     "nome": "entradas",
+     "rotulo": "Dados de entrada",
+     "tipo": "longo"
+    },
+    {
+     "nome": "acoes",
+     "rotulo": "Ações liberadas",
+     "tipo": "liberadas",
+     "obrigatorio": true
+    },
+    {
+     "nome": "documentos",
+     "rotulo": "Documentos de referência",
+     "tipo": "texto",
+     "dica": "Até 3 arquivos .docx de 10 MB, separados por vírgula"
+    },
+    {
+     "nome": "saidas",
+     "rotulo": "Saídas",
+     "tipo": "texto",
+     "dica": "Nomes separados por vírgula"
+    },
+    {
+     "nome": "passos",
+     "rotulo": "Máximo de passos",
+     "tipo": "numero",
+     "padrao": 5
+    }
+   ],
+   "saidas": [
+    "resumo",
+    "saidas",
+    "acoes"
+   ]
+  },
+  {
+   "tipo": "computador",
+   "nome": "Usar o computador",
+   "grupo": "IA local",
+   "icone": "desktop",
+   "desc": "Roda uma ferramenta de uso do computador publicada no app Agentes: a IA local cumpre a tarefa em páginas da internet, num navegador sem janela",
+   "params": [
+    {
+     "nome": "computador",
+     "rotulo": "Ferramenta",
+     "tipo": "computador",
+     "obrigatorio": true
+    },
+    {
+     "nome": "entradas",
+     "rotulo": "Entradas da tarefa",
+     "tipo": "mapa"
+    }
+   ],
+   "saidas": [
+    "resultado",
+    "sessao"
+   ]
+  },
+  {
+   "tipo": "ia_prompt",
+   "nome": "Rodar um prompt",
+   "grupo": "IA local",
+   "icone": "sparkle",
+   "desc": "Roda um prompt guardado no app Agentes e devolve a resposta, o JSON ou o documento",
+   "params": [
+    {
+     "nome": "prompt",
+     "rotulo": "Prompt",
+     "tipo": "prompt",
+     "obrigatorio": true
+    },
+    {
+     "nome": "entradas",
+     "rotulo": "Entradas do prompt",
+     "tipo": "mapa"
+    }
+   ],
+   "saidas": [
+    "texto",
+    "resultado",
+    "documento",
+    "campos",
+    "fontes"
+   ]
+  },
+  {
+   "tipo": "agente_avaliar",
+   "nome": "Avaliar um agente",
+   "grupo": "IA local",
+   "icone": "clipboard_checkmark",
+   "desc": "Roda um conjunto de avaliação do agente e devolve o placar",
+   "params": [
+    {
+     "nome": "agente",
+     "rotulo": "Agente",
+     "tipo": "agente",
+     "obrigatorio": true
+    },
+    {
+     "nome": "conjunto",
+     "rotulo": "Conjunto",
+     "tipo": "texto",
+     "obrigatorio": true,
+     "dica": "Nome do conjunto"
+    }
+   ],
+   "saidas": [
+    "passou",
+    "falhou",
+    "invalido",
+    "erro",
+    "acerto",
+    "id"
+   ]
+  },
+  {
+   "tipo": "aprovacao",
+   "nome": "Pedir aprovação",
+   "grupo": "Pessoas",
+   "icone": "person_available",
+   "desc": "Para e espera a resposta no painel Aprovações",
+   "params": [
+    {
+     "nome": "modo",
+     "rotulo": "Tipo",
+     "tipo": "opcao",
+     "padrao": "opcoes_primeiro",
+     "opcoes": [
+      {
+       "value": "primeiro",
+       "label": "Aprovar ou rejeitar: primeira resposta"
+      },
+      {
+       "value": "todos",
+       "label": "Aprovar ou rejeitar: todos aprovam"
+      },
+      {
+       "value": "opcoes_primeiro",
+       "label": "Respostas próprias: a primeira"
+      },
+      {
+       "value": "opcoes_todos",
+       "label": "Respostas próprias: espera todas"
+      }
+     ]
+    },
+    {
+     "nome": "titulo",
+     "rotulo": "Título",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "detalhes",
+     "rotulo": "Detalhes",
+     "tipo": "longo"
+    },
+    {
+     "nome": "opcoes",
+     "rotulo": "Respostas",
+     "tipo": "texto",
+     "padrao": "Aprovar, Rejeitar",
+     "dica": "Separadas por vírgula",
+     "mostra": {
+      "modo": [
+       "opcoes_primeiro",
+       "opcoes_todos"
+      ]
+     }
+    },
+    {
+     "nome": "prazo",
+     "rotulo": "Desistir depois de (minutos)",
+     "tipo": "numero",
+     "dica": "Vazio: espera sem prazo"
+    },
+    {
+     "nome": "para",
+     "rotulo": "Atribuir a",
+     "tipo": "texto",
+     "dica": "Nomes separados por ponto e vírgula"
+    },
+    {
+     "nome": "link",
+     "rotulo": "Link do item",
+     "tipo": "texto",
+     "avancado": true
+    },
+    {
+     "nome": "link_texto",
+     "rotulo": "Texto do link",
+     "tipo": "texto",
+     "avancado": true
+    },
+    {
+     "nome": "solicitante",
+     "rotulo": "Solicitante",
+     "tipo": "texto",
+     "avancado": true
+    },
+    {
+     "nome": "anexos",
+     "rotulo": "Anexos",
+     "tipo": "texto",
+     "dica": "Arquivos da pasta do fluxo, separados por vírgula",
+     "avancado": true
+    },
+    {
+     "nome": "notificar",
+     "rotulo": "Avisar no computador",
+     "tipo": "logico",
+     "padrao": true,
+     "avancado": true
+    },
+    {
+     "nome": "reatribuir",
+     "rotulo": "Permitir passar para outra pessoa",
+     "tipo": "logico",
+     "padrao": true,
+     "avancado": true
+    }
+   ],
+   "saidas": [
+    "resposta",
+    "comentario",
+    "quando",
+    "quem",
+    "respostas",
+    "id"
+   ]
+  },
+  {
+   "tipo": "aprov_etapas",
+   "nome": "Aprovação em etapas",
+   "grupo": "Pessoas",
+   "icone": "clipboard_task_list_ltr",
+   "desc": "Várias etapas em sequência, de pessoas ou da IA local, com condições entre elas",
+   "params": [
+    {
+     "nome": "etapas",
+     "rotulo": "Etapas",
+     "tipo": "etapas",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": [
+    "resultado",
+    "comentario",
+    "etapas"
+   ]
+  },
+  {
+   "tipo": "aprov_info",
+   "nome": "Pedir informação",
+   "grupo": "Pessoas",
+   "icone": "form",
+   "desc": "Para o fluxo e espera alguém preencher um formulário no painel Aprovações. Vale a primeira resposta",
+   "params": [
+    {
+     "nome": "titulo",
+     "rotulo": "Título",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "detalhes",
+     "rotulo": "Mensagem",
+     "tipo": "longo"
+    },
+    {
+     "nome": "campos",
+     "rotulo": "Campos",
+     "tipo": "campos_form",
+     "obrigatorio": true
+    },
+    {
+     "nome": "para",
+     "rotulo": "Pedir a",
+     "tipo": "texto",
+     "dica": "Nomes separados por ponto e vírgula"
+    },
+    {
+     "nome": "prazo",
+     "rotulo": "Desistir depois de (minutos)",
+     "tipo": "numero",
+     "dica": "Vazio: espera sem prazo",
+     "avancado": true
+    }
+   ],
+   "saidas": [
+    "quem",
+    "quando"
+   ]
+  },
+  {
+   "tipo": "aprov_criar",
+   "nome": "Criar aprovação",
+   "grupo": "Pessoas",
+   "icone": "person_add",
+   "desc": "Cria o pedido e segue sem esperar",
+   "params": [
+    {
+     "nome": "modo",
+     "rotulo": "Tipo",
+     "tipo": "opcao",
+     "padrao": "opcoes_primeiro",
+     "opcoes": [
+      {
+       "value": "primeiro",
+       "label": "Aprovar ou rejeitar: primeira resposta"
+      },
+      {
+       "value": "todos",
+       "label": "Aprovar ou rejeitar: todos aprovam"
+      },
+      {
+       "value": "opcoes_primeiro",
+       "label": "Respostas próprias: a primeira"
+      },
+      {
+       "value": "opcoes_todos",
+       "label": "Respostas próprias: espera todas"
+      }
+     ]
+    },
+    {
+     "nome": "titulo",
+     "rotulo": "Título",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "detalhes",
+     "rotulo": "Detalhes",
+     "tipo": "longo"
+    },
+    {
+     "nome": "opcoes",
+     "rotulo": "Respostas",
+     "tipo": "texto",
+     "padrao": "Aprovar, Rejeitar",
+     "dica": "Separadas por vírgula",
+     "mostra": {
+      "modo": [
+       "opcoes_primeiro",
+       "opcoes_todos"
+      ]
+     }
+    },
+    {
+     "nome": "para",
+     "rotulo": "Atribuir a",
+     "tipo": "texto",
+     "dica": "Nomes separados por ponto e vírgula"
+    },
+    {
+     "nome": "link",
+     "rotulo": "Link do item",
+     "tipo": "texto",
+     "avancado": true
+    },
+    {
+     "nome": "link_texto",
+     "rotulo": "Texto do link",
+     "tipo": "texto",
+     "avancado": true
+    },
+    {
+     "nome": "solicitante",
+     "rotulo": "Solicitante",
+     "tipo": "texto",
+     "avancado": true
+    },
+    {
+     "nome": "anexos",
+     "rotulo": "Anexos",
+     "tipo": "texto",
+     "dica": "Arquivos da pasta do fluxo, separados por vírgula",
+     "avancado": true
+    },
+    {
+     "nome": "notificar",
+     "rotulo": "Avisar no computador",
+     "tipo": "logico",
+     "padrao": true,
+     "avancado": true
+    },
+    {
+     "nome": "reatribuir",
+     "rotulo": "Permitir passar para outra pessoa",
+     "tipo": "logico",
+     "padrao": true,
+     "avancado": true
+    }
+   ],
+   "saidas": [
+    "id",
+    "titulo"
+   ]
+  },
+  {
+   "tipo": "aprov_aguardar",
+   "nome": "Esperar aprovação",
+   "grupo": "Pessoas",
+   "icone": "person_clock",
+   "desc": "Espera a resposta de um pedido já criado",
+   "params": [
+    {
+     "nome": "id",
+     "rotulo": "Id da aprovação",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "prazo",
+     "rotulo": "Desistir depois de (minutos)",
+     "tipo": "numero",
+     "dica": "Vazio: espera sem prazo"
+    }
+   ],
+   "saidas": [
+    "resposta",
+    "comentario",
+    "quando",
+    "quem",
+    "respostas",
+    "id"
+   ]
+  },
+  {
+   "tipo": "aprov_texto",
+   "nome": "Pedir texto",
+   "grupo": "Pessoas",
+   "icone": "person_edit",
+   "desc": "Para e espera alguém escrever uma resposta",
+   "params": [
+    {
+     "nome": "titulo",
+     "rotulo": "Título",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "detalhes",
+     "rotulo": "Detalhes",
+     "tipo": "longo"
+    },
+    {
+     "nome": "texto",
+     "rotulo": "Texto inicial",
+     "tipo": "longo"
+    },
+    {
+     "nome": "prazo",
+     "rotulo": "Desistir depois de (minutos)",
+     "tipo": "numero",
+     "dica": "Vazio: espera sem prazo"
+    },
+    {
+     "nome": "para",
+     "rotulo": "Atribuir a",
+     "tipo": "texto",
+     "dica": "Nomes separados por ponto e vírgula"
+    },
+    {
+     "nome": "link",
+     "rotulo": "Link do item",
+     "tipo": "texto",
+     "avancado": true
+    },
+    {
+     "nome": "link_texto",
+     "rotulo": "Texto do link",
+     "tipo": "texto",
+     "avancado": true
+    },
+    {
+     "nome": "solicitante",
+     "rotulo": "Solicitante",
+     "tipo": "texto",
+     "avancado": true
+    },
+    {
+     "nome": "anexos",
+     "rotulo": "Anexos",
+     "tipo": "texto",
+     "dica": "Arquivos da pasta do fluxo, separados por vírgula",
+     "avancado": true
+    },
+    {
+     "nome": "notificar",
+     "rotulo": "Avisar no computador",
+     "tipo": "logico",
+     "padrao": true,
+     "avancado": true
+    },
+    {
+     "nome": "reatribuir",
+     "rotulo": "Permitir passar para outra pessoa",
+     "tipo": "logico",
+     "padrao": true,
+     "avancado": true
+    }
+   ],
+   "saidas": [
+    "texto",
+    "comentario",
+    "quando",
+    "quem"
+   ]
+  },
+  {
+   "tipo": "notificar",
+   "nome": "Notificar",
+   "grupo": "Pessoas",
+   "icone": "alert",
+   "desc": "Mostra um aviso no SuperOffice",
+   "params": [
+    {
+     "nome": "titulo",
+     "rotulo": "Título",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "texto",
+     "rotulo": "Mensagem",
+     "tipo": "longo"
+    }
+   ],
+   "saidas": []
+  },
+  {
+   "tipo": "programa",
+   "nome": "Abrir programa",
+   "grupo": "Computador",
+   "icone": "window_play",
+   "desc": "Executa um programa e, se quiser, espera terminar",
+   "params": [
+    {
+     "nome": "programa",
+     "rotulo": "Programa",
+     "tipo": "texto",
+     "dica": "Caminho completo do .exe",
+     "obrigatorio": true
+    },
+    {
+     "nome": "argumentos",
+     "rotulo": "Argumentos",
+     "tipo": "longo",
+     "dica": "Um por linha"
+    },
+    {
+     "nome": "esperar",
+     "rotulo": "Esperar terminar",
+     "tipo": "logico",
+     "padrao": true
+    }
+   ],
+   "saidas": [
+    "codigo",
+    "saida",
+    "erro"
+   ],
+   "sensivel": true
+  },
+  {
+   "tipo": "script",
+   "nome": "Executar PowerShell",
+   "grupo": "Computador",
+   "icone": "code_block",
+   "desc": "Roda um script. O texto é fixo; o que varia chega em $entrada",
+   "params": [
+    {
+     "nome": "script",
+     "rotulo": "Script",
+     "tipo": "longo",
+     "obrigatorio": true
+    },
+    {
+     "nome": "entrada",
+     "rotulo": "Entrada",
+     "tipo": "longo"
+    }
+   ],
+   "saidas": [
+    "codigo",
+    "saida",
+    "erro"
+   ],
+   "sensivel": true
+  },
+  {
+   "tipo": "abrir_arquivo",
+   "nome": "Abrir arquivo ou pasta",
+   "grupo": "Computador",
+   "icone": "open",
+   "desc": "Abre no programa padrão do Windows",
+   "params": [
+    {
+     "nome": "caminho",
+     "rotulo": "Arquivo",
+     "tipo": "texto",
+     "dica": "Relativo à pasta do fluxo. Ex.: relatorios/vendas.csv",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": [],
+   "sensivel": true
+  },
+  {
+   "tipo": "janela",
+   "nome": "Ativar janela",
+   "grupo": "Computador",
+   "icone": "window",
+   "desc": "Espera uma janela pelo título e a traz para a frente",
+   "params": [
+    {
+     "nome": "titulo",
+     "rotulo": "Título contém",
+     "tipo": "texto",
+     "obrigatorio": true
+    },
+    {
+     "nome": "prazo",
+     "rotulo": "Esperar até (segundos)",
+     "tipo": "numero",
+     "padrao": 10
+    }
+   ],
+   "saidas": [
+    "titulo"
+   ],
+   "sensivel": true
+  },
+  {
+   "tipo": "digitar",
+   "nome": "Digitar",
+   "grupo": "Computador",
+   "icone": "keyboard",
+   "desc": "Digita um texto na janela ativa",
+   "params": [
+    {
+     "nome": "texto",
+     "rotulo": "Texto",
+     "tipo": "longo",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": [],
+   "sensivel": true
+  },
+  {
+   "tipo": "teclas",
+   "nome": "Enviar teclas",
+   "grupo": "Computador",
+   "icone": "keyboard_shift",
+   "desc": "Atalhos na janela ativa. Ex.: ^s é Ctrl+S, {ENTER}, %{F4} é Alt+F4",
+   "params": [
+    {
+     "nome": "teclas",
+     "rotulo": "Teclas",
+     "tipo": "texto",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": [],
+   "sensivel": true
+  },
+  {
+   "tipo": "mouse",
+   "nome": "Clicar com o mouse",
+   "grupo": "Computador",
+   "icone": "cursor_click",
+   "desc": "Move o ponteiro e clica",
+   "params": [
+    {
+     "nome": "x",
+     "rotulo": "X",
+     "tipo": "numero",
+     "obrigatorio": true
+    },
+    {
+     "nome": "y",
+     "rotulo": "Y",
+     "tipo": "numero",
+     "obrigatorio": true
+    },
+    {
+     "nome": "botao",
+     "rotulo": "Botão",
+     "tipo": "opcao",
+     "padrao": "esquerdo",
+     "opcoes": [
+      {
+       "value": "esquerdo",
+       "label": "Esquerdo"
+      },
+      {
+       "value": "direito",
+       "label": "Direito"
+      },
+      {
+       "value": "duplo",
+       "label": "Duplo clique"
+      },
+      {
+       "value": "nenhum",
+       "label": "Só mover"
+      }
+     ]
+    }
+   ],
+   "saidas": [],
+   "sensivel": true
+  },
+  {
+   "tipo": "copiar_area",
+   "nome": "Copiar para a área de transferência",
+   "grupo": "Computador",
+   "icone": "clipboard",
+   "desc": "Troca o conteúdo da área de transferência",
+   "params": [
+    {
+     "nome": "texto",
+     "rotulo": "Texto",
+     "tipo": "longo",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": [],
+   "sensivel": true
+  },
+  {
+   "tipo": "ler_area",
+   "nome": "Ler a área de transferência",
+   "grupo": "Computador",
+   "icone": "clipboard_paste",
+   "desc": "Texto que está na área de transferência",
+   "params": [],
+   "saidas": [
+    "texto"
+   ],
+   "sensivel": true
+  },
+  {
+   "tipo": "captura",
+   "nome": "Capturar a tela",
+   "grupo": "Computador",
+   "icone": "screenshot",
+   "desc": "Salva uma imagem da tela na pasta do fluxo",
+   "params": [
+    {
+     "nome": "caminho",
+     "rotulo": "Arquivo",
+     "tipo": "texto",
+     "dica": "Relativo à pasta do fluxo. Ex.: relatorios/vendas.csv",
+     "obrigatorio": true
+    }
+   ],
+   "saidas": [
+    "nome",
+    "caminho",
+    "tamanho"
+   ],
+   "sensivel": true
+  }
+ ]
+}

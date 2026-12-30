@@ -1,0 +1,458 @@
+[paises]
+Afeganistão;Afghanistan;AF;AFG|33.9|67.7
+África do Sul;South Africa;ZA;ZAF|-29|24
+Albânia;Albania;AL;ALB|41.1|20.1
+Alemanha;Germany;DE;DEU|51.1|10.4
+Andorra;AD;AND|42.5|1.6
+Angola;AO;AGO|-12.3|17.5
+Antígua e Barbuda;Antigua and Barbuda;AG;ATG|17.1|-61.8
+Arábia Saudita;Saudi Arabia;SA;SAU|24|45
+Argélia;Algeria;DZ;DZA|28.2|2.6
+Argentina;AR;ARG|-35.4|-65.2
+Armênia;Armenia;AM;ARM|40.3|45
+Austrália;Australia;AU;AUS|-25.7|134.5
+Áustria;Austria;AT;AUT|47.6|14.1
+Azerbaijão;Azerbaijan;AZ;AZE|40.3|47.5
+Bahamas;The Bahamas;BS;BHS|24.3|-76.6
+Bahrein;Bahrain;BH;BHR|26|50.5
+Bangladesh;BD;BGD|23.9|90.2
+Barbados;BB;BRB|13.2|-59.6
+Bélgica;Belgium;BE;BEL|50.6|4.6
+Belize;BZ;BLZ|17.2|-88.7
+Benin;Benim;BJ;BEN|9.6|2.3
+Belarus;Bielorrússia;Belarússia;BY;BLR|53.5|28
+Bolívia;Bolivia;BO;BOL|-16.7|-64.7
+Bósnia e Herzegovina;Bosnia and Herzegovina;Bósnia;BA;BIH|44.2|17.8
+Botsuana;Botswana;BW;BWA|-22.2|23.8
+Brasil;Brazil;BR;BRA|-10.8|-53.1
+Brunei;BN;BRN|4.5|114.7
+Bulgária;Bulgaria;BG;BGR|42.8|25.2
+Burkina Faso;BF;BFA|12.3|-1.8
+Burundi;BI;BDI|-3.4|29.9
+Butão;Bhutan;BT;BTN|27.4|90.4
+Cabo Verde;Cape Verde;CV;CPV|15.1|-23.6
+Camarões;Cameroon;CM;CMR|5.7|12.7
+Camboja;Cambodia;KH;KHM|12.7|104.9
+Canadá;Canada;CA;CAN|61.4|-98.3
+Catar;Qatar;QA;QAT|25.3|51.2
+Cazaquistão;Kazakhstan;KZ;KAZ|48.2|67.3
+Chade;Chad;TD;TCD|15.3|18.6
+Chile;CL;CHL|-37.7|-71.4
+China;CN;CHN|36.6|103.8
+Chipre;Cyprus;CY;CYP|35|33.2
+Colômbia;Colombia;CO;COL|3.9|-73.1
+Comores;Comoros;KM;COM|-11.9|43.7
+Congo;Republic of the Congo;CG;COG|-0.8|15.2
+República Democrática do Congo;Democratic Republic of the Congo;CD;COD|-2.9|23.6
+Coreia do Norte;North Korea;KP;PRK|40.2|127.2
+Coreia do Sul;South Korea;Coreia;KR;KOR|36.4|127.8
+Costa do Marfim;Ivory Coast;Côte d'Ivoire;CI;CIV|7.6|-5.6
+Costa Rica;CR;CRI|10|-84.2
+Croácia;Croatia;HR;HRV|45.1|16.4
+Cuba;CU;CUB|21.6|-79
+Dinamarca;Denmark;DK;DNK|56|10
+Djibuti;Djibouti;DJ;DJI|11.7|42.6
+Dominica;DM;DMA|15.4|-61.4
+Egito;Egypt;EG;EGY|26.5|29.9
+El Salvador;SV;SLV|13.7|-88.9
+Emirados Árabes Unidos;United Arab Emirates;AE;ARE|23.9|54.3
+Equador;Ecuador;EC;ECU|-1.4|-78.8
+Eritreia;Eritrea;ER;ERI|15.4|38.8
+Eslováquia;Slovakia;SK;SVK|48.7|19.5
+Eslovênia;Slovenia;SI;SVN|46.1|14.8
+Espanha;Spain;ES;ESP|40.2|-3.6
+Estados Unidos;Estados Unidos da América;United States;United States of America;EUA;USA;US|39.8|-98.6
+Estônia;Estonia;EE;EST|58.7|25.5
+Essuatíni;Eswatini;Suazilândia;SZ;SWZ|-26.6|31.5
+Etiópia;Ethiopia;ET;ETH|8.6|39.6
+Fiji;FJ;FJI|-17.8|178
+Filipinas;Philippines;PH;PHL|11.8|122.9
+Finlândia;Finland;FI;FIN|64.5|26.3
+França;France;FR;FRA|46.6|2.5
+Gabão;Gabon;GA;GAB|-0.6|11.8
+Gâmbia;The Gambia;Gambia;GM;GMB|13.4|-15.4
+Gana;Ghana;GH;GHA|8|-1.2
+Geórgia;Georgia;GE;GEO|42.2|43.5
+Granada;Grenada;GD;GRD|12.1|-61.7
+Grécia;Greece;GR;GRC|39.1|23
+Groenlândia;Greenland;GL;GRL|74.7|-41.3
+Guatemala;GT;GTM|15.7|-90.4
+Guiana;Guyana;GY;GUY|4.8|-59
+Guiana Francesa;French Guiana;GF;GUF|3.9|-53.2
+Guiné;Guinea;GN;GIN|10.4|-10.9
+Guiné-Bissau;Guinea-Bissau;GW;GNB|12|-14.9
+Guiné Equatorial;Equatorial Guinea;GQ;GNQ|1.7|10.3
+Haiti;HT;HTI|18.9|-72.7
+Honduras;HN;HND|14.8|-86.6
+Hungria;Hungary;HU;HUN|47.2|19.4
+Iêmen;Yemen;YE;YEM|15.9|47.6
+Ilhas Marshall;Marshall Islands;MH;MHL|7.1|171.1
+Ilhas Salomão;Solomon Islands;SB;SLB|-9.6|160.2
+Índia;India;IN;IND|22.9|79.6
+Indonésia;Indonesia;ID;IDN|-2.2|117.2
+Irã;Iran;IR;IRN|32.6|54.3
+Iraque;Iraq;IQ;IRQ|33|43.7
+Irlanda;Ireland;IE;IRL|53.2|-8.1
+Islândia;Iceland;IS;ISL|65|-18.6
+Israel;IL;ISR|31.5|35
+Itália;Italy;IT;ITA|42.8|12.1
+Jamaica;JM;JAM|18.2|-77.3
+Japão;Japan;JP;JPN|37.6|138
+Jordânia;Jordan;JO;JOR|31.2|36.8
+Kiribati;KI;KIR|1.9|-157.4
+Kosovo;XK;XKX|42.6|20.9
+Kuwait;KW;KWT|29.3|47.6
+Laos;LA;LAO|18.5|103.7
+Lesoto;Lesotho;LS;LSO|-29.6|28.2
+Letônia;Latvia;LV;LVA|56.9|24.9
+Líbano;Lebanon;LB;LBN|33.9|35.9
+Libéria;Liberia;LR;LBR|6.5|-9.3
+Líbia;Libya;LY;LBY|27|18
+Liechtenstein;LI;LIE|47.1|9.5
+Lituânia;Lithuania;LT;LTU|55.3|23.9
+Luxemburgo;Luxembourg;LU;LUX|49.8|6.1
+Macedônia do Norte;North Macedonia;Macedônia;MK;MKD|41.6|21.7
+Madagascar;MG;MDG|-19.4|46.7
+Malásia;Malaysia;MY;MYS|3.8|109.7
+Malaui;Malawi;MW;MWI|-13.2|34.3
+Maldivas;Maldives;MV;MDV|3.7|73.5
+Mali;ML;MLI|17.3|-3.5
+Malta;MT;MLT|35.9|14.4
+Marrocos;Morocco;MA;MAR|29.8|-8.5
+Maurício;Mauritius;MU;MUS|-20.3|57.6
+Mauritânia;Mauritania;MR;MRT|20.3|-10.3
+México;Mexico;MX;MEX|23.9|-102.5
+Micronésia;Micronesia;FM;FSM|6.9|158.2
+Moçambique;Mozambique;MZ;MOZ|-17.3|35.5
+Moldávia;Moldova;MD;MDA|47.2|28.5
+Mônaco;Monaco;MC;MCO|43.7|7.4
+Mongólia;Mongolia;MN;MNG|46.8|103.1
+Montenegro;ME;MNE|42.8|19.2
+Myanmar;Mianmar;Birmânia;MM;MMR|21.2|96.5
+Namíbia;Namibia;NA;NAM|-22.1|17.2
+Nauru;NR;NRU|-0.5|166.9
+Nepal;NP;NPL|28.2|83.9
+Nicarágua;Nicaragua;NI;NIC|12.8|-85
+Níger;Niger;NE;NER|17.4|9.4
+Nigéria;Nigeria;NG;NGA|9.6|8.1
+Noruega;Norway;NO;NOR|64.6|12.7
+Nova Zelândia;New Zealand;NZ;NZL|-41.8|171.5
+Omã;Oman;OM;OMN|20.6|56.1
+Países Baixos;Holanda;Netherlands;NL;NLD|52.1|5.3
+Palau;PW;PLW|7.5|134.6
+Palestina;Palestine;PS;PSE|31.9|35.2
+Panamá;Panama;PA;PAN|8.5|-80.1
+Papua-Nova Guiné;Papua New Guinea;PG;PNG|-6.5|145.2
+Paquistão;Pakistan;PK;PAK|30|69.3
+Paraguai;Paraguay;PY;PRY|-23.2|-58.4
+Peru;PE;PER|-9.2|-74.4
+Polônia;Poland;PL;POL|52.1|19.4
+Porto Rico;Puerto Rico;PR;PRI|18.2|-66.5
+Portugal;PT;PRT|39.6|-8.5
+Quênia;Kenya;KE;KEN|0.6|37.8
+Quirguistão;Kyrgyzstan;KG;KGZ|41.5|74.5
+Reino Unido;United Kingdom;Inglaterra;Grã-Bretanha;UK;GB;GBR|54.1|-2.9
+República Centro-Africana;Central African Republic;CF;CAF|6.6|20.5
+República Dominicana;Dominican Republic;DO;DOM|18.9|-70.5
+República Tcheca;Tchéquia;Czechia;Czech Republic;CZ;CZE|49.7|15.3
+Romênia;Romania;RO;ROU|45.9|25
+Ruanda;Rwanda;RW;RWA|-2|29.9
+Rússia;Russia;Russian Federation;RU;RUS|61.9|96.7
+Samoa;WS;WSM|-13.8|-172.2
+San Marino;SM;SMR|43.9|12.5
+Santa Lúcia;Saint Lucia;LC;LCA|13.9|-61
+São Cristóvão e Névis;Saint Kitts and Nevis;KN;KNA|17.3|-62.7
+São Tomé e Príncipe;Sao Tome and Principe;ST;STP|0.4|6.7
+São Vicente e Granadinas;Saint Vincent and the Grenadines;VC;VCT|13.2|-61.2
+Senegal;SN;SEN|14.4|-14.5
+Serra Leoa;Sierra Leone;SL;SLE|8.6|-11.8
+Sérvia;Serbia;RS;SRB|44.2|20.8
+Seicheles;Seychelles;SC;SYC|-4.7|55.5
+Singapura;Singapore;Cingapura;SG;SGP|1.35|103.8
+Síria;Syria;SY;SYR|35|38.5
+Somália;Somalia;SO;SOM|4.8|45.7
+Sri Lanka;LK;LKA|7.6|80.7
+Sudão;Sudan;SD;SDN|16|29.9
+Sudão do Sul;South Sudan;SS;SSD|7.3|30.2
+Suécia;Sweden;SE;SWE|62.8|16.7
+Suíça;Switzerland;CH;CHE|46.8|8.2
+Suriname;SR;SUR|4.1|-55.9
+Tailândia;Thailand;TH;THA|15.1|101
+Taiwan;TW;TWN|23.8|121
+Tajiquistão;Tajikistan;TJ;TJK|38.5|71
+Tanzânia;Tanzania;TZ;TZA|-6.3|34.8
+Timor-Leste;East Timor;TL;TLS|-8.8|125.8
+Togo;TG;TGO|8.5|1
+Tonga;TO;TON|-21.2|-175.2
+Trinidad e Tobago;Trinidad and Tobago;TT;TTO|10.5|-61.3
+Tunísia;Tunisia;TN;TUN|34.1|9.6
+Turcomenistão;Turkmenistan;TM;TKM|39.1|59.4
+Turquia;Turkey;Türkiye;TR;TUR|39.1|35.2
+Tuvalu;TV;TUV|-8.5|179.2
+Ucrânia;Ukraine;UA;UKR|49|31.4
+Uganda;UG;UGA|1.3|32.4
+Uruguai;Uruguay;UY;URY|-32.8|-56
+Uzbequistão;Uzbekistan;UZ;UZB|41.8|63.1
+Vanuatu;VU;VUT|-16.2|167.7
+Vaticano;Vatican City;VA;VAT|41.9|12.45
+Venezuela;VE;VEN|7.1|-66.2
+Vietnã;Vietnam;VN;VNM|16.6|106.3
+Zâmbia;Zambia;ZM;ZMB|-13.5|27.8
+Zimbábue;Zimbabwe;ZW;ZWE|-19|29.9
+[estados]
+Acre;AC;BR-AC|-9.1|-70.5|br
+Alagoas;AL;BR-AL|-9.6|-36.6|br
+Amapá;AP;BR-AP|1.4|-51.8|br
+Amazonas;AM;BR-AM|-4.2|-64.7|br
+Bahia;BA;BR-BA|-12.5|-41.7|br
+Ceará;CE;BR-CE|-5.1|-39.6|br
+Distrito Federal;DF;BR-DF|-15.8|-47.8|br
+Espírito Santo;ES;BR-ES|-19.6|-40.7|br
+Goiás;GO;BR-GO|-16|-49.6|br
+Maranhão;MA;BR-MA|-5.1|-45.3|br
+Mato Grosso;MT;BR-MT|-12.9|-55.9|br
+Mato Grosso do Sul;MS;BR-MS|-20.3|-54.8|br
+Minas Gerais;MG;BR-MG|-18.5|-44.7|br
+Pará;PA;BR-PA|-4|-53.1|br
+Paraíba;PB;BR-PB|-7.1|-36.8|br
+Paraná;PR;BR-PR|-24.6|-51.6|br
+Pernambuco;PE;BR-PE|-8.3|-37.9|br
+Piauí;PI;BR-PI|-7.4|-43|br
+Rio de Janeiro;RJ;BR-RJ|-22.2|-42.7|br
+Rio Grande do Norte;RN;BR-RN|-5.8|-36.7|br
+Rio Grande do Sul;RS;BR-RS|-29.7|-53.3|br
+Rondônia;RO;BR-RO|-10.9|-62.8|br
+Roraima;RR;BR-RR|2.1|-61.4|br
+Santa Catarina;SC;BR-SC|-27.2|-50.5|br
+São Paulo;SP;BR-SP|-22.3|-48.7|br
+Sergipe;SE;BR-SE|-10.6|-37.4|br
+Tocantins;TO;BR-TO|-10.2|-48.3|br
+Alabama;US-AL|32.8|-86.8
+Alasca;Alaska;US-AK|64.2|-152.5
+Arizona;US-AZ|34.3|-111.7
+Arkansas;US-AR|34.8|-92.4
+Califórnia;California;US-CA|37.2|-119.3
+Colorado;US-CO|39|-105.5
+Connecticut;US-CT|41.6|-72.7
+Dakota do Norte;North Dakota;US-ND|47.4|-100.5
+Dakota do Sul;South Dakota;US-SD|44.4|-100.2
+Delaware;US-DE|39|-75.5
+Flórida;Florida;US-FL|28.6|-82.4
+Geórgia;Georgia;US-GA|32.6|-83.4
+Havaí;Hawaii;US-HI|20.3|-156.4
+Idaho;US-ID|44.4|-114.6
+Illinois;US-IL|40|-89.2
+Indiana;US-IN|39.9|-86.3
+Iowa;US-IA|42.1|-93.5
+Kansas;US-KS|38.5|-98.4
+Kentucky;US-KY|37.5|-85.3
+Louisiana;US-LA|31.1|-92
+Maine;US-ME|45.4|-69.2
+Maryland;US-MD|39.1|-76.8
+Massachusetts;US-MA|42.3|-71.8
+Michigan;US-MI|44.3|-85.4
+Minnesota;US-MN|46.3|-94.3
+Mississippi;US-MS|32.7|-89.7
+Missouri;US-MO|38.4|-92.5
+Montana;US-MT|47|-109.6
+Nebraska;US-NE|41.5|-99.8
+Nevada;US-NV|39.3|-116.6
+New Hampshire;US-NH|43.7|-71.6
+Nova Jersey;New Jersey;US-NJ|40.2|-74.7
+Novo México;New Mexico;US-NM|34.4|-106.1
+Nova York;New York;US-NY|42.9|-75.5
+Carolina do Norte;North Carolina;US-NC|35.6|-79.4
+Carolina do Sul;South Carolina;US-SC|33.9|-80.9
+Ohio;US-OH|40.3|-82.8
+Oklahoma;US-OK|35.6|-97.5
+Oregon;US-OR|43.9|-120.6
+Pensilvânia;Pennsylvania;US-PA|40.9|-77.8
+Rhode Island;US-RI|41.6|-71.5
+Tennessee;US-TN|35.9|-86.4
+Texas;US-TX|31.5|-99.3
+Utah;US-UT|39.3|-111.7
+Vermont;US-VT|44.1|-72.7
+Virgínia;Virginia;US-VA|37.5|-78.9
+Virgínia Ocidental;West Virginia;US-WV|38.6|-80.6
+Washington;US-WA|47.4|-120.4
+Wisconsin;US-WI|44.6|-89.9
+Wyoming;US-WY|43|-107.6
+[cidades]
+Rio Branco|-9.97|-67.81
+Maceió|-9.65|-35.71
+Macapá|0.03|-51.07
+Manaus|-3.12|-60.02
+Salvador|-12.97|-38.5
+Fortaleza|-3.73|-38.52
+Brasília;Brasilia|-15.79|-47.88
+Vitória|-20.32|-40.34
+Goiânia|-16.69|-49.25
+São Luís|-2.53|-44.3
+Cuiabá|-15.6|-56.1
+Campo Grande|-20.47|-54.62
+Belo Horizonte|-19.92|-43.94
+Belém|-1.46|-48.5
+João Pessoa|-7.12|-34.86
+Curitiba|-25.43|-49.27
+Recife|-8.05|-34.88
+Teresina|-5.09|-42.8
+Rio de Janeiro|-22.91|-43.2
+Natal|-5.79|-35.21
+Porto Alegre|-30.03|-51.23
+Porto Velho|-8.76|-63.9
+Boa Vista|2.82|-60.67
+Florianópolis|-27.6|-48.55
+São Paulo;Sao Paulo|-23.55|-46.63
+Aracaju|-10.91|-37.07
+Palmas|-10.18|-48.33
+Guarulhos|-23.45|-46.53
+Campinas|-22.91|-47.06
+São Bernardo do Campo|-23.69|-46.56
+Santo André|-23.66|-46.53
+Osasco|-23.53|-46.79
+São José dos Campos|-23.18|-45.89
+Ribeirão Preto|-21.18|-47.81
+Sorocaba|-23.5|-47.46
+Santos|-23.96|-46.33
+São José do Rio Preto|-20.82|-49.38
+Bauru|-22.31|-49.06
+Jundiaí|-23.19|-46.88
+Piracicaba|-22.73|-47.65
+Niterói|-22.88|-43.1
+Duque de Caxias|-22.79|-43.31
+Nova Iguaçu|-22.76|-43.45
+São Gonçalo|-22.83|-43.05
+Petrópolis|-22.51|-43.18
+Campos dos Goytacazes|-21.75|-41.32
+Uberlândia|-18.92|-48.28
+Contagem|-19.93|-44.05
+Juiz de Fora|-21.76|-43.35
+Montes Claros|-16.73|-43.86
+Uberaba|-19.75|-47.93
+Londrina|-23.31|-51.16
+Maringá|-23.42|-51.94
+Ponta Grossa|-25.09|-50.16
+Cascavel|-24.96|-53.46
+Foz do Iguaçu|-25.55|-54.59
+Joinville|-26.3|-48.85
+Blumenau|-26.92|-49.07
+Chapecó|-27.1|-52.62
+Itajaí|-26.91|-48.66
+Caxias do Sul|-29.17|-51.18
+Pelotas|-31.77|-52.34
+Santa Maria|-29.68|-53.81
+Canoas|-29.92|-51.18
+Feira de Santana|-12.27|-38.97
+Vitória da Conquista|-14.86|-40.84
+Camaçari|-12.7|-38.32
+Ilhéus|-14.79|-39.05
+Jaboatão dos Guararapes|-8.11|-35.02
+Olinda|-8.01|-34.86
+Caruaru|-8.28|-35.98
+Petrolina|-9.39|-40.5
+Campina Grande|-7.23|-35.88
+Mossoró|-5.19|-37.34
+Juazeiro do Norte|-7.21|-39.32
+Sobral|-3.69|-40.35
+Imperatriz|-5.53|-47.48
+Parnaíba|-2.9|-41.78
+Ananindeua|-1.37|-48.37
+Santarém|-2.44|-54.71
+Marabá|-5.37|-49.12
+Anápolis|-16.33|-48.95
+Aparecida de Goiânia|-16.82|-49.24
+Rondonópolis|-16.47|-54.64
+Sinop|-11.86|-55.51
+Dourados|-22.22|-54.81
+Vila Velha|-20.33|-40.29
+Serra|-20.13|-40.31
+Lisboa;Lisbon|38.72|-9.14
+Porto|41.15|-8.61
+Madri;Madrid|40.42|-3.7
+Barcelona|41.39|2.17
+Paris|48.86|2.35
+Londres;London|51.51|-0.13
+Dublin|53.35|-6.26
+Bruxelas;Brussels|50.85|4.35
+Amsterdã;Amsterdam|52.37|4.9
+Berlim;Berlin|52.52|13.4
+Munique;Munich|48.14|11.58
+Frankfurt|50.11|8.68
+Zurique;Zurich|47.38|8.54
+Viena;Vienna|48.21|16.37
+Praga;Prague|50.08|14.44
+Varsóvia;Warsaw|52.23|21.01
+Budapeste;Budapest|47.5|19.04
+Roma;Rome|41.9|12.5
+Milão;Milan|45.46|9.19
+Atenas;Athens|37.98|23.73
+Istambul;Istanbul|41.01|28.98
+Moscou;Moscow|55.76|37.62
+Kiev;Kyiv|50.45|30.52
+Estocolmo;Stockholm|59.33|18.07
+Oslo|59.91|10.75
+Copenhague;Copenhagen|55.68|12.57
+Helsinque;Helsinki|60.17|24.94
+Cairo|30.04|31.24
+Lagos|6.52|3.38
+Nairóbi;Nairobi|-1.29|36.82
+Joanesburgo;Johannesburg|-26.2|28.05
+Cidade do Cabo;Cape Town|-33.92|18.42
+Luanda|-8.84|13.23
+Maputo|-25.97|32.57
+Casablanca|33.57|-7.59
+Dubai|25.2|55.27
+Riad;Riyadh|24.71|46.68
+Tel Aviv|32.09|34.78
+Teerã;Tehran|35.69|51.39
+Mumbai|19.08|72.88
+Nova Délhi;New Delhi;Délhi|28.61|77.21
+Bangalore|12.97|77.59
+Bangkok|13.76|100.5
+Singapura;Singapore|1.35|103.82
+Kuala Lumpur|3.14|101.69
+Jacarta;Jakarta|-6.21|106.85
+Manila|14.6|120.98
+Hong Kong|22.32|114.17
+Xangai;Shanghai|31.23|121.47
+Pequim;Beijing|39.9|116.41
+Shenzhen|22.54|114.06
+Taipei|25.03|121.57
+Seul;Seoul|37.57|126.98
+Tóquio;Tokyo|35.68|139.69
+Osaka|34.69|135.5
+Sydney|-33.87|151.21
+Melbourne|-37.81|144.96
+Auckland|-36.85|174.76
+Nova York;New York|40.71|-74.01
+Los Angeles|34.05|-118.24
+Chicago|41.88|-87.63
+Houston|29.76|-95.37
+Miami|25.76|-80.19
+Boston|42.36|-71.06
+Washington|38.91|-77.04
+Atlanta|33.75|-84.39
+Dallas|32.78|-96.8
+Denver|39.74|-104.99
+Seattle|47.61|-122.33
+São Francisco;San Francisco|37.77|-122.42
+Las Vegas|36.17|-115.14
+Orlando|28.54|-81.38
+Toronto|43.65|-79.38
+Montreal|45.5|-73.57
+Vancouver|49.28|-123.12
+Cidade do México;Mexico City|19.43|-99.13
+Guadalajara|20.67|-103.35
+Havana|23.11|-82.37
+Bogotá;Bogota|4.71|-74.07
+Medellín;Medellin|6.25|-75.56
+Caracas|10.48|-66.9
+Quito|-0.18|-78.47
+Lima|-12.05|-77.04
+La Paz|-16.49|-68.12
+Santa Cruz de la Sierra|-17.78|-63.18
+Santiago|-33.45|-70.67
+Buenos Aires|-34.6|-58.38
+Córdoba;Cordoba|-31.42|-64.18
+Montevidéu;Montevideo|-34.9|-56.16
+Assunção;Asunción|-25.26|-57.58

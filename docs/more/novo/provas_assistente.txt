@@ -1,0 +1,7 @@
+14¦R('equipe_link', 'Copiar link'¦'link copiado'¦pela pasta da equipe, de rede ou de um serviço já instalado
+15¦R('equipe_parar', 'Parar de compartilhar'¦'continua com a Ana'¦pela pasta da equipe
+44¦R('equipe_compartilhar', 'Compartilhar'¦'prompt no Beto'¦pela pasta da equipe, de rede ou de um serviço já instalado
+# segunda fase e inviáveis
+45¦prompt_pegar¦'publicado aparece sem link'¦pela pasta da equipe: quem publica muda, e todos recebem
+130¦De quem¦'com Ana'¦com a pasta da equipe ligada
+132¦Compartilhadas¦'compartilhadas'¦com a pasta da equipe ligada

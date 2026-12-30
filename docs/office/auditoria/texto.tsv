@@ -1,0 +1,634 @@
+Arquivo	Novo documento em branco	existe		https://support.microsoft.com/en-us/word/training/create-a-document-in-word	['novo', 'Novo', 'document_add'	hasText: 'em branco'
+Arquivo	Novo a partir de modelo	existe		https://support.microsoft.com/en-us/word/training/create-a-document-in-word	'modelos-meus'	modelos embutidos: 
+Arquivo	Modelos on-line com busca	falta		https://support.microsoft.com/en-us/word/training/create-a-document-in-word		
+Arquivo	Salvar como modelo (.dotx, .dotm)	existe		https://support.microsoft.com/en-us/word/save-a-word-document-as-a-template	'modelo-salvar'	modelo .dotm no disco
+Arquivo	Editar um modelo existente	existe		https://support.microsoft.com/en-us/word/edit-templates?ui=en-us&rs=en-gb&ad=gb	'modelos-meus'	novo a partir do modelo editado
+Arquivo	Anexar modelo ao documento e organizar suplementos globais	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'anexar-modelo'	estilos do modelo
+Arquivo	Abrir documento .docx	existe		https://support.microsoft.com/en-us/word/file-formats-for-saving-documents	importa: '.docx,.docm,.dotx	veio de fora
+Arquivo	Abrir e salvar .doc (Word 97-2003)	existe	a amostra .doc é montada pelo teste; grava .doc em RTF	https://support.microsoft.com/en-us/word/file-formats-for-saving-documents	de_doc	.doc binário abre pela tela com os acentos
+Arquivo	Abrir e salvar .rtf	existe		https://support.microsoft.com/en-us/word/file-formats-for-saving-documents	'exportar-rtf'	reabre 
+Arquivo	Abrir e salvar .odt	existe		https://support.microsoft.com/en-us/office/use-word-to-open-or-save-a-document-in-the-opendocument-text-odt-format-20e5189f-86f8-4d8f-ae74-ea06b7df3b0e	'exportar-odt'	reabre 
+Arquivo	Abrir PDF e converter em documento editável	existe		https://support.microsoft.com/en-us/word/file-formats-for-saving-documents	fn de_pdf	reabre 
+Arquivo	Abrir página da Web (.htm, .html, .mht)	existe		https://support.microsoft.com/en-us/word/file-formats-for-saving-documents	de_mht	reabre 
+Arquivo	Abrir texto simples (.txt)	existe		https://support.microsoft.com/en-us/word/file-formats-for-saving-documents	'.docx,.md,.txt,.html,.htm,.rtf'	txt em Windows-1252
+Arquivo	Abrir e reparar arquivo danificado	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'reparar'	reparou o texto
+Arquivo	Abrir como somente leitura ou como cópia	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'abrir-copia'	somente leitura não grava
+Arquivo	Lista de documentos recentes e fixados	existe		https://support.microsoft.com/en-us/office/collab-files/customize-the-list-of-recently-used-files-in-office-apps	'recentes'	fixado fica em cima
+Arquivo	Salvar	existe		https://support.microsoft.com/en-us/word/basic-tasks-in-word	['salvar', 'Salvar', 'save'	page.getByText('Salvo em')
+Arquivo	Salvar como (nome e pasta)	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'salvar-pasta'	continua gravando na pasta escolhida
+Arquivo	Salvamento automático	existe		https://support.microsoft.com/en-us/word/basic-tasks-in-word	['salvamento-auto', 'Salvar sozinho'	'salva sozinho com nome'
+Arquivo	Exportar para PDF	existe		https://support.microsoft.com/en-us/office/collab-files/save-or-convert-to-pdf-or-xps-in-office-desktop-apps	['pdf', 'PDF', 'document_pdf']	'PDF com texto real: '
+Arquivo	Opções do PDF (intervalo de páginas, PDF/A, acessibilidade, senha)	existe	intervalo, senha, PDF/A e PDF marcado para leitor de tela	https://support.microsoft.com/en-us/office/collab-files/save-or-convert-to-pdf-or-xps-in-office-desktop-apps	'pdf-opcoes'	PDF marcado, sem marca dentro de marca
+Arquivo	Exportar para XPS	existe		https://support.microsoft.com/en-us/office/collab-files/save-or-convert-to-pdf-or-xps-in-office-desktop-apps	['xps', 'XPS'	salvar como 
+Arquivo	Salvar como texto simples (.txt)	existe		https://support.microsoft.com/en-us/word/file-formats-for-saving-documents	"txt" => md::texto(&m)	formato: 'texto' })).includes('Derradeiro')
+Arquivo	Salvar como página da Web	existe		https://support.microsoft.com/en-us/word/file-formats-for-saving-documents	"html" => md::html(&m)	formato: 'html' })).includes('<table')
+Arquivo	Salvar como XML do Word (plano) ou Strict Open XML	existe		https://support.microsoft.com/en-us/word/file-formats-for-saving-documents	'strict'	formatos relidos: 
+Arquivo	Modo de compatibilidade e Converter documento antigo	existe		https://support.microsoft.com/en-us/word/create-or-save-a-document-for-earlier-versions-of-word	'converter'	modo de compatibilidade
+Arquivo	Verificador de compatibilidade com versões anteriores	existe		https://support.microsoft.com/en-us/word/create-or-save-a-document-for-earlier-versions-of-word	'compatibilidade'	compatibilidade aponta equação
+Arquivo	Imprimir	parcial	escolhe a impressora ou gera PDF; o envio a uma impressora não tem teste	https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	name: 'impressora'	prévia: 
+Arquivo	Visualizar impressão	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	imp-previa	prévia: 
+Arquivo	Imprimir intervalo de páginas, página atual ou seleção	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'selecao'	['selecao', 'Folha 1 de 1']
+Arquivo	Número de cópias e agrupamento	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'copias'	cópias agrupadas
+Arquivo	Imprimir frente e verso (automático ou manual)	existe		https://support.microsoft.com/en-us/word/print-on-both-sides-of-the-paper-duplex-printing-in-word	Virar na borda longa	pede frente e verso
+Arquivo	Várias páginas por folha e ajustar ao tamanho do papel	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	porFolha	quatro por folha
+Arquivo	Imprimir só páginas pares ou ímpares	existe		https://support.microsoft.com/en-us/word/print-on-both-sides-of-the-paper-duplex-printing-in-word	'impares'	ímpares
+Arquivo	Imprimir livreto	existe		https://support.microsoft.com/en-us/word/create-a-booklet-or-book-in-word	livreto	livreto: 
+Arquivo	Imprimir a marcação, comentários, estilos ou propriedades	existe		https://learn.microsoft.com/en-us/office/vba/api/word.options	'marcacao'	imprime marcação
+Arquivo	Propriedades do documento (título, autor, assunto)	existe		https://support.microsoft.com/en-us/word/add-the-file-name-date-author-or-other-word-document-properties-to-a-header-or-footer	['propriedades', 'Propriedades', 'info'	pp.m === 'Doc teste'
+Arquivo	Propriedades avançadas (palavras-chave, categoria, comentários, personalizadas)	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	Palavras-chave	propriedades no arquivo 
+Arquivo	Estatísticas do documento (criação, revisões, tempo de edição)	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	Minutos de edição	tempo de edição no arquivo
+Arquivo	Criptografar com senha (abrir)	existe		https://support.microsoft.com/en-us/word/protect-a-word-document-with-a-password?ad=us&rs=en-us&ui=en-us	'senha-abrir'	leitor independente abre com a senha
+Arquivo	Senha de gravação e recomendar somente leitura	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'senha-gravar'	sem a senha fica só leitura
+Arquivo	Marcar como final	existe		https://support.microsoft.com/en-us/office/collab-files/help-prevent-changes-to-a-final-version-of-a-file	'marcar-final'	final não edita
+Arquivo	Restringir edição (só leitura, comentários, formulários, alterações)	existe		https://support.microsoft.com/en-us/word/allow-changes-to-parts-of-a-protected-word-document	Só comentários	só comentários: não edita o texto
+Arquivo	Exceções de edição em partes do documento protegido	existe		https://support.microsoft.com/en-us/word/allow-changes-to-parts-of-a-protected-word-document	'excecao'	fora da exceção não edita
+Arquivo	Restringir formatação a um conjunto de estilos	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'restringir-formato'	negrito barrado
+Arquivo	Restringir acesso com IRM	2fase	depende de servidor de direitos e de contas de rede	https://support.microsoft.com/en-us/word/restrict-access-to-documents-with-information-rights-management-in-word		
+Arquivo	Inspecionar documento e remover dados ocultos	existe		https://support.microsoft.com/en-us/office/collab-files/remove-hidden-data-and-personal-information-by-inspecting-documents-presentations-or-workbooks	'inspecionar'	inspeção limpou
+Arquivo	Verificador de acessibilidade	existe		https://support.microsoft.com/en-us/accessibility/office-accessibility/rules-for-the-accessibility-checker	'acessibilidade'	acessibilidade: 
+Arquivo	Recuperar versões anteriores ou não salvas	existe		https://support.microsoft.com/en-us/word/recover-an-earlier-version-of-a-word-file	'recuperar'	recupera o não salvo
+Arquivo	Histórico de versões	existe		https://support.microsoft.com/en-us/office/collab-files/view-previous-versions-of-office-files	'versoes'	restaurada no disco
+Arquivo	Compartilhar documento por link	parcial	gera link file:/// de uma pasta partilhada; sem link de nuvem nem permissões por pessoa	https://support.microsoft.com/en-us/office/work-together-on-documents-with-colleagues-from-anywhere-ac2d988d-469e-4784-8813-038f43abcc55	'compartilhar'	link da pasta
+Arquivo	Coautoria em tempo real	parcial	só por arquivo em pasta partilhada, juntando as edições a cada poucos segundos; sem cursores ao vivo	https://support.microsoft.com/en-us/office/work-together-on-documents-with-colleagues-from-anywhere-ac2d988d-469e-4784-8813-038f43abcc55	'compartilhar'	as duas janelas ficam com as duas edições
+Arquivo	Bloquear e ver presença de outros autores	existe		https://learn.microsoft.com/en-us/office/vba/api/word.view	'reservar'	trecho reservado não é mexido
+Arquivo	Renomear pelo próprio app	existe		https://support.microsoft.com/en-us/office/collab-files/view-previous-versions-of-office-files	.titlebar	renomeia pelo título
+Página Inicial: Área de transferência	Recortar	existe		https://support.microsoft.com/en-us/word/basic-tasks-in-word	['recortar', 'Recortar', 'cut'	includes('pera'), 'recortar')
+Página Inicial: Área de transferência	Copiar	existe		https://support.microsoft.com/en-us/word/basic-tasks-in-word	['copiar', 'Copiar', 'copy'	'copiar e colar'
+Página Inicial: Área de transferência	Colar	existe		https://support.microsoft.com/en-us/word/control-the-formatting-when-you-paste-text	['colar', 'Colar', 'clipboard_paste'	'copiar e colar'
+Página Inicial: Área de transferência	Colar mantendo a formatação original	existe		https://support.microsoft.com/en-us/word/control-the-formatting-when-you-paste-text	transformPastedHTML	'colar HTML vira modelo'
+Página Inicial: Área de transferência	Colar mesclando a formatação	existe		https://support.microsoft.com/en-us/word/control-the-formatting-when-you-paste-text	'colar-mesclar'	comando mesclar
+Página Inicial: Área de transferência	Colar mantendo somente texto	existe		https://support.microsoft.com/en-us/word/control-the-formatting-when-you-paste-text	['colar-texto', 'Colar só o texto'	'colar texto'
+Página Inicial: Área de transferência	Colar especial (formatos, imagem, HTML)	existe		https://support.microsoft.com/en-us/word/paste-special	'colar-especial'	especial HTML
+Página Inicial: Área de transferência	Colar com vínculo	existe	pelo menu Colar; cola planilha, imagem ou documento do SuperOffice guardando a origem; a passagem pela área de transferência real não foi testada	https://support.microsoft.com/en-us/word/paste-special	colar-vinculo	a cópia leva a origem
+Página Inicial: Área de transferência	Botão Opções de Colagem após colar	existe		https://learn.microsoft.com/en-us/office/vba/api/word.options	Opções de colagem	botão Opções de colagem
+Página Inicial: Área de transferência	Definir colagem padrão	existe		https://learn.microsoft.com/en-us/office/vba/api/word.options	'colar-padrao'	padrão só texto, sem botão
+Página Inicial: Área de transferência	Painel Área de Transferência com vários itens	existe		https://support.microsoft.com/en-us/word/use-the-office-clipboard	'transferencia'	três itens guardados
+Página Inicial: Área de transferência	Pincel de formatação	existe		https://support.microsoft.com/en-us/word/use-the-format-painter	'pincel'	pincel aplica duas vezes
+Página Inicial: Área de transferência	Spike: recortar vários itens e colar juntos	existe		https://support.microsoft.com/en-gb/office/use-the-spike-to-cut-and-paste-multiple-items-in-word-f378c7af-5116-4df7-97f1-1a4780e4c8e1	'spike-colar'	Spike cola junto
+Página Inicial: Área de transferência	Arrastar e soltar texto	existe		https://support.microsoft.com/en-us/office/editor-options-advanced-0b2b5644-41e2-42c4-990b-60ca36615600	dropCursor()	arrasta e solta move o texto
+Página Inicial: Fonte	Nome da fonte	existe		https://support.microsoft.com/en-us/word/format-your-word-document	combo({ rotulo: 'Fonte'	.fonte?.f === 'Georgia'
+Página Inicial: Fonte	Tamanho da fonte	existe		https://support.microsoft.com/en-us/word/format-your-word-document	rotulo: 'Tamanho da fonte'	.tam?.v === 18
+Página Inicial: Fonte	Aumentar e diminuir o tamanho da fonte	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	['aumentar-fonte', 'Aumentar fonte'	.tam.v === 20, 'aumentar'
+Página Inicial: Fonte	Maiúsculas e minúsculas (5 opções)	existe		https://support.microsoft.com/en-us/word/change-the-capitalization-or-case-of-text	['cx-inverte', 'iNVERTER'	includes('BASTANTE')
+Página Inicial: Fonte	Limpar toda a formatação	existe		https://learn.microsoft.com/en-us/office/vba/api/word.selection	'limpar-formato'	'limpar formatação'
+Página Inicial: Fonte	Negrito	existe		https://support.microsoft.com/en-us/word/format-your-word-document	['negrito', 'Negrito'	'negrito aparece'
+Página Inicial: Fonte	Itálico	existe		https://support.microsoft.com/en-us/word/format-your-word-document	['italico', 'Itálico'	['italico', 'ita']
+Página Inicial: Fonte	Sublinhado	existe		https://support.microsoft.com/en-us/word/underline-text-or-spaces	['sublinhado', 'Sublinhado'	['sublinhado', 'sub']
+Página Inicial: Fonte	Estilos de sublinhado	existe		https://support.microsoft.com/en-us/word/underline-text-or-spaces	dashLongHeavy	cada tipo grava o próprio nome do Word
+Página Inicial: Fonte	Cor do sublinhado	existe		https://support.microsoft.com/en-us/word/underline-text-or-spaces	'sub-cor'	cor do sublinhado
+Página Inicial: Fonte	Tachado	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	['tachado', 'Tachado'	['tachado', 'tac']
+Página Inicial: Fonte	Tachado duplo	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'tachado-duplo'	dstrike, vanish e w
+Página Inicial: Fonte	Subscrito	existe		https://support.microsoft.com/en-us/word/format-text-as-superscript-or-subscript-in-word	['subscrito', 'Subscrito'	['subscrito', 'subs']
+Página Inicial: Fonte	Sobrescrito	existe		https://support.microsoft.com/en-us/word/format-text-as-superscript-or-subscript-in-word	['sobrescrito', 'Sobrescrito'	'sobrescrito exclui subscrito'
+Página Inicial: Fonte	Cor da fonte	existe		https://support.microsoft.com/en-us/word/format-your-word-document	cor('cor-texto', 'Cor da fonte'	.cor?.c === '#C00000'
+Página Inicial: Fonte	Texto com preenchimento gradiente	existe		https://support.microsoft.com/en-us/word/add-or-delete-a-fill-outline-or-effect-for-wordart-in-word	'efe-gradiente'	efeitos juntos 
+Página Inicial: Fonte	Cor do realce do texto	existe		https://learn.microsoft.com/en-us/office/vba/api/word.options	cor('realce', 'Realce'	.realce?.c === '#FFFF00'
+Página Inicial: Fonte	Modo marca-texto contínuo (pincel de realce)	existe		https://learn.microsoft.com/en-us/office/vba/api/word.options	'marca-texto'	arrastar realça
+Página Inicial: Fonte	Efeitos de texto: contorno, sombra, reflexo e brilho	existe		https://support.microsoft.com/en-us/word/add-or-delete-a-fill-outline-or-effect-for-wordart-in-word	'efe-brilho'	efeitos na tela
+Página Inicial: Fonte	Estilos de número, ligaduras e conjuntos estilísticos (OpenType)	existe		https://support.microsoft.com/en-us/word/about-ligatures-and-compatibility	'opentype'	opentype na tela
+Página Inicial: Fonte	Versalete	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	['versalete', 'Versalete'	['versalete', 'versal']
+Página Inicial: Fonte	Todas em maiúsculas (formato)	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	['tudo-maiusc', 'Exibir em maiúsculas'	['tudo-maiusc', 'maiusc']
+Página Inicial: Fonte	Texto oculto	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'oculto'	oculto não sai no PDF
+Página Inicial: Fonte	Espaçamento entre caracteres	existe		https://support.microsoft.com/en-us/word/change-the-spaces-between-text-in-word	'esp-caracteres'	espaçamento livre
+Página Inicial: Fonte	Escala horizontal dos caracteres	existe		https://support.microsoft.com/en-us/word/change-the-spaces-between-text-in-word	'fonte-dialogo'	escala na tela 
+Página Inicial: Fonte	Posição elevada ou rebaixada	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'fonte-dialogo'	elevado na tela
+Página Inicial: Fonte	Kerning	existe		https://support.microsoft.com/en-us/word/change-the-spaces-between-text-in-word	kerning	position e kern
+Página Inicial: Fonte	Caixa de diálogo Fonte com todas as opções	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'fonte-dialogo'	tudo aplicado: 
+Página Inicial: Fonte	Definir fonte padrão	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'fonte-dialogo'	documento novo com a fonte padrão
+Página Inicial: Fonte	Relevo, baixo-relevo, sombra e contorno clássicos	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'efe-sombra'	baixo-relevo tira o relevo
+Página Inicial: Parágrafo	Marcadores	existe		https://support.microsoft.com/en-gb/word/define-new-bullets-numbers-and-multilevel-lists	drop('marcadores', 'Marcadores'	confere((await pa('item dois')).lista?.fmt === f
+Página Inicial: Parágrafo	Definir novo marcador (símbolo, imagem, fonte)	existe		https://support.microsoft.com/en-gb/word/define-new-bullets-numbers-and-multilevel-lists	'lista-marcador-novo'	marcador com imagem
+Página Inicial: Parágrafo	Numeração	existe		https://support.microsoft.com/en-gb/word/define-new-bullets-numbers-and-multilevel-lists	drop('numeracao', 'Numeração'	'numeração em sequência: '
+Página Inicial: Parágrafo	Definir novo formato de número	existe		https://support.microsoft.com/en-gb/word/define-new-bullets-numbers-and-multilevel-lists	'lista-numero-novo'	formato de número próprio: 
+Página Inicial: Parágrafo	Lista de vários níveis	existe		https://support.microsoft.com/en-gb/word/define-new-bullets-numbers-and-multilevel-lists	'lista-definir'	níveis definidos: 
+Página Inicial: Parágrafo	Numerar títulos com lista vinculada aos estilos	existe		https://support.microsoft.com/en-us/word/number-your-headings	'titulos-numerar'	títulos numerados
+Página Inicial: Parágrafo	Definir novo estilo de lista	existe		https://support.microsoft.com/en-gb/word/define-new-bullets-numbers-and-multilevel-lists	'lista-estilo'	estilo na galeria
+Página Inicial: Parágrafo	Reiniciar numeração	existe		https://support.microsoft.com/en-gb/word/define-new-bullets-numbers-and-multilevel-lists	['lista-reiniciar', 'Reiniciar numeração'	'reiniciar numeração'
+Página Inicial: Parágrafo	Definir valor de numeração inicial	existe		https://support.microsoft.com/en-gb/word/define-new-bullets-numbers-and-multilevel-lists	'lista-inicio'	lista começa em 5
+Página Inicial: Parágrafo	Continuar numeração da lista anterior	existe		https://support.microsoft.com/en-gb/word/define-new-bullets-numbers-and-multilevel-lists	'lista-continuar'	continua a anterior: 
+Página Inicial: Parágrafo	Alterar nível da lista	existe		https://support.microsoft.com/en-gb/word/define-new-bullets-numbers-and-multilevel-lists	const nivel = d =>	'nível da lista'
+Página Inicial: Parágrafo	Ajustar recuos da lista	existe		https://support.microsoft.com/en-us/office/change-bullet-indents-in-word-5ed8b9a0-d44c-4e9a-81b3-47c234e980d3	'lista-recuos'	recuos da lista
+Página Inicial: Parágrafo	Mudar cor, tamanho e fonte dos marcadores ou números	existe		https://support.microsoft.com/en-us/word/change-the-color-size-or-format-of-bullets-or-numbers-in-a-list-in-word	'lista-marcador-novo'	marcador próprio com cor e tamanho
+Página Inicial: Parágrafo	Lista de verificação com caixas	existe		https://support.microsoft.com/en-us/word/make-a-checklist-in-word	'check'	.papel .par
+Página Inicial: Parágrafo	Diminuir recuo	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	['recuo-menos', 'Diminuir recuo'	'recuo menos'
+Página Inicial: Parágrafo	Aumentar recuo	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	['recuo-mais', 'Aumentar recuo'	recE > 30, 'recuo'
+Página Inicial: Parágrafo	Classificar parágrafos	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'classificar-dialogo'	número decrescente, depois data: 
+Página Inicial: Parágrafo	Mostrar tudo (marcas de formatação)	existe		https://support.microsoft.com/en-us/word/word-options-display	'marcas'	quebra de linha visível
+Página Inicial: Parágrafo	Alinhar à esquerda, centralizar e alinhar à direita	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	['centro', 'Centralizar', 'text_align_center'	'alinhar ' + v
+Página Inicial: Parágrafo	Justificar	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	['just', 'Justificar', 'text_align_justify'	['centro', 'dir', 'just', 'esq']
+Página Inicial: Parágrafo	Distribuir texto (justificado distribuído)	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'alin-distr'	distribuído na tela
+Página Inicial: Parágrafo	Espaçamento entre linhas múltiplo	existe		https://support.microsoft.com/en-us/word/change-the-line-spacing-in-word	['linha-' + String(v)	'entrelinha ' + v
+Página Inicial: Parágrafo	Entrelinha exata, pelo menos ou múltiplo livre	existe		https://support.microsoft.com/en-us/word/change-the-line-spacing-in-word	'linha-exata'	espaçamento exato
+Página Inicial: Parágrafo	Adicionar ou remover espaço antes do parágrafo	existe		https://support.microsoft.com/en-us/word/change-the-line-spacing-in-word	['esp-antes', 'Adicionar espaço antes'	antes === 12, 'espaço antes'
+Página Inicial: Parágrafo	Não adicionar espaço entre parágrafos do mesmo estilo	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'par-contexto'	sem espaço entre iguais
+Página Inicial: Parágrafo	Sombreamento do parágrafo	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	cor('sombreamento', 'Sombreamento'	fundo === '#FFF2CC', 'sombreamento'
+Página Inicial: Parágrafo	Bordas do parágrafo	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'borda-dialogo'	tira a esquerda
+Página Inicial: Parágrafo	Bordas e sombreamento aplicados só ao texto selecionado	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'borda-dialogo'	borda no texto
+Página Inicial: Parágrafo	Diálogo Bordas e Sombreamento com estilo, cor, largura e padrão	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'borda-dialogo'	diálogo de bordas
+Página Inicial: Parágrafo	Linha horizontal	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'linha-h-formatar'	linha com metade da largura no centro
+Página Inicial: Parágrafo	Recuo da primeira linha	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	['recuo-primeira', 'Recuo da primeira linha'	rec1 > 0, 'primeira linha'
+Página Inicial: Parágrafo	Recuo deslocado	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	['recuo-deslocado', 'Recuo deslocado'	rec1 < 0, 'deslocado'
+Página Inicial: Parágrafo	Paradas de tabulação (esquerda, centro, direita, decimal, barra)	existe		https://support.microsoft.com/en-us/word/insert-or-add-tab-stops	'tabulacoes'	tabulação barra na tela
+Página Inicial: Parágrafo	Preenchimento de tabulação (pontilhado)	existe		https://support.microsoft.com/en-us/word/show-dots-or-leaders-between-tabs	'tabulacoes'	preenchimento na tela
+Página Inicial: Parágrafo	Manter com o próximo	existe		https://support.microsoft.com/en-us/word/keep-text-together-in-word	['manter-prox', 'Manter com o próximo'	.manter, 'manter'
+Página Inicial: Parágrafo	Manter linhas juntas	existe		https://support.microsoft.com/en-us/word/keep-text-together-in-word	'manter-juntas'	manter juntas
+Página Inicial: Parágrafo	Controle de linhas órfãs e viúvas (ligar e desligar)	existe		https://support.microsoft.com/en-us/office/line-and-page-breaks-419441d0-0963-4cfe-a79f-57c83b92e5ae	'par-viuvas'	ligado, nunca sobra uma linha sozinha
+Página Inicial: Parágrafo	Quebrar página antes	existe		https://support.microsoft.com/en-us/office/line-and-page-breaks-419441d0-0963-4cfe-a79f-57c83b92e5ae	['quebra-antes', 'Quebrar página antes'	'quebra antes gera página'
+Página Inicial: Parágrafo	Suprimir números de linha no parágrafo	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'par-semnum'	suprime um parágrafo: 
+Página Inicial: Parágrafo	Nível da estrutura de tópicos no parágrafo	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	Nível da estrutura de tópicos	o nível põe o parágrafo no sumário
+Página Inicial: Parágrafo	Recolhido por padrão no título	existe		https://support.microsoft.com/en-us/word/collapse-or-expand-parts-of-a-document	'par-recolher'	reabre recolhido
+Página Inicial: Estilos e Edição	Galeria de estilos rápidos	existe		https://support.microsoft.com/en-us/office/add-and-remove-styles-from-the-quick-styles-gallery-21c5b9de-b19e-4575-bc87-cb2b55ece224	'aria-label': 'Estilos'	'estilo título'
+Página Inicial: Estilos e Edição	Adicionar ou remover estilo da galeria	existe		https://support.microsoft.com/en-us/office/add-and-remove-styles-from-the-quick-styles-gallery-21c5b9de-b19e-4575-bc87-cb2b55ece224	'est-galeria'	volta à galeria
+Página Inicial: Estilos e Edição	Criar estilo	existe		https://support.microsoft.com/en-us/word/customize-or-create-new-styles	['estilo-novo', 'Criar estilo'	'criar estilo'
+Página Inicial: Estilos e Edição	Modificar estilo	existe		https://support.microsoft.com/en-us/word/customize-or-create-new-styles	['estilo-modificar', 'Modificar estilo'	'modificar estilo muda a tela'
+Página Inicial: Estilos e Edição	Atualizar estilo para corresponder à seleção	existe		https://support.microsoft.com/en-us/word/customize-or-create-new-styles	['estilo-atualizar', 'Atualizar para coincidir'	'atualizar estilo pela seleção'
+Página Inicial: Estilos e Edição	Títulos de 1 a 9	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdbuiltinstyle	Título 9	'Título 9', 'Ênfase Sutil'
+Página Inicial: Estilos e Edição	Estilos internos do Word (citação, ênfase, referência etc.)	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdbuiltinstyle	ReferenciaIntensa	'Título 9', 'Ênfase Sutil'
+Página Inicial: Estilos e Edição	Estilo de caractere e estilo vinculado	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	"EnfaseIntensa":{"tipo":"car"	estilo de caractere só no trecho
+Página Inicial: Estilos e Edição	Painel Estilos	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'est-painel'	aplica pelo painel
+Página Inicial: Estilos e Edição	Inspetor de estilos	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'est-inspetor'	inspetor limpa
+Página Inicial: Estilos e Edição	Gerenciar estilos (ordem, recomendados, restrições)	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'est-gerenciar'	ordem da galeria
+Página Inicial: Estilos e Edição	Excluir ou renomear estilo	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'est-renomear'	excluir estilo
+Página Inicial: Estilos e Edição	Importar e exportar estilos entre documentos	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'est-importar'	copiar estilo de outro documento
+Página Inicial: Estilos e Edição	Revelar formatação	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'est-revelar'	revelar
+Página Inicial: Estilos e Edição	Separador de estilos	existe		https://learn.microsoft.com/en-us/office/vba/api/word.selection	'est-separador'	separador junta na mesma linha
+Página Inicial: Estilos e Edição	Localizar texto	existe		https://support.microsoft.com/en-us/word/training/find-and-replace-text-in-word	['localizar', 'Localizar', 'search'	'localizar conta'
+Página Inicial: Estilos e Edição	Localizar em cabeçalhos, notas e caixas	existe		https://support.microsoft.com/en-gb/office/find-and-replace-text-c6728c16-469e-43cd-afe4-7708c6c779b7?ui=en-us&rs=en-gb&ad=gb	Cabeçalhos, rodapés e notas	substitui fora do corpo
+Página Inicial: Estilos e Edição	Substituir e substituir tudo	existe		https://support.microsoft.com/en-us/word/training/find-and-replace-text-in-word	['substituir', 'Substituir', 'text_replace'	'substituir tudo'
+Página Inicial: Estilos e Edição	Localizar com diferenciar maiúsculas e palavra inteira	existe		https://support.microsoft.com/en-gb/office/find-and-replace-text-c6728c16-469e-43cd-afe4-7708c6c779b7?ui=en-us&rs=en-gb&ad=gb	'Diferenciar maiúsculas', 'caso'	'diferencia maiúsculas'
+Página Inicial: Estilos e Edição	Localizar com curingas	existe		https://support.microsoft.com/en-gb/office/find-and-replace-text-c6728c16-469e-43cd-afe4-7708c6c779b7?ui=en-us&rs=en-gb&ad=gb	curinga	curinga troca a ordem: 
+Página Inicial: Estilos e Edição	Localizar e substituir formatação ou estilo	existe		https://support.microsoft.com/en-gb/office/find-and-replace-text-c6728c16-469e-43cd-afe4-7708c6c779b7?ui=en-us&rs=en-gb&ad=gb	Localizar	troca só o formato: 
+Página Inicial: Estilos e Edição	Localizar caracteres especiais (marca de parágrafo, tabulação, quebra)	existe		https://support.microsoft.com/en-gb/office/find-and-replace-text-c6728c16-469e-43cd-afe4-7708c6c779b7?ui=en-us&rs=en-gb&ad=gb	caracteres especiais (^p	junta parágrafos: 
+Página Inicial: Estilos e Edição	Localizar formas da palavra e palavras parecidas	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	parecidas	formas de correr: 
+Página Inicial: Estilos e Edição	Ir para página, seção, linha, nota ou objeto	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'ir-para'	ir para ${q} ${k}: 
+Página Inicial: Estilos e Edição	Selecionar tudo	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	['selecionar-tudo', 'Selecionar tudo'	'selecionar tudo'
+Página Inicial: Estilos e Edição	Selecionar objetos	existe	clique, caixa em volta e Ctrl	https://support.microsoft.com/en-us/word/select-a-shape-or-other-object-in-word	sel-objetos	Ctrl + clique junta
+Página Inicial: Estilos e Edição	Painel de seleção de objetos	existe		https://support.microsoft.com/en-us/word/select-a-shape-or-other-object-in-word	'fig-painel'	selecionou pela lista
+Página Inicial: Estilos e Edição	Selecionar texto com formatação semelhante	existe		https://learn.microsoft.com/en-us/office/vba/api/word.selection	'sel-parecido'	formatação semelhante: 
+Página Inicial: Estilos e Edição	Selecionar bloco vertical de texto (Alt e arrastar)	existe		https://learn.microsoft.com/en-us/office/vba/api/word.selection	'sel-bloco'	bloco vertical com Alt: 
+Página Inicial: Estilos e Edição	Selecionar trechos não contíguos (Ctrl e arrastar)	existe		https://support.microsoft.com/en-us/word/select-text	class SelTrechos extends Selection	Ctrl+clique soma trechos: 
+Página Inicial: Estilos e Edição	Desfazer e refazer	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	['desfazer', 'Desfazer', 'arrow_undo'	'desfazer'); await clicar('refazer')
+Página Inicial: Estilos e Edição	Lista de ações para desfazer várias de uma vez	existe		https://support.microsoft.com/en-us/office/foundations-experiences/undo-redo-or-repeat-an-action	'desfazer-lista'	desfaz dois de uma vez
+Página Inicial: Estilos e Edição	Repetir a última ação	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'repetir'	repete o digitado: 
+Página Inicial: Estilos e Edição	Ditar texto	parcial	pronto e testado com a fala do Windows, sem internet; neste computador só há reconhecimento em inglês: em português depende de instalar o pacote de fala do Windows	https://support.microsoft.com/en-us/office/dictate-your-documents-in-word-3876e05f-3fcc-418f-b8ab-db7ce0d11d3c		
+Página Inicial: Estilos e Edição	Transcrever áudio	parcial	pronto e testado com a fala do Windows, sem internet; neste computador só há reconhecimento em inglês: em português depende de instalar o pacote de fala do Windows	https://support.microsoft.com/en-us/word/transcribe-your-recordings		
+Página Inicial: Estilos e Edição	Recortar, copiar e colar pelo menu de contexto	existe		https://support.microsoft.com/en-us/word/basic-tasks-in-word	area.addEventListener('contextmenu'	colar pelo menu
+Página Inicial: Estilos e Edição	Minibarra de ferramentas ao selecionar	existe		https://learn.microsoft.com/en-us/office/vba/api/word.options	'minibarra'	tamanho pela minibarra
+Página Inicial: Estilos e Edição	Visualização dinâmica do estilo ou fonte ao passar o mouse	existe	nos estilos e na lista de fontes	https://learn.microsoft.com/en-us/office/vba/api/word.options	previa-viva	a prévia não muda o documento
+Inserir	Folha de rosto	existe		https://support.microsoft.com/en-us/word/add-a-cover-page-in-word	'folha-rosto'	capas com e sem arte
+Inserir	Remover folha de rosto e salvar a própria na galeria	existe		https://support.microsoft.com/en-us/word/add-a-cover-page-in-word	'capa-salvar'	capa guardada volta
+Inserir	Página em branco	existe		https://support.microsoft.com/en-us/office/insert-a-blank-page-893a3606-e274-4148-ad28-c6c1bcb39c49	['pagina-branco', 'Página em branco'	'página em branco'
+Inserir	Quebra de página	existe		https://support.microsoft.com/en-us/office/insert-a-page-break-in-word-eb0e569c-8e3f-4db4-9b13-7bfe1cabdbd7	['quebra-pagina', 'Quebra de página'	'quebra de página'
+Inserir	Excluir a página atual	existe		https://support.microsoft.com/en-us/office/delete-a-blank-page-a5efa26e-6a21-4ac8-81ce-220a46d105a8	'pagina-excluir'	três páginas
+Inserir	Tabela pela grade de tamanho	existe		https://support.microsoft.com/en-us/word/training/create-a-document-in-word	class: 'gradetab'	'tabela 3x3'
+Inserir	Inserir tabela com tamanho exato	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	Tamanho exato…	tabela de 7 por 11
+Inserir	Desenhar tabela	existe		https://support.microsoft.com/en-us/office/change-the-look-of-a-table-a18cbaa8-e681-455f-a99f-a2378fe5ff06	tab-desenhar	dá para digitar em cada célula
+Inserir	Planilha do Excel dentro do documento	existe	edita na Planilha dentro da mesma janela	https://support.microsoft.com/en-us/word/insert-an-object-in-word-or-outlook	obj-planilha	o editor é a Planilha
+Inserir	Tabelas rápidas	existe		https://support.microsoft.com/en-us/word/use-quick-parts-and-autotext-in-word-and-outlook	'tabelas-rapidas'	tabela rápida
+Inserir	Imagem do dispositivo	existe		https://support.microsoft.com/en-us/word/training/insert-pictures	.heic	cores e tamanho da foto: 
+Inserir	Imagem vinculada ao arquivo	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	imagem-vinculada	vínculo guardado
+Inserir	Imagens de estoque	parcial	acervo da própria pessoa, com busca; não vem com fotos prontas	https://support.microsoft.com/en-us/office/insert-images-icons-and-more-in-microsoft-365-c7b78cdf-2503-4993-8664-851085c30fce	imagem-banco	imagem do acervo entra no arquivo
+Inserir	Imagens on-line (Bing)	parcial	traz a imagem por endereço da web; não há busca na internet	https://support.microsoft.com/en-us/office/insert-images-icons-and-more-in-microsoft-365-c7b78cdf-2503-4993-8664-851085c30fce	imagem-online	imagem de um endereço
+Inserir	Formas	existe		https://support.microsoft.com/en-us/office/add-shapes-0e492bb4-3f91-43b5-803f-dd0998e0eb89	'des-formas'	estrela na frente do texto: 
+Inserir	Tela de desenho	existe		https://support.microsoft.com/en-us/word/add-a-drawing-to-a-document	'des-tela'	cancelar não insere nada
+Inserir	Ícones	existe		https://support.microsoft.com/en-us/office/insert-images-icons-and-more-in-microsoft-365-c7b78cdf-2503-4993-8664-851085c30fce	'des-icones'	ícone entra na linha
+Inserir	Modelos 3D	existe	vira figura girável	https://support.microsoft.com/en-us/office/graphics-visuals/get-creative-with-3d-models	modelo-3d	peça.stl
+Inserir	SmartArt	existe		https://support.microsoft.com/en-us/office/graphics-visuals/create-a-smartart-graphic-from-scratch	'des-smartart'	SmartArt no documento
+Inserir	Gráfico	existe		https://support.microsoft.com/en-us/excel/insert-a-chart-from-an-excel-spreadsheet-into-word	'des-grafico'	gráfico no documento
+Inserir	Instantâneo de tela e recorte de tela	existe	usa a captura do navegador; no teste a captura é simulada	https://support.microsoft.com/en-us/office/graphics-visuals/insert-a-screenshot-or-screen-clipping	recorte-tela	instantâneo
+Inserir	Vídeo on-line	parcial	capa com link que abre o site no navegador; não toca dentro do documento	https://support.microsoft.com/en-us/word/insert-an-online-video-in-word	video-site	o endereço do vídeo está na imagem do .docx: 
+Inserir	Suplementos do Office (loja)	2fase	loja e suplementos dependem de rede e conta	https://support.microsoft.com/en-us/office/add-ins/view-manage-and-install-add-ins-for-excel-powerpoint-and-word		
+Inserir	Link para a Web, arquivo ou e-mail	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	['link', 'Link', 'link', dlgLink	'https://exemplo.com', 'link'
+Inserir	Link para lugar no documento	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	#_topo	link para título 
+Inserir	Editar e remover link	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'link-remover'	link removido
+Inserir	Dica de tela do link e quadro de destino	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	dica: r.dica	'Mapa antigo', '_blank'
+Inserir	Indicador	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'indicador'	indicador excluído
+Inserir	Referência cruzada	existe	títulos, legendas, indicadores, notas e itens numerados	https://support.microsoft.com/en-us/word/create-a-cross-reference	'ref-cruzada'	o número do item acompanha
+Inserir	Novo comentário	existe		https://support.microsoft.com/en-us/word/track-changes-and-view-add-or-edit-comments	['comentario', 'Novo comentário'	'comentário criado'
+Inserir	Editar cabeçalho	existe		https://support.microsoft.com/en-us/office/edit-your-existing-headers-and-footers-in-word-490423a3-3e5b-4080-aff0-c429ab5d6708	['cabecalho', 'Editar cabeçalho'	'cabeçalho em todas as páginas'
+Inserir	Editar rodapé	existe		https://support.microsoft.com/en-us/office/edit-your-existing-headers-and-footers-in-word-490423a3-3e5b-4080-aff0-c429ab5d6708	['rodape', 'Editar rodapé'	'Confidencial'), null, 'rodapé'
+Inserir	Galeria de cabeçalhos e rodapés prontos	existe		https://support.microsoft.com/en-us/word/training/insert-a-header-or-footer	'cab-galeria'	cabeçalho guardado volta igual
+Inserir	Remover cabeçalho ou rodapé	existe		https://support.microsoft.com/en-us/word/remove-all-headers-and-footers-in-word	'cab-remover'	remover cabeçalho
+Inserir	Número de página no início ou fim da página	existe		https://support.microsoft.com/en-us/office/insert-page-numbers-9f366518-0500-4b45-903d-987d3827c007	'num-galeria-topo'	número no alto
+Inserir	Número de página na posição atual	existe		https://support.microsoft.com/en-us/office/insert-page-numbers-9f366518-0500-4b45-903d-987d3827c007	['num-atual', 'Posição atual'	['num-atual', 'pagina']
+Inserir	Formatar número de página (romanos, letras, capítulo)	existe	arábico, romano, letras e capítulo	https://support.microsoft.com/en-us/word/customize-page-numbers-and-their-formats-in-different-word-document-sections	'num-formato'	capítulo volta
+Inserir	Iniciar numeração em outro número	existe		https://support.microsoft.com/en-us/word/customize-page-numbers-and-their-formats-in-different-word-document-sections	'num-formato'	ini: 4
+Inserir	Remover números de página	existe		https://support.microsoft.com/en-us/office/insert-page-numbers-9f366518-0500-4b45-903d-987d3827c007	'num-remover'	remover números
+Inserir	Caixa de texto pronta ou desenhada	existe		https://support.microsoft.com/en-us/word/add-copy-or-remove-a-text-box-in-word	'des-caixa'	['cxt-simples', 'Digite']
+Inserir	Caixa de texto (destaque)	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'des-caixa'	texto editado na caixa
+Inserir	Partes rápidas e autotexto	existe		https://support.microsoft.com/en-us/word/use-quick-parts-and-autotext-in-word-and-outlook	'autotexto-salvar'	F3 troca o nome pelo autotexto
+Inserir	Organizador de blocos de construção	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'blocos'	organizador mostra a categoria
+Inserir	Propriedade do documento no texto	existe		https://support.microsoft.com/en-us/word/add-the-file-name-date-author-or-other-word-document-properties-to-a-header-or-footer	'prop-inserir'	propriedade no texto 
+Inserir	Inserir campo	existe		https://support.microsoft.com/en-us/word/list-of-field-codes-in-word	'campo-inserir'	lista de campos
+Inserir	Campos de fórmula, SE, preenchimento e referência	existe		https://support.microsoft.com/en-us/word/list-of-field-codes-in-word	'campo-inserir'	referência ao trecho 
+Inserir	Formatar resultado de campo com opções	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'campo-editar'	campos no arquivo 
+Inserir	WordArt	existe		https://support.microsoft.com/en-us/word/insert-wordart	'des-wordart'	'wa-' + i, 'Seu texto'
+Inserir	Letra capitular	existe		https://support.microsoft.com/en-us/office/insert-a-drop-cap-817fd19f-40fe-4b73-95e8-f3c0f5e01278	cap-opcoes	volta um parágrafo só
+Inserir	Linha de assinatura	existe		https://support.microsoft.com/en-us/word/add-a-signature-line	'assinatura'	linha de assinatura
+Inserir	Data e hora	existe		https://support.microsoft.com/en-us/word/insert-today-s-date-in-a-word-document	'data-fixa'	'data fixa'
+Inserir	Objeto incorporado (OLE)	existe	guarda o arquivo inteiro dentro do documento e edita no app da suíte	https://support.microsoft.com/en-us/word/insert-an-object-in-word-or-outlook	obj-arquivo	a planilha guardada abre no openpyxl
+Inserir	Objeto vinculado a arquivo	existe		https://support.microsoft.com/en-us/word/embed-or-link-to-a-file-in-word	obj-atualizar	atualizar relê o arquivo
+Inserir	Texto do arquivo (juntar outro documento)	existe		https://support.microsoft.com/en-us/word/insert-a-document-in-word	'texto-arquivo'	texto do arquivo
+Inserir	Equação em LaTeX	existe		https://support.microsoft.com/en-us/word/linear-format-equations-using-unicodemath-and-latex-in-word	['equacao', 'Equação', 'math_formula'	'equação desenhada'
+Inserir	Equação em UnicodeMath	existe		https://support.microsoft.com/en-us/word/linear-format-equations-using-unicodemath-and-latex-in-word	UnicodeMath	UnicodeMath 
+Inserir	Galeria de equações prontas e estruturas visuais	existe		https://support.microsoft.com/en-us/office/write-an-equation-or-formula-1d01cabc-ceb1-458d-bc70-7f9737722702	'eq-prontas'	galeria com a salva
+Inserir	Equação à tinta	existe		https://support.microsoft.com/en-us/office/convert-your-ink-to-shapes-and-math-equations-36fc0d83-ecdb-47d9-a844-c2b889820c59	'tinta-equacao'	o traço virou equação
+Inserir	Alternar equação entre linear, profissional, exibida e embutida	existe		https://support.microsoft.com/en-us/word/linear-format-equations-using-unicodemath-and-latex-in-word	'eq-linear'	.papel .equacao mtable
+Inserir	Símbolo	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'simbolo-mais'	símbolo do mapa, pelo código, entra no texto
+Inserir	Caracteres especiais (travessão, hífen e espaço incondicionais)	existe		https://support.microsoft.com/en-us/word/keep-text-together-in-word	'especiais'	'caracteres especiais: '
+Desenhar	Canetas, lápis e marca-texto à tinta	existe		https://support.microsoft.com/en-us/office/draw-and-write-with-ink-in-office-6d76c674-7f4b-414d-b67f-b3ffef6ccf53	'tinta-selecionar'	marca-texto
+Desenhar	Borracha de tinta	existe		https://support.microsoft.com/en-us/office/learn-more-about-drawing-tools-7f244e82-2f97-4e50-89ee-25064700e2fb	'tinta-borracha-ponto'	borracha de ponto parte o traço em dois: 
+Desenhar	Seleção com laço	existe		https://support.microsoft.com/en-us/office/learn-more-about-drawing-tools-7f244e82-2f97-4e50-89ee-25064700e2fb	'tinta-laco'	apagou o do laço
+Desenhar	Tinta em forma	existe		https://support.microsoft.com/en-us/office/convert-your-ink-to-shapes-and-math-equations-36fc0d83-ecdb-47d9-a844-c2b889820c59	'tinta-forma'	tinta em forma 
+Desenhar	Tinta em equação	existe		https://support.microsoft.com/en-us/office/convert-your-ink-to-shapes-and-math-equations-36fc0d83-ecdb-47d9-a844-c2b889820c59	'tinta-conv-eq'	o traço virou equação
+Desenhar	Régua de desenho	existe		https://support.microsoft.com/en-us/office/learn-more-about-drawing-tools-7f244e82-2f97-4e50-89ee-25064700e2fb	'tinta-regua'	o traço segue a régua
+Desenhar	Repetição da tinta	existe		https://support.microsoft.com/en-us/office/replay-your-ink-strokes-in-office	'tinta-repetir'	repetição termina e limpa
+Design	Temas	existe		https://support.microsoft.com/en-us/office/foundations-experiences/change-a-theme-and-make-it-the-default-in-word-or-excel	'tema-salvar'	fontes e cores do tema: 
+Design	Cores do tema e cores personalizadas	existe		https://support.microsoft.com/en-us/office/foundations-experiences/change-a-theme-and-make-it-the-default-in-word-or-excel	'tema-cores-criar'	título em vermelho escuro 
+Design	Fontes do tema e fontes personalizadas	existe		https://support.microsoft.com/en-us/office/foundations-experiences/change-a-theme-and-make-it-the-default-in-word-or-excel	'tema-fontes-criar'	fontes próprias
+Design	Efeitos do tema	existe		https://support.microsoft.com/en-us/office/foundations-experiences/change-a-theme-and-make-it-the-default-in-word-or-excel	'tema-efeitos'	forma nova com sombra
+Design	Salvar tema atual e procurar temas	existe		https://support.microsoft.com/en-us/office/foundations-experiences/change-a-theme-and-make-it-the-default-in-word-or-excel	'tema-procurar'	tema excluído da lista
+Design	Conjuntos de estilos	existe		https://support.microsoft.com/en-us/word/word-for-new-users	'conjuntos'	conjunto centralizado
+Design	Espaçamento entre parágrafos do documento	existe		https://support.microsoft.com/en-us/word/word-for-new-users	'esp-doc'	espaço duplo
+Design	Definir como padrão (tema e estilos)	existe		https://support.microsoft.com/en-us/office/foundations-experiences/change-a-theme-and-make-it-the-default-in-word-or-excel	'design-padrao'	novo documento com o visual padrão
+Design	Marca d'água de texto	existe		https://support.microsoft.com/en-us/office/insert-a-watermark-f90f26a5-2101-4a75-bbfe-f27ef05002de	'marca-dagua'	marca própria 
+Design	Marca d'água de imagem	existe		https://support.microsoft.com/en-us/word/insert-a-picture-watermark	'marca-imagem'	imagem como marca
+Design	Galeria e marca d'água salva	existe		https://support.microsoft.com/en-us/office/insert-a-watermark-f90f26a5-2101-4a75-bbfe-f27ef05002de	'marca-salvar'	marca salva na galeria
+Design	Cor da página	existe		https://support.microsoft.com/en-us/word/add-change-or-delete-the-background-color-in-word	cor('cor-pagina', 'Cor da página'	'cor da página'
+Design	Preenchimento da página com gradiente, textura, padrão ou imagem	existe		https://support.microsoft.com/en-us/word/add-change-or-delete-the-background-color-in-word	'fundo-gradiente'	gradiente 
+Design	Bordas de página	existe		https://support.microsoft.com/en-us/office/add-a-border-to-a-page-82c2078a-af86-4f5a-ae2a-517164ba5801	'borda-dialogo-pag'	pdf: borda só na primeira 
+Layout	Margens predefinidas	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	drop('margens', 'Margens'	'margem ' + c
+Layout	Margens personalizadas	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	['margem-outra', 'Personalizada…'	'margem personalizada'
+Layout	Medianiz	existe		https://support.microsoft.com/en-us/word/create-a-booklet-or-book-in-word	Medianiz (cm)	x.s[0].pgMar.gutter === '567'
+Layout	Margens espelho	existe		https://support.microsoft.com/en-us/office/set-mirror-margins-for-facing-pages-460c38d0-fc9e-4a11-9f2f-7b48f61aa9c0	'margens-espelho'	espelho troca as margens: 
+Layout	Livro dobrado e duas páginas por folha	existe		https://support.microsoft.com/en-us/word/create-a-booklet-or-book-in-word	'folha-livro'	duas páginas por folha
+Layout	Orientação retrato e paisagem do documento	existe		https://support.microsoft.com/en-us/word/print-with-landscape-orientation-in-word	['paisagem', 'Paisagem'	, 'paisagem')
+Layout	Orientação diferente em parte do documento	existe		https://support.microsoft.com/en-au/office/video-use-landscape-and-portrait-in-the-same-document-ddd80cb6-c9ae-4493-ba75-c663074031a0	['proxima', 'Próxima página'	só a segunda seção deitada: 
+Layout	Tamanho do papel	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'papel-outro'	papel próprio
+Layout	Colunas	existe		https://support.microsoft.com/en-us/word/training/create-multiple-columns-in-word	'col-2'	duas colunas cabem numa página
+Layout	Linha entre colunas e larguras diferentes	existe		https://support.microsoft.com/en-us/word/insert-a-line-between-columns-on-a-page	'col-mais'	linha entre colunas
+Layout	Quebra de coluna	existe		https://support.microsoft.com/en-us/office/insert-a-column-break-fa34916a-d6ce-4c99-8646-0461a6030451	'quebra-coluna'	quebra de coluna manda para a segunda: 
+Layout	Quebra de linha (disposição do texto)	existe		https://support.microsoft.com/en-us/office/insert-a-page-break-in-word-eb0e569c-8e3f-4db4-9b13-7bfe1cabdbd7	'quebra-texto'	quebra no docx
+Layout	Quebra de seção (próxima página)	existe		https://support.microsoft.com/en-us/word/insert-a-section-break	Próxima página	seção nova em página nova
+Layout	Quebra de seção contínua	existe		https://support.microsoft.com/en-us/word/insert-a-section-break	Contínua	contínua fica na mesma página
+Layout	Quebra de seção em página par ou ímpar	existe		https://support.microsoft.com/en-us/word/insert-a-section-break	Página ímpar	ímpar começa na 3
+Layout	Várias seções no mesmo documento	existe		https://support.microsoft.com/en-us/word/use-section-breaks-to-change-the-layout-or-formatting-in-one-section-of-your-word-document	'sec-excluir'	ida e volta das seções
+Layout	Números de linha	existe		https://support.microsoft.com/en-us/word/add-or-remove-line-numbers	'nl-suprimir'	número em cada linha
+Layout	Opções de numeração de linha (início, intervalo, distância)	existe		https://support.microsoft.com/en-us/word/add-or-remove-line-numbers	'nl-opcoes'	de 5 em 5 a partir do 10
+Layout	Hifenização automática	existe		https://support.microsoft.com/en-us/word/control-hyphenation	'hif-auto'	sílabas nas palavras de fim de linha
+Layout	Hifenização manual	existe		https://support.microsoft.com/en-us/word/control-hyphenation	'hif-manual'	sugere as sílabas: 
+Layout	Opções de hifenização e não hifenizar parágrafo	existe		https://support.microsoft.com/en-us/word/control-hyphenation	'hif-paragrafo'	parágrafo sem hífen
+Layout	Recuo à esquerda e à direita	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	num('Recuo à esquerda (cm)'	'campo recuo'
+Layout	Espaçamento antes e depois	existe		https://support.microsoft.com/en-us/word/change-the-line-spacing-in-word	num('Espaço antes (pt)'	'campo espaço antes'
+Layout	Alinhamento vertical do texto na página	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	valign	PDF espelhado e centralizado
+Layout	Distância do cabeçalho e do rodapé até a borda	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'cab-distancia'	x.s[0].pgMar.header === '1134'
+Layout	Grade de documento (linhas por página)	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'grade-doc'	grade de 30 linhas: 
+Layout	Bandeja de papel	existe		https://learn.microsoft.com/en-us/office/vba/api/word.options	'bandeja'	grade e bandeja no docx: 
+Layout	Posição do objeto na página (9 posições)	existe		https://support.microsoft.com/en-us/office/wrap-text-and-move-pictures-in-word-becff26a-d1b9-4b9d-80f8-7e214557ca9f	'fig-posicao'	encosta na margem direita 
+Layout	Avançar e recuar objeto	existe		https://support.microsoft.com/en-us/word/select-a-shape-or-other-object-in-word	'fig-avancar'	avançar
+Layout	Alinhar e distribuir objetos	existe		https://support.microsoft.com/en-us/office/align-pictures-shapes-wordart-and-other-objects-in-word-b8c4cada-67d5-446a-b7eb-ea22a44d3153	'fig-al-pagina'	fig-distr-h
+Layout	Agrupar e desagrupar objetos	existe		https://support.microsoft.com/en-us/word/group-shapes-pictures-or-other-objects-in-word	'agrupar', 'desagrupar'	virou um objeto
+Layout	Girar e inverter objeto	existe		https://support.microsoft.com/en-us/office/graphics-visuals/rotate-or-flip-a-text-box-shape-wordart-or-picture	'fig-virar-h'	imagem invertida na horizontal
+Layout	Guias de alinhamento e grade de desenho	existe		https://learn.microsoft.com/en-us/office/vba/api/word.options	X.ima =	a guia do centro aparece e puxa o objeto 
+Referências	Sumário automático	existe		https://support.microsoft.com/en-us/word/training/insert-a-table-of-contents	['sumario-auto', 'Sumário automático'	'sumário com páginas'
+Referências	Níveis e título do sumário	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	['sumario-niveis', 'Níveis do sumário'	textContent === 'Conteúdo'
+Referências	Galeria de sumários e formatos (preenchimento, alinhamento, tema)	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'sum-elegante'	formato elegante
+Referências	Sumário manual	existe		https://support.microsoft.com/en-us/word/training/insert-a-table-of-contents	'sum-manual'	sumário manual
+Referências	Atualizar sumário (páginas e entradas)	existe		https://support.microsoft.com/en-us/word/update-fields	export const textos = (view, info, ir)	`sumário aponta a página certa
+Referências	Ir ao título pelo sumário	existe		https://support.microsoft.com/en-us/word/training/insert-a-table-of-contents	onclick: () => ir(t.ir)	'sumário navega'
+Referências	Remover sumário	existe		https://support.microsoft.com/en-us/word/training/insert-a-table-of-contents	['sumario-remover', 'Remover sumário'	'remover sumário'
+Referências	Adicionar texto ao sumário (nível por parágrafo)	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'sum-adiciona'	nível 0 tira do sumário
+Referências	Marcar entrada de sumário por campo	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'tc-marcar'	TOC e TC no arquivo: 
+Referências	Inserir nota de rodapé	existe		https://support.microsoft.com/en-us/word/add-footnotes-and-endnotes	'nota-editar'	voltam com a formatação
+Referências	Inserir nota de fim	existe		https://support.microsoft.com/en-us/word/add-footnotes-and-endnotes	'nota-fim'	nota de fim no fim do texto
+Referências	Editar nota	existe		https://support.microsoft.com/en-us/word/add-footnotes-and-endnotes	X.editaNota = async	'editar nota'
+Referências	Excluir nota	existe		https://support.microsoft.com/en-us/office/delete-a-footnote-endnote-or-separator-4183cd36-a421-4dba-aa4c-fa511bba4b3f	'nota-excluir'	.nota.rodape
+Referências	Próxima nota e mostrar notas	existe		https://support.microsoft.com/en-us/word/add-footnotes-and-endnotes	'nota-proxima'	próxima nota
+Referências	Formato de número, início e reinício das notas	existe		https://support.microsoft.com/en-us/word/add-footnotes-and-endnotes	'notas-formato'	recomeça por página
+Referências	Converter notas de rodapé em notas de fim	existe		https://support.microsoft.com/lt-lt/office/convert-footnotes-to-endnotes-ccfd96a0-e26a-4edc-b5ec-7e1a1acd739e?ui=lt-lt&rs=lt-lt&ad=lt	'notas-converter'	nota convertida
+Referências	Editar separador de notas	existe		https://support.microsoft.com/en-us/office/delete-a-footnote-endnote-or-separator-4183cd36-a421-4dba-aa4c-fa511bba4b3f	Traço curto	formatos e separador: 
+Referências	Inserir citação	existe		https://support.microsoft.com/en-us/word/add-citations-in-a-word-document	'citar'	estilo no PDF
+Referências	Gerenciar fontes bibliográficas	existe		https://support.microsoft.com/en-us/word/add-or-change-sources-citations-and-bibliographies	'fontes-gerir'	segunda fonte
+Referências	Estilo de citação (APA, MLA, ISO 690 etc.)	existe		https://support.microsoft.com/en-us/word/add-citations-in-a-word-document	'citas-estilo'	estilo volta
+Referências	Bibliografia	existe		https://support.microsoft.com/en-us/word/training/create-a-bibliography-citations-and-references	'bibliografia'	estilo no PDF
+Referências	Inserir legenda	existe		https://support.microsoft.com/en-us/word/add-format-or-delete-captions-in-word	Rótulo novo (opcional)	legenda acima
+Referências	Legenda com número do capítulo	existe		https://support.microsoft.com/en-us/word/add-chapter-numbers-to-captions-in-word	'legenda'	número do capítulo
+Referências	Legenda automática ao inserir objeto	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'legenda-auto'	legenda automática da tabela
+Referências	Índice de ilustrações	existe		https://support.microsoft.com/en-us/office/insert-a-table-of-figures-c5ea59c5-487c-4fb2-bd48-e34dd57f0ec1	'sumario-tabelas'	cada lista só traz o seu rótulo
+Referências	Marcar entrada de índice remissivo	existe		https://support.microsoft.com/en-us/office/create-and-update-an-index-cc502c71-a605-41fd-9a02-cda9d14bf073	'indice-marcar'	marca não aparece
+Referências	Inserir e atualizar índice remissivo	existe		https://support.microsoft.com/en-us/office/create-and-update-an-index-cc502c71-a605-41fd-9a02-cda9d14bf073	'indice-inserir'	índices no PDF
+Referências	Marcar citação jurídica	existe		https://support.microsoft.com/en-us/word/create-a-table-of-authorities	'aut-marcar'	campos do índice: 
+Referências	Índice de autoridades	existe		https://support.microsoft.com/en-us/word/create-a-table-of-authorities	'aut-inserir'	índices voltam
+Correspondências	Criar e imprimir envelope	existe		https://support.microsoft.com/en-us/office/create-and-print-a-single-envelope-in-word-b766aa84-5b97-4f63-b03f-451d2fb3640f	envelopes	envelope em PDF: 
+Correspondências	Criar e imprimir etiquetas	existe		https://support.microsoft.com/en-us/office/create-and-print-labels-82086c07-2afa-4982-9d7d-9c9141d5035b	etiquetas	uma etiqueta na posição
+Correspondências	Etiquetas com imagem	existe		https://support.microsoft.com/en-us/word/add-graphics-to-labels	etiquetas	etiquetas com imagem
+Correspondências	Iniciar mala direta (cartas)	existe		https://support.microsoft.com/en-us/word/use-mail-merge-to-personalize-letters	'mala-dados'	mala em .docx
+Correspondências	Mala direta em envelopes	existe		https://support.microsoft.com/en-us/word/mail-merge-with-envelopes	'mala-envelopes'	envelopes mesclados: 
+Correspondências	Mala direta em etiquetas	existe		https://support.microsoft.com/en-us/word/training/print-labels-for-your-mailing-list	'mala-etiquetas'	folha de 8 etiquetas
+Correspondências	Mala direta em diretório (catálogo)	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	mala-diretorio	diretório com regras: 
+Correspondências	Assistente de mala direta passo a passo	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'mala-assistente'	assistente fechado
+Correspondências	Destinatários de planilha ou lista existente	existe		https://support.microsoft.com/en-us/word/mail-merge-using-an-excel-spreadsheet	'mala-arquivo'	planilha
+Correspondências	Digitar uma nova lista de destinatários	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'mala-nova'	colunas trocadas
+Correspondências	Destinatários dos contatos do Outlook	parcial	lê contatos exportados em .vcf ou .csv; não lê a conta do Outlook	https://support.microsoft.com/en-us/outlook/use-outlook-contacts-as-a-data-source-for-a-mail-merge	contatos	contatos
+Correspondências	Editar, filtrar e ordenar a lista de destinatários	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'mala-editar'	repetido desmarcado
+Correspondências	Bloco de endereço	existe		https://support.microsoft.com/en-us/word/mail-merge-with-envelopes	'mala-bloco'	campos no documento: 
+Correspondências	Linha de saudação	existe		https://support.microsoft.com/en-us/word/use-mail-merge-to-personalize-letters	'mala-saudacao'	saudação do segundo: 
+Correspondências	Inserir campo de mesclagem	existe		https://support.microsoft.com/en-us/office/insert-mail-merge-fields-9a1ab5e3-2d7a-420d-8d7e-7cc26f26acff	'mala-campo'	campos de mesclagem
+Correspondências	Realçar campos de mesclagem	existe		https://support.microsoft.com/en-us/office/insert-mail-merge-fields-9a1ab5e3-2d7a-420d-8d7e-7cc26f26acff	'mala-realce'	campos realçados
+Correspondências	Regras (Se, Pular, Próximo registro, Perguntar)	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'regra-proximo-se'	diretório com regras: 
+Correspondências	Coincidir campos	existe		https://support.microsoft.com/en-us/word/mail-merge-with-envelopes	'mala-mapear'	dlg({ nome: 'Cidade' })
+Correspondências	Atualizar etiquetas	existe		https://support.microsoft.com/en-us/word/training/print-labels-for-your-mailing-list	'mala-atualizar'	etiquetas atualizadas: 
+Correspondências	Visualizar resultados e navegar pelos registros	existe		https://support.microsoft.com/en-us/word/use-mail-merge-to-personalize-letters	'mala-previa'	null, 'próximo'
+Correspondências	Localizar destinatário	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'mala-localizar'	Olá Rui
+Correspondências	Verificar erros da mala direta	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'mala-conferir'	.mala-erros
+Correspondências	Concluir e mesclar em documentos individuais	existe		https://support.microsoft.com/en-us/word/use-mail-merge-to-personalize-letters	'mala-concluir'	mala em .docx
+Correspondências	Concluir e imprimir a mesclagem	existe		https://support.microsoft.com/en-us/word/mail-merge-with-envelopes	'mala-imprimir'	mala em PDF: 
+Correspondências	Concluir e enviar por e-mail	existe	monta o rascunho com destinatário, assunto e anexo e abre o programa de e-mail; o envio é da pessoa	https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	mala_emails	rascunhos
+Revisão	Ortografia ao digitar	existe		https://support.microsoft.com/en-us/word/how-to-check-grammar-in-word	erro-orto	Adicionar ao dicionário
+Revisão	Editor: painel de ortografia e gramática	existe		https://support.microsoft.com/en-us/word/how-to-check-grammar-in-word	'editor'	[data-qt=gramatica]
+Revisão	Ignorar, ignorar tudo e próximo erro	existe		https://support.microsoft.com/en-us/word/how-to-check-grammar-in-word	Ignorar todas	ignorar todas tira as três de uma vez
+Revisão	Dicionário personalizado	existe		https://support.microsoft.com/en-us/word/add-or-edit-words-in-a-spell-check-dictionary	'dicionario'	blorfinar
+Revisão	Refinamentos de estilo (clareza, concisão, formalidade)	existe		https://support.microsoft.com/en-us/word/how-to-check-grammar-in-word	formalidade	[data-qt=formalidade]
+Revisão	Verificador de similaridade	parcial	compara com arquivos do computador; não compara com a internet	https://support.microsoft.com/en-us/word/how-to-check-grammar-in-word	'similaridade'	similaridade: 
+Revisão	Estatísticas de legibilidade	existe		https://support.microsoft.com/en-us/office/get-your-document-s-readability-and-level-statistics-85b4969e-e80a-4777-8dd3-f7fc3c8b3fd2	'legibilidade'	'legibilidade: '
+Revisão	Dicionário de sinônimos	existe		https://support.microsoft.com/en-us/office/look-up-words-in-the-thesaurus-18025750-4dcf-45f3-b899-3caf4e8e02a1	'sinonimos'	sinônimo troca e guarda o negrito: 
+Revisão	Contar palavras	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	['contagem', 'Contar palavras'	'contagem: '
+Revisão	Contar com notas e caixas de texto, e contar linhas	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'contagem'	Linhas
+Revisão	Ler em voz alta	existe		https://support.microsoft.com/en-us/accessibility/word/use-immersive-reader-in-word	'ler-voz'	terminou de ler
+Revisão	Traduzir seleção ou documento	existe		https://support.microsoft.com/en-us/office/translate-text-into-a-different-language-287380e4-a56c-48a1-9977-f2dca89ce93f?ad=gb&rs=en-gb&ui=en-us	'traduzir'	tradução guarda a formatação: 
+Revisão	Idioma de revisão de texto por trecho	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'idioma-revisao'	trecho sem conferência
+Revisão	Detectar idioma automaticamente	existe		https://learn.microsoft.com/en-us/office/vba/api/word.selection	'idioma-detectar'	idioma de cada parágrafo
+Revisão	Responder comentário	existe		https://support.microsoft.com/en-us/word/using-modern-comments-in-word	'aria-label': 'Responder comentário'	'resposta'
+Revisão	Resolver e reabrir comentário	existe		https://support.microsoft.com/en-us/word/using-modern-comments-in-word	c.resolvido ? 'Reabrir' : 'Resolver'	'resolver'
+Revisão	Excluir comentário	existe		https://support.microsoft.com/en-us/word/insert-delete-or-change-a-comment?ad=US&redirectSourcePath=%252fzh-tw%252farticle%252f%2525E5%25259C%2525A8-Mac-%2525E7%252589%252588-Word-2016-%2525E4%2525B8%2525AD%2525E6%25258F%252592%2525E5%252585%2525A5%2525E6%252588%252596%2525E5%25259B%25259E%2525E8%2525A6%252586%2525E8%2525A8%2525BB%2525E8%2525A7%2525A3-24893688-57cf-49b1-af15-5566a58e22c6&rs=en-US&ui=en-US	['com-excluir', 'Excluir comentário'	'excluir comentário'
+Revisão	Excluir todos os comentários	existe		https://support.microsoft.com/en-us/word/insert-delete-or-change-a-comment?ad=US&redirectSourcePath=%252fzh-tw%252farticle%252f%2525E5%25259C%2525A8-Mac-%2525E7%252589%252588-Word-2016-%2525E4%2525B8%2525AD%2525E6%25258F%252592%2525E5%252585%2525A5%2525E6%252588%252596%2525E5%25259B%25259E%2525E8%2525A6%252586%2525E8%2525A8%2525BB%2525E8%2525A7%2525A3-24893688-57cf-49b1-af15-5566a58e22c6&rs=en-US&ui=en-US	'com-excluir-todos'	excluir todos
+Revisão	Editar comentário existente	existe		https://support.microsoft.com/en-us/word/insert-delete-or-change-a-comment?ad=US&redirectSourcePath=%252fzh-tw%252farticle%252f%2525E5%25259C%2525A8-Mac-%2525E7%252589%252588-Word-2016-%2525E4%2525B8%2525AD%2525E6%25258F%252592%2525E5%252585%2525A5%2525E6%252588%252596%2525E5%25259B%25259E%2525E8%2525A6%252586%2525E8%2525A8%2525BB%2525E8%2525A7%2525A3-24893688-57cf-49b1-af15-5566a58e22c6&rs=en-US&ui=en-US	'com-painel'	editar comentário
+Revisão	Comentário anterior e próximo	existe		https://support.microsoft.com/en-us/word/track-changes-and-view-add-or-edit-comments	['com-proximo', 'Próximo'	'comentário anterior'
+Revisão	Mostrar painel de comentários	existe		https://support.microsoft.com/en-us/word/using-modern-comments-in-word	'com-painel'	comentário na margem
+Revisão	Mencionar pessoa com @ e atribuir tarefa	existe	o aviso é um rascunho de e-mail; o envio é da pessoa	https://support.microsoft.com/en-us/word/give-and-receive-feedback-in-word	tarefa	tarefa atribuída
+Revisão	Controlar alterações de texto	existe		https://support.microsoft.com/en-us/word/training/track-changes-in-word	'controlar'	quebra controlada: 
+Revisão	Controlar só as minhas alterações	existe		https://support.microsoft.com/en-us/word/training/track-changes-in-word	'controle-minhas'	controla só aqui
+Revisão	Bloquear controle de alterações com senha	existe		https://support.microsoft.com/en-us/word/training/track-changes-in-word	'controle-bloqueia'	não aceita bloqueado: 
+Revisão	Marcação simples, toda, nenhuma e original	existe		https://support.microsoft.com/en-us/word/training/track-changes-in-word	'marc-original'	uma cor por pessoa
+Revisão	Mostrar marcações por tipo	existe		https://learn.microsoft.com/en-us/office/vba/api/word.view	'mostra-fmt'	esconde formatação
+Revisão	Mostrar marcações por revisor	existe		https://support.microsoft.com/en-us/word/track-changes-and-view-add-or-edit-comments	'revisores'	Rui escondido
+Revisão	Balões de revisão	existe		https://support.microsoft.com/en-us/word/track-changes-and-view-add-or-edit-comments	'baloes-tudo'	exclusões em balões
+Revisão	Painel de revisão com lista das alterações	existe		https://support.microsoft.com/en-us/word/training/track-changes-in-word	'alt-painel'	painel lista a inserção
+Revisão	Opções de cores e marcas das alterações	existe		https://learn.microsoft.com/en-us/office/vba/api/word.options	'controle-opcoes'	cor escolhida: 
+Revisão	Nome do autor das alterações	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	X.quem = () =>	as duas marcas levam o nome das opções
+Revisão	Aceitar uma alteração	existe		https://support.microsoft.com/en-us/word/accept-or-reject-tracked-changes-in-word	['aceitar', 'Aceitar', 'checkmark'	'aceitar uma'
+Revisão	Rejeitar uma alteração	existe		https://support.microsoft.com/en-us/word/accept-or-reject-tracked-changes-in-word	['rejeitar', 'Rejeitar', 'dismiss'	'rejeitar uma'
+Revisão	Aceitar todas as alterações	existe		https://support.microsoft.com/en-us/word/accept-or-reject-tracked-changes-in-word	['aceitar-tudo', 'Aceitar todas'	'aceitar todas'
+Revisão	Rejeitar todas as alterações	existe		https://support.microsoft.com/en-us/word/accept-or-reject-tracked-changes-in-word	['rejeitar-tudo', 'Rejeitar todas'	'rejeitar todas'
+Revisão	Aceitar ou rejeitar só as alterações mostradas	existe		https://support.microsoft.com/en-us/word/accept-or-reject-tracked-changes-in-word	'rejeitar-mostradas'	rejeitou as do Rui: 
+Revisão	Alteração anterior e próxima	existe		https://support.microsoft.com/en-us/word/accept-or-reject-tracked-changes-in-word	'alt-proxima'	próxima: 
+Revisão	Comparar dois documentos	existe		https://support.microsoft.com/en-us/word/compare-and-merge-two-versions-of-a-document	'comparar'	comparação marca a troca
+Revisão	Comparar por versão jurídica (blackline)	existe		https://support.microsoft.com/en-us/word/compare-document-differences-using-the-legal-blackline-option	'comparar-juridica'	comparação em documento novo
+Revisão	Combinar revisões de vários autores	existe		https://support.microsoft.com/en-us/word/compare-and-merge-two-versions-of-a-document	'combinar'	combinado: 
+Revisão	Mostrar documentos de origem na comparação	existe		https://learn.microsoft.com/en-us/office/vba/api/word.window	'comparar-origem'	documentos de origem
+Exibição	Layout de impressão	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'Layout de impressão', 'document_one_page'	'modo ' + m
+Exibição	Modo de leitura	existe		https://learn.microsoft.com/en-us/office/vba/api/word.view	'ver-leitura'	texto todo na leitura
+Exibição	Layout da Web	existe		https://learn.microsoft.com/en-us/office/vba/api/word.view	['web', 'Layout da Web', 'globe']	=== 1, 'modo ' + m
+Exibição	Estrutura de tópicos	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ver-topicos'	só o nível 1: 
+Exibição	Promover, rebaixar e mover títulos na estrutura de tópicos	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'top-cima'	título sobe com o texto dele: 
+Exibição	Documento mestre e subdocumentos	existe		https://learn.microsoft.com/en-us/answers/questions/5594710/master-and-sub-documents-in-word	sub-criar	cada um no seu arquivo
+Exibição	Rascunho	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	['rascunho', 'Rascunho', 'document_text']	['web', 'rascunho', 'impressao']
+Exibição	Foco (tela cheia sem distrações)	existe		https://support.microsoft.com/en-us/office/use-a-screen-reader-to-explore-and-navigate-word-a16a93f4-163f-4f48-a246-78c2573d8953?ad=us&rs=en-us&ui=en-us	'foco'	faixa escondida
+Exibição	Leitura Avançada: largura da coluna e cor da página	existe		https://support.microsoft.com/en-us/accessibility/word/use-immersive-reader-in-word	Muito estreita	página sépia
+Exibição	Leitura Avançada: espaçamento, sílabas e foco de linha	existe		https://support.microsoft.com/en-us/accessibility/word/use-immersive-reader-in-word	'ver-leitura'	sílabas separadas
+Exibição	Movimentação lado a lado e miniaturas	existe		https://support.microsoft.com/en-us/office/view-a-page-at-a-time-side-by-side-in-word-21bfd0ff-0e1f-4c43-b188-8b36dfe6dcf4	'pag-lado'	página 2 vem para a esquerda
+Exibição	Régua horizontal e vertical	existe		https://support.microsoft.com/en-us/word/training/show-the-ruler	'regua-v'	margem pela régua: 
+Exibição	Recuos e margens arrastando na régua	existe		https://support.microsoft.com/en-us/word/training/show-the-ruler	'regua'	recuo pela régua
+Exibição	Linhas de grade	existe		https://support.microsoft.com/en-us/office/show-or-hide-gridlines-in-word-powerpoint-or-excel-47b1189c-f867-479e-a208-34ee54055f6f	'grade-ver'	linhas de grade
+Exibição	Painel de navegação por títulos	existe		https://support.microsoft.com/en-us/word/training/find-and-replace-text-in-word	'navegacao'	clique leva ao título
+Exibição	Painel de navegação por páginas (miniaturas)	existe		https://support.microsoft.com/en-us/office/view-a-page-at-a-time-side-by-side-in-word-21bfd0ff-0e1f-4c43-b188-8b36dfe6dcf4	'nav-paginas'	uma miniatura por página
+Exibição	Resultados da pesquisa em lista	existe		https://support.microsoft.com/en-us/word/training/find-and-replace-text-in-word	'nav-resultados'	lista de trechos
+Exibição	Recolher e expandir títulos no documento	existe		https://support.microsoft.com/en-us/word/collapse-or-expand-parts-of-a-document	'par-recolher'	recolhe até o próximo do mesmo nível
+Exibição	Zoom por porcentagem e controle deslizante	existe		https://support.microsoft.com/en-us/excel/zoom-in-or-out-of-a-document-presentation-or-worksheet	'zoom-opcoes'	75% pelo diálogo
+Exibição	Zoom 100%	existe		https://support.microsoft.com/en-us/excel/zoom-in-or-out-of-a-document-presentation-or-worksheet	'zoom-100'	zoom 100%
+Exibição	Zoom de uma página	existe		https://support.microsoft.com/en-us/office/view-a-page-at-a-time-side-by-side-in-word-21bfd0ff-0e1f-4c43-b188-8b36dfe6dcf4	'zoom-pagina'	página inteira na altura: 
+Exibição	Várias páginas lado a lado	existe		https://support.microsoft.com/en-us/office/view-a-page-at-a-time-side-by-side-in-word-21bfd0ff-0e1f-4c43-b188-8b36dfe6dcf4	'pag-duas'	duas páginas por linha: 
+Exibição	Largura da página	existe		https://support.microsoft.com/en-us/office/view-a-page-at-a-time-side-by-side-in-word-21bfd0ff-0e1f-4c43-b188-8b36dfe6dcf4	'zoom-largura'	papel na largura da área: 
+Exibição	Nova janela do mesmo documento	existe		https://learn.microsoft.com/en-us/office/vba/api/word.window	'nova-janela'	abre o mesmo arquivo em outra janela: 
+Exibição	Organizar todas as janelas	existe	as janelas do teste são simuladas; mover janelas reais não foi conferido	https://support.microsoft.com/en-au/office/video-view-files-in-split-and-multiple-windows-8c6377a1-ed45-498e-80dc-635a6ae34547	organiza('cascata')	botão ${c} pede ${a}
+Exibição	Dividir janela	existe		https://support.microsoft.com/en-au/office/video-view-files-in-split-and-multiple-windows-8c6377a1-ed45-498e-80dc-635a6ae34547	'jan-dividir'	digitar na segunda vista muda o documento
+Exibição	Exibir lado a lado com rolagem sincronizada	existe		https://support.microsoft.com/en-gb/word/view-and-compare-documents-side-by-side	'ver-lado'	rola junto
+Exibição	Alternar janelas	existe	as janelas do teste são simuladas; focar janela real não foi conferido	https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'jan-alternar'	vai para a janela escolhida 
+Exibição	Ocultar espaço em branco entre páginas	existe		https://learn.microsoft.com/en-us/office/vba/api/word.view	'oculta-espaco'	páginas coladas: 
+Exibição	Barra de status: página atual e palavras	existe		https://support.microsoft.com/en-us/office/show-word-count-3c9e6a11-a04d-43b4-977c-563a0e0d5da3	'st-' + k	página e palavras na barra
+Exibição	Personalizar barra de status	existe		https://support.microsoft.com/en-us/office/show-word-count-3c9e6a11-a04d-43b4-977c-563a0e0d5da3	'status-op'	itens escondidos
+Desenvolvedor	Gravar macro	existe		https://support.microsoft.com/en-us/word/show-the-developer-tab-in-word	'macro-gravar'	atalho repete a gravação 
+Desenvolvedor	Executar e gerenciar macros	existe		https://support.microsoft.com/en-us/word/show-the-developer-tab-in-word	macro-habilitar	não roda sozinha 
+Desenvolvedor	Editor do Visual Basic	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'macro-editor'	roda depois do editor 
+Desenvolvedor	Suplementos COM e modelos globais	parcial	só suplementos .bas; não carrega suplementos COM	https://support.microsoft.com/en-us/office/add-ins/view-manage-and-install-add-ins-for-excel-powerpoint-and-word	suplementos	função do suplemento 
+Desenvolvedor	Controle de conteúdo de texto	existe		https://support.microsoft.com/en-us/office/about-content-controls-283b1e29-0b77-4781-b236-2d02c1cce1c2	'cc-texto'	digitado no controle 
+Desenvolvedor	Controle de caixa de seleção	existe		https://support.microsoft.com/en-us/office/about-content-controls-283b1e29-0b77-4781-b236-2d02c1cce1c2	'cc-caixa'	caixa marcada 
+Desenvolvedor	Controle de caixa de combinação e lista suspensa	existe		https://support.microsoft.com/en-us/office/about-content-controls-283b1e29-0b77-4781-b236-2d02c1cce1c2	Caixa de combinação	combinação aceita texto livre 
+Desenvolvedor	Controle seletor de data	existe		https://support.microsoft.com/en-us/office/about-content-controls-283b1e29-0b77-4781-b236-2d02c1cce1c2	Seletor de data	.cc-cal .dias .btn
+Desenvolvedor	Controle de imagem e galeria de blocos	existe		https://support.microsoft.com/en-us/office/about-content-controls-283b1e29-0b77-4781-b236-2d02c1cce1c2	Galeria de blocos	o controle põe o bloco escolhido
+Desenvolvedor	Controle de seção de repetição	existe		https://support.microsoft.com/en-us/office/about-content-controls-283b1e29-0b77-4781-b236-2d02c1cce1c2	'cc-rep'	itens repetidos 
+Desenvolvedor	Propriedades e modo de design dos controles	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'cc-props'	conteúdo travado 
+Desenvolvedor	Campos de formulário herdados	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'form-texto'	formulário relido
+Desenvolvedor	Formulário protegido para preencher	existe		https://support.microsoft.com/en-us/office/create-forms-that-users-complete-or-print-in-word-040c5cc1-e309-445b-94ac-542f732c8c8b	'form-proteger'	fora dos campos não edita 
+Desenvolvedor	Mapeamento XML	existe		https://learn.microsoft.com/en-us/office/vba/api/word.view	'cc-xml'	XML no arquivo 
+Tabela	Inserir linha acima e abaixo	existe		https://support.microsoft.com/en-us/word/add-a-cell-row-or-column-to-a-table-in-word	tab('lin-acima', 'Linha acima'	'linha abaixo'
+Tabela	Inserir coluna à esquerda e à direita	existe		https://support.microsoft.com/en-us/word/add-a-cell-row-or-column-to-a-table-in-word	tab('col-esq', 'Coluna à esquerda'	'coluna direita'
+Tabela	Inserir ou excluir células deslocando as outras	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'cel-inserir-dir'	desloca à direita: 
+Tabela	Botão flutuante para inserir linha ou coluna na borda	existe		https://support.microsoft.com/en-us/word/add-a-cell-row-or-column-to-a-table-in-word	class: 'tab-mais'	botão + insere linha: 
+Tabela	Excluir linhas	existe		https://support.microsoft.com/en-gb/office/make-changes-to-cells-in-a-table-20e8714a-d39a-4d76-8cfe-1a3d03f08d5a	tab('lin-excluir', 'Excluir linhas'	'excluir linha'
+Tabela	Excluir colunas	existe		https://support.microsoft.com/en-gb/office/make-changes-to-cells-in-a-table-20e8714a-d39a-4d76-8cfe-1a3d03f08d5a	tab('col-excluir', 'Excluir colunas'	'excluir coluna'
+Tabela	Excluir tabela	existe		https://learn.microsoft.com/en-us/office/vba/api/word.table	tab('tab-excluir', 'Excluir tabela'	'excluir tabela'
+Tabela	Selecionar célula, linha, coluna ou tabela	existe		https://learn.microsoft.com/en-us/office/vba/api/word.selection	'tab-selecionar'	['sel-linha', 3]
+Tabela	Exibir ou ocultar linhas de grade da tabela	existe		https://support.microsoft.com/en-us/word/show-or-hide-gridlines-for-all-tables-in-a-document	'tab-grade'	esconde a grade
+Tabela	Diálogo Propriedades da tabela	existe		https://support.microsoft.com/en-us/office/security-privacy/set-or-change-table-properties	'tab-propriedades'	propriedades: 
+Tabela	Mesclar células	existe		https://support.microsoft.com/en-us/word/merge-or-split-cells-in-a-table	['mesclar', 'Mesclar células'	, 'mesclar'); await
+Tabela	Dividir células	existe		https://support.microsoft.com/en-us/word/merge-or-split-cells-in-a-table	'cel-dividir'	dividir 3x2
+Tabela	Dividir tabela em duas	existe		https://support.microsoft.com/en-us/word/split-a-table-in-word	'tab-dividir'	'dividir tabela: '
+Tabela	Ajuste automático ao conteúdo ou à janela	existe		https://support.microsoft.com/en-us/word/resize-a-table-column-or-row	'tab-ajuste'	'ajustar ao conteúdo '
+Tabela	Altura da linha (exata ou mínima)	existe		https://support.microsoft.com/en-us/word/resize-a-table-column-or-row	'lin-altura'	altura mínima de 2 cm
+Tabela	Largura da coluna	existe		https://support.microsoft.com/en-us/word/resize-a-table-column-or-row	'col-largura'	'largura exata '
+Tabela	Distribuir colunas	existe		https://support.microsoft.com/en-us/word/resize-a-table-column-or-row	tab('distribuir', 'Distribuir colunas'	'distribuir'
+Tabela	Distribuir linhas	existe		https://support.microsoft.com/en-us/word/resize-a-table-column-or-row	'lin-distribuir'	linhas iguais
+Tabela	Alinhamento do texto na célula (9 posições)	existe		https://support.microsoft.com/en-us/office/security-privacy/set-or-change-table-properties	'cel9'	posição ${v} ${h}
+Tabela	Direção do texto na célula	existe		https://learn.microsoft.com/en-us/office/vba/api/word.selection	'cel-direcao'	texto de pé
+Tabela	Margens da célula e espaçamento entre células	existe		https://support.microsoft.com/en-us/office/change-the-look-of-a-table-a18cbaa8-e681-455f-a99f-a2378fe5ff06	'cel-margens'	propriedades: 
+Tabela	Alinhamento da tabela na página	existe		https://support.microsoft.com/en-us/office/security-privacy/set-or-change-table-properties	['centro', 'Tabela no centro'	'tabela ' + b
+Tabela	Recuo da tabela e texto ao redor	existe		https://support.microsoft.com/en-us/office/security-privacy/set-or-change-table-properties	'tab-volta-esq'	texto ao lado da tabela
+Tabela	Mover tabela pela alça e redimensionar pelo canto	existe		https://support.microsoft.com/en-us/word/resize-a-table-column-or-row	class: 'tab-alca'	alça move a tabela
+Tabela	Classificar tabela	existe		https://learn.microsoft.com/en-us/office/vba/api/word.table	'tab-ordenar'	classificar por duas colunas: 
+Tabela	Repetir linhas de cabeçalho	existe		https://support.microsoft.com/en-us/word/repeat-table-header-on-subsequent-pages	'lin-repetir'	linha dividida em duas páginas com cabeçalho repetido
+Tabela	Converter tabela em texto	existe		https://support.microsoft.com/en-us/word/convert-text-to-a-table-or-a-table-to-text	'tab-em-texto'	em texto com ponto e vírgula: 
+Tabela	Converter texto em tabela	existe		https://support.microsoft.com/en-us/word/convert-text-to-a-table-or-a-table-to-text	'texto-em-tab'	texto em tabela com separador e colunas: 
+Tabela	Fórmula na tabela	existe		https://support.microsoft.com/en-us/word/use-a-formula-in-a-word-table	'tab-formula'	'fórmula: '
+Tabela	Estilos de tabela	existe		https://support.microsoft.com/en-gb/office/video-apply-a-table-style-f1b798e7-fa25-496c-a434-0c2a15bed09f	'tab-galeria'	primeira coluna em negrito
+Tabela	Criar, modificar e limpar estilo de tabela	existe		https://learn.microsoft.com/en-us/office/vba/api/word.table	'te-criar'	estilo criado e aplicado
+Tabela	Opções de estilo: linha de totais, primeira e última coluna, faixas	existe		https://learn.microsoft.com/en-us/office/vba/api/word.table	['tot', 'tot', 'Linha de totais']	linha de totais
+Tabela	Sombreamento da célula	existe		https://support.microsoft.com/en-us/office/change-the-look-of-a-table-a18cbaa8-e681-455f-a99f-a2378fe5ff06	cor('cel-cor', 'Cor da célula'	'cor da célula '
+Tabela	Bordas da tabela	existe		https://support.microsoft.com/en-us/office/change-the-look-of-a-table-a18cbaa8-e681-455f-a99f-a2378fe5ff06	Diagonal para baixo	contorno escrito nos vizinhos
+Tabela	Borracha de bordas	existe		https://support.microsoft.com/en-us/office/change-the-look-of-a-table-a18cbaa8-e681-455f-a99f-a2378fe5ff06	'cb-borracha'	borracha junta as células
+Tabela	Tabulação dentro da célula	existe		https://support.microsoft.com/en-us/word/set-tabs-in-a-table	'tabulacao-inserir'	tabulação dentro da célula
+Tabela	Texto alternativo da tabela	existe		https://learn.microsoft.com/en-us/office/vba/api/word.table	'cel-margens'	alt: 'Vendas', altd: 'Tabela de vendas do ano'
+Tabela	Tabela dentro de tabela	existe		https://learn.microsoft.com/en-us/office/vba/api/word.table	cellContent: 'bloco+'	tabela dentro de tabela
+Tabela	Impedir que a linha quebre entre páginas	existe		https://support.microsoft.com/en-us/office/security-privacy/set-or-change-table-properties	'lin-inteira'	linha inteira vai para a outra página
+Imagem	Remover plano de fundo	parcial	remove por cor, com marcação do que sai ou fica; sem modelo de segmentação, falha em fundo complexo	https://support.microsoft.com/en-us/office/graphics-visuals/remove-the-background-of-a-picture-in-office	'img-fundo'	% da imagem saiu
+Imagem	Correções (brilho, contraste, nitidez)	existe		https://support.microsoft.com/en-us/word/editing-photos-without-picture-manager	'img-correcoes'	nitidez soma
+Imagem	Cor da imagem (saturação, tom, recolorir)	existe		https://support.microsoft.com/en-us/office/graphics-visuals/change-the-color-of-a-picture	'img-cor'	recolorir
+Imagem	Efeitos artísticos	existe		https://support.microsoft.com/en-us/powerpoint/blur-a-picture-in-word-or-powerpoint	'img-arte'	efeito artístico
+Imagem	Transparência da imagem	existe		https://support.microsoft.com/en-us/word/make-a-picture-transparent-in-word	'img-transp'	transparência
+Imagem	Compactar imagens	existe		https://support.microsoft.com/en-us/word/reduce-the-file-size-of-your-word-documents	'img-compactar'	compactou ${antes}
+Imagem	Alterar imagem	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	['img-trocar', 'Trocar imagem'	'trocar imagem'
+Imagem	Redefinir imagem	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'img-redefinir'	redefinir
+Imagem	Estilos de imagem	existe		https://support.microsoft.com/en-us/word/editing-photos-without-picture-manager	'img-estilos'	estilo mantém correções 
+Imagem	Borda da imagem	existe		https://support.microsoft.com/en-us/office/graphics-visuals/add-and-remove-picture-borders	'img-borda'	'img-borda-op'
+Imagem	Efeitos da imagem (sombra, reflexo, brilho, bisel)	existe		https://support.microsoft.com/en-us/powerpoint/blur-a-picture-in-word-or-powerpoint	'img-efeitos'	efeitos
+Imagem	Texto alternativo da imagem	existe		https://support.microsoft.com/en-us/accessibility/office-accessibility/rules-for-the-accessibility-checker	['img-alt', 'Texto alternativo'	'texto alternativo'
+Imagem	Imagem alinhada com o texto	existe		https://support.microsoft.com/en-us/office/wrap-text-and-move-pictures-in-word-becff26a-d1b9-4b9d-80f8-7e214557ca9f	['img-linha', 'Alinhada com o texto'	['dir', 'esq', 'linha']
+Imagem	Texto ao redor da imagem (quadrado)	existe		https://support.microsoft.com/en-us/office/wrap-text-and-move-pictures-in-word-becff26a-d1b9-4b9d-80f8-7e214557ca9f	'fig-quadrado'	quadrado empurra
+Imagem	Texto ao redor justo, através e superior e inferior	existe		https://support.microsoft.com/en-us/office/wrap-text-and-move-pictures-in-word-becff26a-d1b9-4b9d-80f8-7e214557ca9f	'fig-justo'	imagem com texto através
+Imagem	Imagem atrás ou na frente do texto	existe		https://support.microsoft.com/en-us/office/wrap-text-and-move-pictures-in-word-becff26a-d1b9-4b9d-80f8-7e214557ca9f	'fig-atras'	imagem na frente não empurra
+Imagem	Mover com o texto, fixar posição e bloquear âncora	existe		https://support.microsoft.com/en-us/office/wrap-text-and-move-pictures-in-word-becff26a-d1b9-4b9d-80f8-7e214557ca9f	label: 'Bloquear âncora'	âncora travada na imagem
+Imagem	Arrastar imagem para posição livre na página	existe		https://support.microsoft.com/en-us/office/wrap-text-and-move-pictures-in-word-becff26a-d1b9-4b9d-80f8-7e214557ca9f	'fig-layout'	imagem fica onde soltou
+Imagem	Cortar imagem	existe		https://support.microsoft.com/en-us/office/crop-a-picture-in-office-14d69647-bc93-4f06-9528-df95103aa1e6	'img-cortar'	corte pela alça
+Imagem	Cortar para forma e por proporção	existe		https://support.microsoft.com/en-us/office/crop-a-picture-in-office-14d69647-bc93-4f06-9528-df95103aa1e6	'img-prop'	proporção 
+Imagem	Altura e largura da imagem	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	num('Largura (px)'	'largura mantém proporção'
+Imagem	Redimensionar imagem pelas alças	existe		https://support.microsoft.com/en-us/word/training/insert-pictures	class: 'alca'	canto mantém a proporção
+Imagem	Tamanho em centímetros ou porcentagem, sem travar a proporção	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'img-tamanho'	solta a proporção 
+Imagem	Salvar como imagem	existe		https://support.microsoft.com/en-us/office/save-a-picture-or-other-graphic-as-a-separate-file-3c4f9ca4-945a-4c33-af91-d10e4e3ea715	'img-salvar'	Fruta.svg
+Imagem	Copiar como imagem	existe		https://learn.microsoft.com/en-us/office/vba/api/word.selection	'img-copiar'	image/png
+Forma, caixa de texto e SmartArt	Preenchimento da forma	existe		https://support.microsoft.com/en-us/office/add-a-fill-or-effect-to-a-shape-or-text-box-28d8dc7f-5bc2-4f83-bb07-615f84ca77d1	'fig-cor'	preenchimento
+Forma, caixa de texto e SmartArt	Contorno da forma	existe		https://support.microsoft.com/en-us/office/add-a-fill-or-effect-to-a-shape-or-text-box-28d8dc7f-5bc2-4f83-bb07-615f84ca77d1	'fig-contorno'	sem contorno
+Forma, caixa de texto e SmartArt	Efeitos da forma	existe		https://support.microsoft.com/en-us/office/add-a-fill-or-effect-to-a-shape-or-text-box-28d8dc7f-5bc2-4f83-bb07-615f84ca77d1	'fig-efeitos'	efeitos na mesa
+Forma, caixa de texto e SmartArt	Editar pontos e forma livre	existe		https://support.microsoft.com/en-us/office/graphics-visuals/draw-or-edit-a-freeform-shape	'editar-pontos'	pontos editados valem no documento
+Forma, caixa de texto e SmartArt	Adicionar texto à forma	existe		https://support.microsoft.com/en-us/office/add-shapes-0e492bb4-3f91-43b5-803f-dd0998e0eb89	'fig-texto'	texto editado na caixa
+Forma, caixa de texto e SmartArt	Direção e alinhamento do texto na forma	existe		https://support.microsoft.com/en-us/word/set-text-direction-and-position-in-a-shape-or-text-box-in-word	'txt-empilhado'	efeitos, direção e alinhamento do texto voltam ao documento
+Forma, caixa de texto e SmartArt	Estilos de WordArt	existe		https://support.microsoft.com/en-us/word/add-or-delete-a-fill-outline-or-effect-for-wordart-in-word	'des-wordart'	'wa-' + i, 'Seu texto'
+Forma, caixa de texto e SmartArt	Editar SmartArt (layout, cores, estilos, painel de texto)	existe		https://support.microsoft.com/en-us/office/graphics-visuals/create-a-smartart-graphic-from-scratch	'fig-editar'	item novo no diagrama
+Forma, caixa de texto e SmartArt	Editar dados e formato do gráfico	existe		https://support.microsoft.com/en-us/excel/insert-a-chart-from-an-excel-spreadsheet-into-word	'graf-dados'	número novo no gráfico do documento
+Cabeçalho e Rodapé	Primeira página diferente	existe		https://support.microsoft.com/en-us/word/change-or-delete-a-header-or-footer-on-a-single-page	'rod-primeira'	rodapés próprios
+Cabeçalho e Rodapé	Páginas pares e ímpares diferentes	existe		https://support.microsoft.com/en-us/word/link-to-previous	'rod-pares'	rodapés próprios
+Cabeçalho e Rodapé	Vincular ao anterior	existe		https://support.microsoft.com/en-us/word/link-to-previous	'cab-vinculo'	seção 2 herda
+Cabeçalho e Rodapé	Ir para o próximo ou anterior cabeçalho e rodapé	existe		https://learn.microsoft.com/en-us/office/vba/api/word.view	'cab-prox'	cabeçalho por seção: 
+Cabeçalho e Rodapé	Mostrar ou ocultar o texto do documento ao editar o cabeçalho	existe		https://learn.microsoft.com/en-us/office/vba/api/word.view	'cab-texto'	esconde o corpo
+Cabeçalho e Rodapé	Imagem no cabeçalho	existe		https://support.microsoft.com/en-us/office/edit-your-existing-headers-and-footers-in-word-490423a3-3e5b-4080-aff0-c429ab5d6708	const V = () => cabV ?? main	imagem vai no cabeçalho do .docx
+Cabeçalho e Rodapé	Abrir cabeçalho com duplo clique	existe		https://support.microsoft.com/en-us/office/edit-your-existing-headers-and-footers-in-word-490423a3-3e5b-4080-aff0-c429ab5d6708	addEventListener('dblclick'	duplo clique abre o da primeira página
+Cabeçalho e Rodapé	Fechar cabeçalho e rodapé	existe		https://support.microsoft.com/en-us/office/edit-your-existing-headers-and-footers-in-word-490423a3-3e5b-4080-aff0-c429ab5d6708	['cab-fechar', 'Fechar cabeçalho'	fechar guarda e volta ao corpo
+Opções	Janela de Opções do aplicativo	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'opcoes'	marcas sempre visíveis
+Opções	Nome de usuário e iniciais	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	iniciais	iniciais no campo USERINITIALS
+Opções	Tema do aplicativo e modo escuro no papel	existe		https://support.microsoft.com/en-us/word/dark-mode-in-word	papel-escuro	papel escuro no tema escuro
+Opções	Substituir texto ao digitar (lista de autocorreção)	existe		https://support.microsoft.com/en-us/office/turn-autocorrect-on-or-off-in-word-9f5a0684-05f6-4510-b419-8f0034caefe4	'correcao-lista'	lista da pessoa: 
+Opções	Exceções da autocorreção e maiúscula no início da frase	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'correcao-excecoes'	exceções: 
+Opções	Autoformatação: listas automáticas	existe		https://learn.microsoft.com/en-us/office/vba/api/word.options	'Autoformatar ao digitar', 'autocorrect'	'autoformatar "- "'
+Opções	Autoformatação: aspas inteligentes	existe		https://support.microsoft.com/en-us/office/smart-quotes-in-word-and-powerpoint-702fc92e-b723-4e3d-b2cc-71dedaf2f343	'correcao-op'	aspas simples e símbolos: 
+Opções	Autoformatação: hífens em travessão	existe		https://support.microsoft.com/en-ae/help/284897/autoformat-converts-some-hyphens-to-long-dashes-in-word	'autocorrecao'	'autoformatação: '
+Opções	Autoformatação: frações e ordinais	existe		https://learn.microsoft.com/en-us/office/vba/api/word.options	'autocorrecao'	½ de forte
+Opções	Autoformatação: endereço em link	existe		https://learn.microsoft.com/en-us/office/vba/api/word.options	'autocorrecao'	link, negrito e itálico automáticos
+Opções	Autoformatação: *negrito* e _itálico_	existe		https://learn.microsoft.com/en-us/office/vba/api/word.options	'autocorrecao'	link, negrito e itálico automáticos
+Opções	Autoformatação: linhas de borda e tabelas	existe		https://learn.microsoft.com/en-us/office/vba/api/word.options	'autocorrecao'	tabela digitada
+Opções	Autocorreção de símbolos	existe		https://learn.microsoft.com/en-us/office/vba/api/word.options	'correcao-op'	aspas simples e símbolos: 
+Opções	Autocorreção matemática	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'correcao-mate'	símbolo próprio
+Opções	Desligar autoformatação	existe		https://support.microsoft.com/en-us/office/turn-autocorrect-on-or-off-in-word-9f5a0684-05f6-4510-b419-8f0034caefe4	{ checked: () => corr }	'autoformatar desligado'
+Opções	Editar listas de textos curtos que viram longos	existe		https://support.microsoft.com/en-us/word/create-reusable-text-snippets	'curtos'	texto curto da lista
+Opções	Intervalo de autorrecuperação	existe		https://learn.microsoft.com/en-us/office/vba/api/word.options	recMin	com 1,2 s grava logo
+Opções	Criar cópia de backup	existe		https://learn.microsoft.com/en-us/office/vba/api/word.options	Backup de {}.bak	cópia .bak da versão aberta
+Opções	Local padrão dos arquivos	existe		https://learn.microsoft.com/en-us/office/vba/api/word.options	name: 'pasta', label: 'Pasta dos documentos	gravou na pasta escolhida
+Opções	Formato padrão de gravação	existe		https://learn.microsoft.com/en-us/office/vba/api/word.options	'.docx'	Exportar sai no formato escolhido
+Opções	Unidade de medida	existe		https://learn.microsoft.com/en-us/office/vba/api/word.options	Milímetros	medidas em milímetros: 
+Opções	Inserir fontes no arquivo	existe		https://support.microsoft.com/en-us/topic/embed-fonts-in-documents-or-presentations-cb3982aa-ea76-4323-b008-86670f222dbc	embedTrueTypeFonts	fontes legíveis no arquivo: 
+Opções	Substituição de fontes ausentes	existe		https://learn.microsoft.com/en-us/office/vba/api/word.wdworddialog	'fontes-troca'	lista a fonte que falta
+Opções	Modo sobrescrever (Insert)	existe		https://support.microsoft.com/en-us/office/type-over-text-in-word-for-windows-62c15c48-0936-4902-affe-4cadd71b7038	'sobrescrever'	volta a inserir
+Opções	Clicar e digitar	existe		https://support.microsoft.com/en-us/office/editor-options-advanced-0b2b5644-41e2-42c4-990b-60ca36615600	clicar	digita no lugar do clique: 
+Opções	Recorte e colagem inteligentes	existe		https://learn.microsoft.com/en-us/office/vba/api/word.options	inteligente	recorte tira o espaço a mais: 
+Opções	Usar Ctrl e clique para seguir link (ligar e desligar)	existe		https://learn.microsoft.com/en-us/office/vba/api/word.options	ctrlLink	sem a opção, o clique segue
+Opções	Personalizar atalhos de teclado	existe		https://support.microsoft.com/en-us/word/customize-keyboard-shortcuts	'atalhos'	atalho da pessoa
+Opções	Personalizar faixa de opções	existe		https://support.microsoft.com/en-us/word/customize-the-ribbon-in-word	personalizar-faixa	a faixa própria continua ao reabrir
+Opções	Barra de Ferramentas de Acesso Rápido	existe		https://support.microsoft.com/en-us/office/customize-the-quick-access-toolbar	_rapido	o botão do acesso rápido funciona
+Opções	Escolher quais marcas de formatação ficam sempre visíveis	existe		https://support.microsoft.com/en-us/word/word-options-display	sempre	marcas sempre visíveis
+Opções	Atualizar campos antes de imprimir	existe		https://learn.microsoft.com/en-us/office/vba/api/word.options	antes de imprimir	ainda sem atualizar
+IA (Copilot)	Redigir texto a partir de um pedido	existe		https://support.microsoft.com/en-us/word/copilot/draft-and-add-content-with-copilot-in-word	'Pedido à IA'	'inserir resposta da IA'
+IA (Copilot)	Reescrever seleção	existe		https://support.microsoft.com/en-us/office/rewrite-text-with-copilot-in-word-923d9763-f896-4da7-8a3f-5b12c3bfc475	'ia-reescrever'	três pedidos diferentes 
+IA (Copilot)	Ajustar o tom	existe		https://support.microsoft.com/en-us/office/rewrite-text-with-copilot-in-word-923d9763-f896-4da7-8a3f-5b12c3bfc475	'ia-tom-' + k	tom no pedido
+IA (Copilot)	Resumir documento	existe		https://support.microsoft.com/en-au/office/welcome-to-copilot-in-word-2135e85f-a467-463b-b2f0-c51a46d625d1	'ia-resumir'	texto longo inteiro: 
+IA (Copilot)	Conversar e perguntar sobre o documento	existe		https://support.microsoft.com/en-au/office/welcome-to-copilot-in-word-2135e85f-a467-463b-b2f0-c51a46d625d1	Peça algo à IA local	'IA responde: '
+IA (Copilot)	Continuar ou acrescentar texto	existe		https://support.microsoft.com/en-us/word/copilot/draft-and-add-content-with-copilot-in-word	'ia-continuar'	E então choveu.
+IA (Copilot)	Visualizar texto como tabela	existe		https://support.microsoft.com/en-us/office/rewrite-text-with-copilot-in-word-923d9763-f896-4da7-8a3f-5b12c3bfc475	'ia-tabela'	tabela no documento
+IA (Copilot)	Usar outros arquivos como referência	existe		https://learn.microsoft.com/en-us/microsoft-365/copilot/release-notes	'ia-referencias'	referências no pedido 
+IA (Copilot)	IA edita o documento direto, com revisão das mudanças	existe		https://learn.microsoft.com/en-us/microsoft-365/copilot/release-notes	'ia-editar'	pedido de edição
+IA (Copilot)	Citar na resposta o trecho do documento usado	existe		https://learn.microsoft.com/en-us/microsoft-365/copilot/release-notes	['ia', 'Assistente'	citação leva ao parágrafo
+Atalhos	Ctrl+N: novo documento	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	novo: ['ctrl+n'	${k} abre ${t}
+Atalhos	Ctrl+O: abrir	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ctrl+o'	${k} abre ${t}
+Atalhos	Ctrl+S: salvar	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ctrl+s'	Ctrl+S grava
+Atalhos	Ctrl+W: fechar documento	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ctrl+w'	Ctrl+W
+Atalhos	Ctrl+Z, Ctrl+Y: desfazer e refazer	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ctrl+z'	'Ctrl+Y'
+Atalhos	Ctrl+X, Ctrl+C, Ctrl+V: recortar, copiar e colar	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	execCommand	copiar e colar pelo teclado
+Atalhos	Ctrl+Shift+V: colar somente texto	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ctrl+shift+v'	Ctrl+Shift+V
+Atalhos	Ctrl+A: selecionar tudo	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	selectAll	'Ctrl+A'
+Atalhos	Ctrl+B, Ctrl+I, Ctrl+U: negrito, itálico, sublinhado	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ctrl+i'	['Control+u',
+Atalhos	Ctrl+colchetes: aumentar ou diminuir 1 ponto	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ctrl+]'	'Ctrl+]'
+Atalhos	Ctrl+E, Ctrl+L, Ctrl+R, Ctrl+J: alinhamento	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ctrl+e'	['Control+e', 'centro']
+Atalhos	Ctrl+M: aumentar recuo	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ctrl+m'	['Control+m',
+Atalhos	Ctrl+T: recuo deslocado	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ctrl+t'	['Control+t',
+Atalhos	Ctrl+Q: remover formatação do parágrafo	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	ctrl+q	Ctrl+Q limpa o parágrafo
+Atalhos	Ctrl+Barra de espaço: limpar formatação do caractere	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ctrl+ '	Ctrl+Espaço limpa
+Atalhos	Ctrl+1, Ctrl+2, Ctrl+5: entrelinha simples, dupla e 1,5	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ctrl+2'	['Control+2',
+Atalhos	Ctrl+Sinal de igual: subscrito	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ctrl+='	['Control+=',
+Atalhos	Ctrl+Shift+Sinal de mais: sobrescrito	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	ctrl+shift++	'sobrescrito'
+Atalhos	Ctrl+Shift+W: sublinhar só palavras	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	ctrl+shift+w	Ctrl+Shift+W sublinha só palavras
+Atalhos	Ctrl+Shift+D: sublinhado duplo	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ctrl+shift+d'	['Control+Shift+D',
+Atalhos	Ctrl+Shift+A: todas em maiúsculas	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ctrl+shift+a'	['Control+Shift+A',
+Atalhos	Ctrl+Shift+K: versalete	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ctrl+shift+k'	['Control+Shift+K',
+Atalhos	Ctrl+Shift+H: texto oculto	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	ctrl+shift+h	Ctrl+Shift+H esconde
+Atalhos	Shift+F3: alternar maiúsculas e minúsculas	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'shift+f3'	'Shift+F3: '
+Atalhos	Ctrl+D: abrir caixa Fonte	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	ctrl+d	['Control+d', 'Fonte']
+Atalhos	Ctrl+Alt+C, Ctrl+Alt+V: copiar e colar formatação	existe		https://support.microsoft.com/en-us/word/use-the-format-painter	ctrl+alt+c	copiar e colar formatação: 
+Atalhos	Ctrl+Shift+N: estilo Normal	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ctrl+shift+n'	['Control+Shift+N',
+Atalhos	Ctrl+Alt+1, 2, 3: Título 1, 2 e 3	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ctrl+alt+	['Control+Alt+1',
+Atalhos	Ctrl+Shift+L: aplicar marcadores	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	ctrl+shift+l	Ctrl+Shift+L
+Atalhos	Ctrl+Shift+S: aplicar estilos	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	ctrl+shift+s	Ctrl+Shift+S
+Atalhos	Ctrl+Alt+Shift+S: painel Estilos	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	ctrl+alt+shift+s	press('Control+Alt+Shift+S')
+Atalhos	Ctrl+Shift+8: mostrar marcas de formatação	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ctrl+shift+8'	marcas pelo teclado
+Atalhos	Ctrl+F: localizar	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ctrl+f'	'Ctrl+F'
+Atalhos	Ctrl+H: substituir	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ctrl+h'	'Ctrl+H'
+Atalhos	Ctrl+G, F5: Ir para	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ir-para'	['Control+g', 'Ir para']
+Atalhos	Shift+F5: voltar à última edição	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'shift+f5'	voltar à edição
+Atalhos	Shift+F4: repetir localizar	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	shift+f4	Shift+F4
+Atalhos	Ctrl+K: inserir link	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ctrl+k'	['Control+k', 'Link']
+Atalhos	Ctrl+Enter: quebra de página	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'Mod-Enter'	quebras pelo teclado
+Atalhos	Shift+Enter: quebra de linha	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	hift-Enter	quebras pelo teclado
+Atalhos	Ctrl+Shift+Enter: quebra de coluna	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	ctrl+shift+enter	quebra de coluna manda para a segunda: 
+Atalhos	Ctrl+Shift+Hífen: hífen incondicional	existe		https://support.microsoft.com/en-us/word/keep-text-together-in-word	'ctrl+shift+_'	tec('Control+Shift+_')
+Atalhos	Ctrl+Shift+Espaço: espaço incondicional	existe		https://support.microsoft.com/en-us/word/keep-text-together-in-word	'ctrl+shift+ '	tec('Control+Shift+Space')
+Atalhos	Ctrl+Alt+Menos numérico: travessão	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	travessao	'travessão'
+Atalhos	Alt+X: converter código Unicode em caractere	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	key: 'alt+x'	'Alt+X'
+Atalhos	Ctrl+Alt+F: nota de rodapé	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ctrl+alt+f'	'Ctrl+Alt+F'
+Atalhos	Ctrl+Alt+D: nota de fim	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ctrl+alt+d'	'Ctrl+Alt+D'
+Atalhos	Ctrl+Alt+M: novo comentário	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ctrl+alt+m'	tec('Control+Alt+m')
+Atalhos	Ctrl+Shift+E: controlar alterações	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ctrl+shift+e'	tec('Control+Shift+E')
+Atalhos	Ctrl+P: imprimir	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'ctrl+p'	'Ctrl+P'
+Atalhos	F12: salvar como	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	{ key: 'f12' }	['F12', 'Salvar como']
+Atalhos	F4: repetir a última ação	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'repetir'	F4 repete o formato
+Atalhos	F7: verificar ortografia	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	key: 'f7'	F7 abre o Editor com o erro
+Atalhos	Shift+F7: dicionário de sinônimos	existe		https://support.microsoft.com/en-us/office/look-up-words-in-the-thesaurus-18025750-4dcf-45f3-b899-3caf4e8e02a1	key: 'shift+f7'	Shift+F7 abre os sinônimos
+Atalhos	F8, Shift+F8: estender e reduzir seleção	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'reduzir-sel'	F8 até a letra
+Atalhos	Ctrl+Shift+F8: seleção em bloco	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'sel-bloco'	bloco pelo teclado: 
+Atalhos	Ctrl+F3, Ctrl+Shift+F3: recortar para o Spike e colar	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'spike-recortar'	Spike cola junto
+Atalhos	F9: atualizar campos	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'campos-atualizar'	45 DIAS
+Atalhos	Shift+F9, Alt+F9: mostrar código dos campos	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'campo-codigo'	código de um só 
+Atalhos	Ctrl+F9: inserir campo vazio	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'campo-chaves'	trecho vira campo 
+Atalhos	Ctrl+Shift+F9: desvincular campo	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'campo-soltar'	campo virou texto 
+Atalhos	Ctrl+F11, Ctrl+Shift+F11: bloquear e desbloquear campo	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'campo-travar'	destravado
+Atalhos	Alt+Shift+O: marcar entrada de sumário	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	key: 'alt+shift+o'	Alt+Shift+O marca
+Atalhos	Alt+Shift+I: marcar citação jurídica	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	key: 'alt+shift+i'	Alt+Shift+I marca a citação
+Atalhos	Alt+Shift+X: marcar entrada de índice	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	key: 'alt+shift+x'	K.press('Alt+Shift+X')
+Atalhos	Alt+F11: editor do Visual Basic	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	key: 'alt+f11'	Alt+F11 abre o editor de macros
+Atalhos	Ctrl+Alt+S, Alt+Shift+C: dividir e desfazer divisão da janela	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	key: 'ctrl+alt+s'	Alt+Shift+C junta
+Atalhos	Ctrl+Alt+P, Ctrl+Alt+O, Ctrl+Alt+N: impressão, estrutura e rascunho	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	key: 'ctrl+alt+o'	Ctrl+Alt+N: rascunho
+Atalhos	Ctrl+Shift+setas na estrutura de tópicos: promover, rebaixar e mover	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	alt+shift+arrowup	Ctrl+Shift+direita rebaixa
+Atalhos	Ctrl+setas, Ctrl+Home, Ctrl+End: mover por palavra, início e fim	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	keymap(baseKeymap)	Ctrl+seta pula palavra
+Atalhos	Shift+setas: estender seleção	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	main = new EditorView(papel	'Shift+setas'
+Atalhos	Tab na tabela: próxima célula	existe		https://support.microsoft.com/en-us/word/add-a-cell-row-or-column-to-a-table-in-word	return goToNextCell(1)(st, d)	await page.keyboard.press('Tab'); } 
+Atalhos	Tab na última célula: nova linha	existe		https://support.microsoft.com/en-us/word/add-a-cell-row-or-column-to-a-table-in-word	goToNextCell	'fórmula: '
+Atalhos	Shift+Tab: célula anterior ou reduzir nível	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	goToNextCell	tec('Shift+Tab'
+Atalhos	Alt+Home, Alt+End, Alt+PgUp, Alt+PgDn: extremos da linha e da coluna da tabela	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'tab-lin-ini'	Alt+Home e Alt+PgUp
+Atalhos	Enter em item vazio encerra a lista	existe		https://support.microsoft.com/en-gb/word/define-new-bullets-numbers-and-multilevel-lists	if (empty && p.attrs.lista	'Enter em item vazio sai da lista'
+Atalhos	Esc: sair do cabeçalho	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	'Escape'	rodapés próprios
+Atalhos	Alt e Tecla de Acesso: percorrer a faixa pelo teclado	existe		https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word	.tecla	a dica de tecla aciona o Negrito

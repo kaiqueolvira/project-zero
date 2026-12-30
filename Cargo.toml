@@ -1,0 +1,18 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+exclude = ["vendor"]
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+[profile.dev]
+debug = 0
+incremental = false
+[profile.dev.package."*"]
+opt-level = 1
+[profile.release]
+strip = true
+
+# Correção da trava ao abrir página: ver vendor/tiny_http/src/util/task_pool.rs
+[patch.crates-io]
+tiny_http = { path = "vendor/tiny_http" }

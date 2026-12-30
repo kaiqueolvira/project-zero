@@ -1,0 +1,164 @@
+Tinta	Desenhar com caneta	existe		https://support.microsoft.com/en-us/office/draw-and-ink-in-whiteboard-43bd83c0-4a0f-498b-824c-3c5bb480d787	['caneta', 'Caneta', 'pen']	'traço: ' + JSON.stringify
+Tinta	Três canetas com ajuste próprio	existe		https://support.microsoft.com/en-us/whiteboard/getting-started-with-microsoft-whiteboard	R('caneta_n', 'Trocar de caneta'	'cada caneta guarda cor e espessura'
+Tinta	Cor da caneta	existe		https://support.microsoft.com/en-us/office/draw-and-ink-in-whiteboard-43bd83c0-4a0f-498b-824c-3c5bb480d787	R('pena_cor', 'Cor da caneta'	'cor no arquivo'
+Tinta	Espessura da caneta	existe		https://support.microsoft.com/en-us/office/draw-and-ink-in-whiteboard-43bd83c0-4a0f-498b-824c-3c5bb480d787	R('caneta_n', 'Trocar de caneta'	'espessura 12 no arquivo'
+Tinta	Tinta arco-íris e galáxia	existe		https://techcommunity.microsoft.com/blog/microsoft_365blog/welcome-to-the-new-whiteboard/2779824	Galáxia	'brilhos da galáxia'
+Tinta	Marca-texto	existe		https://support.microsoft.com/en-us/office/draw-and-ink-in-whiteboard-43bd83c0-4a0f-498b-824c-3c5bb480d787	f_marca	'15 cores de marca-texto'
+Tinta	Cores próprias do marca-texto	existe		https://support.microsoft.com/en-us/office/draw-and-ink-in-whiteboard-43bd83c0-4a0f-498b-824c-3c5bb480d787	f_marca	Cor #7fd3ff
+Tinta	Caneta com seta em uma ponta	existe		https://support.microsoft.com/en-us/office/draw-and-ink-in-whiteboard-43bd83c0-4a0f-498b-824c-3c5bb480d787	Seta no fim	'ponta desenhada'
+Tinta	Caneta com seta nas duas pontas	existe		https://support.microsoft.com/en-us/office/draw-and-ink-in-whiteboard-43bd83c0-4a0f-498b-824c-3c5bb480d787	Duas setas	'ponta no começo'
+Tinta	Linha reta segurando Shift	existe		https://techcommunity.microsoft.com/blog/microsoft_365blog/welcome-to-the-new-whiteboard/2779824	shiftKey	'reta presa em 45 graus'
+Tinta	Régua	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	R('regua', 'Régua'	'risco a 30 graus'
+Tinta	Ponteiro laser	existe		https://support.microsoft.com/en-us/office/draw-and-ink-in-whiteboard-43bd83c0-4a0f-498b-824c-3c5bb480d787	R('f_laser', 'Ponteiro laser'	'ponto do laser'
+Tinta	Apagar traço	existe		https://support.microsoft.com/en-us/office/draw-and-ink-in-whiteboard-43bd83c0-4a0f-498b-824c-3c5bb480d787	['borracha', 'Borracha', 'eraser']	await c('f_borracha'); await ar(-200, 60, -200, 150, 14); await n(5)
+Tinta	Apagar só parte do traço	existe		https://techcommunity.microsoft.com/t5/microsoft-365-blog/what-s-new-for-microsoft-whiteboard-november-2022/ba-p/3669360	R('borracha_modo', 'Jeito de apagar'	'o traço virou dois'
+Tinta	Usar a borracha da ponta da caneta digital	existe		https://support.microsoft.com/en-us/office/draw-and-ink-in-whiteboard-43bd83c0-4a0f-498b-824c-3c5bb480d787	R('borracha_modo', 'Jeito de apagar'	'a borracha da ponta da caneta apaga sem trocar de ferramenta'
+Tinta	Laço para selecionar	existe		https://support.microsoft.com/en-us/whiteboard/select-shapes-and-reactions-in-whiteboard	['laco', 'Laço', 'lasso']	laço pega só a nota
+Tinta	Transformar desenho em forma	existe		https://support.microsoft.com/en-us/office/draw-and-ink-in-whiteboard-43bd83c0-4a0f-498b-824c-3c5bb480d787	R('virar_forma', 'Virar forma'	'virou forma'
+Formas e linhas	Inserir forma	existe		https://support.microsoft.com/en-us/whiteboard/select-shapes-and-reactions-in-whiteboard	R('f_forma', 'Desenhar forma'	'forma no tamanho do arraste'
+Formas e linhas	Linhas e setas	existe		https://support.microsoft.com/en-us/whiteboard/select-shapes-and-reactions-in-whiteboard	R('linhas_menu', 'Linhas'	await c('linhas_menu')
+Formas e linhas	Cor da forma	existe		https://support.microsoft.com/en-us/office/whiteboard-context-menu-72dba47f-ded0-4b45-8fec-7c5e888eebc9	R('cores', 'Preenchimento'	'preenchimento e borda no arquivo'
+Formas e linhas	Cor da borda	existe		https://support.microsoft.com/en-us/office/whiteboard-context-menu-72dba47f-ded0-4b45-8fec-7c5e888eebc9	R('linha_cor', 'Cor da linha'	'preenchimento e borda no arquivo'
+Formas e linhas	Texto dentro da forma	existe		https://support.microsoft.com/en-us/office/whiteboard-context-menu-72dba47f-ded0-4b45-8fec-7c5e888eebc9	R('editar_texto'	await espera(() => um('Caixa'), 'forma')
+Formas e linhas	Cor do texto da forma	existe		https://support.microsoft.com/en-us/office/whiteboard-context-menu-72dba47f-ded0-4b45-8fec-7c5e888eebc9	R('cor_texto', 'Cor da letra'	'cor da letra'
+Notas e grades	Inserir nota adesiva	existe		https://support.microsoft.com/en-us/whiteboard/add-notes-and-note-grids-in-whiteboard	['nota', 'Nota adesiva', 'note']	'nota centrada'
+Notas e grades	Cor da nota	existe		https://support.microsoft.com/en-us/whiteboard/add-notes-and-note-grids-in-whiteboard	R('cor', 'Cor'	'cor da nota no arquivo'
+Notas e grades	Texto que se ajusta ao tamanho da nota	existe		https://techcommunity.microsoft.com/t5/microsoft-365-blog/what-s-new-for-microsoft-whiteboard-november-2022/ba-p/3669360	R('editar_texto', 'Editar texto'	'a letra diminui'
+Notas e grades	Autor na nota	existe	o nome da pessoa na pasta da equipe ou nas opções	https://techcommunity.microsoft.com/t5/microsoft-365-blog/what-s-new-for-microsoft-whiteboard-november-2022/ba-p/3669360	ver_autor	'autor'
+Notas e grades	Desenhar sobre a nota e a tinta acompanhar	existe		https://support.microsoft.com/en-us/whiteboard/add-notes-and-note-grids-in-whiteboard	f_caneta	'a tinta foi junto'
+Notas e grades	Inserir grade de notas	existe		https://support.microsoft.com/en-us/whiteboard/add-notes-and-note-grids-in-whiteboard	R('grade', 'Grade de notas'	'seis notas'
+Notas e grades	Botão de adicionar nota à grade	existe		https://support.microsoft.com/en-us/whiteboard/add-notes-and-note-grids-in-whiteboard	R('grade_somar', 'Mais uma nota'	'mais uma nota'
+Notas e grades	Título da grade de notas	existe		https://techcommunity.microsoft.com/blog/microsoft_365blog/welcome-to-the-new-whiteboard/2779824	R('grade', 'Grade de notas'	'título'
+Notas e grades	Ordenar a grade por cor	existe		https://techcommunity.microsoft.com/blog/microsoft_365blog/welcome-to-the-new-whiteboard/2779824	R('grade_ordenar', 'Ordenar por cor'	'ordenada por cor'
+Notas e grades	Excluir uma nota da grade ou a grade toda	existe		https://support.microsoft.com/en-us/whiteboard/add-notes-and-note-grids-in-whiteboard	R('grade_tirar', 'Excluir esta nota'	'tirar uma nota'
+Texto	Inserir texto solto	existe		https://support.microsoft.com/en-us/office/add-text-in-whiteboard-a9d29b35-75d7-4322-8dcb-a1a92a34d9b0	['texto', 'Texto', 'text_t']	um('Um texto solto'), 'texto'
+Texto	Editar texto	existe		https://support.microsoft.com/en-us/office/add-text-in-whiteboard-a9d29b35-75d7-4322-8dcb-a1a92a34d9b0	R('editar_texto'	await eh('A1', 'id', 'a')
+Texto	Cor do texto	existe		https://support.microsoft.com/en-us/office/add-text-in-whiteboard-a9d29b35-75d7-4322-8dcb-a1a92a34d9b0	R('cor_texto', 'Cor da letra'	'estilo no arquivo'
+Texto	Negrito	existe		https://techcommunity.microsoft.com/t5/microsoft-365-blog/what-s-new-for-microsoft-whiteboard-november-2022/ba-p/3669360	R('negrito', 'Negrito'	'estilo no arquivo'
+Texto	Itálico	existe		https://techcommunity.microsoft.com/t5/microsoft-365-blog/what-s-new-for-microsoft-whiteboard-november-2022/ba-p/3669360	R('italico', 'Itálico'	'estilo no arquivo'
+Texto	Sublinhado	existe		https://techcommunity.microsoft.com/t5/microsoft-365-blog/what-s-new-for-microsoft-whiteboard-november-2022/ba-p/3669360	R('sublinhado', 'Sublinhado'	'estilo no arquivo'
+Reações	Colocar reação	existe		https://support.microsoft.com/en-us/whiteboard/select-shapes-and-reactions-in-whiteboard	R('f_reacao', 'Pôr reação'	'reação no arquivo'
+Reações	Votar com reações	existe		https://support.microsoft.com/en-us/office/tips-and-tricks-for-microsoft-whiteboard-eba14325-51f2-41d1-8cec-ff8cb56d31b1	R('contar_votos', 'Contar votos'	'quem votou'
+Comentários	Adicionar comentário no quadro	existe		https://support.microsoft.com/en-us/office/commenting-in-whiteboard-782e59ab-ca94-4572-b413-a712dc549600	R('comentar', 'Comentar'	'comentário no ponto do clique'
+Comentários	Prender comentário a um objeto	existe		https://support.microsoft.com/en-us/office/commenting-in-whiteboard-782e59ab-ca94-4572-b413-a712dc549600	R('comentar', 'Comentar'	'comentário foi junto'
+Comentários	Editar comentário	existe		https://support.microsoft.com/en-us/office/commenting-in-whiteboard-782e59ab-ca94-4572-b413-a712dc549600	R('fala_editar', 'Editar'	'editar')
+Comentários	Mover comentário	existe		https://support.microsoft.com/en-us/office/commenting-in-whiteboard-782e59ab-ca94-4572-b413-a712dc549600	R('comentar', 'Comentar'	'mover o comentário'
+Comentários	Responder comentário de outra pessoa	existe	pela pasta da equipe	https://support.microsoft.com/en-us/office/commenting-in-whiteboard-782e59ab-ca94-4572-b413-a712dc549600	R('equipe_responder', 'Responder'	'conversa no Beto'
+Imagens, documentos e links	Inserir imagem do aparelho	existe		https://support.microsoft.com/en-au/office/insert-pictures-and-documents-in-whiteboard-55eb5b48-5f3c-4383-b89f-469750088e64	R('imagem', 'Imagem', 'image_add'	(await os()).at(-1).imagem.endsWith('.png'), 'imagem'
+Imagens, documentos e links	Colar imagem da área de transferência	existe		https://support.microsoft.com/en-us/whiteboard/unleash-ideas-on-microsoft-whiteboard-s-infinite-canvas	R('colar', 'Colar'	'imagem colada'
+Imagens, documentos e links	Imagem tirada da câmera	existe		https://support.microsoft.com/en-us/whiteboard/unleash-ideas-on-microsoft-whiteboard-s-infinite-canvas	R('camera', 'Câmera'	'foto no quadro'
+Imagens, documentos e links	Imagens do Bing	existe	busca só quando a pessoa pede, em acervos de licença livre	https://support.microsoft.com/en-au/office/insert-pictures-and-documents-in-whiteboard-55eb5b48-5f3c-4383-b89f-469750088e64	acervo_abrir	'a imagem entrou'
+Imagens, documentos e links	Inserir PDF como páginas	existe		https://support.microsoft.com/en-au/office/insert-pictures-and-documents-in-whiteboard-55eb5b48-5f3c-4383-b89f-469750088e64	R('documento', 'Documento'	'proporção da folha'
+Imagens, documentos e links	Inserir PowerPoint como slides	existe		https://support.microsoft.com/en-au/office/insert-pictures-and-documents-in-whiteboard-55eb5b48-5f3c-4383-b89f-469750088e64	R('documento', 'Documento'	'Segundo slide'
+Imagens, documentos e links	Escolher quais páginas do documento entram	existe		https://support.microsoft.com/en-au/office/insert-pictures-and-documents-in-whiteboard-55eb5b48-5f3c-4383-b89f-469750088e64	R('documento', 'Documento'	'só as páginas escolhidas'
+Imagens, documentos e links	Link no quadro	existe		https://support.microsoft.com/en-us/whiteboard/what-s-new-in-microsoft-whiteboard	R('link', 'Link'	'abre no navegador'
+Imagens, documentos e links	Vídeo online no quadro	existe	cartão com capa; o vídeo abre no navegador	https://support.microsoft.com/en-us/whiteboard/what-s-new-in-microsoft-whiteboard	web_cartao	'imagem no cartão'
+Imagens, documentos e links	Texto alternativo	existe		https://support.microsoft.com/en-us/office/whiteboard-context-menu-72dba47f-ded0-4b45-8fec-7c5e888eebc9	R('alt_texto', 'Texto alternativo'	'alternativo no arquivo'
+Imagens, documentos e links	Componentes do Loop	existe	componentes do Blocos	https://support.microsoft.com/en-us/loop/loop-components-in-whiteboard	'Componente do Blocos'	componente: async
+Imagens, documentos e links	Enquete do Forms	existe	enquete no quadro, com votos pela pasta da equipe	https://support.microsoft.com/en-us/whiteboard/what-s-new-in-microsoft-whiteboard	enquete_votar	'os dois votos'
+Modelos	Inserir modelo	existe		https://support.microsoft.com/en-us/whiteboard/insert-templates-in-whiteboard	R('modelo', 'Modelos'	'modelo pelo clique'
+Modelos	Modelos de Brainstorming	existe		https://support.microsoft.com/en-us/whiteboard/insert-templates-in-whiteboard	R('modelo_por', 'Pôr modelo'	modelos_todos: async
+Modelos	Modelos de Solução de problemas	existe		https://support.microsoft.com/en-us/whiteboard/insert-templates-in-whiteboard	R('modelo_por', 'Pôr modelo'	modelos_todos: async
+Modelos	Modelos de Design e pesquisa	existe		https://support.microsoft.com/en-us/whiteboard/insert-templates-in-whiteboard	R('modelo_por', 'Pôr modelo'	modelos_todos: async
+Modelos	Modelos de Estratégia	existe		https://support.microsoft.com/en-us/whiteboard/insert-templates-in-whiteboard	R('modelo_por', 'Pôr modelo'	modelos_todos: async
+Modelos	Modelos de Planejamento de projeto	existe		https://support.microsoft.com/en-us/whiteboard/insert-templates-in-whiteboard	R('modelo_por', 'Pôr modelo'	modelos_todos: async
+Modelos	Modelos de Jogos	existe		https://support.microsoft.com/en-us/whiteboard/insert-templates-in-whiteboard	R('modelo_por', 'Pôr modelo'	modelos_todos: async
+Modelos	Modelos de Retrospectiva	existe		https://support.microsoft.com/en-us/whiteboard/insert-templates-in-whiteboard	R('modelo_por', 'Pôr modelo'	modelos_todos: async
+Modelos	Modelos de Oficinas	existe		https://support.microsoft.com/en-us/whiteboard/insert-templates-in-whiteboard	R('modelo_por', 'Pôr modelo'	modelos_todos: async
+Modelos	Modelos de Aprendizagem	existe		https://support.microsoft.com/en-us/whiteboard/insert-templates-in-whiteboard	R('modelo_por', 'Pôr modelo'	modelos_todos: async
+Modelos	Descrição do modelo ao passar o mouse	existe		https://support.microsoft.com/en-us/whiteboard/insert-templates-in-whiteboard	R('modelo', 'Modelos'	'descrição ao passar o mouse'
+Modelos	Arrastar modelo para o quadro	existe		https://support.microsoft.com/en-us/whiteboard/insert-templates-in-whiteboard	R('modelo', 'Modelos'	'modelo arrastado'
+Modelos	Buscar modelo	existe		https://techcommunity.microsoft.com/t5/microsoft-365-blog/what-s-new-for-microsoft-whiteboard-november-2022/ba-p/3669360	R('modelo', 'Modelos'	'empatia'
+Modelos	Criar modelo próprio	existe		https://support.microsoft.com/en-us/office/save-share-custom-templates-ee5fc0c8-4698-45e6-9f9e-efcccf2e6af1	R('modelo_salvar', 'Guardar como modelo'	'guardado'
+Modelos	Usar modelo próprio de novo	existe		https://support.microsoft.com/en-us/office/save-share-custom-templates-ee5fc0c8-4698-45e6-9f9e-efcccf2e6af1	R('modelo_mudar', 'Mudar modelo'	'quadro novo do modelo próprio'
+Modelos	Compartilhar modelo próprio	existe	pela pasta da equipe	https://support.microsoft.com/en-us/office/save-share-custom-templates-ee5fc0c8-4698-45e6-9f9e-efcccf2e6af1	modelo_salvar	'modelo no Beto'
+Organizar objetos	Mover	existe		https://support.microsoft.com/en-us/whiteboard/getting-started-with-microsoft-whiteboard	gesto = { t: 'move', p	await eh('A1', 'y', 200)
+Organizar objetos	Redimensionar	existe		https://support.microsoft.com/en-au/office/insert-pictures-and-documents-in-whiteboard-55eb5b48-5f3c-4383-b89f-469750088e64	gesto = { t: 'tamanho', alca	'redimensionar')
+Organizar objetos	Redimensionar com pinça	existe		https://support.microsoft.com/en-us/whiteboard/select-shapes-and-reactions-in-whiteboard	pointerId	'pinça dobra o tamanho'
+Organizar objetos	Girar	existe		https://techcommunity.microsoft.com/blog/microsoft_365blog/welcome-to-the-new-whiteboard/2779824	data-alca	'girado no arquivo'
+Organizar objetos	Guias de alinhamento ao mover	existe		https://support.microsoft.com/en-us/whiteboard/select-shapes-and-reactions-in-whiteboard	guia.append(sv('path', { stroke: '#c4314b'	'a guia encaixa no alinhamento'
+Organizar objetos	Encaixe de ângulo ao girar	existe		https://techcommunity.microsoft.com/blog/microsoft_365blog/welcome-to-the-new-whiteboard/2779824	data-alca	'gira e encaixa em 90'
+Organizar objetos	Copiar e colar	existe		https://support.microsoft.com/en-us/office/whiteboard-context-menu-72dba47f-ded0-4b45-8fec-7c5e888eebc9	R('copiar', 'Copiar'	await c('copiar'); await c('colar'); await n(5)
+Organizar objetos	Excluir	existe		https://support.microsoft.com/en-us/office/whiteboard-context-menu-72dba47f-ded0-4b45-8fec-7c5e888eebc9	R('excluir', 'Excluir'	await c('excluir'); await n(5)
+Organizar objetos	Trazer para a frente	existe		https://support.microsoft.com/en-us/office/whiteboard-context-menu-72dba47f-ded0-4b45-8fec-7c5e888eebc9	R('frente', 'Trazer para a frente'	'para a frente'
+Organizar objetos	Enviar para trás	existe		https://support.microsoft.com/en-us/office/whiteboard-context-menu-72dba47f-ded0-4b45-8fec-7c5e888eebc9	R('fundo_obj', 'Enviar para o fundo'	'para trás'
+Organizar objetos	Travar e destravar objeto	existe		https://support.microsoft.com/en-us/office/lock-content-in-whiteboard-94b3944e-373c-4c95-b9da-73f9af91333e	R('trancar', 'Trancar ou destrancar'	await eh('c', 'x', 500)
+Organizar objetos	Destravar tudo	existe		https://support.microsoft.com/en-us/office/lock-content-in-whiteboard-94b3944e-373c-4c95-b9da-73f9af91333e	R('destravar_tudo', 'Destrancar tudo'	'destrancado'
+Organizar objetos	Selecionar vários objetos	existe		https://support.microsoft.com/en-us/whiteboard/select-shapes-and-reactions-in-whiteboard	['laco', 'Laço', 'lasso']	laço pega só a nota
+Organizar objetos	Menu do botão direito no objeto	existe		https://support.microsoft.com/en-us/office/whiteboard-context-menu-72dba47f-ded0-4b45-8fec-7c5e888eebc9	tela.addEventListener('contextmenu'	'menu do objeto sem '
+Organizar objetos	Adicionar nota ou texto pelo botão direito no vazio	existe		https://support.microsoft.com/en-us/office/tips-and-tricks-for-microsoft-whiteboard-eba14325-51f2-41d1-8cec-ff8cb56d31b1	{ id: 'nota_aqui', arg: p }	'nota pelo botão direito'
+Organizar objetos	Desfazer	existe		https://support.microsoft.com/en-us/whiteboard/getting-started-with-microsoft-whiteboard	register({ id: 'desfazer'	await page.keyboard.press('Control+z'); await n(5)
+Organizar objetos	Refazer	existe		https://support.microsoft.com/en-us/whiteboard/getting-started-with-microsoft-whiteboard	register({ id: 'refazer'	await c('refazer'); await n(5)
+Tela	Aproximar e afastar	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	R('zoom_mais', 'Aproximar'	igual(await z(), '125%', 'zoom')
+Tela	Ajustar à tela	existe		https://support.microsoft.com/en-us/whiteboard/getting-started-with-microsoft-whiteboard	R('zoom_tudo', 'Ver tudo'	await c('zoom_tudo')
+Tela	Mover a tela infinita	existe		https://support.microsoft.com/en-us/whiteboard/unleash-ideas-on-microsoft-whiteboard-s-infinite-canvas	gesto = { t: 'mao'	'mover a tela')
+Tela	Pinça para aproximar	existe		https://support.microsoft.com/en-us/whiteboard/getting-started-with-microsoft-whiteboard	pointerId	'pinça no vazio muda o zoom'
+Tela	Cor do fundo	existe		https://support.microsoft.com/en-us/office/whiteboard-settings-menu-f9c4e2c9-ff86-4ca5-b2c6-6d4175d709c8	R('fundo', 'Fundo'	'fundo na tela'
+Tela	Padrão do fundo	existe		https://support.microsoft.com/en-us/office/whiteboard-settings-menu-f9c4e2c9-ff86-4ca5-b2c6-6d4175d709c8	R('fundo', 'Fundo'	' na tela'
+Tela	Fundo padrão para quadros novos	existe		https://support.microsoft.com/en-us/whiteboard/what-s-new-in-microsoft-whiteboard	R('fundo', 'Fundo'	'quadro novo com o fundo padrão'
+Quadros	Criar quadro	existe		https://support.microsoft.com/en-us/whiteboard/getting-started-with-microsoft-whiteboard	R('novo', 'Novo quadro'	await c('novo'); await dlg({ v: 'Teste' }); await page.locator('.tela').waitFor()
+Quadros	Galeria de quadros recentes	existe		https://support.microsoft.com/en-us/office/find-and-manage-whiteboards-94c37139-7965-42e4-bf9c-683726aeddb7	const inicio =	document.querySelectorAll('.qd').length === 2
+Quadros	Renomear quadro	existe		https://support.microsoft.com/en-us/office/find-and-manage-whiteboards-94c37139-7965-42e4-bf9c-683726aeddb7	R('renomear', 'Renomear'	[0].nome === 'Processo', 'renomear'
+Quadros	Excluir quadro	existe		https://support.microsoft.com/en-us/office/find-and-manage-whiteboards-94c37139-7965-42e4-bf9c-683726aeddb7	R('excluir_quadro'	(await qs()).length === 1, 'excluir'
+Quadros	Duplicar quadro	existe		https://support.microsoft.com/en-US/whiteboard/duplicate-whiteboards	R('duplicar_quadro'	(await qs()).length === 2, 'duplicar'
+Quadros	Organizar quadros em pastas	existe		https://support.microsoft.com/en-us/office/find-and-manage-whiteboards-94c37139-7965-42e4-bf9c-683726aeddb7	R('pasta_nova', 'Nova pasta'	'nasce na pasta'
+Quadros	Restaurar quadro da lixeira	existe		https://techcommunity.microsoft.com/blog/microsoft_365blog/welcome-to-the-new-whiteboard/2779824	R('restaurar', 'Restaurar'	'18-lixeira'
+Quadros	Exportar imagem	existe		https://support.microsoft.com/en-us/whiteboard/export-a-whiteboard	label: 'Imagem (.png)'	d.b.length > 20000, 'png'
+Quadros	Escolher resolução padrão ou alta	existe		https://support.microsoft.com/en-us/whiteboard/export-a-whiteboard	R('exportar', 'Exportar'	'resolução alta'
+Apresentar e reunir	Cronômetro	existe		https://techcommunity.microsoft.com/t5/microsoft-365-blog/what-s-new-for-microsoft-whiteboard-november-2022/ba-p/3669360	R('cronometro', 'Cronômetro'	'O tempo acabou'
+Apresentar e reunir	Todos seguem a minha visão	existe	pela pasta da equipe	https://support.microsoft.com/en-us/office/guide-participants-through-a-whiteboard-with-follow-e5950c68-4fe1-4567-b39f-8fe523abc67a	R('equipe_conduzir', 'Todos seguem a minha visão'	'todos seguem quem conduz'
+Apresentar e reunir	Parar de seguir e voltar a seguir	existe	pela pasta da equipe	https://support.microsoft.com/en-us/office/guide-participants-through-a-whiteboard-with-follow-e5950c68-4fe1-4567-b39f-8fe523abc67a	R('equipe_seguir', 'Seguir alguém'	'parou de seguir'
+Apresentar e reunir	Cursores dos participantes	existe	pela pasta da equipe	https://support.microsoft.com/en-us/office/whiteboard-settings-menu-f9c4e2c9-ff86-4ca5-b2c6-6d4175d709c8	.eq-cs	locator('.eq-cs span'
+Apresentar e reunir	Lista de quem está no quadro	existe	pela pasta da equipe	https://techcommunity.microsoft.com/blog/microsoft_365blog/welcome-to-the-new-whiteboard/2779824	cmd("equipe_presenca"	'Beto vê a Ana'
+Apresentar e reunir	Compartilhar quadro	existe	pela pasta da equipe, de rede ou de um serviço já instalado	https://support.microsoft.com/en-us/whiteboard/get-started-with-whiteboard-collaboration	R('equipe_compartilhar', 'Compartilhar'	await menu('Compartilhar')
+Apresentar e reunir	Escolher se o convidado edita ou só vê	existe	pela pasta da equipe	https://support.microsoft.com/en-us/whiteboard/get-started-with-whiteboard-collaboration	Acesso de 	'Ana intacta'
+Apresentar e reunir	Copiar link do quadro	existe	pela pasta da equipe	https://support.microsoft.com/en-us/whiteboard/get-started-with-whiteboard-collaboration	R('equipe_link', 'Copiar link'	'link copiado'
+Apresentar e reunir	Modo somente leitura	existe		https://support.microsoft.com/en-us/office/tips-and-tricks-for-microsoft-whiteboard-eba14325-51f2-41d1-8cec-ff8cb56d31b1	R('leitura', 'Só leitura'	'nada muda na leitura'
+Apresentar e reunir	Quadro em reunião do Teams	existe	o quadro entra no compromisso da Agenda e abre nele	https://support.microsoft.com/en-us/whiteboard/what-s-new-in-microsoft-whiteboard	quadro_reuniao	'ligado no compromisso'
+Configurações e ajuda	Ligar melhoria automática de formas desenhadas	existe		https://support.microsoft.com/en-us/office/whiteboard-settings-menu-f9c4e2c9-ff86-4ca5-b2c6-6d4175d709c8	R('ajustes', 'Ajustes do quadro'	'virou elipse sozinho'
+Configurações e ajuda	Central de ajuda	existe		https://support.microsoft.com/en-us/office/whiteboard-settings-menu-f9c4e2c9-ff86-4ca5-b2c6-6d4175d709c8	['Sem mouse', 'Tab passa	'tour'
+Configurações e ajuda	Tour de apresentação	existe		https://support.microsoft.com/en-us/office/whiteboard-settings-menu-f9c4e2c9-ff86-4ca5-b2c6-6d4175d709c8	R('tour', 'Conhecer o Quadro'	'mostra o botão certo'
+Configurações e ajuda	Enviar comentários à Microsoft	existe	o relato vira arquivo ou rascunho de e-mail; nada sai sozinho	https://support.microsoft.com/en-us/office/whiteboard-settings-menu-f9c4e2c9-ff86-4ca5-b2c6-6d4175d709c8	relatar	Nada é enviado sozinho
+Configurações e ajuda	Sobre e privacidade	existe		https://support.microsoft.com/en-us/office/whiteboard-settings-menu-f9c4e2c9-ff86-4ca5-b2c6-6d4175d709c8	R('sobre', 'Sobre e privacidade'	await c('sobre')
+Copilot	Sugerir ideias	existe		https://support.microsoft.com/en-us/whiteboard/welcome-to-copilot-in-whiteboard	R('ia_ideias', 'Gerar ideias'	(await os('IA')).length > 0, 'ideias'
+Copilot	Rever, gerar mais ou mudar o pedido antes de inserir	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois	https://support.microsoft.com/en-us/whiteboard/welcome-to-copilot-in-whiteboard		
+Copilot	Categorizar notas por assunto	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois	https://support.microsoft.com/en-us/whiteboard/welcome-to-copilot-in-whiteboard		
+Copilot	Refazer ou reverter a categorização	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois	https://support.microsoft.com/en-us/whiteboard/welcome-to-copilot-in-whiteboard		
+Copilot	Resumir o quadro	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. o resumo abre numa caixa; não vira texto editável no quadro	https://support.microsoft.com/en-us/whiteboard/welcome-to-copilot-in-whiteboard	R('ia_resumir', 'Resumir quadro'	Resumo da IA local
+Acessibilidade	Andar entre objetos com Tab	existe		https://support.microsoft.com/en-us/whiteboard/basic-tasks-using-a-screen-reader-with-microsoft-whiteboard	['Sem mouse', 'Tab passa	'Tab passa ao seguinte'
+Acessibilidade	F6 entre regiões da tela	existe		https://support.microsoft.com/en-us/whiteboard/basic-tasks-using-a-screen-reader-with-microsoft-whiteboard	F6 troca de região	'F6 vai ao zoom'
+Acessibilidade	Nome do objeto para leitor de tela	existe		https://support.microsoft.com/en-us/whiteboard/basic-tasks-using-a-screen-reader-with-microsoft-whiteboard	aria-label	'nome para o leitor'
+Acessibilidade	Texto alternativo em formas e linhas	existe		https://support.microsoft.com/en-us/office/tips-to-make-whiteboards-more-accessible-5bc7996a-de50-40fe-ab71-c5a94f478609	R('alt_texto', 'Texto alternativo'	'alternativo no arquivo'
+Atalhos	Alt+S seleciona	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	'alt+s': 'f_selecionar'	'selecionar'
+Atalhos	Alt+W abre a tinta	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	'alt+w': 'f_caneta'	'caneta'
+Atalhos	Alt+W e 1, 2 ou 3 escolhe a caneta	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	R('caneta_n', 'Trocar de caneta'	'Alt+2'
+Atalhos	Alt+X borracha	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	'alt+x': 'f_borracha'	'borracha'
+Atalhos	Alt+Q laço	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	'alt+q': 'f_laco'	'laco'
+Atalhos	Alt+H marca-texto	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	'alt+h': 'f_marca'	'marca'
+Atalhos	Alt+L laser	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	'alt+l': 'f_laser'	'laser'
+Atalhos	Alt+A seta simples	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	Alt+A põe uma seta	'Alt+a'
+Atalhos	Alt+Shift+A seta dupla	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	alt+shift+a	'Alt+Shift+a'
+Atalhos	Alt+R régua	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	'alt+r': 'regua'	'Alt+r'
+Atalhos	Alt+B desenho vira forma	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	'alt+b': 'virar_forma'	'Alt+B vira forma'
+Atalhos	Alt+Mais e Alt+Menos mudam o zoom	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	R('zoom_mais', 'Aproximar'	'Alt e menos'
+Atalhos	Shift+Seta para cima ou baixo muda o zoom	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	R('zoom_mais', 'Aproximar'	'Shift e seta para cima'
+Atalhos	Ctrl+A seleciona tudo	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	'ctrl+a': 'sel_tudo'	await page.keyboard.press('Control+a'); await page.keyboard.press('Delete'); await n(0)
+Atalhos	Ctrl+C copia	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	R('copiar', 'Copiar'	'texto para outros programas'
+Atalhos	Ctrl+V cola	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	R('colar', 'Colar'	'cola em outro quadro'
+Atalhos	Ctrl+Z desfaz	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	atalhos({ 'ctrl+z': 'desfazer', 'ctrl+y': 'refazer'	await page.keyboard.press('Control+z'); await n(5)
+Atalhos	Ctrl+Y refaz	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	refazer	'Control+y'
+Atalhos	Delete exclui	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	delete: 'excluir'	await page.keyboard.press('Control+a'); await page.keyboard.press('Delete'); await n(0)
+Atalhos	Esc cancela a seleção	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	escape: 'cancelar'	await page.keyboard.press('Escape'); await page.locator('.flut').waitFor({ state: 'hidden' })
+Atalhos	Setas movem o objeto	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	ArrowRight	'seta move'
+Atalhos	Setas movem a tela sem seleção	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	ArrowRight	'seta anda na tela'
+Atalhos	Shift+setas redimensionam	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	ArrowRight	'Shift aumenta'
+Atalhos	Shift+Alt+setas mudam largura ou altura	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	ArrowRight	'só a largura'
+Atalhos	Alt+setas giram	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	ArrowRight	'Alt e seta giram'
+Atalhos	Ctrl+Shift+colchetes trazem à frente ou enviam para trás	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	R('frente', 'Trazer para a frente'	'Control+Shift+BracketRight'
+Atalhos	Enter ou Espaço seleciona o objeto em foco	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	['Sem mouse', 'Tab passa	'Tab entra no primeiro objeto'
+Atalhos	Ctrl+Enter soma o objeto em foco à seleção	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	Ctrl+Enter soma	'Control+Enter'
+Atalhos	Enter ou Espaço edita a nota ou texto selecionado	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	R('editar_texto', 'Editar texto'	'Pelo teclado'
+Atalhos	Espaço e arrastar move a tela	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	'mao' || espaco	'Espaço e arrastar movem a tela'
+Atalhos	Shift e arrastar no vazio seleciona vários	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	gesto = { t: 'caixa', p	await nsel(2)
+Atalhos	Ctrl e clique soma ou tira da seleção	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	s.has(id) ? s.delete(id) : s.add(id)	await nsel(1)
+Atalhos	Shift e arrastar a alça mantém a proporção	existe		https://support.microsoft.com/en-us/whiteboard/whiteboard-keyboard-shortcuts	shiftKey	'Shift mantém a proporção'

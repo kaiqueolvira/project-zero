@@ -1,0 +1,148 @@
+# Variáveis|braces_variable
+definir|Definir variável|para:Variável*:var;valor:Valor:v||
+aumentar|Aumentar variável|para:Variável*:var;por:Aumentar em*:n:1||conversao
+diminuir|Diminuir variável|para:Variável*:var;por:Diminuir em*:n:1||conversao
+powerfx|Executar expressão Power Fx|expressao:Expressão*:a|Resultado=Resultado|expressao
+truncar|Truncar número|numero:Número*:n;modo:Operação:o:inteiro:inteiro=Obter parte inteira,decimal=Obter parte decimal,arredondar=Arredondar número;casas:Casas decimais:n:0?modo=arredondar|Truncado=Número truncado|conversao
+aleatorio|Gerar número aleatório|minimo:Valor mínimo*:n:0;maximo:Valor máximo*:n:100;varios:Gerar vários números:b;quantos:Quantos números:n:10?varios=true;repetir:Permitir repetidos:b:true?varios=true|Aleatorio=Número ou lista|intervalo
+lista_nova|Criar nova lista||Lista=Nova lista|
+lista_add|Adicionar item à lista|lista:Lista*:var;item:Item:v||
+lista_tira|Remover item da lista|lista:Lista*:var;por:Remover por:o:indice:indice=Índice,valor=Valor;indice:Índice*:n?por=indice;valor:Valor:v?por=valor;todas:Todas as ocorrências:b?por=valor||indice
+lista_limpa|Limpar lista|lista:Lista*:var||
+lista_ordena|Classificar lista|lista:Lista*:var;por:Classificar por propriedades:b;prop1:Primeira propriedade:t?por=true;desc1:Decrescente:b?por=true;prop2:Depois por:t?por=true;desc2:Decrescente:b?por=true;prop3:Depois por:t?por=true;desc3:Decrescente:b?por=true;desc:Ordem decrescente:b?por=false||
+lista_embaralha|Embaralhar lista|lista:Lista*:var||
+lista_mescla|Mesclar listas|a:Primeira lista*:v;b:Segunda lista*:v|ListaUnida=Lista|
+lista_inverte|Inverter lista|lista:Lista*:var||
+lista_unicos|Remover itens duplicados da lista|lista:Lista*:var;ignorar:Ignorar maiúsculas e minúsculas:b||
+lista_comuns|Localizar itens comuns das listas|a:Primeira lista*:v;b:Segunda lista*:v|EmComum=Itens em comum|
+lista_menos|Subtrair listas|a:Primeira lista*:v;b:Segunda lista*:v|Diferenca=Itens só da primeira|
+lista_coluna|Recuperar coluna da tabela de dados em lista|tabela:Tabela de dados*:v;coluna:Nome ou índice da coluna*:v|Coluna=Lista|coluna
+json_obj|Converter JSON em objeto personalizado|json:JSON*:a|Objeto=Objeto|json
+obj_json|Converter objeto personalizado em JSON|objeto:Objeto*:v|Json=Texto JSON|json
+# Variáveis › Tabela de dados|table
+tab_nova|Criar nova tabela de dados|tabela:Conteúdo:tabela|Tabela=Tabela de dados|
+tab_linha|Inserir linha na tabela de dados|tabela:Tabela*:var;onde:Onde inserir:o:fim:fim=No fim da tabela,antes=Antes do índice;indice:Índice da linha:n:0?onde=antes;valores:Novos valores*:v||indice,colunas
+tab_linha_tira|Excluir linha da tabela de dados|tabela:Tabela*:var;indice:Índice da linha*:n:0||indice
+tab_item|Atualizar item da tabela de dados|tabela:Tabela*:var;coluna:Coluna*:v;linha:Linha*:n:0;valor:Novo valor:v||indice,coluna
+tab_acha|Localizar ou substituir na tabela de dados|tabela:Tabela*:var;modo:Operação:o:achar:achar=Localizar,trocar=Localizar e substituir;todas:Todas as ocorrências:b:true;texto:Texto a localizar*:t;regex:Usar expressão regular:b;caixa:Diferenciar maiúsculas:b;inteira:Célula inteira:b;novo:Substituir por:t?modo=trocar;em:Procurar em:o:tudo:tudo=Tudo,coluna=Uma coluna;coluna:Coluna:v?em=coluna|Achados=Tabela com linha e coluna|coluna,regex
+tab_coluna|Inserir coluna na tabela de dados|tabela:Tabela*:var;onde:Onde inserir:o:fim:fim=No fim da tabela,antes=Antes do índice;indice:Índice da coluna:n:0?onde=antes;nome:Nome da coluna*:t||indice,colunas
+tab_coluna_tira|Excluir coluna da tabela de dados|tabela:Tabela*:var;coluna:Nome ou índice*:v||coluna
+tab_vazias|Excluir linhas vazias da tabela de dados|tabela:Tabela*:var||
+tab_duplas|Excluir linhas duplicadas da tabela de dados|tabela:Tabela*:var||
+tab_limpa|Limpar tabela de dados|tabela:Tabela*:var||
+tab_ordena|Classificar tabela de dados|tabela:Tabela*:var;coluna:Coluna*:v;desc:Ordem decrescente:b||coluna
+tab_filtra|Filtrar tabela de dados|tabela:Tabela*:v;regras:Filtros*:filtros;caixa:Diferenciar maiúsculas:b|Filtrada=Tabela filtrada|coluna
+tab_mescla|Mesclar tabelas de dados|a:Primeira tabela*:var;b:Segunda tabela*:v;extras:Colunas a mais:o:somar:somar=Adicionar colunas extras,ignorar=Ignorar colunas extras,erro=Gerar erro||colunas
+tab_une|Unir tabelas de dados|a:Primeira tabela*:v;b:Segunda tabela*:v;tipo:Tipo de união:o:interna:interna=Interna,esquerda=À esquerda,completa=Completa;regras:Colunas que combinam*:juncao|Unida=Tabela unida|coluna
+csv_texto|Ler de variável de texto CSV|texto:Texto CSV*:a;aparar:Aparar campos:b:true;cabecalho:Primeira linha tem nomes de coluna:b;modo:Colunas separadas por:o:separador:separador=Separador,larguras=Larguras fixas;separador:Separador:t:,?modo=separador;larguras:Larguras:t?modo=larguras|Csv=Tabela de dados|csv
+tab_csv|Converter tabela de dados em texto|tabela:Tabela*:v;cabecalho:Incluir nomes de coluna:b;separador:Separador:t:,|TextoCsv=Texto CSV|csv
+# Condicionais|branch_fork
+se|Se|a:Primeiro operando*:v;op:Operador:op:igual;b:Segundo operando:v?op!=vazio,nao_vazio,branco,nao_branco|||bloco
+senao_se|Senão se|a:Primeiro operando*:v;op:Operador:op:igual;b:Segundo operando:v?op!=vazio,nao_vazio,branco,nao_branco|||meio
+senao|Senão||||meio
+alternar|Alternar|valor:Valor a verificar*:v|||bloco
+caso|Caso|op:Operador:op:igual;b:Valor a comparar:v?op!=vazio,nao_vazio,branco,nao_branco|||meio
+caso_padrao|Caso padrão||||meio
+# Loops|arrow_repeat_all
+laco|Loop|de:Começar de*:n:1;ate:Terminar em*:n:10;passo:Incrementar em*:n:1|Indice=Índice do laço||bloco
+laco_cond|Condição de loop|a:Primeiro operando*:v;op:Operador:op:igual;b:Segundo operando:v?op!=vazio,nao_vazio,branco,nao_branco|||bloco
+para_cada|Para cada|lista:Valor para iterar*:v|ItemAtual=Item atual||bloco
+proximo|Próximo loop||||
+sair_laco|Sair do loop||||
+fim|Fim||||fecha
+# Controle de fluxo|flow
+comentario|Comentário|texto:Comentário:a|||
+esperar|Esperar|segundos:Duração em segundos*:n:1|||
+sub|Executar subfluxo|sub:Subfluxo*:sub;args:Entradas:args|||
+sair_sub|Sair do subfluxo||||
+rotulo|Rótulo|nome:Nome do rótulo*:t|||
+ir_para|Ir para|rotulo:Ir para o rótulo*:rot|||
+ultimo_erro|Obter último erro|limpar:Limpar erro:b|UltimoErro=Último erro|
+erro_lanca|Lançar erro personalizado|nome:Nome do erro*:t:Erro;mensagem:Mensagem*:t|||
+erro_bloco|Em erro do bloco|nome:Nome*:t:Bloco;repetir:Política de repetição:o:nenhuma:nenhuma=Nenhuma,fixa=Fixa,exponencial=Exponencial;vezes:Vezes:n:1?repetir=fixa,exponencial;intervalo:Intervalo em segundos:n:2?repetir=fixa,exponencial;logica:Capturar erros de lógica inesperados:b;encerra:Tratar erros que encerram o fluxo:b;regras:Regras em caso de erro:regras;depois:Depois:o:parar:parar=Gerar erro,seguir=Ir para a próxima ação,inicio=Ir para o início do bloco,fim=Ir para o fim do bloco,rotulo=Ir para um rótulo;rotulo:Rótulo:rot?depois=rotulo;por:Erros personalizados:porerro|||bloco
+regiao|Região|nome:Nome da região:t|||bloco
+fim_regiao|Fim da região||||fecha
+parar|Parar fluxo|com:Encerrar:o:exito:exito=Com êxito,erro=Com mensagem de erro;mensagem:Mensagem de erro:t?com=erro|||
+parada_segura|Se parada segura solicitada|parar:Parar o fluxo no fim do bloco:b:true|||bloco
+fluxo|Executar fluxo da área de trabalho|fluxo:Fluxo*:fluxo;entradas:Entradas:argsf;esperar:Esperar o fluxo concluir:b:true;limite:Tempo limite em segundos (0 = sem limite):n:0|SaidasDoFluxo=Saídas do fluxo|falhou_filho,tempo
+fluxo_dados|Obter metadados do fluxo||DadosDoFluxo=Nome, ID e subfluxo|
+registrar|Registrar mensagem|mensagem:Mensagem*:t;nivel:Nível:o:informacao:informacao=Informação,aviso=Aviso,erro=Erro|||
+# Testes|beaker
+testar_fluxo|Testar um fluxo da área de trabalho|fluxo:Fluxo*:fluxo;entradas:Entradas:argsf|Resultado=Saídas do fluxo|falhou_filho
+testar_sub|Testar um subfluxo|sub:Subfluxo local*:sub;args:Entradas:args|||falhou_filho
+validar|Validar|expressao:Condição*:v;mensagem:Mensagem se falhar:t|||validacao
+# Arquivo|document
+se_arquivo|Se o arquivo existir|existe:Se o arquivo:o:sim:sim=Existir,nao=Não existir;arquivo:Caminho do arquivo*:arq|||bloco
+espera_arquivo|Aguardar arquivo|evento:Aguardar o arquivo ser:o:criado:criado=Criado,excluido=Excluído;arquivo:Caminho do arquivo*:arq;limite:Tempo limite em segundos (0 = sem limite):n:0||tempo
+arq_copia|Copiar arquivo(s)|arquivos:Arquivo(s) a copiar*:v;destino:Pasta de destino*:pas;existe:Se já existir:o:nada:nada=Não fazer nada,sobrescrever=Sobrescrever|ArquivosCopiados=Arquivos copiados|origem,destino,falhou
+arq_move|Mover arquivo(s)|arquivos:Arquivo(s) a mover*:v;destino:Pasta de destino*:pas;existe:Se já existir:o:nada:nada=Não fazer nada,sobrescrever=Sobrescrever|ArquivosMovidos=Arquivos movidos|origem,destino,falhou
+arq_exclui|Excluir arquivo(s)|arquivos:Arquivo(s) a excluir*:v||origem,falhou
+arq_renomeia|Renomear arquivo(s)|arquivos:Arquivo(s) a renomear*:v;modo:Esquema:o:novo:novo=Definir novo nome,somar=Adicionar texto,remover=Remover texto,trocar=Substituir texto,extensao=Alterar extensão,data=Adicionar data e hora,sequencia=Tornar sequencial;nome:Novo nome:t?modo=novo,sequencia;texto:Texto:t?modo=somar,remover,trocar;por:Substituir por:t?modo=trocar;onde:Posição:o:depois:depois=Depois do nome,antes=Antes do nome?modo=somar,data;extensao:Nova extensão:t?modo=extensao;formato:Formato da data:t:yyyyMMdd?modo=data;inicio:Começar em:n:1?modo=sequencia;passo:Incremento:n:1?modo=sequencia;existe:Se já existir:o:nada:nada=Não fazer nada,sobrescrever=Sobrescrever|ArquivosRenomeados=Arquivos renomeados|origem,falhou
+arq_le|Ler texto do arquivo|arquivo:Caminho do arquivo*:arq;como:Armazenar como:o:texto:texto=Valor de texto único,lista=Lista (cada item é uma linha);codificacao:Codificação:cod:utf8|ConteudoDoArquivo=Conteúdo|nao_encontrado,falhou
+arq_grava|Gravar texto no arquivo|arquivo:Caminho do arquivo*:arq;texto:Texto a gravar:v;linha:Acrescentar nova linha:b:true;existe:Se o arquivo existir:o:sobrescrever:sobrescrever=Substituir o conteúdo,somar=Acrescentar ao conteúdo;codificacao:Codificação:cod:utf8||falhou
+csv_le|Ler do arquivo CSV|arquivo:Caminho do arquivo*:arq;codificacao:Codificação:cod:utf8;aparar:Aparar campos:b:true;cabecalho:Primeira linha tem nomes de coluna:b;modo:Colunas separadas por:o:separador:separador=Separador,larguras=Larguras fixas;separador:Separador:t:,?modo=separador;larguras:Larguras:t?modo=larguras|Csv=Tabela de dados|nao_encontrado,csv
+csv_grava|Gravar no arquivo CSV|valor:Variável a gravar*:v;arquivo:Caminho do arquivo*:arq;codificacao:Codificação:cod:utf8;cabecalho:Incluir nomes de coluna:b;existe:Se o arquivo existir:o:sobrescrever:sobrescrever=Substituir o conteúdo,somar=Acrescentar ao conteúdo;separador:Separador:t:,||falhou,csv
+arq_parte|Obter parte do caminho do arquivo|arquivo:Caminho do arquivo*:t|Raiz=Caminho raiz;Pasta=Pasta;Nome=Nome;NomeSemExtensao=Nome sem extensão;Extensao=Extensão|
+arq_temp|Obter arquivo temporário||ArquivoTemporario=Arquivo temporário|falhou
+arq_b64|Converter arquivo em Base64|arquivo:Caminho do arquivo*:arq|Base64=Texto Base64|nao_encontrado
+b64_arq|Converter Base64 em arquivo|texto:Texto Base64*:a;arquivo:Caminho do arquivo*:arq;existe:Se o arquivo existir:o:nada:nada=Não fazer nada,sobrescrever=Sobrescrever||conversao,falhou
+arq_bin|Converter arquivo em dados binários|arquivo:Caminho do arquivo*:arq|DadosBinarios=Dados binários|nao_encontrado
+bin_arq|Converter dados binários em arquivo|dados:Dados binários*:v;arquivo:Caminho do arquivo*:arq;existe:Se o arquivo existir:o:nada:nada=Não fazer nada,sobrescrever=Sobrescrever||conversao,falhou
+# Pasta|folder
+se_pasta|Se a pasta existir|existe:Se a pasta:o:sim:sim=Existir,nao=Não existir;pasta:Caminho da pasta*:pas|||bloco
+pasta_arquivos|Obter arquivos na pasta|pasta:Pasta*:pas;filtro:Filtro de arquivo:t:*;sub:Incluir subpastas:b;negado:Falhar com acesso negado:b;ordem1:Classificar por:ordem;desc1:Decrescente:b;ordem2:Depois por:ordem;desc2:Decrescente:b;ordem3:Depois por:ordem;desc3:Decrescente:b|Arquivos=Lista de arquivos|nao_encontrado,falhou
+pasta_subpastas|Obter subpastas na pasta|pasta:Pasta*:pas;filtro:Filtro de pasta:t:*;sub:Incluir subpastas:b;negado:Falhar com acesso negado:b;ordem1:Classificar por:ordem;desc1:Decrescente:b;ordem2:Depois por:ordem;desc2:Decrescente:b;ordem3:Depois por:ordem;desc3:Decrescente:b|Pastas=Lista de pastas|nao_encontrado,falhou
+pasta_cria|Criar pasta|onde:Criar em*:pas;nome:Nome da nova pasta*:t|NovaPasta=Nova pasta|falhou
+pasta_exclui|Excluir pasta|pasta:Pasta a excluir*:pas||nao_encontrado,falhou
+pasta_esvazia|Esvaziar pasta|pasta:Pasta a esvaziar*:pas||nao_encontrado,falhou
+pasta_copia|Copiar pasta|pasta:Pasta a copiar*:pas;destino:Pasta de destino*:pas;existe:Se já existir:o:nada:nada=Não fazer nada,sobrescrever=Sobrescrever|PastaCopiada=Pasta copiada|nao_encontrado,destino,falhou
+pasta_move|Mover pasta|pasta:Pasta a mover*:pas;destino:Pasta de destino*:pas|PastaMovida=Pasta movida|nao_encontrado,destino,falhou
+pasta_renomeia|Renomear pasta|pasta:Pasta a renomear*:pas;nome:Novo nome*:t|PastaRenomeada=Pasta renomeada|nao_encontrado,falhou
+pasta_especial|Obter pasta especial|qual:Pasta especial:o:desktop:desktop=Área de Trabalho,documentos=Documentos,downloads=Downloads,imagens=Imagens,musicas=Músicas,videos=Vídeos,favoritos=Favoritos,inicializar=Inicializar,perfil=Perfil do usuário,appdata=Dados de aplicativos,local=Dados locais,temporaria=Temporária,programas=Arquivos de Programas,windows=Windows|PastaEspecial=Caminho da pasta|
+# Compactação|folder_zip
+zip|Compactar arquivos (ZIP)|arquivo:Arquivo ZIP*:arq;itens:Arquivos ou pastas a compactar*:v;nivel:Nível de compactação:o:equilibrado:nenhum=Nenhum,rapido=Mais rápido,equilibrado=Equilibrado,melhor=Melhor;senha:Senha:senha;comentario:Comentário do arquivo:t|ArquivoZip=Arquivo ZIP|origem,falhou
+unzip|Descompactar arquivos|arquivo:Arquivo ZIP*:arq;destino:Pasta de destino*:pas;senha:Senha:senha;incluir:Máscara de inclusão:t;excluir:Máscara de exclusão:t|Descompactados=Arquivos|zip_invalido,nao_encontrado,falhou
+# Texto|text_t
+tx_linha|Acrescentar linha ao texto|texto:Texto original:a;linha:Linha a acrescentar:t|Resultado=Texto|
+tx_sub|Obter subtexto|texto:Texto original*:a;de:Começar em:o:inicio:inicio=Início do texto,posicao=Posição do caractere;posicao:Posição do caractere:n:0?de=posicao;ate:Comprimento:o:fim:fim=Até o fim do texto,quantos=Número de caracteres;quantos:Número de caracteres:n:1?ate=quantos|Subtexto=Subtexto|intervalo
+tx_corta|Cortar texto|texto:Texto original*:a;modo:Modo de corte:o:antes:antes=Obter texto antes da marca,depois=Obter texto depois da marca,entre=Obter texto entre duas marcas;inicio:Primeira marca*:t;fim:Segunda marca:t?modo=entre;ignorar:Ignorar maiúsculas:b|TextoCortado=Texto cortado;Achou=Marca encontrada|
+tx_preenche|Preencher texto|texto:Texto a preencher:t;lado:Preencher:o:esquerda:esquerda=À esquerda,direita=À direita;com:Texto de preenchimento*:t:0;total:Comprimento total*:n:10|TextoPreenchido=Texto preenchido|
+tx_apara|Aparar texto|texto:Texto a aparar*:a;o_que:O que aparar:o:ambos:ambos=Espaços do início e do fim,inicio=Espaços do início,fim=Espaços do fim|TextoAparado=Texto aparado|
+tx_inverte|Inverter texto|texto:Texto a inverter*:a|TextoInvertido=Texto invertido|
+tx_caixa|Alterar maiúsculas e minúsculas|texto:Texto*:a;para:Converter em:o:maiusculas:maiusculas=MAIÚSCULAS,minusculas=minúsculas,titulo=Iniciais Maiúsculas,frase=Como em uma frase|TextoConvertido=Texto|
+tx_num|Converter texto em número|texto:Texto*:t|TextoComoNumero=Número|conversao
+num_tx|Converter número em texto|numero:Número*:n;casas:Casas decimais:n:2;milhar:Usar separador de milhar:b:true|NumeroFormatado=Texto|conversao
+tx_data|Converter texto em data e hora|texto:Texto*:t;custom:O formato é personalizado:b;formato:Formato:t:yyyyMMdd?custom=true|TextoComoData=Data e hora|conversao
+data_tx|Converter data e hora em texto|data:Data e hora*:v;usar:Formato a usar:o:padrao:padrao=Padrão,custom=Personalizado;padrao:Formato padrão:o:curta:curta=Data abreviada,longa=Data por extenso,hora_curta=Hora abreviada,hora_longa=Hora completa,completa_curta=Data por extenso e hora abreviada,completa=Data por extenso e hora completa,geral_curta=Data e hora abreviadas,geral=Data abreviada e hora completa,ordenavel=Data e hora ordenável?usar=padrao;formato:Formato personalizado:t:dd/MM/yyyy?usar=custom|DataFormatada=Texto|conversao
+tx_aleatorio|Criar texto aleatório|maiusculas:Usar letras maiúsculas:b:true;minusculas:Usar letras minúsculas:b:true;digitos:Usar dígitos:b:true;simbolos:Usar símbolos:b;minimo:Tamanho mínimo*:n:6;maximo:Tamanho máximo*:n:10|TextoAleatorio=Texto aleatório|intervalo
+tx_une|Unir texto|lista:Lista a unir*:v;com:Delimitador:o:nenhum:nenhum=Nenhum,padrao=Padrão,custom=Personalizado;padrao:Delimitador padrão:o:espaco:espaco=Espaço,tab=Tabulação,linha=Nova linha?com=padrao;vezes:Vezes:n:1?com=padrao;custom:Delimitador personalizado:t?com=custom|TextoUnido=Texto unido|
+tx_divide|Dividir texto|texto:Texto a dividir*:a;com:Tipo de delimitador:o:padrao:padrao=Padrão,custom=Personalizado,colunas=Larguras fixas;padrao:Delimitador padrão:o:espaco:espaco=Espaço,tab=Tabulação,linha=Nova linha?com=padrao;vezes:Vezes:n:1?com=padrao;custom:Delimitador personalizado:t?com=custom;regex:É uma expressão regular:b?com=custom;larguras:Larguras:t?com=colunas|TextoDividido=Lista de texto|regex
+tx_analisa|Analisar texto|texto:Texto a analisar*:a;busca:Texto a localizar*:t;regex:É uma expressão regular:b;inicio:Começar na posição:n:0;primeira:Só a primeira ocorrência:b:true;ignorar:Ignorar maiúsculas:b|Posicao=Posição;Achado=Texto encontrado|regex,intervalo
+tx_troca|Substituir texto|texto:Texto original*:a;busca:Texto a localizar*:t;regex:Usar expressões regulares:b;ignorar:Ignorar maiúsculas:b;por:Substituir por:t;escapes:Ativar sequências de escape:b|TextoSubstituido=Texto|regex
+tx_escapa|Escapar texto para expressão regular|texto:Texto a escapar*:t|TextoEscapado=Texto escapado|
+tx_entidades|Reconhecer entidades no texto|texto:Texto*:a;tipo:Tipo de entidade:o:data:data=Data e hora,dimensao=Dimensão,temperatura=Temperatura,moeda=Moeda,intervalo=Intervalo de números,numero=Número,ordinal=Ordinal,porcentagem=Porcentagem,telefone=Telefone,email=E-mail,ip=Endereço IP,mencao=Menção,hashtag=Hashtag,url=URL,guid=GUID,texto_citado=Texto entre aspas|Entidades=Tabela de entidades|
+html_cria|Criar conteúdo HTML|html:Conteúdo:html|ConteudoHtml=HTML|
+# Data e hora|calendar_ltr
+data_soma|Adicionar à data e hora|data:Data e hora*:v;valor:Adicionar*:n:1;unidade:Unidade:o:dias:segundos=Segundos,minutos=Minutos,horas=Horas,dias=Dias,meses=Meses,anos=Anos|DataResultante=Data e hora|conversao
+data_menos|Subtrair datas|a:Da data*:v;b:Subtrair a data*:v;unidade:Obter diferença em:o:dias:segundos=Segundos,minutos=Minutos,horas=Horas,dias=Dias|Diferenca=Diferença|conversao
+data_agora|Obter data e hora atuais|o_que:Recuperar:o:tudo:tudo=Data e hora atuais,data=Só a data atual;fuso:Fuso horário:fuso|DataAtual=Data e hora|
+# Criptografia|lock_closed
+hash_tx|Gerar hash do texto|algoritmo:Algoritmo:o:sha256:sha256=SHA256,sha384=SHA384,sha512=SHA512;codificacao:Codificação:cod:utf8;texto:Texto*:a|Hash=Hash|falhou
+hash_arq|Gerar hash do arquivo|algoritmo:Algoritmo:o:sha256:sha256=SHA256,sha384=SHA384,sha512=SHA512;arquivo:Arquivo*:arq|Hash=Hash|nao_encontrado
+hmac_tx|Gerar hash do texto com chave|algoritmo:Algoritmo:o:sha256:sha256=HMAC SHA256,sha384=HMAC SHA384,sha512=HMAC SHA512;codificacao:Codificação:cod:utf8;texto:Texto*:a;chave:Chave*:senha|Hash=Hash|falhou
+hmac_arq|Gerar hash do arquivo com chave|algoritmo:Algoritmo:o:sha256:sha256=HMAC SHA256,sha384=HMAC SHA384,sha512=HMAC SHA512;arquivo:Arquivo*:arq;chave:Chave*:senha|Hash=Hash|nao_encontrado
+aes_tx|Criptografar texto com AES|texto:Texto*:a;chave:Chave de criptografia*:senha;tamanho:Tamanho da chave:o:256:128=128 bits,192=192 bits,256=256 bits;preenche:Preenchimento:o:pkcs7:nenhum=Nenhum,pkcs7=PKCS7,zeros=Zeros,ansi=ANSI X9.23,iso=ISO 10126;sal:Usar sal:b:true;vetor:Vetor de inicialização (Base64):t|Cifrado=Texto criptografado;Sal=Sal;Vetor=Vetor|cripto
+aes_volta|Descriptografar texto com AES|texto:Texto criptografado*:a;chave:Chave de criptografia*:senha;tamanho:Tamanho da chave:o:256:128=128 bits,192=192 bits,256=256 bits;preenche:Preenchimento:o:pkcs7:nenhum=Nenhum,pkcs7=PKCS7,zeros=Zeros,ansi=ANSI X9.23,iso=ISO 10126;sal:Sal:t;vetor:Vetor de inicialização (Base64)*:t|Decifrado=Texto|cripto
+aes_arq|Criptografar do arquivo com AES|arquivo:Arquivo*:arq;chave:Chave de criptografia*:senha;tamanho:Tamanho da chave:o:256:128=128 bits,192=192 bits,256=256 bits;preenche:Preenchimento:o:pkcs7:nenhum=Nenhum,pkcs7=PKCS7,zeros=Zeros,ansi=ANSI X9.23,iso=ISO 10126;sal:Usar sal:b:true;vetor:Vetor de inicialização (Base64):t|Cifrado=Texto criptografado;Sal=Sal;Vetor=Vetor|cripto,nao_encontrado
+aes_arq_volta|Descriptografar para arquivo com AES|texto:Texto criptografado*:a;chave:Chave de criptografia*:senha;tamanho:Tamanho da chave:o:256:128=128 bits,192=192 bits,256=256 bits;preenche:Preenchimento:o:pkcs7:nenhum=Nenhum,pkcs7=PKCS7,zeros=Zeros,ansi=ANSI X9.23,iso=ISO 10126;sal:Sal:t;vetor:Vetor de inicialização (Base64)*:t;arquivo:Gravar em*:arq;existe:Se o arquivo existir:o:nada:nada=Não fazer nada,sobrescrever=Sobrescrever|ArquivoDecifrado=Arquivo|cripto,falhou
+# XML|code
+xml_le|Ler XML do arquivo|arquivo:Arquivo XML*:arq;codificacao:Codificação:cod:utf8|DocumentoXml=Documento XML|nao_encontrado,xml
+xml_grava|Gravar XML em arquivo|xml:Documento XML*:v;arquivo:Arquivo XML*:arq;formatar:Formatar com recuo:b:true;codificacao:Codificação:cod:utf8||xml,falhou
+xml_xpath|Executar expressão XPath|xml:Documento XML*:v;xpath:Consulta XPath*:t;primeiro:Obter só o primeiro valor:b|ResultadoXPath=Resultado|xml
+xml_atrib|Obter atributo do elemento XML|xml:Documento XML*:v;xpath:Caminho do elemento:t;nome:Nome do atributo*:t;como:Obter como:o:texto:texto=Texto,numero=Número,logico=Valor lógico,data=Data e hora|ValorDoAtributo=Valor|xml,atributo,conversao
+xml_atrib_def|Definir atributo do elemento XML|xml:Documento XML*:var;xpath:Caminho do elemento:t;nome:Nome do atributo*:t;valor:Valor:t||xml
+xml_atrib_tira|Remover atributo do elemento XML|xml:Documento XML*:var;xpath:Caminho do elemento:t;nome:Nome do atributo*:t||xml,atributo
+xml_valor|Obter valor do elemento XML|xml:Documento XML*:v;xpath:Caminho do elemento:t;como:Obter como:o:texto:texto=Texto,numero=Número,logico=Valor lógico,data=Data e hora|ValorDoElemento=Valor|xml,conversao
+xml_valor_def|Definir valor do elemento XML|xml:Documento XML*:var;xpath:Caminho do elemento:t;valor:Valor:t||xml
+xml_insere|Inserir elemento XML|xml:Documento XML*:var;xpath:Caminho do elemento pai:t;elemento:Novo elemento*:a||xml
+xml_tira|Remover elemento XML|xml:Documento XML*:var;xpath:Caminho do elemento*:t||xml

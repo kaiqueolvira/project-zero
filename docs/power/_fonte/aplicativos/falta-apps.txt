@@ -1,0 +1,778 @@
+
+
+
+## Power Fx: operadores e identificadores
+Validação de tipo `Fonte@{...}`: confere o registro contra a fonte de dados
+Nomes repetidos: o nome lógico aparece entre parênteses para diferenciar
+
+## Power Fx: tipos de dados, tabelas e valores dinâmicos
+Inteiros exatos: até ±9.007.199.254.740.991 (2^53−1); inteiros de 64 bits devem ir como texto
+Tipo Decimal: base 10, até 28 dígitos; ainda não disponível em canvas
+Tipo Hyperlink: texto com link
+Tipo Record reference: referência a registro de busca polimórfica
+Tipo Void: retorno de função de comportamento sem valor
+URI interno de mídia: `appres://blobmanager/...` para recurso do app ou foto capturada
+Data como número: `Value(data)` dá milissegundos desde 1/1/1970 UTC
+Conversão de hora Unix: multiplicar ou dividir por 1.000
+Dynamic, campo com nome inválido: usar aspas simples
+Dynamic, conversão explícita: Boolean, Value, Text, DateValue, TimeValue, DateTimeValue, GUID, 
+Dynamic, vetor: `Index` pega um item; `Table` gera coluna `Value`; `ForAll` cria tabela tipada
+
+## Power Fx: funções de tabela e registro
+Summarize: agrupa e calcula agregados em uma chamada, usando `ThisGroup` e `As nome`; pode dele
+
+## Power Fx: gravação em dados e coleções
+IsType: testa a que tabela a referência pertence
+
+## Power Fx: texto
+HashTags: extrai as marcas `#...` de um texto
+Language: etiqueta BCP-47 do usuário, como `pt-BR`
+
+## Power Fx: números e trigonometria
+Cot: cotangente em radianos
+Atan2: ângulo a partir de (x, y)
+Acot: arco cotangente
+Float: texto para Float (listada para canvas; a página da função avisa que o suporte ainda está
+Dec2Hex: número para hexadecimal de 40 bits, com largura opcional
+Hex2Dec: hexadecimal para número, com complemento de dois
+
+## Power Fx: data e hora
+TimeZoneOffset: minutos entre UTC e a hora local
+Calendar.MonthsLong / MonthsShort: nomes dos meses no idioma local
+Calendar.WeekdaysLong / WeekdaysShort: nomes dos dias da semana
+Clock.AmPm / AmPmShort: marcas AM/PM do idioma (vazio em relógio de 24 h)
+Clock.IsClock24: diz se o local usa 24 horas
+
+## Power Fx: lógica, blank e erros
+FirstError e AllErrors: dados do erro com Kind, Message, Source, Observed e Details (HttpStatus
+ErrorKind de dados: Conflict, ConstraintViolation, CreatePermission, DeletePermission, EditPerm
+Gerenciamento de erros por fórmula: ligado por padrão em apps novos; chave em Settings > Update
+
+## Power Fx: telas, controles, avisos e ambiente do app
+Copy: copia texto para a área de transferência
+Download: baixa arquivo de um endereço
+Print: abre a impressão do navegador com a tela atual; não funciona no celular nem imprime vári
+PDF: gera PDF de tela, galeria ou contêiner com Size, DPI (padrão 96), Margin, Orientation e Ex
+Assert: confere condição em Test Studio, com mensagem
+SetProperty: simula entrada em controle, só em Test Studio
+Host.BrowserUserAgent: texto do navegador
+Host.OSType: sistema operacional
+Host.SessionID: identificador da sessão
+Host.Version: versão do player; blank no Studio
+Host.OfflineEnabled: diz se o app está com offline ligado
+
+## Power Fx: JSON, tipos, cores, IA, sinais e armazenamento loc
+ParseJSON com tipo: devolve valor tipado; campo extra é ignorado e o ausente vira blank
+ColumnNames: nomes dos campos de um registro Dynamic
+Column: valor de um campo Dynamic pelo nome em texto
+Type: define tipo próprio (em App.Formulas com `:=`, ou dentro de ParseJSON)
+RecordOf: tipo de um registro a partir de tipo de tabela
+AISentiment: devolve Positive, Neutral ou Negative
+AISummarizeRecord: resume um registro do Dataverse
+Connection.Connected: há rede ou não
+Connection.Metered: conexão tarifada ou não
+
+## Studio: barra de comandos, painéis e tela de desenho
+Barra com seleção múltipla: mostra só comandos comuns aos controles escolhidos
+Voltar: fecha a sessão e volta ao hub
+Imagem de fundo da tela: envio de arquivo
+Desbloquear propriedades avançadas: necessário em cartões gerados
+Ação embutida Modelos: em tela vazia, aplica um layout pronto; some depois de haver conteúdo
+Ação embutida Layout de galeria: troca o layout direto na tela
+Ação embutida Layout de formulário: rótulo acima (vertical) ou à esquerda (horizontal)
+Reordenar campos arrastando, na ação embutida de tabela
+Ação embutida Copilot: sugere fórmulas e formatação para o controle
+
+## Studio: árvore, variáveis, pesquisa e mídia
+Árvore, aba Componentes: criar e reutilizar componentes
+Navegar para StartScreen: menu `...` do App
+Painel Pesquisa: procura em telas, controles, fórmulas, variáveis, coleções, dados, mídia, flux
+Pesquisa por categoria: filtro com uma ou mais; padrão Todas
+Pesquisa, diferenciar maiúsculas
+Pesquisa, palavra inteira
+Pesquisa, expressão regular
+Pesquisa, substituir em todo o app
+Resultado de definição: abre o painel do objeto achado
+Resultado de ocorrência: abre a propriedade na barra de fórmulas
+Painel Mídia: envia imagem, vídeo e áudio; 64 MB por arquivo e 200 MB no total
+Remover mídia do app
+
+## Studio: barra de fórmulas
+Formatar texto: quebra e recua a fórmula
+Remover formatação: volta a uma linha
+Números de linha: na janela separada
+Localizar na fórmula: Ctrl+F, com maiúsculas, palavra inteira e regex
+Substituir na fórmula: Ctrl+H, um ou todos
+Localizar com texto já selecionado: preenche a busca
+Comentário de código: `//` e `/* */`
+Barra em janela separada: acompanha a seleção do Studio e sincroniza
+Fixar a janela separada: mantém o controle atual ao trocar a seleção
+Indicador Synced: mostra que a janela separada está ligada ao Studio
+Atalhos avançados da barra: Enter aceita e quebra linha; chave nas configurações
+Gerar fórmula por comentário: Tab aceita
+
+## Studio: atalhos de teclado
+Ctrl+S: salvar
+Ctrl+Shift+S ou Alt+P: salvar como
+Ctrl+Shift+P: salvar e abrir publicação
+F12: baixar o arquivo .msapp
+Alt+I: abrir Inserir
+Tab: próximo controle
+Shift+F11: foco na barra de ações embutidas
+F2: renomear na árvore; Esc: cancelar
+Ctrl+Shift+setas: mudar tamanho aos poucos
+Ctrl+B: alternar níveis de negrito
+Ctrl+I: itálico
+Ctrl+U: sublinhado
+Alt ou Ctrl+Shift segurado: usar o controle sem sair do desenho; durante arraste, ignora encaix
+Ctrl+F fora da barra: painel Pesquisa; Ctrl+Shift+F dentro da barra
+Ctrl+H fora da barra: substituir no app; Ctrl+Shift+H dentro da barra
+F1: ajuda
+Ctrl+F6 e Ctrl+Shift+F6: região seguinte e anterior da página
+
+## Propriedades comuns dos controles clássicos
+Reset: volta ao padrão quando fica verdadeiro
+Tooltip: dica ao passar o mouse
+DelayOutput: espera meio segundo após digitar
+AutoHeight: altura acompanha o conteúdo (rótulo e texto HTML)
+WidthFit: cartão cresce para ocupar a linha
+HoverFill, HoverColor, HoverBorderColor: estado com o mouse em cima
+PressedFill, PressedColor, PressedBorderColor: estado pressionado
+DisabledFill, DisabledColor, DisabledBorderColor: estado desativado
+FocusedBorderColor e FocusedBorderThickness: contorno de foco
+SelectionColor e SelectionFill: item selecionado em listas
+LineHeight: distância entre linhas
+Live: aviso de mudança ao leitor de tela (Off, Polite, Assertive)
+AcceptsFocus / TabIndex: participação na navegação por teclado (0 participa, −1 não)
+ContentLanguage: idioma do conteúdo
+
+## Controles clássicos: exibição, entrada e botões
+Rótulo, Overflow: barra de rolagem quando o texto não cabe
+Rótulo, Role: papel semântico (como Título 1)
+Entrada de texto, EnableSpellCheck: corretor do navegador
+Entrada de texto, VirtualKeyboardMode: teclado de texto ou numérico em tela de toque
+Editor de texto rico: negrito, itálico, sublinhado, cor e realce, tamanho, listas, links, limpa
+Editor de texto rico, HtmlText: saída em HTML
+Editor de texto rico, EnableSpellCheck
+Botão, AutoDisableOnSelect: trava enquanto a ação roda
+Botão, Pressed: verdadeiro enquanto pressionado
+Caixa de seleção, visual: CheckboxSize, CheckboxBackgroundFill, CheckboxBorderColor, CheckmarkF
+Alternância, cores: TrueFill, FalseFill, TrueHoverFill, FalseHoverFill, HandleFill
+Lista suspensa, seta: ChevronFill e ChevronBackground
+Caixa de combinação, DisplayFields: campos mostrados em cada item
+Caixa de combinação, InputTextPlaceholder e OnNavigate
+Caixa de combinação como seletor de pessoas: nome, foto e segundo texto
+Botões de opção, visual: RadioSize, RadioBackgroundFill, RadioBorderColor, RadioSelectionFill
+Controle deslizante, visual: HandleSize, HandleFill, HandleHoverFill, HandleActiveFill, RailFil
+Seletor de data, IsEditable, StartOfWeek e DateTimeZone (Local ou UTC)
+Seletor de data, IconFill, IconBackground e InputTextPlaceholder
+Temporizador no Studio: só anda na visualização
+Entrada por caneta: Mode Draw ou Erase; Image traz o desenho
+Entrada por caneta: ShowControls, SelectionThickness, Color e Size do traço
+
+## Controles clássicos: mídia, arquivos e gráficos
+Imagem, FlipHorizontal e FlipVertical
+Imagem, ImageRotation: nenhuma, 90° horário, 90° anti-horário, 180°
+Imagem, ApplyEXIFOrientation: respeita a orientação da foto
+Imagem, Transparency: de 0 a 1
+Imagem, CalculateOriginalDimensions: libera OriginalHeight e OriginalWidth
+Imagem, AutoDisableOnSelect
+Áudio e vídeo: Media de arquivo, HTTPS ou YouTube (vídeo)
+Áudio e vídeo, Loop, AutoStart, AutoPause, Start, StartTime, ShowControls
+Áudio e vídeo, estado: Paused e Time
+Áudio e vídeo, eventos: OnStart, OnPause, OnEnd
+Vídeo, ClosedCaptionsUrl: legendas WebVTT por HTTPS
+Adicionar imagem, ChangePictureText, Error e UseMobileCamera
+Anexos, limites: MaxAttachments e MaxAttachmentSize em MB
+Anexos, eventos: OnAddFile, OnRemoveFile, OnUndoRemoveFile
+Anexos, textos: AddAttachmentText, MaxAttachmentsText, NoAttachmentsText
+Câmera: Photo com até 640 x 480 px
+Câmera, Camera e AvailableDevices: escolhe a câmera
+Câmera, Stream, StreamRate (100 a 3.600.000 ms) e OnStream
+Câmera, Brightness e Contrast
+Microfone: Audio gravado (3gp no Android, AAC no iOS, OGG no navegador)
+Microfone, Mic, OnStart e OnStop
+Visualizador de PDF (experimental): Document, Page, PageCount, CurrentPage
+Visualizador de PDF, Zoom e ActualZoom
+Visualizador de PDF, busca: FindText, FindNext, FindPrevious, CurrentFindText
+Visualizador de PDF, teclas: J e N descem página, K sobe, R gira 90°
+Leitor de código de barras: modos automático, escolher na tela e vários
+Leitor, Barcodes: tabela com Value e Type
+Leitor, BarcodeType, PreferFrontCamera, BeepOnScan, VibrateOnScan
+Leitor, OnScan, OnChange e OnCancel
+Scanner de código de barras (aposentado): Value, Type, FlashlightEnabled
+Scanner web (experimental): Codabar, Code39, Code128, EAN, I2of5, UPC; ShowLiveBarcodeDetection
+Exportar: salva a coleção de Data em arquivo local
+Importar: carrega o arquivo exportado para uma coleção
+Gráficos de colunas e linhas: GridStyle, Markers, XLabelAngle, YLabelAngle, ItemColorSet
+
+## Controles clássicos: contêineres, tabela, cartão e tela
+Contêiner simples, restrições: não aceita tabela de dados, PDF nem scanner web
+Contêiner automático, DropShadow e raio por canto
+Contêiner em grade (prévia): Rows, Columns, Gap, Padding
+Contêiner em grade, filhos: início e fim de linha e coluna
+Contêiner em grade, sombra: None, Light, Medium, Heavy
+Tabela de dados, largura das colunas: usuário ajusta, sem salvar
+Tabela de dados, cabeçalho: HeadingColor, HeadingFill, HeadingFont, HeadingFontWeight, HeadingS
+Tabela de dados, linhas: SelectedColor, SelectedFill, HoverColor, HoverFill
+Coluna da tabela: DisplayName, FieldDisplayName, Text, Order, Width, AutoWidth
+Coluna da tabela, IsHyperlink: valor clicável, com OnSelect para navegar
+Cartão sem campo: DataField em blank não grava
+Tela, LoadingSpinner e LoadingSpinnerColor: indicador de carga
+
+## Controles geoespaciais e realidade mista
+Objeto 3D: mostra .glb, .obj ou .stl, com giro e zoom
+Objeto 3D, pinos por coordenadas: ItemsLabels, PinsX, PinsY, PinsZ, ShowPins, MaxPins
+Objeto 3D, botão de voltar ao início, AltText e cor de fundo
+Objeto 3D, eventos: OnModelLoad, OnChange, OnSelect
+
+## Controles modernos (Fluent 2)
+Ligar controles modernos e temas: Settings > Updates > New
+Atualizar controle para a versão nova: aviso no controle e botão Update
+Converter controles Fluent antigos em modernos: comando de atualização
+Propriedades comuns modernas: Font, Size, Color, FontWeight, Italic, Underline, Strikethrough, 
+BasePaletteColor: troca a cor-base só naquele controle
+Anexos: arrastar e soltar arquivos na área do controle
+Anexos, AcceptedFileTypes: extensões aceitas
+Anexos, MaxAttachments e MaxAttachmentSize
+Anexos, DropZoneVisibility: Auto, Visible, Hidden, Hover
+Anexos, ShowFooter: contagem, não salvos e botão de anexar
+Anexos, saídas: Attachments, AttachmentsCount, IsUploading, LastAddedFile, LastRemovedFile, Las
+Anexos, eventos: OnAddFile, OnRemoveFile, OnUndoRemoveFile, OnSelect, OnError
+Avatar: Name (gera iniciais), Image, Badge de presença, Shape, OnSelect
+Avatar, Appearance: Brand, Neutral, Colorful e cores nomeadas
+Grupo de avatares (prévia): ItemName, ItemImage, ItemInitials, ItemPresence, ItemColor, ItemToo
+Grupo de avatares, Layout Stack ou Spread, Gap, MaxInlineItems (padrão 5), AvatarSize
+Grupo de avatares, excedente: contagem ou ícone que abre a lista
+Etiqueta (Badge): Content, Icon, IconPosition
+Etiqueta, Appearance: Filled, Ghost, Outline, Tint
+Etiqueta, Shape: Circular, Rounded, Square
+Etiqueta, Intent: Neutral, Highlight, Informative, Positive, Attention, Caution, Urgent, Critic
+Trilha de navegação (prévia): Items com Key, Value e Icon; SelectedItem e ActiveItem
+Trilha, estilo próprio do item ativo e menu de excedentes
+Botão, Icon, IconStyle (Outline, Filled), IconRotation e Layout (IconBefore, IconAfter, IconOnl
+Cartão: Title, Subtitle, Description, Image, HeaderImage, Direction, ImagePosition, DropShadow
+Cartão, cores e tamanhos por texto: título, subtítulo e descrição
+Galeria de cartões (prévia): Items com Title, Subtitle, Description, Image, HeaderImage
+Galeria de cartões, GroupBy: divide em grupos
+Galeria de cartões, seleção: Selectable, SelectMultiple, ShowSelector, Selected, SelectedItems
+Galeria de cartões, grade: MinCardWidth (padrão 240), MaxColumns, Gap, CardHeight
+Galeria de cartões, imagem: CardImagePlacement, CardImagePosition, CardImageRatio
+Galeria de cartões, LoadingStateText e EmptyStateText
+Caixa de combinação, MultiValueDelimiter e AllowExternalSelectedItems
+Caixa de combinação, Required, ValidationState e DelayOutput
+Seletor de data, StartDate, EndDate, StartOfWeek, DateTimeZone, IsEditable, Placeholder
+Aparência de campos: FilledDarker (padrão), FilledLighter, Outline
+Faceta (prévia): painel de filtros por até cinco campos, com FilteredItems
+Faceta, tipos de campo: escolha, sim/não, faixa de número, faixa de data
+Faceta, Limpar tudo, Heading e campos recolhíveis
+Formulário moderno, saídas: Mode, Unsaved, Updates, Valid, Error, ErrorKind, LastSubmit
+Cabeçalho: Title, Logo, foto do usuário, Style, OnSelectLogo, LogoTooltip, LogoMaxHeight
+Botão de informação: Content em balão ao clicar
+Link: Text, Url (bloqueia protocolos perigosos), Wrap, AutoHeight, Type Default ou Subtle
+Cartão de métrica (prévia): Title, DisplayText, Description, TrendValue, TrendText, TrendType
+Cartão de métrica, faixa de destaque: HighlightPosition e HighlightColor
+Entrada numérica: Min, Max, Step, Precision (Auto, 0 a 3 casas), botões de mais e menos
+Entrada numérica, ValidationState e HintText
+Persona (prévia): Name, Caption, Details, Image, Presence, OutOfOffice, TextPosition
+Barra de progresso: Value, Max, Indeterminate, ProgressColor (Brand, Success, Warning, Error), 
+Girador: Label, LabelPosition, Appearance Primary ou Inverted
+Lista de abas: Items, Default, Selected, OnChange
+Lista de abas, Alignment (Start, Center, End) e Appearance (Transparent, Subtle, Underline, Fil
+Entrada de texto, TriggerOutput: Keypress, FocusOut, Delayed
+Grade de dados, Searchable, SearchText e DelegateSearch
+Grade de dados, Sortable: ordena pelo cabeçalho
+Grade de dados, Pagination None, Auto ou Number; PageSize (100 se inválido)
+Grade de dados, seleção: SelectMultiple, ShowSelector, Selected, SelectedItems
+Grade de dados, tipos de coluna: Text, Number, Phone, Email, URL, Button, Image
+Grade de dados, coluna: HeaderText, Width (padrão 150), Text, Visible, Icon
+Grade de dados, saídas: CurrentPage, ItemsCount, AllItemsLoaded
+Grade de dados, ShowAIRowSummary: resumo por IA
+Tabela moderna (obsoleta, migrar até 1/6/2027): ReflowBehavior vira lista abaixo de 480 px, Ena
+Resposta do Copilot (prévia): pergunta fixa com resposta gerada
+
+## Objeto App, fórmulas nomeadas e funções do usuário
+App.OnError: trata erros não capturados com FirstError e AllErrors; vazio mostra a faixa padrão
+App.BackEnabled: liga ou desliga o gesto de voltar do aparelho
+App.ConfirmExit e ConfirmExitMessage: pergunta antes de fechar; não aparece no Studio
+App.StudioVersion: versão em texto que publicou o app
+App.SizeBreakpoints: larguras de corte; padrão 600, 900, 1200 (tablet) e 1200, 1800, 2400 (tele
+Função do usuário: `Nome(Param: Tipo): Tipo = expressão;`, sem recursão
+Função de comportamento: `: Void = { ações };` aceita Set, Collect e outras ações
+Tipo do usuário: `Nome := Type(...)`, com registro, tabela e RecordOf
+Separadores por idioma: com vírgula decimal, lista usa `;` e encadeamento usa `;;`
+Nomes de funções, propriedades e enums ficam em inglês em qualquer idioma
+
+## Variáveis e coleções
+Remover variável: some quando nenhuma fórmula a cria
+Nomes reservados: ActiveScreen, Width, Height, Theme, Testing e outros do App
+
+## Telas e modelos de tela
+Tela de boas-vindas: cabeçalho e blocos com imagem, título e descrição
+Cabeçalho e tabela
+Pedido de aprovação: formulário com botão Enviar e lista de etapas (Name, Title, Status, Curren
+Layout Tela dividida: duas metades de 50%; empilha no telefone
+Layout Barra lateral: lateral fixa, cabeçalho e corpo
+
+## Layout responsivo
+Arrastar um controle com fórmula de posição troca a fórmula por número fixo
+Contêiner automático, Justify: Start, Center, End, Space between
+Contêiner automático, Align: Start, Center, End, Stretch
+Contêiner automático, Wrap: quebra para nova linha ou coluna e ignora o Align dos filhos
+Contêiner automático, Overflow horizontal e vertical: ocultar ou rolar
+Filho: largura ou altura flexível, com Fill portions
+Filho: largura e altura mínimas
+Ordem dos filhos: segue a árvore; arrastar na tela fica bloqueado
+Contêiner automático não aceita tabela de dados, gráficos nem adicionar imagem
+Screen.Orientation: Layout.Vertical ou Layout.Horizontal
+Screen.Size: Small 1, Medium 2, Large 3, ExtraLarge 4
+
+## Galerias
+Editar o modelo: lápis no canto; mudança vale para todos os itens
+ThisItem.IsSelected: destaca o item selecionado
+AllItems e AllItemsCount: itens carregados, com valores dos controles internos
+Transition: Pop, Push ou None ao passar o mouse
+DelayItemLoading, LoadingSpinner e LoadingSpinnerColor
+ItemAccessibleLabel: descrição de cada item
+Galeria aninhada: galeria dentro de galeria (não coberta pelo Test Studio)
+Limites: não aceita formulário, PDF, Power BI, texto rico, scanner web nem tela rolável dentro
+
+## Formulários e cartões
+Reordenar campos: arrastar ou mover para cima e para baixo
+Recolher e expandir todos os campos no painel
+Ajuste automático de posição dos cartões (Snap to columns)
+Redimensionar cartão e controles sem desbloquear
+WidthFit: cartão ocupa o espaço livre da linha
+Desbloquear cartão: libera DataField, Update, Default e troca de controles
+Cartão personalizado: sem ligação a campo
+Unsaved: há mudanças não salvas
+
+## Componentes e bibliotecas
+Criar componente na aba Componentes, com tela própria e tamanho
+Mudança na definição atualiza todas as instâncias do app
+Inserir instância pelo menu Inserir, categoria Personalizado
+Propriedade personalizada: nome de exibição, nome, descrição, tipo, definição e tipo de dado
+Propriedade de dados, entrada: app envia valor ao componente
+Propriedade de dados, saída: componente devolve valor
+Propriedade de função, entrada ou saída: calcula com parâmetros
+Propriedade de ação: função com efeitos, chamada pelo app
+Propriedade de evento: app define o que roda quando o componente avisa
+Parâmetros: tipo, obrigatório e valor padrão
+OnReset: roda com Reset(instância)
+Disparar OnReset quando a entrada muda: caixa na propriedade
+Acessar o escopo do app: libera globais, coleções, controles e tabelas ao componente
+Escopo fechado: Set e Collect ficam só na instância
+Biblioteca de componentes: arquivo próprio com telas só para teste
+Permitir personalização: chave por componente da biblioteca
+Importar da biblioteca: escolher um, vários ou todos os componentes
+Verificar atualizações da biblioteca e revisar notas de versão
+Criar cópia local de componente da biblioteca: deixa de receber atualizações
+Biblioteca em uso não pode ser excluída
+Exportar e importar componentes por arquivo (aposentado, ainda pode ser ligado)
+
+## Temas
+Painel Temas: escolhe tema pronto para todo o app
+Bloquear cor primária (prévia): cor-base entra exata na paleta
+Fonte padrão do tema
+Torção e Vibração: −100 a 100
+Paleta de 16 cores: troca de cor por posição e botão Reset
+Prévia dos controles antes de criar
+Copiar tema em YAML
+Colar tema em YAML: nome repetido é renomeado
+Temas clássicos (aposentados): ligar em Updates > Retired > Keep classic themes
+
+## Dados e conexões
+Recomendação: até 10 conectores e 20 referências de conexão por app
+Renomear fonte baseada em ação: evita quebrar fórmulas
+Fonte Excel: exige dados formatados como tabela
+Criar e editar tabela no designer sem sair do Studio
+Aviso de delegação: sublinhado azul na fórmula
+Delegáveis em Filter e LookUp: comparações, And, Or, Not, In, StartsWith, EndsWith, IsBlank, Tr
+Ordenação delegável: Sort por uma coluna e SortByColumns
+Limites de consulta: dois níveis de LookUp e 20 tabelas juntas
+Campo deve ficar à esquerda na comparação
+
+## Mídia no app
+Enviar imagem, vídeo ou áudio pelo painel Mídia
+Inserir mídia na tela a partir do painel
+Usar mídia por URL HTTPS aberta
+Mostrar em galeria imagens vindas de caminhos em tabela
+
+## Power Automate no Studio
+Painel Power Automate: fluxos do app e do ambiente
+Criar fluxo de modelo ou do zero em janela no Studio
+Adicionar fluxo existente com gatilho do Power Apps
+Chamar fluxo na fórmula: `Fluxo.Run(parâmetros)` e usar a resposta
+Editar, atualizar e remover fluxo pelo menu `...`
+
+## Criação de apps e página inicial
+Menu lateral: Início, Criar, Aprender, Planos, Apps, Hub de IA, Mais e Power Platform
+Fixar, desafixar e reordenar páginas do menu lateral
+Descobrir tudo: lista completa de páginas
+Pesquisa de apps, modelos e ajuda
+App a partir de arquivo Excel ou CSV: até 5 GB; cria tabela e mostra as 20 primeiras linhas
+Ajustar nome e tipo das colunas antes de criar o app
+Criar tabelas novas e gerar o app
+Excluir app: apaga também para quem recebeu
+
+## Configurações do app
+Ícone: lista pronta ou imagem própria, cor de fundo e cor do ícone
+Salvamento automático: a cada dois minutos
+Limite de linhas de dados: 500 por padrão
+Depurar app publicado: inclui fórmulas no monitor
+Ligar a propriedade App.OnStart
+Bloquear proporção: desligado junto com Ajustar à tela
+Bloquear orientação
+Mostrar a área de notificações do celular
+Otimizar aparência incorporada: alinha acima à esquerda quando embutido
+Atualizações: chaves em abas Novo, Prévia, Experimental e Aposentado, com busca
+Suporte: versão do Studio, ID da sessão e copiar detalhes
+
+## Visualizar, salvar, publicar e versões
+Visualizar em aparelho: tablets, telefones e tamanho personalizado, com moldura
+Visualizar na web: preencher a janela ou tamanho da tela de desenho
+Alternar orientação na visualização: travado se a orientação estiver bloqueada
+Publicar com descrição da versão
+Exportar pacote: por recurso, Atualizar ou Criar novo, com comentário
+Link direto com parâmetros: lidos por Param
+
+## Compartilhar e colaborar
+Comentário em tela ou controle: botão direito > Novo comentário
+Comentário: editar e excluir
+Comentário: resolver, reabrir, excluir a conversa
+
+## Verificador do app e acessibilidade
+Erro: borda de foco com espessura 0
+Aviso: áudio ou vídeo sem legendas
+Aviso: gráfico sem rótulos ou mídia e caneta sem controles visíveis
+Aviso: HTML em controle que não é texto HTML
+Aviso: início automático de áudio ou vídeo
+Dica: tela com nome padrão
+Dica: controle de estado sem texto de valor
+Dica: TabIndex maior que 0
+Dica: caneta sem outro meio de entrada
+Navegação por teclado melhorada (experimental): priorizar filhos e permitir foco nos filhos
+
+## Monitor ao vivo
+Detalhe do evento: abas com visão geral, fórmula, pedido e resposta
+Cor na linha para erro e aviso
+Baixar eventos em .json ou .csv
+Carregar .json salvo para análise
+
+## Test Studio
+Abrir por Ferramentas avançadas; o app precisa estar salvo
+Suíte de testes: agrupa casos, rodados em ordem com o mesmo estado
+Caso de teste: nome, descrição e passos
+Gravar: usa o app publicado e gera passos; regravar troca os antigos
+Inserir passo acima: vazio, Assert, SetProperty, Select ou Trace
+Editar fórmula e descrição do passo
+Assert: condição e mensagem de falha
+Rodar caso ou suíte: marca verde por passo; mostra a mensagem do erro
+OnTestCaseStart, OnTestCaseComplete e OnTestSuiteComplete
+TestCaseInfo e resultados: nome, descrição e ID do caso e da suíte
+Limites: sem componentes, galerias aninhadas, mídia nem coluna de pessoa
+
+## Código do app
+Ver código do controle e filhos em YAML: botão direito > View code
+Copiar código do controle
+Colar código: cria o controle depois de validar
+Localizar no código: Ctrl+F
+Arquivos .pa.yaml dentro do .msapp: um do App e um por tela, só leitura
+
+## Copilot e IA na criação
+Criar tabelas e app por conversa
+Agente de autoria: mostra um plano, pede aprovação e monta o app (prévia)
+Ideias: texto comum vira filtro e ordenação em galeria, lista e rótulo
+Sugestão de campos: até 10 colunas para formulário, galeria ou tabela
+Renomear controles com sugestão em lote (prévia); fórmulas acompanham
+Controle Copilot (sem novas inserções desde 2/2/2026)
+Controle Resposta do Copilot (retirado desde 2/2/2026)
+Microsoft Copilot para usuários do app (prévia)
+Criar agente a partir do app
+
+## Offline, celular e formulário do SharePoint
+Detectar conexão: Connection.Connected e Connection.Metered
+Otimizar para aparelhos (prévia): filtra controles nativos no menu Inserir
+Abrir app por código QR
+
+## Model-driven: designer de app e navegação
+Painel Automação: fluxos de processo do app
+Seletor de tamanho da prévia, zoom e ajustar à tela
+Página personalizada
+Página de recurso web
+Página por link
+Página gerada por descrição
+Mostrar Início, Recentes e Fixados: ligados por padrão
+Grupos recolhíveis: desligado por padrão
+Editar tabela e exibição sem sair do designer
+Recursos por app: notificações, abas fixas no celular, barra móvel, preenchimento por IA e outr
+Validar app: lista componentes ausentes (designer clássico)
+
+## Model-driven: páginas personalizadas
+Página de tela inteira, diálogo central, diálogo lateral ou painel lateral
+Controles aceitos: subconjunto com texto, data, botão, listas, contêineres, galeria, formulário
+Navigate para outra página personalizada pelo nome
+Navigate para exibição padrão ou específica da tabela
+Navigate para formulário padrão ou específico do registro
+Navigate para formulário novo, com ou sem valores iniciais
+Param("etn") e Param("id"): tabela e registro recebidos
+Back: volta à página anterior ou fecha o diálogo
+Notify: aviso acima da página
+App de tela incorporado em formulário, com o registro atual
+
+## Model-driven: criar exibições
+Nova exibição com nome e descrição
+Coluna de tabela relacionada
+Remover coluna
+Reordenar: arrastar, mover para esquerda ou direita
+Largura: arrastar a borda
+Ordenar por uma coluna ou várias com Shift
+Ordenar por, depois por: no painel de propriedades
+Filtro por coluna: operador e valor
+Construtor de filtros: linhas, grupos E/OU e tabela relacionada
+Agrupar e desagrupar condições; recolher grupo
+Sugestão de colunas por IA
+
+## Model-driven: propriedades do controle de grade
+Edição na grade: desligada por padrão
+Filtro no cabeçalho: ligado por padrão
+Ordenação no cabeçalho: ligada por padrão
+Agrupamento por coluna: desligado por padrão
+Totais: soma, mínimo, máximo, média; desligado por padrão
+Reordenar colunas na grade
+Selecionar faixa de células e copiar para o Excel
+Barra de letras no rodapé: desligada por padrão
+Ícone do estado da linha na edição: inválida, salvando
+Ícone do tipo de dado no cabeçalho: desligado por padrão
+Comportamento em tela estreita: Reflow, só grade ou só lista
+Lista: avatar, número de colunas (padrão 3), faixas alternadas e rótulos
+Grade aninhada: linhas relacionadas ao expandir
+Grade editável clássica (obsoleta): agrupar por, filtro e barra alfanumérica
+
+## Model-driven: ações do usuário na grade
+Curinga `*` no início ou fim da busca
+Rolagem infinita
+Barra de letras: filtra pela primeira coluna ordenada
+Cabeçalho, filtrar por: operadores conforme o tipo
+Filtro por vários valores
+Filtro de pesquisa relacionada: lista de até 100 com sugestões
+Filtro de data: em, antes, depois, últimos e próximos períodos
+Filtro por tipo de atividade
+Agrupar por: uma coluna; data por dia, semana, mês, trimestre ou ano
+Desagrupar; o agrupamento não fica salvo na exibição
+Totais no rodapé da coluna; não ficam salvos
+Mover coluna e largura no cabeçalho
+Editar colunas: adicionar, remover, mover, restaurar padrão
+Editar colunas: um nível de tabela relacionada
+Editar filtros: linha, grupo, tabela relacionada (até 10 níveis), restaurar padrão
+Asterisco no nome: exibição alterada e não salva
+Salvar alterações na exibição atual
+Salvar como nova exibição pessoal
+Definir exibição atual como minha padrão
+Voltar à exibição padrão do sistema
+Baixar FetchXML da exibição
+Mostrar como: grade, calendário ou outro controle
+Calendário: dia, semana e mês
+Calendário: detalhe em janela, abrir registro e excluir
+Calendário: criar item na data
+Mostrar gráfico ao lado da grade
+
+## Model-driven: criar formulários
+Formulário de criação rápida: painel lateral
+Formulário de exibição rápida: dados do registro relacionado, só leitura
+Formulário de cartão: dados compactos para telas pequenas
+Designer: Salvar, Publicar, Desfazer, Refazer
+Designer: painéis Colunas, Componentes, Árvore, Bibliotecas e Regras de negócio
+Designer: tamanho da prévia, zoom e ajustar à largura
+Mostrar ocultos na prévia
+Propriedades do formulário: título, descrição, largura máxima (1900 px), mostrar imagem
+Criar coluna nova no designer
+Coluna: largura em colunas da seção, altura em linhas, usar o espaço livre
+Coluna: trocar o componente por web, telefone e tablet
+Mover coluna, seção e aba: arrastar ou recortar e colar
+Cabeçalho: até quatro colunas visíveis; painel com as demais, que pode ser ocultado
+Árvore: seleciona inclusive itens ocultos
+Eventos com JavaScript: ao carregar, ao salvar e ao mudar
+Ordem dos formulários e formulário de reserva
+Formulário ativo ou inativo
+Salvamento automático: ligado; grava 30 segundos após a mudança e ao sair
+
+## Model-driven: componentes de formulário
+Subgrade: usuário troca exibição (todas ou escolhidas)
+Subgrade: caixa de busca, que pode ser oculta
+Subgrade: só gráfico, gráfico padrão e troca de gráfico
+Subgrade: 2 a 250 linhas
+Exibição rápida: um ou mais formulários conforme a tabela relacionada
+Pesquisa: exibição padrão, troca de exibição, sem recentes
+Pesquisa: criar e editar em diálogo
+Componente de formulário: edita registro relacionado dentro do formulário
+Linha do tempo: 10 registros por vez, até 50
+Linha do tempo: tipos atividades, notas e publicações
+Linha do tempo: painel de filtro, entrada rápida e ordem padrão
+Calendário: colunas de início, fim, descrição e duração
+Texto rico: barra configurável, limite de tamanho de imagem ajustável
+Entrada por caneta: desenhar e apagar
+Caixa de seleção e conjunto de opções
+Avaliação por estrelas: só em número inteiro
+Recurso web de HTML ou imagem
+
+## Model-driven: regras de negócio
+Instantâneo da regra em imagem
+Ação: recomendação com lâmpada e botão de aplicar
+Validar, ativar e desativar; editar exige desativar
+
+## Model-driven: barra de comandos
+Locais: grade principal, formulário principal, subgrade, exibição associada e ações rápidas
+Tipos: comando, menu, grupo e botão dividido
+Comando: rótulo, ícone, dica com título e descrição, texto de acessibilidade, ordem
+Reordenar comandos arrastando
+Ação por fórmula Power Fx
+Ação por função JavaScript
+Visível sempre ou por fórmula
+Self.Selected: Item, AllItems, State, Unsaved
+AutoSave: grava o formulário antes da ação; ligado por padrão
+Patch no registro selecionado
+Confirm e Notify no comando
+Navigate para página, exibição ou formulário
+
+## Model-driven: usar formulário e registros
+Trocar de app pelo nome no topo
+Recolher o menu lateral
+Recentes: abrir e fixar
+Fixados: abrir e desafixar
+Criação rápida pelo `+`
+Navegar pela lista de registros ao lado do formulário
+Edição em massa: dois ou mais registros no mesmo formulário
+Pesquisa relacionada: novo registro e trocar exibição
+Pesquisa relacionada: filtrar por tipo de tabela
+Pesquisa relacionada: começa com; `*` para conter
+Pesquisa avançada em janela
+Campo com vários registros de várias tabelas (PartyList)
+Detectar duplicados ao criar, editar ou importar
+Mesclar dois registros de conta, contato ou cliente potencial, escolhendo o principal
+Conexão entre registros com papel
+
+## Model-driven: linha do tempo
+Buscar na linha do tempo
+Filtrar por tipo de registro e de atividade
+Filtrar por situação: ativa, atrasada, fechada
+Filtrar por vencimento e data de alteração: 24 horas, 7 e 30 dias
+Limpar filtros; ícone escuro indica filtro ativo
+Lembrar meus filtros
+Expandir ou recolher tudo ou um item
+Ações ao passar o mouse conforme o tipo
+Ordenar do mais novo ou do mais antigo
+Atualizar a linha do tempo
+Densidade: espaçosa ou compacta
+E-mails em conversa
+Ler e-mail na própria linha
+Restaurar configurações padrão
+
+## Model-driven: painéis e gráficos
+Painel do sistema e painel pessoal
+Layouts: 2, 3, 3 com larguras variadas ou 4 colunas
+Permitir trocar a exibição: não, todas ou escolhidas
+Permitir trocar o gráfico
+Definir painel como padrão
+Várias séries e até duas categorias
+Empilhado e 100% empilhado: barra, coluna e área
+Primeiros ou últimos N itens
+Agrupar data por período
+Exportar e importar gráfico em arquivo
+Gráfico pessoal e do sistema
+Painel interativo de vários fluxos: quatro layouts, visão padrão ou em blocos
+Painel interativo de fluxo único: lista à esquerda, filtros e blocos à direita
+Filtro visual: clicar no gráfico filtra tudo
+Filtro global e de período; limpar tudo
+Visualizar a exibição no Power BI
+
+## Model-driven: fluxo de processo de negócio
+Barra de etapas no topo do formulário
+Abrir etapa e preencher os passos
+Próxima etapa: exige os passos obrigatórios
+Prender a etapa no lado direito
+Trocar entre processos simultâneos no mesmo registro
+Designer: etapa com nome e categoria
+Designer: passo ligado a coluna, obrigatório ou não
+Designer: condição que divide o caminho
+Designer: fluxo de trabalho ao entrar, sair ou no processo todo
+Designer: validar, salvar rascunho, ativar
+Designer: instantâneo em imagem e minimapa
+Limites: 10 processos ativos por tabela, 30 etapas e cinco tabelas por processo
+Situação final: concluído ou abandonado
+
+## Model-driven: pesquisa
+Caixa de busca global no topo de todas as páginas
+Até três buscas recentes e sete registros recentes
+Sugestões a partir de três letras, tolerando um erro
+Página de resultados por relevância, com aba por tabela
+Aba principal: 20 melhores resultados agrupados por tabela
+Destaque do trecho encontrado
+Facetas por tabela: até quatro colunas, configuráveis pelo usuário
+Busca rápida em várias tabelas: até 10, em grupos
+Busca avançada: escolher tabela e abrir o editor de filtros
+Busca avançada clássica (obsoleta): critérios, colunas, ordem, salvar exibição
+
+## Model-driven: Excel, modelos e relatórios
+Planilha estática só da página atual
+Baixar modelo Excel com exibição e colunas escolhidas
+Importar: permitir duplicados ou não
+Importar: chave alternativa para atualizar
+Acompanhar andamento da importação
+Modelos de documento Excel e Word
+Relatório: rodar com filtro
+Assistente de relatório: tabela, filtros, agrupamento, colunas e gráfico
+
+## Model-driven: e-mail
+Escrever e-mail em janela ou página, com texto rico
+Até cinco e-mails abertos em janelas, que podem ser minimizadas
+Modelos: nome, pessoal ou da organização, categoria, idioma e texto dinâmico
+Inserir modelo no e-mail
+Assinatura com texto fixo ou dinâmico
+Anexos: vários; 5 MB cada por padrão
+
+## Model-driven: preferências e atalhos do usuário
+Página inicial: painel e aba padrão
+Linhas por página: 25 a 250
+Modo da busca avançada: simples ou detalhado
+Fuso horário e moeda
+Alto contraste
+Código do país no telefone
+Calendário padrão e horário de trabalho
+Formatos de número, moeda, hora e data
+Idioma da interface e da ajuda
+Modelos e assinaturas de e-mail nas preferências
+Densidade: confortável, intermediária ou compacta (prévia)
+Visual novo: barra flutuante, sombras e campos Fluent
+Central de notificações: sino com contagem, dispensar uma ou todas
+Aviso temporário: ligar, desligar e tempo em segundos
+Diálogo Sobre: versão e canal
+Atalho Ctrl+F6 e Ctrl+Shift+F6: regiões da página
+Atalhos da pesquisa relacionada: seta para baixo recentes, Enter abrir, setas detalhar
+Atalhos da grade editável: setas, Enter, espaço, F4 ou Alt+seta, Esc, Page Up e Page Down
+Atalhos do painel interativo: Enter, Tab, setas, Delete remove filtro
+Atalhos do editor: Ctrl+B, Ctrl+I, Ctrl+U, Ctrl+Z, Shift+Ctrl+Z, Alt+0 ajuda
+
+## Model-driven: tema, ajuda, idiomas e colaboração
+Tema moderno em XML: cor-base, fonte, vibração e torção de −100 a 100
+Trocar cores isoladas da paleta
+Logotipo e dica do logotipo
+Cores próprias do cabeçalho do app
+Tema clássico: clonar, mudar cores, pré-visualizar e publicar
+Ícone próprio por tabela
+Traduzir textos: exportar, preencher e importar
+Ajuda própria global ou por tabela
+Comentários em páginas e navegação
+Monitor do app: eventos de formulário, visibilidade e menus relacionados
+
+## Model-driven: IA, integrações e offline
+Filtrar a grade em linguagem comum
+Visualizar: gera gráfico da exibição, com troca de tipo e colunas e opção de salvar
+Resumo do registro no formulário ou na grade, com copiar e refazer
+Sugestão de preenchimento: aceitar uma ou todas, colar texto ou ler arquivo
+Chat do Copilot: perguntas prontas e `/` para escolher registro
+Destaques da linha do tempo
+Tarefas de agentes para revisar
+Rodar fluxo sobre linhas selecionadas
+
+## Autoavaliação

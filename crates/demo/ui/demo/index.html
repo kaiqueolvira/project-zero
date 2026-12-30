@@ -1,0 +1,14 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Demo</title><!--SO-->
+<link rel="stylesheet" href="/shared/fluent.css"></head><body><script type="module">
+import * as so from '/shared/so.js';
+const t = document.createElement('textarea'); t.className = 'input'; t.style.cssText = 'flex:1;margin:16px'; t.ariaLabel = 'Nota';
+const load = async () => { t.value = (await so.call('ler')).texto; };
+so.register({ id: 'gravar', label: 'Salvar', icon: 'save', key: 'ctrl+s', run: async () => { await so.call('gravar', { texto: t.value }); so.toast('Salvo'); } });
+so.register({ id: 'limpar', label: 'Limpar', icon: 'delete', run: async () => { if (await so.confirm('Limpar a nota?')) t.value = ''; } });
+let p = null; const saida = document.createElement('output');
+so.register({ id: 'resumir', label: 'Resumir', icon: 'text_bullet_list', keys: ['f8', { tecla: 'f9', quando: 'textarea' }], run: async () => { const meu = p = so.callIA('resumir', { pedido: t.value }, x => { if (p === meu) saida.value = x; }); try { const r = await meu.fim; if (p === meu) saida.value = r.texto; } finally { if (p === meu) p = null; } } });
+so.register({ id: 'parar', label: 'Parar', icon: 'stop', key: 'escape', run: () => p?.parar() });
+so.shell({ tabs: [{ label: 'Página Inicial', groups: [{ label: 'Arquivo', items: ['gravar', 'limpar'] }] }, { label: 'IA', groups: [{ label: 'Texto', items: ['resumir', 'parar'] }] }], content: t, status: saida,
+  preferencias: [{ name: 'autor', label: 'Autor', value: 'Eu' }] }); window.so = so;
+so.onExternalChange(load); load();
+</script></body></html>

@@ -1,0 +1,2 @@
+import { todas } from './util.mjs';
+await todas('diagramas', ['objetos', 'texto', 'inserir', 'extra', 'teclas', 'tipo', 'aparencia', 'graficos', 'saida', 'paginas', 'ligacoes', 'dados', 'organiza', 'equipe', 'formula', 'arquivo', 'tracos', 'atalhos', 'estencil', 'provas', 'planilha', 'impressao', 'formatos', 'saidas', 'processo', 'planta', 'cronograma', 'ajuste', 'exibir', 'revisao', 'detalhes', 'efeitos', 'lacunas', 'macros', 'objeto', 'cad']);

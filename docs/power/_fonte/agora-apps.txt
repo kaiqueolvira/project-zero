@@ -1,0 +1,1085 @@
+## Power Fx: operadores e identificadores
+~? Identificador entre aspas simples: nomes com espaço ou caractere especial (`'Account Name'`); aspas simples internas são dobradas — existe, sem teste próprio
+~12 Texto com várias linhas: quebras de linha dentro da string são mantidas, também na interpolação — existe, sem teste próprio
+~14 Separador decimal: varia com o idioma do autor (ponto ou vírgula) — decimal sempre com ponto na fórmula
+~15 Parênteses: precedência e agrupamento — existe, sem teste próprio
+~19 Operador `/`: divisão — existe, sem teste próprio
+~23 Operador `<>`: diferente — existe, sem teste próprio
+~25 Operadores `<` e `<=`: menor, menor ou igual — existe, sem teste próprio
+~27 Operador `&&` ou `And`: E lógico — existe, sem teste próprio
+~28 Operador `||` ou `Or`: OU lógico — existe, sem teste próprio
+~29 Operador `!` ou `Not`: negação — existe, sem teste próprio
+~32 Desambiguação `Tabela[@Campo]`: pega o campo de um escopo de registro externo — só pelo As
+~33 Desambiguação `[@Nome]`: pega o valor global quando há campo homônimo — sem a forma [@Nome]
+ 34 Validação de tipo `Fonte@{...}`: confere o registro contra a fonte de dados
+~35 Separador de lista: `,` ou `;` quando o decimal é vírgula — só vírgula
+~36 Encadeamento de ações: `;` ou `;;` quando o decimal é vírgula — só ponto e vírgula
+~39 Operador `ThisRecord`: registro atual em ForAll, Filter, With, Sum e afins (opcional para campos) — existe, sem teste próprio
+~41 Operador `Parent`: propriedades do contêiner; `Parent.Parent` não é aceito — existe, sem teste próprio
+~44 Nome de exibição e nome lógico: o editor sugere o nome de exibição; o lógico também é aceito se digitado — só o nome lógico
+ 45 Nomes repetidos: o nome lógico aparece entre parênteses para diferenciar
+~46 Fórmula independente de idioma: o app é salvo neutro e os separadores mudam conforme quem edita — separadores fixos, não mudam por idioma
+## Power Fx: tipos de dados, tabelas e valores dinâmicos
+~48 Tipo Boolean: verdadeiro/falso, com terceiro estado blank — existe, sem teste próprio
+~49 Tipo Choice: rótulo traduzível apoiado em número; compara-se pelo enum, não pelo rótulo — vira texto, sem enum da tabela
+~50 Tipo Yes/No: rótulo traduzível apoiado em booleano — só o booleano
+~51 Tipo Color: cor com canal alfa — existe, sem teste próprio
+~52 Tipo Currency: número de ponto flutuante com formato de moeda — número com formato
+~53 Tipo Date: data sem hora, no fuso do usuário — existe, sem teste próprio
+~54 Tipo DateTime: data e hora, no fuso do usuário — existe, sem teste próprio
+~55 Tipo Time: hora sem data — existe, sem teste próprio
+~56 Tipo Number (Float): dupla precisão IEEE 754, ±1,79769×10^308, 15 casas; é o único número em canvas hoje — existe, sem teste próprio
+ 57 Inteiros exatos: até ±9.007.199.254.740.991 (2^53−1); inteiros de 64 bits devem ir como texto
+ 58 Tipo Decimal: base 10, até 28 dígitos; ainda não disponível em canvas
+~59 Tipo GUID: identificador único — existe, sem teste próprio
+ 60 Tipo Hyperlink: texto com link
+~61 Tipo Image: URI de .jpeg, .png, .svg, .gif etc.; aceita recurso do app, web e `data:` base64 — existe, sem teste próprio
+~62 Tipo Media: URI de áudio ou vídeo — só imagem
+ 64 Tipo Record reference: referência a registro de busca polimórfica
+~66 Tipo Text: texto Unicode sem limite pré-definido — sem teste de limite
+ 67 Tipo Void: retorno de função de comportamento sem valor
+~68 Tipo Dynamic (antes UntypedObject): valor de tipo só conhecido em execução — acesso por ponto direto, sem tipo Dynamic separado
+~69 Valor blank: qualquer tipo aceita; equivale a null do banco — existe, sem teste próprio
+ 70 URI interno de mídia: `appres://blobmanager/...` para recurso do app ou foto capturada
+~71 Data local do usuário x independente de fuso: a primeira é convertida, a segunda aparece igual para todos — só local
+ 72 Data como número: `Value(data)` dá milissegundos desde 1/1/1970 UTC
+ 73 Conversão de hora Unix: multiplicar ou dividir por 1.000
+~74 Conversão automática de tipos: texto, número e booleano são convertidos quando o contexto permite — existe, sem teste próprio
+~75 Dynamic, acesso por ponto: campo inexistente devolve blank; sem sugestões no editor — campo ausente dá erro em vez de vazio
+ 76 Dynamic, campo com nome inválido: usar aspas simples
+ 77 Dynamic, conversão explícita: Boolean, Value, Text, DateValue, TimeValue, DateTimeValue, GUID, ColorValue, Table
+ 78 Dynamic, vetor: `Index` pega um item; `Table` gera coluna `Value`; `ForAll` cria tabela tipada
+## Power Fx: funções de tabela e registro
+~83 DropColumns: retira colunas — existe, sem teste próprio
+~85 ShowColumns: mantém só as colunas pedidas — existe, sem teste próprio
+~87 SortByColumns: ordena por uma ou várias colunas, cada qual com sua ordem — existe, sem teste próprio
+~88 Distinct: valores únicos de uma fórmula, em tabela de uma coluna; não delega — existe, sem teste próprio
+~89 First: primeiro registro; não delega — existe, sem teste próprio
+~90 FirstN: primeiros N registros (padrão 1) — só pelo aplicativo gerado
+~92 LastN: últimos N registros (padrão 1) — existe, sem teste próprio
+~93 Index: registro pela posição, começando em 1; erro fora do intervalo — existe, sem teste próprio
+~95 Ungroup: desfaz o agrupamento — existe, sem teste próprio
+ 96 Summarize: agrupa e calcula agregados em uma chamada, usando `ThisGroup` e `As nome`; pode delegar
+~100 Shuffle: embaralha a ordem dos registros — existe, sem teste próprio
+~102 Count: conta registros com número em tabela de uma coluna — existe, sem teste próprio
+~103 CountA: conta não blank (texto vazio entra na conta) — existe, sem teste próprio
+## Power Fx: gravação em dados e coleções
+~107 Clear: apaga todos os registros de uma coleção — existe, sem teste próprio
+~109 Patch para alterar: muda só os campos informados do registro base — existe, sem teste próprio
+~110 Patch para criar: usa Defaults(fonte) como base — existe, sem teste próprio
+~111 Patch em lote: recebe tabela de bases e tabela de mudanças — existe, sem teste próprio
+~112 Patch sem fonte: funde registros em memória — existe, sem teste próprio
+~113 Retorno do Patch: registro gravado, incluindo valores gerados pela fonte — existe, sem teste próprio
+~114 Update: troca o registro inteiro; campos ausentes ficam blank; RemoveFlags.All alcança todas as cópias — existe, sem teste próprio
+~115 UpdateIf: altera campos dos registros que atendem a cada condição — existe, sem teste próprio
+~116 Remove: apaga registro(s) ou tabela de registros; RemoveFlags.All apaga cópias repetidas — existe, sem teste próprio
+~117 RemoveIf: apaga registros que atendem às condições — existe, sem teste próprio
+~118 Refresh: relê a fonte de dados — existe, sem teste próprio
+~119 Revert: relê a fonte ou um registro e limpa seus erros — existe, sem teste próprio
+~120 Defaults: registro com os valores padrão da fonte (vazio se ela não informa) — existe, sem teste próprio
+~121 Choices: valores possíveis de coluna de escolha/busca; filtro opcional por início de texto; não delega — existe, sem teste próprio
+~122 Validate por coluna: confere um valor e devolve mensagem ou blank — existe, sem teste próprio
+~123 Validate por registro: confere as mudanças de um registro inteiro — existe, sem teste próprio
+~124 DataSourceInfo de coluna: DisplayName, MaxLength, MaxValue, MinValue, Required — existe, sem teste próprio
+~125 DataSourceInfo de tabela: AllowedValues, CreatePermission, DeletePermission, EditPermission, ReadPermission — só parte das informações
+~127 Relate: liga dois registros em relação 1:N ou N:N — existe, sem teste próprio
+~128 Unrelate: desfaz a ligação, sem apagar registros — existe, sem teste próprio
+~130 AsType: trata referência de registro como tabela específica — pesquisa aponta sempre para uma tabela
+ 131 IsType: testa a que tabela a referência pertence
+~132 Errors: tabela com Record, Column, Message e Error das últimas gravações — existe, sem teste próprio
+## Power Fx: texto
+~? Text com formato predefinido: DateTimeFormat LongDate, LongDateTime, LongDateTime24, LongTime, LongTime24, ShortDate, ShortDateTime, ShortDateTime24, ShortTime, ShortTime24, UTC — existe, sem teste próprio
+~136 Text com idioma: etiqueta de idioma do formato e do resultado (`[$-pt-BR]` no formato e 3º argumento) — existe, sem teste próprio
+ 141 HashTags: extrai as marcas `#...` de um texto
+~142 Left: caracteres do início — existe, sem teste próprio
+~144 Right: caracteres do fim — existe, sem teste próprio
+~145 Len: tamanho do texto; blank dá 0 — existe, sem teste próprio
+~146 Lower: tudo em minúsculas — existe, sem teste próprio
+~149 Replace: troca trecho por posição e quantidade — existe, sem teste próprio
+~? StartsWith: testa o início; não diferencia maiúsculas em coleções, Dataverse, SharePoint e SQL Server; texto vazio dá verdadeiro — existe, sem teste próprio
+~153 EndsWith: testa o fim, com a mesma regra do StartsWith — existe, sem teste próprio
+~155 TrimEnds: tira espaços só das pontas — existe, sem teste próprio
+~156 Char: caractere pelo código ASCII — existe, sem teste próprio
+~157 UniChar: caractere pelo código Unicode — existe, sem teste próprio
+~158 EncodeUrl: codifica para URL — existe, sem teste próprio
+~159 EncodeHTML: escapa caracteres para HTML — existe, sem teste próprio
+~160 PlainText: retira marcas HTML/XML e converte entidades comuns — existe, sem teste próprio
+~161 GUID: gera novo GUID v4 ou converte texto (com ou sem hífens) — existe, sem teste próprio
+ 162 Language: etiqueta BCP-47 do usuário, como `pt-BR`
+~164 Match: primeira ocorrência, com FullMatch, StartMatch e subgrupos nomeados — existe, sem teste próprio
+~? Opções de busca (MatchOptions): BeginsWith, Complete, Contains, EndsWith, IgnoreCase, Multiline, NumberedSubMatches (DotAll e FreeSpacing não valem em Power Apps) — existe, sem teste próprio
+~168 Regex, âncoras: `^`, `$`, `\b`, `\B`, lookahead `(?=)` `(?!)` e lookbehind `(?<=)` `(?<!)` — existe, sem teste próprio
+~169 Regex, classes: `.`, `[abc]`, `[^a]`, `\w`, `\d`, `\s`, negações e `\p{..}` — existe, sem teste próprio
+~170 Regex, quantificadores: `?`, `*`, `+`, `{n}`, `{n,}`, `{n,m}` e versões preguiçosas — existe, sem teste próprio
+~171 Regex, grupos: `(...)`, alternância, `(?<nome>...)` com `\k<nome>`, `(?:...)`, comentário `(?#...)`, opções `(?im)` — existe, sem teste próprio
+## Power Fx: números e trigonometria
+~172 Abs: valor absoluto — existe, sem teste próprio
+~173 Exp: e elevado ao número — existe, sem teste próprio
+~174 Ln: logaritmo natural — existe, sem teste próprio
+~175 Log: logaritmo em qualquer base (padrão 10) — existe, sem teste próprio
+~176 Power: potência — existe, sem teste próprio
+~177 Sqrt: raiz quadrada; negativo dá blank — existe, sem teste próprio
+~180 RoundDown: arredonda em direção a zero — existe, sem teste próprio
+~182 Int: inteiro abaixo (−4,3 vira −5) — existe, sem teste próprio
+~183 Trunc: corta a parte decimal (−4,3 vira −4) — existe, sem teste próprio
+~184 Rand: aleatório de 0 a menor que 1; só muda quando a fórmula é reavaliada — existe, sem teste próprio
+~185 RandBetween: inteiro aleatório entre dois limites, inclusive — existe, sem teste próprio
+~187 Average: média — existe, sem teste próprio
+~189 Min: menor valor — existe, sem teste próprio
+~190 StdevP: desvio padrão da população; não delega — existe, sem teste próprio
+~191 VarP: variância da população; não delega — existe, sem teste próprio
+~192 Pi: número π — existe, sem teste próprio
+~193 Sin: seno em radianos — existe, sem teste próprio
+~194 Cos: cosseno em radianos — existe, sem teste próprio
+~195 Tan: tangente em radianos — existe, sem teste próprio
+ 196 Cot: cotangente em radianos
+~197 Asin: arco seno — existe, sem teste próprio
+~198 Acos: arco cosseno — existe, sem teste próprio
+~199 Atan: arco tangente — existe, sem teste próprio
+ 200 Atan2: ângulo a partir de (x, y)
+ 201 Acot: arco cotangente
+~202 Degrees: radianos para graus — existe, sem teste próprio
+~203 Radians: graus para radianos — existe, sem teste próprio
+ 205 Float: texto para Float (listada para canvas; a página da função avisa que o suporte ainda está por vir)
+~206 Boolean: texto, número ou Dynamic para booleano — existe, sem teste próprio
+~207 IsNumeric: testa se é número — existe, sem teste próprio
+ 208 Dec2Hex: número para hexadecimal de 40 bits, com largura opcional
+ 209 Hex2Dec: hexadecimal para número, com complemento de dois
+~210 Aplicação em tabela: várias funções de número e texto aceitam tabela de uma coluna e devolvem coluna `Value` — só em algumas funções
+## Power Fx: data e hora
+~211 Now: data e hora atuais no fuso do usuário — existe, sem teste próprio
+~212 Today: data atual — existe, sem teste próprio
+~213 IsToday: testa se é hoje — existe, sem teste próprio
+~215 Time: monta hora, com milissegundos opcionais — existe, sem teste próprio
+~216 DateTime: monta data e hora — existe, sem teste próprio
+ 219 TimeZoneOffset: minutos entre UTC e a hora local
+~220 EDate: soma meses mantendo o dia (ajusta ao fim do mês) — existe, sem teste próprio
+~222 DateValue: texto para data, com idioma opcional — existe, sem teste próprio
+~223 TimeValue: texto para hora — existe, sem teste próprio
+~224 DateTimeValue: texto para data e hora — existe, sem teste próprio
+~225 Day: dia, 1 a 31 — existe, sem teste próprio
+~226 Month: mês, 1 a 12 — existe, sem teste próprio
+~227 Year: ano — existe, sem teste próprio
+~228 Hour: hora, 0 a 23 — existe, sem teste próprio
+~229 Minute: minuto, 0 a 59 — existe, sem teste próprio
+~230 Second: segundo, 0 a 59 — existe, sem teste próprio
+~231 Weekday: dia da semana; início configurável com StartOfWeek (Sunday a Saturday, MondayZero) — existe, sem teste próprio
+~232 WeekNum: semana do ano, 1 a 54, com início configurável — existe, sem teste próprio
+~233 ISOWeekNum: semana ISO 8601, sempre a partir de segunda — existe, sem teste próprio
+ 234 Calendar.MonthsLong / MonthsShort: nomes dos meses no idioma local
+ 235 Calendar.WeekdaysLong / WeekdaysShort: nomes dos dias da semana
+ 236 Clock.AmPm / AmPmShort: marcas AM/PM do idioma (vazio em relógio de 24 h)
+ 237 Clock.IsClock24: diz se o local usa 24 horas
+## Power Fx: lógica, blank e erros
+~240 And: todas verdadeiras — existe, sem teste próprio
+~241 Or: ao menos uma verdadeira — existe, sem teste próprio
+~242 Not: inverte — existe, sem teste próprio
+~245 IsBlank: testa blank ou texto vazio — existe, sem teste próprio
+~246 IsEmpty: testa tabela sem registros — existe, sem teste próprio
+~248 IsError: testa erro — existe, sem teste próprio
+~249 IsBlankOrError: testa blank ou erro — existe, sem teste próprio
+~250 Error: cria erro próprio ou repassa FirstError/AllErrors — sem função Error
+ 251 FirstError e AllErrors: dados do erro com Kind, Message, Source, Observed e Details (HttpStatusCode, HttpResponse)
+ ? ErrorKind de dados: Conflict, ConstraintViolation, CreatePermission, DeletePermission, EditPermission, GeneratedValue, MissingRequired, None, NotFound, ReadOnlyValue, Sync, Unknown, Validation
+~254 Faixa de erro padrão: erro não tratado aparece ao usuário no topo; o mesmo aviso não se repete em seguida — aviso flutuante, sem faixa no topo
+ 256 Gerenciamento de erros por fórmula: ligado por padrão em apps novos; chave em Settings > Updates > Retired
+## Power Fx: telas, controles, avisos e ambiente do app
+~259 Transições de tela: None (padrão), Fade, Cover, CoverRight, UnCover, UnCoverRight — existe, sem teste próprio
+~260 Launch: abre página ou outro app, com parâmetros por pares ou registro — existe, sem teste próprio
+~261 Destino do Launch: LaunchTarget New, Replace, Self ou nome próprio de aba — sempre no destino padrão
+~262 Param: lê parâmetro passado na abertura, sempre como texto; blank se ausente — existe, sem teste próprio
+~263 Exit: fecha o app; argumento opcional também sai da conta — existe, sem teste próprio
+~265 Confirm: caixa de confirmação com ConfirmButton, CancelButton, Title e Subtitle; devolve verdadeiro/falso — só a do editor, não a função
+ 266 Copy: copia texto para a área de transferência
+ 267 Download: baixa arquivo de um endereço
+ 268 Print: abre a impressão do navegador com a tela atual; não funciona no celular nem imprime várias páginas
+ ? PDF: gera PDF de tela, galeria ou contêiner com Size, DPI (padrão 96), Margin, Orientation e ExpandContainers (experimental)
+~271 Select: dispara o OnSelect de outro controle; aceita linha e controle filho de galeria; só na mesma tela — existe, sem teste próprio
+~272 SetFocus: põe o foco em Button, Icon, Image, Label ou TextInput da mesma tela — existe, sem teste próprio
+~273 EditForm: formulário em modo Edit — existe, sem teste próprio
+~274 NewForm: formulário em modo New — existe, sem teste próprio
+~275 ViewForm: formulário em modo View — existe, sem teste próprio
+~276 ResetForm: descarta mudanças e dispara OnReset — existe, sem teste próprio
+~280 UpdateContext: cria ou altera variáveis da tela atual — existe, sem teste próprio
+~281 Concurrent: roda fórmulas em paralelo, sem ordem garantida (mínimo duas) — existe, sem teste próprio
+~? Trace: registra mensagem no Monitor e nos testes; gravidade Information, Warning, Error, Critical; registro extra opcional — monitor mostra eventos, sem Trace próprio
+ 285 Assert: confere condição em Test Studio, com mensagem
+ 286 SetProperty: simula entrada em controle, só em Test Studio
+~287 User().Email: e-mail (UPN) do usuário — existe, sem teste próprio
+~288 User().FullName: nome completo — existe, sem teste próprio
+~289 User().Image: foto do usuário — sem foto
+ 291 Host.BrowserUserAgent: texto do navegador
+ 292 Host.OSType: sistema operacional
+ 293 Host.SessionID: identificador da sessão
+ 295 Host.Version: versão do player; blank no Studio
+ 296 Host.OfflineEnabled: diz se o app está com offline ligado
+## Power Fx: JSON, tipos, cores, IA, sinais e armazenamento local
+~298 JSON: transforma valor, registro ou tabela em texto JSON — sem as opções
+~? Opções do JSON: Compact (padrão), IndentFour, FlattenValueTables, IncludeBinaryData, IgnoreBinaryData, IgnoreUnsupportedTypes — só o padrão
+ 301 ParseJSON com tipo: devolve valor tipado; campo extra é ignorado e o ausente vira blank
+ 302 ColumnNames: nomes dos campos de um registro Dynamic
+ 303 Column: valor de um campo Dynamic pelo nome em texto
+ 304 Type: define tipo próprio (em App.Formulas com `:=`, ou dentro de ParseJSON)
+ 305 RecordOf: tipo de um registro a partir de tipo de tabela
+~306 Color: enum com 148 nomes CSS listados, incluindo Transparent — existe, sem teste próprio
+~310 AIClassify: classifica texto em categorias — existe, sem teste próprio
+~311 AIExtract: extrai entidades de um texto — existe, sem teste próprio
+~312 AIReply: redige resposta a uma mensagem — existe, sem teste próprio
+ 313 AISentiment: devolve Positive, Neutral ou Negative
+~314 AISummarize: resume texto — existe, sem teste próprio
+ 315 AISummarizeRecord: resume um registro do Dataverse
+~316 AITranslate: traduz texto para um idioma — existe, sem teste próprio
+ 320 Connection.Connected: há rede ou não
+ 321 Connection.Metered: conexão tarifada ou não
+~325 SaveData: grava coleção no aparelho com um nome; 1 MB no navegador e no Teams — existe, sem teste próprio
+~326 LoadData: recupera coleção gravada; opção para ignorar arquivo inexistente — existe, sem teste próprio
+~327 ClearData: apaga um nome gravado ou todos os do app — existe, sem teste próprio
+## Studio: barra de comandos, painéis e tela de desenho
+~? Barra de comandos contextual: muda conforme o objeto (App, tela, botão, forma, ícone, formulário, galeria, rótulo, texto, data) — faixa em abas, não muda por objeto
+ 329 Barra com seleção múltipla: mostra só comandos comuns aos controles escolhidos
+ 330 Voltar: fecha a sessão e volta ao hub
+~334 Menu Inserir na barra e no menu lateral, com categorias e controles populares — só na lateral
+~335 Inserir por clique ou arrastando para a tela — só por clique
+~336 Adicionar dados: tabela do ambiente, conector ou busca por nome — usa direto as tabelas do app Dados, sem painel
+~337 Nova tela: lista de layouts e modelos — poucos modelos
+~338 Cor de fundo da tela: cores padrão ou aba Personalizada — pela propriedade, sem abas de cor
+ 339 Imagem de fundo da tela: envio de arquivo
+~340 Ações do app: Propriedades, Comentários, Verificador, Compartilhar, Visualizar, Salvar, Publicar — faltam comentários, compartilhar e publicar
+~? Menu lateral de criação: Árvore, Inserir, Dados, Variáveis, Pesquisa, Temas, Mídia, Power Automate, Ferramentas avançadas, Configurações — só Árvore e Inserir
+~343 Seletor de telas: troca de tela no rodapé e mostra o caminho da seleção — pela árvore
+~345 Painel de propriedades, aba Exibição: opções gerais do objeto — painel único, sem abas
+~346 Painel de propriedades, aba Avançado: propriedades por Ação, Dados e Design, em pares nome/valor — painel único, sem abas
+ 347 Desbloquear propriedades avançadas: necessário em cartões gerados
+~352 Edição ao vivo: o app funciona durante o desenho; Alt faz o clique valer como usuário — só em Executar
+ 353 Ação embutida Modelos: em tela vazia, aplica um layout pronto; some depois de haver conteúdo
+ 354 Ação embutida Layout de galeria: troca o layout direto na tela
+ 355 Ação embutida Layout de formulário: rótulo acima (vertical) ou à esquerda (horizontal)
+~356 Ação embutida Dados e Campos: escolhe fonte e campos de galeria, tabela e formulário — pelo painel de propriedades
+ 357 Reordenar campos arrastando, na ação embutida de tabela
+ 358 Ação embutida Copilot: sugere fórmulas e formatação para o controle
+## Studio: árvore, variáveis, pesquisa e mídia
+ 360 Árvore, aba Componentes: criar e reutilizar componentes
+ 363 Navegar para StartScreen: menu `...` do App
+~367 Painel Variáveis: lista globais, de contexto e coleções, com valor, definição e usos — no monitor da execução, sem usos
+ 368 Painel Pesquisa: procura em telas, controles, fórmulas, variáveis, coleções, dados, mídia, fluxos e componentes
+ 369 Pesquisa por categoria: filtro com uma ou mais; padrão Todas
+ 370 Pesquisa, diferenciar maiúsculas
+ 371 Pesquisa, palavra inteira
+ 372 Pesquisa, expressão regular
+ 373 Pesquisa, substituir em todo o app
+ 374 Resultado de definição: abre o painel do objeto achado
+ 375 Resultado de ocorrência: abre a propriedade na barra de fórmulas
+ 376 Painel Mídia: envia imagem, vídeo e áudio; 64 MB por arquivo e 200 MB no total
+ 377 Remover mídia do app
+## Studio: barra de fórmulas
+~379 Ajuda da função: assinatura e destaque do argumento atual — sugere nomes, sem assinatura
+~380 Realce de sintaxe e sublinhado de erro — só o erro
+ 382 Formatar texto: quebra e recua a fórmula
+ 383 Remover formatação: volta a uma linha
+ 384 Números de linha: na janela separada
+ 385 Localizar na fórmula: Ctrl+F, com maiúsculas, palavra inteira e regex
+ 386 Substituir na fórmula: Ctrl+H, um ou todos
+ 387 Localizar com texto já selecionado: preenche a busca
+ 388 Comentário de código: `//` e `/* */`
+ 389 Barra em janela separada: acompanha a seleção do Studio e sincroniza
+ 390 Fixar a janela separada: mantém o controle atual ao trocar a seleção
+ 391 Indicador Synced: mostra que a janela separada está ligada ao Studio
+ 393 Atalhos avançados da barra: Enter aceita e quebra linha; chave nas configurações
+ 395 Gerar fórmula por comentário: Tab aceita
+~396 Criar fórmula por pedido em texto (prévia) — IA local; o teste só confere que veio resposta
+## Studio: atalhos de teclado
+ 397 Ctrl+S: salvar
+ 398 Ctrl+Shift+S ou Alt+P: salvar como
+ 399 Ctrl+Shift+P: salvar e abrir publicação
+ 400 F12: baixar o arquivo .msapp
+ 401 Alt+I: abrir Inserir
+~402 Ctrl+A: selecionar tudo — por botão e tecla, sem teste da tecla
+~403 Ctrl+X, Ctrl+C, Ctrl+V: recortar, copiar, colar — por botão; tecla sem teste
+~404 Ctrl+Z e Ctrl+Y: desfazer e refazer — por botão; tecla sem teste
+~405 Ctrl+= ou Ctrl+roda para cima: aumentar zoom — só por botão
+~406 Ctrl+- ou Ctrl+roda para baixo: reduzir zoom — só por botão
+~407 Ctrl+0: ajustar à janela — só por botão
+~408 F5: visualizar; Esc: sair da visualização ou de painel — Esc sem teste; falta F5
+ 409 Tab: próximo controle
+ 410 Shift+F11: foco na barra de ações embutidas
+ 413 F2: renomear na árvore; Esc: cancelar
+~414 Ctrl+G: agrupar ou desagrupar — só agrupar, por botão
+~415 Ctrl+] e Ctrl+[: trazer para frente, enviar para trás — só por botão
+~416 Ctrl+Shift+] e Ctrl+Shift+[: frente de tudo, fundo de tudo — só por botão
+~417 Shift+setas: mudar largura ou altura — Shift+setas move 10
+ 418 Ctrl+Shift+setas: mudar tamanho aos poucos
+ 419 Ctrl+B: alternar níveis de negrito
+ 420 Ctrl+I: itálico
+ 421 Ctrl+U: sublinhado
+ 422 Alt ou Ctrl+Shift segurado: usar o controle sem sair do desenho; durante arraste, ignora encaixes
+ 423 Ctrl+F fora da barra: painel Pesquisa; Ctrl+Shift+F dentro da barra
+ 424 Ctrl+H fora da barra: substituir no app; Ctrl+Shift+H dentro da barra
+ 425 F1: ajuda
+ 426 Ctrl+F6 e Ctrl+Shift+F6: região seguinte e anterior da página
+~427 Shift+F10: menu de contexto — só com o mouse
+## Propriedades comuns dos controles clássicos
+~430 DisplayMode: Edit, View ou Disabled — existe, sem teste próprio
+ 434 Reset: volta ao padrão quando fica verdadeiro
+ 436 Tooltip: dica ao passar o mouse
+ 437 DelayOutput: espera meio segundo após digitar
+ 441 AutoHeight: altura acompanha o conteúdo (rótulo e texto HTML)
+ 442 WidthFit: cartão cresce para ocupar a linha
+~443 PaddingTop, PaddingRight, PaddingBottom, PaddingLeft: respiros internos — só no contêiner
+~444 RadiusTopLeft, RadiusTopRight, RadiusBottomLeft, RadiusBottomRight: cantos arredondados — um raio para os quatro
+~446 BorderColor, BorderStyle (Solid, Dashed, Dotted, None) e BorderThickness: borda — existe, sem teste próprio
+ 447 HoverFill, HoverColor, HoverBorderColor: estado com o mouse em cima
+ 448 PressedFill, PressedColor, PressedBorderColor: estado pressionado
+ 449 DisabledFill, DisabledColor, DisabledBorderColor: estado desativado
+ 450 FocusedBorderColor e FocusedBorderThickness: contorno de foco
+ 451 SelectionColor e SelectionFill: item selecionado em listas
+~452 Font, Size, FontWeight (Bold, Semibold, Normal, Lighter): fonte — existe, sem teste próprio
+~453 Italic, Underline, Strikethrough: estilo do texto — falta tachado
+~454 Align (Left, Center, Right, Justify) e VerticalAlign (Top, Middle, Bottom) — existe, sem teste próprio
+ 455 LineHeight: distância entre linhas
+~456 Image e ImagePosition (Fill, Fit, Stretch, Tile, Center) — existe, sem teste próprio
+ 458 Live: aviso de mudança ao leitor de tela (Off, Polite, Assertive)
+ 459 AcceptsFocus / TabIndex: participação na navegação por teclado (0 participa, −1 não)
+ 460 ContentLanguage: idioma do conteúdo
+## Controles clássicos: exibição, entrada e botões
+~462 Rótulo, Wrap: quebra de linha — sem teste
+ 463 Rótulo, Overflow: barra de rolagem quando o texto não cabe
+ 464 Rótulo, Role: papel semântico (como Título 1)
+~466 Entrada de texto, Mode: SingleLine, Multiline, Password — existe, sem teste próprio
+~467 Entrada de texto, Format: Text ou Number — existe, sem teste próprio
+~468 Entrada de texto, HintText: dica em cinza — existe, sem teste próprio
+~469 Entrada de texto, MaxLength: limite de caracteres — existe, sem teste próprio
+~470 Entrada de texto, Clear: botão X, só em uma linha — existe, sem teste próprio
+ 471 Entrada de texto, EnableSpellCheck: corretor do navegador
+ 472 Entrada de texto, VirtualKeyboardMode: teclado de texto ou numérico em tela de toque
+ 474 Editor de texto rico: negrito, itálico, sublinhado, cor e realce, tamanho, listas, links, limpar formato
+ 475 Editor de texto rico, HtmlText: saída em HTML
+ 476 Editor de texto rico, EnableSpellCheck
+ 478 Botão, AutoDisableOnSelect: trava enquanto a ação roda
+ 479 Botão, Pressed: verdadeiro enquanto pressionado
+ 481 Caixa de seleção, visual: CheckboxSize, CheckboxBackgroundFill, CheckboxBorderColor, CheckmarkFill
+~483 Alternância, rótulos: TrueText, FalseText, ShowLabel, TextPosition — textos sem teste
+ 484 Alternância, cores: TrueFill, FalseFill, TrueHoverFill, FalseHoverFill, HandleFill
+ 486 Lista suspensa, seta: ChevronFill e ChevronBackground
+~487 Caixa de combinação: escolha única ou múltipla (SelectMultiple) com busca (IsSearchable, SearchFields) — existe, sem teste próprio
+ 489 Caixa de combinação, DisplayFields: campos mostrados em cada item
+ 490 Caixa de combinação, InputTextPlaceholder e OnNavigate
+ 491 Caixa de combinação como seletor de pessoas: nome, foto e segundo texto
+~492 Caixa de listagem: seleção única ou múltipla; Selected, SelectedItems, SelectedItemsText, ItemPaddingLeft — existe, sem teste próprio
+~493 Botões de opção: Layout vertical ou horizontal, Selected — horizontal sem teste
+ 494 Botões de opção, visual: RadioSize, RadioBackgroundFill, RadioBorderColor, RadioSelectionFill
+~495 Controle deslizante: Min, Max, Layout, ShowValue, ReadOnly — sem modo só leitura e vertical
+ ? Controle deslizante, visual: HandleSize, HandleFill, HandleHoverFill, HandleActiveFill, RailFill, RailHoverFill, ValueFill, ValueHoverFill
+~497 Avaliação por estrelas: Max, RatingFill, ReadOnly, ShowValue — sem modo só leitura
+~499 Seletor de data, faixa: StartYear e EndYear — usa datas de início e fim
+ 500 Seletor de data, IsEditable, StartOfWeek e DateTimeZone (Local ou UTC)
+ 501 Seletor de data, IconFill, IconBackground e InputTextPlaceholder
+~502 Temporizador: Duration em ms (até 24 h; padrão 60 s), Repeat, Start, AutoStart, AutoPause — repetição sem teste; falta AutoPause
+~503 Temporizador, eventos: OnTimerStart e OnTimerEnd; Value traz o tempo decorrido — só OnTimerEnd
+ 504 Temporizador no Studio: só anda na visualização
+ 505 Entrada por caneta: Mode Draw ou Erase; Image traz o desenho
+ 506 Entrada por caneta: ShowControls, SelectionThickness, Color e Size do traço
+~507 Ícone: Icon (biblioteca de ícones), Rotation, OnSelect — existe, sem teste próprio
+~508 Forma: setas e figuras geométricas com cor e clique — só retângulo e círculo
+## Controles clássicos: mídia, arquivos e gráficos
+~509 Imagem: arquivo do app, endereço HTTPS ou campo de dados — existe, sem teste próprio
+ 510 Imagem, FlipHorizontal e FlipVertical
+ 511 Imagem, ImageRotation: nenhuma, 90° horário, 90° anti-horário, 180°
+ 512 Imagem, ApplyEXIFOrientation: respeita a orientação da foto
+ 513 Imagem, Transparency: de 0 a 1
+ 514 Imagem, CalculateOriginalDimensions: libera OriginalHeight e OriginalWidth
+ 515 Imagem, AutoDisableOnSelect
+ 516 Áudio e vídeo: Media de arquivo, HTTPS ou YouTube (vídeo)
+ 517 Áudio e vídeo, Loop, AutoStart, AutoPause, Start, StartTime, ShowControls
+ 518 Áudio e vídeo, estado: Paused e Time
+ 519 Áudio e vídeo, eventos: OnStart, OnPause, OnEnd
+ 520 Vídeo, ClosedCaptionsUrl: legendas WebVTT por HTTPS
+ 522 Adicionar imagem, ChangePictureText, Error e UseMobileCamera
+~523 Anexos: anexar, baixar e excluir arquivos do registro — só uma imagem
+ 524 Anexos, limites: MaxAttachments e MaxAttachmentSize em MB
+ 525 Anexos, eventos: OnAddFile, OnRemoveFile, OnUndoRemoveFile
+ 526 Anexos, textos: AddAttachmentText, MaxAttachmentsText, NoAttachmentsText
+ 527 Câmera: Photo com até 640 x 480 px
+ 528 Câmera, Camera e AvailableDevices: escolhe a câmera
+ 529 Câmera, Stream, StreamRate (100 a 3.600.000 ms) e OnStream
+ 530 Câmera, Brightness e Contrast
+ 531 Microfone: Audio gravado (3gp no Android, AAC no iOS, OGG no navegador)
+ 532 Microfone, Mic, OnStart e OnStop
+ 533 Visualizador de PDF (experimental): Document, Page, PageCount, CurrentPage
+ 534 Visualizador de PDF, Zoom e ActualZoom
+ 535 Visualizador de PDF, busca: FindText, FindNext, FindPrevious, CurrentFindText
+ 536 Visualizador de PDF, teclas: J e N descem página, K sobe, R gira 90°
+ 537 Leitor de código de barras: modos automático, escolher na tela e vários
+ 538 Leitor, Barcodes: tabela com Value e Type
+ 539 Leitor, BarcodeType, PreferFrontCamera, BeepOnScan, VibrateOnScan
+ 540 Leitor, OnScan, OnChange e OnCancel
+ 541 Scanner de código de barras (aposentado): Value, Type, FlashlightEnabled
+ 542 Scanner web (experimental): Codabar, Code39, Code128, EAN, I2of5, UPC; ShowLiveBarcodeDetection
+ 543 Exportar: salva a coleção de Data em arquivo local
+ 544 Importar: carrega o arquivo exportado para uma coleção
+~545 Gráfico de colunas: NumberOfSeries, ItemsGap, MinimumBarWidth, MarkerSuffix, SeriesAxisMin, SeriesAxisMax — só tipo, rótulo e valor
+~546 Gráfico de linhas: NumberOfSeries, YAxisMin, YAxisMax — só tipo, rótulo e valor
+ 547 Gráficos de colunas e linhas: GridStyle, Markers, XLabelAngle, YLabelAngle, ItemColorSet
+~548 Gráfico de pizza: ShowLabels, LabelPosition, Explode, ItemBorderColor, ItemBorderThickness, ItemColorSet — sem teste do tipo
+## Controles clássicos: contêineres, tabela, cartão e tela
+ 552 Contêiner simples, restrições: não aceita tabela de dados, PDF nem scanner web
+~553 Contêiner horizontal: posiciona filhos em linha, sem X e Y — existe, sem teste próprio
+~554 Contêiner vertical: posiciona filhos em coluna — existe, sem teste próprio
+~555 Contêiner automático, Direction, Gap e Wrap — existe, sem teste próprio
+ 556 Contêiner automático, DropShadow e raio por canto
+ 557 Contêiner em grade (prévia): Rows, Columns, Gap, Padding
+ 558 Contêiner em grade, filhos: início e fim de linha e coluna
+ 559 Contêiner em grade, sombra: None, Light, Medium, Heavy
+~560 Tabela de dados: exibe registros só para leitura, sempre com uma linha selecionada — existe, sem teste próprio
+ 561 Tabela de dados, largura das colunas: usuário ajusta, sem salvar
+~562 Tabela de dados, NoDataText e Selected — existe, sem teste próprio
+ 563 Tabela de dados, cabeçalho: HeadingColor, HeadingFill, HeadingFont, HeadingFontWeight, HeadingSize
+ 564 Tabela de dados, linhas: SelectedColor, SelectedFill, HoverColor, HoverFill
+ 565 Coluna da tabela: DisplayName, FieldDisplayName, Text, Order, Width, AutoWidth
+ 566 Coluna da tabela, IsHyperlink: valor clicável, com OnSelect para navegar
+~567 Cartão: DataField, DisplayName, Required, Default, Update, Valid, Error — o formulário monta os campos sozinho
+ 568 Cartão sem campo: DataField em blank não grava
+~569 Tela: BackgroundImage, Fill, ImagePosition, Orientation, Width, Height, Size — existe, sem teste próprio
+~570 Tela, OnVisible: ação ao entrar — existe, sem teste próprio
+~571 Tela, OnHidden: ação ao sair — existe, sem teste próprio
+ 572 Tela, LoadingSpinner e LoadingSpinnerColor: indicador de carga
+## Controles geoespaciais e realidade mista
+ 589 Objeto 3D: mostra .glb, .obj ou .stl, com giro e zoom
+ 590 Objeto 3D, pinos por coordenadas: ItemsLabels, PinsX, PinsY, PinsZ, ShowPins, MaxPins
+ 591 Objeto 3D, botão de voltar ao início, AltText e cor de fundo
+ 592 Objeto 3D, eventos: OnModelLoad, OnChange, OnSelect
+## Controles modernos (Fluent 2)
+ 599 Ligar controles modernos e temas: Settings > Updates > New
+ 600 Atualizar controle para a versão nova: aviso no controle e botão Update
+ 601 Converter controles Fluent antigos em modernos: comando de atualização
+ ? Propriedades comuns modernas: Font, Size, Color, FontWeight, Italic, Underline, Strikethrough, Fill, bordas, raio por canto, Tooltip, AccessibleLabel, ContentLanguage
+ 603 BasePaletteColor: troca a cor-base só naquele controle
+ 604 Anexos: arrastar e soltar arquivos na área do controle
+ 605 Anexos, AcceptedFileTypes: extensões aceitas
+ 606 Anexos, MaxAttachments e MaxAttachmentSize
+ 607 Anexos, DropZoneVisibility: Auto, Visible, Hidden, Hover
+ 608 Anexos, ShowFooter: contagem, não salvos e botão de anexar
+ 609 Anexos, saídas: Attachments, AttachmentsCount, IsUploading, LastAddedFile, LastRemovedFile, LastSelectedFile, LastError
+ 610 Anexos, eventos: OnAddFile, OnRemoveFile, OnUndoRemoveFile, OnSelect, OnError
+ 611 Avatar: Name (gera iniciais), Image, Badge de presença, Shape, OnSelect
+ 612 Avatar, Appearance: Brand, Neutral, Colorful e cores nomeadas
+ 613 Grupo de avatares (prévia): ItemName, ItemImage, ItemInitials, ItemPresence, ItemColor, ItemTooltip
+ 614 Grupo de avatares, Layout Stack ou Spread, Gap, MaxInlineItems (padrão 5), AvatarSize
+ 615 Grupo de avatares, excedente: contagem ou ícone que abre a lista
+ 616 Etiqueta (Badge): Content, Icon, IconPosition
+ 617 Etiqueta, Appearance: Filled, Ghost, Outline, Tint
+ 618 Etiqueta, Shape: Circular, Rounded, Square
+ 619 Etiqueta, Intent: Neutral, Highlight, Informative, Positive, Attention, Caution, Urgent, Critical
+ 620 Trilha de navegação (prévia): Items com Key, Value e Icon; SelectedItem e ActiveItem
+ 621 Trilha, estilo próprio do item ativo e menu de excedentes
+~622 Botão, Appearance: Primary, Secondary, Outline, Subtle, Transparent — por cor e borda
+ 623 Botão, Icon, IconStyle (Outline, Filled), IconRotation e Layout (IconBefore, IconAfter, IconOnly)
+ 624 Cartão: Title, Subtitle, Description, Image, HeaderImage, Direction, ImagePosition, DropShadow
+ 625 Cartão, cores e tamanhos por texto: título, subtítulo e descrição
+ 626 Galeria de cartões (prévia): Items com Title, Subtitle, Description, Image, HeaderImage
+ 627 Galeria de cartões, GroupBy: divide em grupos
+ 628 Galeria de cartões, seleção: Selectable, SelectMultiple, ShowSelector, Selected, SelectedItems
+ 629 Galeria de cartões, grade: MinCardWidth (padrão 240), MaxColumns, Gap, CardHeight
+ 630 Galeria de cartões, imagem: CardImagePlacement, CardImagePosition, CardImageRatio
+ 631 Galeria de cartões, LoadingStateText e EmptyStateText
+~632 Caixa de seleção: Label, Checked, OnCheck, OnUncheck — como o clássico
+~633 Caixa de combinação: ItemDisplayText, SelectMultiple (padrão verdadeiro), IsSearchable, SearchText — como o clássico
+ 634 Caixa de combinação, MultiValueDelimiter e AllowExternalSelectedItems
+ 635 Caixa de combinação, Required, ValidationState e DelayOutput
+~636 Seletor de data, Format: LongAbbreviated, Short, Long ou texto livre como "dd/mm/yyyy" — formato fixo do sistema
+ 637 Seletor de data, StartDate, EndDate, StartOfWeek, DateTimeZone, IsEditable, Placeholder
+~638 Lista suspensa: Items, ItemDisplayText, Default, Selected, Required, ValidationState — como o clássico
+ 639 Aparência de campos: FilledDarker (padrão), FilledLighter, Outline
+ 640 Faceta (prévia): painel de filtros por até cinco campos, com FilteredItems
+ 641 Faceta, tipos de campo: escolha, sim/não, faixa de número, faixa de data
+ 642 Faceta, Limpar tudo, Heading e campos recolhíveis
+~643 Formulário moderno: edição ou exibição com DataSource, Item, DefaultMode e largura responsiva — como o clássico
+ 644 Formulário moderno, saídas: Mode, Unsaved, Updates, Valid, Error, ErrorKind, LastSubmit
+ 645 Cabeçalho: Title, Logo, foto do usuário, Style, OnSelectLogo, LogoTooltip, LogoMaxHeight
+~646 Ícone moderno: Icon do Fluent, IconStyle, IconColor, Rotation, OnSelect — usa os ícones Fluent, sem estilo cheio
+ 647 Botão de informação: Content em balão ao clicar
+ 648 Link: Text, Url (bloqueia protocolos perigosos), Wrap, AutoHeight, Type Default ou Subtle
+ 649 Cartão de métrica (prévia): Title, DisplayText, Description, TrendValue, TrendText, TrendType
+ 650 Cartão de métrica, faixa de destaque: HighlightPosition e HighlightColor
+ 651 Entrada numérica: Min, Max, Step, Precision (Auto, 0 a 3 casas), botões de mais e menos
+ 652 Entrada numérica, ValidationState e HintText
+ 653 Persona (prévia): Name, Caption, Details, Image, Presence, OutOfOffice, TextPosition
+ 654 Barra de progresso: Value, Max, Indeterminate, ProgressColor (Brand, Success, Warning, Error), Thickness, Shape
+~655 Grupo de opções: Items, ItemDisplayText, Default, Layout, Required, cores do círculo — como o clássico
+~656 Avaliação: Max, Step (Full, Half), Icon — só estrela inteira
+~657 Deslizante: Default, Min, Max, LayoutDirection, tamanhos Small, Medium, Large — só horizontal
+ 658 Girador: Label, LabelPosition, Appearance Primary ou Inverted
+ 659 Lista de abas: Items, Default, Selected, OnChange
+ 660 Lista de abas, Alignment (Start, Center, End) e Appearance (Transparent, Subtle, Underline, Filled)
+~661 Texto: Wrap, AutoHeight, Align, VerticalAlign, OnSelect — como o clássico
+~662 Entrada de texto, Type: SingleLine, Multiline, Password, Search — falta Search
+ 663 Entrada de texto, TriggerOutput: Keypress, FocusOut, Delayed
+~664 Entrada de texto, MaxLength, Placeholder, Required, ValidationState — sem estado de validação
+~665 Alternância: Label, Checked, LabelPosition, OnCheck, OnUncheck — como o clássico
+~666 Grade de dados: Items, colunas próprias e virtualização de linhas — sem colunas próprias
+ 667 Grade de dados, Searchable, SearchText e DelegateSearch
+ 668 Grade de dados, Sortable: ordena pelo cabeçalho
+ 669 Grade de dados, Pagination None, Auto ou Number; PageSize (100 se inválido)
+ 670 Grade de dados, seleção: SelectMultiple, ShowSelector, Selected, SelectedItems
+ 671 Grade de dados, tipos de coluna: Text, Number, Phone, Email, URL, Button, Image
+ 672 Grade de dados, coluna: HeaderText, Width (padrão 150), Text, Visible, Icon
+ 673 Grade de dados, saídas: CurrentPage, ItemsCount, AllItemsLoaded
+ 674 Grade de dados, ShowAIRowSummary: resumo por IA
+ ? Tabela moderna (obsoleta, migrar até 1/6/2027): ReflowBehavior vira lista abaixo de 480 px, EnableSorting, EnableRangeSelection, ShowFooter
+ 677 Resposta do Copilot (prévia): pergunta fixa com resposta gerada
+## Objeto App, fórmulas nomeadas e funções do usuário
+~678 App.StartScreen: tela inicial calculada uma vez; não aceita variáveis globais nem coleções — existe, sem teste próprio
+ 680 App.OnError: trata erros não capturados com FirstError e AllErrors; vazio mostra a faixa padrão
+~681 App.Formulas: lugar das fórmulas nomeadas, funções e tipos — existe, sem teste próprio
+~682 App.ActiveScreen: tela atual — existe, sem teste próprio
+ 683 App.BackEnabled: liga ou desliga o gesto de voltar do aparelho
+ 684 App.ConfirmExit e ConfirmExitMessage: pergunta antes de fechar; não aparece no Studio
+ 685 App.StudioVersion: versão em texto que publicou o app
+~686 App.Width, App.Height, DesignWidth, DesignHeight, MinScreenWidth, MinScreenHeight: medidas do app — existe, sem teste próprio
+ 687 App.SizeBreakpoints: larguras de corte; padrão 600, 900, 1200 (tablet) e 1200, 1800, 2400 (telefone)
+~690 Fórmula nomeada, regras: qualquer ordem, sem referência circular, sem ações — existe, sem teste próprio
+ 691 Função do usuário: `Nome(Param: Tipo): Tipo = expressão;`, sem recursão
+ 692 Função de comportamento: `: Void = { ações };` aceita Set, Collect e outras ações
+ 693 Tipo do usuário: `Nome := Type(...)`, com registro, tabela e RecordOf
+~694 Fórmula de ação: roda só no evento (OnSelect, OnVisible etc.), com ações encadeadas por `;` — existe, sem teste próprio
+ 695 Separadores por idioma: com vírgula decimal, lista usa `;` e encadeamento usa `;;`
+ 696 Nomes de funções, propriedades e enums ficam em inglês em qualquer idioma
+## Variáveis e coleções
+~700 Tipo da variável: deduzido do primeiro uso; tipos em conflito dão erro — existe, sem teste próprio
+ 702 Remover variável: some quando nenhuma fórmula a cria
+~703 Mesmo nome: a de contexto vence; `[@Nome]` acessa a global — existe, sem teste próprio
+ 704 Nomes reservados: ActiveScreen, Width, Height, Theme, Testing e outros do App
+~705 Ver onde a variável é definida e usada, no painel Variáveis — só valores
+~706 Visualizar o conteúdo das coleções no painel Variáveis — só na execução
+## Telas e modelos de tela
+ 708 Tela de boas-vindas: cabeçalho e blocos com imagem, título e descrição
+~709 Cabeçalho e galeria: catálogo com cartões — só o cabeçalho
+ 711 Cabeçalho e tabela
+~712 Tabela e formulário: busca, tabela, formulário e botões Novo, Editar, Excluir, Enviar, Cancelar prontos — gerado a partir da tabela
+ 713 Pedido de aprovação: formulário com botão Enviar e lista de etapas (Name, Title, Status, Current)
+ 714 Layout Tela dividida: duas metades de 50%; empilha no telefone
+ 715 Layout Barra lateral: lateral fixa, cabeçalho e corpo
+## Layout responsivo
+~719 Desligar Ajustar à tela: libera o layout responsivo — tamanho fixo que encaixa na janela
+~720 Parent.Width e Parent.Height: tamanho relativo ao pai — sem teste de mudança de tamanho
+~721 Posição por fórmula: centralizar, encostar à direita ou embaixo, preencher o que resta — por fórmula, sem teste
+ 722 Arrastar um controle com fórmula de posição troca a fórmula por número fixo
+ 723 Contêiner automático, Justify: Start, Center, End, Space between
+ 724 Contêiner automático, Align: Start, Center, End, Stretch
+~725 Contêiner automático, Gap: espaço entre filhos — sem teste
+ 726 Contêiner automático, Wrap: quebra para nova linha ou coluna e ignora o Align dos filhos
+ 727 Contêiner automático, Overflow horizontal e vertical: ocultar ou rolar
+ 728 Filho: largura ou altura flexível, com Fill portions
+ 729 Filho: largura e altura mínimas
+ 730 Ordem dos filhos: segue a árvore; arrastar na tela fica bloqueado
+ 731 Contêiner automático não aceita tabela de dados, gráficos nem adicionar imagem
+ 732 Screen.Orientation: Layout.Vertical ou Layout.Horizontal
+ 733 Screen.Size: Small 1, Medium 2, Large 3, ExtraLarge 4
+## Galerias
+~734 Galeria vertical, horizontal, de altura flexível e em branco — só a vertical testada; falta altura flexível
+ 735 Editar o modelo: lápis no canto; mudança vale para todos os itens
+~736 Layouts prontos: só título, título e subtítulo, título/subtítulo/corpo, com imagem — só o do app gerado
+~737 Painel Campos: liga cada controle a uma coluna — por fórmula
+ 739 ThisItem.IsSelected: destaca o item selecionado
+ 741 AllItems e AllItemsCount: itens carregados, com valores dos controles internos
+~742 WrapCount: colunas ou linhas por faixa — sem teste
+~744 Altura flexível: item cresce com rótulos de altura automática — existe, sem teste próprio
+ 746 Transition: Pop, Push ou None ao passar o mouse
+~747 ShowScrollbar, ShowNavigation e NavigationStep — só a barra
+~748 Selectable: permite ou não selecionar item — existe, sem teste próprio
+ 749 DelayItemLoading, LoadingSpinner e LoadingSpinnerColor
+ 750 ItemAccessibleLabel: descrição de cada item
+ 751 Galeria aninhada: galeria dentro de galeria (não coberta pelo Test Studio)
+ 752 Limites: não aceita formulário, PDF, Power BI, texto rico, scanner web nem tela rolável dentro
+## Formulários e cartões
+~757 Adicionar e remover campos no painel Campos — pela lista de campos
+ 758 Reordenar campos: arrastar ou mover para cima e para baixo
+ 759 Recolher e expandir todos os campos no painel
+~760 Trocar o tipo de controle do campo: texto, várias linhas, lista, deslizante, alternância e outros — o tipo segue a coluna
+~761 Colunas do formulário e encaixe dos cartões na grade — só número de colunas
+ 762 Ajuste automático de posição dos cartões (Snap to columns)
+ 763 Redimensionar cartão e controles sem desbloquear
+ 764 WidthFit: cartão ocupa o espaço livre da linha
+~765 Cartão de dados: título, valor, asterisco de obrigatório e mensagem de erro — sem edição do cartão
+ 766 Desbloquear cartão: libera DataField, Update, Default e troca de controles
+ 767 Cartão personalizado: sem ligação a campo
+ 768 Unsaved: há mudanças não salvas
+~769 Valid: todos os campos atendem às regras — na hora de salvar
+~770 Error e ErrorKind: motivo da falha — na hora de salvar
+~771 LastSubmit: último registro salvo, com o ID — existe, sem teste próprio
+~772 Updates: valores prontos para Patch — existe, sem teste próprio
+~773 OnSuccess, OnFailure e OnReset — OnReset e OnFailure sem teste
+~775 Listas dependentes: opções filtradas pela lista anterior — por fórmula, sem teste
+~776 Edição em massa: Patch com coleção de mudanças ou ForAll — por ForAll e Patch, sem teste
+## Componentes e bibliotecas
+ 777 Criar componente na aba Componentes, com tela própria e tamanho
+ 778 Mudança na definição atualiza todas as instâncias do app
+ 779 Inserir instância pelo menu Inserir, categoria Personalizado
+ 780 Propriedade personalizada: nome de exibição, nome, descrição, tipo, definição e tipo de dado
+ 781 Propriedade de dados, entrada: app envia valor ao componente
+ 782 Propriedade de dados, saída: componente devolve valor
+ 783 Propriedade de função, entrada ou saída: calcula com parâmetros
+ 784 Propriedade de ação: função com efeitos, chamada pelo app
+ 785 Propriedade de evento: app define o que roda quando o componente avisa
+ 786 Parâmetros: tipo, obrigatório e valor padrão
+ 787 OnReset: roda com Reset(instância)
+ 788 Disparar OnReset quando a entrada muda: caixa na propriedade
+ 789 Acessar o escopo do app: libera globais, coleções, controles e tabelas ao componente
+ 790 Escopo fechado: Set e Collect ficam só na instância
+ 791 Biblioteca de componentes: arquivo próprio com telas só para teste
+ 792 Permitir personalização: chave por componente da biblioteca
+ 793 Importar da biblioteca: escolher um, vários ou todos os componentes
+ 794 Verificar atualizações da biblioteca e revisar notas de versão
+ 795 Criar cópia local de componente da biblioteca: deixa de receber atualizações
+ 797 Biblioteca em uso não pode ser excluída
+ 798 Exportar e importar componentes por arquivo (aposentado, ainda pode ser ligado)
+## Temas
+ 799 Painel Temas: escolhe tema pronto para todo o app
+~800 Criar tema: cor-base por seletor, hexadecimal ou RGB — só cor primária
+ 801 Bloquear cor primária (prévia): cor-base entra exata na paleta
+ 802 Fonte padrão do tema
+ 803 Torção e Vibração: −100 a 100
+ 804 Paleta de 16 cores: troca de cor por posição e botão Reset
+ 805 Prévia dos controles antes de criar
+ 806 Copiar tema em YAML
+ 807 Colar tema em YAML: nome repetido é renomeado
+ 808 Temas clássicos (aposentados): ligar em Updates > Retired > Keep classic themes
+~809 Usar o tema em fórmulas: App.Theme e cores da paleta — só a primária
+## Dados e conexões
+~810 Painel Dados: lista, busca, adiciona, atualiza e remove fontes — sem painel; usa o app Dados
+~811 Conector de tabela: lê e grava linhas (Dataverse, SharePoint, SQL Server, Excel em nuvem) — só tabelas do app Dados
+ 815 Recomendação: até 10 conectores e 20 referências de conexão por app
+ 816 Renomear fonte baseada em ação: evita quebrar fórmulas
+~817 Fonte local: coleção no app — existe, sem teste próprio
+ 818 Fonte Excel: exige dados formatados como tabela
+ 820 Criar e editar tabela no designer sem sair do Studio
+~821 Delegação: consulta roda no servidor — a tabela é local, então não há limite de 500 linhas; sem teste com volume
+~822 Consulta não delegável: usa só as primeiras 500 linhas; limite ajustável até 10.000 — não se aplica o limite; sem teste com volume
+ 823 Aviso de delegação: sublinhado azul na fórmula
+ 824 Delegáveis em Filter e LookUp: comparações, And, Or, Not, In, StartsWith, EndsWith, IsBlank, TrimEnds, conforme a fonte
+ 825 Ordenação delegável: Sort por uma coluna e SortByColumns
+ 826 Limites de consulta: dois níveis de LookUp e 20 tabelas juntas
+ 827 Campo deve ficar à esquerda na comparação
+~828 Erros da fonte: função Errors — existe, sem teste próprio
+## Mídia no app
+ 829 Enviar imagem, vídeo ou áudio pelo painel Mídia
+ 830 Inserir mídia na tela a partir do painel
+ 831 Usar mídia por URL HTTPS aberta
+ 832 Mostrar em galeria imagens vindas de caminhos em tabela
+## Power Automate no Studio
+ 834 Painel Power Automate: fluxos do app e do ambiente
+ 835 Criar fluxo de modelo ou do zero em janela no Studio
+ 836 Adicionar fluxo existente com gatilho do Power Apps
+ 837 Chamar fluxo na fórmula: `Fluxo.Run(parâmetros)` e usar a resposta
+ 838 Editar, atualizar e remover fluxo pelo menu `...`
+## Criação de apps e página inicial
+ 839 Menu lateral: Início, Criar, Aprender, Planos, Apps, Hub de IA, Mais e Power Platform
+ 840 Fixar, desafixar e reordenar páginas do menu lateral
+ 841 Descobrir tudo: lista completa de páginas
+ 842 Pesquisa de apps, modelos e ajuda
+~844 App em branco: Responsivo, Tablet ou Telefone — falta o responsivo
+ 845 App a partir de arquivo Excel ou CSV: até 5 GB; cria tabela e mostra as 20 primeiras linhas
+ 846 Ajustar nome e tipo das colunas antes de criar o app
+~849 App a partir de tabela do Dataverse: página única com galeria — gerado da tabela local, testado em celular e tablet
+ 850 Criar tabelas novas e gerar o app
+~851 Lista de apps: abrir, editar, detalhes, filtrar por dono — sem filtro nem detalhes
+ 852 Excluir app: apaga também para quem recebeu
+## Configurações do app
+~854 Nome e descrição do app — só o nome
+ 855 Ícone: lista pronta ou imagem própria, cor de fundo e cor do ícone
+ 856 Salvamento automático: a cada dois minutos
+ 857 Limite de linhas de dados: 500 por padrão
+ 859 Depurar app publicado: inclui fórmulas no monitor
+ 861 Ligar a propriedade App.OnStart
+~862 Orientação: retrato ou paisagem — pelo tamanho
+~864 Ajustar à tela — sempre ligado
+ 865 Bloquear proporção: desligado junto com Ajustar à tela
+ 866 Bloquear orientação
+ 867 Mostrar a área de notificações do celular
+ 868 Otimizar aparência incorporada: alinha acima à esquerda quando embutido
+ 869 Atualizações: chaves em abas Novo, Prévia, Experimental e Aposentado, com busca
+ 870 Suporte: versão do Studio, ID da sessão e copiar detalhes
+## Visualizar, salvar, publicar e versões
+~872 Visualizar no Studio: F5 — por botão, sem F5
+ 873 Visualizar em aparelho: tablets, telefones e tamanho personalizado, com moldura
+ 874 Visualizar na web: preencher a janela ou tamanho da tela de desenho
+ 875 Alternar orientação na visualização: travado se a orientação estiver bloqueada
+~876 Salvar: cada vez cria uma versão — grava direto; a versão só nasce quando pedida
+~877 Salvar com notas da versão — comentário da versão
+~878 Salvar como: cópia com outro nome — por Duplicar
+~879 Baixar cópia .msapp — formato próprio .soapp
+~880 Importar .msapp como app — formato próprio .soapp
+ 881 Publicar com descrição da versão
+~883 Histórico de versões: marca Live na versão em uso — sem marca da versão em uso
+ 885 Exportar pacote: por recurso, Atualizar ou Criar novo, com comentário
+ 887 Link direto com parâmetros: lidos por Param
+## Compartilhar e colaborar
+ 895 Comentário em tela ou controle: botão direito > Novo comentário
+ 896 Comentário: editar e excluir
+ 897 Comentário: resolver, reabrir, excluir a conversa
+## Verificador do app e acessibilidade
+~907 Acessibilidade: ordem por gravidade (erro, aviso, dica) e depois por tela — erro e aviso, sem dica
+ 909 Erro: borda de foco com espessura 0
+ 910 Aviso: áudio ou vídeo sem legendas
+ 911 Aviso: gráfico sem rótulos ou mídia e caneta sem controles visíveis
+ 912 Aviso: HTML em controle que não é texto HTML
+ 913 Aviso: início automático de áudio ou vídeo
+ 914 Dica: tela com nome padrão
+ 915 Dica: controle de estado sem texto de valor
+ 916 Dica: TabIndex maior que 0
+ 917 Dica: caneta sem outro meio de entrada
+ 918 Navegação por teclado melhorada (experimental): priorizar filhos e permitir foco nos filhos
+## Monitor ao vivo
+~919 Abrir por Ferramentas avançadas, em aba própria ligada à sessão do Studio — dentro da execução
+~? Tabela de eventos: Id, Time, Category, Operation, Result, Result Info, Status, Duration, Data Source, Control, Property, Response size — eventos e variáveis, sem tempos
+ 921 Detalhe do evento: abas com visão geral, fórmula, pedido e resposta
+ 922 Cor na linha para erro e aviso
+ 924 Baixar eventos em .json ou .csv
+ 925 Carregar .json salvo para análise
+## Test Studio
+ 930 Abrir por Ferramentas avançadas; o app precisa estar salvo
+ 931 Suíte de testes: agrupa casos, rodados em ordem com o mesmo estado
+ 932 Caso de teste: nome, descrição e passos
+ 933 Gravar: usa o app publicado e gera passos; regravar troca os antigos
+ 934 Inserir passo acima: vazio, Assert, SetProperty, Select ou Trace
+ 935 Editar fórmula e descrição do passo
+ 936 Assert: condição e mensagem de falha
+ 937 Rodar caso ou suíte: marca verde por passo; mostra a mensagem do erro
+ 939 OnTestCaseStart, OnTestCaseComplete e OnTestSuiteComplete
+ 940 TestCaseInfo e resultados: nome, descrição e ID do caso e da suíte
+ 941 Limites: sem componentes, galerias aninhadas, mídia nem coluna de pessoa
+## Código do app
+ 942 Ver código do controle e filhos em YAML: botão direito > View code
+ 943 Copiar código do controle
+ 944 Colar código: cria o controle depois de validar
+ 945 Localizar no código: Ctrl+F
+ 946 Arquivos .pa.yaml dentro do .msapp: um do App e um por tela, só leitura
+## Copilot e IA na criação
+ 948 Criar tabelas e app por conversa
+ 949 Agente de autoria: mostra um plano, pede aprovação e monta o app (prévia)
+ 952 Ideias: texto comum vira filtro e ordenação em galeria, lista e rótulo
+ 953 Sugestão de campos: até 10 colunas para formulário, galeria ou tabela
+ 954 Renomear controles com sugestão em lote (prévia); fórmulas acompanham
+ 955 Controle Copilot (sem novas inserções desde 2/2/2026)
+ 956 Controle Resposta do Copilot (retirado desde 2/2/2026)
+ 957 Microsoft Copilot para usuários do app (prévia)
+ 958 Criar agente a partir do app
+## Offline, celular e formulário do SharePoint
+~959 Offline por código: SaveData e LoadData guardam coleções; 30 a 70 MB na maioria dos aparelhos — existe, sem teste próprio
+ 960 Detectar conexão: Connection.Connected e Connection.Metered
+ 965 Otimizar para aparelhos (prévia): filtra controles nativos no menu Inserir
+ 967 Abrir app por código QR
+## Model-driven: designer de app e navegação
+~971 Criar app com nome e descrição — só o nome
+~972 Barra: Voltar, Adicionar página, Configurações, Editar formulário ou exibição, Comentários, Salvar, Publicar, Executar — sem formulários e exibições ali
+~973 Prévia do app em tempo real — só em Executar
+~975 Painel Dados: tabelas do app e do ambiente — só na caixa de adicionar
+ 976 Painel Automação: fluxos de processo do app
+ 977 Seletor de tamanho da prévia, zoom e ajustar à tela
+~979 Página de painel: sistema, interativo ou Power BI — painel próprio de gráfico, lista e número
+ 980 Página personalizada
+ 981 Página de recurso web
+ 982 Página por link
+ 983 Página gerada por descrição
+~984 Mostrar ou não a página na navegação — só tirando o item
+~985 Área: título, ícone, ID e textos traduzidos; precisa ligar Áreas — só o título
+~986 Grupo: título, ID e textos traduzidos — só áreas
+ 988 Mostrar Início, Recentes e Fixados: ligados por padrão
+ 989 Grupos recolhíveis: desligado por padrão
+~990 Escolher formulários, exibições e gráficos de cada tabela — todas entram
+ 991 Editar tabela e exibição sem sair do designer
+~992 Nome, descrição, ícone e página de boas-vindas do app — só nome
+ 993 Recursos por app: notificações, abas fixas no celular, barra móvel, preenchimento por IA e outros
+ 994 Validar app: lista componentes ausentes (designer clássico)
+## Model-driven: páginas personalizadas
+ 995 Página de tela inteira, diálogo central, diálogo lateral ou painel lateral
+ ? Controles aceitos: subconjunto com texto, data, botão, listas, contêineres, galeria, formulário, imagem, ícone e texto rico
+ 997 Navigate para outra página personalizada pelo nome
+ 998 Navigate para exibição padrão ou específica da tabela
+ 999 Navigate para formulário padrão ou específico do registro
+ 1000 Navigate para formulário novo, com ou sem valores iniciais
+ 1001 Param("etn") e Param("id"): tabela e registro recebidos
+ 1002 Back: volta à página anterior ou fecha o diálogo
+ 1003 Notify: aviso acima da página
+ 1004 App de tela incorporado em formulário, com o registro atual
+## Model-driven: criar exibições
+~1005 Tipos: pessoal, pública e do sistema — faltam as pessoais
+ 1006 Nova exibição com nome e descrição
+~1007 Adicionar coluna: clique ou arraste; Todas, Padrão ou Personalizadas — no app Dados
+ 1008 Coluna de tabela relacionada
+ 1009 Remover coluna
+ 1010 Reordenar: arrastar, mover para esquerda ou direita
+ 1011 Largura: arrastar a borda
+ 1012 Ordenar por uma coluna ou várias com Shift
+ 1013 Ordenar por, depois por: no painel de propriedades
+ 1014 Filtro por coluna: operador e valor
+ 1015 Construtor de filtros: linhas, grupos E/OU e tabela relacionada
+ 1016 Agrupar e desagrupar condições; recolher grupo
+~1017 Definir exibição padrão da tabela — no app Dados
+ 1018 Sugestão de colunas por IA
+## Model-driven: propriedades do controle de grade
+ 1019 Edição na grade: desligada por padrão
+ 1020 Filtro no cabeçalho: ligado por padrão
+ 1021 Ordenação no cabeçalho: ligada por padrão
+ 1022 Agrupamento por coluna: desligado por padrão
+ 1023 Totais: soma, mínimo, máximo, média; desligado por padrão
+ 1024 Reordenar colunas na grade
+~1025 Seleção múltipla: ligada por padrão — sem selecionar intervalo
+ 1026 Selecionar faixa de células e copiar para o Excel
+ 1027 Barra de letras no rodapé: desligada por padrão
+~1028 Paginação no lugar da rolagem infinita: desligada por padrão — sempre páginas de 50
+~1029 Cores das opções em colunas de escolha: desligado por padrão — sempre ligado
+ 1030 Ícone do estado da linha na edição: inválida, salvando
+ 1031 Ícone do tipo de dado no cabeçalho: desligado por padrão
+~1032 Links permitidos: todos ou só coluna principal — só a principal
+ 1033 Comportamento em tela estreita: Reflow, só grade ou só lista
+ 1034 Lista: avatar, número de colunas (padrão 3), faixas alternadas e rótulos
+ 1035 Grade aninhada: linhas relacionadas ao expandir
+ 1036 Grade editável clássica (obsoleta): agrupar por, filtro e barra alfanumérica
+## Model-driven: ações do usuário na grade
+~1037 Seletor de exibições: pessoais antes das do sistema, com busca e rótulo Padrão — troca de exibição sem busca
+~1038 Buscar na grade: filtra a exibição atual ou usa busca rápida — só busca rápida
+ 1039 Curinga `*` no início ou fim da busca
+~1040 Contador de linhas — sem teste
+ 1041 Rolagem infinita
+~1042 Paginação: página anterior, próxima e intervalo mostrado — páginas testadas; sem intervalo
+ 1043 Barra de letras: filtra pela primeira coluna ordenada
+~1044 Cabeçalho, ordenar: crescente ou decrescente; Shift soma colunas — uma coluna, sem teste
+ 1045 Cabeçalho, filtrar por: operadores conforme o tipo
+ 1046 Filtro por vários valores
+ 1047 Filtro de pesquisa relacionada: lista de até 100 com sugestões
+ 1048 Filtro de data: em, antes, depois, últimos e próximos períodos
+ 1049 Filtro por tipo de atividade
+ 1050 Agrupar por: uma coluna; data por dia, semana, mês, trimestre ou ano
+ 1051 Desagrupar; o agrupamento não fica salvo na exibição
+ 1052 Totais no rodapé da coluna; não ficam salvos
+ 1053 Mover coluna e largura no cabeçalho
+ 1054 Editar colunas: adicionar, remover, mover, restaurar padrão
+ 1055 Editar colunas: um nível de tabela relacionada
+ 1056 Editar filtros: linha, grupo, tabela relacionada (até 10 níveis), restaurar padrão
+ 1057 Asterisco no nome: exibição alterada e não salva
+ 1058 Salvar alterações na exibição atual
+ 1059 Salvar como nova exibição pessoal
+ 1060 Definir exibição atual como minha padrão
+ 1061 Voltar à exibição padrão do sistema
+ 1063 Baixar FetchXML da exibição
+ 1064 Mostrar como: grade, calendário ou outro controle
+ 1065 Calendário: dia, semana e mês
+ 1066 Calendário: detalhe em janela, abrir registro e excluir
+ 1067 Calendário: criar item na data
+ 1068 Mostrar gráfico ao lado da grade
+## Model-driven: criar formulários
+~1069 Formulário principal — desenhado no app Dados
+ 1070 Formulário de criação rápida: painel lateral
+ 1071 Formulário de exibição rápida: dados do registro relacionado, só leitura
+ 1072 Formulário de cartão: dados compactos para telas pequenas
+ 1073 Designer: Salvar, Publicar, Desfazer, Refazer
+ 1074 Designer: painéis Colunas, Componentes, Árvore, Bibliotecas e Regras de negócio
+ 1075 Designer: tamanho da prévia, zoom e ajustar à largura
+ 1076 Mostrar ocultos na prévia
+ 1077 Propriedades do formulário: título, descrição, largura máxima (1900 px), mostrar imagem
+~1078 Adicionar coluna: arrastar ou clicar; só não usadas — no app Dados
+ 1079 Criar coluna nova no designer
+~1080 Coluna: rótulo, ocultar rótulo, ocultar, ocultar no telefone, bloquear, somente leitura — no app Dados, parte das opções
+ 1081 Coluna: largura em colunas da seção, altura em linhas, usar o espaço livre
+ 1082 Coluna: trocar o componente por web, telefone e tablet
+~1083 Seção: rótulo, até quatro colunas, rótulo acima ou à esquerda, ocultar — no app Dados, parte das opções
+~1084 Aba: layout de 1 ou mais colunas, rótulo, expandida por padrão, ocultar — no app Dados, parte das opções
+ 1085 Mover coluna, seção e aba: arrastar ou recortar e colar
+ 1086 Cabeçalho: até quatro colunas visíveis; painel com as demais, que pode ser ocultado
+ 1087 Árvore: seleciona inclusive itens ocultos
+ 1088 Eventos com JavaScript: ao carregar, ao salvar e ao mudar
+ 1089 Ordem dos formulários e formulário de reserva
+ 1091 Formulário ativo ou inativo
+ 1092 Salvamento automático: ligado; grava 30 segundos após a mudança e ao sair
+## Model-driven: componentes de formulário
+~1093 Subgrade: tabela, exibição padrão, só relacionados ou todos — no app Dados; sem teste aqui
+ 1094 Subgrade: usuário troca exibição (todas ou escolhidas)
+ 1095 Subgrade: caixa de busca, que pode ser oculta
+ 1096 Subgrade: só gráfico, gráfico padrão e troca de gráfico
+ 1097 Subgrade: 2 a 250 linhas
+ 1098 Exibição rápida: um ou mais formulários conforme a tabela relacionada
+ 1099 Pesquisa: exibição padrão, troca de exibição, sem recentes
+ 1100 Pesquisa: criar e editar em diálogo
+ 1101 Componente de formulário: edita registro relacionado dentro do formulário
+ 1102 Linha do tempo: 10 registros por vez, até 50
+ 1103 Linha do tempo: tipos atividades, notas e publicações
+ 1104 Linha do tempo: painel de filtro, entrada rápida e ordem padrão
+ 1105 Calendário: colunas de início, fim, descrição e duração
+ 1106 Texto rico: barra configurável, limite de tamanho de imagem ajustável
+ 1107 Entrada por caneta: desenhar e apagar
+ 1108 Caixa de seleção e conjunto de opções
+ 1109 Avaliação por estrelas: só em número inteiro
+ 1110 Recurso web de HTML ou imagem
+## Model-driven: regras de negócio
+~1112 Designer visual: condição com ramos sim e não — lista de condições, sem desenho
+~1113 Condições com E/OU, por valor, coluna ou fórmula — só valor
+ 1114 Instantâneo da regra em imagem
+~1116 Ação: valor padrão só quando vazio — existe, sem teste próprio
+~1117 Ação: mensagem de erro que impede salvar — existe, sem teste próprio
+~1118 Ação: bloquear ou desbloquear coluna — existe, sem teste próprio
+~1120 Ação: tornar obrigatório ou opcional — existe, sem teste próprio
+ 1121 Ação: recomendação com lâmpada e botão de aplicar
+~1122 Escopo: tabela inteira, todos os formulários ou um formulário — só a tabela toda
+ 1123 Validar, ativar e desativar; editar exige desativar
+## Model-driven: barra de comandos
+ 1124 Locais: grade principal, formulário principal, subgrade, exibição associada e ações rápidas
+ 1125 Tipos: comando, menu, grupo e botão dividido
+ 1126 Comando: rótulo, ícone, dica com título e descrição, texto de acessibilidade, ordem
+ 1127 Reordenar comandos arrastando
+ 1128 Ação por fórmula Power Fx
+ 1129 Ação por função JavaScript
+ 1130 Visível sempre ou por fórmula
+ 1131 Self.Selected: Item, AllItems, State, Unsaved
+ 1132 AutoSave: grava o formulário antes da ação; ligado por padrão
+ 1133 Patch no registro selecionado
+ 1134 Confirm e Notify no comando
+ 1135 Navigate para página, exibição ou formulário
+## Model-driven: usar formulário e registros
+ 1136 Trocar de app pelo nome no topo
+ 1137 Recolher o menu lateral
+ 1138 Recentes: abrir e fixar
+ 1139 Fixados: abrir e desafixar
+~1140 Trocar de área no rodapé do menu — todas as áreas aparecem no menu
+ 1142 Criação rápida pelo `+`
+~1144 Salvar; salvar e fechar; salvar e criar outro — falta salvar e criar outro
+~1145 Marcas no campo: asterisco obrigatório, mais recomendado, cadeado só leitura — só o asterisco
+~1146 Aviso de alterações não salvas ao sair — sem teste
+~1147 Abas do formulário — sem teste aqui
+~1148 Aba Relacionado: lista de tabelas ligadas — por aba de filhos, sem teste aqui
+ 1149 Navegar pela lista de registros ao lado do formulário
+ 1150 Edição em massa: dois ou mais registros no mesmo formulário
+~1151 Pesquisa relacionada: digitar, recentes, ver tudo — só digitar
+ 1152 Pesquisa relacionada: novo registro e trocar exibição
+ 1153 Pesquisa relacionada: filtrar por tipo de tabela
+ 1154 Pesquisa relacionada: começa com; `*` para conter
+ 1155 Pesquisa avançada em janela
+ 1156 Campo com vários registros de várias tabelas (PartyList)
+ 1163 Detectar duplicados ao criar, editar ou importar
+ 1164 Mesclar dois registros de conta, contato ou cliente potencial, escolhendo o principal
+ 1165 Conexão entre registros com papel
+## Model-driven: linha do tempo
+~1167 Criar nota, compromisso, tarefa, telefonema ou e-mail pelo `+` — só nota
+ 1168 Buscar na linha do tempo
+ 1169 Filtrar por tipo de registro e de atividade
+ 1170 Filtrar por situação: ativa, atrasada, fechada
+ 1171 Filtrar por vencimento e data de alteração: 24 horas, 7 e 30 dias
+ 1172 Limpar filtros; ícone escuro indica filtro ativo
+ 1173 Lembrar meus filtros
+ 1174 Expandir ou recolher tudo ou um item
+ 1175 Ações ao passar o mouse conforme o tipo
+ 1176 Ordenar do mais novo ou do mais antigo
+ 1177 Atualizar a linha do tempo
+ 1178 Densidade: espaçosa ou compacta
+ 1179 E-mails em conversa
+ 1180 Ler e-mail na própria linha
+~1181 Anexar arquivo à nota — só no registro
+ 1183 Restaurar configurações padrão
+## Model-driven: painéis e gráficos
+ 1184 Painel do sistema e painel pessoal
+ 1185 Layouts: 2, 3, 3 com larguras variadas ou 4 colunas
+~1186 Painel com até seis componentes: gráfico ou lista — só pela lista de blocos, sem posição
+~1187 Escolher tabela, exibição e gráfico do componente — tabela, exibição e agrupamento
+ 1188 Permitir trocar a exibição: não, todas ou escolhidas
+ 1189 Permitir trocar o gráfico
+ 1190 Definir painel como padrão
+~1192 Gráfico: atualizar, ver registros, expandir, dica ao passar o mouse — só atualizar
+~1193 Tipos: coluna, barra, pizza, rosca, área e outros da lista — só colunas, barras, linha e pizza
+~1194 Agregação: soma, média, contagem, mínimo, máximo — só contagem testada
+ 1195 Várias séries e até duas categorias
+ 1196 Empilhado e 100% empilhado: barra, coluna e área
+ 1197 Primeiros ou últimos N itens
+ 1198 Agrupar data por período
+ 1199 Exportar e importar gráfico em arquivo
+ 1200 Gráfico pessoal e do sistema
+ 1201 Painel interativo de vários fluxos: quatro layouts, visão padrão ou em blocos
+ 1202 Painel interativo de fluxo único: lista à esquerda, filtros e blocos à direita
+ 1203 Filtro visual: clicar no gráfico filtra tudo
+ 1204 Filtro global e de período; limpar tudo
+ 1206 Visualizar a exibição no Power BI
+## Model-driven: fluxo de processo de negócio
+ 1207 Barra de etapas no topo do formulário
+ 1208 Abrir etapa e preencher os passos
+ 1209 Próxima etapa: exige os passos obrigatórios
+ 1210 Prender a etapa no lado direito
+ 1211 Trocar entre processos simultâneos no mesmo registro
+ 1212 Designer: etapa com nome e categoria
+ 1213 Designer: passo ligado a coluna, obrigatório ou não
+ 1214 Designer: condição que divide o caminho
+ 1215 Designer: fluxo de trabalho ao entrar, sair ou no processo todo
+ 1216 Designer: validar, salvar rascunho, ativar
+ 1217 Designer: instantâneo em imagem e minimapa
+ 1218 Limites: 10 processos ativos por tabela, 30 etapas e cinco tabelas por processo
+ 1220 Situação final: concluído ou abandonado
+## Model-driven: pesquisa
+ 1221 Caixa de busca global no topo de todas as páginas
+ 1222 Até três buscas recentes e sete registros recentes
+ 1223 Sugestões a partir de três letras, tolerando um erro
+ 1224 Página de resultados por relevância, com aba por tabela
+ 1225 Aba principal: 20 melhores resultados agrupados por tabela
+ 1226 Destaque do trecho encontrado
+ 1227 Facetas por tabela: até quatro colunas, configuráveis pelo usuário
+ 1228 Busca rápida em várias tabelas: até 10, em grupos
+ 1229 Busca avançada: escolher tabela e abrir o editor de filtros
+ 1230 Busca avançada clássica (obsoleta): critérios, colunas, ordem, salvar exibição
+## Model-driven: Excel, modelos e relatórios
+~1232 Planilha estática: todas as páginas, até 100.000 linhas — exporta a exibição toda; limite sem teste
+ 1233 Planilha estática só da página atual
+ 1237 Baixar modelo Excel com exibição e colunas escolhidas
+~1238 Importar de Excel, CSV ou XML: até 8 MB por arquivo e 32 MB em .zip — pelo app Dados: CSV, XLSX e JSON
+ 1239 Importar: permitir duplicados ou não
+~1240 Importar CSV: separador de campo e delimitador de texto — existe, sem teste próprio
+ 1241 Importar: chave alternativa para atualizar
+~1242 Revisar mapeamento de colunas: obrigatórias, opcionais e sem par — pelo app Dados
+ 1243 Acompanhar andamento da importação
+ 1244 Modelos de documento Excel e Word
+ 1245 Relatório: rodar com filtro
+ 1246 Assistente de relatório: tabela, filtros, agrupamento, colunas e gráfico
+## Model-driven: e-mail
+ 1248 Escrever e-mail em janela ou página, com texto rico
+ 1249 Até cinco e-mails abertos em janelas, que podem ser minimizadas
+ 1251 Modelos: nome, pessoal ou da organização, categoria, idioma e texto dinâmico
+ 1252 Inserir modelo no e-mail
+ 1253 Assinatura com texto fixo ou dinâmico
+ 1254 Anexos: vários; 5 MB cada por padrão
+## Model-driven: preferências e atalhos do usuário
+ 1255 Página inicial: painel e aba padrão
+ 1256 Linhas por página: 25 a 250
+ 1257 Modo da busca avançada: simples ou detalhado
+ 1258 Fuso horário e moeda
+ 1259 Alto contraste
+ 1260 Código do país no telefone
+ 1261 Calendário padrão e horário de trabalho
+ 1262 Formatos de número, moeda, hora e data
+ 1263 Idioma da interface e da ajuda
+ 1264 Modelos e assinaturas de e-mail nas preferências
+ 1268 Densidade: confortável, intermediária ou compacta (prévia)
+ 1269 Visual novo: barra flutuante, sombras e campos Fluent
+ 1270 Central de notificações: sino com contagem, dispensar uma ou todas
+ 1271 Aviso temporário: ligar, desligar e tempo em segundos
+ 1272 Diálogo Sobre: versão e canal
+~1273 Atalho Ctrl+S salvar; Esc fechar — sem teste
+ 1274 Atalho Ctrl+F6 e Ctrl+Shift+F6: regiões da página
+ 1275 Atalhos da pesquisa relacionada: seta para baixo recentes, Enter abrir, setas detalhar
+ 1276 Atalhos da grade editável: setas, Enter, espaço, F4 ou Alt+seta, Esc, Page Up e Page Down
+ 1277 Atalhos do painel interativo: Enter, Tab, setas, Delete remove filtro
+ 1278 Atalhos do editor: Ctrl+B, Ctrl+I, Ctrl+U, Ctrl+Z, Shift+Ctrl+Z, Alt+0 ajuda
+## Model-driven: tema, ajuda, idiomas e colaboração
+ 1279 Tema moderno em XML: cor-base, fonte, vibração e torção de −100 a 100
+ 1280 Trocar cores isoladas da paleta
+ 1281 Logotipo e dica do logotipo
+ 1282 Cores próprias do cabeçalho do app
+ 1283 Tema clássico: clonar, mudar cores, pré-visualizar e publicar
+ 1284 Ícone próprio por tabela
+ 1285 Traduzir textos: exportar, preencher e importar
+ 1286 Ajuda própria global ou por tabela
+ 1290 Comentários em páginas e navegação
+ 1292 Monitor do app: eventos de formulário, visibilidade e menus relacionados
+## Model-driven: IA, integrações e offline
+ 1293 Filtrar a grade em linguagem comum
+ 1294 Visualizar: gera gráfico da exibição, com troca de tipo e colunas e opção de salvar
+ 1295 Resumo do registro no formulário ou na grade, com copiar e refazer
+ 1296 Sugestão de preenchimento: aceitar uma ou todas, colar texto ou ler arquivo
+ 1297 Chat do Copilot: perguntas prontas e `/` para escolher registro
+ 1298 Destaques da linha do tempo
+ 1299 Tarefas de agentes para revisar
+ 1300 Rodar fluxo sobre linhas selecionadas

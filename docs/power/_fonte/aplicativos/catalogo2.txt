@@ -1,0 +1,34 @@
++foco=TabIndex:num=0|FocusedBorderThickness:num=2|FocusedBorderColor:cor=App.Theme.primaria
++estado=HoverFill:cor=|HoverColor:cor=|HoverBorderColor:cor=|PressedFill:cor=|PressedColor:cor=|PressedBorderColor:cor=|DisabledFill:cor=|DisabledColor:cor=|DisabledBorderColor:cor=
++fonte=Font:txt=""|FontWeight:peso=FontWeight.Normal|Italic:bool=false|Underline:bool=false|Strikethrough:bool=false|LineHeight:num=1.3
++margem=PaddingTop:num=0|PaddingRight:num=0|PaddingBottom:num=0|PaddingLeft:num=0
++borda=BorderStyle:en.Solid.Dashed.Dotted.None="Solid"|BorderColor:cor=RGBA(0,0,0,0)|BorderThickness:num=0|BorderRadius:num=0
++cantos=RadiusTopLeft:num=0|RadiusTopRight:num=0|RadiusBottomLeft:num=0|RadiusBottomRight:num=0|DropShadow:en.None.Light.Regular.Medium.Heavy.ExtraHeavy="None"
++acess=AccessibleLabel:txt=""|ContentLanguage:txt=""|Live:en.Off.Polite.Assertive="Off"
++valida=Required:bool=false|ValidationState:en.None.Error.Warning.Success="None"|Appearance:en.Outline.FilledDarker.FilledLighter="Outline"
++volta=Reset:bool=false
++selecao=SelectionColor:cor=|SelectionFill:cor=
+rotulo +=Overflow:en.Hidden.Scroll="Hidden"|AutoHeight:bool=false|Role:en.Default.Heading1.Heading2.Heading3.Heading4="Default"|+margem|+fonte|+borda|+foco|+estado|+acess
+entrada +=DelayOutput:bool=false|TriggerOutput:en.Keypress.FocusOut.Delayed="Keypress"|EnableSpellCheck:bool=false|VirtualKeyboardMode:en.Auto.Text.Numeric="Auto"|+volta|+margem|+fonte|+borda|+foco|+estado|+valida|+acess
+botao +=Icon:icone=""|IconStyle:en.Outline.Filled="Outline"|IconRotation:num=0|Layout:en.TextOnly.IconBefore.IconAfter.IconOnly="IconBefore"|Appearance:en.Primary.Secondary.Outline.Subtle.Transparent="Primary"|BasePaletteColor:cor=|AutoDisableOnSelect:bool=true|Pressed:out=false|+margem|+fonte|+borda|+foco|+estado|+acess
+icone +=Rotation:num=0|+borda|+foco|+estado|+acess
+retangulo +=+borda|+foco|+estado|+acess
+circulo +=+borda|+foco|+estado|+acess
+imagem +=FlipHorizontal:bool=false|FlipVertical:bool=false|ImageRotation:en.None.Rotate90.Rotate180.Rotate270="None"|ApplyEXIFOrientation:bool=true|Transparency:num=0|CalculateOriginalDimensions:bool=false|OriginalWidth:out=|OriginalHeight:out=|AutoDisableOnSelect:bool=true|+borda|+foco|+estado|+acess
+anexo +=ChangePictureText:txt="Trocar"|UseMobileCamera:bool=true|Error:out=|OnSelect:act=|+fonte|+borda|+foco|+estado|+acess
+caixa +=CheckboxSize:num=16|CheckboxBackgroundFill:cor=|CheckboxBorderColor:cor=|CheckmarkFill:cor=App.Theme.primaria|OnSelect:act=|Fill:cor=RGBA(0,0,0,0)|+volta|+fonte|+borda|+foco|+estado|+valida|+acess
+alternancia +=TrueFill:cor=App.Theme.primaria|FalseFill:cor=Color.White|TrueHoverFill:cor=|FalseHoverFill:cor=|HandleFill:cor=|ShowLabel:bool=true|TextPosition:en.Right.Left="Right"|OnChange:act=|OnSelect:act=|+volta|+fonte|+foco|+estado|+acess
+radio +=RadioSize:num=16|RadioBackgroundFill:cor=|RadioBorderColor:cor=|RadioSelectionFill:cor=App.Theme.primaria|LineHeight:num=1.3|OnSelect:act=|+volta|+fonte|+foco|+estado|+valida|+acess
+lista +=ChevronFill:cor=|ChevronBackground:cor=|OnSelect:act=|+volta|+fonte|+borda|+foco|+estado|+selecao|+valida|+acess
+combo +=DisplayFields:tab=|SearchFields:tab=|IsSearchable:bool=true|SearchText:out=""|NoSelectionText:txt=""|InputTextPlaceholder:txt=""|MultiValueDelimiter:txt=", "|AllowExternalSelectedItems:bool=false|PersonImage:txt=""|OnNavigate:act=|OnSelect:act=|Size:num=14|Color:cor=ColorValue("#242424")|Fill:cor=Color.White|DelayOutput:bool=false|+volta|+fonte|+borda|+foco|+estado|+selecao|+valida|+acess
+caixalista +=LineHeight:num=1.3|Size:num=14|Color:cor=ColorValue("#242424")|Fill:cor=Color.White|OnSelect:act=|+volta|+fonte|+borda|+foco|+estado|+selecao|+acess
+data +=IsEditable:bool=false|StartOfWeek:en.Sunday.Monday.Tuesday.Wednesday.Thursday.Friday.Saturday="Sunday"|DateTimeZone:en.Local.UTC="Local"|Format:en.ShortDate.LongDate="ShortDate"|InputTextPlaceholder:txt=""|IconFill:cor=|IconBackground:cor=|Size:num=14|Color:cor=ColorValue("#242424")|Fill:cor=Color.White|OnSelect:act=|+volta|+fonte|+borda|+foco|+estado|+valida|+acess
+deslizante +=HandleSize:num=20|HandleFill:cor=|HandleHoverFill:cor=|HandleActiveFill:cor=|RailThickness:num=4|RailFill:cor=|ValueFill:cor=App.Theme.primaria|Layout:layout=Layout.Horizontal|OnSelect:act=|+volta|+foco|+estado|+acess
+avaliacao +=RatingFill:cor=|ReadOnly:bool=false|OnSelect:act=|+volta|+foco|+acess
+galeria +=Transition:en.None.Pop.Push="None"|Selectable:bool=true|ShowNavigation:bool=false|NavigationStep:num=200|DelayItemLoading:bool=false|LoadingSpinner:en.None.Controls.Data="None"|LoadingSpinnerColor:cor=App.Theme.primaria|ItemAccessibleLabel:txt=""|FlexibleHeight:bool=false|EmptyStateText:txt="Nenhum item"|+volta|+borda|+foco|+acess
+formulario +=CardWidthFit:bool=false|SnapToColumns:bool=true|Layout:en.Vertical.Horizontal="Vertical"|AcceptsFocus:bool=true|+borda|Fill:cor=RGBA(0,0,0,0)|+acess
+tabela +=Columns:tab=|Searchable:bool=false|SearchText:txt=""|Sortable:bool=true|Pagination:en.None.Auto.Number="None"|PageSize:num=100|SelectMultiple:bool=false|ShowSelector:bool=false|ShowAIRowSummary:bool=false|ReflowBehavior:en.None.Reflow="None"|NoDataText:txt="Nenhum registro"|SelectedItems:out=[]|CurrentPage:out=1|ItemsCount:out=#Items|AllItemsLoaded:out=true|HeadingFill:cor=|HeadingColor:cor=|HeadingFont:txt=""|HeadingFontWeight:peso=FontWeight.Semibold|HeadingSize:num=13|SelectedFill:cor=|SelectedColor:cor=|HoverFill:cor=|HoverColor:cor=|Size:num=13|Color:cor=ColorValue("#242424")|Fill:cor=Color.White|+borda|+foco|+acess
+grafico +=ItemColorSet:tab=|GridStyle:en.All.XOnly.YOnly.None="All"|Markers:bool=false|XLabelAngle:num=0|YLabelAngle:num=0|ShowLabels:bool=false|SeriesFields:tab=|OnSelect:act=|Selected:out=|+borda|+acess
+html +=AutoHeight:bool=false|+margem|+fonte|+borda|+foco|OnSelect:act=|+acess
+temporizador +=AutoPause:bool=true|OnTimerStart:act=|OnSelect:act=|Size:num=14|Color:cor=ColorValue("#242424")|Fill:cor=RGBA(0,0,0,0)|+volta|+fonte|+borda|+foco|+estado|+acess
+conteiner +=Justify:en.Start.Center.End.SpaceBetween="Start"|AlignItems:en.Start.Center.End.Stretch="Stretch"|LayoutWrap:bool=false|OverflowX:en.Hidden.Scroll="Hidden"|OverflowY:en.Hidden.Scroll="Hidden"|BorderStyle:en.Solid.Dashed.Dotted.None="Solid"|+cantos|+margem|+acess

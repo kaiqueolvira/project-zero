@@ -1,0 +1,52 @@
+//! Pedidos de aprovação: criar, esperar, responder em nome de cada pessoa, passar adiante e cancelar.
+use super::{ler, motor::{separados, Exec}, notifica};
+use crate::{dados::banco::{agora, arr, lista}, fx::igual, novo_id, saida, txt};
+use anyhow::{anyhow, bail, Result};
+use serde_json::{json, Value};
+use so_core::{s, save, Ctx};
+use std::path::PathBuf;
+const APROVA: &str = "Aprovar"; const REJEITA: &str = "Rejeitar";
+fn dir(c: &Ctx) -> PathBuf { c.dir.join("aprovacoes") }
+fn arq(c: &Ctx, id: &str) -> Result<PathBuf> { if id.is_empty() || !id.bytes().all(|b| b.is_ascii_alphanumeric()) { bail!("aprovação inválida") } Ok(dir(c).join(format!("{id}.json"))) }
+fn um(c: &Ctx, id: &str) -> Result<Value> { ler(&arq(c, id)?).ok_or_else(|| anyhow!("aprovação não encontrada: {id}")) }
+fn grava(c: &Ctx, v: &Value) -> Result<()> { save(&arq(c, txt(v, "id"))?, v.to_string().as_bytes()) }
+fn pessoas(s: &str) -> Vec<String> { let mut o: Vec<String> = vec![]; for x in s.split([';', ',', '\n']).map(str::trim).filter(|x| !x.is_empty()) { if !o.iter().any(|y| igual(y, x)) { o.push(x.to_owned()) } } o }
+/// Monta e grava o pedido. `p` tem os campos da ação do catálogo.
+fn novo(c: &Ctx, id: &str, fluxo: &str, exec: &str, espera: bool, p: &Value, le: &dyn Fn(&str) -> Result<Vec<u8>>) -> Result<Value> {
+    let modo = match txt(p, "modo") { "" => "opcoes_primeiro", m @ ("primeiro" | "todos" | "opcoes_primeiro" | "opcoes_todos" | "texto" | "formulario") => m, m => bail!("tipo de aprovação desconhecido: {m}") }; let t = txt(p, "titulo").trim(); if t.is_empty() { bail!("dê um título ao pedido") }
+    let ops = if modo.starts_with("opcoes") { let o = separados(txt(p, "opcoes")); if o.is_empty() { vec![APROVA.to_owned(), REJEITA.into()] } else { o } } else if modo == "texto" { vec!["Aceitar".into()] } else if modo == "formulario" { vec!["Enviar".into()] } else { vec![APROVA.into(), REJEITA.into()] };
+    let mut an = vec![]; let l: Vec<Value> = match &p["anexos"] { Value::Array(l) => l.clone(), Value::Object(_) => vec![p["anexos"].clone()], Value::String(s) => separados(&s.replace(';', "\n")).into_iter().map(|x| json!(x)).collect(), _ => vec![] };
+    for x in l { let (n, b) = match &x { Value::String(q) => (q.rsplit(['/', '\\']).next().unwrap_or(q).to_owned(), le(q)?), x => (txt(x, "nome").to_owned(), super::funcs::bytes(&x["conteudo"])?) }; if !n.contains('.') { bail!("o anexo '{n}' precisa de nome com extensão") } let n = so_core::safe_name(&n)?.to_string(); save(&dir(c).join(format!("arq-{id}")).join(&n), &b)?; an.push(json!({"nome": n, "tamanho": b.len()})) }
+    let ln = txt(p, "link"); if !ln.is_empty() && !(ln.starts_with("https://") || ln.starts_with("http://")) { bail!("o link do item precisa começar com http:// ou https://") }
+    let cs = if modo == "formulario" { super::nos::form_confere(&p["campos"])? } else { vec![] }; let v = json!({"campos": cs, "id": id, "fluxo": fluxo, "execucao": exec, "espera": espera, "titulo": t, "detalhes": txt(p, "detalhes"), "modo": modo, "opcoes": ops, "para": pessoas(txt(p, "para")), "solicitante": txt(p, "solicitante"), "link": ln, "link_texto": txt(p, "link_texto"), "texto": txt(p, "texto"), "anexos": an, "reatribuir": p["reatribuir"] != false, "criada": agora(), "estado": "pendente", "respostas": []}); grava(c, &v)?;
+    if p["notificar"] != false { notifica(c, fluxo, &format!("Aprovação pendente: {t}"), "Responda no painel Aprovações")? } Ok(v)
+}
+/// O que as próximas ações do fluxo enxergam.
+pub fn resultado(v: &Value) -> Value { let l = lista(v, "respostas"); let u = l.last().cloned().unwrap_or(json!({})); if txt(v, "modo") == "formulario" { let mut o = if u["valores"].is_object() { u["valores"].clone() } else { json!({}) }; for k in ["quem", "quando"] { o[k] = u[k].clone() } o["id"] = v["id"].clone(); o["resposta"] = v["resultado"].clone(); return o } json!({"id": v["id"], "resposta": v["resultado"], "comentario": u["comentario"], "quando": u["quando"], "quem": u["quem"], "texto": u["texto"], "respostas": l, "titulo": v["titulo"], "solicitante": v["solicitante"], "criada": v["criada"], "concluida": v["concluida"]}) }
+pub fn faz(x: &mut Exec, tipo: &str, p: &Value) -> Result<Value> {
+    let c = Ctx { dir: x.n.c.dir.clone(), headless: x.n.c.headless }; x.de_novo = Some(false);
+    if tipo == "aprov_aguardar" { let id = txt(p, "id").to_owned(); um(&c, &id)?; return espera(x, &c, &id, p, chrono::Utc::now().timestamp_millis()) }
+    let mut q = p.clone(); if tipo == "aprov_texto" { q["modo"] = json!("texto") } if tipo == "aprov_info" { q["modo"] = json!("formulario") } let (f, e, cam) = (x.n.fluxo.clone(), x.n.id.clone(), x.n.cam.clone());
+    let m = x.marca(|| { let id = novo_id("a"); novo(&c, &id, &f, &e, tipo != "aprov_criar", &q, &|n| Ok(std::fs::read(cam.existe(n)?)?))?; Ok(json!({"id": id, "t": chrono::Utc::now().timestamp_millis()})) })?; let id = txt(&m, "id").to_owned();
+    if tipo == "aprov_criar" { return Ok(resultado(&um(&c, &id)?)) } espera(x, &c, &id, p, m["t"].as_i64().unwrap_or(0))
+}
+fn espera(x: &Exec, c: &Ctx, id: &str, p: &Value, t0: i64) -> Result<Value> {
+    let pz = if super::expr::vazio(&p["prazo"]) { None } else { Some((super::expr::num(&p["prazo"])? * 60_000.0) as i64) }; let fecha = |e: &str| { if let Ok(mut v) = um(c, id) { if txt(&v, "estado") == "pendente" { v["estado"] = json!(e); v["concluida"] = json!(agora()); let _ = grava(c, &v); } } };
+    let r = x.aguarda(|| { let v = um(c, id)?; match txt(&v, "estado") { "respondida" => return Ok(Some(resultado(&v))), "cancelada" => bail!("o pedido de aprovação foi cancelado"), "expirada" => bail!("o pedido de aprovação expirou"), _ => {} } if pz.is_some_and(|p| chrono::Utc::now().timestamp_millis() - t0 > p) { fecha("expirada"); bail!("ninguém respondeu no prazo") } Ok(None) }); if r.is_err() { fecha("expirada") } r
+}
+// ---------- comandos ----------
+pub fn todas(c: &Ctx) -> Vec<Value> { super::lista_dir(dir(c)).into_iter().map(|mut x| { if txt(&x, "estado") == "pendente" && x["espera"] != false && super::le_exec(c, txt(&x, "fluxo"), txt(&x, "execucao")).map_or(true, |v| matches!(txt(&v, "estado"), "ok" | "falha" | "cancelada")) { x["estado"] = json!("expirada") } if x["resultado"].is_null() && !x["resposta"].is_null() { x["resultado"] = x["resposta"].clone() } let ja: Vec<String> = lista(&x, "respostas").iter().map(|r| txt(r, "quem").to_owned()).collect(); x["faltam"] = json!(lista(&x, "para").iter().filter(|p| !ja.iter().any(|j| Some(j.as_str()) == p.as_str())).collect::<Vec<_>>()); x }).collect() }
+pub fn aprovacoes(c: &Ctx, a: &Value) -> Result<Value> { let e = txt(a, "estado"); let q = txt(a, "busca").to_lowercase(); Ok(json!(todas(c).into_iter().filter(|x| (e.is_empty() || txt(x, "estado") == e) && (q.is_empty() || txt(x, "titulo").to_lowercase().contains(&q))).take(500).collect::<Vec<_>>())) }
+fn so_pessoa(o: &str) -> Result<()> { if crate::via_mcp() { bail!("só a pessoa pode {o}, no painel Aprovações") } Ok(()) }
+fn pendente(c: &Ctx, a: &Value) -> Result<Value> { let v = um(c, s(a, "id")?)?; if txt(&v, "estado") != "pendente" { bail!("este pedido já foi encerrado") } Ok(v) }
+pub fn responder(c: &Ctx, a: &Value) -> Result<Value> {
+    so_pessoa("responder")?; let mut v = pendente(c, a)?; let r = s(a, "resposta")?.to_owned(); let modo = txt(&v, "modo").to_owned(); let ops: Vec<String> = lista(&v, "opcoes").iter().filter_map(|o| o.as_str().map(str::to_owned)).collect(); let para: Vec<String> = lista(&v, "para").iter().filter_map(|o| o.as_str().map(str::to_owned)).collect();
+    if !ops.contains(&r) { bail!("resposta inválida") } let ja: Vec<String> = lista(&v, "respostas").iter().map(|x| txt(x, "quem").to_owned()).collect(); let falta: Vec<&String> = para.iter().filter(|p| !ja.contains(p)).collect();
+    let quem = match txt(a, "como") { "" => falta.first().map(|x| x.to_string()).unwrap_or_default(), q => falta.iter().find(|p| igual(p, q)).map(|x| x.to_string()).ok_or_else(|| anyhow!("'{q}' não está entre quem falta responder"))? };
+    let mut x = json!({"quem": quem, "resposta": r, "comentario": txt(a, "comentario"), "quando": agora()}); if modo == "texto" { let t = a["texto"].as_str().unwrap_or(txt(&v, "texto")); x["texto"] = json!(t); x["mudou"] = json!(t != txt(&v, "texto")) } if modo == "formulario" { x["valores"] = super::nos::form_valores(lista(&v, "campos"), &a["valores"])? } arr(&mut v, "respostas").push(x);
+    let rs = lista(&v, "respostas"); let fim = match modo.as_str() { "todos" => if r == REJEITA { Some(REJEITA.to_owned()) } else { (rs.len() >= para.len().max(1)).then(|| APROVA.to_owned()) }, "opcoes_todos" => (rs.len() >= para.len().max(1)).then(|| rs.iter().map(|x| txt(x, "resposta")).collect::<Vec<_>>().join(", ")), _ => Some(r) }; if let Some(f) = &fim { v["resultado"] = json!(f); v["estado"] = json!("respondida"); v["concluida"] = json!(agora()) } grava(c, &v)?; Ok(json!({"ok": true, "encerrou": fim.is_some()}))
+}
+pub fn reatribuir(c: &Ctx, a: &Value) -> Result<Value> { so_pessoa("passar adiante")?; let mut v = pendente(c, a)?; if v["reatribuir"] == false { bail!("este pedido não pode passar para outra pessoa") } let de = txt(a, "de").to_owned(); let para = s(a, "para")?.trim().to_owned(); if para.is_empty() { bail!("diga para quem") } let l = arr(&mut v, "para"); if l.iter().any(|x| x.as_str().is_some_and(|x| igual(x, &para))) { bail!("'{para}' já está no pedido") } match l.iter_mut().find(|x| **x == de.as_str()) { Some(x) => *x = json!(para), None => if de.is_empty() && l.is_empty() { l.push(json!(para)) } else { bail!("'{de}' não está no pedido") } } arr(&mut v, "trocas").push(json!({"de": de, "para": para, "quando": agora()})); grava(c, &v)?; Ok(json!({"ok": true})) }
+pub fn cancelar(c: &Ctx, a: &Value) -> Result<Value> { so_pessoa("cancelar")?; let mut v = pendente(c, a)?; v["estado"] = json!("cancelada"); v["concluida"] = json!(agora()); grava(c, &v)?; Ok(json!({"ok": true})) }
+pub fn criar(c: &Ctx, a: &Value) -> Result<Value> { let k = super::Cam::nova(c, false)?; let v = novo(c, &novo_id("a"), "", "", false, a, &|n| Ok(std::fs::read(k.existe(n)?)?))?; Ok(json!({"id": v["id"]})) }
+pub fn anexo(c: &Ctx, a: &Value) -> Result<Value> { let v = um(c, s(a, "id")?)?; let n = s(a, "nome")?; if !lista(&v, "anexos").iter().any(|x| txt(x, "nome") == n) { bail!("anexo não encontrado") } saida(a, n, "application/octet-stream", &std::fs::read(dir(c).join(format!("arq-{}", txt(&v, "id"))).join(so_core::safe_name(n)?))?) }

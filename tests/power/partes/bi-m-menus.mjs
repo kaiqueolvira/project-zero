@@ -1,0 +1,11 @@
+// Editor de consultas: cada botão com seta abre o seu menu, com as operações que valem para a coluna selecionada.
+import { parte, assert } from '../comum.mjs';
+import { noEditor } from './bi-m-base.mjs';
+await parte('bi', 'm-menus', async t => {
+  const { page, shot } = t, { cmd, sel } = await noEditor(t, { Tudo: '#table(type table [Texto = text, Num = number, Quando = datetime, Tempo = duration], {{"a", 1.5, #datetime(2024, 1, 5, 10, 20, 30), #duration(1, 2, 3, 4)}})' }), vis = page.locator('.menu [data-cmd]');
+  const V = { formato: ['Texto', 'minusculas', 'MAIÚSCULAS'], extrair: ['Texto', 'comprimento', 'Comprimento'], analisar: ['Texto', 'json', 'JSON'], padrao: ['Num', 'somar', 'Somar'], cientifica: ['Num', 'raiz', 'Raiz'], trig: ['Num', 'seno', 'Seno'], arredondar: ['Num', 'para_cima', 'cima'], info: ['Num', 'par', 'par'], data: ['Quando', '', 'Ano'], hora: ['Quando', '', 'Hora'], duracao: ['Tempo', '', 'dias'] };
+  for (const [p, op] of [['m_', 'tr_'], ['a_', 'ad_']]) { await page.click(`[data-aba-t="${p === 'm_' ? 'transformar' : 'adicionar'}"]`); await t.calma(); for (const [k, [col, id, rot]] of Object.entries(V)) {
+    await sel(col); await page.locator(`.faixa-et [data-cmd="${p + k}"]`).click(); await vis.first().waitFor(); const ids = await vis.evaluateAll(l => l.map(x => [x.dataset.cmd, x.disabled || x.getAttribute('aria-disabled') === 'true', x.textContent])); assert(ids.length >= 2 && ids.some(x => !x[1]), `${p + k}: menu com opções ligadas`); if (id) assert(ids.some(x => x[0] === op + id), `${p + k} tem ${id}`); assert(ids.some(x => x[2].toLowerCase().includes(rot.toLowerCase())), `${p + k}: ${rot} em ${ids.map(x => x[2]).join(', ')}`); if (p + k === 'm_cientifica') await shot('m-menu'); await page.locator('.abas-t').click({ position: { x: 900, y: 5 }, force: true }); await vis.first().waitFor({ state: 'detached' });
+  } }
+  await sel('Num', 'Tempo'); await page.click('.faixa-et [data-cmd=a_colunas]'); await vis.first().waitFor(); await page.click('[data-aba-t=transformar]'); await sel('Num'); await page.click('.faixa-et [data-cmd=m_estatistica]'); await page.locator('.menu').getByText('Soma', { exact: true }).click(); await page.waitForFunction(() => document.querySelectorAll('.trans th').length <= 2); 
+});

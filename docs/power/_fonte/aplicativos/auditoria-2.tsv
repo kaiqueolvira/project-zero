@@ -1,0 +1,348 @@
+331	x	apps-editor.mjs:11
+332	x	apps-editor.mjs:11
+333	x	apps-editor.mjs:26
+334	p	falta a lista de controles populares e o Inserir na barra; só o painel lateral por categoria (apps-editor.mjs:8)
+335	x	apps-editor.mjs:8 (clique), apps-mesa.mjs:21 (arrasto)
+336	p	tabelas e busca prontas (apps-ajustes.mjs:20); falta adicionar conector
+337	x	apps-telas.mjs:6, apps-telas.mjs:25, apps-formulas.mjs:24
+338	p	cor livre pronta (apps-mesa.mjs:7); falta a paleta de cores padrão
+339	p	apps-mesa.mjs:8 só confere a propriedade gravada; a tela de desenho não mostra a imagem (apps.js:158 só pinta Fill), só a execução
+340	p	falta Compartilhar na barra do app; só há link nos detalhes (apps-oficina.mjs:41)
+341	x	apps-formulas.mjs:8
+342	t	painéis em estudio.js:14-28; abrir Variáveis e Fluxos sem teste
+343	p	rodapé só mostra o nome da tela; faltam o seletor e o caminho da seleção
+344	x	apps-editor.mjs:30, apps-mesa.mjs:19
+345	x	apps-formulas.mjs:16-18
+346	p	não há aba Avançado: tudo em seções de um painel só (apps.js:121)
+347	x	apps-cartoes.mjs:9-10
+348	x	apps-editor.mjs:14-16
+349	x	apps-editor.mjs:14-15
+350	x	apps-editor.mjs:16
+351	x	apps-editor.mjs:10
+352	x	apps-mesa.mjs:23
+353	x	apps-mesa.mjs:7-9
+354	x	apps-mesa.mjs:14
+355	x	apps-mesa.mjs:15, apps-estilo.mjs:45
+356	x	apps-mesa.mjs:15
+357	x	apps-mesa.mjs:15 (na janela Campos)
+358	a	sugestão de fórmula por IA
+359	x	apps-formulas.mjs:6, apps-editor.mjs:24-25
+360	x	apps-estudio.mjs:8-12, apps-ajustes.mjs:16-18
+361	x	apps-formulas.mjs:20
+362	x	apps-formulas.mjs:20
+363	x	apps-mesa.mjs:32
+364	x	apps-editor.mjs:25, apps-formulas.mjs:25
+365	x	apps-formulas.mjs:25
+366	x	apps-formulas.mjs:25
+367	p	estudio.js:20 lista nomes e usos; faltam valor, definição e separar global de contexto; painel sem teste
+368	t	mais.rs:109; só variáveis e fórmulas conferidas (apps-estudio.mjs:25)
+369	p	o motor aceita categorias (mais.rs:109); falta o filtro na tela
+370	t	mais.rs:109, estudio.js; sem teste de maiúsculas
+371	t	mais.rs:109; apps-estudio.mjs:25 passa palavra:true mas não prova que exclui parte de palavra
+372	t	mais.rs:109; sem teste de regex na pesquisa do app
+373	x	apps-estudio.mjs:25
+374	p	só o resultado de mídia abre o painel; os demais não
+375	t	estudio.js (usoN); abrir na barra de fórmulas sem conferência
+376	t	envio testado (apps-estudio.mjs:16, apps-midia.mjs:11); limites de 64 e 200 MB (mais.rs, midia_adicionar) sem teste
+377	t	só a recusa "em uso" testada (apps-estudio.mjs:16); a exclusão não
+378	x	apps-formulas.mjs:14
+379	x	apps-mesa.mjs:25
+380	x	apps-mesa.mjs:25
+381	p	há o botão Expandir (apps-formulas.mjs:14); falta arrastar
+382	x	apps-estudio.mjs:27
+383	x	apps-estudio.mjs:27
+384	x	apps-mesa.mjs:27
+385	x	apps-mesa.mjs:27
+386	t	trocar todos testado (apps-mesa.mjs:27); trocar um não
+387	x	apps-mesa.mjs:27
+388	x	fxm.rs:176 (os dois tipos), apps-mesa.mjs:25 (cor)
+389	x	apps-mesa.mjs:27
+390	x	apps-mesa.mjs:28
+391	x	apps-mesa.mjs:28
+392	x	apps-formulas.mjs:11, apps-formulas.mjs:29
+393	p	Enter aplica e Shift+Enter quebra (apps.js:97), sem teste; a chave enter_aceita só grava, nada a lê
+394	a	explicar fórmula
+395	a	fórmula por comentário
+396	a	fórmula por pedido
+397	x	apps-mesa.mjs:19
+398	t	Ctrl+Shift+S testado (apps-mesa.mjs:32); Alt+P sem teste (mesa.js, tecla)
+399	p	a tecla só guarda uma versão (mesa.js, tecla), sem abrir a publicação; sem teste
+400	x	apps-mesa.mjs:19
+401	x	apps-mesa.mjs:19
+402	t	apps.js:71; a tecla sem teste (comando em apps-editor.mjs:10)
+403	t	apps.js:64-68; as teclas sem teste (comandos em apps-editor.mjs:26)
+404	t	apps.js:39-40; as teclas sem teste (comandos em apps-editor.mjs:11)
+405	t	apps.js:79; roda testada (apps-mesa.mjs:19), Ctrl+= não
+406	t	apps.js:79; Ctrl+- e roda para baixo sem teste
+407	t	apps.js:80; apps-mesa.mjs:19 aperta a tecla sem conferir o efeito
+408	x	apps-mesa.mjs:32
+409	x	apps-mesa.mjs:19
+410	x	apps-mesa.mjs:19
+411	t	Ctrl testado (apps-editor.mjs:13, apps-mesa.mjs:13); Shift não
+412	x	apps-editor.mjs:15
+413	t	apps.js; tecla F2 e Esc sem teste
+414	p	Ctrl+G só agrupa (apps.js:75); falta desagrupar; tecla sem teste
+415	x	apps-mesa.mjs:18
+416	x	apps-mesa.mjs:18
+417	x	apps-mesa.mjs:17
+418	x	apps-mesa.mjs:17
+419	x	apps-mesa.mjs:17
+420	x	apps-mesa.mjs:17
+421	x	apps-mesa.mjs:17
+422	t	Alt+clique testado (apps-mesa.mjs:23); arrastar sem encaixe e Ctrl+Shift não
+423	t	apps.js:139 e mesa.js (tecla); nenhuma das duas teclas testada
+424	t	Ctrl+H testado (apps-mesa.mjs:19); Ctrl+Shift+H na barra não
+425	x	apps-mesa.mjs:19
+426	t	Ctrl+F6 testado (apps-mesa.mjs:19); Ctrl+Shift+F6 não
+427	x	apps-mesa.mjs:19
+428	x	apps-estilo.mjs:31-33, apps-modernos.mjs:52
+429	x	apps-formulas.mjs:9
+430	t	Disabled testado (apps-estilo.mjs:27); View não
+431	t	pintor.js; só testado em cartão (apps-cartoes.mjs:18)
+432	x	apps-execucao.mjs:15
+433	x	apps-execucao.mjs:12
+434	f	a propriedade está no catálogo, mas nada a lê; só existe a função Reset (motor.rs:166)
+435	x	apps-execucao.mjs:12
+436	t	pintor.js (title); sem teste
+437	x	apps-estilo.mjs:29
+438	x	apps-execucao.mjs:13
+439	x	apps-telas.mjs:34
+440	x	apps-editor.mjs:16, apps-telas.mjs:33
+441	x	apps-estilo.mjs:26
+442	x	apps-estilo.mjs:45
+443	t	só PaddingLeft conferido (apps-estilo.mjs:26)
+444	p	raio por canto só nos contêineres (apps-midia.mjs:31); os outros têm um raio só
+445	t	pintor.js; cor base de fundo e texto não conferida na execução
+446	t	só BorderStyle tracejado conferido (apps-estilo.mjs:26); cor, espessura e os outros estilos não
+447	t	fundo e texto conferidos (apps-estilo.mjs:27); HoverBorderColor não
+448	t	só PressedFill conferido (apps-estilo.mjs:27); cor do texto e da borda não
+449	t	fundo e texto conferidos (apps-estilo.mjs:27); DisabledBorderColor não
+450	x	apps-estilo.mjs:27
+451	x	apps-estilo.mjs:33
+452	t	Font testada (apps-estilo.mjs:26); Size e FontWeight não conferidos na tela
+453	t	itálico e tachado conferidos na tela (apps-estilo.mjs:26); sublinhado só na gravação (apps-mesa.mjs:17)
+454	t	só a gravação testada (apps-mesa.mjs:12); efeito na tela não
+455	x	apps-estilo.mjs:26
+456	t	posições da imagem sem teste; Tile fora da lista do painel (apps.js:100)
+457	x	apps-estilo.mjs:26
+458	x	apps-estilo.mjs:26
+459	x	apps-estilo.mjs:27, apps-estilo.mjs:45
+460	x	apps-estilo.mjs:26
+461	x	apps-formulas.mjs:8
+462	t	classicos.js (rotulo); sem teste
+463	x	apps-estilo.mjs:26
+464	x	apps-estilo.mjs:26
+465	x	apps-execucao.mjs:12
+466	t	classicos.js (entrada); Multiline e Password sem teste
+467	t	motor.rs (toca, entrada) recusa letra em Number; sem teste
+468	t	classicos.js (entrada); sem teste
+469	t	motor.rs (toca, entrada) corta no limite; sem teste
+470	t	classicos.js (entrada); sem teste
+471	x	apps-modernos.mjs:56
+472	x	apps-modernos.mjs:56
+473	x	apps-execucao.mjs:16
+474	t	negrito, marcadores e link testados (apps-midia.mjs:29); itálico, sublinhado, cor, realce, tamanho, numeração e limpar não
+475	x	apps-midia.mjs:29
+476	x	apps-midia.mjs:29
+477	x	apps-execucao.mjs:15
+478	t	classicos.js (umaVez); sem teste
+479	x	apps-estilo.mjs:28
+480	t	OnCheck testado (apps-execucao.mjs:13); OnUncheck não
+481	x	apps-estilo.mjs:31
+482	t	valor e OnChange testados; OnCheck e OnUncheck não
+483	t	ShowLabel e TextPosition conferidos (apps-estilo.mjs:32); TrueText e FalseText não
+484	t	quatro cores conferidas (apps-estilo.mjs:32); FalseHoverFill não
+485	t	Selected testado (apps-execucao.mjs:13); AllowEmptySelection não
+486	x	apps-estilo.mjs:33
+487	x	apps-estilo.mjs:34
+488	x	apps-execucao.mjs:13, apps-estilo.mjs:34
+489	x	apps-modernos.mjs:57
+490	x	apps-modernos.mjs:57, apps-estilo.mjs:34
+491	x	apps-estilo.mjs:34, apps-modernos.mjs:57
+492	p	faltam SelectedItemsText (só há SelectedText) e ItemPaddingLeft
+493	t	Selected testado (apps-execucao.mjs:13); Layout horizontal não
+494	x	apps-estilo.mjs:33
+495	p	falta ReadOnly (vertical em apps-estilo.mjs:38)
+496	p	faltam RailHoverFill e ValueHoverFill (resto em apps-estilo.mjs:38)
+497	p	falta ShowValue (resto em apps-estilo.mjs:38)
+498	p	falta Language (resto em apps-estilo.mjs:36-37)
+499	p	há StartDate e EndDate; faltam StartYear e EndYear
+500	x	apps-estilo.mjs:36-37
+501	x	apps-estilo.mjs:36-37
+502	p	o padrão é 10 s, não 60 s (catalogo.txt); Repeat e Start sem teste
+503	x	apps-estilo.mjs:45
+504	t	pintor.js só conta na execução; sem teste
+505	x	apps-midia.mjs:28
+506	t	ShowControls e SelectionThickness sem teste
+507	t	ícone e rotação conferidos (apps-estilo.mjs:29); OnSelect do ícone não
+508	p	só retângulo e círculo; faltam setas e outras figuras
+509	x	apps-estudio.mjs:16
+510	t	FlipHorizontal conferido (apps-estilo.mjs:40); FlipVertical não
+511	t	só 90° horário conferido (apps-estilo.mjs:40)
+512	x	apps-estilo.mjs:40
+513	x	apps-estilo.mjs:40
+514	x	apps-estilo.mjs:40
+515	t	classicos.js (imagem); sem teste
+516	p	arquivo toca (apps-midia.mjs:22); YouTube só abre no navegador
+517	t	os demais conferidos (apps-midia.mjs:22); AutoPause não
+518	x	apps-midia.mjs:22
+519	x	apps-midia.mjs:22
+520	x	apps-midia.mjs:22
+521	x	apps-execucao.mjs:14
+522	t	Error sem teste (resto em apps-estilo.mjs:40)
+523	t	anexar e excluir testados (apps-modernos.mjs:54); baixar não
+524	x	apps-modernos.mjs:54
+525	x	apps-modernos.mjs:54
+526	x	apps-modernos.mjs:54
+527	x	apps-midia.mjs:25
+528	t	AvailableDevices testado (apps-midia.mjs:25); escolher a câmera não
+529	t	Stream e OnStream conferidos (apps-midia.mjs:25); StreamRate e seus limites não
+530	x	apps-midia.mjs:25
+531	x	apps-midia.mjs:25
+532	t	OnStart e OnStop testados (apps-midia.mjs:25); Mic não
+533	x	apps-midia.mjs:23
+534	x	apps-midia.mjs:23
+535	t	FindPrevious sem teste (resto em apps-midia.mjs:23)
+536	t	K e R testados (apps-midia.mjs:23); J e N não
+537	x	apps-midia.mjs:26-27
+538	x	apps-midia.mjs:26-27
+539	t	PreferFrontCamera, BeepOnScan e VibrateOnScan sem teste
+540	x	apps-midia.mjs:26
+541	t	FlashlightEnabled sem teste
+542	x	codigos.rs (todos_os_formatos), apps-midia.mjs:27
+543	x	apps-midia.mjs:30
+544	x	apps-midia.mjs:30
+545	p	há SeriesFields; faltam ItemsGap, MinimumBarWidth, MarkerSuffix, SeriesAxisMin e SeriesAxisMax
+546	p	faltam YAxisMin e YAxisMax
+547	x	apps-estilo.mjs:41-42
+548	p	faltam LabelPosition, Explode, ItemBorderColor e ItemBorderThickness
+549	f	sem controle; daria para mostrar um bloco do painel local
+550	f	sem controle; daria para filtrar o bloco do painel local
+551	x	apps-editor.mjs:24
+552	f	sem a restrição: o contêiner aceita qualquer controle
+553	x	apps-telas.mjs:33
+554	t	layout vertical sem teste
+555	t	Gap e Wrap conferidos (apps-telas.mjs:33); trocar Direction não
+556	t	só conferido no contêiner em grade (apps-midia.mjs:31)
+557	x	apps-midia.mjs:31
+558	x	apps-midia.mjs:31
+559	t	só Heavy conferida (apps-midia.mjs:31)
+560	p	só leitura pronta; não começa com linha selecionada (motor.rs, tabela Selected vazio)
+561	x	apps-modernos.mjs:62
+562	t	NoDataText testado (apps-modernos.mjs:62); Selected da tabela não
+563	t	cor, fundo e tamanho conferidos (apps-modernos.mjs:60); HeadingFont e HeadingFontWeight não
+564	t	SelectedFill testado (apps-modernos.mjs:61); hover não
+565	p	faltam Order e AutoWidth (cabeçalho e largura em apps-modernos.mjs:60)
+566	p	há Type URL; faltam IsHyperlink e OnSelect por coluna
+567	x	apps-cartoes.mjs:10-20
+568	x	apps-cartoes.mjs:12, apps-cartoes.mjs:16
+569	t	imagem de fundo e posição não conferidas na execução (Fill em apps-formulas.mjs:20, Size e Orientation em apps-telas.mjs:34)
+570	t	motor.rs:123; sem teste do efeito
+571	t	motor.rs:123; sem teste do efeito
+572	f	a propriedade existe (motor.rs:19), mas nada a desenha
+573	f	sem controle de mapa; pinos dá para fazer local
+574	r	transformar endereço em posição é serviço
+575	f	sem controle de mapa
+576	r	as imagens de mapa vêm de serviço
+577	f	sem controle de mapa
+578	f	sem controle de mapa
+579	f	sem controle de mapa
+580	f	sem controle de mapa
+581	f	sem controle de mapa
+582	f	sem controle de mapa
+583	f	sem controle de mapa
+584	f	sem controle de mapa
+585	r	cálculo de rota é serviço
+586	r	sugestão de endereço é serviço
+587	r	sugestão de endereço é serviço
+588	r	sugestão de endereço é serviço
+589	t	só .obj e giro testados (apps-midia.mjs:24); .glb, .stl e zoom não
+590	t	pinos, rótulos e MaxPins conferidos (apps-midia.mjs:24); ShowPins não
+591	t	voltar ao início e AltText conferidos (apps-midia.mjs:24); cor de fundo não
+592	p	OnChange nunca dispara (pintor2.js, objeto3d); OnModelLoad e OnSelect em apps-midia.mjs:24
+593	i	exige ARCore ou ARKit
+594	i	exige ARCore ou ARKit
+595	i	exige ARCore ou ARKit
+596	i	exige ARCore ou ARKit
+597	i	exige ARCore ou ARKit
+598	i	exige ARCore ou ARKit
+599	p	a chave aparece em Atualizações e grava (estudio2.js:15), mas nada a lê: não liga nem desliga nada
+600	f	sem versão de controle nem aviso
+601	f	sem comando de conversão
+602	p	raio por canto só nos contêineres (resto em apps-estilo.mjs:26-27)
+603	x	apps-estilo.mjs:28
+604	x	apps-modernos.mjs:55
+605	x	apps-modernos.mjs:54
+606	x	apps-modernos.mjs:54
+607	t	só Visible testado (apps-modernos.mjs:54)
+608	p	falta a contagem de não salvos
+609	p	faltam LastSelectedFile e LastError; IsUploading é sempre falso
+610	t	OnSelect sem teste (resto em apps-modernos.mjs:54)
+611	x	apps-modernos.mjs:36
+612	t	só uma cor nomeada conferida (apps-modernos.mjs:36); Brand, Neutral e Colorful não
+613	p	falta ItemTooltip (resto em apps-modernos.mjs:37-38)
+614	t	Stack, Spread, Gap e MaxInlineItems conferidos (apps-modernos.mjs:37-38); AvatarSize e o padrão 5 não
+615	x	apps-modernos.mjs:37-38
+616	x	apps-modernos.mjs:39
+617	x	apps-modernos.mjs:39
+618	t	Square e Rounded conferidos (apps-modernos.mjs:39); Circular não
+619	p	falta Critical
+620	x	apps-modernos.mjs:40
+621	x	apps-modernos.mjs:40
+622	x	apps-estilo.mjs:28
+623	x	apps-modernos.mjs:58, apps-estilo.mjs:29
+624	t	os demais conferidos (apps-modernos.mjs:44); Image não
+625	t	parte conferida (apps-modernos.mjs:44); SubtitleColor e DescriptionSize não
+626	t	imagens e subtítulo não conferidos (apps-modernos.mjs:45)
+627	x	apps-modernos.mjs:45
+628	t	seleção múltipla e Selected conferidos (apps-modernos.mjs:45); Selectable não
+629	t	MaxColumns, Gap e CardHeight conferidos (apps-modernos.mjs:45); MinCardWidth e o padrão 240 não
+630	t	pintor2.js (galeriacartoes); sem teste
+631	x	apps-modernos.mjs:45
+632	p	usa Text e Value; faltam os nomes Label e Checked; OnUncheck sem teste
+633	p	falta ItemDisplayText (há DisplayField; SearchText em apps-estilo.mjs:34)
+634	x	apps-modernos.mjs:57, apps-estilo.mjs:34
+635	t	sem teste no combo
+636	p	só ShortDate e LongDate; faltam LongAbbreviated e formato livre
+637	x	apps-estilo.mjs:36-37
+638	p	falta ItemDisplayText
+639	p	o padrão é Outline, não FilledDarker (aparências em apps-modernos.mjs:56)
+640	x	apps-modernos.mjs:46
+641	t	sim/não e data sem teste
+642	t	Limpar tudo e recolher conferidos (apps-modernos.mjs:46); Heading não
+643	t	modos testados (apps-acoes.mjs:25); largura responsiva não
+644	p	falta ErrorKind; LastSubmit (motor.rs) sem teste; resto em apps-cartoes.mjs:19
+645	x	apps-modernos.mjs:48
+646	p	falta IconStyle no ícone
+647	x	apps-modernos.mjs:48
+648	t	Url, bloqueio, Wrap e Type conferidos (apps-modernos.mjs:49); AutoHeight não
+649	x	apps-modernos.mjs:50
+650	x	apps-modernos.mjs:50
+651	t	Max, Step, precisão fixa e botão de mais conferidos (apps-modernos.mjs:51); Min, botão de menos e Auto não
+652	x	apps-modernos.mjs:51
+653	t	os demais conferidos (apps-modernos.mjs:41); Image e Presence não
+654	t	os demais conferidos (apps-modernos.mjs:42); Shape não
+655	p	falta ItemDisplayText
+656	p	faltam Step (meia estrela) e Icon
+657	p	faltam os tamanhos Small, Medium e Large
+658	t	Label e LabelPosition conferidos (apps-modernos.mjs:42); Inverted não
+659	x	apps-modernos.mjs:52
+660	t	só End e Filled conferidos (apps-modernos.mjs:52)
+661	t	Wrap, Align e OnSelect sem teste (AutoHeight em apps-estilo.mjs:26)
+662	p	falta o tipo Search; os demais sem teste
+663	x	apps-modernos.mjs:56
+664	t	MaxLength e Placeholder sem teste
+665	p	há TrueText, FalseText e TextPosition; faltam Label, Checked e LabelPosition
+666	p	sem virtualização: corta em 500 linhas sem paginação (motor.rs, tabela); colunas em apps-modernos.mjs:60
+667	p	falta DelegateSearch (resto em apps-modernos.mjs:61)
+668	x	apps-modernos.mjs:61
+669	t	Number e PageSize conferidos (apps-modernos.mjs:60), Auto em apps-modernos.mjs:62; None e o padrão 100 não
+670	t	seleção múltipla conferida (apps-modernos.mjs:61); Selected não
+671	t	Image sem teste (resto em apps-modernos.mjs:62)
+672	p	falta Icon na coluna (motor.rs, cols); resto em apps-modernos.mjs:60
+673	t	AllItemsLoaded é fixo em verdadeiro (catalogo.txt), sem teste (resto em apps-modernos.mjs:60)
+674	a	resumo por IA
+675	p	vira lista (apps-modernos.mjs:62); há Sortable; faltam EnableRangeSelection e ShowFooter
+676	r	Microsoft Stream é serviço de nuvem
+677	a	resposta gerada por IA
+678	p	funciona (motor.rs:256), mas não recusa variável nem coleção; apps-telas.mjs:23 não prova e apps-mesa.mjs:32 só testa no editor

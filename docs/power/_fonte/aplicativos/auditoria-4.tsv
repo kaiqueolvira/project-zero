@@ -1,0 +1,335 @@
+971	p	apps-modelo.mjs:8 cria com nome e tabelas; falta a descrição na criação (apps.js:30)
+972	p	aba Modelo tem adicionar, opções, verificar e executar (apps.js:192); faltam Comentários no modelo e Editar formulário/exibição
+973	f	o editor (ui/apps/modelo.js) não mostra prévia ao vivo; só executando
+974	p	só os cartões de áreas e itens; falta a lista de todas as páginas
+975	f	não há painel Dados no editor de modelo
+976	f	não há painel Automação no editor de modelo
+977	f	sem prévia, não há tamanho, zoom nem ajustar
+978	x	apps-modelo.mjs:12,17,19
+979	p	só painel próprio (gráfico e lista, apps-modelo.mjs:21); falta usar painel do Dados, interativo ou BI
+980	x	apps-modelo.mjs:14,24
+981	x	apps-modelo.mjs:14,22 (HTML sem script)
+982	x	apps-modelo.mjs:14,22
+983	a	gerar página por descrição não existe
+984	t	campo oculto em ui/apps/modelo.js e visiveis() em aplicativo.js; sem teste
+985	t	id e ícone em apps-modelo.mjs:10; textos traduzidos (nomeDe, aplicativo.js) sem teste
+986	p	grupo é só um texto; faltam ID e tradução
+987	t	ordem em apps-modelo.mjs:12; ícone próprio sem teste
+988	t	Recentes e Fixados em apps-modelo.mjs:20; botão Início sem teste
+989	x	apps-modelo.mjs:15,22
+990	p	editor escolhe exibições e formulários; não oferece gráficos, e o recorte não tem teste de efeito
+991	f	para mudar tabela ou exibição é preciso sair para o Dados
+992	p	nome e boas-vindas ok (apps-modelo.mjs:15,17); ícone do aplicativo não é editável no modelo e a descrição só fica em Detalhes
+993	f	não há recursos por aplicativo
+994	p	verificar acha só tabela apagada (src/apps/mod.rs:234) e sem teste do erro; falta página, exibição e formulário ausentes
+995	f	página só abre em tela inteira; sem diálogo nem painel lateral
+996	t	página aceita qualquer controle de tela (executa /apps/); só botão testado em apps-modelo.mjs:24
+997	x	apps-modelo.mjs:24
+998	t	padrão em apps-modelo.mjs:24; exibição específica (aplicativo.js, mensagem navegar) sem teste
+999	p	abre o registro (apps-modelo.mjs:24); falta escolher o formulário
+1000	t	novo em apps-modelo.mjs:24; valores iniciais sem teste na tela
+1001	f	a página abre sem etn e id (aplicativo.js, mostra())
+1002	p	volta existe (motor.rs:153, aplicativo.js) sem teste; não há diálogo para fechar
+1003	t	Notify vira aviso da execução; não testado dentro da página do modelo
+1004	f	não há aplicativo de tela em formulário
+1005	x	dados-exibicoes.mjs:14,16; dados-avancado.mjs:11-13
+1006	t	nome em dados-desenho.mjs:6; descrição (editaX, dados.js) sem teste
+1007	p	seletor em dados-grade.mjs:23; faltam arrastar e os grupos Todas/Padrão/Personalizadas
+1008	x	dados-grade.mjs:23
+1009	x	dados-grade.mjs:24
+1010	x	dados-grade.mjs:24
+1011	x	dados-grade.mjs:25
+1012	t	várias ordens por menu em dados-grade.mjs:27; o Shift (S.soma, grade.js:36) sem teste
+1013	t	campo Ordem em editaX (dados.js); sem teste do efeito
+1014	x	dados-registros.mjs:11
+1015	x	dados-filtros.mjs:36-37, dados-grade.mjs:19
+1016	x	dados-filtros.mjs:36-37
+1017	x	dados-desenho.mjs:6
+1018	a	sugestão de colunas por IA
+1019	p	a chave funciona (dados-exibicoes.mjs:28), mas o padrão daqui é ligada (grade.js OPCOES)
+1020	x	dados-lista.mjs:26
+1021	x	dados-lista.mjs:26
+1022	p	a chave funciona (dados-lista.mjs:26); o padrão daqui é ligado
+1023	p	soma e média em dados-grade.mjs:31; o padrão daqui é ligado
+1024	x	dados-grade.mjs:24, dados-lista.mjs:26
+1025	x	dados-exibicoes.mjs:29
+1026	x	dados-exibicoes.mjs:26
+1027	p	a chave funciona (dados-exibicoes.mjs:28); o padrão daqui é ligada
+1028	p	a chave funciona (dados-exibicoes.mjs:28); o padrão daqui é ligada
+1029	p	a chave existe; o padrão daqui é ligado
+1030	t	erro em dados-exibicoes.mjs:24; ícone de salvando sem teste
+1031	x	dados-exibicoes.mjs:28
+1032	x	dados-exibicoes.mjs:32
+1033	x	dados-exibicoes.mjs:32
+1034	x	dados-exibicoes.mjs:32
+1035	x	dados-exibicoes.mjs:29, dados-lista.mjs:27
+1036	x	dados-grade.mjs:21,29,32
+1037	x	dados-exibicoes.mjs:13
+1038	x	dados-registros.mjs:10
+1039	x	dados-miudos.mjs:7
+1040	x	dados-grade.mjs:19
+1041	x	dados-exibicoes.mjs:28
+1042	x	dados-registros.mjs:22, dados-grade.mjs:19
+1043	t	letra em dados-grade.mjs:21; seguir a primeira coluna ordenada sem teste
+1044	t	crescente/decrescente em dados-registros.mjs:10; Shift no cabeçalho (grade.js:36) sem teste
+1045	x	dados-registros.mjs:11, dados-lista.mjs:13
+1046	x	dados-grade.mjs:29
+1047	x	dados-lista.mjs:14
+1048	x	dados-lista.mjs:13, dados-filtros.mjs:16-20
+1049	p	existe no Início do Dados (dados-lista.mjs:37); dentro do aplicativo não dá para chegar: falta a tela "Todas as atividades"
+1050	x	dados-grade.mjs:32, dados-filtros.mjs:33
+1051	t	desagrupar em dados-grade.mjs:32; não ficar salvo sem teste
+1052	t	totais em dados-grade.mjs:31; não ficarem salvos sem teste
+1053	x	dados-grade.mjs:24-25
+1054	x	dados-grade.mjs:23-24,34
+1055	x	dados-grade.mjs:23
+1056	p	editor em dados-filtros.mjs:36-37; falta restaurar o padrão dentro dele
+1057	x	dados-grade.mjs:34
+1058	x	dados-exibicoes.mjs:14
+1059	x	dados-grade.mjs:34
+1060	x	dados-exibicoes.mjs:15
+1061	x	dados-exibicoes.mjs:15
+1062	r	compartilhar com outras pessoas exige servidor
+1063	x	dados-exibicoes.mjs:19
+1064	p	grade e calendário em dados-lista.mjs:32; falta outro controle
+1065	x	dados-atividades.mjs:29-31
+1066	x	dados-atividades.mjs:33
+1067	x	dados-atividades.mjs:30,32
+1068	p	existe no Dados (dados-graficos.mjs:25); falta v_grafico na barra do aplicativo
+1069	x	dados-registros.mjs:13
+1070	p	funciona (dados-aparencia.mjs:22), mas abre diálogo no centro, não painel lateral
+1071	x	dados-formularios.mjs:40
+1072	x	dados-formularios.mjs:38, dados-lista.mjs:30
+1073	x	dados-formularios.mjs:12,26, dados-publicar.mjs:12-13
+1074	p	dados-formularios.mjs:12-22, dados-regras.mjs:32; falta o painel Bibliotecas no designer
+1075	x	dados-formularios.mjs:26, dados-componentes.mjs:19
+1076	x	dados-formularios.mjs:16
+1077	x	dados-formularios.mjs:25-26, dados-formularios2.mjs:15, dados-formularios3.mjs:12,16
+1078	x	dados-formularios.mjs:14
+1079	x	dados-formularios.mjs:18
+1080	x	dados-formularios.mjs:16, dados-formularios2.mjs:16-21
+1081	x	dados-formularios2.mjs:16-17
+1082	p	computador e celular em dados-formularios2.mjs:21; falta controle próprio para tablet
+1083	x	dados-formularios2.mjs:17
+1084	x	dados-formularios2.mjs:15, dados-formularios.mjs:26
+1085	p	colunas em dados-formularios.mjs:12-14; seção e aba não recortam nem colam, e a aba não arrasta
+1086	x	dados-formularios.mjs:25,34
+1087	t	árvore em dados-formularios.mjs:22; escolher item oculto sem teste
+1088	x	dados-scripts.mjs:19-25
+1089	x	dados-formularios.mjs:38, dados-formularios2.mjs:27
+1090	r	direitos por pessoa exigem contas e servidor
+1091	x	dados-formularios.mjs:43, dados-formularios2.mjs:27
+1092	p	grava sozinho em dados-formularios.mjs:32; vem desligado (ajustes.rs:30) e ao sair pergunta em vez de gravar
+1093	p	tabela e exibição ok; falta escolher entre só relacionados e todos os registros
+1094	x	dados-formularios2.mjs:19
+1095	x	dados-formularios2.mjs:19
+1096	x	dados-formularios.mjs:36
+1097	x	dados-formularios2.mjs:19
+1098	p	só um formulário por componente; falta um por tabela relacionada
+1099	x	dados-formularios2.mjs:23, dados-formularios.mjs:40
+1100	x	dados-componentes.mjs:29-30
+1101	x	dados-componentes.mjs:32
+1102	x	dados-atividades.mjs:11,17
+1103	p	atividades e notas; faltam publicações
+1104	x	dados-atividades.mjs:14,18,20
+1105	t	cal_opcoes escolhe as colunas; sem teste da escolha
+1106	p	o editor de texto rico existe; faltam barra configurável e limite de imagem
+1107	t	desenhar em dados-formularios.mjs:31-32; apagar sem teste
+1108	x	dados-formularios2.mjs:17
+1109	x	dados-formularios.mjs:31-32
+1110	x	dados-formularios.mjs:20,30
+1111	f	o componente web só aceita texto, página HTML e imagem; falta endereço externo
+1112	x	dados-regras.mjs:9-13
+1113	t	E/OU (regras.rs:37, campo juncao); OU em regra sem teste
+1114	x	dados-regras.mjs:22
+1115	x	dados-regras.mjs:26-30
+1116	x	dados-regras.mjs:15
+1117	x	dados-regras.mjs:15,34
+1118	x	dados-desenho.mjs:13
+1119	x	dados-formularios.mjs:28-31, apps-modelo.mjs:19
+1120	x	dados-desenho.mjs:13
+1121	x	dados-regras.mjs:34
+1122	x	dados-regras.mjs:29
+1123	x	dados-regras.mjs:12-17
+1124	p	só lista e registro; faltam subgrade, associada e ações rápidas
+1125	p	só comando simples; faltam menu, grupo e botão dividido
+1126	p	rótulo, ícone, dica e ordem; faltam título separado da dica e texto de acessibilidade
+1127	p	a ordem muda por setas (dados-comandos.mjs:8); falta arrastar
+1128	x	dados-comandos.mjs:10-12
+1129	f	comando só roda fórmula; falta função JavaScript
+1130	x	dados-comandos.mjs:10,12
+1131	p	Item e AllItems ok; faltam State e Unsaved
+1132	p	sempre salva antes; falta poder desligar, e não há teste
+1133	x	dados-comandos.mjs:12
+1134	x	dados-comandos.mjs:10,12
+1135	p	registro em provas_m.rs:21 (comandos_da_barra); falta escolher formulário, e página e exibição não têm teste no comando
+1136	t	troca() em aplicativo.js; sem teste
+1137	x	apps-modelo.mjs:21
+1138	x	apps-modelo.mjs:20
+1139	t	abrir em apps-modelo.mjs:20; desafixar (fixa(), aplicativo.js:24) sem teste
+1140	x	apps-modelo.mjs:21
+1141	x	apps-modelo.mjs:19
+1142	t	botão data-rapida em aplicativo.js; sem teste
+1143	x	apps-modelo.mjs:17 (comando visível) e dados-registros.mjs:13 (efeito)
+1144	x	apps-modelo.mjs:19, dados-registros.mjs:13-14
+1145	t	cadeado em dados-miudos.mjs:11; marca de recomendado sem teste
+1146	x	dados-miudos.mjs:11, dados-teclas.mjs:20
+1147	x	dados-formularios2.mjs:15-17
+1148	p	listas ligadas ficam abaixo do formulário (dados-status.mjs:25); falta a aba Relacionado
+1149	p	só anterior e próximo (dados-registros.mjs:15); falta a lista ao lado
+1150	p	altera uma coluna por vez (dados-registros.mjs:16); falta o formulário com várias
+1151	x	dados-teclas.mjs:17, dados-componentes.mjs:28
+1152	t	novo em dados-componentes.mjs:30; trocar a exibição só aparece na tela, sem efeito conferido (dados-formularios.mjs:40)
+1153	x	dados-atividades.mjs:27
+1154	x	dados-miudos.mjs:7,9
+1155	x	dados-componentes.mjs:28
+1156	x	dados-atividades.mjs:27
+1157	r	atribuir exige pessoas e equipes
+1158	r	exige outras pessoas com conta
+1159	f	copiar link local daria para fazer; não existe
+1160	r	permissões por pessoa exigem contas
+1161	x	dados-registros.mjs:15, dados-status.mjs:17
+1162	x	dados-registros.mjs:16
+1163	x	dados-duplicados.mjs:20,29
+1164	x	dados-duplicados.mjs:27
+1165	x	dados-atividades.mjs:24
+1166	r	presença de outras pessoas exige servidor
+1167	x	dados-atividades.mjs:13,16
+1168	x	dados-atividades.mjs:19
+1169	x	provas_a.rs:30
+1170	x	dados-atividades.mjs:18
+1171	x	dados-atividades.mjs:18 e provas_a.rs
+1172	p	limpar em dados-atividades.mjs:18; o ícone não muda com filtro ativo
+1173	x	dados-atividades.mjs:18
+1174	x	dados-atividades.mjs:20
+1175	x	dados-atividades.mjs:19
+1176	x	dados-atividades.mjs:20
+1177	x	dados-atividades.mjs:17
+1178	x	dados-atividades.mjs:20
+1179	x	provas_a.rs:35
+1180	t	o e-mail abre na linha do tempo; sem teste do texto lido
+1181	x	dados-atividades.mjs:13-14
+1182	r	mencionar exige colegas
+1183	x	dados-atividades.mjs:20
+1184	p	existe no Dados (dados-paineis.mjs:8,17); falta o comando paineis no aplicativo
+1185	x	dados-miudos.mjs:16, apps-modelo.mjs:21
+1186	p	no Dados (dados-paineis.mjs:10,16); falta o comando paineis no aplicativo
+1187	p	no Dados (dados-paineis.mjs:10); falta o comando paineis no aplicativo
+1188	p	no aplicativo só sim ou não; as escolhidas só no painel do Dados (dados-paineis.mjs:12,16)
+1189	p	no Dados (dados-paineis.mjs:12); falta no painel do aplicativo
+1190	p	no Dados (dados-paineis.mjs:27); falta o comando paineis no aplicativo
+1191	r	compartilhar exige outras pessoas
+1192	p	no Dados (dados-graficos.mjs:25,28-29); o bloco do aplicativo não atualiza, não expande nem mostra os registros
+1193	x	dados-graficos.mjs:13
+1194	x	dados-graficos.mjs:10
+1195	x	dados-graficos.mjs:18
+1196	x	dados-graficos.mjs:13
+1197	x	dados-graficos.mjs:20
+1198	x	dados-graficos.mjs:16
+1199	x	dados-graficos.mjs:22
+1200	t	campo pessoal do gráfico (graficos.rs); sem teste próprio
+1201	p	no Dados (dados-paineis.mjs:19-23); falta o comando paineis no aplicativo
+1202	p	no Dados (dados-paineis.mjs:25); falta o comando paineis no aplicativo
+1203	p	no Dados (dados-paineis.mjs:22); falta o comando paineis no aplicativo
+1204	p	no Dados (dados-paineis.mjs:22-23); falta o comando paineis no aplicativo
+1205	f	há um app BI local, mas o painel não o usa
+1206	f	há um app BI local, mas a exibição não abre nele
+1207	x	dados-processos.mjs:23
+1208	x	dados-processos.mjs:23
+1209	x	dados-processos.mjs:23
+1210	x	dados-processos.mjs:24
+1211	x	dados-processos.mjs:27
+1212	x	dados-processos.mjs:8,20
+1213	x	dados-processos.mjs:8,20
+1214	x	dados-processos.mjs:10
+1215	x	provas.rs, teste processo_roda_fluxos
+1216	x	dados-processos.mjs:15,20,21
+1217	x	dados-processos.mjs:21
+1218	p	10 ativos e 30 etapas em provas.rs (processo_confere_limites_troca_e_ordem); não achei o limite de cinco tabelas
+1219	p	ordem em dados-processos.mjs:28; acesso por papel não existe (exige contas)
+1220	x	dados-processos.mjs:25
+1221	t	caixa no topo (aplicativo.js, busca) sem teste no aplicativo; também não se limita às tabelas do aplicativo
+1222	t	recentes em dados-pesquisa.mjs:17; os limites de três e sete sem teste
+1223	x	dados-pesquisa.mjs:11,14
+1224	x	dados-pesquisa.mjs:14-15
+1225	p	mostra 20 resultados; não agrupa por tabela
+1226	x	dados-pesquisa.mjs:14
+1227	x	dados-pesquisa.mjs:15, dados-lacunas.mjs:16
+1228	x	dados-lacunas.mjs:15
+1229	x	dados-publicar.mjs:19
+1230	x	dados-grade.mjs:19,34
+1231	x	dados-arquivos.mjs:8,10
+1232	t	exportar_registros leva até 1.000.000 de linhas (mod.rs:603); o teste do XLSX só confere que é um zip
+1233	f	não há exportar só a página
+1234	r	a planilha ligada a um serviço exige servidor
+1235	r	a tabela dinâmica ligada ao aplicativo exige servidor
+1236	p	baixa, edita e importa de volta (provas_i.rs, modelo_vai_e_volta); falta abrir e devolver num passo só
+1237	p	usa as colunas da exibição aberta (trazer.js:39); falta escolher exibição e colunas na hora
+1238	t	Excel, CSV e XML em provas_i.rs:22-31; .zip (trazer.rs:50) sem teste visto
+1239	x	dados-duplicados.mjs:29
+1240	x	dados-importar.mjs:10, provas_i.rs (xml_e_csv_com_separadores)
+1241	x	dados-arquivos.mjs:7
+1242	x	dados-importar.mjs:8
+1243	x	dados-importar.mjs:14,16
+1244	x	dados-documentos.mjs:11-12
+1245	f	não há relatórios no Dados
+1246	f	não há assistente de relatório
+1247	r	compartilhar exige outras pessoas
+1248	p	o e-mail é um registro comum; faltam janela própria e texto rico conferido
+1249	f	não há janelas de e-mail
+1250	r	envio e resposta exigem servidor de e-mail
+1251	p	nome e texto dinâmico em dados-ajustes.mjs:24-26; faltam pessoal/organização, categoria e idioma
+1252	x	dados-ajustes.mjs:26
+1253	p	assinatura fixa em dados-ajustes.mjs:24-26; colunas dinâmicas só são oferecidas no modelo (ajustes.js:74)
+1254	p	o e-mail tem uma só coluna de anexo (atividades.rs:76); faltam vários anexos e o limite por arquivo
+1255	p	escolhe a tela inicial do Dados (dados-ajustes.mjs:17-18), sem efeito no aplicativo; falta a aba padrão
+1256	p	funciona no Dados (dados-exibicoes.mjs:34); no aplicativo falta chegar às Preferências
+1257	x	dados-ajustes.mjs:21
+1258	x	dados-fusos.mjs:22, dados-moedas.mjs:15
+1259	x	dados-ajustes.mjs:17
+1260	x	dados-ajustes.mjs:18
+1261	x	dados-ajustes.mjs:19
+1262	x	dados-ajustes.mjs:7-8,17
+1263	p	muda só os textos das tabelas (dados-textos.mjs:13); a interface fica em português
+1264	x	dados-ajustes.mjs:24
+1265	r	depende do Outlook
+1266	r	depende do servidor de e-mail
+1267	r	envio de erros exige serviço
+1268	p	só normal e compacta, e fora do alcance no aplicativo (Preferências do Dados)
+1269	p	há visual próprio; falta a chave de visual novo com barra flutuante
+1270	f	não há central de notificações
+1271	f	o aviso dura 3,5 s fixos (crates/core/ui/shared/so.js:164)
+1272	f	não há diálogo Sobre no aplicativo
+1273	x	apps-modelo.mjs:19, dados-teclas.mjs:20
+1274	x	dados-teclas.mjs:11
+1275	x	dados-teclas.mjs:17
+1276	t	dados-exibicoes.mjs:23-26; F4 e Alt+seta (grade.js:45) sem teste
+1277	x	dados-teclas.mjs:23-24
+1278	x	dados-teclas.mjs:19
+1279	p	vibração, torção e XML só nas telas (apps-estudio.mjs:18); o modelo só aceita uma cor
+1280	f	o modelo não troca cores isoladas da paleta
+1281	t	m_logo (ui/apps/modelo.js:25) e logo_dica; sem teste
+1282	t	m_cor (ui/apps/modelo.js:26); sem teste
+1283	f	não há tema clássico para o modelo
+1284	x	dados-textos.mjs:19, dados-aparencia.mjs:7
+1285	x	dados-textos.mjs:8-13
+1286	x	dados-ajustes.mjs:12, dados-textos.mjs:21-22, dados-aparencia.mjs:16
+1287	r	papéis e envio de link exigem contas
+1288	t	abre por /dados/#app=nome (aplicativo.js); link direto de modelo sem teste
+1289	x	apps-documentos.mjs:15 (mesmo comando para qualquer aplicativo)
+1290	f	comentários só em telas e controles (estudio.js); o modelo não tem
+1291	r	edição simultânea exige servidor
+1292	f	o monitor só vale para telas (apps-oficina.mjs:23-27)
+1293	a	já existe com IA local: dados-assistente.mjs:17
+1294	x	dados-assistente.mjs:19 (funciona sem IA)
+1295	a	já existe com IA local: dados-assistente.mjs:9-10
+1296	a	já existe com IA local: dados-assistente.mjs:12-15
+1297	a	conversa com perguntas prontas
+1298	a	destaques da linha do tempo
+1299	a	tarefas de agentes
+1300	t	teste roda a partir do registro aberto (dados-trabalhos.mjs:24); sobre linhas selecionadas (alvosR, trabalhos.js:96) sem teste
+1301	r	depende do SharePoint
+1302	r	depende do OneNote
+1303	r	sincronização exige servidor
+1304	r	exige servidor e contas
+1305	r	exige servidor

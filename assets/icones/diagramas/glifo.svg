@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<g data-color="#98a7cf" data-material="satin"><path d="M128 70V122M62 170V122H196V170" fill="none" stroke="#000" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g data-color="#4f73d6" data-material="gloss"><rect x="66" y="12" width="124" height="76" rx="20"/></g>
+<g data-color="#7fa0f2" data-material="gloss"><rect x="146" y="148" width="100" height="92" rx="22"/></g>
+<g data-color="#ffc552" data-material="gloss"><path d="M62 134L112 184Q120 192 112 200L70 240Q62 248 54 240L12 200Q4 192 12 184L54 142Q62 134 62 134Z"/></g>
+</svg>

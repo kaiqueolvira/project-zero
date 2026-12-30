@@ -1,0 +1,8 @@
+// Funções escritas e escondidas, fora da lista da Planilha até serem ligadas: node planilha.pendente.mjs
+// Mapa XML, comentário com respostas, tinta em equação, um filtro por tabela, Alt+F1 e imagem da web na fórmula IMAGEM.
+import { plan } from './planilha.util.mjs'; import { pngTeste } from './util.mjs'; import { readFileSync } from 'node:fs'; import { createServer } from 'node:http';
+await import('./planilha.xml.mjs'); await import('./planilha.conversas.mjs'); await import('./planilha.tintaeq.mjs'); await import('./planilha.filtros.mjs');
+await plan('imagem-formula', async ({ page, tolera, clicar, confere, op, M, ate, val, data }) => {
+  tolera('400 (Bad Request)');
+  const png = readFileSync(pngTeste(data)), sv = createServer((q, r) => { r.setHeader('content-type', 'image/png'); r.end(png); }); await new Promise(k => sv.listen(0, '127.0.0.1', k)); const nOb = await M('M.obj.length'); await op([{ op: 'altura', ref: 'H20', valor: 60 }, { op: 'escrever', ref: 'H20', valores: [[`=IMAGEM("http://127.0.0.1:${sv.address().port}/f.png";"foto na célula")`]] }]); confere(await val('H20') === 'foto na célula', 'IMAGEM devolve o texto alternativo'); const srcH = () => page.evaluate(async () => { const { call } = await import('/shared/so.js'), g = __planilha.G, t = await call('tela', { sessao: g.ses, visao: { aba: g.aba, l0: 19, c0: 7, l1: 20, c1: 7 } }); return t.cels.filter(c => c[1] === 7 && c[0] === 19).map(c => t.est[c[3]].imgSrc?.slice(0, 15) ?? null); }); confere((await srcH())[0] === null, 'a fórmula não busca nada sozinha'); await clicar('imagem-formula'); await ate(srcH, ['data:image/png;'], 'imagem da fórmula na célula'); confere(await M('M.obj.length') === nOb, 'sem objeto solto'); await op({ op: 'limpar', ref: 'H20' }); sv.close();
+});

@@ -1,0 +1,14 @@
+10¦R('equipe_parar', 'Parar de compartilhar'¦'continua com a Ana'¦quem entrou sai pelo mesmo botão
+11¦R('equipe_compartilhar', 'Compartilhar'¦await menu('Compartilhar')¦pela pasta da equipe, de rede ou de um serviço já instalado
+77¦R('equipe_citar', 'Citar'¦'Ana citada'¦pela pasta da equipe
+147¦R('equipe_compartilhar', 'Compartilhar'¦'portfólio no Beto'¦pela pasta da equipe, de rede ou de um serviço já instalado
+# segunda fase e inviáveis
+70¦nuvem_trazer¦'arquivo entrou'¦pela pasta da biblioteca já sincronizada no computador ou por Meus arquivos
+178¦fluxo_gravar¦'mensagem pronta na Agenda'¦avisos da equipe dentro do app; por e-mail, um fluxo monta a mensagem ao responsável e ela espera na Agenda para a pessoa enviar
+179¦equipe_conversa¦'equipe_conversa'¦plano e conversa da equipe lado a lado, pela pasta da equipe
+180¦cartoes¦'arrastar muda o balde no app Planos'¦área Planos na Agenda, com os mesmos dados
+181¦planos¦nome: 'Jardim'¦o plano aparece dentro de uma página do app Blocos
+182¦planos¦nome: 'Jardim'¦o plano aparece dentro de uma página do app Blocos
+184¦fluxo_gravar¦'Pedir ajuda'¦fluxos próprios no app e todos os comandos pelo MCP, sem nuvem
+185¦publicacao_recolher¦'a conclusão volta'¦cada equipe recebe a cópia pelo plano dela; relatório por equipe e por tarefa
+157¦planos_mpp::¦'obra.mpp'¦lê .mpp do Project 2010 em diante: tarefas, resumos, datas, ligações, pessoas, prazo e notas. Conferido com arquivo montado no formato; falta conferir com um .mpp gravado pelo Project de verdade, que não existe neste computador. Para gravar, usa o .xml do Project

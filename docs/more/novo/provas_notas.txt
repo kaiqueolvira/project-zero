@@ -1,0 +1,27 @@
+87¦Escrito por¦'só do Beto'¦pela pasta da equipe
+193¦'autores_ver'¦'esconder autores'¦pela pasta da equipe
+194¦'tudo_lido'¦'tudo lido'¦pela pasta da equipe
+204¦R('equipe_rotulo', 'Rótulo'¦'rótulo no Beto'¦pela pasta da equipe
+251¦R('equipe_compartilhar', 'Compartilhar'¦await menu('Compartilhar')¦pela pasta da equipe, de rede ou de um serviço já instalado
+252¦cmd("equipe_presenca"¦'Ana citada'¦pela pasta da equipe, de rede ou de um serviço já instalado
+253¦R('equipe_sinc', 'Sincronizar agora'¦'Tudo em dia'¦pela pasta da equipe, de rede ou de um serviço já instalado
+378¦R('equipe_sinc', 'Sincronizar agora'¦'Tudo em dia'¦pela pasta da equipe
+379¦export const porLer¦press('Control+q')¦pela pasta da equipe
+78¦P('enviar_email'¦'assunto e arquivo'¦pela Agenda
+79¦secoes_notas¦'virou página'¦uma regra da Agenda guarda no Notas o que chega com o assunto ou remetente escolhido
+93¦acervo_abrir¦'a imagem entrou'¦busca só quando a pessoa pede, em acervos de licença livre
+113¦web_cartao¦'cartão com imagem, resumo e endereço'¦cartão com capa; o vídeo abre no navegador
+114¦web_cartao¦'cartão com imagem, resumo e endereço'¦cartão com título, resumo e imagem; o site abre no navegador
+115¦'Componente do Blocos'¦r_componente¦componentes do Blocos
+255¦web_guardar¦'texto, imagem e origem'¦pelo endereço da página
+285¦email_anexos¦'opções na tela'¦
+380¦P('enviar_email'¦'pelo teclado'¦
+# segunda fase e inviáveis
+30¦secao_achar¦'as duas aparecem'¦
+222¦figuras¦'🐕', 'figura'¦figuras do Unicode para 680 palavras comuns, sem internet
+245¦BDE316E7-2665-4511-A4C4-8D4D0B7A9EAC¦'o segundo leitor vê o mesmo'¦gravado pela especificação aberta [MS-ONESTORE]; conferido por dois leitores independentes, não pelo OneNote. A tinta sai como imagem
+254¦conta_gravar¦'só os blocos da conta'¦contas separam os blocos no mesmo app, sem serviço on-line
+256¦turma_criar¦'seção para os dois que ficaram'¦pela pasta da equipe
+257¦turma_distribuir¦'a lição chega na Ana'¦pela pasta da equipe
+258¦turma_ver¦'a resposta volta'¦pela pasta da equipe
+360¦notas-fundo¦'a tecla abre'¦opcional, desligado de início

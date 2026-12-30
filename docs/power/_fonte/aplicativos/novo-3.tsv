@@ -1,0 +1,102 @@
+681	x	apps-provas.mjs:35 e apps-contas.mjs:28 (tipo nomeado); apps-telas.mjs:37 (fórmulas e funções)
+683	t	motor.rs:274 e apps.js:172; conferir que BackEnabled false impede o voltar
+686	t	motor.rs:20 e 204; larguras em apps-telas.mjs:34; conferir App.Height, DesignHeight e MinScreenHeight
+687	t	acoes.rs:114; tablet em apps-telas.mjs:34; conferir Size com o padrão de telefone (1200, 1800, 2400)
+690	x	apps-provas.mjs:41 (círculo e ação recusados); apps-telas.mjs:37 (ordem livre)
+693	x	apps-contas.mjs:28 e apps-provas.mjs:35; tabela e RecordOf em fxm.rs:202
+700	x	apps-ferramentas.mjs:14
+702	t	mod.rs (criadas) e painel.rs (achadas); conferir que some da lista ao tirar a fórmula
+704	x	apps-provas.mjs:10
+705	x	apps-ferramentas.mjs:13 e 25
+706	x	apps-ferramentas.mjs:26
+708	t	modelos.rs (boasvindas); conferir imagem, título e descrição nos blocos
+710	t	modelos.rs:35 (cabformulario); conferir que Enviar grava e Cancelar limpa
+711	t	modelos.rs:36 (cabtabela); conferir que a tabela mostra os registros
+712	t	modelos.rs (tabformulario); busca, Novo e Enviar em apps-telas.mjs:27; conferir Editar, Excluir e Cancelar
+714	t	modelos.rs (dividida); metades em apps-telas.mjs:30; conferir que empilha abaixo de 900
+716	t	modelos.rs (email); apps-ferramentas.mjs:43 só vê mailto na fórmula; conferir Enviar abrindo mailto com os campos
+719	t	pintor.js:85 e mais.rs:156 (redimensionar); conferir que a tela acompanha a janela
+722	x	apps-teclas.mjs:13
+723	x	apps-provas.mjs:29
+724	x	apps-provas.mjs:30
+726	x	apps-provas.mjs:31 e apps-telas.mjs:33
+727	x	apps-provas.mjs:31 (horizontal) e apps-telas.mjs:33 (vertical)
+729	x	apps-provas.mjs:31 e apps-telas.mjs:33
+730	t	apps.js (moveCt); conferir que arrastar dentro do contêiner automático não muda X e Y
+731	l	o limite do original não é reproduzido; aqui o contêiner aceita tudo
+735	t	apps.js (marcas, botão lápis); conferir que o lápis abre o modelo; mudança em todas as linhas em apps-formulas.mjs:9
+736	t	mesa.js:72; dois textos e imagem em apps-mesa.mjs:14; conferir só título e três textos
+737	t	estudio3.js (camposGaleria); conferir que o controle passa a mostrar a coluna escolhida
+746	x	apps-provas.mjs:32 (Push) e apps-telas.mjs:35 (Pop)
+747	x	apps-provas.mjs:32 e apps-telas.mjs:36
+749	t	classicos.js:81; conferir o giro e a cor dele
+752	l	o limite do original não é reproduzido; aqui a galeria aceita
+763	p	largura por lista de colunas e altura só por fórmula em Cards (pintor.js:36); falta arrastar a borda do cartão e redimensionar altura e controle na tela
+769	x	apps-provas.mjs:34
+770	t	motor.rs:112; ErrorKind em apps-provas.mjs:34; conferir o texto de Error
+771	x	apps-provas.mjs:34
+775	x	apps-provas.mjs:33
+778	x	apps-teclas.mjs:26
+779	x	apps-teclas.mjs:25
+783	x	apps-provas.mjs:35 (entrada) e apps-ajustes.mjs:18 (saída)
+784	x	apps-provas.mjs:35
+785	x	apps-provas.mjs:35
+787	x	apps-provas.mjs:35
+788	x	apps-provas.mjs:35
+789	x	apps-provas.mjs:35
+794	t	estudio.js (comp_biblioteca) e mais.rs:34; versão nova em apps-estudio.mjs:14; conferir que as notas aparecem
+798	x	apps-teclas.mjs:26
+802	x	apps-provas.mjs:35
+803	t	mais.rs (paleta); vibração em apps-estudio.mjs:18; conferir que a torção muda os tons
+809	x	apps-provas.mjs:35
+810	t	estudio2.js (dadosP); lista e busca em apps-ajustes.mjs:20; conferir Tirar do aplicativo e Atualizar
+818	p	Excel e CSV entram como cópia; falta ligação viva com a planilha e a exigência de tabela formatada
+820	t	estudio3.js (editaTabela, novaTabela); criar em apps-ferramentas.mjs:34; conferir editar a tabela e voltar
+823	t	mesa.js:49, apps.css:135 e mod.rs:252; conferir o sublinhado azul com limite de linhas
+824	x	apps-contas.mjs:17 e apps-oficina.mjs:43
+825	x	apps-contas.mjs:17 (SortByColumns) e apps-oficina.mjs:43 (Sort)
+830	x	apps-teclas.mjs:23
+831	p	imagem, som e vídeo por https passam (pintor2.js:4 e 9); falta PDF e outros arquivos por endereço, que são recusados (pintor2.js:11)
+832	t	mesa.js:73 e pintor2.js:9; conferir imagem na galeria vinda de coluna com caminhos
+833	t	foto em coleção em apps-midia.mjs:25; conferir Patch da foto ou desenho numa tabela
+834	x	apps-ferramentas.mjs:31
+835	t	estudio3.js (novoFluxo); do zero em apps-ferramentas.mjs:31; conferir criar a partir de modelo
+836	t	estudio3.js (fluxosP, Pôr na fórmula); conferir que a fórmula entra e grava
+837	t	motor.rs:238 e mod.rs (roda_fluxo); conferir Run com parâmetros e o uso da resposta
+838	t	estudio3.js (fluxosP); remover em apps-ferramentas.mjs:32; conferir editar e atualizar
+839	p	oficina.js:13; faltam Planos e Hub de IA no menu (Agentes só dentro de Mais do Power)
+844	t	apps.js:28 e mod.rs:178; conferir criar Responsivo e a tela acompanhar a janela
+850	x	apps-ferramentas.mjs:41
+851	t	oficina.js (filtro Dono) e mod.rs:105; abrir, editar e detalhes em apps-oficina.mjs:39; conferir o filtro por dono
+855	t	estudio2.js:22; ícone e cores em apps-ajustes.mjs:8 e apps-oficina.mjs:39; conferir imagem própria
+856	t	oficina.js:54 (a cada 120 s); conferir que nasce versão automática
+861	x	apps-provas.mjs:40
+864	t	pintor.js:48 (escala); conferir que o desenho encolhe com a janela
+865	t	pintor.js:48 e motor.rs:295 (solta_proporcao); conferir que desligado estica nos dois sentidos
+867	t	pintor.js:47 (barraN); conferir a faixa no aparelho em retrato
+869	t	estudio2.js:15; abas e busca em apps-ajustes.mjs:7; conferir o efeito de modernos, enter_aceita, erros_formula, topo_esquerda e foco_filhos
+870	t	oficina.js (suporte); copiar em apps-oficina.mjs:29; conferir a linha da versão do estúdio
+876	x	apps-ferramentas.mjs:38
+879	p	baixa .soapp (apps-documentos.mjs:14); falta o formato .msapp
+880	p	importa só .soapp; falta ler .msapp
+888	t	estudio3.js (compartilhar), apps.js:205 e apps.css:137; código do iframe em apps-ferramentas.mjs:36; conferir a cor enquanto carrega
+896	x	apps-teclas.mjs:28 e apps-provas.mjs:39 (editar); apps-estudio.mjs:23 (excluir)
+909	x	apps-provas.mjs:8
+910	x	apps-provas.mjs:8
+911	x	apps-provas.mjs:8
+912	x	apps-provas.mjs:8
+913	x	apps-provas.mjs:8
+914	x	apps-provas.mjs:8
+915	x	apps-provas.mjs:8
+917	x	apps-provas.mjs:8
+918	t	pintor.js:73 (foco_filhos) e estudio2.js:15; conferir que Tab pula a galeria e vai aos filhos
+919	t	apps.js e estudio3.js:49 (monitor em janela); conferir a janela do monitor na mesma sessão
+928	t	estudio3.js (desempenhoJ) e painel.rs (abriu); apps-ferramentas.mjs:37 só confere Sessões; conferir taxa, tempos e pedidos
+933	t	apps.js (gravar) e estudio2.js (regravar); conferir passos gerados e a troca pelos novos
+939	x	apps-provas.mjs:37
+940	x	apps-provas.mjs:37
+941	l	os limites do original não são reproduzidos; aqui não recusa
+943	t	estudio.js (painel Código); texto do código em apps-estudio.mjs:26; conferir o botão de copiar
+960	t	acoes.rs:77 e pintor.js:64 (rede); conferir Connected mudando ao ficar sem rede
+965	t	apps.js:139 e estudio3.js (APARELHO); conferir que o filtro deixa só recursos do aparelho
+967	t	estudio3.js (abrirQR, doCodigo); apps-ferramentas.mjs:40 só confere a recusa; conferir abrir por um código válido

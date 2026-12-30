@@ -1,0 +1,24 @@
+rotulo|Rótulo|text_t|Básico|Width=200|Height=40|Text:txt="Texto"|Size:num=14|Color:cor=ColorValue("#242424")|Fill:cor=RGBA(0,0,0,0)|FontWeight:peso=FontWeight.Normal|Italic:bool=false|Underline:bool=false|Align:align=Align.Left|VerticalAlign:valign=VerticalAlign.Middle|Wrap:bool=true|BorderColor:cor=RGBA(0,0,0,0)|BorderThickness:num=0|BorderRadius:num=0|OnSelect:act=
+entrada|Entrada de texto|textbox|Básico|Width=280|Height=40|Default:txt=""|HintText:txt=""|Mode:modo=TextMode.SingleLine|Format:fmt=TextFormat.Text|MaxLength:num=1000|Clear:bool=false|Size:num=14|Color:cor=ColorValue("#242424")|Fill:cor=Color.White|Align:align=Align.Left|BorderColor:cor=ColorValue("#8a8886")|BorderThickness:num=1|BorderRadius:num=4|OnChange:act=|OnSelect:act=
+botao|Botão|button|Básico|Width=160|Height=40|Text:txt="Botão"|Size:num=14|Color:cor=Color.White|Fill:cor=App.Theme.primaria|FontWeight:peso=FontWeight.Semibold|Align:align=Align.Center|BorderColor:cor=RGBA(0,0,0,0)|BorderThickness:num=0|BorderRadius:num=4|OnSelect:act=
+icone|Ícone|icons|Básico|Width=40|Height=40|Icon:icone="add"|Color:cor=App.Theme.primaria|Fill:cor=RGBA(0,0,0,0)|BorderRadius:num=4|AccessibleLabel:txt=""|OnSelect:act=
+retangulo|Retângulo|rectangle_landscape|Formas|Width=200|Height=100|Fill:cor=App.Theme.primaria|BorderColor:cor=RGBA(0,0,0,0)|BorderThickness:num=0|BorderRadius:num=0|OnSelect:act=
+circulo|Círculo|circle|Formas|Width=80|Height=80|Fill:cor=App.Theme.primaria|BorderColor:cor=RGBA(0,0,0,0)|BorderThickness:num=0|OnSelect:act=
+imagem|Imagem|image|Mídia|Width=200|Height=150|Image:txt=""|ImagePosition:imgpos=ImagePosition.Fit|BorderRadius:num=0|AccessibleLabel:txt=""|OnSelect:act=
+anexo|Adicionar imagem|image_add|Mídia|Width=220|Height=160|Text:txt="Escolher imagem"|OnChange:act=
+caixa|Caixa de seleção|checkbox_checked|Entrada|Width=240|Height=32|Text:txt="Opção"|Default:bool=false|Size:num=14|Color:cor=ColorValue("#242424")|OnCheck:act=|OnUncheck:act=
+alternancia|Alternância|toggle_left|Entrada|Width=240|Height=32|Default:bool=false|TrueText:txt="Ligado"|FalseText:txt="Desligado"|Color:cor=ColorValue("#242424")|OnCheck:act=|OnUncheck:act=
+radio|Opções|radio_button|Entrada|Width=240|Height=110|Items:tab=["Opção 1", "Opção 2"]|DisplayField:txt=""|Default:txt=""|Layout:layout=Layout.Vertical|Size:num=14|Color:cor=ColorValue("#242424")|OnChange:act=
+lista|Lista suspensa|chevron_down|Entrada|Width=240|Height=40|Items:tab=["Opção 1", "Opção 2"]|DisplayField:txt=""|Default:txt=""|AllowEmptySelection:bool=false|Size:num=14|Color:cor=ColorValue("#242424")|Fill:cor=Color.White|OnChange:act=
+combo|Caixa de combinação|search|Entrada|Width=280|Height=40|Items:tab=["Opção 1", "Opção 2", "Opção 3"]|DisplayField:txt=""|DefaultSelectedItems:tab=|SelectMultiple:bool=true|HintText:txt="Procurar"|OnChange:act=
+caixalista|Caixa de listagem|list|Entrada|Width=240|Height=140|Items:tab=["Opção 1", "Opção 2", "Opção 3"]|DisplayField:txt=""|Default:txt=""|SelectMultiple:bool=true|OnChange:act=
+data|Seletor de data|calendar|Entrada|Width=200|Height=40|DefaultDate:data=Today()|StartDate:data=|EndDate:data=|OnChange:act=
+deslizante|Controle deslizante|options|Entrada|Width=280|Height=40|Min:num=0|Max:num=100|Step:num=1|Default:num=50|ShowValue:bool=true|OnChange:act=
+avaliacao|Avaliação|star|Entrada|Width=180|Height=40|Max:num=5|Default:num=3|Color:cor=ColorValue("#f2a600")|OnChange:act=
+galeria|Galeria|grid|Dados|Width=600|Height=400|Items:tab=|TemplateSize:num=72|TemplatePadding:num=0|TemplateFill:cor=RGBA(0,0,0,0)|Layout:layout=Layout.Vertical|WrapCount:num=1|ShowScrollbar:bool=true|Fill:cor=RGBA(0,0,0,0)|Default:any=|OnSelect:act=
+formulario|Formulário|form|Dados|Width=600|Height=460|DataSource:fonte=|Item:any=|DefaultMode:formmode=FormMode.Edit|Fields:tab=|Columns:num=2|OnSuccess:act=|OnFailure:act=|OnReset:act=
+tabela|Tabela de dados|table|Dados|Width=640|Height=320|Items:tab=|Fields:tab=|OnSelect:act=
+grafico|Gráfico|chart_multiple|Dados|Width=420|Height=260|Items:tab=|LabelField:txt=""|ValueField:txt=""|ChartType:grafico="colunas"
+html|Texto HTML|code|Mídia|Width=320|Height=160|HtmlText:txt="<b>Texto</b> com <i>formatação</i>"|Size:num=14|Color:cor=ColorValue("#242424")|Fill:cor=RGBA(0,0,0,0)
+temporizador|Temporizador|timer|Entrada|Width=160|Height=40|Duration:num=10000|Repeat:bool=false|Start:bool=false|AutoStart:bool=false|Text:txt=""|OnTimerEnd:act=
+conteiner|Contêiner|group|Layout|Width=400|Height=240|Fill:cor=RGBA(0,0,0,0)|BorderColor:cor=ColorValue("#d1d1d1")|BorderThickness:num=1|BorderRadius:num=4|LayoutMode:contlayout="manual"|LayoutGap:num=8|Padding:num=8

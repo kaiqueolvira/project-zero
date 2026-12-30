@@ -1,0 +1,7 @@
+import { parte } from '../comum.mjs'; import { dados, tabelas, atalhos } from './apps-base.mjs';
+await parte('apps', 'zz', async t => { const { page, mcp } = t; atalhos(t); await tabelas(t); const D = (c, a) => dados(page, c, a);
+  await D('tabela_salvar', { rotulo: 'Nova coisa', plural: 'Novas coisas', nome: 'nova_coisa', colunas: [{ rotulo: 'Cidade', nome: 'cidade', tipo: 'texto' }] }); await D('salvar_registro', { tabela: 'nova_coisa', valores: { nome: 'Um', cidade: 'Natal' } });
+  await mcp.tool('criar', { nome: 'Zed', tipo: 'modelo', tabelas: ['cliente', 'nova_coisa'] }); await page.goto(new URL('/dados/#app=Zed&t=nova_coisa', page.url()).href); await page.reload(); await page.locator('.content tbody tr', { hasText: 'Natal' }).first().waitFor();
+  console.log(await page.evaluate(() => [document.body.className, document.querySelectorAll('.letras').length, document.querySelector('.modo-app .lado')?.innerText].join(' | '))); console.log(JSON.stringify((await D('ver_tabela', { tabela: 'nova_coisa' })).tabela?.grade ?? 'sem grade'));
+  const m = await mcp.tool('criar', { nome: 'Teste', tipo: 'canvas' }); const te = (await t.def()).telas[0].nome; await mcp.tool('controle_adicionar', { app: 'Teste', tela: te, tipo: 'rotulo', nome: 'Pos', props: { Text: `${te}.Size & "|" & (${te}.Orientation = Layout.Horizontal) & "|" & App.Width & "|" & App.DesignWidth & "|" & App.MinScreenWidth & "|" & CountRows(App.SizeBreakpoints)` } }); void m; const r = await mcp.tool('executar', { app: 'Teste' }); console.log(JSON.stringify(r).match(/"Text":"[^"]*"/)?.[0]);
+});

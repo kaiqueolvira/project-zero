@@ -1,0 +1,145 @@
+# FTP|folder_arrow_up
+ftp_abre|Abrir conexão FTP|servidor:Servidor*:t;porta:Porta:n;usuario:Nome de usuário:t;senha:Senha:senha;limite:Tempo limite (segundos):n:30;ativo:Modo ativo:b|ConexaoFTP=Conexão|conexao,login,tempo|rede
+ftp_segura|Abrir conexão FTP segura|protocolo:Protocolo:o:sftp:sftp=SFTP,ftps_e=FTPS explícito,ftps_i=FTPS implícito;servidor:Servidor*:t;porta:Porta:n;usuario:Nome de usuário:t;entrada:Entrar com:o:senha:senha=Senha,chave=Chave privada?protocolo=sftp;senha:Senha:senha;chave:Arquivo da chave privada*:arq?entrada=chave;frase:Senha da chave:senha?entrada=chave;ativo:Modo ativo:b?protocolo=ftps_e,ftps_i;confia:Aceitar certificado não confiável:b?protocolo=ftps_e,ftps_i;limite:Tempo limite (segundos):n:30|ConexaoFTP=Conexão|conexao,login,tempo|rede
+ftp_lista|Listar pasta do FTP|conexao:Conexão FTP*:v:%ConexaoFTP%;pasta:Pasta no servidor:t|ArquivosFTP=Arquivos;PastasFTP=Pastas|ftp,conexao|rede
+ftp_fecha|Fechar conexão FTP|conexao:Conexão FTP*:v:%ConexaoFTP%|||rede
+ftp_muda|Mudar pasta de trabalho do FTP|conexao:Conexão FTP*:v:%ConexaoFTP%;pasta:Pasta no servidor*:t||ftp,conexao|rede
+ftp_baixa|Baixar arquivos do FTP|conexao:Conexão FTP*:v:%ConexaoFTP%;arquivos:Arquivos no servidor*:v;destino:Pasta de destino*:pas;modo:Tipo de transferência:o:auto:auto=Automático,binario=Binário,ascii=ASCII;existe:Se o arquivo existir:o:sobrescrever:sobrescrever=Sobrescrever,pular=Não transferir|ArquivosBaixados=Arquivos baixados|ftp,conexao|rede
+ftp_baixa_pasta|Baixar pastas do FTP|conexao:Conexão FTP*:v:%ConexaoFTP%;pastas:Pastas no servidor*:v;destino:Pasta de destino*:pas;filtro:Filtro de arquivos:t:*;sub:Incluir subpastas:b:true;modo:Tipo de transferência:o:auto:auto=Automático,binario=Binário,ascii=ASCII;existe:Se o arquivo existir:o:sobrescrever:sobrescrever=Sobrescrever,pular=Não transferir|ArquivosBaixados=Arquivos baixados|ftp,conexao|rede
+ftp_envia|Enviar arquivos para o FTP|conexao:Conexão FTP*:v:%ConexaoFTP%;arquivos:Arquivos a enviar*:v;destino:Pasta no servidor:t;modo:Tipo de transferência:o:auto:auto=Automático,binario=Binário,ascii=ASCII;existe:Se o arquivo existir:o:sobrescrever:sobrescrever=Sobrescrever,pular=Não transferir|ArquivosEnviados=Arquivos enviados|ftp,conexao|rede
+ftp_envia_pasta|Enviar pastas para o FTP|conexao:Conexão FTP*:v:%ConexaoFTP%;pastas:Pastas a enviar*:v;destino:Pasta no servidor:t;filtro:Filtro de arquivos:t:*;sub:Incluir subpastas:b:true;modo:Tipo de transferência:o:auto:auto=Automático,binario=Binário,ascii=ASCII;existe:Se o arquivo existir:o:sobrescrever:sobrescrever=Sobrescrever,pular=Não transferir|ArquivosEnviados=Arquivos enviados|ftp,conexao|rede
+ftp_apaga|Excluir arquivo do FTP|conexao:Conexão FTP*:v:%ConexaoFTP%;arquivos:Arquivos no servidor*:v||ftp,conexao|rede
+ftp_renomeia|Renomear arquivo do FTP|conexao:Conexão FTP*:v:%ConexaoFTP%;arquivo:Arquivo no servidor*:t;novo:Novo nome*:t||ftp,conexao|rede
+ftp_cria|Criar pasta no FTP|conexao:Conexão FTP*:v:%ConexaoFTP%;pasta:Nova pasta*:t||ftp,conexao|rede
+ftp_tira|Excluir pasta do FTP|conexao:Conexão FTP*:v:%ConexaoFTP%;pasta:Pasta no servidor*:t||ftp,conexao|rede
+ftp_comando|Enviar comando ao FTP|conexao:Conexão FTP*:v:%ConexaoFTP%;comando:Comando*:t|RespostaFTP=Resposta|ftp,conexao|rede
+ftp_sincroniza|Sincronizar pastas com o FTP|conexao:Conexão FTP*:v:%ConexaoFTP%;direcao:Direção:o:baixar:baixar=Baixar do servidor,enviar=Enviar ao servidor;local:Pasta neste computador*:pas;remota:Pasta no servidor*:t;filtro:Filtro de arquivos:t:*;sub:Incluir subpastas:b:true;modo:Tipo de transferência:o:auto:auto=Automático,binario=Binário,ascii=ASCII;apaga:Excluir no destino o que não existe na origem:b|ArquivosFTP=Arquivos transferidos|ftp,conexao|rede
+# E-mail|mail
+mail_recupera|Recuperar mensagens de e-mail|servidor:Servidor*:t;porta:Porta:n;seguranca:Segurança:o:tls:tls=TLS,starttls=STARTTLS,nada=Nenhuma;usuario:Nome de usuário:t;senha:Senha:senha;confia:Aceitar certificado não confiável:b;limite:Tempo limite (segundos):n:60;pasta:Pasta de e-mail:t:INBOX;quais:Recuperar:o:todas:todas=Todas as mensagens,nao_lidas=Só não lidas,lidas=Só lidas;marcar:Marcar como lidas:b;de:Remetente contém:t;para:Destinatário contém:t;assunto:Assunto contém:t;contem:Corpo contém:t;anexos:Anexos:o:nao:nao=Não salvar anexos,salvar=Salvar anexos;pasta_anexos:Salvar anexos em*:pas?anexos=salvar|EmailsRecuperados=Mensagens|conexao,login,pasta,email|rede
+mail_processa|Processar mensagens de e-mail|servidor:Servidor*:t;porta:Porta:n;seguranca:Segurança:o:tls:tls=TLS,starttls=STARTTLS,nada=Nenhuma;usuario:Nome de usuário:t;senha:Senha:senha;confia:Aceitar certificado não confiável:b;limite:Tempo limite (segundos):n:60;mensagens:Mensagens a processar*:v;operacao:Operação:o:excluir:excluir=Excluir,nao_lida=Marcar como não lida,mover=Mover para a pasta,mover_nao_lida=Marcar como não lida e mover;destino:Pasta de destino*:t?operacao=mover,mover_nao_lida||conexao,login,pasta,email|rede
+mail_envia|Enviar e-mail|servidor:Servidor*:t;porta:Porta:n;seguranca:Segurança:o:tls:tls=TLS,starttls=STARTTLS,nada=Nenhuma;entrar:O servidor pede entrada:b:true;usuario:Nome de usuário:t;senha:Senha:senha;confia:Aceitar certificado não confiável:b;limite:Tempo limite (segundos):n:60;remetente:De*:t;nome_de:Nome do remetente:t;para:Para*:t;cc:Cc:t;cco:Cco:t;assunto:Assunto:t;corpo:Corpo:a;html:O corpo está em HTML:b;arquivos:Anexos:v||conexao,login,email|rede
+# Outlook (app Agenda)|mail
+ol_inicia|Iniciar Outlook||Outlook=Instância do Outlook|email
+ol_recupera|Recuperar mensagens do Outlook|outlook:Instância do Outlook*:v:%Outlook%;conta:Conta:t;pasta:Pasta de e-mail:t:Entrada;quais:Recuperar:o:todas:todas=Todas as mensagens,nao_lidas=Só não lidas,lidas=Só lidas;marcar:Marcar como lidas:b;de:Remetente contém:t;para:Destinatário contém:t;assunto:Assunto contém:t;contem:Corpo contém:t;anexos:Anexos:o:nao:nao=Não salvar anexos,salvar=Salvar anexos;pasta_anexos:Salvar anexos em*:pas?anexos=salvar|EmailsRecuperados=Mensagens|pasta,email
+ol_envia|Enviar e-mail pelo Outlook|outlook:Instância do Outlook*:v:%Outlook%;conta:Conta:t;em_nome:Enviar da caixa compartilhada:t;para:Para*:t;cc:Cc:t;cco:Cco:t;assunto:Assunto:t;corpo:Corpo:a;html:O corpo está em HTML:b;arquivos:Anexos:v||email|rede
+ol_processa|Processar mensagens no Outlook|outlook:Instância do Outlook*:v:%Outlook%;mensagens:Mensagens a processar*:v;operacao:Operação:o:excluir:excluir=Excluir,nao_lida=Marcar como não lida,mover=Mover para a pasta,mover_nao_lida=Marcar como não lida e mover;destino:Pasta de destino*:t?operacao=mover,mover_nao_lida||pasta,email
+ol_salva|Salvar mensagens do Outlook|outlook:Instância do Outlook*:v:%Outlook%;mensagens:Mensagens a salvar*:v;formato:Formato:o:msg_unicode:txt=Texto (TXT),oft=Modelo (OFT),msg=Mensagem (MSG),msg_unicode=Mensagem Unicode (MSG),html=HTML,mht=MHT;pasta:Salvar em*:pas;nome:Nome do arquivo:t|ArquivosSalvos=Arquivos salvos|email
+ol_responde|Responder a mensagem do Outlook|outlook:Instância do Outlook*:v:%Outlook%;mensagem:Mensagem*:v;modo:Ação:o:responder:responder=Responder,todos=Responder a todos,encaminhar=Encaminhar;para:Para*:t?modo=encaminhar;corpo:Corpo:a;html:O corpo está em HTML:b;arquivos:Anexos:v||email|rede
+ol_fecha|Fechar Outlook|outlook:Instância do Outlook*:v:%Outlook%||email
+# Exchange|mail
+ex_abre|Conectar ao servidor Exchange|versao:Versão:o:2013:2010=Exchange 2010,2013=Exchange 2013,2016=Exchange 2016 ou mais novo;endereco:Endereço do serviço (EWS):t;dominio:Domínio:t;usuario:Usuário*:t;senha:Senha*:senha|ConexaoExchange=Conexão|conexao,login,pasta,email|rede
+ex_recupera|Recuperar mensagens de e-mail do Exchange|sessao:Conexão Exchange*:v:%ConexaoExchange%;caixa:Caixa compartilhada:t;pasta:Pasta de e-mail:t:Inbox;quais:Recuperar:o:todas:todas=Todas as mensagens,nao_lidas=Só não lidas,lidas=Só lidas;marcar:Marcar como lidas:b;de:Remetente contém:t;para:Destinatário contém:t;assunto:Assunto contém:t;contem:Corpo contém:t;anexos:Anexos:o:nao:nao=Não salvar anexos,salvar=Salvar anexos;pasta_anexos:Salvar anexos em*:pas?anexos=salvar|EmailsRecuperados=Mensagens|conexao,login,pasta,email|rede
+ex_envia|Enviar mensagem de e-mail do Exchange|sessao:Conexão Exchange*:v:%ConexaoExchange%;caixa:Caixa compartilhada:t;remetente:De:t;para:Para*:t;cc:Cc:t;cco:Cco:t;assunto:Assunto:t;corpo:Corpo:a;html:O corpo está em HTML:b;arquivos:Anexos:v||conexao,login,pasta,email|rede
+ex_processa|Processar mensagens de e-mail do Exchange|sessao:Conexão Exchange*:v:%ConexaoExchange%;caixa:Caixa compartilhada:t;mensagens:Mensagens a processar*:v;operacao:Operação:o:excluir:excluir=Excluir,nao_lida=Marcar como não lida,mover=Mover para a pasta,mover_nao_lida=Marcar como não lida e mover;destino:Pasta de destino*:t?operacao=mover,mover_nao_lida||conexao,login,pasta,email|rede
+# AWS|cloud
+aws_abre|Criar sessão EC2|chave:Chave de acesso*:t;segredo:Chave secreta*:senha;token:Token de sessão:senha;regiao:Região*:t:sa-east-1;endereco:Outro endereço do serviço:t|SessaoEC2=Sessão|nuvem,login,conexao|rede
+aws_fecha|Encerrar sessão EC2|sessao:Sessão EC2*:v:%SessaoEC2%||nuvem,login,conexao|rede
+# AWS › Instâncias|cloud
+aws_inicia|Iniciar instância EC2|sessao:Sessão EC2*:v:%SessaoEC2%;instancias:Instâncias*:v|MudancasEstado=Mudanças de estado|nuvem,login,conexao|rede
+aws_para|Parar instância EC2|sessao:Sessão EC2*:v:%SessaoEC2%;instancias:Instâncias*:v;hibernar:Hibernar:b;forcar:Forçar a parada:b|MudancasEstado=Mudanças de estado|nuvem,login,conexao|rede
+aws_reinicia|Reiniciar instância EC2|sessao:Sessão EC2*:v:%SessaoEC2%;instancias:Instâncias*:v|Reiniciou=Reiniciou|nuvem,login,conexao|rede
+aws_instancias|Obter instâncias EC2 disponíveis|sessao:Sessão EC2*:v:%SessaoEC2%|InstanciasEC2=Ids das instâncias|nuvem,login,conexao|rede
+aws_descreve|Descrever instâncias|sessao:Sessão EC2*:v:%SessaoEC2%;instancias:Instâncias:v|DescricaoInstancias=Instâncias|nuvem,login,conexao|rede
+# AWS › Instantâneos|cloud
+aws_copia|Criar instantâneo EC2|sessao:Sessão EC2*:v:%SessaoEC2%;volume:Id do volume*:t;descricao:Descrição:t|InstantaneoEC2=Instantâneo|nuvem,login,conexao|rede
+aws_copias|Descrever instantâneos EC2|sessao:Sessão EC2*:v:%SessaoEC2%;copias:Ids dos instantâneos:v|InstantaneosEC2=Instantâneos|nuvem,login,conexao|rede
+aws_copia_apaga|Excluir instantâneo EC2|sessao:Sessão EC2*:v:%SessaoEC2%;copia:Id do instantâneo*:t|Excluiu=Excluiu|nuvem,login,conexao|rede
+# AWS › Volumes|cloud
+aws_volume|Criar volume EC2|sessao:Sessão EC2*:v:%SessaoEC2%;zona:Zona de disponibilidade*:t;tamanho:Tamanho (GB):n;copia:A partir do instantâneo:t;tipo:Tipo do volume:o:gp3:gp3=gp3,gp2=gp2,io1=io1,io2=io2,st1=st1,sc1=sc1,standard=Magnético;iops:IOPS:n;cifrado:Criptografar:b|VolumeEC2=Volume|nuvem,login,conexao|rede
+aws_anexa|Anexar volume EC2|sessao:Sessão EC2*:v:%SessaoEC2%;volume:Id do volume*:t;instancia:Id da instância*:t;dispositivo:Dispositivo*:t:/dev/sdf|AnexoVolume=Anexo|nuvem,login,conexao|rede
+aws_solta|Desanexar volume EC2|sessao:Sessão EC2*:v:%SessaoEC2%;volume:Id do volume*:t;instancia:Id da instância:t;dispositivo:Dispositivo:t;forcar:Forçar:b|AnexoVolume=Anexo|nuvem,login,conexao|rede
+aws_volumes|Descrever volumes EC2|sessao:Sessão EC2*:v:%SessaoEC2%;volumes:Ids dos volumes:v|VolumesEC2=Volumes|nuvem,login,conexao|rede
+aws_volume_apaga|Excluir volume EC2|sessao:Sessão EC2*:v:%SessaoEC2%;volume:Id do volume*:t|Excluiu=Excluiu|nuvem,login,conexao|rede
+# Azure|cloud
+az_abre|Criar sessão do Azure|locatario:Id do locatário*:t;cliente:Id do cliente*:t;segredo:Segredo do cliente*:senha;assinatura:Id da assinatura:t;endereco:Outro endereço do serviço:t;endereco_entrada:Outro endereço de entrada:t|SessaoAzure=Sessão|nuvem,login,conexao,tempo|rede
+az_fecha|Encerrar sessão do Azure|sessao:Sessão do Azure*:v:%SessaoAzure%||nuvem,login,conexao|rede
+az_assinaturas|Obter assinaturas do Azure|sessao:Sessão do Azure*:v:%SessaoAzure%|AssinaturasAzure=Assinaturas|nuvem,login,conexao,tempo|rede
+# Azure › Grupos de recursos|cloud
+az_grupos|Obter grupos de recursos|sessao:Sessão do Azure*:v:%SessaoAzure%;assinatura:Id da assinatura:t|GruposRecursos=Grupos de recursos|nuvem,login,conexao,tempo|rede
+az_grupo_cria|Criar grupo de recursos|sessao:Sessão do Azure*:v:%SessaoAzure%;assinatura:Id da assinatura:t;grupo:Grupo de recursos*:t;local:Região*:t:brazilsouth|GrupoRecursos=Grupo de recursos|nuvem,login,conexao,tempo|rede
+az_grupo_apaga|Excluir grupo de recursos|sessao:Sessão do Azure*:v:%SessaoAzure%;assinatura:Id da assinatura:t;grupo:Grupo de recursos*:t;aguardar:Aguardar a conclusão:b:true||nuvem,login,conexao,tempo|rede
+# Azure › Discos|cloud
+az_discos|Obter discos|sessao:Sessão do Azure*:v:%SessaoAzure%;assinatura:Id da assinatura:t;grupo:Grupo de recursos:t|DiscosAzure=Discos|nuvem,login,conexao,tempo|rede
+az_anexa|Anexar disco|sessao:Sessão do Azure*:v:%SessaoAzure%;assinatura:Id da assinatura:t;grupo:Grupo de recursos*:t;maquina:Máquina virtual*:t;disco:Disco*:t;aguardar:Aguardar a conclusão:b:true|MaquinaAzure=Máquina virtual|nuvem,login,conexao,tempo|rede
+az_solta|Desanexar disco|sessao:Sessão do Azure*:v:%SessaoAzure%;assinatura:Id da assinatura:t;grupo:Grupo de recursos*:t;maquina:Máquina virtual*:t;disco:Disco*:t;aguardar:Aguardar a conclusão:b:true|MaquinaAzure=Máquina virtual|nuvem,login,conexao,tempo|rede
+az_disco_cria|Criar disco gerenciado|sessao:Sessão do Azure*:v:%SessaoAzure%;assinatura:Id da assinatura:t;grupo:Grupo de recursos*:t;disco:Nome do disco*:t;local:Região*:t:brazilsouth;origem:A partir do instantâneo:t;tamanho:Tamanho (GB):n;tipo:Tipo:o:Standard_LRS:Standard_LRS=HDD padrão,StandardSSD_LRS=SSD padrão,Premium_LRS=SSD premium,UltraSSD_LRS=SSD ultra;aguardar:Aguardar a conclusão:b:true|DiscoAzure=Disco|nuvem,login,conexao,tempo|rede
+az_disco_apaga|Excluir disco|sessao:Sessão do Azure*:v:%SessaoAzure%;assinatura:Id da assinatura:t;grupo:Grupo de recursos*:t;disco:Disco*:t;aguardar:Aguardar a conclusão:b:true||nuvem,login,conexao,tempo|rede
+# Azure › Instantâneos|cloud
+az_copias|Obter instantâneos|sessao:Sessão do Azure*:v:%SessaoAzure%;assinatura:Id da assinatura:t;grupo:Grupo de recursos:t|InstantaneosAzure=Instantâneos|nuvem,login,conexao,tempo|rede
+az_copia_cria|Criar instantâneo|sessao:Sessão do Azure*:v:%SessaoAzure%;assinatura:Id da assinatura:t;grupo:Grupo de recursos*:t;copia:Nome do instantâneo*:t;disco:Disco de origem*:t;local:Região*:t:brazilsouth;aguardar:Aguardar a conclusão:b:true|InstantaneoAzure=Instantâneo|nuvem,login,conexao,tempo|rede
+az_copia_apaga|Excluir instantâneo|sessao:Sessão do Azure*:v:%SessaoAzure%;assinatura:Id da assinatura:t;grupo:Grupo de recursos*:t;copia:Instantâneo*:t;aguardar:Aguardar a conclusão:b:true||nuvem,login,conexao,tempo|rede
+# Azure › Máquinas virtuais|cloud
+az_maquinas|Obter máquinas virtuais|sessao:Sessão do Azure*:v:%SessaoAzure%;assinatura:Id da assinatura:t;grupo:Grupo de recursos:t|MaquinasAzure=Máquinas virtuais|nuvem,login,conexao,tempo|rede
+az_maquina|Descrever máquina virtual|sessao:Sessão do Azure*:v:%SessaoAzure%;assinatura:Id da assinatura:t;grupo:Grupo de recursos*:t;maquina:Máquina virtual*:t|MaquinaAzure=Máquina virtual|nuvem,login,conexao,tempo|rede
+az_inicia|Iniciar máquina virtual|sessao:Sessão do Azure*:v:%SessaoAzure%;assinatura:Id da assinatura:t;grupo:Grupo de recursos*:t;maquina:Máquina virtual*:t;aguardar:Aguardar a conclusão:b:true||nuvem,login,conexao,tempo|rede
+az_para|Parar máquina virtual|sessao:Sessão do Azure*:v:%SessaoAzure%;assinatura:Id da assinatura:t;grupo:Grupo de recursos*:t;maquina:Máquina virtual*:t;aguardar:Aguardar a conclusão:b:true||nuvem,login,conexao,tempo|rede
+az_desliga|Desligar máquina virtual|sessao:Sessão do Azure*:v:%SessaoAzure%;assinatura:Id da assinatura:t;grupo:Grupo de recursos*:t;maquina:Máquina virtual*:t;pular:Desligar sem esperar o sistema:b;aguardar:Aguardar a conclusão:b:true||nuvem,login,conexao,tempo|rede
+az_reinicia|Reiniciar máquina virtual|sessao:Sessão do Azure*:v:%SessaoAzure%;assinatura:Id da assinatura:t;grupo:Grupo de recursos*:t;maquina:Máquina virtual*:t;aguardar:Aguardar a conclusão:b:true||nuvem,login,conexao,tempo|rede
+# CyberArk|lock_closed
+cofre_senha|Obter senha do CyberArk|endereco:Endereço do serviço*:t;aplicativo:Id do aplicativo*:t;cofre:Cofre:t;pasta:Pasta:t;objeto:Objeto:t;usuario:Nome de usuário:t;endereco_conta:Endereço da conta:t;motivo:Motivo:t|SenhaCyberArk=Senha;UsuarioCyberArk=Usuário;EnderecoCyberArk=Endereço da conta|nuvem,login,conexao|rede
+# Serviços cognitivos › Google › Linguagem natural|globe
+gg_sentimento|Analisar sentimento (Google)|chave:Chave do serviço*:senha;tipo:Tipo do texto:o:texto:texto=Texto simples,html=HTML;idioma:Idioma:t;texto:Texto*:a;endereco:Endereço do serviço:t|RespostaJSON=Resposta|nuvem,login,conexao|rede
+gg_entidades|Analisar entidades (Google)|chave:Chave do serviço*:senha;tipo:Tipo do texto:o:texto:texto=Texto simples,html=HTML;idioma:Idioma:t;texto:Texto*:a;endereco:Endereço do serviço:t|RespostaJSON=Resposta|nuvem,login,conexao|rede
+gg_sintaxe|Analisar sintaxe (Google)|chave:Chave do serviço*:senha;tipo:Tipo do texto:o:texto:texto=Texto simples,html=HTML;idioma:Idioma:t;texto:Texto*:a;endereco:Endereço do serviço:t|RespostaJSON=Resposta|nuvem,login,conexao|rede
+# Serviços cognitivos › Google › Visão|globe
+gg_rotulos|Detecção de rótulos (Google)|chave:Chave do serviço*:senha;imagem:Arquivo da imagem*:arq;maximo:Máximo de resultados:n:10;endereco:Endereço do serviço:t|RespostaJSON=Resposta|nuvem,login,conexao|rede
+gg_lugares|Detecção de pontos de referência (Google)|chave:Chave do serviço*:senha;imagem:Arquivo da imagem*:arq;maximo:Máximo de resultados:n:10;endereco:Endereço do serviço:t|RespostaJSON=Resposta|nuvem,login,conexao|rede
+gg_texto|Detecção de texto (Google)|chave:Chave do serviço*:senha;imagem:Arquivo da imagem*:arq;maximo:Máximo de resultados:n:10;endereco:Endereço do serviço:t|RespostaJSON=Resposta|nuvem,login,conexao|rede
+gg_logos|Detecção de logotipo (Google)|chave:Chave do serviço*:senha;imagem:Arquivo da imagem*:arq;maximo:Máximo de resultados:n:10;endereco:Endereço do serviço:t|RespostaJSON=Resposta|nuvem,login,conexao|rede
+gg_cores|Detecção de propriedades da imagem (Google)|chave:Chave do serviço*:senha;imagem:Arquivo da imagem*:arq;maximo:Máximo de resultados:n:10;endereco:Endereço do serviço:t|RespostaJSON=Resposta|nuvem,login,conexao|rede
+gg_seguro|Detecção de pesquisa segura (Google)|chave:Chave do serviço*:senha;imagem:Arquivo da imagem*:arq;maximo:Máximo de resultados:n:10;endereco:Endereço do serviço:t|RespostaJSON=Resposta|nuvem,login,conexao|rede
+# Serviços cognitivos › IBM|globe
+ibm_documento|Converter documento (IBM)|chave:Chave do serviço*:senha;endereco:Endereço do serviço*:t;arquivo:Documento*:arq;formato:Converter em:o:respostas:respostas=Unidades de resposta,html=HTML,texto=Texto|RespostaJSON=Resposta|nuvem,login,conexao|rede
+ibm_traduz|Traduzir (IBM)|chave:Chave do serviço*:senha;endereco:Endereço do serviço*:t;texto:Texto*:a;idioma:Idioma de origem:t;para:Idioma de destino*:t:pt|RespostaJSON=Resposta|nuvem,login,conexao|rede
+ibm_idioma|Identificar idioma (IBM)|chave:Chave do serviço*:senha;endereco:Endereço do serviço*:t;texto:Texto*:a|RespostaJSON=Resposta|nuvem,login,conexao|rede
+ibm_tom|Analisar tom (IBM)|chave:Chave do serviço*:senha;endereco:Endereço do serviço*:t;texto:Texto*:a|RespostaJSON=Resposta|nuvem,login,conexao|rede
+ibm_imagem|Classificar imagem (IBM)|chave:Chave do serviço*:senha;endereco:Endereço do serviço*:t;imagem:Arquivo da imagem*:arq|RespostaJSON=Resposta|nuvem,login,conexao|rede
+# Serviços cognitivos › Microsoft|globe
+ms_ortografia|Verificação ortográfica do Bing|chave:Chave do serviço*:senha;texto:Texto*:a;idioma:Idioma:t:pt-BR;modo:Modo:o:proof:proof=Revisão,spell=Ortografia;endereco:Endereço do serviço:t|RespostaJSON=Resposta|nuvem,login,conexao|rede
+ms_analisa|Analisar imagem (Microsoft)|chave:Chave do serviço*:senha;endereco:Endereço do serviço*:t;imagem:Arquivo da imagem*:arq;recursos:Recursos:t:Categories,Tags,Description|RespostaJSON=Resposta|nuvem,login,conexao|rede
+ms_descreve|Descrever imagem (Microsoft)|chave:Chave do serviço*:senha;endereco:Endereço do serviço*:t;imagem:Arquivo da imagem*:arq;maximo:Máximo de descrições:n:1|RespostaJSON=Resposta|nuvem,login,conexao|rede
+ms_ocr|OCR (Microsoft)|chave:Chave do serviço*:senha;endereco:Endereço do serviço*:t;imagem:Arquivo da imagem*:arq;idioma:Idioma:t|RespostaJSON=Resposta|nuvem,login,conexao|rede
+ms_marca|Marcar imagem (Microsoft)|chave:Chave do serviço*:senha;endereco:Endereço do serviço*:t;imagem:Arquivo da imagem*:arq|RespostaJSON=Resposta|nuvem,login,conexao|rede
+ms_idioma|Detectar idioma (Microsoft)|chave:Chave do serviço*:senha;endereco:Endereço do serviço*:t;texto:Texto*:a|RespostaJSON=Resposta|nuvem,login,conexao|rede
+ms_frases|Frases-chave (Microsoft)|chave:Chave do serviço*:senha;endereco:Endereço do serviço*:t;texto:Texto*:a;idioma:Idioma:t|RespostaJSON=Resposta|nuvem,login,conexao|rede
+ms_sentimento|Sentimento (Microsoft)|chave:Chave do serviço*:senha;endereco:Endereço do serviço*:t;texto:Texto*:a;idioma:Idioma:t|RespostaJSON=Resposta|nuvem,login,conexao|rede
+# Active Directory|people_team
+ad_abre|Conectar ao servidor|servidor:Servidor LDAP*:t;seguranca:Segurança:o:starttls:tls=TLS (LDAPS),starttls=STARTTLS,nada=Sem cifra;porta:Porta (vazio = padrão):n;usuario:Usuário (nome@dominio):t;senha:Senha:senha;base:Base do domínio (vazio = descobrir):t;confia:Aceitar certificado não confiável:b|ServidorAD=Servidor|conexao,login,diretorio|rede
+ad_fecha|Fechar conexão|servidor:Servidor*:v:%ServidorAD%||diretorio|rede
+# Active Directory › Grupo|people_team
+ad_grupo_cria|Criar grupo|servidor:Servidor*:v:%ServidorAD%;nome:Nome do grupo*:t;curto:Nome antigo (pré-Windows 2000):t;local:Local (OU=…,DC=…):t;escopo:Escopo:o:global:local=Local do domínio,global=Global,universal=Universal;tipo:Tipo:o:seguranca:seguranca=Segurança,distribuicao=Distribuição;descricao:Descrição:t;email:E-mail:t|GrupoAD=Caminho do grupo|diretorio|rede
+ad_grupo_info|Obter informações do grupo|servidor:Servidor*:v:%ServidorAD%;grupo:Grupo*:t|GrupoAD=Informações|diretorio|rede
+ad_membros|Obter membros do grupo|servidor:Servidor*:v:%ServidorAD%;grupo:Grupo*:t|MembrosAD=Membros|diretorio|rede
+ad_grupo_muda|Modificar grupo|servidor:Servidor*:v:%ServidorAD%;grupo:Grupo*:t;operacao:Operação:o:por:por=Adicionar membros,tirar=Remover membros;membros:Membros (separe com ;)*:v||diretorio|rede
+# Active Directory › Objeto|people_team
+ad_objeto_cria|Criar objeto|servidor:Servidor*:v:%ServidorAD%;classe:Tipo:o:unidade:unidade=Unidade organizacional,contato=Contato,computador=Computador,pasta=Contêiner,compartilhada=Pasta compartilhada;nome:Nome*:t;local:Local (OU=…,DC=…):t;descricao:Descrição:t;caminho:Caminho da rede*:t?classe=compartilhada|ObjetoAD=Caminho do objeto|diretorio|rede
+ad_exclui|Excluir objeto|servidor:Servidor*:v:%ServidorAD%;objeto:Objeto*:t||diretorio|rede
+ad_move|Mover objeto|servidor:Servidor*:v:%ServidorAD%;objeto:Objeto*:t;destino:Novo local*:t|ObjetoAD=Caminho do objeto|diretorio|rede
+ad_renomeia|Renomear objeto|servidor:Servidor*:v:%ServidorAD%;objeto:Objeto*:t;novo:Novo nome*:t|ObjetoAD=Caminho do objeto|diretorio|rede
+# Active Directory › Usuário|person
+ad_usuario_cria|Criar usuário|servidor:Servidor*:v:%ServidorAD%;entrada:Nome de entrada*:t;senha:Senha:senha;trocar:Trocar a senha na próxima entrada:b;nunca:A senha nunca expira:b;desativado:Conta desativada:b;local:Local (OU=…,DC=…):t;primeiro:Nome:t;iniciais:Iniciais:t;sobrenome:Sobrenome:t;exibicao:Nome para exibição:t;descricao:Descrição:t;escritorio:Escritório:t;telefone:Telefone:t;email:E-mail:t;pagina:Página da Web:t;rua:Rua:t;cidade:Cidade:t;estado:Estado:t;cep:CEP:t;cargo:Cargo:t;departamento:Departamento:t;empresa:Empresa:t|UsuarioAD=Caminho do usuário|diretorio|rede
+ad_usuario_info|Obter informações do usuário|servidor:Servidor*:v:%ServidorAD%;usuario:Usuário*:t|UsuarioAD=Informações|diretorio|rede
+ad_usuario_muda|Modificar usuário|servidor:Servidor*:v:%ServidorAD%;usuario:Usuário*:t;operacao:Operação:o:ativar:ativar=Ativar,desativar=Desativar,excluir=Excluir,senha=Redefinir a senha;senha:Nova senha*:senha?operacao=senha;trocar:Trocar a senha na próxima entrada:b?operacao=senha||diretorio|rede
+ad_desbloqueia|Desbloquear usuário|servidor:Servidor*:v:%ServidorAD%;usuario:Usuário*:t||diretorio|rede
+ad_usuario_atualiza|Atualizar informações do usuário|servidor:Servidor*:v:%ServidorAD%;usuario:Usuário*:t;primeiro:Nome:t;iniciais:Iniciais:t;sobrenome:Sobrenome:t;exibicao:Nome para exibição:t;descricao:Descrição:t;escritorio:Escritório:t;telefone:Telefone:t;email:E-mail:t;pagina:Página da Web:t;rua:Rua:t;cidade:Cidade:t;estado:Estado:t;cep:CEP:t;cargo:Cargo:t;departamento:Departamento:t;empresa:Empresa:t||diretorio|rede
+# Emulação de terminal|window_console
+term_abre|Abrir sessão de terminal|tipo:Tipo:o:3270:3270=IBM 3270 (mainframe),5250=IBM 5250 (AS/400);servidor:Servidor*:t;porta:Porta (vazio = padrão):n;tls:Usar TLS:b;confia:Aceitar certificado não confiável:b?tls=true;limite:Tempo limite em segundos:n:30|SessaoTerminal=Sessão|conexao,tempo,terminal|rede
+term_fecha|Fechar sessão de terminal|terminal:Terminal*:v:%SessaoTerminal%||terminal|rede
+term_cursor|Mover cursor na sessão de terminal|terminal:Terminal*:v:%SessaoTerminal%;linha:Linha*:n:1;coluna:Coluna*:n:1||terminal,conexao,tempo|rede
+term_le|Obter texto da sessão de terminal|terminal:Terminal*:v:%SessaoTerminal%;modo:Obter:o:tela:tela=A tela inteira,campo=Um campo,cursor=A partir do cursor,posicao=A partir de uma posição;campo:Número do campo*:n:1?modo=campo;linha:Linha*:n:1?modo=posicao;coluna:Coluna*:n:1?modo=posicao;tamanho:Quantas letras*:n:10?modo=cursor,posicao|TextoTerminal=Texto|terminal,conexao,tempo|rede
+term_escreve|Definir texto na sessão de terminal|terminal:Terminal*:v:%SessaoTerminal%;texto:Texto*:t;onde:Onde:o:cursor:cursor=No cursor,campo=Em um campo,posicao=Em uma posição;campo:Número do campo*:n:1?onde=campo;linha:Linha*:n:1?onde=posicao;coluna:Coluna*:n:1?onde=posicao||terminal,conexao,tempo|rede
+term_tecla|Enviar tecla à sessão de terminal|terminal:Terminal*:v:%SessaoTerminal%;tecla:Tecla*:t:ENTER;aguardar:Aguardar a tela responder:b:true;limite:Tempo limite em segundos:n:30?aguardar=true||terminal,conexao,tempo|rede
+term_espera|Aguardar texto na sessão de terminal|terminal:Terminal*:v:%SessaoTerminal%;texto:Texto*:t;para:Aguardar o texto:o:aparecer:aparecer=Aparecer,sumir=Sumir;modo:Onde:o:tela:tela=Na tela inteira,campo=Em um campo;campo:Número do campo*:n:1?modo=campo;limite:Tempo limite em segundos (0 = sem limite):n:30||terminal,conexao,tempo|rede
+term_procura|Procurar texto na sessão de terminal|terminal:Terminal*:v:%SessaoTerminal%;texto:Texto*:t;caixa:Diferenciar maiúsculas:b|AchouTexto=Encontrou;LinhaTexto=Linha;ColunaTexto=Coluna;CampoTexto=Campo|terminal,conexao,tempo|rede
+# SAP|building
+sap_abre|Iniciar SAP|sistema:Conexão do SAP Logon*:t;cliente:Cliente:t;usuario:Usuário:t;senha:Senha:senha;idioma:Idioma:t:PT;programa:Caminho do saplogon.exe:t|SessaoSAP=Sessão|sap,falhou|pc
+sap_anexa|Anexar ao SAP em execução|sistema:Sistema:t;cliente:Cliente:t;usuario:Usuário:t;transacao:Transação:t|SessaoSAP=Sessão|sap,falhou|pc
+sap_nova|Criar nova sessão SAP|sessao:Sessão SAP*:v:%SessaoSAP%|NovaSessaoSAP=Sessão|sap,falhou|pc
+sap_navega|Selecionar item de navegação SAP|sessao:Sessão SAP*:v:%SessaoSAP%;caminho:Caminho no menu em árvore (separe com >)*:t||sap,falhou|pc
+sap_menu|Selecionar item de menu SAP|sessao:Sessão SAP*:v:%SessaoSAP%;caminho:Caminho no menu (separe com >)*:t||sap,falhou|pc
+sap_transacao|Iniciar transação SAP|sessao:Sessão SAP*:v:%SessaoSAP%;transacao:Código da transação*:t;nova:Abrir em nova sessão:b||sap,falhou|pc
+sap_encerra|Encerrar transação SAP|sessao:Sessão SAP*:v:%SessaoSAP%||sap,falhou|pc
+sap_clica|Clicar em elemento SAP|sessao:Sessão SAP*:v:%SessaoSAP%;elemento:Id do elemento*:t;clique:Clique:o:unico:unico=Único,duplo=Duplo,direito=Direito||sap,falhou|pc
+sap_detalhe|Obter detalhes de elemento SAP|sessao:Sessão SAP*:v:%SessaoSAP%;elemento:Id do elemento*:t;atributo:Atributo:o:texto:texto=Texto,tipo=Tipo,nome=Nome,dica=Dica,editavel=Aceita edição,selecionado=Selecionado,tabela=Tabela|DetalheSAP=Valor|sap,falhou|pc
+sap_preenche|Preencher campo de texto SAP|sessao:Sessão SAP*:v:%SessaoSAP%;elemento:Id do elemento*:t;texto:Texto*:t||sap,falhou|pc
+sap_fecha|Fechar conexão SAP|sessao:Sessão SAP*:v:%SessaoSAP%||sap,falhou|pc

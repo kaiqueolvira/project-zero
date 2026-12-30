@@ -1,0 +1,903 @@
+Arquivo	Novo banco de dados em branco	existe		https://support.microsoft.com/en-us/access/create-a-new-database	['novo', 'Novo'	banco novo nasce com a ordem escolhida
+Arquivo	Novo banco de dados a partir de um modelo pronto	existe		https://support.microsoft.com/en-us/access/featured-access-templates	galeria('Novo banco de dados', modelos)	abre com os 5 clientes
+Arquivo	Escolher nome e pasta do arquivo ao criar o banco	existe		https://support.microsoft.com/en-us/access/create-a-new-database	title: 'Nome do banco'	criado na pasta escolhida
+Arquivo	Abrir banco de dados existente	existe		https://support.microsoft.com/en-us/access/open-an-existing-database	title: 'Abrir banco'	reabre com o formulário inicial
+Arquivo	Lista de bancos recentes	existe		https://support.microsoft.com/en-us/access/open-an-existing-database	banco_recentes	abre pelo recente
+Arquivo	Abrir em modo exclusivo, somente leitura ou exclusivo somente leitura	existe		https://support.microsoft.com/en-us/access/open-an-existing-database	'abrir-como', 'Abrir somente leitura ou exclusivo'	exclusivo e somente leitura
+Arquivo	Abrir diretamente arquivo de outro formato (planilha, texto, dBASE) criando um banco vinculado	existe		https://support.microsoft.com/en-us/access/create-a-new-database	'abrir-vinculado', 'Abrir outro formato como vínculo'	abre com um clique
+Arquivo	Salvar objeto	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['salvar', 'Salvar', 'save'	tabela gravada
+Arquivo	Salvar objeto como (cópia com outro nome ou outro tipo, ex.: tabela em formulário)	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['salvar-como', 'Salvar objeto como'	macro salva como módulo
+Arquivo	Salvar banco de dados como (cópia do arquivo)	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['exp-db', 'Arquivo do banco'	arquivo SQLite aberto por fora
+Arquivo	Salvar em formato antigo do banco (converter versão)	existe		https://support.microsoft.com/en-us/access/which-access-file-format-should-i-use	'salvar-antigo'	arquivo .mdb criado
+Arquivo	Fazer backup do banco de dados	existe		https://support.microsoft.com/en-us/access/compact-and-repair-a-database	['copia', 'Cópia de segurança'	a cópia abre com os dados
+Arquivo	Compactar e reparar banco de dados	existe		https://support.microsoft.com/en-us/access/compact-and-repair-a-database	reparo	registros recuperados: 
+Arquivo	Criptografar com senha e remover a senha	existe		https://support.microsoft.com/en-us/access/encrypt-a-database-by-using-a-database-password	fn tranca	abre com a senha certa
+Arquivo	Gerar versão fechada, sem edição de design (equivalente ao ACCDE)	existe		https://support.microsoft.com/en-US/Access/hide-vba-code-from-users	"fechada" => {	design travado no arquivo
+Arquivo	Empacotar e assinar digitalmente	existe		https://support.microsoft.com/en-us/office/introduction-to-access-2010-security-cae6d764-0318-4622-955f-68d9f186d6ca	abrir_pacote	abre o banco do pacote
+Arquivo	Salvar banco como modelo reutilizável, com ou sem dados	existe		https://support.microsoft.com/en-US/Access/save-and-reuse-database-design-elements	'salvar-modelo'	modelo ${m}: ${e} clientes
+Arquivo	Exibir e editar propriedades do banco de dados	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['propriedades', 'Propriedades do banco'	propriedades personalizadas
+Arquivo	Imprimir objeto	existe		https://support.microsoft.com/en-us/access/set-print-options-in-access	manda_com	imprime a tabela em arquivo
+Arquivo	Impressão rápida (sem diálogo)	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'imprimir-rapida'	impressão rápida manda sem perguntar
+Arquivo	Visualizar impressão	existe		https://support.microsoft.com/en-us/access/set-print-options-in-access	Páginas do relatório	uma página cabe
+Arquivo	Fechar banco de dados	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'fechar-banco'	fecha o banco
+Arquivo	Guardar o banco no OneDrive ou no SharePoint	parcial	só copia para a pasta sincronizada do OneDrive deste computador; sem SharePoint	https://support.microsoft.com/en-us/access/ways-to-share-an-access-desktop-database	salvar-nuvem	cópia inteira na pasta sincronizada
+Arquivo	Compartilhar o banco com outras pessoas	parcial	uso simultâneo com bloqueios testado entre janelas do mesmo computador; sem teste em pasta de rede entre computadores	https://support.microsoft.com/en-us/access/ways-to-share-an-access-desktop-database	registro	editar prende o registro
+Interface geral	Faixa de opções com abas, grupos e abas de contexto	existe		https://support.microsoft.com/en-us/access/guide-to-the-access-user-interface	label: 'Design da Tabela'	sem objeto não há guias de contexto
+Interface geral	Barra de Ferramentas de Acesso Rápido: adicionar, tirar e mudar de posição	existe		https://support.microsoft.com/en-us/office/customize-the-quick-access-toolbar-43fff1c9-ebc4-4963-bdbd-c2b6b0739e52	'_rapido'	tira da barra de acesso rápido
+Interface geral	Personalizar a faixa (criar abas e grupos)	existe		https://support.microsoft.com/en-us/office/customize-the-ribbon-in-office-00f24ca7-6021-48d3-9514-a31a460ecb31	Ocultar este grupo	comando na guia própria
+Interface geral	Faixa própria por banco de dados, definida em XML	existe		https://support.microsoft.com/en-us/office/create-a-custom-ribbon-in-access-45e110b9-531c-46ed-ab3a-4e25bc9413de	banco_faixa	faixa desligada
+Interface geral	Objetos abertos em guias	existe		https://support.microsoft.com/en-us/access/guide-to-the-access-user-interface	const pintaGuias	'fechar as outras'
+Interface geral	Objetos abertos em janelas sobrepostas	existe		https://support.microsoft.com/en-us/office/set-user-options-for-the-current-database-29b6b7be-4c3b-43a7-b8f0-5e1c68f5adce	'jan-lado'	três janelas
+Interface geral	Organizar janelas em cascata, lado a lado e alternar entre janelas	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'jan-empilhar'	lado a lado na horizontal
+Interface geral	Barra de status com botões de troca de visão	existe		https://support.microsoft.com/en-us/access/guide-to-the-access-user-interface	so.button('ver-dados', 'mini')	botão da barra de status leva ao design
+Interface geral	Controle de zoom na barra de status, de 10% a 1000%	existe		https://support.microsoft.com/en-US/Access/what-s-new-in-access-for-microsoft-365	Math.max(.1, Math.min(10, z0))	zoom digitado
+Interface geral	Barra de mensagens de segurança com botão Habilitar Conteúdo	existe		https://support.microsoft.com/en-us/access/decide-whether-to-trust-a-database	Habilitar conteúdo	a macro não roda antes de habilitar
+Interface geral	Ajuda do aplicativo	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'ajuda'	procura na ajuda
+Interface geral	Caixa Zoom para editar texto ou expressão longa	existe		https://support.microsoft.com/en-us/access/use-the-expression-builder	export const zoom	editar no zoom
+Interface geral	Menus de contexto em objetos, campos, colunas e controles	existe		https://support.microsoft.com/en-us/access/use-the-navigation-pane	oncontextmenu: e =>	menu do controle: excluir
+Página Inicial	Exibir: alternar entre Folha de Dados, Design, SQL, Layout, Formulário, Relatório e Visualização de Impressão	existe		https://support.microsoft.com/en-us/access/guide-to-the-access-user-interface	'ver-layout'	formulário em branco abre no modo layout
+Página Inicial	Recortar e copiar	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['recortar', 'Recortar', 'cut'	com o texto copiado
+Página Inicial	Colar	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['colar', 'Colar', 'clipboard_paste'	colar a linha recortada
+Página Inicial	Colar especial	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'colar-especial'	colar CSV como registros novos
+Página Inicial	Colar acrescentando registros	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['colar-acrescentar'	colar acrescentando cria registro
+Página Inicial	Pincel de formatação	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'd-pincel'	pincel copia a formatação
+Página Inicial	Painel da área de transferência com vários itens	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	Área de transferência	cola um item antigo
+Página Inicial	Filtro da coluna (menu com valores em lista)	existe		https://support.microsoft.com/en-us/office/apply-a-filter-to-view-select-records-in-an-access-database-2a493ded-e544-4144-9103-b9b1d1865147	async filtroPop(c, onde)	desmarcar RJ no filtro da coluna
+Página Inicial	Filtros comuns por tipo: texto, número e data (contém, começa com, entre, este mês)	existe		https://support.microsoft.com/en-us/office/apply-a-filter-to-view-select-records-in-an-access-database-2a493ded-e544-4144-9103-b9b1d1865147	export const periodo	filtro termina com
+Página Inicial	Classificar em ordem crescente	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['f-az', 'Crescente'	v[0] === 'Café Estação' && v[4]
+Página Inicial	Classificar em ordem decrescente	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['f-za'	'decrescente'
+Página Inicial	Remover classificação	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['f-sem-ordem'	'sem ordem'
+Página Inicial	Filtro por seleção (igual, diferente, contém, não contém)	existe		https://support.microsoft.com/en-us/office/apply-a-filter-to-view-select-records-in-an-access-database-2a493ded-e544-4144-9103-b9b1d1865147	const critF = m	igual à seleção (MG)
+Página Inicial	Filtro por formulário, com abas "Ou"	existe		https://support.microsoft.com/en-us/office/apply-a-filter-to-view-select-records-in-an-access-database-2a493ded-e544-4144-9103-b9b1d1865147	title: 'Filtrar por formulário'	filtro por formulário com Ou
+Página Inicial	Filtro/classificação avançados em grade	existe		https://support.microsoft.com/en-us/office/apply-a-filter-to-view-select-records-in-an-access-database-2a493ded-e544-4144-9103-b9b1d1865147	['f-avancado', 'Filtro avançado'	grade de filtro
+Página Inicial	Limpar filtro da coluna ou todos os filtros	existe		https://support.microsoft.com/en-us/office/apply-a-filter-to-view-select-records-in-an-access-database-2a493ded-e544-4144-9103-b9b1d1865147	['f-limpar', 'Limpar filtros'	'limpa avançado'
+Página Inicial	Alternar filtro (ligar e desligar)	existe		https://support.microsoft.com/en-us/office/apply-a-filter-to-view-select-records-in-an-access-database-2a493ded-e544-4144-9103-b9b1d1865147	['f-alternar'	'ligar filtro'
+Página Inicial	Salvar filtro como consulta e carregar de consulta	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	filtroDe	filtro carregado da consulta
+Página Inicial	Atualizar tudo e atualizar registro	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['r-atualizar', 'Atualizar tudo'	'atualizar tudo'
+Página Inicial	Novo registro	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['r-novo', 'Novo', 'add'	registro novo com valor padrão
+Página Inicial	Salvar registro	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['r-salvar', 'Salvar registro'	'corrigido, grava'
+Página Inicial	Excluir registro	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['r-excluir'	'excluir registro'
+Página Inicial	Totais: linha de totais na folha de dados, com função por coluna	existe		https://support.microsoft.com/en-us/office/display-column-totals-in-a-datasheet-using-a-totals-row-8f1f89c4-7f86-4113-a836-291ac3ea446e	['r-totais', 'Totais'	linha de totais soma
+Página Inicial	Verificar ortografia	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	ortografia	altera todas
+Página Inicial	Localizar (campo atual ou documento, parte ou campo inteiro, maiúsculas, direção)	existe		https://support.microsoft.com/en-us/access/use-the-find-and-replace-dialog-box-to-change-data	'Localizar e substituir' : 'Localizar'	só no campo atual não sai do campo
+Página Inicial	Substituir e substituir tudo	existe		https://support.microsoft.com/en-us/access/use-the-find-and-replace-dialog-box-to-change-data	'Substituir tudo'	'substituir tudo'
+Página Inicial	Ir para: primeiro, anterior, próximo, último e novo registro	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['ir-para', 'Ir para registro'	'ir para registro'
+Página Inicial	Selecionar registro e selecionar todos os registros	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['selecionar', 'Selecionar registro'	'selecionar tudo'
+Página Inicial	Fonte e tamanho do texto	existe		https://support.microsoft.com/en-us/access/working-with-datasheets	const cFonte = combo(	fonte e tamanho pela faixa
+Página Inicial	Negrito, itálico e sublinhado	existe		https://support.microsoft.com/en-us/access/working-with-datasheets	['negrito', 'Negrito'	text-decoration-line
+Página Inicial	Cor da fonte	existe		https://support.microsoft.com/en-us/access/working-with-datasheets	cor('cor-fonte', 'Cor da fonte'	cor da fonte na tela
+Página Inicial	Cor de fundo	existe		https://support.microsoft.com/en-us/access/working-with-datasheets	cor('cor-fundo', 'Cor de fundo'	fundo e cor alternada na tela
+Página Inicial	Cor alternada das linhas	existe		https://support.microsoft.com/en-us/access/working-with-datasheets	cor('cor-alternada', 'Cor alternada'	fundo e cor alternada na tela
+Página Inicial	Linhas de grade da folha de dados (ambas, horizontal, vertical, nenhuma)	existe		https://support.microsoft.com/en-us/access/working-with-datasheets	drop('linhas-grade'	grade só vertical
+Página Inicial	Alinhar texto à esquerda, ao centro e à direita	existe		https://support.microsoft.com/en-us/access/create-or-delete-a-rich-text-field	['al-esq', 'À esquerda'	['al-centro', 'center']
+Página Inicial	Marcadores e numeração em campo Rich Text	existe		https://support.microsoft.com/en-us/access/create-or-delete-a-rich-text-field	insertUnorderedList	realce, marcador e recuo gravados
+Página Inicial	Cor de realce do texto em campo Rich Text	existe		https://support.microsoft.com/en-us/access/create-or-delete-a-rich-text-field	Cor de realce	realce, marcador e recuo gravados
+Página Inicial	Aumentar e diminuir recuo em campo Rich Text	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	Aumentar recuo	recuo diminuído
+Folha de dados	Digitar e editar registros direto na grade, gravando ao sair da linha	existe		https://support.microsoft.com/en-us/access/ways-to-add-edit-and-delete-records	async grava() {	sair da linha grava a edição
+Folha de dados	Desfazer e refazer a edição	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	const desfazReg	desfazer edição gravada
+Folha de dados	Navegador de registros (número atual, total, botões)	existe		https://support.microsoft.com/en-us/access/ways-to-add-edit-and-delete-records	'Registro:', nv(	botão último
+Folha de dados	Caixa Pesquisar ao lado do navegador de registros	existe		https://support.microsoft.com/en-US/Access/find-records-in-an-access-database	'Pesquisar registros'	caixa Pesquisar filtra
+Folha de dados	Ajustar altura da linha	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	title: 'Altura da linha'	'altura da linha'
+Folha de dados	Ajustar largura da coluna, inclusive ajuste automático	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	ajusta(c) {	largura padrão
+Folha de dados	Ocultar e reexibir colunas	existe		https://support.microsoft.com/en-us/office/show-or-hide-columns-in-a-datasheet-902a1aba-dcfc-4ef6-ad8d-16c9609cb433	['col-ocultar'	'ocultar coluna'
+Folha de dados	Congelar e descongelar colunas	existe		https://support.microsoft.com/en-us/office/freeze-fields-in-an-access-datasheet-1b88e219-bd8d-44da-a406-79dac4e4af2d	['col-congelar'	'descongelar'
+Folha de dados	Mover coluna arrastando o cabeçalho	existe		https://support.microsoft.com/en-us/access/rearrange-the-order-of-columns-in-a-table	'text/x-col'	mover coluna arrastando
+Folha de dados	Efeito de célula: plano, elevado ou afundado	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	efeito	efeito de célula
+Folha de dados	Inserir campo na folha de dados digitando em "Clique para adicionar"	existe		https://support.microsoft.com/en-au/access/add-or-delete-a-column-in-a-datasheet	Clique para adicionar	os valores digitados ficaram no registro
+Folha de dados	Renomear e excluir campo pelo cabeçalho	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['Renomear campo…'	campo excluído pelo cabeçalho
+Folha de dados	Subfolha de dados: expandir e recolher registros relacionados	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	async expande(r)	'recolhe subfolhas'
+Folha de dados	Inserir, expandir todas, recolher todas e remover subfolha de dados	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	expandeTudo	expande todas
+Folha de dados	Seletor de data (calendário) nos campos de data	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	title: 'Calendário'	seletor de data preenche
+Folha de dados	Lista suspensa em campo de pesquisa durante a edição	existe		https://support.microsoft.com/en-us/office/create-or-delete-a-lookup-field-87e84cbd-d60c-4473-8a98-3e391c42f239	export const sugestoes	lista na célula de pesquisa
+Folha de dados	Editar itens da lista de valores durante a edição	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	linhas	edita a lista de valores
+Folha de dados	Marcar vários valores em campo de múltiplos valores	existe		https://support.microsoft.com/en-US/Access/create-or-delete-a-multivalued-field	varios	vários valores
+Folha de dados	Abrir, editar, copiar e remover hiperlink de um campo	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	editaLink	hiperlink removido
+Folha de dados	Gerenciar anexos do registro (adicionar, remover, abrir, salvar)	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	title: 'Salvar como', onclick	salva todos
+Folha de dados	Mostrar histórico da coluna (campo que só acrescenta)	existe		https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties	soAcrescenta	só acrescentar
+Folha de dados	Mensagem de erro quando a regra de validação é violada	existe		https://support.microsoft.com/en-us/access/restrict-data-input-by-using-validation-rules	não atende à regra	Ano não atende à regra|Ano inválido
+Folha de dados	Colar ou copiar um bloco de células de e para planilha	existe		https://support.microsoft.com/en-us/access/ways-to-add-edit-and-delete-records	Cola um bloco a partir da célula atual	colar bloco de células
+Painel de navegação	Mostrar e recolher o painel de navegação	existe		https://support.microsoft.com/en-us/access/show-or-hide-the-navigation-pane-in-access	classList.toggle('min')	'recolhe painel'
+Painel de navegação	Listar tabelas, consultas, formulários, relatórios, macros e módulos	existe		https://support.microsoft.com/en-us/access/use-the-navigation-pane	macro: 'Macros', modulo: 'Módulos'	macro salva como módulo
+Painel de navegação	Agrupar por tipo de objeto	existe		https://support.microsoft.com/en-us/access/use-the-navigation-pane	tabela: 'Tabelas', consulta: 'Consultas'	por tipo
+Painel de navegação	Agrupar por tabelas e exibições relacionadas	existe		https://support.microsoft.com/en-us/access/use-the-navigation-pane	relacionad	grupos por tabela
+Painel de navegação	Agrupar por data de criação ou de modificação	existe		https://support.microsoft.com/en-us/access/use-the-navigation-pane	nav-cat-	por data de modificação
+Painel de navegação	Filtrar o painel por grupo	existe		https://support.microsoft.com/en-us/access/use-the-navigation-pane	Mostrar só este grupo	menu do título filtra pelo grupo
+Painel de navegação	Barra de pesquisa do painel	existe		https://support.microsoft.com/en-us/access/use-the-navigation-pane	'Pesquisar objetos'	'busca no painel'
+Painel de navegação	Classificar objetos por nome, tipo ou data	existe		https://support.microsoft.com/en-us/access/use-the-navigation-pane	nav-por-tipo	por tipo junta os do mesmo tipo
+Painel de navegação	Classificar objetos manualmente	existe		https://support.microsoft.com/en-us/access/use-the-navigation-pane	nav-por-manual	ordem manual por arrasto
+Painel de navegação	Exibir por detalhes, ícones ou lista	existe		https://support.microsoft.com/en-us/access/use-the-navigation-pane	nav-ver-lista	detalhes com data
+Painel de navegação	Abrir objeto na visão padrão	existe		https://support.microsoft.com/en-us/access/use-the-navigation-pane	['o-abrir', 'Abrir'	'Itenstabela'
+Painel de navegação	Abrir objeto em Modo Design ou Modo Layout pelo menu de contexto	existe		https://support.microsoft.com/en-us/access/use-the-navigation-pane	['o-design'	layout pelo menu
+Painel de navegação	Abrir consulta direto no Modo SQL pelo menu de contexto	existe		https://support.microsoft.com/en-us/access/improvements-to-query-designer-sql-view-relationships-window	'o-sql'	SQL pelo menu
+Painel de navegação	Renomear objeto	existe		https://support.microsoft.com/en-us/access/use-the-navigation-pane	['o-renomear'	'renomear tabela'
+Painel de navegação	Excluir objeto	existe		https://support.microsoft.com/en-us/access/use-the-navigation-pane	['o-excluir'	'excluir tabela'
+Painel de navegação	Copiar e colar objeto; em tabela, só estrutura, estrutura e dados ou acrescentar dados	existe		https://support.microsoft.com/en-us/access/archive-access-data	['o-duplicar'	acrescenta os dados
+Painel de navegação	Ocultar e reexibir objeto ou grupo	existe		https://support.microsoft.com/en-us/access/customize-the-navigation-pane	['o-ocultar'	grupo escondido
+Painel de navegação	Mostrar objetos ocultos esmaecidos	existe		https://support.microsoft.com/en-us/access/customize-the-navigation-pane	class: 'ob' + (oc.has(k) ? ' oculto' : '')	'mostrar ocultos'
+Painel de navegação	Propriedades do objeto (descrição, oculto)	existe		https://support.microsoft.com/en-us/access/customize-the-navigation-pane	'o-descricao', 'Propriedades do objeto'	descrição do formulário
+Painel de navegação	Criar e editar categorias e grupos personalizados	existe		https://support.microsoft.com/en-us/access/customize-the-navigation-pane	Nova categoria	categoria própria
+Painel de navegação	Adicionar atalho de objeto a grupo personalizado	existe		https://support.microsoft.com/en-us/access/customize-the-navigation-pane	atalho	atalho no grupo
+Painel de navegação	Opções de Navegação (diálogo)	existe		https://support.microsoft.com/en-us/access/customize-the-navigation-pane	nav-opcoes	abrir com um clique
+Painel de navegação	Abrir objetos com um clique ou dois cliques	existe		https://support.microsoft.com/en-us/access/customize-the-navigation-pane	'Abrir objetos com um clique'	'abre com um clique'
+Painel de navegação	Bloquear o painel de navegação contra mudanças	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/user-interface-commands	travaNav	sem painel de navegação
+Painel de navegação	Importar e exportar pelo menu de contexto do objeto	existe		https://support.microsoft.com/en-us/access/basic-tasks-for-an-access-desktop-database	'exp-xlsx', 'exp-csv', 'exp-pdf'	exporta pelo menu do objeto
+Criar	Partes do aplicativo (formulários em branco e conjuntos prontos)	existe		https://support.microsoft.com/en-US/Access/save-and-reuse-database-design-elements	partesForm	a caixa de mensagem devolve a resposta
+Criar	Tabela (nova, na folha de dados)	existe		https://support.microsoft.com/en-us/access/create-a-table-and-add-fields	tabelaFolha	tabela nova na folha
+Criar	Design da tabela	existe		https://support.microsoft.com/en-us/access/create-a-table-and-add-fields	['c-tabela'	tabela gravada
+Criar	Listas do SharePoint como nova tabela	2fase	Depende de servidor SharePoint	https://support.microsoft.com/en-us/access/import-link-or-move-data-to-sharepoint		
+Criar	Assistente de consulta simples	existe		https://support.microsoft.com/en-us/access/introduction-to-queries	simples: 'Consulta simples'	'Simplesdados'
+Criar	Assistente de consulta de tabela de referência cruzada	existe		https://support.microsoft.com/en-us/access/introduction-to-queries	cruzada: 'Tabela cruzada'	cruzada tem coluna por situação
+Criar	Assistente de consulta localizar duplicatas	existe		https://support.microsoft.com/en-us/access/introduction-to-queries	duplicatas: 'Encontrar duplicatas'	duplicatas por UF
+Criar	Assistente de consulta localizar não coincidentes	existe		https://support.microsoft.com/en-us/office/compare-two-tables-and-find-records-without-matches-cb20ad48-4eba-402a-b20d-eaf10a5d1cb4	semPar: 'Encontrar registros sem par'	clientes sem pedido
+Criar	Design da consulta	existe		https://support.microsoft.com/en-us/access/introduction-to-queries	['c-consulta'	tabelas ligadas sozinhas
+Criar	Formulário (automático, a partir da tabela ou consulta)	existe		https://support.microsoft.com/en-us/access/create-a-form-in-access	['c-form', 'Formulário'	formulário automático
+Criar	Design do formulário	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['c-form-vazio'	abre o formulário feito à mão
+Criar	Formulário em branco	existe		https://support.microsoft.com/en-us/office/create-a-form-by-using-the-blank-form-tool-94c3866e-1037-4cbc-8a08-a60547730df0	'c-form-vazio'	formulário em branco abre no modo layout
+Criar	Assistente de formulário, com campos de várias tabelas	existe		https://support.microsoft.com/en-us/access/create-a-form-in-access	paisDe	mostra o campo da outra tabela
+Criar	Formulário de navegação com guias horizontais	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	Guias na horizontal	guias em cima do conteúdo
+Criar	Formulário de navegação com guias verticais à esquerda ou à direita	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	Guias na vertical, à esquerda	guias à direita
+Criar	Formulário de navegação com dois níveis de guias	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	Dois níveis, na horizontal	dois níveis de guias
+Criar	Formulário de vários itens (contínuo)	existe		https://support.microsoft.com/en-US/Access/create-a-form-by-using-the-multiple-items-tool	['c-form-lista'	'vários itens'
+Criar	Formulário em folha de dados	existe		https://support.microsoft.com/en-us/access/create-a-form-in-access	['c-form-folha'	'folha', 'folha'
+Criar	Formulário dividido (formulário e folha de dados juntos)	existe		https://support.microsoft.com/en-us/access/create-a-split-form	['c-form-dividido'	'dividido', 'dividido'
+Criar	Caixa de diálogo modal	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'c-dialogo'	Esc cancela e fecha o diálogo
+Criar	Relatório (automático)	existe		https://support.microsoft.com/en-us/access/introduction-to-reports-in-access	['c-rel', 'Relatório'	relatório automático
+Criar	Design do relatório	existe		https://support.microsoft.com/en-us/access/introduction-to-reports-in-access	['c-rel-vazio'	'insere ' + t
+Criar	Relatório em branco	existe		https://support.microsoft.com/en-us/access/introduction-to-reports-in-access	'c-rel-vazio'	relatório em branco abre no modo layout
+Criar	Assistente de relatório, com grupos, ordem, resumo e layout	existe		https://support.microsoft.com/en-us/office/create-a-grouped-or-summary-report-f23301a1-3e0a-4243-9002-4a23ac0fdbf3	['c-rel-ass'	grupo, papel e ordem
+Criar	Assistente de etiquetas, com modelos e tamanho próprio	existe		https://support.microsoft.com/en-us/access/create-mailing-labels-in-access	Largura própria (mm)	medida de 50 × 20 mm
+Criar	Macro	existe		https://support.microsoft.com/en-us/access/create-a-user-interface-ui-macro	['c-macro'	'macro salva'
+Criar	Módulo e módulo de classe	existe		https://support.microsoft.com/en-us/access/introduction-to-access-programming	modulo	módulo de classe
+Dados Externos	Importar ou vincular pasta de trabalho do Excel	existe		https://support.microsoft.com/en-us/access/import-or-link-to-data-in-an-excel-workbook	['importar-excel'	planilha vinculada
+Dados Externos	Acrescentar a uma tabela existente durante a importação	existe		https://support.microsoft.com/en-us/access/import-or-link-to-data-in-an-excel-workbook	'Acrescentar em ' + x.nome	'acrescentar'
+Dados Externos	Importar arquivo de texto delimitado ou de largura fixa (CSV, TXT)	existe		https://support.microsoft.com/en-us/access/import-or-link-to-data-in-a-text-file	['importar-texto'	vincula texto
+Dados Externos	Definir separador, tipo de cada campo, pular campo e codificação na importação de texto	existe		https://support.microsoft.com/en-us/access/import-or-link-to-data-in-a-text-file	'Não importar'	separador e tipo de cada campo
+Dados Externos	Vincular a arquivo de texto ou planilha sem copiar os dados	existe		https://support.microsoft.com/en-us/access/import-or-link-to-data-in-a-text-file	vinc-arquivo	texto vinculado é só leitura
+Dados Externos	Importar documento HTML	existe		https://support.microsoft.com/en-us/access/basic-tasks-for-an-access-desktop-database	'imp-html'	abre a tabela importada
+Dados Externos	Importar arquivo XML (estrutura, dados ou ambos)	existe		https://support.microsoft.com/en-us/access/basic-tasks-for-an-access-desktop-database	'imp-xml'	XML ida e volta
+Dados Externos	Importar tabelas e outros objetos de outro banco do Access	parcial	do Access vêm tabelas, relações e consultas de seleção; formulários, relatórios e macros vêm só de outro banco deste app	https://support.microsoft.com/en-us/access/basic-tasks-for-an-access-desktop-database	importar_objetos	só o que foi escolhido
+Dados Externos	Vincular a tabelas de outro banco do Access	existe		https://support.microsoft.com/en-us/access/basic-tasks-for-an-access-desktop-database	'vinc-access'	inclui no Access
+Dados Externos	Importar ou vincular a SQL Server	parcial	só o aviso de servidor fora do ar foi testado; sem importar ou vincular de um SQL Server real	https://support.microsoft.com/en-US/Access/import-or-link-to-data-in-an-sql-server-database	Driver={SQL Server}	SQL Server fora do ar vira aviso sem a senha
+Dados Externos	Importar ou vincular a outros bancos por ODBC	existe		https://support.microsoft.com/en-us/access/basic-tasks-for-an-access-desktop-database	tipo: 'odbc'	edição chega à origem
+Dados Externos	Importar ou vincular a arquivo dBASE	existe		https://support.microsoft.com/en-us/access/create-a-new-database	'imp-dbf'	dBASE ida e volta
+Dados Externos	Importar ou vincular a pasta do Outlook	parcial	importa .vcf, .ics, .eml e .mbox salvos pelo Outlook; não lê nem vincula a pasta do Outlook	https://support.microsoft.com/en-us/access/basic-tasks-for-an-access-desktop-database	'imp-outlook'	
+Dados Externos	Importar ou vincular a lista do SharePoint	2fase	Depende de servidor SharePoint	https://support.microsoft.com/en-us/access/import-link-or-move-data-to-sharepoint		
+Dados Externos	Importar ou vincular ao Dynamics 365	2fase	Depende de conta e serviço online	https://support.microsoft.com/en-us/office/link-to-or-import-data-from-dynamics-365-636079c1-9fc3-4fca-8410-6596d62223da		
+Dados Externos	Importar ou vincular ao Dataverse	2fase	Depende de conta e serviço online	https://support.microsoft.com/en-us/office/import-or-link-to-dataverse-tables-50ba9001-59b8-4241-9df8-4dc6f810f1d4		
+Dados Externos	Importar ou vincular ao Salesforce	2fase	Depende de conta e serviço online	https://support.microsoft.com/en-us/office/link-to-or-import-data-from-salesforce-7375ffb6-1d6a-46f1-bb0c-c6ac3c58f5a0		
+Dados Externos	Tabela de erros de importação	existe		https://support.microsoft.com/en-us/access/import-or-link-to-data-in-a-text-file	tabelaErros	tabela de erros com campo e linha
+Dados Externos	Salvar etapas de importação e de exportação	existe		https://support.microsoft.com/en-us/access/save-the-details-of-an-import-or-export-operation-as-a-specification	'etapas-imp'	executa a etapa
+Dados Externos	Importações salvas: executar, renomear e excluir	existe		https://support.microsoft.com/en-us/access/manage-data-tasks-dialog	'etapas-imp'	exclui a etapa
+Dados Externos	Exportações salvas: executar, renomear e excluir	existe		https://support.microsoft.com/en-us/access/manage-data-tasks-dialog	'etapas-exp'	exportação salva
+Dados Externos	Agendar importação ou exportação como tarefa	existe		https://support.microsoft.com/en-us/office/schedule-an-import-or-export-specification-34b181e4-1564-4428-bf5c-a222e83f2a68	relogio()	a etapa vencida roda sozinha
+Dados Externos	Gerenciador de Tabelas Vinculadas: atualizar, revincular, adicionar, editar e excluir fontes	existe		https://support.microsoft.com/en-us/office/manage-linked-tables-1d9346d6-953d-4f85-a9ce-4caec2262797	'vinc-gerenciar'	revincular troca a origem
+Dados Externos	Exportar para Excel, com ou sem formatação	existe		https://support.microsoft.com/en-us/access/export-data-to-excel	['xlsx', 'Excel', 'document_table']	Excel com o filtro da tela
+Dados Externos	Exportar para arquivo de texto	existe		https://support.microsoft.com/en-us/access/export-data-to-a-text-file	['csv', 'Texto (CSV)'	/ID;Nome;Cidade/
+Dados Externos	Exportar para arquivo XML	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'exp-xml'	XML com esquema
+Dados Externos	Exportar para PDF	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['pdf', 'PDF', 'document_pdf']	/Meus clientes/
+Dados Externos	Exportar para XPS	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	exp-xps	XPS bem formado
+Dados Externos	Exportar para outro banco do Access	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'exp-banco'	cria o .accdb
+Dados Externos	Exportar para documento do Word (RTF)	existe		https://support.microsoft.com/pt-br/access/export-access-data-to-a-word-document	exp-rtf	RTF com cabeçalho e 5 linhas
+Dados Externos	Mala direta com o Word	existe		https://support.microsoft.com/en-us/access/use-mail-merge-to-send-access-data-to-word	'exp-mala'	modelo do Word preenchido
+Dados Externos	Exportar para documento HTML	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['html', 'Página HTML'	/<table/i
+Dados Externos	Exportar para banco ODBC	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'exp-odbc'	exporta por ODBC
+Dados Externos	Exportar para dBASE	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	exp-dbf	dBASE ida e volta
+Dados Externos	Exportar para lista do SharePoint	2fase	Depende de servidor SharePoint	https://learn.microsoft.com/en-us/office/vba/api/access.accommand		
+Dados Externos	Enviar objeto por e-mail como anexo	existe	monta o rascunho com destinatário, assunto e anexo e abre o programa de e-mail; o envio é da pessoa	https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/emaildatabaseobject-macro-action	'exp-email'	rascunho com anexo: 
+Dados Externos	Exportar só os registros selecionados	existe		https://support.microsoft.com/en-us/access/export-data-to-excel	exp-selecao	só os selecionados
+Dados Externos	Converter tabela vinculada em tabela local	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	"local" =>	vira tabela local
+Ferramentas de Banco de Dados	Compactar e reparar pela faixa	existe		https://support.microsoft.com/en-us/access/compact-and-repair-a-database	reparo	banco íntegro depois do reparo
+Ferramentas de Banco de Dados	Editor do Visual Basic	existe		https://support.microsoft.com/en-us/access/introduction-to-access-programming	cod-ponto	ponto de interrupção
+Ferramentas de Banco de Dados	Executar macro	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['m-executar'	macro abre o formulário em registro novo
+Ferramentas de Banco de Dados	Relações (abrir a janela)	existe		https://support.microsoft.com/en-us/access/create-edit-or-delete-a-relationship	['relacoes', 'Relações'	'mostrar todas'
+Ferramentas de Banco de Dados	Dependências de Objeto (objetos que dependem deste e dos quais ele depende)	existe		https://support.microsoft.com/en-us/office/use-the-object-dependencies-pane-to-see-how-objects-relate-58dd06b3-1086-4fd3-8ff7-4bfa7cffeb2c	['dependencias'	'dependências: '
+Ferramentas de Banco de Dados	Documentador do Banco de Dados	existe		https://support.microsoft.com/en-us/office/learn-the-structure-of-an-access-database-001a5c05-3fea-48f1-90a0-cccaa57ba4af	['documentar'	baixa documentação
+Ferramentas de Banco de Dados	Analisar Desempenho, com recomendações, sugestões e ideias	existe		https://support.microsoft.com/en-us/access/use-the-performance-analyzer-to-optimize-an-access-database	export const analisa	recomendação: tabela sem chave
+Ferramentas de Banco de Dados	Analisar Tabela (assistente que divide tabela repetitiva)	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	Criar consulta com o formato antigo	consulta com o formato antigo
+Ferramentas de Banco de Dados	Dividir banco em arquivo de dados e arquivo de telas	existe		https://support.microsoft.com/en-US/Access/split-an-access-database	arquivo de dados	a edição vai para o arquivo de dados
+Ferramentas de Banco de Dados	Migrar dados para o Dataverse	2fase	Depende de conta e serviço online	https://support.microsoft.com/en-us/access/get-started-migrate-access-data-to-dataverse		
+Ferramentas de Banco de Dados	Gerenciador de Suplementos	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	suplemento	instala os objetos
+Relações	Adicionar tabelas pelo painel Adicionar Tabelas	existe		https://support.microsoft.com/en-us/access/create-edit-or-delete-a-relationship	'rel-adicionar'	adicionar tabela
+Relações	Criar relação arrastando campo sobre campo	existe		https://support.microsoft.com/en-us/access/create-edit-or-delete-a-relationship	rel-nova	arrastar campo cria a relação
+Relações	Editar e excluir relação	existe		https://support.microsoft.com/en-us/access/create-edit-or-delete-a-relationship	['rel-editar'	'excluir relação'
+Relações	Relação com vários campos	existe		https://support.microsoft.com/en-us/access/create-edit-or-delete-a-relationship	Campos ligados	relação com dois campos
+Relações	Impor integridade referencial	existe		https://support.microsoft.com/en-us/access/create-edit-or-delete-a-relationship	a relação entre as tabelas impede isso	a relação impede excluir cliente com pedido
+Relações	Propagar atualização dos campos relacionados	existe		https://support.microsoft.com/en-us/access/create-edit-or-delete-a-relationship	Mudar também nos relacionados	'propagar atualização'
+Relações	Propagar exclusão dos registros relacionados	existe		https://support.microsoft.com/en-us/access/create-edit-or-delete-a-relationship	'Fazer em cascata'	'propagar exclusão'
+Relações	Tipo de associação padrão da relação (interna, esquerda, direita)	existe		https://support.microsoft.com/en-us/access/create-edit-or-delete-a-relationship	Tipo de associação	seta do tipo de associação
+Relações	Símbolos 1 e infinito e linha grossa na relação com integridade	existe		https://support.microsoft.com/en-us/access/create-edit-or-delete-a-relationship	Tipo de associação	linha grossa, 1 e infinito
+Relações	Ocultar tabela na janela Relações	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['rel-ocultar'	'ocultar tabela'
+Relações	Relações diretas	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'rel-diretas'	relações diretas
+Relações	Todas as relações	existe		https://support.microsoft.com/en-us/access/create-edit-or-delete-a-relationship	['rel-mostrar'	'mostrar todas'
+Relações	Limpar layout	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'rel-limpar'	limpar layout
+Relações	Relatório de relações (imprimir o diagrama)	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'rel-relatorio'	relatório de relações
+Relações	Ajustar tamanho da tabela no diagrama e selecionar várias tabelas	existe		https://support.microsoft.com/en-us/access/improvements-to-query-designer-sql-view-relationships-window	Selecionar; arraste	as marcadas andam juntas
+Relações	Salvar o layout do diagrama	existe		https://support.microsoft.com/en-us/access/create-edit-or-delete-a-relationship	'rel-arrumar'	tamanho e layout guardados
+Tipos de campo	Texto Curto (até 255 caracteres)	existe		https://support.microsoft.com/en-us/office/data-types-for-access-desktop-databases-df2b83ba-cef6-436d-b679-3418f622e482	['texto', 'Texto curto']	'campo ' + t
+Tipos de campo	Texto Longo	existe		https://support.microsoft.com/en-us/office/data-types-for-access-desktop-databases-df2b83ba-cef6-436d-b679-3418f622e482	['memo', 'Texto longo']	'campo ' + t
+Tipos de campo	Texto Longo com Rich Text	existe		https://support.microsoft.com/en-us/access/create-or-delete-a-rich-text-field	c.rico	negrito aparece na célula
+Tipos de campo	Número: Byte	existe		https://support.microsoft.com/en-us/office/data-types-for-access-desktop-databases-df2b83ba-cef6-436d-b679-3418f622e482	"byte"	byte limita
+Tipos de campo	Número: Inteiro	existe		https://support.microsoft.com/en-us/office/data-types-for-access-desktop-databases-df2b83ba-cef6-436d-b679-3418f622e482	['inteiro', 'Número inteiro']	'campo ' + t
+Tipos de campo	Número: Inteiro Longo	existe		https://support.microsoft.com/en-us/office/data-types-for-access-desktop-databases-df2b83ba-cef6-436d-b679-3418f622e482	['inteiro', 'Número inteiro']	'campo ' + t
+Tipos de campo	Número: Simples	existe		https://support.microsoft.com/en-us/office/data-types-for-access-desktop-databases-df2b83ba-cef6-436d-b679-3418f622e482	simples	simples arredonda
+Tipos de campo	Número: Duplo	existe		https://support.microsoft.com/en-us/office/data-types-for-access-desktop-databases-df2b83ba-cef6-436d-b679-3418f622e482	['decimal', 'Número decimal']	'campo ' + t
+Tipos de campo	Número: Decimal, com precisão e escala	existe		https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties	preciso	precisão limita
+Tipos de campo	Número: ID de Replicação (GUID)	existe		https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties	"guid"	GUID automático
+Tipos de campo	Número Grande (64 bits)	existe		https://support.microsoft.com/en-gb/office/using-the-large-number-data-type-5b623f6e-641d-4e97-8bdf-b77bae076f70	['inteiro', 'Número inteiro']	edita 64 bits sem perda
+Tipos de campo	Data/Hora	existe		https://support.microsoft.com/en-us/office/data-types-for-access-desktop-databases-df2b83ba-cef6-436d-b679-3418f622e482	['datahora', 'Data e hora']	'campo ' + t
+Tipos de campo	Data/Hora Estendida	existe		https://support.microsoft.com/en-us/office/data-types-for-access-desktop-databases-df2b83ba-cef6-436d-b679-3418f622e482	estendida	data estendida guarda 7 casas
+Tipos de campo	Moeda	existe		https://support.microsoft.com/en-us/office/data-types-for-access-desktop-databases-df2b83ba-cef6-436d-b679-3418f622e482	['moeda', 'Moeda']	'campo ' + t
+Tipos de campo	Numeração Automática incremental ou aleatória	existe		https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties	['auto', 'Numeração automática']	banco novo nasce com a ordem escolhida
+Tipos de campo	Sim/Não	existe		https://support.microsoft.com/en-us/office/data-types-for-access-desktop-databases-df2b83ba-cef6-436d-b679-3418f622e482	['simnao', 'Sim/Não']	caixa Sim/Não
+Tipos de campo	Objeto OLE	parcial	o campo de anexo guarda o objeto e a moldura mostra e edita planilhas, documentos e apresentações; servidores OLE de outros programas não rodam	https://support.microsoft.com/en-us/office/data-types-for-access-desktop-databases-df2b83ba-cef6-436d-b679-3418f622e482	moldura	edição gravada no registro
+Tipos de campo	Hiperlink	existe		https://support.microsoft.com/en-us/office/data-types-for-access-desktop-databases-df2b83ba-cef6-436d-b679-3418f622e482	so.abrirLink(u)	abre o endereço no navegador
+Tipos de campo	Anexo (vários arquivos por registro)	existe		https://support.microsoft.com/en-us/office/data-types-for-access-desktop-databases-df2b83ba-cef6-436d-b679-3418f622e482	['anexo', 'Anexo']	dois anexos
+Tipos de campo	Calculado, com tipo de resultado	existe		https://support.microsoft.com/en-us/office/data-types-for-access-desktop-databases-df2b83ba-cef6-436d-b679-3418f622e482	['calculado', 'Calculado']	máscara, escala e resultado inteiro
+Tipos de campo	Assistente de Pesquisa: valores de tabela ou consulta	existe		https://support.microsoft.com/en-us/office/create-or-delete-a-lookup-field-87e84cbd-d60c-4473-8a98-3e391c42f239	title: 'Assistente de pesquisa'	lista na célula de pesquisa
+Tipos de campo	Assistente de Pesquisa: lista de valores digitada	existe		https://support.microsoft.com/en-us/access/create-or-delete-a-values-list-field	['lista', 'Lista de valores']	'campo lista'
+Tipos de campo	Campo de múltiplos valores	existe		https://support.microsoft.com/en-US/Access/create-or-delete-a-multivalued-field	varios	recusa fora da lista
+Tipos de campo	Conversão de tipo com aviso de perda de dados	existe		https://support.microsoft.com/en-us/office/data-types-for-access-desktop-databases-df2b83ba-cef6-436d-b679-3418f622e482	_so_converte	avisa a perda e desiste
+Propriedades de campo	Tamanho do Campo	existe		https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties	'Tamanho máximo'	Tamanho do Campo recusa
+Propriedades de campo	Formato predefinido ou personalizado	existe		https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties	title: 'Formato de ' + leg(c)	formato personalizado de negativo
+Propriedades de campo	Casas Decimais	existe		https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties	Casas decimais (vazio = automático)	legenda e casas decimais
+Propriedades de campo	Novos Valores (incremento ou aleatório)	existe		https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties	c.novos	GUID automático
+Propriedades de campo	Máscara de Entrada, com assistente e caractere de senha	existe		https://support.microsoft.com/en-us/access/control-data-entry-formats-with-input-masks	['Senha', 'Senha']	senha escondida ao editar
+Propriedades de campo	Legenda	existe		https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties	label: 'Legenda'	legenda e casas decimais
+Propriedades de campo	Valor Padrão, aceitando expressão	existe		https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties	['cp-padrao'	registro novo com valor padrão
+Propriedades de campo	Regra de Validação	existe		https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties	['cp-regra'	a regra barra o registro
+Propriedades de campo	Texto de Validação	existe		https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties	'Mensagem da regra'	'texto de validação'
+Propriedades de campo	Requerido	existe		https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties	['cp-obrigatorio'	Requerido recusa vazio
+Propriedades de campo	Permitir Comprimento Zero	existe		https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties	vazio") { retu	texto sem formatação
+Propriedades de campo	Indexado (não, com duplicatas, sem duplicatas)	existe		https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties	['cp-indexado'	'indexado'
+Propriedades de campo	Alinhamento do Texto	existe		https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties	campoS('Alinhamento', c.al	alinhamento do texto do campo
+Propriedades de campo	Formato do Texto (sem formatação ou Rich Text)	existe		https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties	c.rico	limpa o HTML perigoso
+Propriedades de campo	Somente Acrescentar	existe		https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties	soAcrescenta	só acrescentar
+Propriedades de campo	Mostrar Seletor de Data	existe		https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties	Mostrar seletor	sem seletor de data
+Propriedades de campo	Expressão e Tipo de Resultado do campo calculado	existe		https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties	campoE('Expressão', c.expr	máscara, escala e resultado inteiro
+Propriedades de campo	Compressão Unicode	inviavel	O SQLite sempre grava texto em UTF-8; não há representação de 2 bytes para comprimir. A confirmar: a fonte é do assunto, mas este item não apareceu no trecho lido	https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties		
+Propriedades de campo	Modo IME e modo de frase IME	falta	Só afeta teclados orientais. A confirmar: a fonte é do assunto, mas este item não apareceu no trecho lido	https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties		
+Propriedades de campo	Descrição do campo (aparece na barra de status)	existe		https://support.microsoft.com/en-us/access/create-a-table-and-add-fields	label: 'Descrição'	descrição na barra de status
+Propriedades de campo	Pesquisa: Exibir Controle (caixa de texto, listagem ou combinação)	existe		https://support.microsoft.com/en-us/office/create-or-delete-a-lookup-field-87e84cbd-d60c-4473-8a98-3e391c42f239	campoS('Exibir controle'	campo de lista mostra a combinação
+Propriedades de campo	Pesquisa: Origem da Linha, coluna acoplada, número e largura das colunas	existe		https://support.microsoft.com/en-us/office/create-or-delete-a-lookup-field-87e84cbd-d60c-4473-8a98-3e391c42f239	campoS('Mostrar', b.mostra	segunda coluna
+Propriedades de campo	Pesquisa: Limitar a uma Lista	existe		https://support.microsoft.com/en-us/office/create-or-delete-a-lookup-field-87e84cbd-d60c-4473-8a98-3e391c42f239	limitar	recusa fora da lista
+Propriedades de campo	Pesquisa: Permitir Vários Valores	existe		https://support.microsoft.com/en-US/Access/create-or-delete-a-multivalued-field	varios	mostra os valores
+Propriedades de campo	Pesquisa: Permitir Edições da Lista e formulário de edição	existe		https://support.microsoft.com/en-us/office/create-or-delete-a-lookup-field-87e84cbd-d60c-4473-8a98-3e391c42f239	campoT('Permitir edições da lista'	abre o formulário de edição da lista
+Campos da tabela	Exibir (na aba Campos da Tabela)	existe		https://support.microsoft.com/en-us/access/create-a-table-and-add-fields	Exibir design	exibir design
+Campos da tabela	Adicionar campo por tipo: Texto Curto, Número, Moeda, Data e Hora, Sim/Não	existe		https://support.microsoft.com/en-us/access/create-a-table-and-add-fields	['cp-' + k, r	'campo ' + t
+Campos da tabela	Mais Campos: outros tipos e formatos	existe		https://support.microsoft.com/en-us/access/create-a-table-and-add-fields	drop('cp-mais'	'campo ' + t
+Campos da tabela	Mais Campos: Início Rápido (endereço, telefone, status, prioridade)	existe		https://support.microsoft.com/en-US/Access/save-and-reuse-database-design-elements	Início rápido	início rápido
+Campos da tabela	Salvar seleção como novo tipo de dados	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	tipo de dados	tipo salvo reaproveitado
+Campos da tabela	Excluir campo	existe		https://support.microsoft.com/en-us/access/create-a-table-and-add-fields	['cp-excluir'	'excluir campo'
+Campos da tabela	Nome e Legenda	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['cp-renomear'	nome, legenda e descrição
+Campos da tabela	Valor Padrão pela faixa	existe		https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties	['cp-padrao'	registro novo com valor padrão
+Campos da tabela	Tamanho do Campo pela faixa	existe		https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties	Tamanho do campo	tamanho pela faixa
+Campos da tabela	Modificar Pesquisas	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['cp-pesquisa'	lista na célula de pesquisa
+Campos da tabela	Modificar Expressão do campo calculado	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['cp-expr'	expressão nova calcula
+Campos da tabela	Configurações de Memorando (Rich Text, só acrescentar)	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	soAcrescenta	negrito aparece na célula
+Campos da tabela	Tipo de Dados e Formatar Como, com moeda, porcentagem e milhar	existe		https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties	['cp-formato'	muda o tipo pela faixa
+Campos da tabela	Aumentar e diminuir casas decimais	existe		https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties	Casas decimais (vazio	menos casas
+Campos da tabela	Requerido, Exclusivo e Indexado por caixas de marcar	existe		https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties	['cp-unico'	'sem repetição'
+Campos da tabela	Validação de campo e de registro pela faixa	existe		https://support.microsoft.com/en-us/access/restrict-data-input-by-using-validation-rules	['cp-regra'	regra entre campos
+Tabela (eventos)	Propriedades da Tabela na folha de dados (ordenar por, filtrar por, orientação)	existe		https://support.microsoft.com/en-us/access/create-a-data-macro	this.v.filtros = this.filtros	ordem e filtro da tabela
+Tabela (eventos)	Macro de dados Antes de Alterar	existe		https://support.microsoft.com/en-us/access/create-a-data-macro	antesAlterar	antes de alterar preenche o campo
+Tabela (eventos)	Macro de dados Antes de Excluir	existe		https://support.microsoft.com/en-us/access/create-a-data-macro	antesExcluir	antes de excluir barra
+Tabela (eventos)	Macro de dados Após Inserir	existe		https://support.microsoft.com/en-us/access/create-a-data-macro	aposInserir	após inserir cria registro
+Tabela (eventos)	Macro de dados Após Atualizar	existe		https://support.microsoft.com/en-us/access/create-a-data-macro	fn evento	campo refeito na alteração
+Tabela (eventos)	Macro de dados Após Excluir	existe		https://support.microsoft.com/en-us/access/create-a-data-macro	aposExcluir	após excluir cria registro
+Tabela (eventos)	Macro nomeada: criar, editar, renomear e excluir	existe		https://support.microsoft.com/en-us/access/create-a-data-macro	Macros nomeadas de 	criar nomeada
+Tabela (eventos)	Relações e Dependências de Objeto pela aba Tabela	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'relacoes', 'dependencias'	dependências nos dois sentidos
+Design da tabela	Grade de campos: nome, tipo e descrição	existe		https://support.microsoft.com/en-us/access/create-a-table-and-add-fields	'Nome do campo'), el('th'	tabela gravada
+Design da tabela	Chave Primária simples ou composta	existe		https://support.microsoft.com/en-us/access/add-or-change-a-table-s-primary-key-in-access	['t-chave'	'chave composta'
+Design da tabela	Criar chave automaticamente ao salvar tabela sem chave	existe		https://support.microsoft.com/en-us/access/add-or-change-a-table-s-primary-key-in-access	A tabela não tem chave primária	cria a chave ao salvar
+Design da tabela	Construtor de expressões na propriedade do campo	existe		https://support.microsoft.com/en-us/access/use-the-expression-builder	['t-construtor'	regra pelo construtor
+Design da tabela	Testar Regras de Validação nos dados já gravados	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['t-testar'	testar regras
+Design da tabela	Inserir e excluir linhas	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['t-inserir'	'inserir linha'
+Design da tabela	Mover campo na ordem da tabela	existe		https://support.microsoft.com/en-us/access/rearrange-the-order-of-columns-in-a-table	'text/x-f'	ordem gravada
+Design da tabela	Folha de Propriedades da tabela (descrição, filtro, ordem, subfolha de dados)	existe		https://support.microsoft.com/en-us/access/add-or-change-a-table-s-primary-key-in-access	subfolha	subfolha aberta na altura pedida
+Design da tabela	Regra e texto de validação da tabela (entre campos)	existe		https://support.microsoft.com/en-us/access/restrict-data-input-by-using-validation-rules	regraMsg	regra entre campos
+Design da tabela	Índices: nome, campos, ordem, primário, exclusivo, ignorar nulos	existe		https://support.microsoft.com/en-us/access/create-and-use-an-index-to-improve-performance	['t-indices'	índice no arquivo
+Design da tabela	Índice de vários campos	existe		https://support.microsoft.com/en-us/access/create-and-use-an-index-to-improve-performance	Índices de vários campos	índice de dois campos
+Design da tabela	Botão de opções para propagar a mudança de propriedade aos formulários e relatórios	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	propaga	sem botão de propagar
+Tipos de consulta	Consulta Seleção	existe		https://support.microsoft.com/en-us/access/introduction-to-queries	['q-selecao'	'critério filtra'
+Tipos de consulta	Consulta Criar Tabela	existe		https://support.microsoft.com/en-us/access/create-a-make-table-query	['q-criar'	'criar tabela'
+Tipos de consulta	Consulta Acréscimo	existe		https://support.microsoft.com/en-us/office/add-records-to-a-table-by-using-an-append-query-98a5bd66-2190-4243-9638-8ef649cf3596	['q-acrescentar'	12, 'acrescentar'
+Tipos de consulta	Consulta Atualização	existe		https://support.microsoft.com/en-us/office/create-and-run-an-update-query-9dddc97c-f17d-43f4-a729-35e5ee1e0514	['q-atualizar'	só os que atendem
+Tipos de consulta	Consulta Exclusão	existe		https://support.microsoft.com/en-us/access/create-and-run-a-delete-query	['q-excluir'	8, 'excluir'
+Tipos de consulta	Consulta de Tabela de Referência Cruzada	existe		https://support.microsoft.com/en-us/access/make-summary-data-easier-to-read-by-using-a-crosstab-query	['q-cruzada'	cruzada tem coluna por situação
+Tipos de consulta	Consulta União	existe		https://support.microsoft.com/en-us/access/introduction-to-queries	['q-uniao'	união soma as linhas
+Tipos de consulta	Consulta Passagem (SQL enviado a servidor externo)	existe		https://support.microsoft.com/en-us/access/introduction-to-queries	q-passagem	consulta de passagem
+Tipos de consulta	Consulta Definição de Dados	existe		https://support.microsoft.com/en-us/access/introduction-to-queries	Roda um ou mais comandos SQL	'definição de dados'
+Tipos de consulta	Consulta com parâmetros	existe		https://support.microsoft.com/en-us/access/use-parameters-to-ask-for-input-when-running-a-query	Informe os parâmetros	parâmetro perguntado
+Tipos de consulta	Subconsulta em critério ou em campo	existe		https://support.microsoft.com/en-us/access/access-sql-basic-concepts-vocabulary-and-syntax	if base::eh_select(d)	subconsulta e comentários
+Tipos de consulta	Consulta baseada em outra consulta	existe		https://support.microsoft.com/en-us/access/introduction-to-queries	As consultas salvas viram visões temporárias	cruzada tem coluna por situação
+Tipos de consulta	Resultado de consulta editável na folha de dados	existe		https://support.microsoft.com/en-us/access/design-considerations-for-updating-data	"editavel"	grava na tabela de origem
+Design da consulta	Executar	existe		https://support.microsoft.com/en-us/access/run-a-query	['q-executar'	'critério filtra'
+Design da consulta	Exibir a consulta em Folha de Dados antes de executar a ação	existe		https://support.microsoft.com/en-us/access/run-a-query	V.previa = async	a prévia não muda nada
+Design da consulta	Adicionar tabelas e consultas pelo painel Adicionar Tabelas	existe		https://support.microsoft.com/en-us/access/improvements-to-query-designer-sql-view-relationships-window	['q-add-tabela'	tabelas ligadas sozinhas
+Design da consulta	Adicionar campo arrastando, com dois cliques ou com asterisco	existe		https://support.microsoft.com/en-us/access/introduction-to-queries	'text/x-campo'	arrastar o campo
+Design da consulta	Linha Classificar	existe		https://support.microsoft.com/en-us/access/sort-records-on-text-numeric-or-date-values	Classificar ${i + 1}	ordem decrescente
+Design da consulta	Linha Mostrar	existe		https://support.microsoft.com/en-us/access/introduction-to-queries	Mostrar ${i + 1}	linha Mostrar desligada
+Design da consulta	Linhas Critérios e Ou	existe		https://support.microsoft.com/en-us/office/examples-of-query-criteria-3197228c-8684-4552-ac03-aba746fb29d8	Critério ${k + 1}	'linha Ou soma'
+Design da consulta	Linha Total: Agrupar por	existe		https://support.microsoft.com/en-us/access/sum-data-by-using-a-query	['grupo', 'Agrupar por']	'totais agrupam'
+Design da consulta	Linha Total: Soma, Média, Mínimo, Máximo e Contar	existe		https://support.microsoft.com/en-us/access/sum-data-by-using-a-query	['media', 'Média']	média, mínimo, máximo
+Design da consulta	Linha Total: Desvio Padrão e Variância	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/sql-aggregate-functions-sql	variancia	variância, desvio e soma de 
+Design da consulta	Linha Total: Primeiro e Último	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/sql-aggregate-functions-sql	['primeiro', 'Primeiro']	média, mínimo, máximo
+Design da consulta	Linha Total: Expressão	existe		https://support.microsoft.com/en-us/access/sum-data-by-using-a-query	['expr', 'Expressão']	'Total Expressão'
+Design da consulta	Linha Total: Onde	existe		https://support.microsoft.com/en-us/access/sum-data-by-using-a-query	['onde', 'Onde']	'Total Onde'
+Design da consulta	Nomes de Tabela (mostrar ou ocultar a linha)	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['q-nomes'	esconde nomes de tabela
+Design da consulta	Inserir e excluir linhas de critério	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['q-crit-mais'	exclui a linha de critérios
+Design da consulta	Inserir e excluir colunas	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['q-col-inserir'	'excluir coluna'
+Design da consulta	Campo calculado com apelido	existe		https://support.microsoft.com/en-us/access/examples-of-expressions	c.apelido ??= 'Expr'	apelido da coluna calculada
+Design da consulta	Construtor de expressões na consulta	existe		https://support.microsoft.com/en-us/access/use-the-expression-builder	['q-construtor'	critério do construtor
+Design da consulta	Retornar: primeiros N ou N%	existe		https://support.microsoft.com/en-us/office/find-the-records-with-the-top-or-bottom-values-in-a-group-or-field-379ffdae-9869-4971-9c32-3d0bd1a95b07	['q-topo'	primeiros 50%
+Design da consulta	Parâmetros: nome e tipo	existe		https://support.microsoft.com/en-us/access/use-parameters-to-ask-for-input-when-running-a-query	q-parametros	parâmetro de data filtra
+Design da consulta	Associação criada automaticamente entre campos iguais	existe		https://support.microsoft.com/en-us/access/customize-design-settings-for-objects-in-your-database	B.opc.autoUniao !== false	liga campos de nome igual
+Design da consulta	Tipo de associação entre tabelas (interna, esquerda, direita)	existe		https://support.microsoft.com/en-us/access/join-tables-and-queries	title: 'Propriedades da associação'	esquerda traz todos
+Design da consulta	Associação por desigualdade ou cruzada	existe		https://support.microsoft.com/en-us/access/join-tables-and-queries	title: 'Propriedades da associação'	associação cruzada
+Design da consulta	Propriedade Valores Exclusivos (sem repetição)	existe		https://support.microsoft.com/en-us/office/uniquevalues-property-4a00303c-a8b6-4182-86ba-d58030c4c25b	['q-distinto'	'valores exclusivos'
+Design da consulta	Propriedade Registros Exclusivos	existe		https://support.microsoft.com/en-us/office/uniquevalues-property-4a00303c-a8b6-4182-86ba-d58030c4c25b	q-exclusivos	registros exclusivos: um por cliente
+Design da consulta	Propriedades do campo na consulta (formato, legenda, descrição, máscara)	existe		https://support.microsoft.com/en-us/access/introduction-to-data-types-and-field-properties	'descricao', 'legenda', 'fmt', 'mascara'	só letras, em maiúsculas: 
+Design da consulta	Propriedades da consulta (tipo de registro, ordenar por, filtro, tempo limite ODBC)	existe		https://support.microsoft.com/en-us/office/uniquevalues-property-4a00303c-a8b6-4182-86ba-d58030c4c25b	q-props	tempo limite
+Design da consulta	Títulos de coluna fixos na referência cruzada	existe		https://support.microsoft.com/en-us/access/make-summary-data-easier-to-read-by-using-a-crosstab-query	q-props	títulos de coluna fixos, na ordem
+Design da consulta	Tamanho automático e abrir tabela ou design a partir do diagrama da consulta	existe		https://support.microsoft.com/en-us/access/improvements-to-query-designer-sql-view-relationships-window	V.tamAuto = a =>	abre o design
+Design da consulta	Modo SQL sincronizado com a grade	existe		https://support.microsoft.com/en-us/access/introduction-to-queries	de_sql	a grade volta para o SQL
+Design da consulta	Editor SQL com cores, números de linha e tema	existe		https://support.microsoft.com/en-us/access/use-the-monaco-sql-query-editor	q-tema-escuro	tema escuro
+Design da consulta	Editor SQL com sugestões automáticas	existe		https://support.microsoft.com/en-us/access/use-the-monaco-sql-query-editor	const sugere = async ()	sugestão automática
+Design da consulta	Formatar o texto SQL	existe		https://support.microsoft.com/en-us/access/use-the-monaco-sql-query-editor	['q-formatar'	'organiza: '
+Design da consulta	Localizar e substituir no SQL	existe		https://support.microsoft.com/en-us/access/improvements-to-query-designer-sql-view-relationships-window	q-localizar	substitui tudo
+Design da consulta	Comentários no SQL	existe		https://support.microsoft.com/en-us/access/use-the-monaco-sql-query-editor	x.startsWith('-- ')	subconsulta e comentários
+Design da consulta	Paleta de comandos do editor SQL	existe		https://support.microsoft.com/en-us/access/use-the-monaco-sql-query-editor	q-paleta	paleta duplica a linha
+Critérios	Igual, diferente, maior e menor	existe		https://support.microsoft.com/en-us/office/examples-of-query-criteria-3197228c-8684-4552-ac03-aba746fb29d8	[">=", "<=", "<>"	'critério filtra'
+Critérios	Entre ... E ...	existe		https://support.microsoft.com/en-us/office/examples-of-query-criteria-3197228c-8684-4552-ac03-aba746fb29d8	"ENTRE", "BETWEEN"	'Entre 2 E 4'
+Critérios	In (lista de valores)	existe		https://support.microsoft.com/en-us/office/examples-of-query-criteria-3197228c-8684-4552-ac03-aba746fb29d8	["EM", "IN"]	'Em ("SP";"RJ")'
+Critérios	Like com curingas *, ?, # e [ ]	existe		https://support.microsoft.com/en-us/access/use-wildcards-in-queries-and-parameters-in-access	["COMO", "LIKE"]	'curinga #'
+Critérios	Not (negação)	existe		https://support.microsoft.com/en-us/office/examples-of-query-criteria-3197228c-8684-4552-ac03-aba746fb29d8	["NÃO", "NAO", "NOT"]	'Não MG'
+Critérios	É Nulo e É Não Nulo	existe		https://support.microsoft.com/en-us/office/examples-of-query-criteria-3197228c-8684-4552-ac03-aba746fb29d8	"É NULO"	'É Não Nulo'
+Critérios	Texto vazio ("")	existe		https://support.microsoft.com/en-us/office/examples-of-query-criteria-3197228c-8684-4552-ac03-aba746fb29d8	Um valor do critério	texto vazio não é nulo
+Critérios	E na mesma linha, Ou em linhas diferentes	existe		https://support.microsoft.com/en-us/office/examples-of-query-criteria-3197228c-8684-4552-ac03-aba746fb29d8	cada linha de critérios é um OU	'linha Ou soma'
+Critérios	Datas entre # e relativas a Data()	existe		https://support.microsoft.com/en-us/office/examples-of-query-criteria-3197228c-8684-4552-ac03-aba746fb29d8	data inválida: {s}	data relativa a hoje
+Critérios	Períodos por DatePart, Year e Month	existe		https://support.microsoft.com/en-us/office/examples-of-query-criteria-3197228c-8684-4552-ac03-aba746fb29d8	["ANO", "Year"]	'Year e Month'
+Critérios	Pergunta entre colchetes ao executar	existe		https://support.microsoft.com/en-us/access/use-parameters-to-ask-for-input-when-running-a-query	Informe os parâmetros	pergunta entre colchetes
+Critérios	Pergunta combinada com curinga	existe		https://support.microsoft.com/en-us/access/use-parameters-to-ask-for-input-when-running-a-query	r.starts_with([':', '['])	pergunta com curinga
+Critérios	Critério com valor de controle de formulário aberto	existe		https://support.microsoft.com/en-us/access/use-parameters-to-ask-for-input-when-running-a-query	formul[aá]rios|forms|tempvars	critério com o valor do formulário aberto
+Critérios	Critério em campo de múltiplos valores (.Value)	existe		https://support.microsoft.com/en-us/access/using-lookup-and-multivalued-fields-in-queries	.Value	critério acha qualquer dos valores
+Critérios	Curingas ANSI-92 (% e _)	existe		https://support.microsoft.com/en-us/access/use-wildcards-in-queries-and-parameters-in-access	ansi92	curingas % e _
+Expressões e funções	Construtor de Expressões com árvore de elementos, categorias e valores	existe		https://support.microsoft.com/en-us/access/use-the-expression-builder	Construtor de Express	descrição da função
+Expressões e funções	Sugestões e ajuda de argumentos ao digitar expressão	existe		https://support.microsoft.com/en-us/access/use-the-expression-builder	sugest	ajuda do argumento atual
+Expressões e funções	Operadores aritméticos, de comparação, lógicos e &	existe		https://support.microsoft.com/pt-br/access/guide-to-expression-syntax	pub fn expr(s: &str)	mensagem calculada
+Expressões e funções	Referência a controles de outro formulário ou relatório	existe		https://support.microsoft.com/pt-br/access/guide-to-expression-syntax	relat[oó]rios|reports	controle do relatório numa expressão 
+Expressões e funções	Funções de data e hora (Data, Agora, DateAdd, DateDiff, DatePart, DateSerial, Format)	existe		https://support.microsoft.com/pt-br/access/access-functions-by-category	["SOMADATA", "DateAdd"]	DateSerial(2026,3,5)
+Expressões e funções	Funções de texto (Left, Right, Mid, InStr, Len, Replace, Trim, UCase, StrConv)	existe		https://support.microsoft.com/pt-br/access/access-functions-by-category	["DIREITA", "Right"]	StrConv(
+Expressões e funções	Funções matemáticas (Abs, Int, Round, Sqr, Rnd)	existe		https://support.microsoft.com/pt-br/access/access-functions-by-category	["ARRED"	Rnd sorteia
+Expressões e funções	Funções de conversão (CDate, CInt, CDbl, CStr, Val, Nz)	existe		https://support.microsoft.com/pt-br/access/access-functions-by-category	["NZ"]	'conversões'
+Expressões e funções	Funções de fluxo (IIf, Switch, Choose)	existe		https://support.microsoft.com/pt-br/access/access-functions-by-category	fx, 3, ["SE"]	Choose(2,
+Expressões e funções	Funções de inspeção (IsNull, IsNumeric, IsDate)	existe		https://support.microsoft.com/pt-br/access/access-functions-by-category	"ÉNULO"	IsNumeric(
+Expressões e funções	Funções de domínio (DLookup, DSum, DCount, DAvg, DMax, DMin)	existe		https://support.microsoft.com/pt-br/access/access-functions-by-category	DLookup	DLookup
+Expressões e funções	Funções financeiras (Pmt, FV, PV, Rate, NPV, IRR)	existe		https://support.microsoft.com/pt-br/access/access-functions-by-category	fn pmt	NPV(0.1;100;200;300)
+Expressões e funções	Funções agregadas em formulário e relatório (Sum, Avg, Count, Min, Max)	existe		https://support.microsoft.com/en-us/access/examples-of-expressions	["SOMA"	PDF com grupo e soma do cliente
+Visões de formulário e relatório	Modo Formulário	existe		https://support.microsoft.com/en-us/access/create-a-form-in-access	export class Form	edita pelo formulário
+Visões de formulário e relatório	Modo Layout, editando com dados à vista	existe		https://support.microsoft.com/en-us/access/create-a-form-in-access	ligaVivo	design com dados à vista
+Visões de formulário e relatório	Modo Design do formulário	existe		https://support.microsoft.com/en-us/access/create-a-form-in-access	new Desenho(	volta ao design
+Visões de formulário e relatório	Modo Folha de Dados do formulário	existe		https://support.microsoft.com/en-us/access/create-a-form-in-access	this.modo === 'folha'	'folha', 'folha'
+Visões de formulário e relatório	Modo de exibição de Relatório interativo	existe		https://support.microsoft.com/en-us/access/introduction-to-reports-in-access	Exibição do relatório	relatório com dados à vista
+Visões de formulário e relatório	Modo Layout do relatório	existe		https://support.microsoft.com/en-us/access/introduction-to-reports-in-access	ligaVivo	relatório com dados à vista
+Visões de formulário e relatório	Modo Design do relatório	existe		https://support.microsoft.com/en-us/access/introduction-to-reports-in-access	Modo de design de formulários e relatórios	dois níveis de grupo
+Visões de formulário e relatório	Visualização de Impressão do relatório	existe		https://support.microsoft.com/en-us/access/introduction-to-reports-in-access	export class Visao	uma página cabe
+Visões de formulário e relatório	Filtrar, localizar e copiar dados no Modo Relatório	existe		https://support.microsoft.com/en-us/access/introduction-to-reports-in-access	'v-copiar'	copia o texto do relatório
+Design de formulário	Temas (conjunto de cores e fontes)	existe		https://support.microsoft.com/en-US/Access/create-a-simple-report	'd-tema'	tema em todos os objetos
+Design de formulário	Cores do tema	existe		https://support.microsoft.com/en-US/Access/create-a-simple-report	'd-tema-cores'	cores do tema
+Design de formulário	Fontes do tema	existe		https://support.microsoft.com/en-US/Access/create-a-simple-report	'd-tema-fontes'	fontes do tema
+Design de formulário	Inserir Imagem, com galeria de imagens do banco	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'd-galeria'	imagem da galeria do banco
+Design de formulário	Logotipo	existe		https://support.microsoft.com/en-us/office/insert-a-logo-into-a-form-or-report-39611752-6311-4a6c-be07-c9b169923b5f	'd-logo'	d-logo
+Design de formulário	Título	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'd-titulo'	'd-titulo', {
+Design de formulário	Data e Hora no cabeçalho	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'd-data'	data e hora
+Design de formulário	Painel Lista de Campos, arrastando campo para criar controle	existe		https://support.microsoft.com/en-us/office/create-a-form-by-using-the-blank-form-tool-94c3866e-1037-4cbc-8a08-a60547730df0	'd-campos'	arrastar campo cria o controle
+Design de formulário	Lista de Campos com tabelas relacionadas e disponíveis	existe		https://support.microsoft.com/en-us/office/create-a-form-by-using-the-blank-form-tool-94c3866e-1037-4cbc-8a08-a60547730df0	'd-campos'	campo de tabela relacionada
+Design de formulário	Folha de Propriedades	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	['d-props'	propriedade muda o controle
+Design de formulário	Ordem de Tabulação, com ordem automática	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'd-abas'	ordem de tabulação à mão
+Design de formulário	Subformulário em nova janela	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'd-sub-janela'	subformulário em nova janela
+Design de formulário	Exibir código do formulário	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	Exibir código	exibir código traz os eventos
+Design de formulário	Converter macros do formulário em código	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	Converter	o código convertido faz o mesmo
+Design de formulário	Usar assistentes de controle (ligar e desligar)	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'd-assist'	assistente de combinação e padrão do controle
+Design de formulário	Definir padrões de controle	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'd-padroes'	assistente de combinação e padrão do controle
+Design de formulário	Mudar controle para outro tipo (texto, lista, combinação, rótulo)	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'd-mudar'	mudar para outro tipo
+Design de formulário	Selecionar vários controles por laço ou pela régua	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'd-regua'	seleção pela régua
+Design de formulário	Selecionar formulário ou seção	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'd-sel-obj'	selecionar formulário
+Design de formulário	Seções: cabeçalho e rodapé do formulário	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'd-cab'	devolve o cabeçalho
+Design de formulário	Seções: cabeçalho e rodapé de página	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'd-pag-cab'	seção da página
+Design de formulário	Régua e grade de pontos	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'd-regua'	esconde a régua
+Design de formulário	Verificação de erros com triângulo e opções de correção	existe		https://support.microsoft.com/en-us/access/customize-design-settings-for-objects-in-your-database	'd-erros'	triângulo de erro
+Controles	Caixa de Texto	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accontroltype	['texto', 'Caixa de texto'	mostra o dado ligado
+Controles	Rótulo	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accontroltype	o.tipo === 'rotulo'	rótulo mostra texto e cor
+Controles	Botão, com assistente de ações prontas	existe		https://support.microsoft.com/en-US/Access/use-a-command-button-to-start-an-action-or-a-series-of-actions	title: 'Assistente de botão'	botão do painel abre o relatório
+Controles	Guia com páginas (inserir, excluir e ordenar página)	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accontroltype	'g-pag-inserir'	ordenar páginas
+Controles	Hiperlink	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	hiper	o hiperlink do formulário abre
+Controles	Controle Navegador da Web clássico	inviavel	É o componente ActiveX do Internet Explorer; exige hospedar COM em janela nativa. Usar o controle do navegador atual	https://learn.microsoft.com/en-us/office/vba/api/access.accontroltype		
+Controles	Controle Navegador Edge	parcial	mostra o endereço e abre no navegador da pessoa depois de perguntar; a página da web não aparece dentro do formulário	https://support.microsoft.com/en-US/Access/what-s-new-in-access-for-microsoft-365	o.tipo === 'navegador'	navegador mostra a página
+Controles	Controle de Navegação e botões de navegação	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accontroltype	'navegacao'	botão de navegação troca
+Controles	Grupo de Opções, com assistente	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accontroltype	'opcao'	assistente de grupo
+Controles	Quebra de Página	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accontroltype	"quebra"	quebra de página no meio da seção
+Controles	Caixa de Combinação, com assistente	existe		https://support.microsoft.com/en-us/help/209738/microsoft-access-how-to-use-the-column-property-of-a-combo-box-to-upda	assistentes	assistente de combinação e padrão do controle
+Controles	Caixa de Combinação que localiza registro no formulário	existe		https://support.microsoft.com/en-us/help/209738/microsoft-access-how-to-use-the-column-property-of-a-combo-box-to-upda	'Localizar um registro neste formulário'	combinação que localiza registro
+Controles	Caixa de Listagem, com assistente	existe		https://support.microsoft.com/en-us/help/209738/microsoft-access-how-to-use-the-column-property-of-a-combo-box-to-upda	assistentes	assistente de listagem
+Controles	Seleção múltipla na Caixa de Listagem	existe		https://support.microsoft.com/en-us/help/209738/microsoft-access-how-to-use-the-column-property-of-a-combo-box-to-upda	sel('Seleção múltipla', 'multi'	seleção múltipla
+Controles	Botão de Alternância	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accontroltype	=== 'altern') {	botão de alternância grava
+Controles	Caixa de Seleção	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accontroltype	caixa: 'caixa'	caixa de seleção grava
+Controles	Botão de Opção	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accontroltype	o.tipo === 'opcao'	botão de opção grava
+Controles	Linha	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accontroltype	o.tipo === 'linha'	linha desenhada
+Controles	Retângulo	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accontroltype	o.tipo === 'retangulo'	retângulo desenhado
+Controles	Imagem	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accontroltype	o.tipo === 'imagem'	imagem carregada
+Controles	Anexo, com navegação entre arquivos	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accontroltype	const seta =	navega para o outro anexo
+Controles	Moldura de Objeto Acoplado e Não Acoplado	parcial	edita planilhas, documentos e apresentações por dentro; outros arquivos aparecem e são salvos em cópia; servidores OLE não rodam	https://learn.microsoft.com/en-us/office/vba/api/access.accontroltype	moldura	edição volta para o desenho
+Controles	Controle ActiveX	inviavel	ActiveX só roda em contêiner COM de janela nativa; o navegador embutido não o carrega	https://learn.microsoft.com/en-us/office/vba/api/access.accontroltype		
+Controles	Subformulário/Sub-relatório, com assistente	existe		https://support.microsoft.com/en-us/office/create-a-form-that-contains-a-subform-a-one-to-many-form-ddf3822f-8aba-49cb-831a-1e74d6f5f06b	'Sub-relatório' : 'Subformulário'	subformulário só com os itens do pedido
+Controles	Criar subformulário arrastando um formulário do painel de navegação	existe		https://support.microsoft.com/en-us/office/create-a-form-that-contains-a-subform-a-one-to-many-form-ddf3822f-8aba-49cb-831a-1e74d6f5f06b	'd-sub-janela'	arrastar do painel cria o subformulário ligado
+Controles	Vincular campos mestre e filho do subformulário, com sugestão	existe		https://support.microsoft.com/en-us/office/create-a-form-that-contains-a-subform-a-one-to-many-form-ddf3822f-8aba-49cb-831a-1e74d6f5f06b	Vincular campos	sub-relatório ligado por dois campos: 
+Controles	Célula vazia de layout	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accontroltype	'l-acima'	linha acima com células vazias
+Controles	Controle calculado (=expressão)	existe		https://support.microsoft.com/en-us/office/introduction-to-controls-4a8cf5f2-d739-4ae9-b1e0-510c3f4d6975	n.calc = v =>	'controle calculado'
+Controles	Controle não acoplado	existe		https://support.microsoft.com/en-us/office/introduction-to-controls-4a8cf5f2-d739-4ae9-b1e0-510c3f4d6975	u texto solto.	controle não acoplado com valor padrão
+Gráficos	Inserir gráfico moderno em formulário ou relatório	existe		https://support.microsoft.com/en-us/office/create-a-chart-on-a-form-or-report-1a463106-65d0-4dbb-9d66-4ecb737ea7f7	title: 'Assistente de gráfico'	desenha no formulário
+Gráficos	Painel Configurações do Gráfico: aba Dados (fonte, eixo, legenda, valores)	existe		https://support.microsoft.com/en-us/office/create-a-chart-on-a-form-or-report-1a463106-65d0-4dbb-9d66-4ecb737ea7f7	title: 'Dados do gráfico'	campo da legenda pelo painel
+Gráficos	Painel Configurações do Gráfico: aba Formato por série	existe		https://support.microsoft.com/en-us/office/create-a-chart-on-a-form-or-report-1a463106-65d0-4dbb-9d66-4ecb737ea7f7	series[	formato gravado
+Gráficos	Agregação do valor e agrupamento de data por período	existe		https://support.microsoft.com/en-us/office/create-a-chart-on-a-form-or-report-1a463106-65d0-4dbb-9d66-4ecb737ea7f7	 undefin	por trimestre
+Gráficos	Colunas: agrupadas, empilhadas e 100%	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accharttype	colunaEmp	eixo em porcentagem
+Gráficos	Barras: agrupadas, empilhadas e 100%	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accharttype	barraEmp	barra 100% mostra a parte de cada série
+Gráficos	Linhas: simples, empilhadas e 100%	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accharttype	linhaEmp	eixo em porcentagem
+Gráficos	Pizza	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accharttype	['pizza', 'Pizza']	['colunas', 'barras', 'linhas', 'pizza'
+Gráficos	Combinação	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accharttype	'combo'	combinação: linha
+Gráficos	Área: simples, empilhada e 100%	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accharttype	['area', 'Área']	área empilhada soma
+Gráficos	Radar e radar preenchido	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accharttype	'radar'	radar com o miolo pintado
+Gráficos	Caixa estreita	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accharttype	'caixa', 	caixa com quartis e o valor fora da curva à parte
+Gráficos	Bolhas	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accharttype	bolhas	bolhas
+Gráficos	Rosca	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accharttype	['rosca', 'Rosca']	'area', 'rosca'
+Gráficos	Funil	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accharttype	funil" | "nuve	funil do maior para o menor
+Gráficos	Dispersão	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accharttype	dispersao	dispersão: um ponto por registro
+Gráficos	Cascata	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accharttype	cascata	cada degrau começa onde o anterior acaba
+Gráficos	Nuvem de palavras	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accharttype	nuvem de palav	nuvem: a palavra maior é a mais pesada 
+Gráficos	Arco	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accharttype	'arco'	arco com valor, limites e meta
+Gráficos	Pareto	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accharttype	pareto	linha acumulada do pareto 
+Gráficos	Título e subtítulo do gráfico	existe		https://learn.microsoft.com/en-us/office/vba/api/access.chart	o.titulo || o.val	a prévia mostra subtítulo, eixo, cor, tendência e máximo
+Gráficos	Legenda e posição	existe		https://learn.microsoft.com/en-us/office/vba/api/access.chart	'Legenda'	sem legenda
+Gráficos	Títulos, formato, mínimo e máximo dos eixos	existe		https://learn.microsoft.com/en-us/office/vba/api/access.chart	Mínimo	eixo secundário, títulos, limites e formato
+Gráficos	Eixo secundário	existe		https://support.microsoft.com/en-us/office/create-a-chart-on-a-form-or-report-1a463106-65d0-4dbb-9d66-4ecb737ea7f7	eixo2, x => S(	eixo secundário, títulos, limites e formato
+Gráficos	Rótulos de dados	existe		https://support.microsoft.com/en-us/office/create-a-chart-on-a-form-or-report-1a463106-65d0-4dbb-9d66-4ecb737ea7f7	rotulos	rótulos de dados
+Gráficos	Linha de tendência	existe		https://support.microsoft.com/en-us/office/create-a-chart-on-a-form-or-report-1a463106-65d0-4dbb-9d66-4ecb737ea7f7	Linha de tendência	linha de tendência
+Gráficos	Vincular gráfico ao registro atual (campos mestre e filho)	existe		https://learn.microsoft.com/en-us/office/vba/api/access.chart	o.filho ? [{ campo: o.filho	muda com o registro (mestre e filho)
+Organizar	Layout empilhado	existe		https://support.microsoft.com/en-us/access/guide-to-designing-reports	'l-empilhado'	empilhado alinha
+Organizar	Layout tabular	existe		https://support.microsoft.com/en-us/access/guide-to-designing-reports	'l-tabular'	tabular põe os rótulos no cabeçalho
+Organizar	Remover layout	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'l-remover'	remover layout
+Organizar	Selecionar layout, linha ou coluna do layout	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'l-sel-tudo'	selecionar layout
+Organizar	Inserir linha acima ou abaixo e coluna à esquerda ou à direita	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'l-direita'	coluna à esquerda
+Organizar	Mesclar células do layout	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'l-mesclar'	ocupa as duas colunas
+Organizar	Dividir célula na vertical e na horizontal	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'l-div-h'	dividir na vertical
+Organizar	Mover controle para cima ou para baixo no layout	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'l-subir'	a linha inteira sobe
+Organizar	Linhas de grade do layout, com cor, espessura e estilo	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'lg-formato'	cor, espessura e estilo
+Organizar	Margens do controle: nenhuma, estreita, média e larga	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'mg-0'	sem margem
+Organizar	Preenchimento do controle: nenhum, estreito, médio e largo	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'pd-' + k	'espaço ' + k
+Organizar	Ancoragem em nove posições	existe		https://support.microsoft.com/en-us/access/make-controls-stretch-shrink-or-move-as-you-resize-a-form	o.anc)) ancora	estica e desce
+Organizar	Alinhar à grade, à esquerda, à direita, acima e abaixo	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'da-grade'	alinhar à grade
+Organizar	Tamanho: ajustar, à grade, mais alto, mais baixo, mais largo, mais estreito	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'dt-ajustar'	ajustar ao conteúdo
+Organizar	Espaçamento horizontal e vertical: igualar, aumentar e diminuir	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'de-h'	diminuir espaço
+Organizar	Agrupar e desagrupar controles	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'd-agrupar'	grupo escolhido junto
+Organizar	Ajustar à grade automaticamente (ligar e desligar)	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'd-ima'	encaixa ao arrastar
+Organizar	Trazer para a frente e enviar para trás	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['d-frente'	'para a frente'
+Organizar	Mover e redimensionar controle com o mouse	existe		https://support.microsoft.com/en-us/office/move-and-resize-controls-independently-3d0bebde-592d-4191-adc8-f8db0650a761	pegas(n)	mover com o mouse
+Formatar	Selecionar objeto pela lista de nomes	existe		https://support.microsoft.com/en-us/access/modify-edit-or-change-a-report	aria-label': 'Objeto	escolhe pela lista
+Formatar	Fonte, tamanho, estilo, cor e alinhamento do controle	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	num('Tamanho da fonte', 'tam')	fonte, cor, borda e alinhamento
+Formatar	Formato de número na faixa (moeda, porcentagem, milhar, casas decimais)	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	sel('Formato', 'fmt'	'formato moeda'
+Formatar	Imagem de tela de fundo do formulário ou relatório	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	fundoImg	imagem de fundo e sem rolagem
+Formatar	Cor alternada da seção	existe		https://learn.microsoft.com/en-us/office/vba/api/access.section	cor('cor-alternada'	'cor alternada: '
+Formatar	Estilos rápidos de botão	existe		https://learn.microsoft.com/en-us/office/vba/api/access.commandbutton	Estilo rápido	estilo rápido, pílula e mão
+Formatar	Cores do botão ao passar o mouse e ao pressionar	existe		https://learn.microsoft.com/en-us/office/vba/api/access.commandbutton	Cor ao passar	cor ao pressionar
+Formatar	Imagem no botão e posição da legenda	existe		https://learn.microsoft.com/en-us/office/vba/api/access.commandbutton	campoS('Ícone', o.icone	imagem acima da legenda
+Formatar	Cursor de mão ao passar sobre o botão	existe		https://learn.microsoft.com/en-us/office/vba/api/access.commandbutton	cursor:pointer	estilo rápido, pílula e mão
+Formatar	Botão padrão (Enter) e botão cancelar (Esc)	existe		https://learn.microsoft.com/en-us/office/vba/api/access.commandbutton	'padrao', 	botão cancelar
+Formatar	Botão com repetição automática ou transparente	existe		https://learn.microsoft.com/en-us/office/vba/api/access.commandbutton	Repetição automática	botão com repetição automática
+Formatar	Alterar forma do botão	existe		https://learn.microsoft.com/en-us/office/vba/api/access.commandbutton	'forma', 	estilo rápido, pílula e mão
+Formatar	Preenchimento da forma	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	cor('Fundo', 'fundo')	preenchimento da forma
+Formatar	Contorno da forma, com espessura e tipo de linha	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	'Espessura da borda'	cor, espessura e estilo
+Formatar	Efeitos da forma (sombra, brilho, borda suave, bisel)	existe		https://learn.microsoft.com/en-us/office/vba/api/access.commandbutton	EC[o.efeito], XC[o.efx]	sombra, brilho e bisel 
+Formatar	Raio do canto do controle	existe		https://support.microsoft.com/en-US/Access/what-s-new-in-access-for-microsoft-365	border-radius:${o.raio}	efeito, borda, raio, margem e direção
+Formatação condicional	Gerenciador de Regras: criar, editar, excluir e mudar a ordem	existe		https://support.microsoft.com/en-us/office/highlight-data-with-conditional-formatting-7f7c0bd4-7c37-421d-adad-a260125c8129	Gerenciador de regras de formatação condicional	exclui regra
+Formatação condicional	Regra pelo valor do campo: entre e não está entre	existe		https://learn.microsoft.com/en-us/office/vba/api/access.acformatconditionoperator	['naoentre', 'Não está entre']	vale só fora do intervalo 
+Formatação condicional	Regra pelo valor do campo: igual e diferente	existe		https://learn.microsoft.com/en-us/office/vba/api/access.acformatconditionoperator	['=', 'Igual a']	regra igual e diferente
+Formatação condicional	Regra pelo valor do campo: maior, menor, maior ou igual, menor ou igual	existe		https://learn.microsoft.com/en-us/office/vba/api/access.acformatconditionoperator	['>', 'Maior que']	regra maior e menor
+Formatação condicional	Regra por expressão	existe		https://learn.microsoft.com/en-us/office/vba/api/access.acformatconditiontype	A primeira regra verdadeira vale	vale a primeira regra atendida
+Formatação condicional	Regra Campo com Foco	existe		https://learn.microsoft.com/en-us/office/vba/api/access.acformatconditiontype	'foco'	sem foco volta ao normal
+Formatação condicional	Formato da regra: negrito, itálico, sublinhado, cor da fonte e do fundo	existe		https://learn.microsoft.com/en-us/office/vba/api/access.formatcondition	Sublinhado	sublinhado e desabilitado
+Formatação condicional	Formato da regra: desabilitar o controle	existe		https://learn.microsoft.com/en-us/office/vba/api/access.formatcondition	desab; if (des	sublinhado e desabilitado
+Formatação condicional	Barra de dados comparando com outros registros	existe		https://support.microsoft.com/en-us/office/display-comparative-data-visually-with-data-bars-1329c412-b6ce-427b-a5af-c49890667513	'barra'	barra proporcional
+Formatação condicional	Barra de dados: limite e valor da menor e da maior barra	existe		https://learn.microsoft.com/en-us/office/vba/api/access.formatcondition	.min(v.len()).	outro registro, outra regra
+Formatação condicional	Barra de dados: mostrar só a barra	existe		https://learn.microsoft.com/en-us/office/vba/api/access.formatcondition	só a barra	só a barra
+Formatação condicional	Várias regras no mesmo controle (até 50), vale a primeira atendida	existe		https://support.microsoft.com/en-us/office/highlight-data-with-conditional-formatting-7f7c0bd4-7c37-421d-adad-a260125c8129	o.cond.find((q, i) => {	vale a primeira regra atendida
+Folha de propriedades	Folha dividida em Formato, Dados, Evento, Outra e Todas	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	'Todas'	guia Outra
+Folha de propriedades	Escolher o objeto pela lista no topo da folha	existe		https://support.microsoft.com/en-us/access/modify-edit-or-change-a-report	Selecionar objeto	escolhe pela lista
+Folha de propriedades	Alterar propriedade de vários controles juntos	existe		https://support.microsoft.com/en-us/office/introduction-to-controls-4a8cf5f2-d739-4ae9-b1e0-510c3f4d6975	${v.length} controles	muda os dois juntos
+Folha de propriedades	Formulário: Legenda	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	campoT('Título', d.titulo	legenda na guia
+Folha de propriedades	Formulário: Modo Padrão (simples, contínuo, folha de dados, dividido)	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	campoS('Modo', d.modo	'modo dividido'
+Folha de propriedades	Formulário: visões permitidas	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	'ver-folha'	só folha permitida
+Folha de propriedades	Formulário: Imagem, alinhamento, lado a lado e modo de tamanho	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	'Modo de tamanho da imagem', 'imgModo'	imagem de fundo: tamanho, lado a lado e alinhamento 
+Folha de propriedades	Formulário: Centralizar e Redimensionar Automaticamente	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	'Redimensionar automaticamente', 'autoDim'	janela no centro 
+Folha de propriedades	Formulário: Ajustar à Tela	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	ajustaTela	ajustar à tela
+Folha de propriedades	Formulário: Estilo da Borda	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	'Estilo da borda da janela', 'estiloBorda'	estilos de borda diferentes 
+Folha de propriedades	Formulário: Seletores de Registro	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	selRec	seletor escolhe o registro
+Folha de propriedades	Formulário: Botões de Navegação e legenda de navegação	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	'Barra de navegação'	sem botões de navegação
+Folha de propriedades	Formulário: Linhas Divisórias	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	divisorias	sem linhas divisórias
+Folha de propriedades	Formulário: Barras de Rolagem	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	rolagem	imagem de fundo e sem rolagem
+Folha de propriedades	Formulário: Caixa de Controle, Botão Fechar, Minimizar e Maximizar	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	nega('Caixa de controle', 'caixaCtl')	sem minimizar e maximizar
+Folha de propriedades	Formulário: Mover	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	d.movel !== false	arrasta pelo título
+Folha de propriedades	Formulário dividido: tamanho, orientação, barra divisora e impressão	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	es('Impressão do dividido'	com "só a folha" imprime a folha de dados
+Folha de propriedades	Formulário: Fonte do Registro, com construtor de consulta	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	constroiFonte	a fonte do formulário é a consulta
+Folha de propriedades	Formulário: Tipo de Conjunto de Registros	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	Instantâneo	instantâneo é só leitura
+Folha de propriedades	Formulário: Filtro e Filtrar ao Carregar	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	campoE('Filtro', d.filtro	'filtro ao abrir'
+Folha de propriedades	Formulário: Ordenar por e Ordenar ao Carregar	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	campoS('Ordenar por', d.ordem	'ordenar ao abrir'
+Folha de propriedades	Formulário: Entrada de Dados	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	entradaDados	entrada de dados começa vazia
+Folha de propriedades	Formulário: Permitir Adições, Exclusões, Edições e Filtros	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	campoT('Permitir filtros'	não permite filtros
+Folha de propriedades	Formulário: Bloqueios de Registro	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	editado	todos os registros presos
+Folha de propriedades	Formulário: Pop-up	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	popup || d.mod	arrasta pelo título
+Folha de propriedades	Formulário: Restrita (modal)	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	modal && B.vis	Feche antes a janela
+Folha de propriedades	Formulário: Ciclo do Tab	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	ciclo */ } fin	Tab dá a volta no registro
+Folha de propriedades	Formulário: Nome da Faixa de Opções	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	d.faixa	guia da faixa
+Folha de propriedades	Formulário: Menu de Atalho e barra de menu de atalho própria	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	nega('Menu de atalho', 'menuAt')	menu de atalho próprio
+Folha de propriedades	Formulário: Marca (texto livre)	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	'marca'	marca livre guardada
+Folha de propriedades	Formulário: Intervalo do Cronômetro	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	noCron	formulário ' + k
+Folha de propriedades	Formulário: Visualização de Tecla	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	teclaForm	visualização de tecla
+Folha de propriedades	Controle: Fonte do Controle	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	'Origem do controle'	propriedade muda o controle
+Folha de propriedades	Controle: Visível	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	chk('Oculto', 'oculto')	'visível e condição'
+Folha de propriedades	Controle: Largura, Altura, Superior e Esquerda	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	num('Esquerda', 'x')	posição, tamanho e dica
+Folha de propriedades	Controle: Estilo do Fundo e Cor do Fundo	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	cor('Fundo', 'fundo')	vale a primeira regra atendida
+Folha de propriedades	Controle: Estilo, Largura e Cor da Borda	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	cor('Cor da borda'	fonte, cor, borda e alinhamento
+Folha de propriedades	Controle: Efeito Especial (plano, elevado, afundado, sombreado)	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	EC[o.efeito]	efeito pela folha
+Folha de propriedades	Controle: Formato e Casas Decimais	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	sel('Formato', 'fmt'	'formato moeda'
+Folha de propriedades	Controle: Máscara de Entrada	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	o.mascara	regra, máscara e valor
+Folha de propriedades	Controle: Valor Padrão	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	o.padrao	valor padrão no registro novo
+Folha de propriedades	Controle: Regra e Texto de Validação	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	o.regra	regra, máscara e valor
+Folha de propriedades	Controle: Ativado	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	ativado	DefinirPropriedade: habilitado, cor e largura
+Folha de propriedades	Controle: Bloqueado	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	chk('Bloqueado', 'bloqueado')	'bloqueado'
+Folha de propriedades	Controle: Pesquisa de Filtro	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	Pesquisa de filtro	pesquisa de filtro desligada no controle
+Folha de propriedades	Controle: Texto da Dica	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	txt('Dica de tela'	posição, tamanho e dica
+Folha de propriedades	Controle: Texto da Barra de Status	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	barraSt	texto da barra de status
+Folha de propriedades	Controle: Parada de Tabulação e Índice de Tabulação	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	num('Ordem de tabulação', 'aba')	'ordem de tabulação'
+Folha de propriedades	Controle: Tabulação Automática	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	autoTab	tabulação automática
+Folha de propriedades	Controle: Comportamento da Tecla Enter	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	dataset.nova	Enter faz nova linha no controle
+Folha de propriedades	Controle: Permitir AutoCorreção	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	autoCorr	sem AutoCorreção no controle
+Folha de propriedades	Controle: Pode Crescer e Pode Encolher	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	chk('Pode crescer'	pode encolher diminui o relatório
+Folha de propriedades	Controle: Ocultar Duplicatas	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	chk('Ocultar repetidos'	ocultar duplicatas
+Folha de propriedades	Controle: Soma Parcial	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	'Soma acumulada'	soma parcial chega
+Folha de propriedades	Controle: Exibir Quando (tela, impressão ou sempre)	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	'tela'	só na impressão não aparece na tela
+Folha de propriedades	Controle: Exibir como Hiperlink	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	chk('Exibir como hiperlink', 'hiper')	como hiperlink
+Folha de propriedades	Controle: Texto na vertical	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	vertical	texto na vertical
+Folha de propriedades	Controle: Espaçamento entre Linhas e margens internas	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	num('Espaçamento entre linhas', 'entrelinha')	espaço entre linhas 
+Folha de propriedades	Controle: Ordem de Leitura da direita para a esquerda	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	rtl'; if (x.fi	direita para a esquerda
+Folha de propriedades	Rótulo: Nome do Rótulo ligado a outro controle	existe		https://support.microsoft.com/en-US/Access/what-s-new-in-access-2019	campoS('Rótulo de', o.de	clicar no rótulo vai ao controle dele
+Folha de propriedades	Lista: Tipo e Origem da Linha	existe		https://learn.microsoft.com/en-us/office/vba/api/access.combobox	o.linhas	cabeçalho e largura da lista
+Folha de propriedades	Lista: Número, largura e cabeçalhos das colunas	existe		https://learn.microsoft.com/en-us/office/vba/api/access.combobox	L.larg	cabeçalho e largura da lista
+Folha de propriedades	Lista: Coluna Acoplada	existe		https://learn.microsoft.com/en-us/office/vba/api/access.combobox	acoplada	coluna acoplada guarda a chave
+Folha de propriedades	Lista: Linhas da Lista e Largura da Lista	existe		https://learn.microsoft.com/en-us/office/vba/api/access.combobox	campoT('Linhas da lista', L.max	linhas da lista
+Folha de propriedades	Lista: Limitar a uma Lista	existe		https://learn.microsoft.com/en-us/office/vba/api/access.combobox	campoT('Limitar a uma lista'	ao não estar na lista
+Folha de propriedades	Lista: Expansão Automática ao digitar	existe		https://learn.microsoft.com/en-us/office/vba/api/access.combobox	sugestoes(i, c, false)	expansão automática
+Folha de propriedades	Lista: Permitir Edições da Lista de Valores	existe		https://learn.microsoft.com/en-us/office/vba/api/access.combobox	L.editar	edita a lista de valores
+Folha de propriedades	Relatório: Fonte do Registro, filtro e ordenação	existe		https://learn.microsoft.com/en-us/office/vba/api/access.report	'Fonte dos registros'	filtro e ordem do relatório
+Folha de propriedades	Relatório: Modo de Exibição Padrão	existe		https://learn.microsoft.com/en-us/office/vba/api/access.report	'Modo de exibição padrão', 'vistaPad'	Ao abrir e Ao carregar
+Folha de propriedades	Relatório: Agrupamento de datas e Manter Grupos Juntos	existe		https://learn.microsoft.com/en-us/office/vba/api/access.report	campoT('Manter junto', g.junto	'grupo por mês'
+Folha de propriedades	Relatório: Cabeçalho e Rodapé da Página em todas ou não na capa	existe		https://learn.microsoft.com/en-us/office/vba/api/access.report	Sem cabeçalho na 1ª página	fora da capa
+Folha de propriedades	Relatório: Ajustar à Página	existe		https://learn.microsoft.com/en-us/office/vba/api/access.report	def.ajusta	ajusta à página ao abrir
+Folha de propriedades	Relatório: Páginas da Imagem de fundo	existe		https://learn.microsoft.com/en-us/office/vba/api/access.report	imgPag	páginas da imagem de fundo
+Eventos	Escolher macro, código ou expressão para o evento, com construtor	existe		https://support.microsoft.com/en-US/Access/use-a-command-button-to-start-an-action-or-a-series-of-actions	Construtor de expressões	construtor de expressão no evento
+Eventos	No Atual	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	['aoAtual', 'Ao mudar de registro']	No Atual muda com o registro
+Eventos	Ao Carregar e Ao Descarregar	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	aoDescarregar	Ao abrir e Ao carregar
+Eventos	Ao Abrir e Ao Fechar	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	['aoAbrir', 'Ao abrir']	Ao Fechar
+Eventos	Ao Clicar	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	h('Ao clicar')	'aoClicar', 'aoDuplo', 'aoMover', 'aoRoda'
+Eventos	Ao Clicar Duas Vezes	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	aoDuplo	'aoClicar', 'aoDuplo', 'aoMover', 'aoRoda'
+Eventos	Antes de Atualizar	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	['antesSalvar', 'Antes de salvar']	CancelarEvento segura
+Eventos	Após Atualizar	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	['depoisSalvar', 'Depois de salvar']	Após Atualizar do formulário
+Eventos	Antes de Inserir e Após Inserir	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	Antes de inserir	aposInserir
+Eventos	Ao Excluir, Antes e Após Confirmar Exclusão	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	aposConfirma	'aoExcluir', 'antesConfirma', 'aposConfirma'
+Eventos	Ao Sujar	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	aoSujar	ao sujar
+Eventos	Ao Desfazer	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	aoDesfazer	ao desfazer
+Eventos	Ao Receber Foco e Ao Perder Foco	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	aoPerderFoco	aoFoco aoPerderFoco
+Eventos	Ao Entrar e Ao Sair do controle	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	aoEntrar	aoEntrar aoSair
+Eventos	Ao Alterar	existe		https://learn.microsoft.com/en-us/office/vba/api/access.textbox	aoAlterar	aoAlterar aoEntrar
+Eventos	Ao Não Estar na Lista	existe		https://learn.microsoft.com/en-us/office/vba/api/access.combobox	['foraLista', 'Ao não estar na lista']	ao não estar na lista
+Eventos	Ao Pressionar, Ao Apertar e Ao Soltar Tecla	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	aoSoltarTecla	aoPressionar aoSoltarTecla
+Eventos	Ao Mover, Apertar e Soltar o botão do mouse	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	aoApertar	aoApertar aoSoltar aoMover
+Eventos	Ao Girar a roda do mouse	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	aoRoda	'aoClicar', 'aoDuplo', 'aoMover', 'aoRoda'
+Eventos	Ao Ativar e Ao Desativar	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	aoDesativar	ao ativar de novo
+Eventos	Ao Redimensionar	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	aoRedimensionar	ao redimensionar
+Eventos	No Cronômetro	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	noCron	cron: 100, teclaForm: true
+Eventos	Ao Filtrar e Ao Aplicar Filtro	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	aoAplicarFiltro	'aoFiltrar', 'aoAplicarFiltro'
+Eventos	No Erro	existe		https://learn.microsoft.com/en-us/office/vba/api/access.form	noErro	Deu errado: 
+Eventos	Relatório: Ao Não Haver Dados	existe		https://learn.microsoft.com/en-us/office/vba/api/access.report	semDados	mensagem sem dados
+Eventos	Relatório: Na Página	existe		https://learn.microsoft.com/en-us/office/vba/api/access.report	naPagina	Na página desenha a borda
+Eventos	Relatório: Ao Formatar, Ao Imprimir e Ao Recuar da seção	existe		https://learn.microsoft.com/en-us/office/vba/api/access.section	aoRecuar	Recuos
+Design de relatório	Painel Agrupar, Classificar e Total	existe		https://support.microsoft.com/en-us/office/create-a-grouped-or-summary-report-f23301a1-3e0a-4243-9002-4a23ac0fdbf3	const pg = (k, v) => mexe(d =>	dois níveis de grupo
+Design de relatório	Adicionar grupo e adicionar classificação (até 10 níveis)	existe		https://support.microsoft.com/en-us/office/create-a-grouped-or-summary-report-f23301a1-3e0a-4243-9002-4a23ac0fdbf3	['d-grupo', 'Agrupar e classificar'	para em 10 níveis
+Design de relatório	Mover e excluir nível de grupo	existe		https://support.microsoft.com/en-us/office/create-a-grouped-or-summary-report-f23301a1-3e0a-4243-9002-4a23ac0fdbf3	['d-grupo', 'Agrupar e classificar'	exclui nível
+Design de relatório	Intervalo do grupo: valor inteiro, inicial, dia, semana, mês, trimestre, ano ou personalizado	existe		https://support.microsoft.com/en-us/office/create-a-grouped-or-summary-report-f23301a1-3e0a-4243-9002-4a23ac0fdbf3	'trimestre'	um grupo por trimestre
+Design de relatório	Totais do grupo: campo, tipo e onde mostrar	existe		https://support.microsoft.com/en-us/office/create-a-grouped-or-summary-report-f23301a1-3e0a-4243-9002-4a23ac0fdbf3	title: 'Total de ' + cp.campo	totais onde foi pedido
+Design de relatório	Total geral	existe		https://support.microsoft.com/en-us/office/create-a-grouped-or-summary-report-f23301a1-3e0a-4243-9002-4a23ac0fdbf3	title: 'Total de ' + cp.campo	total por grupo e geral
+Design de relatório	Total do grupo como % do total geral	existe		https://support.microsoft.com/en-us/office/create-a-grouped-or-summary-report-f23301a1-3e0a-4243-9002-4a23ac0fdbf3	o.pctTotal ===	pct: true, geral: true
+Design de relatório	Título do grupo	existe		https://support.microsoft.com/en-us/office/create-a-grouped-or-summary-report-f23301a1-3e0a-4243-9002-4a23ac0fdbf3	const tem = k => !!b[k + i]?.h	título e ordem decrescente
+Design de relatório	Com ou sem seção de cabeçalho e de rodapé de grupo	existe		https://support.microsoft.com/en-us/office/create-a-grouped-or-summary-report-f23301a1-3e0a-4243-9002-4a23ac0fdbf3	campoT('Oculta', b.oculta	cabeçalho e rodapé de grupo
+Design de relatório	Manter grupo junto na mesma página	existe		https://support.microsoft.com/en-us/office/create-a-grouped-or-summary-report-f23301a1-3e0a-4243-9002-4a23ac0fdbf3	'Manter junto'	manter o grupo junto
+Design de relatório	Manter cabeçalho do grupo e primeiro registro juntos	existe		https://support.microsoft.com/en-us/office/create-a-grouped-or-summary-report-f23301a1-3e0a-4243-9002-4a23ac0fdbf3	Manter cabeçalho e primeiro registro juntos	cabeçalho acompanha o primeiro registro
+Design de relatório	Ocultar Detalhes (relatório resumido)	existe		https://support.microsoft.com/en-us/office/create-a-grouped-or-summary-report-f23301a1-3e0a-4243-9002-4a23ac0fdbf3	Detalhe	ocultar detalhes
+Design de relatório	Totais pela faixa: soma, média, contagens, máximo, mínimo	existe		https://support.microsoft.com/en-us/office/create-a-grouped-or-summary-report-f23301a1-3e0a-4243-9002-4a23ac0fdbf3	['d-totais', 'Total do campo'	total por grupo e geral
+Design de relatório	Números de Página (Página N de M, posição, alinhamento)	existe		https://support.microsoft.com/en-us/access/modify-edit-or-change-a-report	['d-pagina'	/Página 1/.test(t)
+Design de relatório	Cabeçalho e rodapé do relatório	existe		https://support.microsoft.com/en-us/access/modify-edit-or-change-a-report	'Cabeçalho do relatório'	cabeçalho e rodapé do relatório
+Design de relatório	Cabeçalho e rodapé de página do relatório	existe		https://support.microsoft.com/en-us/access/modify-edit-or-change-a-report	'Rodapé da página'	com número de página
+Design de relatório	Numerar linhas com soma parcial	existe		https://support.microsoft.com/en-us/office/counting-in-reports-489791e0-dee2-46dd-8a72-f835998bd72e	'Soma acumulada'	soma parcial chega
+Design de relatório	Forçar nova página antes ou depois da seção	existe		https://learn.microsoft.com/en-us/office/vba/api/access.section	'Página nova a cada grupo'	nova página depois do rodapé
+Design de relatório	Repetir seção em cada página	existe		https://learn.microsoft.com/en-us/office/vba/api/access.section	'Repetir cabeçalho'	repetir a seção
+Design de relatório	Manter seção junta na página	existe		https://learn.microsoft.com/en-us/office/vba/api/access.section	b.junta	manter o grupo junto
+Design de relatório	Iniciar seção em nova linha ou coluna	existe		https://learn.microsoft.com/en-us/office/vba/api/access.section	'Nova linha ou coluna', b.novaColuna	nova linha antes de cada registro 
+Design de relatório	Formulário de parâmetros para o relatório	existe		https://support.microsoft.com/en-us/access/use-parameters-to-ask-for-input-when-running-a-query	parametros	bloco('formulário de parâmetros'
+Configurar Página	Tamanho do papel	existe		https://support.microsoft.com/en-us/access/set-print-options-in-access	title: 'Configurar página'	PDF em Carta deitada
+Configurar Página	Orientação retrato e paisagem	existe		https://support.microsoft.com/en-us/access/set-print-options-in-access	label: 'Paisagem'	PDF em Carta deitada
+Configurar Página	Margens prontas e personalizadas	existe		https://support.microsoft.com/en-us/access/set-print-options-in-access	margens	margem muda o PDF
+Configurar Página	Mostrar margens	existe		https://learn.microsoft.com/en-us/office/vba/api/access.report	Mostrar margens	margem larga
+Configurar Página	Imprimir Somente Dados	existe		https://support.microsoft.com/en-us/access/set-print-options-in-access	soDados	só os dados
+Configurar Página	Colunas: número, espaçamento, tamanho e ordem	existe		https://support.microsoft.com/en-us/access/set-print-options-in-access	ordemCol	nova coluna a cada registro
+Configurar Página	Diálogo Configurar Página	existe		https://support.microsoft.com/en-us/access/set-print-options-in-access	title: 'Configurar página'	PDF em Carta deitada
+Configurar Página	Usar Impressora Específica no relatório	existe		https://support.microsoft.com/en-us/access/set-print-options-in-access	d.impressora	o relatório usa a impressora dele
+Configurar Página	Intervalo de páginas, cópias e agrupar	parcial	opções conferidas no PDF gerado; envio direto à impressora não testado	https://support.microsoft.com/en-us/access/set-print-options-in-access	copias	intervalo, 2 cópias, sem agrupar
+Configurar Página	Imprimir só os registros selecionados	parcial	seleção conferida no PDF gerado; envio direto à impressora não testado	https://learn.microsoft.com/en-us/office/vba/api/access.accommand	ids"]).iter().	só os selecionados
+Visualização de Impressão	Zoom e ajustar à janela	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['v-mais'	'aumenta zoom'
+Visualização de Impressão	Uma página, duas páginas	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	['v-duas'	'duas páginas'
+Visualização de Impressão	Quatro, oito e doze páginas	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	'Oito', '', '', '', 'Doze'	doze páginas
+Visualização de Impressão	Navegar entre páginas	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	['v-proxima'	'página anterior'
+Visualização de Impressão	Exportar o relatório pela visualização (PDF, Excel, texto, e-mail)	existe		https://support.microsoft.com/en-gb/office/distribute-a-report-561a9066-00ab-41ee-8f07-a0734810a778	['v-pdf'	arquivo de texto do relatório 
+Visualização de Impressão	Fechar visualização	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	['fechar', 'Fechar guia'	Esc fecha a visualização
+Design da macro	Executar macro pela faixa	existe		https://support.microsoft.com/en-us/access/create-a-user-interface-ui-macro	['m-executar'	mensagem calculada
+Design da macro	Passo a Passo, com janela de estado	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/system-commands	'Passo a passo'	janela de estado mostra ação e argumentos
+Design da macro	Converter macro em código	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	converter	o código convertido faz o mesmo
+Design da macro	Expandir e recolher ações	existe		https://support.microsoft.com/en-us/access/create-a-user-interface-ui-macro	recolh	recolher uma
+Design da macro	Expandir e recolher tudo	existe		https://support.microsoft.com/en-us/access/create-a-user-interface-ui-macro	Expandir tudo	expandir tudo
+Design da macro	Catálogo de Ações, com busca e descrição	existe		https://support.microsoft.com/en-us/access/create-a-user-interface-ui-macro	export const menuAcoes	descrição da ação
+Design da macro	Mostrar Todas as Ações	existe		https://support.microsoft.com/en-us/access/create-a-user-interface-ui-macro	Mostrar todas as ações	mostrar todas as ações
+Design da macro	Adicionar ação por lista, com dois cliques ou arrastando	existe		https://support.microsoft.com/en-us/access/create-a-user-interface-ui-macro	['m-adicionar'	arrastar do catálogo para dentro do grupo
+Design da macro	Mover ação para cima ou para baixo e excluir	existe		https://support.microsoft.com/en-us/access/create-a-user-interface-ui-macro	title: 'Subir'	mover para cima
+Design da macro	Copiar ações de outra macro	existe		https://support.microsoft.com/en-us/access/create-a-user-interface-ui-macro	Copiar ações	copiar ações de outra macro
+Design da macro	Bloco Se, Senão Se e Senão, inclusive aninhado	existe		https://support.microsoft.com/en-us/access/create-a-user-interface-ui-macro	se: ['Se', 'Fluxo'	Senão Se na definição
+Design da macro	Bloco Grupo	existe		https://support.microsoft.com/en-us/access/create-a-user-interface-ui-macro	'grupo'	Senão Se e Grupo
+Design da macro	Submacro	existe		https://support.microsoft.com/en-us/access/create-a-user-interface-ui-macro	submacro	só as ações antes da primeira submacro
+Design da macro	Comentário	existe		https://support.microsoft.com/en-us/access/create-a-user-interface-ui-macro	comentario: ['Comentário'	só um lembrete
+Design da macro	Parâmetros de macro nomeada e variáveis TempVars	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/macro-commands	variavel: ['Definir variável'	ExecutarMacroDeDados com parâmetro
+Design da macro	Macro inserida em evento de controle	existe		https://support.microsoft.com/en-US/Access/use-a-command-button-to-start-an-action-or-a-series-of-actions	editorAcoes(o.acoes	macro no evento
+Design da macro	Menus e menus de atalho próprios feitos com macro	existe		https://support.microsoft.com/en-us/access/create-custom-menus-and-shortcut-menus-by-using-macros	case 'menu': await B.poeMenu	AdicionarMenu: o item roda a submacro
+Design da macro	Macro AutoExec ao abrir o banco	existe		https://support.microsoft.com/en-us/office/create-a-macro-that-runs-when-you-open-a-database-98ba1508-dcc6-4e0f-9698-a4755e548124	=== 'autoexec'	AutoExec roda ao abrir
+Design da macro	Macro AutoKeys para atalhos próprios	existe		https://support.microsoft.com/en-us/access/run-an-access-macro-by-using-a-keyboard-shortcut	AutoKeys	AutoKeys Alt+K
+Design da macro	Assistente de botão que gera a macro	existe		https://support.microsoft.com/en-US/Access/use-a-command-button-to-start-an-action-or-a-series-of-actions	title: 'Assistente de botão'	assistente de botão grava a ação
+Ações de macro	CancelarEvento	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/macro-commands	cancelar: ['Cancelar o evento'	CancelarEvento segura
+Ações de macro	DefinirVarTemp	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/macro-commands	variavel: ['Definir variável'	variável, repetição, condição e SQL
+Ações de macro	RemoverVarTemp	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/macro-commands	'removeVar'	RemoverVarTemp
+Ações de macro	RemoverTodasVarTemp	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/macro-commands	limpaVars	RemoverTodasVarTemp
+Ações de macro	ExecutarMacro	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/macro-commands	macro: ['Executar macro'	ExecutarMacro e PararMacro
+Ações de macro	ExecutarMacroDeDados	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/macro-commands	macroDados	ExecutarMacroDeDados com parâmetro
+Ações de macro	ExecutarCódigo	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/macro-commands	case 'codigo'	macro ExecutarCódigo
+Ações de macro	ExecutarComandoDoMenu	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/macro-commands	case 'comando'	ExecutarComandoDoMenu "
+Ações de macro	PararMacro	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/macro-commands	parar: ['Parar a macro'	ExecutarMacro e PararMacro
+Ações de macro	PararTodasAsMacros	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/macro-commands	pararTudo	PararTodasAsMacros para também quem chamou
+Ações de macro	PassoAPasso	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/macro-commands	passos: u32, t	parar no passo a passo
+Ações de macro	Eco (ligar e desligar atualização da tela)	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/macro-commands	case 'eco'	Eco desligado
+Ações de macro	AbrirMóduloVisualBasic	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/macro-commands	abrirModulo	AbrirMódulo
+Ações de macro	IniciarNovoFluxoDeTrabalho	2fase	Fluxos do SharePoint	https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/macro-commands		
+Ações de macro	TarefasDoFluxoDeTrabalho	2fase	Fluxos do SharePoint	https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/macro-commands		
+Ações de macro	FecharJanela	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/window-management	fechar: ['Fechar janela'	'FecharJanela'
+Ações de macro	MaximizarJanela	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/window-management	maximizar	MaximizarJanela
+Ações de macro	MinimizarJanela	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/window-management	minimizar	MinimizarJanela
+Ações de macro	RestaurarJanela	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/window-management	restaurar	RestaurarJanela
+Ações de macro	MoverEDimensionarJanela	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/window-management	case 'mover'	MoverEDimensionar
+Ações de macro	AplicarFiltro	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/filter-query-search	filtrar: ['Filtrar'	condição e somente leitura
+Ações de macro	DefinirFiltro	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/filter-query-search	filtrar: ['Filtrar'	'DefinirFiltro'
+Ações de macro	DefinirOrdenarPor	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/filter-query-search	ordenar: ['Ordenar'	'DefinirOrdenarPor'
+Ações de macro	MostrarTodosRegistros	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/filter-query-search	limparFiltro: ['Mostrar todos	'MostrarTodosRegistros'
+Ações de macro	LocalizarRegistro	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/filter-query-search	buscar: ['Localizar registro'	'LocalizarRegistro'
+Ações de macro	LocalizarPróximoRegistro	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/filter-query-search	buscarProximo: ['Localizar próximo registro'	LocalizarPróximoRegistro anda
+Ações de macro	ProcurarRegistro	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/filter-query-search	case 'procurar'	ProcurarRegistro
+Ações de macro	AbrirConsulta	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/filter-query-search	abrirConsulta: ['Abrir ou	'AbrirConsulta'
+Ações de macro	AtualizarRegistro	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/filter-query-search	atualizar: ['Atualizar dados'	'RepetirConsulta'
+Ações de macro	RepetirConsulta	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/filter-query-search	atualizar: ['Atualizar dados'	'RepetirConsulta'
+Ações de macro	ExecutarSQL	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/filter-query-search	sql: ['Executar SQL'	variável, repetição, condição e SQL
+Ações de macro	ExecutarImportaçãoExportaçãoSalva	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/data-import-export	case 'etapa'	ExecutarImportaçãoExportaçãoSalva
+Ações de macro	EnviarObjetoPorEmail	existe	monta o rascunho com destinatário, assunto e anexo e abre o programa de e-mail; o envio é da pessoa	https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/data-import-export	exp-email	EnviarObjetoPorEmail: 
+Ações de macro	ExportarComFormatação	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/data-import-export	exportar: ['Exportar'	'exportar ' + fmt
+Ações de macro	ImportarExportarDados	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/data-import-export	case 'planilha': case 'texto': case 'dadosExt'	importa do outro banco: 
+Ações de macro	ImportarExportarPlanilha	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/data-import-export	case 'planilha': case 'texto': case 'dadosExt'	planilha acrescenta
+Ações de macro	ImportarExportarTexto	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/data-import-export	case 'planilha': case 'texto': case 'dadosExt'	ImportarExportarTexto exporta 
+Ações de macro	ImportarListaDoSharePoint	2fase	Depende de servidor SharePoint	https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/data-import-export		
+Ações de macro	AbrirTabela	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/database-objects	abrirTabela: ['Abrir tabela'	'AbrirTabela'
+Ações de macro	AbrirFormulário	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/database-objects	abrirForm: ['Abrir formulário'	macro abre o formulário em registro novo
+Ações de macro	AbrirRelatório	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/database-objects	abrirRel: ['Abrir relatório'	botão do painel abre o relatório
+Ações de macro	CopiarObjeto	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/database-objects	copiarObj	CopiarObjeto
+Ações de macro	ExcluirObjeto	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/database-objects	excluirObj	a: 'excluirObj', tipo: 'consulta'
+Ações de macro	RenomearObjeto	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/database-objects	renomearObj	RenomearObjeto
+Ações de macro	SalvarObjeto	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/database-objects	salvarObj	SalvarObjeto
+Ações de macro	SelecionarObjeto	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/database-objects	selecionarObj	SelecionarObjeto
+Ações de macro	RedesenharObjeto	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/database-objects	redesenhar	RedesenharObjeto
+Ações de macro	IrParaControle	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/database-objects	focar: ['Ir para o controle'	'IrParaControle'
+Ações de macro	IrParaPágina	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/database-objects	irPagina	IrParaPágina 2
+Ações de macro	IrParaRegistro	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/database-objects	irPara: ['Ir para o registro	'IrParaRegistro '
+Ações de macro	DefinirPropriedade	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/database-objects	mostrar: ['Mostrar ou ocultar controle'	DefinirPropriedade: habilitado, cor e largura
+Ações de macro	DefinirValor	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/database-objects	valor: ['Definir valor do campo'	DefinirValor e SalvarRegistro
+Ações de macro	ExcluirRegistro	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/data-entry-operations	excluir: ['Excluir registro'	'ExcluirRegistro'
+Ações de macro	Bipe	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/system-commands	case 'bipe'	'Bipe');
+Ações de macro	FecharBancoDeDados	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/system-commands	fecharBanco	FecharBancoDeDados
+Ações de macro	ExibirPonteiroAmpulheta	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/system-commands	ampulheta	a: 'ampulheta', v: '1'
+Ações de macro	ImprimirObjeto	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/system-commands	imprimir: ['Imprimir', 'Objetos'	ImprimirObjeto abre a prévia
+Ações de macro	SairDoAccess	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/system-commands	case 'sair'	Sair fecha o banco e a janela
+Ações de macro	ExecutarAplicativo	parcial	só endereços da web; programas são recusados	https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/system-commands	so.abrirLink	programa não abre a partir do banco
+Ações de macro	EnviarTeclas	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/system-commands	case 'teclas'	EnviarTeclas digita
+Ações de macro	DefinirAvisos	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/system-commands	case 'avisos'	DefinirAvisos: sem pergunta, e volta ao fim
+Ações de macro	CaixaDeMensagem	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/user-interface-commands	msg: ['Mostrar mensagem'	mensagem calculada
+Ações de macro	NavegarPara	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/user-interface-commands	case 'navegarPara'	NavegarPara
+Ações de macro	ProcurarEm (trocar o objeto dentro de um subformulário)	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/user-interface-commands	procurarEm	ProcurarEm troca o objeto do subformulário
+Ações de macro	BloquearPainelDeNavegação	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/user-interface-commands	travaNav	BloquearPainelDeNavegação
+Ações de macro	DefinirCategoriasExibidas	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/user-interface-commands	'categorias'	DefinirCategoriasExibidas
+Ações de macro	AdicionarMenu	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/user-interface-commands	case 'menu': await B.poeMenu	AdicionarMenu: o item roda a submacro
+Ações de macro	DefinirItemDeMenu	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/user-interface-commands	itemMenu	DefinirItemDeMenu desabilita
+Ações de macro	MostrarBarraDeFerramentas	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/user-interface-commands	case 'barra'	MostrarBarraDeFerramentas esconde
+Ações de macro de dados	CriarRegistro	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/data-blocks	"criarRegistro"	após inserir cria registro
+Ações de macro de dados	EditarRegistro	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/data-blocks	editar	editar registro no laço
+Ações de macro de dados	ParaCadaRegistro	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/data-blocks	paraCada	para cada, sair e variáveis
+Ações de macro de dados	PesquisarRegistro	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/data-blocks	pesquisar	pesquisar e excluir
+Ações de macro de dados	DefinirCampo	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/data-actions	"definirCampo"	antes de alterar preenche o campo
+Ações de macro de dados	DefinirVarLocal	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/data-actions	varLocal	para cada, sair e variáveis
+Ações de macro de dados	DefinirVarRetorno	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/data-actions	varRetorno	variável de retorno
+Ações de macro de dados	CancelarAlteraçãoDeRegistro	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/data-actions	cancelar	cancelar alteração de registro
+Ações de macro de dados	SairDeParaCadaRegistro	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/data-actions	"sairCada"	para cada, sair e variáveis
+Ações de macro de dados	EmitirErro	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/data-actions	"limparErro"	a: 'erro'
+Ações de macro de dados	RegistrarEvento (log da aplicação)	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/data-actions	"registrar"	RegistrarEvento grava no registro da aplicação
+Ações de macro de dados	AoOcorrerErro	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/data-actions	"aoErro"	a: 'aoErro'
+Ações de macro de dados	LimparErroDeMacro	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/data-actions	"limparErro"	a: 'limparErro'
+Ações de macro de dados	EnviarEmail	existe		https://learn.microsoft.com/en-us/office/client-developer/access/desktop-database-reference/data-actions	mensagem	mensagem .eml
+Atalhos: geral	Ctrl+N: novo banco de dados	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	'novo', 'Novo'	'Control+n', 'Control+F12'
+Atalhos: geral	Ctrl+O, Ctrl+F12: abrir banco de dados	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	'abrir', 'Abrir'	'Control+n', 'Control+F12'
+Atalhos: geral	Ctrl+S: salvar objeto	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	key: 'ctrl+s'	Ctrl+S grava o objeto
+Atalhos: geral	F12: salvar como	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	key: 'f12'	F12 pede o nome novo
+Atalhos: geral	Ctrl+P: imprimir	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	key: 'ctrl+p'	'Ctrl+P'
+Atalhos: geral	Ctrl+W: fechar a janela ativa do banco	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	key: 'ctrl+w'	'Ctrl+W'
+Atalhos: geral	Ctrl+F6, Ctrl+Shift+F6: próxima janela e janela anterior	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	frente	Ctrl+Shift+F6 volta
+Atalhos: geral	F11: mostrar ou ocultar o painel de navegação	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	key: 'f11'	'F11 reabre'
+Atalhos: geral	Ctrl+F no painel de navegação: ir para a caixa Pesquisar	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	Ir para a busca de objetos	Ctrl+F vai para a busca do painel
+Atalhos: geral	F6: ir para o próximo painel	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	Shift+F6	F6 troca de parte
+Atalhos: geral	Alt, F10: dicas de tecla da faixa	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	':f10': () =>	F10 mostra as dicas da faixa
+Atalhos: geral	Alt+H, Alt+C, Alt+X: abas Página Inicial, Criar e Dados Externos	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	'a:h': () => aba	['Alt+c', 'Criar']
+Atalhos: geral	F1: ajuda	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	'ajuda'	F1 abre a ajuda
+Atalhos: geral	Shift+F10: menu de contexto	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	menuDe	Shift+F10 abre o menu
+Atalhos: geral	F4, Alt+Enter: folha de propriedades	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	'propriedades'	F4 mostra as propriedades
+Atalhos: geral	Alt+F11: editor do Visual Basic	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	'c-modulo'	Alt+F11 abre o código
+Atalhos: geral	Shift+F2: caixa Zoom	existe		https://support.microsoft.com/en-us/access/use-the-expression-builder	key: 'shift+f2'	'Shift+F2'
+Atalhos: geral	Ctrl+F2: Construtor de Expressões	existe		https://support.microsoft.com/en-us/access/use-the-expression-builder	const constroi	Ctrl+F2 abre o construtor de expressões
+Atalhos: geral	Ctrl+Tab: próxima guia de uma caixa de diálogo	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	role=tab	Ctrl+Tab troca a seção
+Atalhos: geral	Shift ao abrir o banco: pular opções de inicialização	existe		https://support.microsoft.com/en-us/office/bypass-startup-options-when-you-open-a-database-ba66917a-68b6-4fe6-8c23-33042953a5f9	Opções de início ignoradas	Shift pula o objeto inicial
+Atalhos: dados	F2: alternar entre editar e navegar	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	if (k === 'F2')	'F2 edita'
+Atalhos: dados	Tab: próximo campo	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	if (k === 'Tab')	[['Bazar Novo', 'Betim', 1]]
+Atalhos: dados	Home, End: primeiro e último campo do registro	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	if (k === 'Home')	['Home', [0, 0]]
+Atalhos: dados	Ctrl+Seta para cima, Ctrl+Seta para baixo: campo atual no primeiro e no último registro	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	if (k === 'ArrowDown') return mv(ct	['Control+ArrowUp', [0, c0]]
+Atalhos: dados	Page Down, Page Up: rolar uma tela	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	if (k === 'PageDown')	'Page Down'
+Atalhos: dados	Ctrl+Page Down, Ctrl+Page Up: rolar uma tela para os lados	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	if (k === 'PageDown')	'Ctrl+Page Down'
+Atalhos: dados	Alt+F5: ir para o número do registro	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	Registro atual	Alt+F5 vai para o número
+Atalhos: dados	Ctrl+Mais: novo registro	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	key: 'ctrl++'	Ctrl++ vai ao registro novo
+Atalhos: dados	Ctrl+Menos: excluir registro	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	key: 'ctrl+-'	Ctrl+- exclui
+Atalhos: dados	Shift+Enter: salvar registro	existe		https://support.microsoft.com/en-us/access/ways-to-add-edit-and-delete-records	key: 'shift+enter'	tecla('Shift+Enter')
+Atalhos: dados	Ctrl+Enter: nova linha no campo	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	execCommand	Ctrl+Enter põe nova linha
+Atalhos: dados	Ctrl+Ponto e vírgula: data atual	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	if (ct && k === ';')	Ctrl+; põe a data
+Atalhos: dados	Ctrl+Apóstrofo: repetir valor do registro anterior	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	this.valor(this.r - 1, cs[this.c])	repete o de cima
+Atalhos: dados	Ctrl+Alt+Espaço: valor padrão do campo	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	if (ct && e.altKey && k === ' ')	Ctrl+Alt+Espaço põe o valor padrão
+Atalhos: dados	Ctrl+F: localizar	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	key: 'ctrl+f'	'Ctrl+F'
+Atalhos: dados	Ctrl+H: substituir	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	key: 'ctrl+h'	Ctrl+H abre
+Atalhos: dados	Shift+F4: localizar próxima	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	ultAcha	Shift+F4 localiza a próxima
+Atalhos: dados	F9: recalcular campos	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	key: 'f9'	F9 recalcula as expressões
+Atalhos: dados	Shift+F9, F5: consultar de novo as tabelas	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	recarrega	F5 consulta de novo
+Atalhos: dados	F4, Alt+Seta para baixo: abrir a lista da caixa de combinação	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	e.key === 'F4' || e.altKey && e.key === 'ArrowDown'	F4 abre a lista da combinação
+Atalhos: dados	Ctrl+Espaço: selecionar coluna	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	if (k === ' ' && ct && !e.altKey)	Ctrl+Espaço seleciona a coluna
+Atalhos: dados	Shift+Espaço: selecionar registro	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	if (k === ' ' && e.shiftKey)	Shift+Espaço seleciona o registro
+Atalhos: dados	F8: modo de extensão da seleção	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	extensao	F8 liga a extensão
+Atalhos: dados	Shift+F8, Esc: reduzir e cancelar a extensão	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	nivExt	Shift+F8 reduz
+Atalhos: dados	Shift+Setas, Ctrl+Shift+Setas: selecionar por caractere e por palavra	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	this.foca(r, c, e.shiftKey)	seleção por caractere e por palavra 
+Atalhos: dados	Ctrl+C, Ctrl+V: copiar e colar	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	'copiar', 'Copiar'	Ctrl+C copia a célula
+Atalhos: dados	Ctrl+Delete: apagar até o fim do texto	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	T === 'c:delete'	Ctrl+Delete apaga até o fim
+Atalhos: dados	Ctrl+Shift+Seta para baixo, Ctrl+Shift+Seta para cima: expandir e recolher subfolha de dados	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	expande	expande a subfolha
+Atalhos: design e impressão	F5: do design para o Modo Formulário	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	vista('dados')	F5 mostra o formulário
+Atalhos: design e impressão	Ctrl+Enter: abrir o objeto selecionado em Modo Design	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	{ design: e.ctrlKey }	Ctrl+Enter abre no design
+Atalhos: design e impressão	F6: alternar parte de cima e de baixo do design de consulta e macro	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	v.no.querySelector('.mc-a	F6 dentro da macro
+Atalhos: design e impressão	Alt+F8: lista de campos	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	'd-campos'	Alt+F8 mostra a lista de campos
+Atalhos: design e impressão	F7: construtor ou código a partir do design	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	'modulo'	F7 abre o código
+Atalhos: design e impressão	Shift+F7: voltar do código ao design	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	v.volta	Shift+F7 volta ao design
+Atalhos: design e impressão	Ctrl+Setas: mover controle aos poucos	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	k.startsWith('arrow')	Ctrl+setas movem o controle
+Atalhos: design e impressão	Shift+Setas: redimensionar controle	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	if (e.shiftKey) { o.w	Shift+setas redimensionam
+Atalhos: design e impressão	Ctrl+Seta para a direita, Ctrl+Seta para a esquerda: alternar entre as visões do objeto	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	const visoes	Ctrl+. troca a visão
+Atalhos: design e impressão	Ctrl+A no Modo SQL: selecionar tudo	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	setSelectionRange	Ctrl+A marca todo o SQL
+Atalhos: design e impressão	F1 no editor SQL: paleta de comandos	existe		https://support.microsoft.com/en-us/access/use-the-monaco-sql-query-editor	q-paleta	F1 abre a paleta do editor
+Atalhos: design e impressão	Alt+F5 na visualização: ir para a página	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	irPagina	Alt+F5 vai para a página
+Atalhos: design e impressão	Z na visualização: ampliar ou reduzir	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	=== 'z'	Z amplia para 100%
+Atalhos: design e impressão	Esc na visualização: fechar	existe		https://support.microsoft.com/en-us/accessibility/access/keyboard-shortcuts-for-access	Escape	Esc fecha a visualização
+Opções: Geral	Tema do aplicativo (colorido, claro, escuro, sistema)	existe		https://support.microsoft.com/en-us/office/the-new-look-of-office-a6cdf19a-b2bd-4be1-9515-d74a37aa59bf	'temaApp', 'Tema do aplicativo'	tema claro, escuro e do sistema
+Opções: Geral	Formato de arquivo padrão	parcial	há formato padrão para salvar em outro formato; bancos novos continuam só SQLite	https://support.microsoft.com/en-US/Access/change-the-default-file-format	formatoNovo	grava com a extensão do formato padrão
+Opções: Geral	Pasta padrão dos bancos	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	pastaPadrao	pasta padrão
+Opções: Geral	Ordem de classificação dos novos bancos	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'ordemNova'	banco novo nasce com a ordem escolhida
+Opções: Geral	Nome de usuário e iniciais	existe		https://support.microsoft.com/en-us/office/set-general-user-options-in-access-2c498459-100a-4e7f-9e77-657a9423af74	iniciais	quem salvou aparece nas propriedades
+Opções: Banco de Dados Atual	Título do aplicativo	existe		https://support.microsoft.com/en-us/office/set-user-options-for-the-current-database-29b6b7be-4c3b-43a7-b8f0-5e1c68f5adce	'tituloApp'	título do aplicativo
+Opções: Banco de Dados Atual	Ícone do aplicativo, também em formulários e relatórios	existe		https://support.microsoft.com/en-us/office/set-user-options-for-the-current-database-29b6b7be-4c3b-43a7-b8f0-5e1c68f5adce	'iconeObj'	ícone nos formulários
+Opções: Banco de Dados Atual	Exibir Formulário ao abrir	existe		https://support.microsoft.com/en-us/office/set-user-options-for-the-current-database-29b6b7be-4c3b-43a7-b8f0-5e1c68f5adce	'Ao abrir, mostrar'	reabre com o formulário inicial
+Opções: Banco de Dados Atual	Exibir Barra de Status	existe		https://support.microsoft.com/en-us/office/set-user-options-for-the-current-database-29b6b7be-4c3b-43a7-b8f0-5e1c68f5adce	barraStatus	barra de status escondida
+Opções: Banco de Dados Atual	Janelas sobrepostas ou documentos com guias	existe		https://support.microsoft.com/en-us/office/set-user-options-for-the-current-database-29b6b7be-4c3b-43a7-b8f0-5e1c68f5adce	'Janelas de documentos'	volta às guias
+Opções: Banco de Dados Atual	Exibir guias de documentos	existe		https://support.microsoft.com/en-us/office/set-user-options-for-the-current-database-29b6b7be-4c3b-43a7-b8f0-5e1c68f5adce	'guiasDoc'	sem guias de documentos
+Opções: Banco de Dados Atual	Usar teclas especiais do Access	existe		https://support.microsoft.com/en-us/office/set-user-options-for-the-current-database-29b6b7be-4c3b-43a7-b8f0-5e1c68f5adce	teclasEsp	F11 desligada
+Opções: Banco de Dados Atual	Compactar ao fechar	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'compactaFechar'	compactou ao fechar
+Opções: Banco de Dados Atual	Remover informações pessoais ao salvar	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'semPessoal'	informações pessoais saem ao salvar
+Opções: Banco de Dados Atual	Usar controles com tema do Windows	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'temaWin'	sem o tema do Windows, controles retos
+Opções: Banco de Dados Atual	Habilitar Modo Layout	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'Habilitar Modo Layout'	modo layout desligado
+Opções: Banco de Dados Atual	Habilitar mudanças de design na folha de dados	existe		https://support.microsoft.com/en-us/office/set-user-options-for-the-current-database-29b6b7be-4c3b-43a7-b8f0-5e1c68f5adce	'mudaFolha'	a folha não muda a estrutura
+Opções: Banco de Dados Atual	Verificar campos numéricos truncados	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'truncado'	número que não cabe vira ####
+Opções: Banco de Dados Atual	Formato de armazenamento das imagens	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'imgFmt'	imagem convertida para PNG
+Opções: Banco de Dados Atual	Exibir painel de navegação	existe		https://support.microsoft.com/en-us/office/set-user-options-for-the-current-database-29b6b7be-4c3b-43a7-b8f0-5e1c68f5adce	'mostraNav'	sem painel de navegação
+Opções: Banco de Dados Atual	Nome da faixa de opções própria	existe		https://support.microsoft.com/en-us/office/create-a-custom-ribbon-in-access-45e110b9-531c-46ed-ab3a-4e25bc9413de	'Faixa de opções própria'	guia da faixa
+Opções: Banco de Dados Atual	Permitir Menus Completos	existe		https://support.microsoft.com/en-us/office/set-user-options-for-the-current-database-29b6b7be-4c3b-43a7-b8f0-5e1c68f5adce	'menusCompletos'	sem menus de atalho
+Opções: Banco de Dados Atual	Permitir Menus de Atalho Padrão	existe		https://support.microsoft.com/en-us/office/set-user-options-for-the-current-database-29b6b7be-4c3b-43a7-b8f0-5e1c68f5adce	'menusAtalho'	sem menus de atalho
+Opções: Banco de Dados Atual	Rastrear informações da AutoCorreção de Nome	existe		https://support.microsoft.com/en-us/office/set-user-options-for-the-current-database-29b6b7be-4c3b-43a7-b8f0-5e1c68f5adce	rastreiaNome	sem rastrear nomes não corrige
+Opções: Banco de Dados Atual	Executar AutoCorreção de Nome	existe		https://support.microsoft.com/en-us/office/set-user-options-for-the-current-database-29b6b7be-4c3b-43a7-b8f0-5e1c68f5adce	corrigeNome	autocorreção desligada não mexe
+Opções: Banco de Dados Atual	Registrar mudanças da AutoCorreção de Nome	existe		https://support.microsoft.com/en-us/office/set-user-options-for-the-current-database-29b6b7be-4c3b-43a7-b8f0-5e1c68f5adce	registraNome	registro das mudanças de nome
+Opções: Banco de Dados Atual	Opções de pesquisa de filtro (listas de valores e limite de registros)	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'filtroMax'	lista de valores desligada
+Opções: Folha de Dados	Cores padrão da fonte, do fundo, das linhas alternadas e da grade	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'alternaP'	cores padrão
+Opções: Folha de Dados	Linhas de grade padrão	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'gradeP'	grade padrão
+Opções: Folha de Dados	Efeito de célula padrão	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'efeitoP'	efeito de célula
+Opções: Folha de Dados	Largura de coluna padrão	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'largP'	largura padrão
+Opções: Folha de Dados	Fonte padrão: nome, tamanho, espessura, sublinhado e itálico	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'fonteP'	fonte padrão
+Opções: Designers de Objeto	Tipo de campo padrão	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'Tipo de campo padrão'	tamanho do número
+Opções: Designers de Objeto	Tamanho padrão de campo de texto	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'tamTexto'	tamanho padrão
+Opções: Designers de Objeto	Tamanho padrão de campo numérico	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'tamNum'	tamanho do número
+Opções: Designers de Objeto	AutoIndexar ao importar ou criar	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	AutoIndexar	só o nome da lista ganha índice 
+Opções: Designers de Objeto	Mostrar botões de atualização de propriedade	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'botaoPropaga'	sem botão de propagar
+Opções: Designers de Objeto	Mostrar nomes de tabela na consulta	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'nomesTab'	sem nomes de tabela
+Opções: Designers de Objeto	Saída de todos os campos na consulta	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'saidaTudo'	saída de todos os campos
+Opções: Designers de Objeto	Habilitar AutoUnião na consulta	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	autoUniao	liga as tabelas sozinho
+Opções: Designers de Objeto	Sintaxe compatível com SQL Server (ANSI 92)	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	ansi92	__banco.opc.ansi92 = true
+Opções: Designers de Objeto	Fonte do design da consulta	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'fonteQ'	fonte do design
+Opções: Designers de Objeto	Comportamento da seleção (parcial ou total)	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	selecao	laço total exige o controle inteiro
+Opções: Designers de Objeto	Modelo de formulário e modelo de relatório	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'modeloForm'	modelo de relatório
+Opções: Designers de Objeto	Sempre usar procedimentos de evento	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	sempreCodigo	evento abre direto no código
+Opções: Designers de Objeto	Habilitar verificação de erros e cor do indicador	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'corErro'	cor do indicador
+Opções: Designers de Objeto	Verificar rótulo e controle não associados	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'errRotulo'	rótulo solto deixa de ser erro
+Opções: Designers de Objeto	Verificar novos rótulos não associados	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'errNovoRotulo'	rótulo novo sem controle vira erro
+Opções: Designers de Objeto	Verificar erros de atalho de teclado	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'errTecla'	atalho repetido deixa de ser erro
+Opções: Designers de Objeto	Verificar propriedades de controle inválidas	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'errProp'	erro de propriedade marcado
+Opções: Designers de Objeto	Verificar erros comuns de relatório	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'errRel'	relatório: controle maior que a página
+Opções: Revisão de Texto	Opções de AutoCorreção	existe		https://learn.microsoft.com/en-us/office/vba/api/access.accommand	autoTrocas	correção desligada
+Opções: Revisão de Texto	Ignorar palavras em maiúsculas	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	ignMaius	opção de maiúsculas
+Opções: Revisão de Texto	Ignorar palavras com números	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	ignNum	opção de números
+Opções: Revisão de Texto	Ignorar endereços de internet e de arquivo	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	ignEnd	opção de endereços
+Opções: Revisão de Texto	Sugerir só do dicionário principal	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'soPrincipal'	sugere do dicionário pessoal ou só do principal
+Opções: Revisão de Texto	Idioma do dicionário	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	idioma	idioma do dicionário
+Opções: Configurações do Cliente	Mover após Enter	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'Mover após Enter'	Enter não move
+Opções: Configurações do Cliente	Comportamento ao entrar no campo	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'Ao entrar no campo'	entra no fim
+Opções: Configurações do Cliente	Comportamento das teclas de seta	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'Teclas de seta'	seta vai ao próximo campo
+Opções: Configurações do Cliente	Cursor para no primeiro ou último campo	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'paraBorda'	na borda, volta ao começo do mesmo registro
+Opções: Configurações do Cliente	Localizar/substituir padrão (rápida, geral ou início do campo)	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'acharP'	pesquisa rápida: campo inteiro
+Opções: Configurações do Cliente	Confirmar mudanças em registros	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'confirmaExcluir', 'Confirmar mudanças em registros'	exclui sem perguntar
+Opções: Configurações do Cliente	Confirmar exclusão de documentos	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	Confirmar exclusão de documentos	pergunta antes de excluir
+Opções: Configurações do Cliente	Confirmar consultas de ação	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'confirmaAcao', 'Confirmar consultas de ação'	sem confirmação executa direto
+Opções: Configurações do Cliente	Direção padrão e alinhamento geral	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'direcao'	alinhamento pela direção
+Opções: Configurações do Cliente	Movimento do cursor lógico ou visual	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'Movimento do cursor'	Shift seleciona no movimento lógico
+Opções: Configurações do Cliente	Usar calendário Hijri	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	hijri') || B.o	a edição continua na data normal
+Opções: Configurações do Cliente	Número de bancos recentes exibidos	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	nRecentes	um recente
+Opções: Configurações do Cliente	Exibir barra de status	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	barraStatus	barra de status de volta
+Opções: Configurações do Cliente	Exibir animações	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'animacoes'	sem animações
+Opções: Configurações do Cliente	Mostrar colunas de nomes e condições no design da macro	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'colNomes'	só condições
+Opções: Configurações do Cliente	Margens de impressão padrão	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	margemP	margem nos relatórios novos
+Opções: Configurações do Cliente	Fornecer comentários sonoros	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	sons', 'Fornec	aviso sonoro no erro
+Opções: Configurações do Cliente	Ano com quatro dígitos	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	'Ano com quatro dígitos'	ano com dois dígitos: 
+Opções: Configurações do Cliente	Abrir o último banco usado ao iniciar	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	abreUltimo	abre o último banco ao iniciar
+Opções: Configurações do Cliente	Modo de abertura padrão (compartilhado ou exclusivo)	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	modoAbre	aberto em modo exclusivo 
+Opções: Configurações do Cliente	Bloqueio de registro padrão	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	bloqueio	prende todos os registros
+Opções: Configurações do Cliente	Abrir com bloqueio em nível de registro	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	travaLinha	prende a página
+Opções: Configurações do Cliente	Intervalo de atualização e tentativas de atualização	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	atualizaSeg	intervalo de atualização
+Opções: Configurações do Cliente	Intervalo de atualização ODBC	existe		https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	odbcMin	atualização periódica
+Opções: Configurações do Cliente	Tempo limite de OLE/DDE e operações DDE	falta	Protocolo antigo do Windows, sem uso previsto; vale decidir com o dono	https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic		
+Opções: Configurações do Cliente	Argumentos da linha de comando	parcial	Só abre um arquivo; sem outros argumentos	https://learn.microsoft.com/en-us/office/vba/access/concepts/settings/set-options-from-visual-basic	so.arquivoInicial()	
+Opções: Configurações do Cliente	Reexibir o aviso ao abrir tabela vinculada em Modo Design	existe		https://support.microsoft.com/en-us/office/manage-linked-tables-1d9346d6-953d-4f85-a9ce-4caec2262797	'avisaVinc'	sem aviso abre direto
+Opções: Segurança e suplementos	Locais Confiáveis	existe		https://support.microsoft.com/en-us/access/decide-whether-to-trust-a-database	locais	pasta confiável não pergunta
+Opções: Segurança e suplementos	Exibir ou ocultar a Barra de Mensagens	existe		https://support.microsoft.com/en-us/access/decide-whether-to-trust-a-database	barraMsg	sem barra, continua desligado
+Opções: Segurança e suplementos	Confiar em um banco de dados específico	existe		https://support.microsoft.com/en-us/access/decide-whether-to-trust-a-database	o.confiado = true	reabrir não pergunta de novo
+Opções: Segurança e suplementos	Confiar em editor pela assinatura digital	existe		https://support.microsoft.com/en-us/office/introduction-to-access-2010-security-cae6d764-0318-4622-955f-68d9f186d6ca	editores	editor confiável entra sem perguntar

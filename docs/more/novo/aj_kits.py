@@ -1,0 +1,4 @@
+p='tests/more/video/provas.mjs'; t=open(p,encoding='utf8').read()
+a="await c('marca_tira_paleta');"; assert t.count(a)==1
+t=t.replace(a,"""const kit = page.getByLabel('Kit de marca', { exact: true }); await c('marca_nova'); await dlg({ v: 'Oficina' }); await kit.locator('option', { hasText: 'Oficina' }).waitFor({ state: 'attached' }); igual(await kit.locator('option').count(), 2, 'dois kits'); await kit.selectOption({ label: 'Oficina' }); await page.getByTitle('Usar a cor #aa2200').waitFor({ state: 'detached' }); await kit.selectOption({ label: 'Padoca' }); await page.getByTitle('Usar a cor #aa2200').waitFor(); await kit.selectOption({ label: 'Oficina' }); await c('marca_excluir'); await dlg(); await kit.locator('option', { hasText: 'Oficina' }).waitFor({ state: 'detached' }); await page.getByTitle('Usar a cor #aa2200').waitFor(); """+a)
+open(p,'w',encoding='utf8',newline='\n').write(t)

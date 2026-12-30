@@ -1,0 +1,72 @@
+11	x	apps-contas.mjs:6
+13	p	falta ler o operador antigo A!b (lang.rs:127-135); dá sem internet
+14	p	vírgula ou ponto por botão (mesa.js:28,140; apps-mesa.mjs:30); falta seguir o idioma de quem edita
+30	x	apps-contas.mjs:7
+32	p	Tabela[@Campo] pelo nome da tabela devolve a coluna inteira; só funciona com apelido As (lang.rs:131, fx.rs:137)
+34	f	a escrita é aceita, mas não confere nada: só devolve o registro (fx.rs:161); falta conferir campos e tipos contra a fonte; dá sem internet
+44	t	sugestão pelo nome de exibição em ui/apps/apps.js:88-93 e motor aceita os dois (motor.rs logicos); conferir que a lista mostra o rótulo e que a fórmula com rótulo calcula
+45	t	ui/apps/apps.js:89; conferir com duas colunas de mesmo rótulo que o nome lógico sai entre parênteses
+46	p	a fórmula é guardada neutra (apps-mesa.mjs:30), mas a troca é por botão (mesa.js:28,140); falta seguir o idioma de quem edita
+49	p	a escolha vira texto (banco.rs:212); falta comparar pelo enum da coluna e o valor numérico; dá sem internet
+50	p	só verdadeiro/falso (banco.rs:215); faltam os rótulos da coluna na fórmula; dá sem internet
+58	p	usa ponto flutuante; faltam os 28 dígitos exatos (o próprio original ainda não tem isso em canvas)
+61	t	ui/apps/pintor2.js:9 aceita endereço da web; conferir uma imagem http carregando na tela
+64	p	IsType e AsType funcionam (apps-acoes.mjs:12); falta coluna de busca que aponte para várias tabelas; dá sem internet
+65	p	Table e Collect completam o campo ausente com vazio (motor.rs:58), mas a lista [ ... ] e ForAll não: ler o campo dá erro (fx.rs:124,139)
+70	p	recurso do app usa appres:// (apps-estudio.mjs:16); a foto capturada vira data: (pintor2.js:79); falta o endereço interno para ela
+79	x	apps-contas.mjs:8
+82	t	motor.rs:232; conferir AddColumns com um registro devolvendo registro com o campo novo
+97	t	mod.rs:249-250 recusa na conferência do editor; conferir a mensagem de erro com UpdateContext, Clear e ClearCollect dentro de ForAll
+99	x	apps-contas.mjs:9
+101	t	motor.rs:231; conferir Table com registros de colunas diferentes lendo vazio no campo que falta (Dynamic provado em fxm.rs:199)
+103	t	motor.rs:233; conferir que CountA conta o texto vazio
+106	t	motor.rs:164 e 58; conferir que registro antigo ganha a coluna nova vazia
+118	x	apps-contas.mjs:29
+119	t	limpar erros provado (apps-contas.mjs:30); em registros.rs:48 conferir que relê a fonte e que aceita um só registro
+120	t	vazio provado (apps-contas.mjs:18); em motor.rs:227 conferir coluna com valor padrão
+121	t	lista provada (apps-acoes.mjs:11); em motor.rs:228 conferir o filtro por início do texto
+129	f	não existe Unmask nem coluna mascarada nas tabelas; dá sem internet
+135	p	faltam a/p e a fração de segundo de verdade: f devolve sempre zeros (fmt.rs:34,51)
+136	p	só 11 idiomas (fxm.rs:55; prova apps-ferramentas.mjs:44); faltam os demais
+139	t	motor.rs:234; conferir Concatenate com coluna devolvendo tabela
+140	x	apps-contas.mjs:10
+143	x	apps-contas.mjs:10
+151	x	apps-contas.mjs:10
+162	t	motor.rs:226 usa o idioma do navegador (pintor.js:46); conferir com navegador em outro idioma
+166	t	quase todos em apps-contas.mjs:16 e fxm.rs:220-221; conferir OptionalNonSpaces e OptionalSpaces
+167	x	apps-ferramentas.mjs:44 e fxm.rs:220-221
+179	x	apps-contas.mjs:11
+184	t	motor.rs:94 guarda o valor; conferir que Rand não muda quando outra coisa redesenha a tela
+204	x	apps-contas.mjs:11
+214	t	motor.rs:235 (soma 1900) e fx.rs:204; conferir Date(99,1,1) e mês 13 ou dia 32
+217	x	apps-contas.mjs:12
+218	x	apps-contas.mjs:12-13
+251	t	fxm.rs:18; Kind, Message e Details provados; conferir Source e Observed
+252	t	MissingRequired provado (apps-contas.mjs:30) e NotFound (apps-acoes.mjs:7); em fxm.rs:14-17 conferir os outros tipos vindos de gravação
+253	x	apps-contas.mjs:28
+254	t	ui/apps/pintor.js:49-51; conferir que a faixa fica no topo e que o mesmo aviso não se repete
+255	x	apps-contas.mjs:28 e fxm.rs:226
+256	t	motor.rs:131 e 279 leem a chave; conferir ligado e desligado: ação após erro continua ou para, e a faixa some
+257	t	troca e variáveis provadas (apps-execucao.mjs); em ui/apps/pintor.js:53 conferir a transição
+258	t	motor.rs:119 e 162; conferir a transição inversa e a transição passada em Back
+259	t	ui/apps/pintor.js:53,70; conferir que cada uma das seis transições sai diferente
+260	t	registro provado (apps-acoes.mjs:22,26); em motor.rs:181 conferir pares soltos nome e valor
+261	t	ui/apps/pintor.js:53; conferir New, Replace, Self e nome próprio de aba
+264	t	motor.rs:163 e ui/apps/pintor.js:51; conferir o tempo, 0 fica, corte em 500 letras e cor de Warning
+269	t	gerador provado (apps/pagina.rs:59-62); em acoes.rs:97 conferir a função PDF() com as opções
+271	p	controle e linha provados (apps-acoes.mjs:14); falta limitar à mesma tela (motor.rs:178-179); controle filho de galeria sem prova
+272	t	caixa de texto provada (apps-acoes.mjs:23); em ui/apps/pintor.js:53 conferir o foco em rótulo, imagem, botão e ícone
+281	p	roda todas (apps-acoes.mjs:14), mas uma depois da outra (motor.rs:224); falta rodar em paralelo
+282	t	acoes.rs:89 e ui/apps/pintor.js:61-62; conferir que Enable(Location) passa a dar posição
+283	t	acoes.rs:89 e ui/apps/pintor.js:61-62; conferir que Disable(Location) para o sinal
+287	t	motor.rs:225, vem do perfil local; conferir o e-mail do perfil em User().Email
+289	t	motor.rs:225, vem do perfil local; conferir a foto do perfil em User().Image
+291	x	apps-contas.mjs:28
+295	t	acoes.rs:77; conferir vazio no editor e o número da versão no aplicativo aberto
+304	x	apps-contas.mjs:22,28 e fxm.rs:200
+307	x	apps-contas.mjs:15
+309	x	apps-contas.mjs:15 e fx.rs:247
+319	t	acoes.rs:77; conferir com posição simulada latitude, longitude e altitude
+320	t	acoes.rs:77; o teste aceita verdadeiro ou falso (apps-acoes.mjs:24); conferir com a rede desligada
+321	t	acoes.rs:77; só o falso padrão é conferido; conferir com conexão tarifada simulada
+328	t	tela e forma provadas (apps-mesa.mjs:7,13); em ui/apps/mesa.js:94-101 conferir App, botão e ícone

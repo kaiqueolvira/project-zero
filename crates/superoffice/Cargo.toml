@@ -1,0 +1,10 @@
+[package]
+name = "superoffice"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+so-core = { path = "../core" }
+so-power = { path = "../power" }
+so-office = { path = "../office" }
+so-more = { path = "../more" }

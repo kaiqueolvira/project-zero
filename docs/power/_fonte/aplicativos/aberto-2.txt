@@ -1,0 +1,176 @@
+334|p|Menu Inserir na barra e no menu lateral, com categorias e controles populares || falta a lista de controles populares e o Inserir na barra; só o painel lateral por categoria (apps-editor.mjs:8)
+336|p|Adicionar dados: tabela do ambiente, conector ou busca por nome || tabelas e busca prontas (apps-ajustes.mjs:20); falta adicionar conector
+338|p|Cor de fundo da tela: cores padrão ou aba Personalizada || cor livre pronta (apps-mesa.mjs:7); falta a paleta de cores padrão
+339|p|Imagem de fundo da tela: envio de arquivo || apps-mesa.mjs:8 só confere a propriedade gravada; a tela de desenho não mostra a imagem (apps.js:158 só pinta Fill), só a execução
+340|p|Ações do app: Propriedades, Comentários, Verificador, Compartilhar, Visualizar, Salvar, Publicar || falta Compartilhar na barra do app; só há link nos detalhes (apps-oficina.mjs:41)
+342|t|Menu lateral de criação: Árvore, Inserir, Dados, Variáveis, Pesquisa, Temas, Mídia, Power Automate, Ferramentas avançada || painéis em estudio.js:14-28; abrir Variáveis e Fluxos sem teste
+343|p|Seletor de telas: troca de tela no rodapé e mostra o caminho da seleção || rodapé só mostra o nome da tela; faltam o seletor e o caminho da seleção
+346|p|Painel de propriedades, aba Avançado: propriedades por Ação, Dados e Design, em pares nome/valor || não há aba Avançado: tudo em seções de um painel só (apps.js:121)
+367|p|Painel Variáveis: lista globais, de contexto e coleções, com valor, definição e usos || estudio.js:20 lista nomes e usos; faltam valor, definição e separar global de contexto; painel sem teste
+368|t|Painel Pesquisa: procura em telas, controles, fórmulas, variáveis, coleções, dados, mídia, fluxos e componentes || mais.rs:109; só variáveis e fórmulas conferidas (apps-estudio.mjs:25)
+369|p|Pesquisa por categoria: filtro com uma ou mais; padrão Todas || o motor aceita categorias (mais.rs:109); falta o filtro na tela
+370|t|Pesquisa, diferenciar maiúsculas || mais.rs:109, estudio.js; sem teste de maiúsculas
+371|t|Pesquisa, palavra inteira || mais.rs:109; apps-estudio.mjs:25 passa palavra:true mas não prova que exclui parte de palavra
+372|t|Pesquisa, expressão regular || mais.rs:109; sem teste de regex na pesquisa do app
+374|p|Resultado de definição: abre o painel do objeto achado || só o resultado de mídia abre o painel; os demais não
+375|t|Resultado de ocorrência: abre a propriedade na barra de fórmulas || estudio.js (usoN); abrir na barra de fórmulas sem conferência
+376|t|Painel Mídia: envia imagem, vídeo e áudio; 64 MB por arquivo e 200 MB no total || envio testado (apps-estudio.mjs:16, apps-midia.mjs:11); limites de 64 e 200 MB (mais.rs, midia_adicionar) sem teste
+377|t|Remover mídia do app || só a recusa "em uso" testada (apps-estudio.mjs:16); a exclusão não
+381|p|Expandir a barra: arrastar para baixo || há o botão Expandir (apps-formulas.mjs:14); falta arrastar
+386|t|Substituir na fórmula: Ctrl+H, um ou todos || trocar todos testado (apps-mesa.mjs:27); trocar um não
+393|p|Atalhos avançados da barra: Enter aceita e quebra linha; chave nas configurações || Enter aplica e Shift+Enter quebra (apps.js:97), sem teste; a chave enter_aceita só grava, nada a lê
+398|t|Ctrl+Shift+S ou Alt+P: salvar como || Ctrl+Shift+S testado (apps-mesa.mjs:32); Alt+P sem teste (mesa.js, tecla)
+399|p|Ctrl+Shift+P: salvar e abrir publicação || a tecla só guarda uma versão (mesa.js, tecla), sem abrir a publicação; sem teste
+402|t|Ctrl+A: selecionar tudo || apps.js:71; a tecla sem teste (comando em apps-editor.mjs:10)
+403|t|Ctrl+X, Ctrl+C, Ctrl+V: recortar, copiar, colar || apps.js:64-68; as teclas sem teste (comandos em apps-editor.mjs:26)
+404|t|Ctrl+Z e Ctrl+Y: desfazer e refazer || apps.js:39-40; as teclas sem teste (comandos em apps-editor.mjs:11)
+405|t|Ctrl+= ou Ctrl+roda para cima: aumentar zoom || apps.js:79; roda testada (apps-mesa.mjs:19), Ctrl+= não
+406|t|Ctrl+- ou Ctrl+roda para baixo: reduzir zoom || apps.js:79; Ctrl+- e roda para baixo sem teste
+407|t|Ctrl+0: ajustar à janela || apps.js:80; apps-mesa.mjs:19 aperta a tecla sem conferir o efeito
+411|t|Ctrl ou Shift ao clicar: seleção múltipla || Ctrl testado (apps-editor.mjs:13, apps-mesa.mjs:13); Shift não
+413|t|F2: renomear na árvore; Esc: cancelar || apps.js; tecla F2 e Esc sem teste
+414|p|Ctrl+G: agrupar ou desagrupar || Ctrl+G só agrupa (apps.js:75); falta desagrupar; tecla sem teste
+422|t|Alt ou Ctrl+Shift segurado: usar o controle sem sair do desenho; durante arraste, ignora encaixes || Alt+clique testado (apps-mesa.mjs:23); arrastar sem encaixe e Ctrl+Shift não
+423|t|Ctrl+F fora da barra: painel Pesquisa; Ctrl+Shift+F dentro da barra || apps.js:139 e mesa.js (tecla); nenhuma das duas teclas testada
+424|t|Ctrl+H fora da barra: substituir no app; Ctrl+Shift+H dentro da barra || Ctrl+H testado (apps-mesa.mjs:19); Ctrl+Shift+H na barra não
+426|t|Ctrl+F6 e Ctrl+Shift+F6: região seguinte e anterior da página || Ctrl+F6 testado (apps-mesa.mjs:19); Ctrl+Shift+F6 não
+430|t|DisplayMode: Edit, View ou Disabled || Disabled testado (apps-estilo.mjs:27); View não
+431|t|Visible: mostrar ou ocultar || pintor.js; só testado em cartão (apps-cartoes.mjs:18)
+434|f|Reset: volta ao padrão quando fica verdadeiro || a propriedade está no catálogo, mas nada a lê; só existe a função Reset (motor.rs:166)
+436|t|Tooltip: dica ao passar o mouse || pintor.js (title); sem teste
+443|t|PaddingTop, PaddingRight, PaddingBottom, PaddingLeft: respiros internos || só PaddingLeft conferido (apps-estilo.mjs:26)
+444|p|RadiusTopLeft, RadiusTopRight, RadiusBottomLeft, RadiusBottomRight: cantos arredondados || raio por canto só nos contêineres (apps-midia.mjs:31); os outros têm um raio só
+445|t|Fill e Color: fundo e texto || pintor.js; cor base de fundo e texto não conferida na execução
+446|t|BorderColor, BorderStyle (Solid, Dashed, Dotted, None) e BorderThickness: borda || só BorderStyle tracejado conferido (apps-estilo.mjs:26); cor, espessura e os outros estilos não
+447|t|HoverFill, HoverColor, HoverBorderColor: estado com o mouse em cima || fundo e texto conferidos (apps-estilo.mjs:27); HoverBorderColor não
+448|t|PressedFill, PressedColor, PressedBorderColor: estado pressionado || só PressedFill conferido (apps-estilo.mjs:27); cor do texto e da borda não
+449|t|DisabledFill, DisabledColor, DisabledBorderColor: estado desativado || fundo e texto conferidos (apps-estilo.mjs:27); DisabledBorderColor não
+452|t|Font, Size, FontWeight (Bold, Semibold, Normal, Lighter): fonte || Font testada (apps-estilo.mjs:26); Size e FontWeight não conferidos na tela
+453|t|Italic, Underline, Strikethrough: estilo do texto || itálico e tachado conferidos na tela (apps-estilo.mjs:26); sublinhado só na gravação (apps-mesa.mjs:17)
+454|t|Align (Left, Center, Right, Justify) e VerticalAlign (Top, Middle, Bottom) || só a gravação testada (apps-mesa.mjs:12); efeito na tela não
+456|t|Image e ImagePosition (Fill, Fit, Stretch, Tile, Center) || posições da imagem sem teste; Tile fora da lista do painel (apps.js:100)
+462|t|Rótulo, Wrap: quebra de linha || classicos.js (rotulo); sem teste
+466|t|Entrada de texto, Mode: SingleLine, Multiline, Password || classicos.js (entrada); Multiline e Password sem teste
+467|t|Entrada de texto, Format: Text ou Number || motor.rs (toca, entrada) recusa letra em Number; sem teste
+468|t|Entrada de texto, HintText: dica em cinza || classicos.js (entrada); sem teste
+469|t|Entrada de texto, MaxLength: limite de caracteres || motor.rs (toca, entrada) corta no limite; sem teste
+470|t|Entrada de texto, Clear: botão X, só em uma linha || classicos.js (entrada); sem teste
+474|t|Editor de texto rico: negrito, itálico, sublinhado, cor e realce, tamanho, listas, links, limpar formato || negrito, marcadores e link testados (apps-midia.mjs:29); itálico, sublinhado, cor, realce, tamanho, numeração e limpar não
+478|t|Botão, AutoDisableOnSelect: trava enquanto a ação roda || classicos.js (umaVez); sem teste
+480|t|Caixa de seleção: valor verdadeiro/falso com OnCheck e OnUncheck || OnCheck testado (apps-execucao.mjs:13); OnUncheck não
+482|t|Alternância: liga/desliga com OnCheck e OnUncheck || valor e OnChange testados; OnCheck e OnUncheck não
+483|t|Alternância, rótulos: TrueText, FalseText, ShowLabel, TextPosition || ShowLabel e TextPosition conferidos (apps-estilo.mjs:32); TrueText e FalseText não
+484|t|Alternância, cores: TrueFill, FalseFill, TrueHoverFill, FalseHoverFill, HandleFill || quatro cores conferidas (apps-estilo.mjs:32); FalseHoverFill não
+485|t|Lista suspensa: Selected, Value e AllowEmptySelection || Selected testado (apps-execucao.mjs:13); AllowEmptySelection não
+492|p|Caixa de listagem: seleção única ou múltipla; Selected, SelectedItems, SelectedItemsText, ItemPaddingLeft || faltam SelectedItemsText (só há SelectedText) e ItemPaddingLeft
+493|t|Botões de opção: Layout vertical ou horizontal, Selected || Selected testado (apps-execucao.mjs:13); Layout horizontal não
+495|p|Controle deslizante: Min, Max, Layout, ShowValue, ReadOnly || falta ReadOnly (vertical em apps-estilo.mjs:38)
+496|p|Controle deslizante, visual: HandleSize, HandleFill, HandleHoverFill, HandleActiveFill, RailFill, RailHoverFill, ValueFi || faltam RailHoverFill e ValueHoverFill (resto em apps-estilo.mjs:38)
+497|p|Avaliação por estrelas: Max, RatingFill, ReadOnly, ShowValue || falta ShowValue (resto em apps-estilo.mjs:38)
+498|p|Seletor de data: DefaultDate, SelectedDate, Format (ShortDate, LongDate), Language || falta Language (resto em apps-estilo.mjs:36-37)
+499|p|Seletor de data, faixa: StartYear e EndYear || há StartDate e EndDate; faltam StartYear e EndYear
+502|p|Temporizador: Duration em ms (até 24 h; padrão 60 s), Repeat, Start, AutoStart, AutoPause || o padrão é 10 s, não 60 s (catalogo.txt); Repeat e Start sem teste
+504|t|Temporizador no Studio: só anda na visualização || pintor.js só conta na execução; sem teste
+506|t|Entrada por caneta: ShowControls, SelectionThickness, Color e Size do traço || ShowControls e SelectionThickness sem teste
+507|t|Ícone: Icon (biblioteca de ícones), Rotation, OnSelect || ícone e rotação conferidos (apps-estilo.mjs:29); OnSelect do ícone não
+508|p|Forma: setas e figuras geométricas com cor e clique || só retângulo e círculo; faltam setas e outras figuras
+510|t|Imagem, FlipHorizontal e FlipVertical || FlipHorizontal conferido (apps-estilo.mjs:40); FlipVertical não
+511|t|Imagem, ImageRotation: nenhuma, 90° horário, 90° anti-horário, 180° || só 90° horário conferido (apps-estilo.mjs:40)
+515|t|Imagem, AutoDisableOnSelect || classicos.js (imagem); sem teste
+516|p|Áudio e vídeo: Media de arquivo, HTTPS ou YouTube (vídeo) || arquivo toca (apps-midia.mjs:22); YouTube só abre no navegador
+517|t|Áudio e vídeo, Loop, AutoStart, AutoPause, Start, StartTime, ShowControls || os demais conferidos (apps-midia.mjs:22); AutoPause não
+522|t|Adicionar imagem, ChangePictureText, Error e UseMobileCamera || Error sem teste (resto em apps-estilo.mjs:40)
+523|t|Anexos: anexar, baixar e excluir arquivos do registro || anexar e excluir testados (apps-modernos.mjs:54); baixar não
+528|t|Câmera, Camera e AvailableDevices: escolhe a câmera {sensor: câmera} || AvailableDevices testado (apps-midia.mjs:25); escolher a câmera não
+529|t|Câmera, Stream, StreamRate (100 a 3.600.000 ms) e OnStream {sensor: câmera} || Stream e OnStream conferidos (apps-midia.mjs:25); StreamRate e seus limites não
+532|t|Microfone, Mic, OnStart e OnStop {sensor: microfone} || OnStart e OnStop testados (apps-midia.mjs:25); Mic não
+535|t|Visualizador de PDF, busca: FindText, FindNext, FindPrevious, CurrentFindText || FindPrevious sem teste (resto em apps-midia.mjs:23)
+536|t|Visualizador de PDF, teclas: J e N descem página, K sobe, R gira 90° || K e R testados (apps-midia.mjs:23); J e N não
+539|t|Leitor, BarcodeType, PreferFrontCamera, BeepOnScan, VibrateOnScan {sensor: câmera} || PreferFrontCamera, BeepOnScan e VibrateOnScan sem teste
+541|t|Scanner de código de barras (aposentado): Value, Type, FlashlightEnabled {sensor: câmera} || FlashlightEnabled sem teste
+545|p|Gráfico de colunas: NumberOfSeries, ItemsGap, MinimumBarWidth, MarkerSuffix, SeriesAxisMin, SeriesAxisMax || há SeriesFields; faltam ItemsGap, MinimumBarWidth, MarkerSuffix, SeriesAxisMin e SeriesAxisMax
+546|p|Gráfico de linhas: NumberOfSeries, YAxisMin, YAxisMax || faltam YAxisMin e YAxisMax
+548|p|Gráfico de pizza: ShowLabels, LabelPosition, Explode, ItemBorderColor, ItemBorderThickness, ItemColorSet || faltam LabelPosition, Explode, ItemBorderColor e ItemBorderThickness
+549|f|Bloco do Power BI: Workspace, Dashboard, Tile, TileUrl, LoadPowerBIContent, PowerBIInteractions {R} || sem controle; daria para mostrar um bloco do painel local
+550|f|Bloco do Power BI, filtro pela URL: um filtro, só `eq`, em texto {R} || sem controle; daria para filtrar o bloco do painel local
+552|f|Contêiner simples, restrições: não aceita tabela de dados, PDF nem scanner web || sem a restrição: o contêiner aceita qualquer controle
+554|t|Contêiner vertical: posiciona filhos em coluna || layout vertical sem teste
+555|t|Contêiner automático, Direction, Gap e Wrap || Gap e Wrap conferidos (apps-telas.mjs:33); trocar Direction não
+556|t|Contêiner automático, DropShadow e raio por canto || só conferido no contêiner em grade (apps-midia.mjs:31)
+559|t|Contêiner em grade, sombra: None, Light, Medium, Heavy || só Heavy conferida (apps-midia.mjs:31)
+560|p|Tabela de dados: exibe registros só para leitura, sempre com uma linha selecionada || só leitura pronta; não começa com linha selecionada (motor.rs, tabela Selected vazio)
+562|t|Tabela de dados, NoDataText e Selected || NoDataText testado (apps-modernos.mjs:62); Selected da tabela não
+563|t|Tabela de dados, cabeçalho: HeadingColor, HeadingFill, HeadingFont, HeadingFontWeight, HeadingSize || cor, fundo e tamanho conferidos (apps-modernos.mjs:60); HeadingFont e HeadingFontWeight não
+564|t|Tabela de dados, linhas: SelectedColor, SelectedFill, HoverColor, HoverFill || SelectedFill testado (apps-modernos.mjs:61); hover não
+565|p|Coluna da tabela: DisplayName, FieldDisplayName, Text, Order, Width, AutoWidth || faltam Order e AutoWidth (cabeçalho e largura em apps-modernos.mjs:60)
+566|p|Coluna da tabela, IsHyperlink: valor clicável, com OnSelect para navegar || há Type URL; faltam IsHyperlink e OnSelect por coluna
+569|t|Tela: BackgroundImage, Fill, ImagePosition, Orientation, Width, Height, Size || imagem de fundo e posição não conferidas na execução (Fill em apps-formulas.mjs:20, Size e Orientation em apps-telas.mjs:34)
+570|t|Tela, OnVisible: ação ao entrar || motor.rs:123; sem teste do efeito
+571|t|Tela, OnHidden: ação ao sair || motor.rs:123; sem teste do efeito
+572|f|Tela, LoadingSpinner e LoadingSpinnerColor: indicador de carga || a propriedade existe (motor.rs:19), mas nada a desenha
+573|f|Mapa: pinos por latitude/longitude, até 5.000 {R} || sem controle de mapa; pinos dá para fazer local
+575|f|Mapa, agrupamento de pinos ao afastar {R} || sem controle de mapa
+577|f|Mapa, local padrão: latitude, longitude e zoom de 0 a 22 {R} || sem controle de mapa
+578|f|Mapa, local atual: pino na posição informada {sensor: GPS} || sem controle de mapa
+579|f|Mapa, controles de zoom, bússola e inclinação {R} || sem controle de mapa
+580|f|Mapa, colunas de rótulo, latitude, longitude, cor e ícone dos pinos {R} || sem controle de mapa
+581|f|Mapa, cartões de informação: nenhum, ao clicar, ao passar; campos escolhidos {R} || sem controle de mapa
+582|f|Mapa, eventos: OnLoad, OnMapClick, OnChange, OnSelect; ClickedLocation {R} || sem controle de mapa
+583|f|Mapa, desenhar formas: polígono, retângulo e círculo, com rótulo e exclusão (prévia) {R} || sem controle de mapa
+584|f|Mapa, importar formas GeoJSON com rótulo e cor; até 500 {R} || sem controle de mapa
+589|t|Objeto 3D: mostra .glb, .obj ou .stl, com giro e zoom || só .obj e giro testados (apps-midia.mjs:24); .glb, .stl e zoom não
+590|t|Objeto 3D, pinos por coordenadas: ItemsLabels, PinsX, PinsY, PinsZ, ShowPins, MaxPins || pinos, rótulos e MaxPins conferidos (apps-midia.mjs:24); ShowPins não
+591|t|Objeto 3D, botão de voltar ao início, AltText e cor de fundo || voltar ao início e AltText conferidos (apps-midia.mjs:24); cor de fundo não
+592|p|Objeto 3D, eventos: OnModelLoad, OnChange, OnSelect || OnChange nunca dispara (pintor2.js, objeto3d); OnModelLoad e OnSelect em apps-midia.mjs:24
+599|p|Ligar controles modernos e temas: Settings > Updates > New || a chave aparece em Atualizações e grava (estudio2.js:15), mas nada a lê: não liga nem desliga nada
+600|f|Atualizar controle para a versão nova: aviso no controle e botão Update || sem versão de controle nem aviso
+601|f|Converter controles Fluent antigos em modernos: comando de atualização || sem comando de conversão
+602|p|Propriedades comuns modernas: Font, Size, Color, FontWeight, Italic, Underline, Strikethrough, Fill, bordas, raio por ca || raio por canto só nos contêineres (resto em apps-estilo.mjs:26-27)
+607|t|Anexos, DropZoneVisibility: Auto, Visible, Hidden, Hover || só Visible testado (apps-modernos.mjs:54)
+608|p|Anexos, ShowFooter: contagem, não salvos e botão de anexar || falta a contagem de não salvos
+609|p|Anexos, saídas: Attachments, AttachmentsCount, IsUploading, LastAddedFile, LastRemovedFile, LastSelectedFile, LastError || faltam LastSelectedFile e LastError; IsUploading é sempre falso
+610|t|Anexos, eventos: OnAddFile, OnRemoveFile, OnUndoRemoveFile, OnSelect, OnError || OnSelect sem teste (resto em apps-modernos.mjs:54)
+612|t|Avatar, Appearance: Brand, Neutral, Colorful e cores nomeadas || só uma cor nomeada conferida (apps-modernos.mjs:36); Brand, Neutral e Colorful não
+613|p|Grupo de avatares (prévia): ItemName, ItemImage, ItemInitials, ItemPresence, ItemColor, ItemTooltip || falta ItemTooltip (resto em apps-modernos.mjs:37-38)
+614|t|Grupo de avatares, Layout Stack ou Spread, Gap, MaxInlineItems (padrão 5), AvatarSize || Stack, Spread, Gap e MaxInlineItems conferidos (apps-modernos.mjs:37-38); AvatarSize e o padrão 5 não
+618|t|Etiqueta, Shape: Circular, Rounded, Square || Square e Rounded conferidos (apps-modernos.mjs:39); Circular não
+619|p|Etiqueta, Intent: Neutral, Highlight, Informative, Positive, Attention, Caution, Urgent, Critical || falta Critical
+624|t|Cartão: Title, Subtitle, Description, Image, HeaderImage, Direction, ImagePosition, DropShadow || os demais conferidos (apps-modernos.mjs:44); Image não
+625|t|Cartão, cores e tamanhos por texto: título, subtítulo e descrição || parte conferida (apps-modernos.mjs:44); SubtitleColor e DescriptionSize não
+626|t|Galeria de cartões (prévia): Items com Title, Subtitle, Description, Image, HeaderImage || imagens e subtítulo não conferidos (apps-modernos.mjs:45)
+628|t|Galeria de cartões, seleção: Selectable, SelectMultiple, ShowSelector, Selected, SelectedItems || seleção múltipla e Selected conferidos (apps-modernos.mjs:45); Selectable não
+629|t|Galeria de cartões, grade: MinCardWidth (padrão 240), MaxColumns, Gap, CardHeight || MaxColumns, Gap e CardHeight conferidos (apps-modernos.mjs:45); MinCardWidth e o padrão 240 não
+630|t|Galeria de cartões, imagem: CardImagePlacement, CardImagePosition, CardImageRatio || pintor2.js (galeriacartoes); sem teste
+632|p|Caixa de seleção: Label, Checked, OnCheck, OnUncheck || usa Text e Value; faltam os nomes Label e Checked; OnUncheck sem teste
+633|p|Caixa de combinação: ItemDisplayText, SelectMultiple (padrão verdadeiro), IsSearchable, SearchText || falta ItemDisplayText (há DisplayField; SearchText em apps-estilo.mjs:34)
+635|t|Caixa de combinação, Required, ValidationState e DelayOutput || sem teste no combo
+636|p|Seletor de data, Format: LongAbbreviated, Short, Long ou texto livre como "dd/mm/yyyy" || só ShortDate e LongDate; faltam LongAbbreviated e formato livre
+638|p|Lista suspensa: Items, ItemDisplayText, Default, Selected, Required, ValidationState || falta ItemDisplayText
+639|p|Aparência de campos: FilledDarker (padrão), FilledLighter, Outline || o padrão é Outline, não FilledDarker (aparências em apps-modernos.mjs:56)
+641|t|Faceta, tipos de campo: escolha, sim/não, faixa de número, faixa de data || sim/não e data sem teste
+642|t|Faceta, Limpar tudo, Heading e campos recolhíveis || Limpar tudo e recolher conferidos (apps-modernos.mjs:46); Heading não
+643|t|Formulário moderno: edição ou exibição com DataSource, Item, DefaultMode e largura responsiva || modos testados (apps-acoes.mjs:25); largura responsiva não
+644|p|Formulário moderno, saídas: Mode, Unsaved, Updates, Valid, Error, ErrorKind, LastSubmit || falta ErrorKind; LastSubmit (motor.rs) sem teste; resto em apps-cartoes.mjs:19
+646|p|Ícone moderno: Icon do Fluent, IconStyle, IconColor, Rotation, OnSelect || falta IconStyle no ícone
+648|t|Link: Text, Url (bloqueia protocolos perigosos), Wrap, AutoHeight, Type Default ou Subtle || Url, bloqueio, Wrap e Type conferidos (apps-modernos.mjs:49); AutoHeight não
+651|t|Entrada numérica: Min, Max, Step, Precision (Auto, 0 a 3 casas), botões de mais e menos || Max, Step, precisão fixa e botão de mais conferidos (apps-modernos.mjs:51); Min, botão de menos e Auto não
+653|t|Persona (prévia): Name, Caption, Details, Image, Presence, OutOfOffice, TextPosition || os demais conferidos (apps-modernos.mjs:41); Image e Presence não
+654|t|Barra de progresso: Value, Max, Indeterminate, ProgressColor (Brand, Success, Warning, Error), Thickness, Shape || os demais conferidos (apps-modernos.mjs:42); Shape não
+655|p|Grupo de opções: Items, ItemDisplayText, Default, Layout, Required, cores do círculo || falta ItemDisplayText
+656|p|Avaliação: Max, Step (Full, Half), Icon || faltam Step (meia estrela) e Icon
+657|p|Deslizante: Default, Min, Max, LayoutDirection, tamanhos Small, Medium, Large || faltam os tamanhos Small, Medium e Large
+658|t|Girador: Label, LabelPosition, Appearance Primary ou Inverted || Label e LabelPosition conferidos (apps-modernos.mjs:42); Inverted não
+660|t|Lista de abas, Alignment (Start, Center, End) e Appearance (Transparent, Subtle, Underline, Filled) || só End e Filled conferidos (apps-modernos.mjs:52)
+661|t|Texto: Wrap, AutoHeight, Align, VerticalAlign, OnSelect || Wrap, Align e OnSelect sem teste (AutoHeight em apps-estilo.mjs:26)
+662|p|Entrada de texto, Type: SingleLine, Multiline, Password, Search || falta o tipo Search; os demais sem teste
+664|t|Entrada de texto, MaxLength, Placeholder, Required, ValidationState || MaxLength e Placeholder sem teste
+665|p|Alternância: Label, Checked, LabelPosition, OnCheck, OnUncheck || há TrueText, FalseText e TextPosition; faltam Label, Checked e LabelPosition
+666|p|Grade de dados: Items, colunas próprias e virtualização de linhas || sem virtualização: corta em 500 linhas sem paginação (motor.rs, tabela); colunas em apps-modernos.mjs:60
+667|p|Grade de dados, Searchable, SearchText e DelegateSearch || falta DelegateSearch (resto em apps-modernos.mjs:61)
+669|t|Grade de dados, Pagination None, Auto ou Number; PageSize (100 se inválido) || Number e PageSize conferidos (apps-modernos.mjs:60), Auto em apps-modernos.mjs:62; None e o padrão 100 não
+670|t|Grade de dados, seleção: SelectMultiple, ShowSelector, Selected, SelectedItems || seleção múltipla conferida (apps-modernos.mjs:61); Selected não
+671|t|Grade de dados, tipos de coluna: Text, Number, Phone, Email, URL, Button, Image || Image sem teste (resto em apps-modernos.mjs:62)
+672|p|Grade de dados, coluna: HeaderText, Width (padrão 150), Text, Visible, Icon || falta Icon na coluna (motor.rs, cols); resto em apps-modernos.mjs:60
+673|t|Grade de dados, saídas: CurrentPage, ItemsCount, AllItemsLoaded || AllItemsLoaded é fixo em verdadeiro (catalogo.txt), sem teste (resto em apps-modernos.mjs:60)
+675|p|Tabela moderna (obsoleta, migrar até 1/6/2027): ReflowBehavior vira lista abaixo de 480 px, EnableSorting, EnableRangeSe || vira lista (apps-modernos.mjs:62); há Sortable; faltam EnableRangeSelection e ShowFooter
+678|p|App.StartScreen: tela inicial calculada uma vez; não aceita variáveis globais nem coleções || funciona (motor.rs:256), mas não recusa variável nem coleção; apps-telas.mjs:23 não prova e apps-mesa.mjs:32 só testa no editor

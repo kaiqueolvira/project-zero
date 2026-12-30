@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<g data-color="#3a6cf0" data-material="gloss"><path d="M128 128H160A38 38 0 0 1 160 204H48" fill="none" stroke="#000" stroke-width="66" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g data-color="#4d9bff" data-material="gloss"><path d="M138 52H96A38 38 0 0 0 96 128H140" fill="none" stroke="#000" stroke-width="66" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g data-color="#ffc552" data-material="gloss"><circle cx="214" cy="52" r="35"/></g>
+</svg>

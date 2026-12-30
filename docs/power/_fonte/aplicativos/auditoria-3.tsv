@@ -1,0 +1,292 @@
+679	x	apps-telas.mjs:23 (prepara) e apps-telas.mjs:37 (confere)
+680	x	apps-telas.mjs:37 e apps-execucao.mjs:15 (faixa de erro padrão)
+681	t	fórmulas e funções conferidas em apps-telas.mjs:37; tipo nomeado (Nome := Type) sem teste (acoes.rs:25)
+682	x	apps-telas.mjs:37, apps-acoes.mjs:14
+683	t	motor.rs:260; só é ligado no teste (apps-telas.mjs:23), o bloqueio do voltar não é conferido
+684	x	apps-telas.mjs:38
+685	x	apps-acoes.mjs:14
+686	t	só as larguras são conferidas (apps-telas.mjs:34); pontos de quebra de altura sem teste
+687	t	acoes.rs:114; padrão de tablet conferido em apps-telas.mjs:34, o de telefone não
+688	r	Application Insights é serviço de nuvem
+689	x	apps-formulas.mjs:22, apps-telas.mjs:37
+690	t	ordem livre conferida (apps-telas.mjs:23,37); recusa de círculo e de ação dentro da fórmula sem teste
+691	x	apps-telas.mjs:37
+692	x	apps-telas.mjs:37
+693	t	fxm.rs:86-90; testes de fxm.rs:184-189 cobrem Type e RecordOf em linha, não o tipo nomeado em App.Formulas
+694	x	apps-execucao.mjs:15
+695	x	apps-mesa.mjs:30
+696	x	apps-mesa.mjs:30
+697	x	apps-telas.mjs:37
+698	x	apps-telas.mjs:37, apps-execucao.mjs:18
+699	x	apps-execucao.mjs:15
+700	f	Set aceita qualquer tipo a cada vez (motor.rs:149); não deduz o tipo nem acusa conflito
+701	x	apps-execucao.mjs:18, apps-telas.mjs:37
+702	t	mod.rs:208 (criadas): lista tirada das fórmulas; falta conferir
+703	x	apps-telas.mjs:37
+704	p	mod.rs:105 só reserva App, Self, Parent, ThisItem, ThisRecord, true, false e Blank; faltam ActiveScreen, Width, Height, Theme, Testing
+705	t	painel Variáveis em estudio.js sem teste (a busca de usos por MCP é conferida em apps-estudio.mjs:25)
+706	p	painel mostra só os usos; o monitor só a contagem de linhas, não o conteúdo da coleção
+707	x	apps-execucao.mjs:6
+708	p	modelos.rs (boasvindas) sem imagem nos blocos; apps-telas.mjs:25 só confere que abre sem erro
+709	x	apps-telas.mjs:26
+710	t	apps-telas.mjs:28 só confere campo vazio; Enviar e Cancelar sem teste
+711	t	modelos.rs; apps-telas.mjs:25 só confere que abre sem erro
+712	t	busca, Novo e Enviar em apps-telas.mjs:27; Editar, Excluir e Cancelar sem teste
+713	x	apps-telas.mjs:29
+714	t	metades iguais em apps-telas.mjs:30; empilhar em tela estreita sem teste
+715	x	apps-telas.mjs:31
+716	f	não há modelo de e-mail (daria com mailto:)
+717	x	apps-formulas.mjs:25
+718	x	apps-execucao.mjs:18, apps-acoes.mjs:26
+719	t	pintor.js (função escala); apps-ajustes.mjs:8 só confere que o ajuste é gravado
+720	x	apps-telas.mjs:34
+721	x	apps-telas.mjs:34
+722	t	apps.js (moveCt e gravaGeo) grava número; sem teste com fórmula de posição
+723	t	só SpaceBetween em apps-telas.mjs:33; demais opções sem teste
+724	t	só Center e Stretch em apps-telas.mjs:33; demais sem teste
+725	x	apps-telas.mjs:33
+726	t	quebra em apps-telas.mjs:33; ignorar o Align (pintor2.js:33) e a direção coluna sem teste
+727	t	só rolagem vertical em apps-telas.mjs:33
+728	x	apps-telas.mjs:33
+729	t	largura mínima em apps-telas.mjs:33; altura mínima sem teste
+730	p	a ordem segue a árvore, mas o arrastar não é bloqueado: moveCt (apps.js) grava X e Y sem efeito
+731	f	o limite do original não é reproduzido; aqui o contêiner aceita tudo
+732	x	apps-telas.mjs:34
+733	x	apps-telas.mjs:34
+734	x	apps-telas.mjs:35-36
+735	p	a mudança vale para todas as linhas (apps-formulas.mjs:9); não há lápis no canto
+736	t	mesa.js:72-73; conferidos dois e imagem (apps-mesa.mjs:14); só título e título/subtítulo/corpo sem teste
+737	f	mesa.js:100 só oferece Campos a formulário e tabela, não a galeria
+738	x	apps-formulas.mjs:9
+739	x	apps-telas.mjs:35
+740	x	apps-telas.mjs:35
+741	x	apps-telas.mjs:36
+742	x	apps-telas.mjs:36
+743	x	apps-telas.mjs:35
+744	x	apps-telas.mjs:36, apps-estilo.mjs:44
+745	x	apps-execucao.mjs:12
+746	t	só Pop em apps-telas.mjs:35; Push sem teste
+747	t	navegação em apps-estilo.mjs:44 e apps-telas.mjs:36; ShowScrollbar sem teste (classicos.js:68)
+748	x	apps-estilo.mjs:44
+749	t	o teste (apps-estilo.mjs:22) só conta as linhas; giro e cor sem teste
+750	x	apps-telas.mjs:35
+751	x	apps-telas.mjs:36
+752	f	o limite do original não é reproduzido; aqui aceita
+753	x	apps-documentos.mjs:8
+754	x	apps-documentos.mjs:7, apps-acoes.mjs:25
+755	x	apps-documentos.mjs:7
+756	x	apps-acoes.mjs:25
+757	x	apps-mesa.mjs:15
+758	x	apps-mesa.mjs:15
+759	x	apps-cartoes.mjs:9
+760	x	apps-cartoes.mjs:16
+761	x	apps-cartoes.mjs:17
+762	x	apps-estilo.mjs:45
+763	p	largura só por lista de colunas; falta arrastar a borda do cartão e redimensionar altura e controle
+764	x	apps-estilo.mjs:45
+765	x	apps-cartoes.mjs:16,19
+766	x	apps-cartoes.mjs:9-11,19
+767	x	apps-cartoes.mjs:16
+768	x	apps-cartoes.mjs:19
+769	t	motor.rs:105; apps-cartoes.mjs:19 confere Unsaved e Updates, não Valid
+770	p	há Error; falta ErrorKind
+771	t	motor.rs:105; falta conferir
+772	x	apps-cartoes.mjs:19
+773	x	apps-acoes.mjs:25
+774	x	apps-documentos.mjs:7-8
+775	t	lista filtrada por outra lista: funciona pelo motor, sem teste
+776	x	apps-acoes.mjs:9
+777	x	apps-estudio.mjs:8,11
+778	t	renomear conferido em apps-estudio.mjs:12; mudança na definição refletida nas instâncias sem teste
+779	t	instância criada por MCP em apps-estudio.mjs:10; inserir pela tela sem teste
+780	x	apps-ajustes.mjs:16
+781	x	apps-estudio.mjs:11
+782	x	apps-estudio.mjs:11
+783	t	saída conferida em apps-ajustes.mjs:18; função de entrada sem teste (acoes.rs, propria)
+784	t	mais.rs:18; ação de componente sem teste
+785	t	acoes.rs (prop_comp e propria); evento de componente sem teste
+786	x	apps-ajustes.mjs:16,18
+787	t	acoes.rs:74; falta conferir
+788	t	acoes.rs:73 (vigia); falta conferir
+789	t	acoes.rs:32 (escopo_app); falta conferir
+790	x	apps-estudio.mjs:11
+791	x	apps-estudio.mjs:14
+792	x	apps-estudio.mjs:14
+793	x	apps-estudio.mjs:14
+794	p	avisa versão nova e atualiza (apps-estudio.mjs:14); as notas da versão não aparecem
+795	x	apps-estudio.mjs:14
+796	r	depende de várias pessoas
+797	x	apps-estudio.mjs:14
+798	t	mais.rs (componentes_exportar e componentes_importar); sem teste
+799	x	apps-estudio.mjs:18
+800	x	apps-ajustes.mjs:13
+801	x	apps-estudio.mjs:18
+802	t	apps-ajustes.mjs:14 só confere a gravação; a fonte nos controles não é conferida
+803	t	vibração em apps-estudio.mjs:18; torção sem conferência própria
+804	x	apps-ajustes.mjs:13
+805	x	apps-ajustes.mjs:13
+806	x	apps-ajustes.mjs:14
+807	x	apps-ajustes.mjs:14
+808	x	apps-ajustes.mjs:7,13
+809	p	App.Theme só expõe primaria, secundaria, fundo e texto (motor.rs:195); falta a paleta. apps-ajustes.mjs:14 usa sem conferir a cor
+810	t	lista, busca e usos em apps-ajustes.mjs:20; Tirar do aplicativo e atualizar sem teste
+811	x	equivalente local (tabelas do Dados): apps-execucao.mjs:17
+812	r	conexões de nuvem
+813	r	conexões de nuvem
+814	r	conexões com credencial só existem com serviços de fora
+815	r	limite de conectores da nuvem
+816	r	fontes de ação são da nuvem
+817	x	apps-execucao.mjs:15
+818	p	Excel e CSV entram por importação (cópia); sem ligação viva com a planilha
+819	r	depende de fonte de nuvem
+820	p	Editar tabela abre o Dados e sai do estúdio
+821	r	não há servidor; a consulta roda local
+822	x	apps-ajustes.mjs:10 (o padrão aqui é sem limite)
+823	p	aviso só no verificador (apps-ajustes.mjs:11); falta o sublinhado azul na fórmula
+824	t	só parte dos operadores em apps-oficina.mjs:43
+825	t	Sort em apps-oficina.mjs:43; SortByColumns só em memória (fxm.rs:197)
+826	r	limite do servidor
+827	r	regra do servidor; aqui aceita dos dois lados
+828	x	apps-acoes.mjs:10
+829	x	apps-estudio.mjs:16, apps-midia.mjs:11
+830	t	botão Usar na tela em estudio.js (painel Mídia); sem teste
+831	p	imagem por https passa (pintor2.js:7), sem teste; PDF por endereço é recusado (pintor2.js:9)
+832	t	imagem por coluna da tabela (mesa.js:73 e pintor2.js:7); sem teste com caminhos
+833	t	foto vai para coleção em apps-midia.mjs:25; Patch na tabela sem teste
+834	t	painel Fluxos em estudio.js; sem teste
+835	f	não dá para criar fluxo dentro do estúdio
+836	t	botão Pôr na fórmula em estudio.js; sem teste
+837	t	motor.rs:218; nenhum teste roda .Run() nem usa a resposta (apps-oficina.mjs:35 só exporta)
+838	f	o painel não edita, atualiza nem remove fluxo
+839	p	faltam Planos, Hub de IA e Power Platform na página inicial
+840	x	apps-oficina.mjs:40
+841	x	apps-oficina.mjs:40
+842	x	apps-oficina.mjs:39
+843	r	depende de nuvem
+844	p	só Tablet e Telefone ao criar (apps.js:27); falta Responsivo
+845	x	apps-oficina.mjs:9-10 (por CSV)
+846	x	apps-oficina.mjs:9-10
+847	r	depende de fonte de nuvem
+848	r	depende de fonte de nuvem
+849	x	equivalente local: apps-documentos.mjs:11
+850	p	só a partir de planilha; não desenha tabelas novas no fluxo
+851	p	abrir, editar e detalhes em apps-oficina.mjs:39-41; falta filtrar por dono
+852	x	apps-documentos.mjs:15
+853	r	depende de nuvem
+854	x	apps-ajustes.mjs:7-8, apps-oficina.mjs:41
+855	t	ícone e cores em apps-ajustes.mjs:8; Imagem própria sem teste (estudio2.js:22)
+856	t	oficina.js:52; salvar sozinho sem teste
+857	x	apps-ajustes.mjs:10
+858	r	telemetria de nuvem
+859	x	apps-oficina.mjs:31
+860	r	depende de nuvem
+861	t	mod.rs:253; falta conferir
+862	x	apps-ajustes.mjs:7-8
+863	x	apps-ajustes.mjs:7-8, apps-formulas.mjs:21
+864	t	pintor.js (escala); só a gravação é conferida (apps-ajustes.mjs:8)
+865	p	a chave cai junto com a outra (apps-ajustes.mjs:7, apps-estudio.mjs:29), mas a execução não a usa
+866	x	apps-oficina.mjs:33
+867	f	a chave é gravada (estudio2.js:24) e nada a usa
+868	x	apps-modelo.mjs:23
+869	p	abas e busca em apps-ajustes.mjs:7; modernos, enter_aceita, erros_formula e topo_esquerda não têm efeito no código
+870	p	há sessão e copiar (apps-oficina.mjs:29); falta a versão do estúdio
+871	r	depende de nuvem
+872	x	apps-mesa.mjs:32
+873	x	apps-oficina.mjs:20-21
+874	x	apps-oficina.mjs:21
+875	x	apps-oficina.mjs:20,33
+876	p	grava direto; versão só quando pedida ou a cada dois minutos
+877	x	apps-oficina.mjs:15
+878	x	apps-mesa.mjs:32
+879	p	formato próprio .soapp (apps-documentos.mjs:14), não .msapp
+880	p	abre só .soapp, não .msapp
+881	x	apps-oficina.mjs:13-14
+882	r	depende de várias pessoas ou nuvem
+883	x	apps-oficina.mjs:15
+884	x	apps-oficina.mjs:15
+885	x	apps-oficina.mjs:35
+886	x	apps-oficina.mjs:36-37
+887	x	apps-oficina.mjs:18
+888	p	abre em quadro no aplicativo de modelo (apps-modelo.mjs:23); falta a cor de carregamento
+889	r	compartilhar exige várias pessoas
+890	r	compartilhar exige várias pessoas
+891	r	compartilhar exige várias pessoas
+892	r	compartilhar exige várias pessoas
+893	r	compartilhar exige várias pessoas
+894	r	compartilhar exige várias pessoas
+895	x	apps-estudio.mjs:23
+896	t	excluir em apps-estudio.mjs:23; editar sem teste
+897	x	apps-estudio.mjs:23
+898	r	depende de várias pessoas
+899	r	depende de várias pessoas
+900	r	depende de várias pessoas
+901	r	depende de várias pessoas
+902	r	edição simultânea exige várias pessoas
+903	r	depende de várias pessoas
+904	x	apps-formulas.mjs:29
+905	x	apps-ajustes.mjs:11, apps-formulas.mjs:29
+906	x	apps-ajustes.mjs:11
+907	x	apps-ajustes.mjs:11
+908	x	apps-ajustes.mjs:11
+909	t	mod.rs:246; falta conferir
+910	t	mod.rs:246; falta conferir
+911	p	mod.rs:246; gráfico sem rótulos não é acusado porque false é o padrão e não fica gravado; resto sem teste
+912	t	mod.rs:246; falta conferir
+913	t	mod.rs:246; falta conferir
+914	t	mod.rs:238 (dica para TelaN); falta conferir
+915	t	mod.rs:246; falta conferir
+916	x	apps-ajustes.mjs:11
+917	t	mod.rs:246; falta conferir
+918	f	não existe
+919	p	o monitor é painel da execução, sem aba própria
+920	x	apps-oficina.mjs:24
+921	x	apps-oficina.mjs:25
+922	x	apps-oficina.mjs:24
+923	x	equivalente local (versão publicada com monitor): apps-oficina.mjs:18,24,31
+924	x	apps-oficina.mjs:27
+925	x	apps-oficina.mjs:28
+926	r	depende de várias pessoas ou nuvem
+927	r	depende de várias pessoas ou nuvem
+928	p	aba Desempenho em apps-oficina.mjs:27; faltam taxa de abertura, sessões e histórico
+929	r	depende de nuvem
+930	x	apps-estudio.mjs:21 (roda por MCP)
+931	x	apps-estudio.mjs:21
+932	x	apps-estudio.mjs:21, apps-ajustes.mjs:22
+933	t	apps.js (gravar) e estudio2.js:65; gravar e regravar sem teste
+934	x	apps-ajustes.mjs:22
+935	x	apps-ajustes.mjs:22
+936	x	apps-estudio.mjs:21
+937	x	apps-ajustes.mjs:22
+938	r	depende de nuvem
+939	t	mais.rs (testes_rodar); OnTestCaseStart é usado em apps-estudio.mjs:21 sem conferir o efeito
+940	t	mais.rs (testes_rodar); falta conferir
+941	f	os limites do original não são reproduzidos; aqui não recusa
+942	x	apps-estudio.mjs:26, apps-ajustes.mjs:24
+943	t	Copiar código sem teste
+944	x	apps-estudio.mjs:26
+945	x	apps-ajustes.mjs:24
+946	x	apps-documentos.mjs:14
+947	r	depende de nuvem
+948	a	depende de IA
+949	a	depende de IA
+950	a	depende de IA (há edição ao vivo por MCP)
+951	a	depende de IA
+952	a	depende de IA
+953	a	depende de IA
+954	a	depende de IA
+955	a	depende de IA
+956	a	depende de IA
+957	a	depende de IA
+958	a	depende de IA
+959	x	apps-acoes.mjs:13
+960	t	apps-acoes.mjs:24 só confere que é true ou false
+961	r	celular ou nuvem
+962	r	celular ou nuvem
+963	r	celular ou nuvem
+964	r	celular ou nuvem
+965	f	o menu Inserir não tem filtro de controles nativos
+966	r	celular ou nuvem
+967	f	a câmera existe, mas não há abrir aplicativo por QR
+968	r	celular ou nuvem
+969	r	celular ou nuvem
+970	r	celular ou nuvem

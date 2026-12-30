@@ -1,0 +1,10 @@
+target/
+node_modules/
+tests/**/saida*/
+# Executáveis: passam do limite de 100 MB do GitHub
+pronto/
+# Sobras do makecab
+/setup.inf
+/setup.rpt
+__pycache__/
+*.pyc

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<g data-color="#e8484a" data-material="gloss"><rect x="80" y="18" width="166" height="60" rx="22"/></g>
+<g data-color="#e8484a" data-material="gloss"><rect x="80" y="98" width="166" height="60" rx="22"/></g>
+<g data-color="#e8484a" data-material="gloss"><rect x="80" y="178" width="166" height="60" rx="22"/></g>
+<g data-color="#ff9c96" data-material="gloss"><circle cx="38" cy="48" r="29"/></g>
+<g data-color="#ffc552" data-material="gloss"><circle cx="38" cy="128" r="29"/></g>
+<g data-color="#ff9c96" data-material="gloss"><circle cx="38" cy="208" r="29"/></g>
+</svg>

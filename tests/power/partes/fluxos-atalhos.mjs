@@ -1,0 +1,21 @@
+// Teclado do designer de desktop: executar, pausar, passos, pontos, busca, desfazer, abrir subfluxo e ordem.
+import { parte, assert } from '../comum.mjs';
+import { base } from './fluxos-base.mjs';
+await parte('fluxos', 'atalhos', async t => {
+  const { page, ok, preenche, ate, calma, shot } = t, { f, fluxo } = base(t), lin = i => page.locator('.dk-l').nth(i), P = (tipo, params = {}, x = {}) => ({ tipo, params, ...x }), k = async x => { await page.keyboard.press(x); await calma(); }, acs = async () => (await fluxo('Teclas')).desk.subs[0].acoes, conta = n => ate(async () => (await page.locator('.dk-l').count()) === n, n + ' linhas');
+  const pausa = () => page.locator('.faixa-r', { hasText: 'Pausado' }).waitFor(), fim = () => page.locator('.faixa-r').waitFor({ state: 'detached' }), vale = (v, x) => ate(async () => (await page.locator(`[data-variavel="${v}"] .v`).innerText().catch(() => '')) === x, `${v} = ${x}`), onde = i => ate(async () => (await lin(i).getAttribute('class')).includes('onde'), 'parou na linha ' + (i + 1));
+  await f('criar', { nome: 'Teclas', desk: true }); await f('desk_subfluxo', { fluxo: 'Teclas', nome: 'Fecha' }); await f('desk_adicionar', { fluxo: 'Teclas', sub: 'Fecha', acoes: [P('aumentar', { para: 'Total', por: '10' }), P('aumentar', { para: 'Total', por: '1' })] }); await f('desk_adicionar', { fluxo: 'Teclas', sub: 'Main', acoes: [P('definir', { para: 'Total', valor: '1' }), P('aumentar', { para: 'Total', por: '1' }), P('sub', { sub: 'Fecha' }), P('esperar', { segundos: '3' }), P('definir', { para: 'Fim', valor: '%Total%' })] });
+  await page.reload(); await page.locator('[data-aba=desktop]').click(); await page.locator('[data-doc=Teclas]').click(); await lin(4).waitFor(); await calma();
+  // F9 marca o ponto; F5 roda até ele; F11 passa por cima; F10 entra; Shift+F11 sai
+  await lin(1).click(); await k('F9'); await page.locator('.dk-p.sim').waitFor(); await k('F5'); await pausa(); await onde(1); await k('F11'); await vale('Total', '2'); await onde(2); await k('F10'); await page.locator('[data-sub=Fecha][aria-selected=true]').waitFor(); await onde(0); await k('Shift+F11'); await page.locator('[data-sub=Main][aria-selected=true]').waitFor(); await onde(3); await vale('Total', '13'); await shot('atalhos-passo');
+  // F5 continua; Ctrl+Pause pausa; Shift+F5 para
+  await k('F5'); await page.locator('.faixa-r', { hasText: 'Em execução' }).waitFor(); await k('Control+Pause'); await pausa(); await k('Shift+F5'); await fim();
+  // Alt+F5 roda a partir da linha escolhida
+  await lin(4).click(); await k('Alt+F5'); await fim(); await ate(async () => { const e = (await f('execucoes', { fluxo: 'Teclas', n: 1 }))[0]; return e.estado !== 'executando' && (await f('execucao', { fluxo: 'Teclas', id: e.id })).passos.length === 1; }, 'só a última ação rodou');
+  // ordem, desfazer e refazer, busca, ir para linha, abrir subfluxo
+  await lin(1).click(); await k('Alt+Shift+ArrowUp'); await ate(async () => (await acs())[0].tipo === 'aumentar', 'subiu'); await k('Control+z'); await ate(async () => (await acs())[0].tipo === 'definir', 'desfez'); await k('Control+y'); await ate(async () => (await acs())[0].tipo === 'aumentar', 'refez'); await lin(0).click(); await k('Alt+Shift+ArrowDown'); await ate(async () => (await acs())[1].tipo === 'aumentar', 'desceu');
+  await lin(0).click(); await k('Control+d'); await conta(6); await k('Control+a'); assert((await page.locator('.dk-l.sel').count()) === 6, 'tudo escolhido'); await lin(1).click(); await k('Delete'); await conta(5);
+  await lin(2).click(); await k('Control+b'); await page.locator('[data-sub=Fecha][aria-selected=true]').waitFor(); await page.locator('[data-sub=Main]').click(); await k('Control+f'); await page.getByLabel('Procurar no fluxo').fill('Fim'); await page.locator('.dk-lado .prob').first().waitFor(); await lin(0).click(); await k('Control+g'); await preenche({ n: 4 }); await ok(); await ate(async () => (await lin(3).getAttribute('aria-selected')) === 'true', 'linha 4');
+  // Ctrl+S guarda uma versão com o que está na tela
+  const n = (await f('versoes', { fluxo: 'Teclas' })).versoes.length; await k('Control+s'); await ate(async () => (await f('versoes', { fluxo: 'Teclas' })).versoes.length === n + 1, 'versão guardada');
+}, { allowErrors: ['400'] });

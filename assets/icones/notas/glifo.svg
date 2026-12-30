@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<g data-color="#e2485c" data-material="satin"><rect x="190" y="40" width="56" height="50" rx="12"/></g>
+<g data-color="#3fae6a" data-material="satin"><rect x="190" y="102" width="56" height="50" rx="12"/></g>
+<g data-color="#3f8ee8" data-material="satin"><rect x="190" y="164" width="56" height="50" rx="12"/></g>
+<g data-color="#f5982a" data-material="gloss"><rect x="22" y="12" width="196" height="232" rx="26"/></g>
+<g data-color="#9b4f00" data-material="satin"><path d="M48 12H74V244H48A26 26 0 0 1 22 218V38A26 26 0 0 1 48 12Z"/></g>
+<g data-color="#ffffff" data-material="white"><rect x="100" y="52" width="90" height="66" rx="12"/></g>
+</svg>

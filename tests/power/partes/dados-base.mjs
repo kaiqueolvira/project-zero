@@ -1,0 +1,9 @@
+// Esquema de exemplo criado pelo MCP: clientes, produtos e pedidos com relações, fórmula e acumulada.
+export async function esquema({ mcp, page }) {
+  await mcp.tool('tabela_salvar', { rotulo: 'Cliente', plural: 'Clientes', colunas: [{ rotulo: 'E-mail', tipo: 'email', unica: true }, { rotulo: 'Cidade', tipo: 'texto' }, { rotulo: 'Status', tipo: 'escolha', opcoes: [{ rotulo: 'Ativo', cor: '#00b894' }, { rotulo: 'Bloqueado', cor: '#ec4647' }] }, { rotulo: 'Limite', tipo: 'moeda', min: 0 }] });
+  await mcp.tool('tabela_salvar', { rotulo: 'Pedido', plural: 'Pedidos', principal: 'Número', colunas: [{ rotulo: 'Número', tipo: 'autonumeracao', mascara: 'PED-{SEQ:0000}' }, { rotulo: 'Cliente', tipo: 'pesquisa', tabela: 'cliente', ao_excluir: 'restringir' }, { rotulo: 'Data', tipo: 'data' }, { rotulo: 'Valor', tipo: 'moeda' }, { rotulo: 'Desconto', tipo: 'percentual' }, { rotulo: 'Líquido', tipo: 'formula', formula: 'valor * (1 - desconto)', formato: 'R$ #,##0.00' }] });
+  await mcp.tool('coluna_salvar', { tabela: 'cliente', coluna: { rotulo: 'Total comprado', tipo: 'acumulada', tabela: 'pedido', op: 'soma', coluna: 'valor' } });
+  const c = (await mcp.tool('salvar_varios', { tabela: 'cliente', registros: [['Ana Lima', 'ana@exemplo.com', 'Recife', 'Ativo', 5000], ['Bruno Sá', 'bruno@exemplo.com', 'Olinda', 'Ativo', 1000], ['Carla Dias', 'carla@exemplo.com', 'Recife', 'Bloqueado', 0]].map(([nome, e_mail, cidade, status, limite]) => ({ valores: { nome, e_mail, cidade, status, limite } })) })).ids;
+  const p = (await mcp.tool('salvar_varios', { tabela: 'pedido', registros: [['Ana Lima', '2026-01-10', 1000, 0.1], ['Ana Lima', '15/02/2026', 500, 0], ['Bruno Sá', '2026-02-20', 250.5, 0.2]].map(([cliente, data, valor, desconto]) => ({ valores: { cliente, data, valor, desconto } })) })).ids;
+  await page.reload(); await page.waitForSelector('[data-tab=cliente]'); return { c, p };
+}

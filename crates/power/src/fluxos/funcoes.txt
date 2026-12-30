@@ -1,0 +1,147 @@
+# Fluxo
+variables(nome)|Valor de uma variável
+outputs(ação)|Saída completa de uma ação
+body(ação)|Resultado de uma ação
+actions(ação)|Situação, entradas e saídas de uma ação
+action()|A própria ação que está rodando
+triggerOutputs()|Saída completa do gatilho
+triggerBody()|Dados que o gatilho recebeu
+trigger()|O gatilho, com nome, horários e saída
+items(laço)|Item atual de um laço
+item()|Item atual da lista ou do laço de dentro
+iterationIndexes(laço)|Número da volta em Repetir até, a partir de 0
+result(escopo)|Resultado das ações de um escopo ou laço
+parameters(nome)|Variável de ambiente ou entrada do gatilho
+workflow()|Dados do fluxo e desta execução
+formDataValue(ação, campo)|Um valor de formulário na saída da ação
+formDataMultiValues(ação, campo)|Todos os valores de um campo de formulário
+multipartBody(ação, índice)|Uma parte da saída em partes
+triggerFormDataValue(campo)|Um valor de formulário recebido pelo gatilho
+triggerFormDataMultiValues(campo)|Todos os valores de um campo recebido
+triggerMultipartBody(índice)|Uma parte do corpo recebido
+# Texto
+concat(valor1, valor2, ...)|Junta textos ou listas
+substring(texto, início, tamanho)|Trecho por posição e tamanho
+slice(texto, início, fim)|Trecho entre duas posições
+replace(texto, antigo, novo)|Troca um trecho por outro
+toLower(texto)|Tudo em minúsculas
+toUpper(texto)|Tudo em maiúsculas
+trim(texto)|Tira espaços das pontas
+trimByteOrderMark(conteúdo)|Tira a marca do início de um arquivo de texto
+length(texto ou lista)|Quantidade de letras ou de itens
+split(texto, separador)|Divide um texto em lista
+join(lista, separador)|Junta uma lista em um texto
+contains(coleção, valor)|Diz se contém
+startsWith(texto, busca)|Diz se começa com
+endsWith(texto, busca)|Diz se termina com
+indexOf(texto, busca)|Posição da primeira vez, ou -1
+lastIndexOf(texto, busca)|Posição da última vez, ou -1
+nthIndexOf(texto, busca, qual)|Posição da enésima vez, ou -1
+formatNumber(número, formato, idioma)|Número em texto. Ex.: C2, N0, P1, 0.00
+guid()|Identificador único
+# Lógica
+if(condição, se sim, se não)|Escolhe entre dois valores
+equals(a, b)|Iguais
+strongEquals(a, b)|Iguais e do mesmo tipo
+and(a, b, ...)|Todos verdadeiros
+or(a, b, ...)|Algum verdadeiro
+not(valor)|O contrário
+greater(a, b)|a maior que b
+greaterOrEquals(a, b)|a maior ou igual a b
+less(a, b)|a menor que b
+lessOrEquals(a, b)|a menor ou igual a b
+empty(valor)|Vazio
+coalesce(a, b, ...)|Primeiro valor que não é nulo
+# Número
+add(a, b)|Soma
+sub(a, b)|Subtração
+mul(a, b)|Multiplicação
+div(a, b)|Divisão; entre inteiros, o resultado é inteiro
+mod(a, b)|Resto da divisão
+pow(base, expoente)|Potência
+min(a, b, ...)|Menor valor
+max(a, b, ...)|Maior valor
+round(número, casas)|Arredonda
+rand(mínimo, máximo)|Inteiro ao acaso; o máximo fica de fora
+range(início, quantidade)|Lista de números em sequência
+int(valor)|Texto em inteiro
+float(valor, idioma)|Texto em número
+decimal(valor)|Texto em número decimal
+isInt(texto)|Diz se é inteiro
+isFloat(texto, idioma)|Diz se é número
+# Data
+utcNow(formato)|Agora, em UTC
+now(formato)|Agora, na hora deste computador
+addDays(data, dias, formato)|Soma dias
+addHours(data, horas, formato)|Soma horas
+addMinutes(data, minutos, formato)|Soma minutos
+addSeconds(data, segundos, formato)|Soma segundos
+addToTime(data, quanto, unidade, formato)|Soma um período: Second, Minute, Hour, Day, Week, Month, Year
+subtractFromTime(data, quanto, unidade, formato)|Tira um período
+getFutureTime(quanto, unidade, formato)|Agora mais um período
+getPastTime(quanto, unidade, formato)|Agora menos um período
+formatDateTime(data, formato, idioma)|Data em texto. Ex.: dd/MM/yyyy HH:mm
+parseDateTime(texto, idioma, formato)|Texto em data
+convertFromUtc(data, fuso, formato)|De UTC para um fuso
+convertToUtc(data, fuso, formato)|De um fuso para UTC
+convertTimeZone(data, origem, destino, formato)|De um fuso para outro
+startOfDay(data, formato)|Começo do dia
+startOfHour(data, formato)|Começo da hora
+startOfMonth(data, formato)|Começo do mês
+dayOfWeek(data)|Dia da semana; domingo é 0
+dayOfMonth(data)|Dia do mês
+dayOfYear(data)|Dia do ano
+dateDifference(início, fim)|Diferença entre datas
+formatTimeSpan(intervalo, formato, idioma)|Duração em texto. Ex.: hh\:mm
+ticks(data)|Tiques de 100 nanossegundos
+# Lista
+first(lista)|Primeiro item
+last(lista)|Último item
+skip(lista, quantos)|Pula os primeiros
+take(lista, quantos)|Fica com os primeiros
+union(a, b, ...)|Junta sem repetir
+intersection(a, b, ...)|Só o que está em todas
+createArray(a, b, ...)|Cria uma lista
+sort(lista, campo)|Ordena
+reverse(lista)|Inverte a ordem
+chunk(texto ou lista, tamanho)|Divide em pedaços iguais
+# Conversão
+string(valor)|Em texto
+json(texto)|JSON ou XML em objeto
+parse(texto)|O mesmo que json
+xml(objeto)|Objeto em XML
+bool(valor)|Em verdadeiro ou falso
+array(valor)|Lista com um item
+base64(valor)|Codifica em base64
+encodeBase64(valor)|O mesmo que base64
+base64ToString(texto)|Base64 em texto
+decodeBase64(texto)|O mesmo que base64ToString
+base64ToBinary(texto)|Base64 em conteúdo de arquivo
+base64ToJson(texto)|Base64 em objeto
+binary(texto)|Texto em conteúdo de arquivo
+dataUri(valor)|Em URI de dados
+dataUriToBinary(texto)|URI de dados em conteúdo de arquivo
+dataUriToString(texto)|URI de dados em texto
+decodeDataUri(texto)|O mesmo que dataUriToBinary
+uriComponent(texto)|Prepara um texto para ir no endereço
+encodeUriComponent(texto)|O mesmo que uriComponent
+uriComponentToString(texto)|Desfaz uriComponent
+decodeUriComponent(texto)|O mesmo que uriComponentToString
+uriComponentToBinary(texto)|Desfaz uriComponent em conteúdo de arquivo
+# Endereço
+uriHost(endereço)|Servidor
+uriPath(endereço)|Caminho
+uriPathAndQuery(endereço)|Caminho e consulta
+uriPort(endereço)|Porta
+uriQuery(endereço)|Consulta
+uriScheme(endereço)|Esquema
+# Objeto e XML
+setProperty(objeto, propriedade, valor)|Define uma propriedade
+addProperty(objeto, propriedade, valor)|Acrescenta uma propriedade nova
+removeProperty(objeto, propriedade)|Tira uma propriedade
+mergeObjects(a, b, ...)|Junta objetos, por dentro também
+xpath(xml, consulta)|Consulta um XML
+encodeXmlName(nome)|Prepara um nome de elemento XML
+decodeXmlName(nome)|Desfaz encodeXmlName
+encodeXmlValue(valor)|Prepara um valor para XML
+decodeXmlValue(valor)|Desfaz encodeXmlValue

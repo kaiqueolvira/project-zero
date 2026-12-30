@@ -1,0 +1,3 @@
+# Junta faixas de prints numa imagem só: python monta.py saida.png y0 y1 a.png b.png ...
+import sys; from PIL import Image
+o,a,b,*f=sys.argv[1:]; a=int(a); b=int(b); im=[Image.open(x).convert('RGB').crop((0,a,1280,b)) for x in f]; m=Image.new('RGB',(1280,(b-a+6)*len(im)),'#f0f'); [m.paste(x,(0,i*(b-a+6))) for i,x in enumerate(im)]; m.save(o)

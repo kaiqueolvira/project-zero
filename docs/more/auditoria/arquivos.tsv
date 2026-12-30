@@ -1,0 +1,149 @@
+Navegação	Meus arquivos com pastas	existe		https://techcommunity.microsoft.com/blog/onedriveblog/unveiling-the-next-generation-of-onedrive/3935612	'Ir para ' + n	getByTitle('Ir para Meus arquivos')
+Navegação	Início com arquivos recentes	existe		https://techcommunity.microsoft.com/blog/onedriveblog/unveiling-the-next-generation-of-onedrive/3935612	{ tipo: 'recentes' }	'recentes'); await page
+Navegação	Favoritos	existe		https://techcommunity.microsoft.com/t5/microsoft-onedrive-blog/feature-deep-dive-favorites-and-shortcuts-in-onedrive/ba-p/3960478	{ tipo: 'favoritos' }	'favoritos'); await page
+Navegação	Sugestões Para você	existe	pela pasta da equipe	https://techcommunity.microsoft.com/blog/onedriveblog/unveiling-the-next-generation-of-onedrive/3935612	Para você	'.comp', { hasText: 'novo.txt' }
+Navegação	Arquivos por reunião	existe	reuniões da Agenda	https://techcommunity.microsoft.com/blog/onedriveblog/unveiling-the-next-generation-of-onedrive/3935612	reuniao	'só reunião com arquivo'
+Navegação	Arquivos por pessoa	existe	pela pasta da equipe	https://techcommunity.microsoft.com/blog/onedriveblog/unveiling-the-next-generation-of-onedrive/3935612	Mudado por	'só do Beto'
+Navegação	Compartilhados comigo	existe	pela pasta da equipe	https://support.microsoft.com/en-us/onedrive/see-files-shared-with-you-in-onedrive	Compartilhados	'Da equipe, para entrar'
+Navegação	Bibliotecas da equipe	existe	pela pasta da equipe	https://techcommunity.microsoft.com/blog/onedriveblog/onedrive-just-got-a-major-upgrade-new-copilot-capabilities-simpler-sharing-and-s/4565995	biblioteca	'Obra/a.txt'
+Navegação	Atalho para pasta compartilhada	existe	pela pasta da equipe	https://support.microsoft.com/en-us/onedrive/add-shortcuts-to-shared-folders-in-onedrive	R('equipe_entrar', 'Entrar em item compartilhado'	'entrou'
+Navegação	Visão Mídia (só fotos, vídeos e áudios)	existe		https://techcommunity.microsoft.com/t5/microsoft-onedrive-blog/unveiling-the-newest-onedrive-capabilities/ba-p/4122898	f == "midia"	visão mídia
+Novo e enviar	Nova pasta	existe		https://support.microsoft.com/en-gb/office/upload-files-and-folders-in-onedrive-work-or-school-5bd927ad-d186-495c-93e8-7ca116fe7b83	'Nova pasta'	'pasta'); await escolhe
+Novo e enviar	Novo documento Word	existe		https://support.microsoft.com/en-gb/office/upload-files-and-folders-in-onedrive-work-or-school-5bd927ad-d186-495c-93e8-7ca116fe7b83	'novo_word'	abre de volta
+Novo e enviar	Nova planilha Excel	existe		https://support.microsoft.com/en-gb/office/upload-files-and-folders-in-onedrive-work-or-school-5bd927ad-d186-495c-93e8-7ca116fe7b83	'novo_excel'	abre de volta
+Novo e enviar	Nova apresentação PowerPoint	existe		https://support.microsoft.com/en-gb/office/upload-files-and-folders-in-onedrive-work-or-school-5bd927ad-d186-495c-93e8-7ca116fe7b83	'novo_ppt'	abre de volta
+Novo e enviar	Criar a partir de modelo	existe		https://techcommunity.microsoft.com/t5/microsoft-onedrive-blog/unveiling-the-newest-onedrive-capabilities/ba-p/4122898	cmd("modelos"	do meu modelo
+Novo e enviar	Enviar arquivos	existe		https://support.microsoft.com/en-us/sharepoint/documents-and-library/upload-files-and-folders-to-a-library	'Enviar arquivos'	'enviar'); await page
+Novo e enviar	Enviar pasta inteira	existe		https://support.microsoft.com/en-us/sharepoint/documents-and-library/upload-files-and-folders-to-a-library	'enviar_pasta'	pasta com a de dentro
+Novo e enviar	Arrastar do Windows para enviar	existe		https://support.microsoft.com/en-us/sharepoint/documents-and-library/upload-files-and-folders-to-a-library	webkitGetAsEntry	pasta solta
+Novo e enviar	Arquivo repetido: substituir	existe	O antigo fica como versão	https://support.microsoft.com/en-us/onedrive/fix-problems-uploading-files-on-the-onedrive-website	'Trocar e guardar o atual como versão'	'versão'); await escolhe
+Novo e enviar	Arquivo repetido: ficar com os dois	existe		https://support.microsoft.com/en-us/onedrive/fix-problems-uploading-files-on-the-onedrive-website	'Ficar com os dois'	'ficar com os dois'
+Novo e enviar	Pedir arquivos a outras pessoas	existe	pela pasta da equipe	https://support.microsoft.com/en-us/onedrive/create-a-file-request	'eq_pedir', 'Pedir arquivos'	'pedido chega'
+Visões	Visão em lista	existe		https://support.microsoft.com/en-us/onedrive/change-views-on-the-onedrive-website	'Lista ou grade'	page.locator('tr[data-k]').nth(3).waitFor()
+Visões	Visão em blocos com miniatura	existe		https://support.microsoft.com/en-us/onedrive/change-views-on-the-onedrive-website	'Lista ou grade'	page.locator('.q').nth(5)
+Visões	Lista compacta	existe		https://support.microsoft.com/en-us/onedrive/change-views-on-the-onedrive-website	'compacta'	await espera(async () => await h() < h0 - 8, 'compacta')
+Visões	Ordenar por nome, data e tamanho	existe		https://support.microsoft.com/en-us/onedrive/change-views-on-the-onedrive-website	'Ordenar por '	'ordem por tamanho'
+Visões	Reorganizar em ordem manual	existe		https://support.microsoft.com/en-us/onedrive/change-views-on-the-onedrive-website	cmd("ordenar_mao"	arrastar para reordenar
+Busca e filtros	Buscar pelo nome e pelo conteúdo	existe		https://techcommunity.microsoft.com/blog/onedriveblog/enhanced-onedrive-search-experience-new-features-to-boost-productivity/4260347	'Buscar nome ou conteúdo'	'busca no conteúdo'
+Busca e filtros	Filtrar por tipo de arquivo	existe		https://techcommunity.microsoft.com/blog/onedriveblog/enhanced-onedrive-search-experience-new-features-to-boost-productivity/4260347	fn do_tipo	tipo procura dentro
+Busca e filtros	Filtrar por data	existe		https://techcommunity.microsoft.com/blog/onedriveblog/enhanced-onedrive-search-experience-new-features-to-boost-productivity/4260347	Últimos 7 dias	data antiga
+Busca e filtros	Escolher onde buscar (tudo ou pasta atual)	existe		https://techcommunity.microsoft.com/blog/onedriveblog/enhanced-onedrive-search-experience-new-features-to-boost-productivity/4260347	Onde buscar	'em tudo'
+Busca e filtros	Ver a pasta de cada resultado	existe		https://techcommunity.microsoft.com/blog/onedriveblog/enhanced-onedrive-search-experience-new-features-to-boost-productivity/4260347	i.trecho].filter(Boolean)	[data-k="P/nota.txt"] small
+Busca e filtros	Filtrar por quem criou ou mudou	existe	pela pasta da equipe	https://techcommunity.microsoft.com/blog/onedriveblog/enhanced-onedrive-search-experience-new-features-to-boost-productivity/4260347	Mudado por	'só do Beto'
+Organizar	Renomear	existe		https://support.microsoft.com/en-us/onedrive/sort-rename-or-move-photos-and-files-in-onedrive	R('renomear', 'Renomear'	'renomear');
+Organizar	Mover para	existe		https://support.microsoft.com/en-us/onedrive/sort-rename-or-move-photos-and-files-in-onedrive	'Mover para'	'mover para'
+Organizar	Copiar para	existe		https://support.microsoft.com/en-us/sharepoint/libraries/move-or-copy-files-in-sharepoint	'copiar_para'	copiar para
+Organizar	Marcar como favorito	existe		https://techcommunity.microsoft.com/t5/microsoft-onedrive-blog/feature-deep-dive-favorites-and-shortcuts-in-onedrive/ba-p/3960478	R('favorito', 'Favorito'	'favorito'); await c('etiquetas')
+Organizar	Cor da pasta	existe		https://techcommunity.microsoft.com/blog/onedriveblog/unveiling-the-next-generation-of-onedrive/3935612	'cor_pasta'	cor na tela
+Organizar	Marcar vários itens	existe		https://support.microsoft.com/en-us/accessibility/onedrive/keyboard-shortcuts-for-onedrive-for-work-or-school	'Marcar tudo'	1 marcado(s)
+Organizar	Menu do botão direito	existe		https://support.microsoft.com/en-us/accessibility/onedrive/keyboard-shortcuts-for-onedrive-for-work-or-school	menuDe = 	duplicar no menu
+Baixar e abrir	Baixar arquivo	existe		https://support.microsoft.com/en-us/onedrive/download-files-and-folders-from-onedrive-or-sharepoint	R('baixar', 'Baixar'	'P.zip', 'baixar'
+Baixar e abrir	Baixar vários ou uma pasta em zip	existe		https://support.microsoft.com/en-us/onedrive/download-files-and-folders-from-onedrive-or-sharepoint	R('baixar', 'Baixar'	'pasta em zip'
+Baixar e abrir	Abrir no aplicativo	existe		https://techcommunity.microsoft.com/blog/onedriveblog/unveiling-the-next-generation-of-onedrive/3935612	'abrir_app'	abre no app
+Detalhes	Painel de detalhes	existe		https://support.microsoft.com/en-us/onedrive/see-comments-and-activity-on-your-onedrive-files	R('detalhes', 'Detalhes'	waitFor({ state: 'hidden' })
+Detalhes	Prévia do arquivo no painel	existe		https://support.microsoft.com/en-us/onedrive/see-comments-and-activity-on-your-onedrive-files	class: 'pv'	.det img.pv
+Detalhes	Atividade do arquivo	existe		https://support.microsoft.com/en-us/onedrive/see-comments-and-activity-on-your-onedrive-files	cmd("atividade"	segue o nome
+Detalhes	Quem tem acesso	existe	pela pasta da equipe	https://support.microsoft.com/en-us/onedrive/see-comments-and-activity-on-your-onedrive-files	Acesso de 	Acesso de Beto
+Detalhes	Comentários no arquivo	existe	pela pasta da equipe	https://support.microsoft.com/en-us/onedrive/see-comments-and-activity-on-your-onedrive-files	'eq_comentar', 'Comentar'	'conversa no Beto'
+Versões	Ver o histórico de versões	existe		https://support.microsoft.com/en-us/onedrive/restore-a-previous-version-of-a-file-stored-in-onedrive	'Baixar versão'	'versão antiga'
+Versões	Restaurar uma versão	existe		https://support.microsoft.com/en-us/onedrive/restore-a-previous-version-of-a-file-stored-in-onedrive	'Restaurar versão'	'restaurar versão'
+Versões	Excluir uma versão	existe		https://support.microsoft.com/en-us/office/view-the-version-history-of-an-item-or-file-in-a-list-or-library-53262060-5092-424d-a50b-c798b0ec32b1	'Apagar versão'	'apagar versão'
+Lixeira	Excluir para a lixeira	existe		https://support.microsoft.com/en-us/onedrive/restore-your-onedrive-files	R('excluir', 'Excluir'	'excluir pasta'
+Lixeira	Restaurar da lixeira	existe		https://support.microsoft.com/en-us/onedrive/restore-your-onedrive-files	R('restaurar', 'Restaurar'	'restaurar'); await page
+Lixeira	Excluir de vez	existe		https://support.microsoft.com/en-us/onedrive/manage-your-onedrive-for-work-or-school-storage	'Apagar de vez'	'apagar de vez'
+Lixeira	Esvaziar a lixeira	existe		https://support.microsoft.com/en-us/onedrive/manage-your-onedrive-for-work-or-school-storage	'Esvaziar lixeira'	'esvaziar');
+Lixeira	Limpeza automática depois de 30 dias	existe		https://support.microsoft.com/en-us/onedrive/restore-your-onedrive-files	cmd("tique"	limpeza sozinha
+Lixeira	Voltar tudo a uma data anterior	existe		https://support.microsoft.com/en-us/onedrive/restore-your-onedrive	cmd("voltar_data"	volta pela tela
+Visualizadores	Ver imagem	existe		https://techcommunity.microsoft.com/t5/microsoft-onedrive-blog/introducing-new-capabilities-for-file-viewer-in-microsoft-365/ba-p/4089244	'Abrir ' + i.nome	.visor img
+Visualizadores	Tocar vídeo e áudio	existe		https://techcommunity.microsoft.com/t5/microsoft-onedrive-blog/introducing-new-capabilities-for-file-viewer-in-microsoft-365/ba-p/4089244	audio: midia	vídeo toca
+Visualizadores	Ver PDF	existe		https://techcommunity.microsoft.com/t5/microsoft-onedrive-blog/introducing-new-capabilities-for-file-viewer-in-microsoft-365/ba-p/4089244	cmd("pdf_pagina"	a página tem o texto desenhado
+Visualizadores	Ver Word, Excel e PowerPoint	existe		https://techcommunity.microsoft.com/t5/microsoft-onedrive-blog/introducing-new-capabilities-for-file-viewer-in-microsoft-365/ba-p/4089244	cmd("ver"	'PowerPoint')
+Visualizadores	Editar arquivo Markdown com prévia	existe		https://techcommunity.microsoft.com/blog/onedriveblog/onedrive-just-got-a-major-upgrade-new-copilot-capabilities-simpler-sharing-and-s/4565995	paraMd	forma preservada
+Visualizadores	Editar arquivo HTML com prévia	existe		https://techcommunity.microsoft.com/blog/onedriveblog/onedrive-just-got-a-major-upgrade-new-copilot-capabilities-simpler-sharing-and-s/4565995	cmd("previa_texto"	html visual
+Visualizadores	Favoritar dentro do visualizador	existe		https://techcommunity.microsoft.com/t5/microsoft-onedrive-blog/introducing-new-capabilities-for-file-viewer-in-microsoft-365/ba-p/4089244	button('favorito'), button('abrir_app')	favorito no visor
+PDF	Desenhar à caneta	existe		https://learn.microsoft.com/en-us/sharepoint/onedrive-pdf-features	'pdf_' + t	gravadas no PDF
+PDF	Realçar texto	existe		https://learn.microsoft.com/en-us/sharepoint/onedrive-pdf-features	mixBlendMode	caneta,elipse,linha,nota,realce
+PDF	Colocar formas	existe		https://learn.microsoft.com/en-us/sharepoint/onedrive-pdf-features	'pdf_forma'	anotação padrão
+PDF	Colocar notas	existe		https://learn.microsoft.com/en-us/sharepoint/onedrive-pdf-features	pedeNota	valor certo
+PDF	Mudar cor, espessura e transparência da tinta	existe		https://learn.microsoft.com/en-us/sharepoint/onedrive-pdf-features	'pdf_tinta'	cor, espessura e transparência
+PDF	Mostrar ou esconder anotações	existe		https://techcommunity.microsoft.com/t5/microsoft-onedrive-blog/introducing-new-capabilities-for-file-viewer-in-microsoft-365/ba-p/4089244	'pdf_mostrar'	'esconder'
+PDF	Girar páginas	existe		https://learn.microsoft.com/en-us/sharepoint/onedrive-pdf-features	'pdf_girar'	girou só a segunda
+PDF	Remover páginas	existe		https://techcommunity.microsoft.com/t5/microsoft-onedrive-blog/introducing-new-capabilities-for-file-viewer-in-microsoft-365/ba-p/4089244	'pdf_remover'	'removeu'
+PDF	Extrair páginas	existe		https://learn.microsoft.com/en-us/sharepoint/onedrive-pdf-features	'pdf_extrair'	'extraiu'
+PDF	Juntar PDFs	existe		https://learn.microsoft.com/en-us/sharepoint/onedrive-pdf-features	cmd("pdf_juntar"	juntar pela lista
+PDF	Navegar pelo sumário	existe		https://learn.microsoft.com/en-us/sharepoint/onedrive-pdf-features	pintaLat	sumário leva
+PDF	Pedir assinatura eletrônica	existe	pela pasta da equipe	https://techcommunity.microsoft.com/t5/microsoft-onedrive-blog/introducing-new-capabilities-for-file-viewer-in-microsoft-365/ba-p/4089244	'eq_assinatura', 'Pedir assinatura'	'a assinatura chega'
+Fotos	Linha do tempo por mês e ano	existe		https://techcommunity.microsoft.com/blog/onedriveblog/onedrive%E2%80%99s-new-photo-editing-features-and-more/2235721	Linha do tempo	maio de 2024
+Fotos	Escolher a pasta mostrada em Fotos	existe		https://techcommunity.microsoft.com/blog/onedriveblog/onedrive%E2%80%99s-new-photo-editing-features-and-more/2235721	cmd("fotos_pasta"	só a pasta escolhida
+Fotos	Criar álbum	existe		https://support.microsoft.com/en-us/onedrive/organize-and-find-photos-in-onedrive	cmd("album_gravar"	álbum segue a foto
+Fotos	Favoritar fotos	existe		https://learn.microsoft.com/en-us/windows-insider/release-notes/apps/photos	R('favorito', 'Favorito'	'favorito'); await c('etiquetas')
+Fotos	Apresentação de slides	existe		https://learn.microsoft.com/en-us/windows-insider/release-notes/apps/photos	'apresentar'	'pausada'
+Fotos	Embaralhar fotos	existe		https://techcommunity.microsoft.com/blog/onedriveblog/copilot--onedrive-intelligence-in-every-click-inspiration-in-every-memory/4458882	'ap_misturar'	ordem nova
+Fotos	Neste dia	existe		https://support.microsoft.com/en-us/onedrive/how-to-turn-off-onedrive-memories	Neste dia	neste dia
+Fotos	Momentos	existe		https://techcommunity.microsoft.com/blog/onedriveblog/copilot--onedrive-intelligence-in-every-click-inspiration-in-every-memory/4458882	export const momentos	momento junta as duas
+Fotos	Fotos no mapa	existe		https://techcommunity.microsoft.com/blog/onedriveblog/onedrive-just-got-a-major-upgrade-new-copilot-capabilities-simpler-sharing-and-s/4565995	export const TERRA	dois lugares
+Fotos	Etiquetas escritas à mão nas fotos	existe		https://support.microsoft.com/en-us/onedrive/organize-and-find-photos-in-onedrive	'Separe com vírgula'	'por etiqueta'
+Fotos	Etiquetas automáticas nas fotos	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. o modelo qwen3.5:4b, já instalado, entende imagem; depende de o core aceitar imagem em ctx.ai	https://support.microsoft.com/en-us/onedrive/organize-and-find-photos-in-onedrive		
+Fotos	Agrupar fotos por pessoa	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. BAIXAR: modelo de reconhecimento de rosto	https://support.microsoft.com/en-gb/office/group-photos-by-people-21065f48-c746-48ad-a98a-cbe4631631bc		
+Fotos	Buscar foto descrevendo a cena	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. o modelo qwen3.5:4b, já instalado, entende imagem; depende de o core aceitar imagem em ctx.ai	https://techcommunity.microsoft.com/blog/onedriveblog/onedrive-just-got-a-major-upgrade-new-copilot-capabilities-simpler-sharing-and-s/4565995		
+Fotos	Ver informações da foto	existe		https://support.microsoft.com/en-us/onedrive/seeing-pictures-that-are-not-my-photos-in-onedrive	linhasFoto	10/05/2024 às 14:30
+Editar foto	Recortar livre ou em proporção	existe		https://techcommunity.microsoft.com/blog/onedriveblog/onedrive%E2%80%99s-new-photo-editing-features-and-more/2235721	const propN	recorte quadrado
+Editar foto	Girar	existe		https://techcommunity.microsoft.com/blog/onedriveblog/onedrive%E2%80%99s-new-photo-editing-features-and-more/2235721	'ed_girar'	'girou')
+Editar foto	Virar	existe		https://techcommunity.microsoft.com/blog/onedriveblog/onedrive%E2%80%99s-new-photo-editing-features-and-more/2235721	'ed_virar_h'	virou de lado
+Editar foto	Endireitar	existe		https://techcommunity.microsoft.com/blog/onedriveblog/onedrive%E2%80%99s-new-photo-editing-features-and-more/2235721	'Endireitar'	sem canto vazio
+Editar foto	Ajustar luz e cor	existe		https://techcommunity.microsoft.com/blog/onedriveblog/onedrive%E2%80%99s-new-photo-editing-features-and-more/2235721	export const AJ	muda a foto
+Editar foto	Filtros prontos	existe		https://techcommunity.microsoft.com/blog/onedriveblog/now-it%E2%80%99s-easier-than-ever-to-edit-photos-in-onedrive/3022076	export const FILTROS	preto e branco
+Editar foto	Desenhar e escrever na foto	existe		https://techcommunity.microsoft.com/blog/onedriveblog/now-it%E2%80%99s-easier-than-ever-to-edit-photos-in-onedrive/3022076	'ed_desenhar'	texto escrito
+Editar foto	Comparar com a original	existe		https://techcommunity.microsoft.com/blog/onedriveblog/onedrive%E2%80%99s-new-photo-editing-features-and-more/2235721	'ed_comparar'	comparar mostra a original
+Editar foto	Salvar por cima ou como cópia	existe		https://techcommunity.microsoft.com/blog/onedriveblog/onedrive%E2%80%99s-new-photo-editing-features-and-more/2235721	'ed_copia'	original intacta
+Editar foto	Editar com IA	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. BAIXAR: modelo de gerar imagem	https://techcommunity.microsoft.com/blog/onedriveblog/onedrive-just-got-a-major-upgrade-new-copilot-capabilities-simpler-sharing-and-s/4565995		
+Editar foto	Criar colagem	existe		https://techcommunity.microsoft.com/blog/onedriveblog/onedrive-just-got-a-major-upgrade-new-copilot-capabilities-simpler-sharing-and-s/4565995	const colagem	cada foto no lugar
+Editar foto	Criar cartão	existe		https://techcommunity.microsoft.com/blog/onedriveblog/onedrive-just-got-a-major-upgrade-new-copilot-capabilities-simpler-sharing-and-s/4565995	const cartao	fundo e foto
+Cofre Pessoal	Pasta protegida com segunda senha	existe		https://support.microsoft.com/en-us/onedrive/protect-your-onedrive-files-in-personal-vault	cmd("cofre_criar"	nada legível no disco
+Cofre Pessoal	Trancar sozinho depois de 20 minutos	existe		https://support.microsoft.com/en-us/onedrive/protect-your-onedrive-files-in-personal-vault	x.uso.elapsed() < prazo()	trancou sozinho
+Cofre Pessoal	Trancar na hora	existe		https://support.microsoft.com/en-us/onedrive/protect-your-onedrive-files-in-personal-vault	cmd("cofre_trancar"	trancado não lista
+Cofre Pessoal	Mover arquivos para o cofre	existe		https://support.microsoft.com/en-us/onedrive/protect-your-onedrive-files-in-personal-vault	cmd("cofre_guardar"	saiu dos arquivos
+Atalhos	F2: renomear	existe		https://support.microsoft.com/en-us/accessibility/onedrive/keyboard-shortcuts-for-onedrive-for-work-or-school	['f2', 'renomear']	T.press('F2')
+Atalhos	Delete: excluir	existe		https://support.microsoft.com/en-us/accessibility/onedrive/keyboard-shortcuts-for-onedrive-for-work-or-school	['delete', 'excluir']	'delete em dois'
+Atalhos	Ctrl+A: marcar tudo	existe		https://support.microsoft.com/en-us/accessibility/onedrive/keyboard-shortcuts-for-onedrive-for-work-or-school	['ctrl+a', 'sel_tudo']	'Ctrl+A')
+Atalhos	Enter ou Ctrl+O: abrir	existe		https://support.microsoft.com/en-us/accessibility/onedrive/keyboard-shortcuts-for-onedrive-for-work-or-school	['ctrl+o', 'abrir']	Control+o
+Atalhos	Setas: andar pelos itens	existe		https://support.microsoft.com/en-us/accessibility/onedrive/keyboard-shortcuts-for-onedrive-for-work-or-school	'ArrowLeft', 'ArrowRight', 'Home', 'End'	desce na mesma coluna
+Atalhos	Esc ou Ctrl+D: desmarcar tudo	existe		https://support.microsoft.com/en-us/accessibility/onedrive/keyboard-shortcuts-for-onedrive-for-work-or-school	['ctrl+d', 'desmarcar']	'Ctrl+D')
+Atalhos	Espaço: marcar o item	existe		https://support.microsoft.com/en-us/accessibility/onedrive/keyboard-shortcuts-for-onedrive-for-work-or-school	'marcar_foco'	Espaço marca
+Atalhos	Ctrl+S: baixar	existe		https://support.microsoft.com/en-us/accessibility/onedrive/keyboard-shortcuts-for-onedrive-for-work-or-school	['ctrl+s', 'baixar']	'Ctrl+S')
+Atalhos	I: mostrar detalhes	existe		https://support.microsoft.com/en-us/accessibility/onedrive/keyboard-shortcuts-for-onedrive-for-work-or-school	['i', 'detalhes']	T.press('i')
+Atalhos	V: trocar entre lista e blocos	existe		https://support.microsoft.com/en-us/accessibility/onedrive/keyboard-shortcuts-for-onedrive-for-work-or-school	['v', 'modo']	T.press('v')
+Atalhos	F5: atualizar	existe		https://support.microsoft.com/en-us/accessibility/onedrive/keyboard-shortcuts-for-onedrive-for-work-or-school	['f5', 'atualizar'	T.press('F5')
+Atalhos	F6: ir para a próxima área	existe		https://support.microsoft.com/en-us/accessibility/onedrive/keyboard-shortcuts-for-onedrive-for-work-or-school	'proxima_area'	F6 anda
+Atalhos	Shift+F10: abrir o menu do item	existe		https://support.microsoft.com/en-us/accessibility/onedrive/keyboard-shortcuts-for-onedrive-for-work-or-school	'menu_item'	menu age
+Atalhos	?: mostrar os atalhos	existe		https://support.microsoft.com/en-us/accessibility/onedrive/keyboard-shortcuts-for-onedrive-for-work-or-school	atalho('?', 'ver_atalhos')	T.press('?')
+Atalhos	S: compartilhar	existe	pela pasta da equipe	https://support.microsoft.com/en-us/accessibility/onedrive/keyboard-shortcuts-for-onedrive-for-work-or-school	equipe_compartilhar	keyboard.press('s')
+Compartilhar	Compartilhar por link ou com pessoas	existe	pela pasta da equipe, de rede ou de um serviço já instalado	https://support.microsoft.com/en-us/onedrive/share-files-and-photos-with-family-or-outlook-groups	R('equipe_compartilhar', 'Compartilhar'	'Beto recebe'
+Compartilhar	Validade do link	existe	pela pasta da equipe	https://techcommunity.microsoft.com/blog/microsoft365insiderblog/get-the-most-out-of-onedrive-with-these-little-known-features/4435197	R('equipe_validade', 'Validade'	'2999-01-01', 'validade'
+Compartilhar	Incorporar arquivo em site	existe	pela pasta da equipe	https://support.microsoft.com/en-us/office/how-to-add-an-embedded-document-or-picture-into-a-webpage-ed07dd52-8bdb-431d-96a5-cbe8a80b7418	'eq_codigo', 'Código para site'	'código'
+Sincronização	Sincronizar com o computador	existe	pela pasta da equipe, de rede ou de um serviço já instalado	https://support.microsoft.com/en-us/onedrive/choose-which-onedrive-folders-you-want-to-sync-on-windows-or-macos	R('equipe_sinc', 'Sincronizar agora'	'segue ligado depois de renomear'
+Sincronização	Escolher as pastas que sincronizam	existe	pela pasta da equipe	https://support.microsoft.com/en-us/onedrive/choose-which-onedrive-folders-you-want-to-sync-on-windows-or-macos	'eq_ajustes', 'Ajustes da troca'	'pasta fora'
+Sincronização	Pausar por 2, 8 ou 24 horas	existe	pela pasta da equipe	https://support.microsoft.com/en-us/onedrive/how-to-cancel-or-stop-sync-in-onedrive	'eq_pausar', 'Pausar por um tempo'	'volta em 8 horas'
+Sincronização	Arquivos sob demanda	existe	pela pasta da equipe	https://support.microsoft.com/en-us/onedrive/save-disk-space-with-onedrive-files-on-demand-for-windows	'eq_liberar', 'Deixar só na equipe'	'saiu do disco'
+Sincronização	Deixar sempre neste computador	existe	pela pasta da equipe	https://support.microsoft.com/en-us/onedrive/save-disk-space-with-onedrive-files-on-demand-for-windows	'eq_sempre', 'Sempre neste computador'	data-sit=fixo
+Sincronização	Ícones de situação da sincronização	existe	pela pasta da equipe	https://support.microsoft.com/en-us/onedrive/what-do-the-onedrive-icons-mean	data-sit	data-sit=nuvem
+Sincronização	Backup da Área de Trabalho, Documentos e Imagens	existe	pela pasta da equipe	https://support.microsoft.com/en-us/office/back-up-your-documents-pictures-and-desktop-folders-with-onedrive-d61a7930-a6fb-4b95-b28a-6552e77c3057	'eq_backup', 'Copiar pastas do Windows'	'só o que mudou'
+Sincronização	Usar sem internet no navegador	existe	sem a pasta da equipe, tudo abre e grava aqui; quando ela volta, sincroniza	https://techcommunity.microsoft.com/t5/microsoft-onedrive-blog/unveiling-the-newest-onedrive-capabilities/ba-p/4122898	eq_ajustes	'-fora'
+Configurações	Limitar a velocidade de envio e recebimento	existe	pela pasta da equipe	https://support.microsoft.com/en-us/office/change-the-onedrive-sync-app-upload-or-download-rate-71cc69da-2371-4981-8cc8-b4558bdda56e	limite_kbs	'respeita o limite de velocidade'
+Configurações	Pausar em economia de bateria ou rede limitada	existe		https://support.microsoft.com/en-us/onedrive/how-to-access-onedrive-settings	equipe_ajustes	'parada em rede limitada'
+Configurações	Abrir junto com o Windows	existe	opcional, desligado de início	https://support.microsoft.com/en-us/onedrive/how-to-access-onedrive-settings	arquivos-fundo	'início com o Windows só depois de ligar'
+Configurações	Espaço usado	existe		https://support.microsoft.com/en-us/onedrive/manage-your-onedrive-for-work-or-school-storage	'Espaço usado'	.uso', { hasText: 'Meus arquivos' }
+Configurações	Ver os maiores arquivos	existe		https://support.microsoft.com/en-us/onedrive/manage-your-onedrive-for-work-or-school-storage	cmd("maiores"	do maior para o menor
+IA	Resumir arquivo	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. O modelo local consegue	https://support.microsoft.com/en-us/onedrive/summarize-your-files-with-copilot		
+IA	Resumir até 5 arquivos juntos	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. O modelo local consegue	https://support.microsoft.com/en-us/onedrive/summarize-your-files-with-copilot		
+IA	Perguntar sobre o arquivo	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. O modelo local consegue	https://techcommunity.microsoft.com/blog/onedriveblog/copilot-can-now-help-microsoft-365-subscribers-get-more-out-of-their-onedrive-fi/4450630		
+IA	Comparar até 5 arquivos	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. O modelo local consegue	https://techcommunity.microsoft.com/blog/onedriveblog/copilot-can-now-help-microsoft-365-subscribers-get-more-out-of-their-onedrive-fi/4450630		
+IA	Comparar versões do arquivo	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. O modelo local consegue	https://techcommunity.microsoft.com/blog/onedriveblog/copilot--onedrive-intelligence-in-every-click-inspiration-in-every-memory/4458882		
+IA	Criar perguntas frequentes do arquivo	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. O modelo local consegue	https://techcommunity.microsoft.com/blog/onedriveblog/copilot-can-now-help-microsoft-365-subscribers-get-more-out-of-their-onedrive-fi/4450630		
+IA	Analisar planilha com gráfico	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois	https://techcommunity.microsoft.com/blog/onedriveblog/onedrive-just-got-a-major-upgrade-new-copilot-capabilities-simpler-sharing-and-s/4565995		
+IA	Organizar pastas com IA	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. O modelo local pode sugerir pelos nomes e textos	https://techcommunity.microsoft.com/blog/onedriveblog/onedrive-just-got-a-major-upgrade-new-copilot-capabilities-simpler-sharing-and-s/4565995		
+IA	Criar documento novo a partir dos arquivos	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois	https://techcommunity.microsoft.com/blog/onedriveblog/onedrive-just-got-a-major-upgrade-new-copilot-capabilities-simpler-sharing-and-s/4565995		
+IA	Habilidades próprias	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois	https://techcommunity.microsoft.com/blog/onedriveblog/onedrive-just-got-a-major-upgrade-new-copilot-capabilities-simpler-sharing-and-s/4565995		
+IA	Pedidos prontos	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois	https://techcommunity.microsoft.com/blog/onedriveblog/onedrive-just-got-a-major-upgrade-new-copilot-capabilities-simpler-sharing-and-s/4565995		
+IA	Resumo em áudio	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. o Windows já tem as vozes Maria e Daniel em português; dá sem baixar	https://support.microsoft.com/en-us/onedrive/get-started-with-copilot-in-onedrive		
+IA	Criar agente com até 20 arquivos	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois	https://support.microsoft.com/en-us/onedrive/copilot/create-and-use-an-agent-in-onedrive		

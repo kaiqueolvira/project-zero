@@ -1,0 +1,1177 @@
+[
+{
+"id":"minusculas",
+"grupo":"texto",
+"rotulo":"minúsculas",
+"m":"Text.Lower(§)",
+"tipo":"type text",
+"novo":"minúsculas"
+},
+{
+"id":"maiusculas",
+"grupo":"texto",
+"rotulo":"MAIÚSCULAS",
+"m":"Text.Upper(§)",
+"tipo":"type text",
+"novo":"MAIÚSCULAS"
+},
+{
+"id":"capitalizar",
+"grupo":"texto",
+"rotulo":"Colocar Cada Palavra Em Maiúscula",
+"m":"Text.Proper(§)",
+"tipo":"type text",
+"novo":"Cada Palavra em Maiúscula"
+},
+{
+"id":"aparar",
+"grupo":"texto",
+"rotulo":"Cortar",
+"m":"Text.Trim(§)",
+"tipo":"type text",
+"novo":"Texto Cortado"
+},
+{
+"id":"limpar",
+"grupo":"texto",
+"rotulo":"Limpar",
+"m":"Text.Clean(§)",
+"tipo":"type text",
+"novo":"Texto Limpo"
+},
+{
+"id":"prefixo",
+"grupo":"texto",
+"rotulo":"Adicionar prefixo",
+"m":"{texto} & §",
+"tipo":"type text",
+"campos":[
+{
+"nome":"texto",
+"rotulo":"Prefixo",
+"tipo":"texto",
+"valor":""
+}
+],
+"novo":"Prefixo"
+},
+{
+"id":"sufixo",
+"grupo":"texto",
+"rotulo":"Adicionar sufixo",
+"m":"§ & {texto}",
+"tipo":"type text",
+"campos":[
+{
+"nome":"texto",
+"rotulo":"Sufixo",
+"tipo":"texto",
+"valor":""
+}
+],
+"novo":"Sufixo"
+},
+{
+"id":"comprimento",
+"grupo":"texto",
+"rotulo":"Comprimento",
+"m":"Text.Length(§)",
+"tipo":"Int64.Type",
+"novo":"Comprimento"
+},
+{
+"id":"primeiros",
+"grupo":"texto",
+"rotulo":"Primeiros caracteres",
+"m":"Text.Start(§, {n})",
+"tipo":"type text",
+"campos":[
+{
+"nome":"n",
+"rotulo":"Contagem",
+"tipo":"numero",
+"valor":3,
+"min":0
+}
+],
+"novo":"Primeiros caracteres"
+},
+{
+"id":"ultimos",
+"grupo":"texto",
+"rotulo":"Últimos caracteres",
+"m":"Text.End(§, {n})",
+"tipo":"type text",
+"campos":[
+{
+"nome":"n",
+"rotulo":"Contagem",
+"tipo":"numero",
+"valor":3,
+"min":0
+}
+],
+"novo":"Últimos caracteres"
+},
+{
+"id":"intervalo",
+"grupo":"texto",
+"rotulo":"Intervalo de texto",
+"m":"Text.Middle(§, {de}, {n})",
+"tipo":"type text",
+"campos":[
+{
+"nome":"de",
+"rotulo":"Índice inicial",
+"tipo":"numero",
+"valor":0,
+"min":0
+},
+{
+"nome":"n",
+"rotulo":"Número de caracteres",
+"tipo":"numero",
+"valor":3,
+"min":0
+}
+],
+"novo":"Intervalo de texto"
+},
+{
+"id":"antes",
+"grupo":"texto",
+"rotulo":"Texto antes do delimitador",
+"m":"Text.BeforeDelimiter(§, {d}, {pos})",
+"tipo":"type text",
+"campos":[
+{
+"nome":"d",
+"rotulo":"Delimitador",
+"tipo":"texto",
+"valor":" "
+},
+{
+"nome":"pular",
+"rotulo":"Delimitadores a ignorar",
+"tipo":"numero",
+"valor":0,
+"min":0
+},
+{
+"nome":"sentido",
+"rotulo":"Procurar o delimitador",
+"tipo":"opcao",
+"valor":"inicio",
+"opcoes":[
+[
+"inicio",
+"A partir do início"
+],
+[
+"fim",
+"A partir do fim"
+]
+]
+}
+],
+"novo":"Texto antes do delimitador"
+},
+{
+"id":"depois",
+"grupo":"texto",
+"rotulo":"Texto após o delimitador",
+"m":"Text.AfterDelimiter(§, {d}, {pos})",
+"tipo":"type text",
+"campos":[
+{
+"nome":"d",
+"rotulo":"Delimitador",
+"tipo":"texto",
+"valor":" "
+},
+{
+"nome":"pular",
+"rotulo":"Delimitadores a ignorar",
+"tipo":"numero",
+"valor":0,
+"min":0
+},
+{
+"nome":"sentido",
+"rotulo":"Procurar o delimitador",
+"tipo":"opcao",
+"valor":"inicio",
+"opcoes":[
+[
+"inicio",
+"A partir do início"
+],
+[
+"fim",
+"A partir do fim"
+]
+]
+}
+],
+"novo":"Texto após o delimitador"
+},
+{
+"id":"entre",
+"grupo":"texto",
+"rotulo":"Texto entre delimitadores",
+"m":"Text.BetweenDelimiters(§, {d1}, {d2}, {pos}, 0)",
+"tipo":"type text",
+"campos":[
+{
+"nome":"d1",
+"rotulo":"Delimitador inicial",
+"tipo":"texto",
+"valor":"("
+},
+{
+"nome":"d2",
+"rotulo":"Delimitador final",
+"tipo":"texto",
+"valor":")"
+},
+{
+"nome":"pular",
+"rotulo":"Delimitadores iniciais a ignorar",
+"tipo":"numero",
+"valor":0,
+"min":0
+},
+{
+"nome":"sentido",
+"rotulo":"Procurar o inicial",
+"tipo":"opcao",
+"valor":"inicio",
+"opcoes":[
+[
+"inicio",
+"A partir do início"
+],
+[
+"fim",
+"A partir do fim"
+]
+]
+}
+],
+"novo":"Texto entre delimitadores"
+},
+{
+"id":"manter_car",
+"grupo":"texto",
+"rotulo":"Manter caracteres",
+"m":"Text.Select(§, {car})",
+"tipo":"type text",
+"campos":[
+{
+"nome":"car",
+"rotulo":"Caracteres (use a..z e 0..9 para intervalos)",
+"tipo":"caracteres",
+"valor":"0..9"
+}
+],
+"novo":"Manter caracteres"
+},
+{
+"id":"remover_car",
+"grupo":"texto",
+"rotulo":"Remover caracteres",
+"m":"Text.Remove(§, {car})",
+"tipo":"type text",
+"campos":[
+{
+"nome":"car",
+"rotulo":"Caracteres (use a..z e 0..9 para intervalos)",
+"tipo":"caracteres",
+"valor":" "
+}
+],
+"novo":"Remover caracteres"
+},
+{
+"id":"json",
+"grupo":"texto",
+"rotulo":"Analisar como JSON",
+"m":"Json.Document(§)",
+"tipo":null,
+"novo":"JSON"
+},
+{
+"id":"xml",
+"grupo":"texto",
+"rotulo":"Analisar como XML",
+"m":"Xml.Tables(§)",
+"tipo":null,
+"novo":"XML"
+},
+{
+"id":"somar",
+"grupo":"numero",
+"rotulo":"Somar",
+"m":"§ + {v}",
+"tipo":"type number",
+"campos":[
+{
+"nome":"v",
+"rotulo":"Valor",
+"tipo":"numero",
+"valor":1
+}
+],
+"novo":"Adição"
+},
+{
+"id":"multiplicar",
+"grupo":"numero",
+"rotulo":"Multiplicar",
+"m":"§ * {v}",
+"tipo":"type number",
+"campos":[
+{
+"nome":"v",
+"rotulo":"Valor",
+"tipo":"numero",
+"valor":1
+}
+],
+"novo":"Multiplicação"
+},
+{
+"id":"subtrair",
+"grupo":"numero",
+"rotulo":"Subtrair",
+"m":"§ - {v}",
+"tipo":"type number",
+"campos":[
+{
+"nome":"v",
+"rotulo":"Valor",
+"tipo":"numero",
+"valor":1
+}
+],
+"novo":"Subtração"
+},
+{
+"id":"dividir",
+"grupo":"numero",
+"rotulo":"Dividir",
+"m":"§ / {v}",
+"tipo":"type number",
+"campos":[
+{
+"nome":"v",
+"rotulo":"Valor",
+"tipo":"numero",
+"valor":1
+}
+],
+"novo":"Divisão"
+},
+{
+"id":"div_inteira",
+"grupo":"numero",
+"rotulo":"Dividir (inteiro)",
+"m":"Number.IntegerDivide(§, {v})",
+"tipo":"Int64.Type",
+"campos":[
+{
+"nome":"v",
+"rotulo":"Valor",
+"tipo":"numero",
+"valor":1
+}
+],
+"novo":"Divisão de Inteiros"
+},
+{
+"id":"resto",
+"grupo":"numero",
+"rotulo":"Módulo",
+"m":"Number.Mod(§, {v})",
+"tipo":"type number",
+"campos":[
+{
+"nome":"v",
+"rotulo":"Valor",
+"tipo":"numero",
+"valor":2
+}
+],
+"novo":"Módulo"
+},
+{
+"id":"porcentagem",
+"grupo":"numero",
+"rotulo":"Porcentagem",
+"m":"§ * {v} / 100",
+"tipo":"type number",
+"campos":[
+{
+"nome":"v",
+"rotulo":"Percentual",
+"tipo":"numero",
+"valor":10
+}
+],
+"novo":"Porcentagem"
+},
+{
+"id":"porcentagem_de",
+"grupo":"numero",
+"rotulo":"Porcentagem de",
+"m":"§ / {v}",
+"tipo":"Percentage.Type",
+"campos":[
+{
+"nome":"v",
+"rotulo":"Do total",
+"tipo":"numero",
+"valor":100
+}
+],
+"novo":"Porcentagem de"
+},
+{
+"id":"abs",
+"grupo":"numero",
+"rotulo":"Valor absoluto",
+"m":"Number.Abs(§)",
+"tipo":"type number",
+"novo":"Valor absoluto"
+},
+{
+"id":"quadrado",
+"grupo":"numero",
+"rotulo":"Quadrado",
+"m":"Number.Power(§, 2)",
+"tipo":"type number",
+"novo":"Quadrado"
+},
+{
+"id":"cubo",
+"grupo":"numero",
+"rotulo":"Cubo",
+"m":"Number.Power(§, 3)",
+"tipo":"type number",
+"novo":"Cubo"
+},
+{
+"id":"potencia",
+"grupo":"numero",
+"rotulo":"Potência",
+"m":"Number.Power(§, {v})",
+"tipo":"type number",
+"campos":[
+{
+"nome":"v",
+"rotulo":"Expoente",
+"tipo":"numero",
+"valor":2
+}
+],
+"novo":"Potência"
+},
+{
+"id":"raiz",
+"grupo":"numero",
+"rotulo":"Raiz quadrada",
+"m":"Number.Sqrt(§)",
+"tipo":"type number",
+"novo":"Raiz quadrada"
+},
+{
+"id":"exponencial",
+"grupo":"numero",
+"rotulo":"Expoente",
+"m":"Number.Exp(§)",
+"tipo":"type number",
+"novo":"Exponencial"
+},
+{
+"id":"log10",
+"grupo":"numero",
+"rotulo":"Logaritmo de base 10",
+"m":"Number.Log10(§)",
+"tipo":"type number",
+"novo":"Logaritmo"
+},
+{
+"id":"ln",
+"grupo":"numero",
+"rotulo":"Logaritmo natural",
+"m":"Number.Ln(§)",
+"tipo":"type number",
+"novo":"Logaritmo Natural"
+},
+{
+"id":"fatorial",
+"grupo":"numero",
+"rotulo":"Fatorial",
+"m":"Number.Factorial(§)",
+"tipo":"type number",
+"novo":"Fatorial"
+},
+{
+"id":"seno",
+"grupo":"numero",
+"rotulo":"Seno",
+"m":"Number.Sin(§)",
+"tipo":"type number",
+"novo":"Seno"
+},
+{
+"id":"cosseno",
+"grupo":"numero",
+"rotulo":"Cosseno",
+"m":"Number.Cos(§)",
+"tipo":"type number",
+"novo":"Cosseno"
+},
+{
+"id":"tangente",
+"grupo":"numero",
+"rotulo":"Tangente",
+"m":"Number.Tan(§)",
+"tipo":"type number",
+"novo":"Tangente"
+},
+{
+"id":"arco_seno",
+"grupo":"numero",
+"rotulo":"Arco seno",
+"m":"Number.Asin(§)",
+"tipo":"type number",
+"novo":"Arco seno"
+},
+{
+"id":"arco_cosseno",
+"grupo":"numero",
+"rotulo":"Arco cosseno",
+"m":"Number.Acos(§)",
+"tipo":"type number",
+"novo":"Arco cosseno"
+},
+{
+"id":"arco_tangente",
+"grupo":"numero",
+"rotulo":"Arco tangente",
+"m":"Number.Atan(§)",
+"tipo":"type number",
+"novo":"Arco tangente"
+},
+{
+"id":"para_cima",
+"grupo":"numero",
+"rotulo":"Arredondar para cima",
+"m":"Number.RoundUp(§)",
+"tipo":"Int64.Type",
+"novo":"Arredondar para cima"
+},
+{
+"id":"para_baixo",
+"grupo":"numero",
+"rotulo":"Arredondar para baixo",
+"m":"Number.RoundDown(§)",
+"tipo":"Int64.Type",
+"novo":"Arredondar para baixo"
+},
+{
+"id":"arredondar",
+"grupo":"numero",
+"rotulo":"Arredondar…",
+"m":"Number.Round(§, {v})",
+"tipo":"type number",
+"campos":[
+{
+"nome":"v",
+"rotulo":"Casas decimais",
+"tipo":"numero",
+"valor":2
+}
+],
+"novo":"Arredondar"
+},
+{
+"id":"par",
+"grupo":"numero",
+"rotulo":"É par",
+"m":"Number.IsEven(§)",
+"tipo":"type logical",
+"novo":"É par"
+},
+{
+"id":"impar",
+"grupo":"numero",
+"rotulo":"É ímpar",
+"m":"Number.IsOdd(§)",
+"tipo":"type logical",
+"novo":"É ímpar"
+},
+{
+"id":"sinal",
+"grupo":"numero",
+"rotulo":"Sinal",
+"m":"Number.Sign(§)",
+"tipo":"Int64.Type",
+"novo":"Sinal"
+},
+{
+"id":"faixa",
+"grupo":"numero",
+"rotulo":"Faixas de número",
+"m":"let i = Number.RoundDown(§ / {v}) * {v} in Text.From(i) & \" a \" & Text.From(i + {v})",
+"tipo":"type text",
+"campos":[
+{
+"nome":"v",
+"rotulo":"Tamanho da faixa",
+"tipo":"numero",
+"valor":10
+}
+],
+"novo":"Faixa"
+},
+{
+"id":"idade",
+"grupo":"data",
+"rotulo":"Idade",
+"m":"DateTime.LocalNow() - DateTime.From(§)",
+"tipo":"type duration",
+"novo":"Idade"
+},
+{
+"id":"so_data",
+"grupo":"data",
+"rotulo":"Somente data",
+"m":"DateTime.Date(DateTime.From(§))",
+"tipo":"type date",
+"novo":"Data"
+},
+{
+"id":"analisar_data",
+"grupo":"data",
+"rotulo":"Analisar data",
+"m":"Date.From(Text.From(§))",
+"tipo":"type date",
+"novo":"Analisar"
+},
+{
+"id":"ano",
+"grupo":"data",
+"rotulo":"Ano",
+"m":"Date.Year(§)",
+"tipo":"Int64.Type",
+"novo":"Ano"
+},
+{
+"id":"inicio_ano",
+"grupo":"data",
+"rotulo":"Início do ano",
+"m":"Date.StartOfYear(§)",
+"tipo":"type date",
+"novo":"Início do ano"
+},
+{
+"id":"fim_ano",
+"grupo":"data",
+"rotulo":"Fim do ano",
+"m":"Date.EndOfYear(§)",
+"tipo":"type date",
+"novo":"Fim do ano"
+},
+{
+"id":"mes",
+"grupo":"data",
+"rotulo":"Mês",
+"m":"Date.Month(§)",
+"tipo":"Int64.Type",
+"novo":"Mês"
+},
+{
+"id":"inicio_mes",
+"grupo":"data",
+"rotulo":"Início do mês",
+"m":"Date.StartOfMonth(§)",
+"tipo":"type date",
+"novo":"Início do mês"
+},
+{
+"id":"fim_mes",
+"grupo":"data",
+"rotulo":"Fim do mês",
+"m":"Date.EndOfMonth(§)",
+"tipo":"type date",
+"novo":"Fim do mês"
+},
+{
+"id":"dias_mes",
+"grupo":"data",
+"rotulo":"Dias no mês",
+"m":"Date.DaysInMonth(§)",
+"tipo":"Int64.Type",
+"novo":"Dias no mês"
+},
+{
+"id":"nome_mes",
+"grupo":"data",
+"rotulo":"Nome do mês",
+"m":"Date.MonthName(§)",
+"tipo":"type text",
+"novo":"Nome do mês"
+},
+{
+"id":"trimestre",
+"grupo":"data",
+"rotulo":"Trimestre do ano",
+"m":"Date.QuarterOfYear(§)",
+"tipo":"Int64.Type",
+"novo":"Trimestre"
+},
+{
+"id":"inicio_trimestre",
+"grupo":"data",
+"rotulo":"Início do trimestre",
+"m":"Date.StartOfQuarter(§)",
+"tipo":"type date",
+"novo":"Início do trimestre"
+},
+{
+"id":"fim_trimestre",
+"grupo":"data",
+"rotulo":"Fim do trimestre",
+"m":"Date.EndOfQuarter(§)",
+"tipo":"type date",
+"novo":"Fim do trimestre"
+},
+{
+"id":"semana",
+"grupo":"data",
+"rotulo":"Semana do ano",
+"m":"Date.WeekOfYear(§)",
+"tipo":"Int64.Type",
+"novo":"Semana do ano"
+},
+{
+"id":"semana_mes",
+"grupo":"data",
+"rotulo":"Semana do mês",
+"m":"Date.WeekOfMonth(§)",
+"tipo":"Int64.Type",
+"novo":"Semana do mês"
+},
+{
+"id":"inicio_semana",
+"grupo":"data",
+"rotulo":"Início da semana",
+"m":"Date.StartOfWeek(§)",
+"tipo":"type date",
+"novo":"Início da semana"
+},
+{
+"id":"fim_semana",
+"grupo":"data",
+"rotulo":"Fim da semana",
+"m":"Date.EndOfWeek(§)",
+"tipo":"type date",
+"novo":"Fim da semana"
+},
+{
+"id":"dia",
+"grupo":"data",
+"rotulo":"Dia",
+"m":"Date.Day(§)",
+"tipo":"Int64.Type",
+"novo":"Dia"
+},
+{
+"id":"dia_semana",
+"grupo":"data",
+"rotulo":"Dia da semana",
+"m":"Date.DayOfWeek(§)",
+"tipo":"Int64.Type",
+"novo":"Dia da semana"
+},
+{
+"id":"dia_ano",
+"grupo":"data",
+"rotulo":"Dia do ano",
+"m":"Date.DayOfYear(§)",
+"tipo":"Int64.Type",
+"novo":"Dia do ano"
+},
+{
+"id":"inicio_dia",
+"grupo":"data",
+"rotulo":"Início do dia",
+"m":"Date.StartOfDay(§)",
+"tipo":"type datetime",
+"novo":"Início do dia"
+},
+{
+"id":"fim_dia",
+"grupo":"data",
+"rotulo":"Fim do dia",
+"m":"Date.EndOfDay(§)",
+"tipo":"type datetime",
+"novo":"Fim do dia"
+},
+{
+"id":"nome_dia",
+"grupo":"data",
+"rotulo":"Nome do dia",
+"m":"Date.DayOfWeekName(§)",
+"tipo":"type text",
+"novo":"Nome do dia"
+},
+{
+"id":"deslocar",
+"grupo":"data",
+"rotulo":"Deslocar data e hora",
+"m":"DateTime.From(§) + #duration({dias}, {horas}, {min}, {seg})",
+"tipo":"type datetime",
+"campos":[
+{
+"nome":"dias",
+"rotulo":"Dias (negativo subtrai)",
+"tipo":"numero",
+"valor":1
+},
+{
+"nome":"horas",
+"rotulo":"Horas",
+"tipo":"numero",
+"valor":0
+},
+{
+"nome":"min",
+"rotulo":"Minutos",
+"tipo":"numero",
+"valor":0
+},
+{
+"nome":"seg",
+"rotulo":"Segundos",
+"tipo":"numero",
+"valor":0
+}
+],
+"novo":"Deslocada"
+},
+{
+"id":"so_hora",
+"grupo":"hora",
+"rotulo":"Somente hora",
+"m":"DateTime.Time(DateTime.From(§))",
+"tipo":"type time",
+"novo":"Hora"
+},
+{
+"id":"analisar_hora",
+"grupo":"hora",
+"rotulo":"Analisar hora",
+"m":"Time.From(Text.From(§))",
+"tipo":"type time",
+"novo":"Analisar hora"
+},
+{
+"id":"hora",
+"grupo":"hora",
+"rotulo":"Hora",
+"m":"Time.Hour(§)",
+"tipo":"Int64.Type",
+"novo":"Hora"
+},
+{
+"id":"inicio_hora",
+"grupo":"hora",
+"rotulo":"Início da hora",
+"m":"Time.StartOfHour(§)",
+"tipo":null,
+"novo":"Início da hora"
+},
+{
+"id":"fim_hora",
+"grupo":"hora",
+"rotulo":"Fim da hora",
+"m":"Time.EndOfHour(§)",
+"tipo":null,
+"novo":"Fim da hora"
+},
+{
+"id":"minuto",
+"grupo":"hora",
+"rotulo":"Minuto",
+"m":"Time.Minute(§)",
+"tipo":"Int64.Type",
+"novo":"Minuto"
+},
+{
+"id":"segundo",
+"grupo":"hora",
+"rotulo":"Segundo",
+"m":"Time.Second(§)",
+"tipo":"type number",
+"novo":"Segundo"
+},
+{
+"id":"hora_local",
+"grupo":"hora",
+"rotulo":"Hora local",
+"m":"DateTimeZone.ToLocal(DateTimeZone.From(§))",
+"tipo":"type datetimezone",
+"novo":"Hora local"
+},
+{
+"id":"dur_dias",
+"grupo":"duracao",
+"rotulo":"Dias",
+"m":"Duration.Days(§)",
+"tipo":"Int64.Type",
+"novo":"Dias"
+},
+{
+"id":"dur_horas",
+"grupo":"duracao",
+"rotulo":"Horas",
+"m":"Duration.Hours(§)",
+"tipo":"Int64.Type",
+"novo":"Horas"
+},
+{
+"id":"dur_min",
+"grupo":"duracao",
+"rotulo":"Minutos",
+"m":"Duration.Minutes(§)",
+"tipo":"Int64.Type",
+"novo":"Minutos"
+},
+{
+"id":"dur_seg",
+"grupo":"duracao",
+"rotulo":"Segundos",
+"m":"Duration.Seconds(§)",
+"tipo":"type number",
+"novo":"Segundos"
+},
+{
+"id":"tot_dias",
+"grupo":"duracao",
+"rotulo":"Total de dias",
+"m":"Duration.TotalDays(§)",
+"tipo":"type number",
+"novo":"Total de dias"
+},
+{
+"id":"tot_horas",
+"grupo":"duracao",
+"rotulo":"Total de horas",
+"m":"Duration.TotalHours(§)",
+"tipo":"type number",
+"novo":"Total de horas"
+},
+{
+"id":"tot_min",
+"grupo":"duracao",
+"rotulo":"Total de minutos",
+"m":"Duration.TotalMinutes(§)",
+"tipo":"type number",
+"novo":"Total de minutos"
+},
+{
+"id":"tot_seg",
+"grupo":"duracao",
+"rotulo":"Total de segundos",
+"m":"Duration.TotalSeconds(§)",
+"tipo":"type number",
+"novo":"Total de segundos"
+},
+{
+"id":"dur_mult",
+"grupo":"duracao",
+"rotulo":"Multiplicar duração",
+"m":"§ * {v}",
+"tipo":"type duration",
+"campos":[
+{
+"nome":"v",
+"rotulo":"Valor",
+"tipo":"numero",
+"valor":2
+}
+],
+"novo":"Duração multiplicada"
+},
+{
+"id":"dur_div",
+"grupo":"duracao",
+"rotulo":"Dividir duração",
+"m":"§ / {v}",
+"tipo":"type duration",
+"campos":[
+{
+"nome":"v",
+"rotulo":"Valor",
+"tipo":"numero",
+"valor":2
+}
+],
+"novo":"Duração dividida"
+},
+{
+"id":"dif_dias",
+"grupo":"duas",
+"rotulo":"Subtrair dias",
+"m":"Duration.Days(DateTime.From(§) - DateTime.From(§2))",
+"tipo":"Int64.Type",
+"novo":"Subtração de Data"
+},
+{
+"id":"dif_hora",
+"grupo":"duas",
+"rotulo":"Subtrair horas",
+"m":"§ - §2",
+"tipo":"type duration",
+"novo":"Subtração de Hora"
+},
+{
+"id":"juntar_dh",
+"grupo":"duas",
+"rotulo":"Combinar data e hora",
+"m":"§ & §2",
+"tipo":"type datetime",
+"novo":"Mesclado"
+},
+{
+"id":"col_soma",
+"grupo":"duas",
+"rotulo":"Somar colunas",
+"m":"List.Sum({*})",
+"tipo":"type number",
+"novo":"Somar colunas"
+},
+{
+"id":"col_produto",
+"grupo":"duas",
+"rotulo":"Multiplicar colunas",
+"m":"List.Product({*})",
+"tipo":"type number",
+"novo":"Multiplicar colunas"
+},
+{
+"id":"col_subtrair",
+"grupo":"duas",
+"rotulo":"Subtrair colunas",
+"m":"§ - §2",
+"tipo":"type number",
+"novo":"Subtrair colunas"
+},
+{
+"id":"col_dividir",
+"grupo":"duas",
+"rotulo":"Dividir colunas",
+"m":"§ / §2",
+"tipo":"type number",
+"novo":"Dividir colunas"
+},
+{
+"id":"col_media",
+"grupo":"duas",
+"rotulo":"Média das colunas",
+"m":"List.Average({*})",
+"tipo":"type number",
+"novo":"Média das colunas"
+},
+{
+"id":"col_min",
+"grupo":"duas",
+"rotulo":"Menor das colunas",
+"m":"List.Min({*})",
+"tipo":null,
+"novo":"Menor das colunas"
+},
+{
+"id":"col_max",
+"grupo":"duas",
+"rotulo":"Maior das colunas",
+"m":"List.Max({*})",
+"tipo":null,
+"novo":"Maior das colunas"
+},
+{
+"id":"col_conta",
+"grupo":"duas",
+"rotulo":"Contar valores das colunas",
+"m":"List.NonNullCount({*})",
+"tipo":"Int64.Type",
+"novo":"Contar valores das colunas"
+},
+{
+"id":"est_soma",
+"grupo":"estatistica",
+"rotulo":"Soma",
+"m":"List.Sum(§)",
+"tipo":null,
+"novo":"Soma"
+},
+{
+"id":"est_minimo",
+"grupo":"estatistica",
+"rotulo":"Mínimo",
+"m":"List.Min(§)",
+"tipo":null,
+"novo":"Mínimo"
+},
+{
+"id":"est_maximo",
+"grupo":"estatistica",
+"rotulo":"Máximo",
+"m":"List.Max(§)",
+"tipo":null,
+"novo":"Máximo"
+},
+{
+"id":"est_mediana",
+"grupo":"estatistica",
+"rotulo":"Mediana",
+"m":"List.Median(§)",
+"tipo":null,
+"novo":"Mediana"
+},
+{
+"id":"est_media",
+"grupo":"estatistica",
+"rotulo":"Média",
+"m":"List.Average(§)",
+"tipo":null,
+"novo":"Média"
+},
+{
+"id":"est_desvio",
+"grupo":"estatistica",
+"rotulo":"Desvio padrão",
+"m":"List.StandardDeviation(§)",
+"tipo":null,
+"novo":"Desvio padrão"
+},
+{
+"id":"est_contagem",
+"grupo":"estatistica",
+"rotulo":"Contar valores",
+"m":"List.NonNullCount(§)",
+"tipo":null,
+"novo":"Contar valores"
+},
+{
+"id":"est_distintos",
+"grupo":"estatistica",
+"rotulo":"Contar valores distintos",
+"m":"List.NonNullCount(List.Distinct(§))",
+"tipo":null,
+"novo":"Contar valores distintos"
+}
+]

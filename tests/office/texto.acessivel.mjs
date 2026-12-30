@@ -1,0 +1,17 @@
+import { parte, pngTeste } from './util.mjs'; import { estrutura, plano } from './estrutura.mjs'; import { join } from 'node:path'; import { readFileSync } from 'node:fs';
+await parte('texto', 'acessivel', async ({ page, mcp, clicar, dlg, confere, espera, data, baixado }) => {
+  await espera(() => window.__texto?.pronto); const foto = 'data:image/png;base64,' + readFileSync(pngTeste(data)).toString('base64');
+  await page.evaluate(foto => { const { main, S } = __texto, v = main(), p = (t, a = {}, m) => S.nodes.paragraph.create(a, t ? S.text(t, m) : null), c = (t, k = 'table_cell') => S.nodes[k].create(null, p(t)); const l = (...x) => S.nodes.table_row.create(null, x);
+    v.dispatch(v.state.tr.replaceWith(0, v.state.doc.content.size, [p('Barcos', { estilo: 'Titulo1' }), p('O navio saiu cedo.'), p('Velas', { estilo: 'Titulo2' }), p('Grande', { lista: { id: 'l1', fmt: 'marcador', n: 1 } }), p('Pequena', { lista: { id: 'l1', fmt: 'marcador', n: 1 } }),
+      S.nodes.paragraph.create(null, [S.nodes.imagem.create({ src: foto, w: 120, h: 80, alt: 'Foto do porto' })]), S.nodes.table.create(null, [l(c('Nome'), c('Peso')), l(c('Ana'), c('Dez'))]), p('Fim do texto.')])); }, foto);
+  await clicar('salvar-como'); await dlg({ nome: 'Marcado' }); await espera(n => document.title === n, 'Marcado', 'salvou');
+  const pdf = async (nome, op, mais = {}) => { const c = join(data, nome + '.pdf'); await mcp.tool('exportar', { nome: 'Marcado', formato: 'pdf', caminho: c, substituir: true, pdf: op, ...mais }); return c; };
+  const e = estrutura(await pdf('m1', { acessivel: true })), v = plano(e.arv); console.log(v.join('\n')); confere(e.marcado && e.titulo && !e.reparado && e.anin === 1, 'PDF marcado, sem marca dentro de marca');
+  confere(e.solto === '', 'nada de texto fora das marcas: ' + e.solto); const tem = x => confere(v.some(q => q.trim() === x), 'estrutura tem: ' + x); ['H1 Barcos', 'P O navio saiu cedo.', 'H2 Velas', 'P Fim do texto.'].forEach(tem);
+  const ls = e.arv.f.filter(x => x.s === 'L'); confere(ls.length === 1 && ls[0].f.length === 2 && ls[0].f.every(x => x.s === 'LI') && /Grande$/.test(ls[0].f[0].f[0].t), 'uma lista com dois itens: ' + JSON.stringify(ls));
+  confere(v.some(q => /^ *Figure/.test(q) && q.includes('[Foto do porto]')), 'figura com o texto alternativo'); const tb = e.arv.f.filter(x => x.s === 'Table'); confere(tb.length === 1 && tb[0].f.length === 2 && tb[0].f.every(r => r.s === 'TR' && r.f.length === 2) && tb[0].f[1].f[1].f[0].t === 'Dez', 'tabela com linhas e células: ' + JSON.stringify(tb));
+  const ordem = e.arv.f.map(x => x.s).filter(s => s !== 'Link').join(','); confere(/^H1,P,H2,L,.*Table,P$/.test(ordem), 'na ordem de leitura: ' + ordem);
+  const comum = await pdf('m2', {}); confere(!readFileSync(comum).includes('StructTreeRoot'), 'sem a opção sai como antes'); for (const [n, op] of [['m3', { acessivel: true, pdfa: true }], ['m4', { acessivel: true, cinza: true }]]) { const q = estrutura(await pdf(n, op)); confere(q.marcado && plano(q.arv).join() === v.join(), 'marcas junto com ' + Object.keys(op)[1]); }
+  const erro = await mcp.tool('exportar', { nome: 'Marcado', formato: 'pdf', caminho: join(data, 'm5.pdf'), pdf: { acessivel: true, comoImagem: true } }).then(() => '', x => String(x)); confere(/precisa do texto/.test(erro), 'recusa junto com texto como imagem: ' + erro);
+  const b = await baixado(async () => { await clicar('pdf-opcoes'); await dlg({ acessivel: true }); }); confere(estrutura(b.caminho ?? b.arq ?? b.path).marcado, 'pela tela também sai marcado');
+});

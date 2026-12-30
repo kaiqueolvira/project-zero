@@ -1,0 +1,74 @@
+//! Ferramentas, prompts, orquestração e agentes ligados, com IA e servidores falsos nesta máquina.
+use super::{*, testes::*};
+use crate::ia::falsa;
+use std::{io::{Read, Write}, sync::{Arc, Mutex}};
+type Visto = Arc<Mutex<Vec<(String, String)>>>;
+/// Servidor HTTP mínimo: `f(cabeçalho, corpo)` devolve (tipo, cabeçalho extra, corpo).
+pub fn servidor(f: impl Fn(&str, &Value) -> (String, String, String) + Send + 'static) -> (String, Visto) {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap(); let u = format!("http://{}", l.local_addr().unwrap()); let v: Visto = Default::default(); let w = v.clone();
+    std::thread::spawn(move || for s in l.incoming() { let Ok(mut s) = s else { break }; let mut b = vec![]; let mut t = [0u8; 4096]; let (cab, corpo) = loop { let n = s.read(&mut t).unwrap_or(0); if n == 0 { break (String::new(), String::new()) } b.extend(&t[..n]); if let Some(i) = b.windows(4).position(|w| w == b"\r\n\r\n") { let c = String::from_utf8_lossy(&b[..i]).into_owned(); let q = c.to_lowercase().lines().find_map(|l| l.strip_prefix("content-length:").and_then(|x| x.trim().parse::<usize>().ok())).unwrap_or(0); if b.len() >= i + 4 + q { break (c, String::from_utf8_lossy(&b[i + 4..]).into_owned()) } } }; if cab.is_empty() { continue } w.lock().unwrap().push((cab.clone(), corpo.clone())); let (tipo, extra, r) = f(&cab, &serde_json::from_str(&corpo).unwrap_or_default()); let _ = write!(s, "HTTP/1.1 200 OK\r\nContent-Type: {tipo}\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n{r}", r.len()); });
+    (u, v)
+}
+fn ag(x: Value) -> Value { let mut x = x; x["agente"] = json!("Loja"); x }
+const API: &str = "openapi: 3.0.0\ninfo:\n  title: Estoque\nservers:\n  - url: https://api.exemplo.com/v1\ncomponents:\n  securitySchemes:\n    k:\n      type: apiKey\n      in: header\n      name: X-Chave\n  schemas:\n    Item:\n      type: object\n      required: [nome]\n      properties:\n        id:\n          type: integer\n          readOnly: true\n        nome:\n          type: string\n        qtd:\n          type: integer\npaths:\n  /itens/{codigo}:\n    get:\n      operationId: verItem\n      summary: Ver item\n      parameters:\n        - name: codigo\n          in: path\n          required: true\n          schema:\n            type: string\n        - name: so-ativos\n          in: query\n          schema:\n            type: boolean\n      responses:\n        '200':\n          content:\n            application/json:\n              schema:\n                $ref: '#/components/schemas/Item'\n  /itens:\n    post:\n      summary: Criar item\n      requestBody:\n        content:\n          application/json:\n            schema:\n              $ref: '#/components/schemas/Item'\n      responses:\n        '201':\n          description: ok\n";
+#[test]
+fn descricao_de_api_vira_operacoes() {
+    let d = ferr::ler_api(API).unwrap(); assert_eq!((txt(&d, "nome"), txt(&d, "base"), txt(&d["acesso"], "tipo"), txt(&d["acesso"], "nome")), ("Estoque", "https://api.exemplo.com/v1", "cabecalho", "X-Chave")); let o = lista(&d, "operacoes"); assert_eq!(o.len(), 2);
+    let e = lista(&o[0], "entradas"); assert_eq!((txt(&e[0], "nome"), txt(&e[0], "em"), &e[0]["obrigatorio"], txt(&e[1], "nome"), txt(&e[1], "chave"), txt(&e[1], "tipo")), ("codigo", "path", &json!(true), "so_ativos", "so-ativos", "logico")); assert_eq!(lista(&o[0], "saidas").iter().map(|s| txt(s, "nome")).collect::<Vec<_>>(), ["id", "nome", "qtd"]);
+    let e = lista(&o[1], "entradas"); assert_eq!(e.iter().map(|x| (txt(x, "nome"), x["obrigatorio"] == true)).collect::<Vec<_>>(), [("nome", true), ("qtd", false)]);
+    let v2 = ferr::ler_api(r#"{"swagger":"2.0","host":"h.com","basePath":"/b","schemes":["http","https"],"paths":{"/x":{"post":{"parameters":[{"name":"a","in":"formData","type":"number"}],"responses":{"default":{}}}}},"securityDefinitions":{"b":{"type":"basic"}}}"#).unwrap(); assert_eq!((txt(&v2, "base"), txt(&v2["acesso"], "tipo"), txt(&v2["operacoes"][0], "envio")), ("https://h.com/b", "basica", "form")); assert!(ferr::ler_api("{\"a\":1}").is_err());
+}
+#[test]
+fn api_so_fala_com_endereco_liberado() {
+    let (u, v) = servidor(|_, b| ("application/json".into(), String::new(), if b.is_null() { json!({"nome": "Fone", "qtd": 7}) } else { json!({"id": 1}) }.to_string())); let k = Cena::com(json!({"topicos": []})); let d = ferr::ler_api(API).unwrap();
+    let r = ferr::api_adicionar(&k.c, &ag(json!({"base": u, "acesso": {"tipo": "cabecalho", "nome": "X-Chave", "antes": "K "}, "operacoes": d["operacoes"]}))).unwrap(); let (ver, cria) = (r["ferramentas"][0].clone(), r["ferramentas"][1].clone()); let testa = |id: &Value, e: Value| ferr::ferramenta_testar(&k.c, &ag(json!({"id": id, "entradas": e})));
+    let e = testa(&ver, json!({"codigo": "A/1"})).unwrap_err().to_string(); assert!(e.contains("falta guardar a chave"), "{e}"); assert!(v.lock().unwrap().is_empty());
+    ferr::acessos(&k.c, &json!({"endereco": u, "usuario": "", "chave": "s3gr3d0"})).unwrap(); assert!(!ferr::acessos(&k.c, &json!({})).unwrap().to_string().contains("s3gr3d0"));
+    let r = testa(&ver, json!({"codigo": "A/1", "so_ativos": true})).unwrap(); assert_eq!((txt(&r, "nome"), r["qtd"].as_i64()), ("Fone", Some(7))); { let p = v.lock().unwrap(); let c = p[0].0.to_lowercase(); assert!(c.starts_with("get /itens/a%2f1?so-ativos=true ") && c.contains("x-chave: k s3gr3d0"), "{c}"); }
+    assert!(testa(&ver, json!({})).unwrap_err().to_string().contains("falta codigo")); testa(&cria, json!({"nome": "Capa", "qtd": 2})).unwrap(); assert_eq!(serde_json::from_str::<Value>(&v.lock().unwrap().last().unwrap().1).unwrap(), json!({"nome": "Capa", "qtd": 2}));
+    ferr::acessos(&k.c, &json!({"endereco": u, "tirar": true})).unwrap(); assert!(testa(&ver, json!({"codigo": "1"})).is_err()); assert_eq!(v.lock().unwrap().len(), 2); fim(&k.c);
+}
+#[test]
+fn servidor_mcp_traz_e_atualiza_ferramentas() {
+    let extra = Arc::new(Mutex::new(false)); let x = extra.clone(); let (u, v) = servidor(move |_, b| {
+        let r = match txt(b, "method") { "initialize" => json!({"serverInfo": {"name": "Teste"}}), "tools/list" => { let mut l = vec![json!({"name": "somar", "description": "Soma", "inputSchema": {"type": "object", "required": ["a"], "properties": {"a": {"type": "number"}, "itens": {"type": "array"}}}})]; if *x.lock().unwrap() { l = vec![json!({"name": "apagar", "title": "Apagar", "description": "Apaga", "inputSchema": {}, "annotations": {"destructiveHint": true}})] } json!({"tools": l}) } "resources/list" => return ("application/json".into(), String::new(), json!({"jsonrpc": "2.0", "id": b["id"], "error": {"message": "sem recursos"}}).to_string()), "tools/call" => json!({"content": [{"type": "text", "text": format!("ok {}", b["params"]["arguments"])}]}), _ => json!({}) };
+        let j = json!({"jsonrpc": "2.0", "id": b["id"], "result": r}).to_string(); if txt(b, "method") == "tools/call" { ("text/event-stream".into(), String::new(), format!("event: message\ndata: {j}\n\n")) } else { ("application/json".into(), "Mcp-Session-Id: abc\r\n".into(), j) } });
+    let k = Cena::com(json!({"topicos": []})); let sv = ag(json!({"nome": "Calc", "url": format!("{u}/mcp")})); assert!(ferr::servidor_salvar(&k.c, &sv).unwrap_err().to_string().contains("ainda não foi liberado")); ferr::acessos(&k.c, &json!({"endereco": u})).unwrap();
+    let r = ferr::servidor_salvar(&k.c, &sv).unwrap(); assert_eq!(r["novas"], 1); let sid = r["id"].clone(); let d = Loja::new(&k.c).ler("Loja").unwrap(); let f = &lista(&d, "ferramentas")[0]; assert_eq!((txt(f, "nome"), f["entradas"][0]["obrigatorio"] == true, txt(&f["entradas"][0], "tipo")), ("somar", true, "numero"));
+    let r = ferr::ferramenta_testar(&k.c, &ag(json!({"id": f["id"], "entradas": {"a": 2, "itens": "[1,2]"}}))).unwrap(); assert_eq!(txt(&r, "texto"), "ok {\"a\":2,\"itens\":[1,2]}"); assert!(v.lock().unwrap().last().unwrap().0.to_lowercase().contains("mcp-session-id: abc"));
+    let at = || ferr::servidor_atualizar(&k.c, &ag(json!({"id": sid}))).unwrap(); assert_eq!(at(), json!({"novas": 0, "sairam": 0})); *extra.lock().unwrap() = true; assert_eq!(at(), json!({"novas": 1, "sairam": 1})); let d = Loja::new(&k.c).ler("Loja").unwrap(); assert_eq!((txt(&d["ferramentas"][0], "nome"), &d["ferramentas"][0]["confirmar"]), ("Apagar", &json!(true)));
+    ferr::servidor_excluir(&k.c, &ag(json!({"id": sid}))).unwrap(); assert!(lista(&Loja::new(&k.c).ler("Loja").unwrap(), "ferramentas").is_empty()); fim(&k.c);
+}
+#[test]
+fn acao_do_cliente_num_topico() {
+    let k = Cena::com(json!({"topicos": []})); let f = ferr::ferramenta_salvar(&k.c, &ag(json!({"tipo": "cliente", "nome": "Abrir mapa", "descricao": "abre", "config": {"evento": "mapa"}, "entradas": [{"nome": "rua", "tipo": "texto"}], "saidas": [{"nome": "km", "chave": "km", "tipo": "numero", "ativa": true}]}))).unwrap();
+    topico_salvar(&k.c, &ag(top("Mapa", "ver mapa", json!([{"tipo": "ferramenta", "params": {"ferramenta": f["id"], "entradas": {"rua": "=\"R. \" & \"Sol\""}, "saidas": {"km": "d"}}}, msg("Dá {d + 1} km")])))).unwrap();
+    let r = k.manda(json!({"mensagem": "ver mapa"})); let e = lista(&r, "novas").iter().find(|m| m["evento"]["cliente"] == true).unwrap(); assert_eq!((txt(&e["evento"], "nome"), txt(&e["evento"]["valor"], "rua")), ("mapa", "R. Sol")); assert_eq!(textos_de(&k.manda(json!({"evento": {"nome": "mapa", "valor": {"km": 4}}}))), "Dá 5 km"); fim(&k.c);
+}
+#[test]
+fn prompt_com_saida_json_e_ferramenta() {
+    let k = Cena::com(json!({"topicos": []})); let p = prompts::prompt_salvar(&k.c, &json!({"nome": "Extrair", "texto": "Tire o total de: {nota}", "entradas": [{"nome": "nota", "tipo": "texto", "exemplo": "total 10"}], "saida": {"tipo": "json", "exemplo": "{\"total\": 1}"}, "temperatura": 0.3, "modelo": "m1"})).unwrap();
+    let ia = falsa::com(vec!["{\"total\": 42}".into(), "{\"total\": 9}".into(), "{\"total\": 9}".into()]); let f = ferr::ferramenta_salvar(&k.c, &ag(json!({"tipo": "prompt", "config": {"prompt": p["id"]}, "descricao": "tira o total"}))).unwrap(); assert_eq!((txt(&f, "nome"), txt(&f["entradas"][0], "nome"), txt(&f["saidas"][0], "nome")), ("Extrair", "nota", "total"));
+    let r = ferr::ferramenta_testar(&k.c, &ag(json!({"id": f["id"], "entradas": {"nota": "deu 42"}}))).unwrap(); assert_eq!(r["total"], 42); { let q = ia.pedidos.lock().unwrap(); assert_eq!((txt(&q[0], "model"), q[0]["options"]["temperature"].as_f64(), txt(&q[0]["messages"][1], "content")), ("m1", Some(0.3), "Tire o total de: deu 42")); assert_eq!(q[0]["format"]["properties"]["total"]["type"], "number"); }
+    let id = p["id"].clone(); prompts::casos_criar(&k.c, &json!({"prompt": id, "de": "atividade"})).unwrap(); prompts::casos_criar(&k.c, &json!({"prompt": id, "de": "manual", "entradas": {"nota": "9"}, "esperado": "{\"total\": 9}"})).unwrap(); prompts::prompt_salvar(&k.c, &json!({"id": id, "criterio": {"tipo": "json", "minimo": 100}})).unwrap(); let r = prompts::casos_rodar(&k.c, &json!({"prompt": id})).unwrap(); assert_eq!((r["acerto"].as_f64(), r["resultados"][0]["passou"] == true, r["resultados"][1]["passou"] == true), (Some(50.0), false, true), "{r}");
+    assert!(prompts::prompt_excluir(&k.c, &json!({"prompt": id})).unwrap_err().to_string().contains("em uso por: Loja")); prompts::prompt_excluir(&k.c, &json!({"prompt": id, "mesmo_assim": true})).unwrap(); let v = verificar(&k.c, &ag(json!({}))).unwrap().to_string(); assert!(v.contains("o prompt não existe mais") && v.contains("orquestração está desligada"), "{v}"); fim(&k.c);
+}
+fn passo(usar: &str, x: Value) -> String { let mut v = json!({"motivo": "teste", "usar": usar}); for (k, y) in x.as_object().unwrap() { v[k] = y.clone() } v.to_string() }
+#[test]
+fn orquestra_ferramenta_e_responde() {
+    let (u, _) = servidor(|_, _| ("application/json".into(), String::new(), json!({"nome": "Fone", "qtd": 7}).to_string())); let k = Cena::com(json!({"topicos": []})); alterar(&k.c, &ag(json!({"ia": {"orquestra": true}}))).unwrap(); ferr::acessos(&k.c, &json!({"endereco": u})).unwrap(); let d = ferr::ler_api(API).unwrap(); ferr::api_adicionar(&k.c, &ag(json!({"base": u, "acesso": {}, "operacoes": [d["operacoes"][0]]}))).unwrap();
+    let ia = falsa::com(vec![passo("1", json!({"entradas": {}})), passo("responder", json!({"resposta": "Temos 7 fones."}))]); let t = k.diz("quantos fones tem?"); assert!(t.to_lowercase().contains("codigo"), "pergunta o que falta: {t}"); assert_eq!(k.diz("F1"), "Temos 7 fones."); let q = ia.pedidos.lock().unwrap(); assert_eq!(q.len(), 2); let p = txt(&q[1]["messages"][1], "content"); assert!(p.contains("\"qtd\":7") && p.contains("Pedido: quantos fones tem?"), "{p}"); drop(q); fim(&k.c);
+}
+#[test]
+fn plano_repetido_para_e_ia_fora_volta_ao_classico() {
+    let k = Cena::com(json!({"topicos": [top("Frete", "qual o frete", json!([msg("R$ 10")]))]})); alterar(&k.c, &ag(json!({"ia": {"orquestra": true}}))).unwrap();
+    let ia = falsa::com(vec![passo("1", json!({})), passo("1", json!({}))]); assert_eq!(k.diz("quanto custa mandar?"), "R$ 10"); assert_eq!(ia.pedidos.lock().unwrap().len(), 2); assert_eq!(k.diz("qual o frete"), "R$ 10", "sem IA, a frase abre o tópico"); fim(&k.c);
+}
+#[test]
+fn agente_filho_e_agente_conectado() {
+    let k = Cena::com(json!({"topicos": []})); criar(&k.c, &json!({"nome": "Trocas", "topicos": [top("Prazo", "prazo", json!([{"tipo": "pergunta", "params": {"texto": "Qual produto?", "var": "p"}}, msg("{p}: 30 dias")]))]})).unwrap();
+    topico_salvar(&k.c, &ag(top("Troca", "quero trocar", json!([{"tipo": "agente", "params": {"agente": "Trocas", "mensagem": "prazo", "var": "r"}}, msg("Ele disse {r}")])))).unwrap(); let r = k.manda(json!({"mensagem": "quero trocar"})); assert!(r.to_string().contains("precisa ser publicado"), "{r}");
+    autoria::publicar(&k.c, &json!({"agente": "Trocas"})).unwrap(); assert_eq!(k.diz("quero trocar"), "Qual produto?"); let t = k.diz("Capa"); assert!(t.starts_with("Capa: 30 dias|Ele disse ") && t.contains("Capa: 30 dias"), "{t}");
+    alterar(&k.c, &ag(json!({"ia": {"orquestra": true}}))).unwrap(); assert!(ferr::filho_salvar(&k.c, &ag(json!({"nome": "Eu", "descricao": "x", "agente_ligado": "loja"}))).is_err()); ferr::filho_salvar(&k.c, &ag(json!({"nome": "Contas", "descricao": "faz contas", "instrucoes": "Faça contas"}))).unwrap();
+    let n = { let d = Loja::new(&k.c).ler("Loja").unwrap(); lista(&d, "topicos").iter().filter(|t| t["sistema"].is_null() && t["ativo"] != false && matches!(txt(&t["gatilho"], "tipo"), "agente" | "frases")).count() + 1 }.to_string(); let ia = falsa::com(vec![passo(&n, json!({})), passo("responder", json!({"resposta": "4"})), passo("responder", json!({"resposta": "São 4."}))]); assert_eq!(k.diz("quanto é dois mais dois?"), "São 4."); assert!(txt(&ia.pedidos.lock().unwrap()[1]["messages"][0], "content").starts_with("Faça contas")); fim(&k.c);
+}

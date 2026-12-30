@@ -1,0 +1,5 @@
+() => {
+  const l = [...document.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[role=tab],[role=checkbox],[role=menuitem],[role=option],[contenteditable=true],[onclick]')].filter(e => visivel(e) && !e.disabled).slice(0, 120); window.__soL = l;
+  const valor = e => e.type === 'password' ? (e.value ? '•••' : '') : /^(checkbox|radio)$/.test(e.type) ? (e.checked ? 'marcado' : 'desmarcado') : e.localName === 'select' ? texto(e) : /^(INPUT|TEXTAREA)$/.test(e.tagName) ? e.value : '';
+  return { url: location.href, titulo: document.title, texto: (document.body?.innerText ?? '').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').slice(0, 6000), fim: scrollY + innerHeight >= document.documentElement.scrollHeight - 4, itens: l.map((e, i) => { const u = um(e); return { i: i + 1, tipo: e.getAttribute('role') || u.tipo, nome: u.nome, valor: valor(e).slice(0, 80), ...(e.localName === 'select' ? { opcoes: [...e.options].slice(0, 30).map(o => o.text.trim()) } : {}) }; }) };
+}

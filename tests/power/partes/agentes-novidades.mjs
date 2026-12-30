@@ -1,0 +1,28 @@
+// Prompt com tabela e registros citados, rigor em cinco níveis, tópico do sistema, busca por tipo, gatilho na mesma conversa e código do erro.
+import { ia } from './ia-falsa.mjs';
+import { parte, assert } from '../comum.mjs';
+import { base } from './agentes-base.mjs';
+import { dados } from './fluxos-base.mjs';
+await parte('agentes', 'novidades', async t => {
+  const { page, ok, preenche, ate, shot, cmd } = t, { f } = base(t), N = 'Novo', d = page.locator('dialog[open]').last(), c = id => page.locator(`.casa [data-cmd=${id}]`), lado = id => page.locator(`.lado [data-cmd=${id}]`).click(), a = (n, x = {}) => f(n, { agente: N, ...x });
+  const D = await dados(t.data); await D('tabela_salvar', { rotulo: 'Peça', plural: 'Peças' }); const tb = (await D('listar_tabelas')).tabelas[0].nome, p = (await D('ver_tabela', { tabela: tb })).principal; for (const n of ['Tela A10', 'Bateria A10']) await D('salvar_registro', { tabela: tb, valores: { [p]: n } }); await D.fecha();
+  await f('criar', { nome: N, modelo: 'atendimento' }); await f('topico_salvar', { agente: N, nome: 'Quebra', gatilho: { tipo: 'frases', frases: ['quero quebrar'] }, nos: [{ tipo: 'definir', params: { var: 'x', valor: '=1/0' } }] });
+  await page.reload(); await page.locator(`[data-doc="${N}"]`).click(); await t.calma();
+  // prompt que lê uma tabela e cita os registros
+  await lado('v_prompts'); await c('prompt_novo').click(); await preenche({ nome: 'Peças', texto: 'Quais peças de {modelo}?' }); await d.getByText('Adicionar entrada').click(); await d.locator('.linha [name=nome]').first().fill('modelo'); await d.locator('.linha [name=exemplo]').first().fill('A10');
+  await d.getByText('Adicionar tabela').click(); const l = d.locator('.field', { hasText: 'Tabelas do app Dados' }).last(); await l.locator('[name=tabela]').selectOption(tb); await l.locator('[name=coluna]').fill(p); await l.locator('[name=valor]').fill('Tela {modelo}'); await d.locator('[name=links]').check(); await shot('prompt-tabelas'); await ok();
+  await ate(async () => (await f('prompts')).some(x => x.nome === 'Peças'), 'prompt criado'); const pr = await f('prompts', { prompt: (await f('prompts')).find(x => x.nome === 'Peças').id }); assert(pr.links === true && pr.tabelas[0].tabela === tb && pr.tabelas[0].filtros[0].valor === 'Tela {modelo}', JSON.stringify(pr.tabelas));
+  ia.fila.push('Temos a tela [1].'); await c('prompt_testar').click(); await ok(); await d.locator('.saida-f', { hasText: 'Temos a tela' }).waitFor(); assert((await d.innerText()).includes('Tela A10'), 'fonte citada: ' + await d.innerText()); const ped = JSON.stringify(ia.pedidos.at(-1).messages); assert(ped.includes('Tela A10') && !ped.includes('Bateria'), 'só o que o filtro deixa: ' + ped); await shot('prompt-fontes'); await ok();
+  // rigor em cinco níveis
+  await cmd('config'); assert(await d.locator('[name=moderacao] option').count() === 5, 'cinco níveis'); await d.locator('[name=moderacao]').selectOption('maxima'); await ok(); await ate(async () => (await f('abrir', { agente: N })).ia.moderacao === 'maxima', 'nível salvo');
+  // tópico do sistema se desliga, não se exclui
+  await lado('v_topicos'); const lin = x => page.locator('.casa tr', { has: page.locator('b', { hasText: new RegExp('^' + x + '$') }) }).first(); await lin('Não entendi').locator('td').nth(1).click({ button: 'right' }); const m = page.locator('[role=menuitem][data-cmd=topico_excluir], .menu [data-cmd=topico_excluir]').first(); await m.waitFor(); assert(await m.isDisabled() || await m.getAttribute('aria-disabled') === 'true', 'excluir fica desligado'); await page.keyboard.press('Escape'); await page.mouse.click(5, 5);
+  // busca só em ferramentas
+  await f('ferramenta_salvar', { agente: N, tipo: 'cliente', nome: 'Abrir mapa', descricao: 'mostra a loja', config: { evento: 'mapa' } }); await page.reload(); await t.calma(); if (!await page.locator('.lado [data-cmd=v_topicos]').count()) await page.locator(`[data-doc="${N}"]`).click(); await t.calma();
+  await cmd('procurar'); await d.locator('[name=procura_tipo]').selectOption('ferramenta'); await d.locator('[name=procura]').fill('mapa'); await d.locator('[data-achado="Abrir mapa"]').click(); await page.locator('.casa', { hasText: 'Abrir mapa' }).waitFor(); await ate(() => page.evaluate(() => /Ferramentas/.test(document.querySelector('.casa h1')?.textContent ?? '')), 'abriu a tela Ferramentas');
+  // gatilho na mesma conversa
+  await f('alterar', { agente: N, ia: { orquestra: true } }); await page.reload(); await t.calma(); if (!await page.locator('.lado [data-cmd=v_topicos]').count()) await page.locator(`[data-doc="${N}"]`).click(); await t.calma(); await t.roda('v_gatilhos'); await c('gat_novo').first().click(); await preenche({ nome: 'Todo dia', sessao: 'A mesma, enquanto estiver aberta' }); await shot('gatilho-sessao'); await ok(); await ate(async () => (await a('gatilhos'))[0]?.sessao === 'mesma', 'sessão salva');
+  // código do erro na avaliação
+  await a('conjunto_salvar', { nome: 'Erros', casos: [{ mensagem: 'quero quebrar', esperado: 'x' }], metodos: [{ tipo: 'texto' }] }); const j = (await f('abrir', { agente: N })).conjuntos[0].id; await a('avaliacao_rodar', { conjunto: j, esperar: true }); await page.reload(); await t.calma(); if (!await page.locator('.lado [data-cmd=v_topicos]').count()) await page.locator(`[data-doc="${N}"]`).click(); await t.calma();
+  await t.roda('v_casos'); await page.locator('tr', { hasText: '%' }).last().dblclick(); await page.locator('.casa tr', { hasText: 'quero quebrar' }).click(); await page.locator('[data-codigo]').waitFor(); await shot('codigo-erro');
+});

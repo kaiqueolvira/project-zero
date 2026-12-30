@@ -1,0 +1,102 @@
+681|t|App.Formulas: lugar das fórmulas nomeadas, funções e tipos || fórmulas e funções conferidas em apps-telas.mjs:37; tipo nomeado (Nome := Type) sem teste (acoes.rs:25)
+683|t|App.BackEnabled: liga ou desliga o gesto de voltar do aparelho || motor.rs:260; só é ligado no teste (apps-telas.mjs:23), o bloqueio do voltar não é conferido
+686|t|App.Width, App.Height, DesignWidth, DesignHeight, MinScreenWidth, MinScreenHeight: medidas do app || só as larguras são conferidas (apps-telas.mjs:34); pontos de quebra de altura sem teste
+687|t|App.SizeBreakpoints: larguras de corte; padrão 600, 900, 1200 (tablet) e 1200, 1800, 2400 (telefone) || acoes.rs:114; padrão de tablet conferido em apps-telas.mjs:34, o de telefone não
+690|t|Fórmula nomeada, regras: qualquer ordem, sem referência circular, sem ações || ordem livre conferida (apps-telas.mjs:23,37); recusa de círculo e de ação dentro da fórmula sem teste
+693|t|Tipo do usuário: `Nome := Type(...)`, com registro, tabela e RecordOf || fxm.rs:86-90; testes de fxm.rs:184-189 cobrem Type e RecordOf em linha, não o tipo nomeado em App.Formulas
+700|f|Tipo da variável: deduzido do primeiro uso; tipos em conflito dão erro || Set aceita qualquer tipo a cada vez (motor.rs:149); não deduz o tipo nem acusa conflito
+702|t|Remover variável: some quando nenhuma fórmula a cria || mod.rs:208 (criadas): lista tirada das fórmulas; falta conferir
+704|p|Nomes reservados: ActiveScreen, Width, Height, Theme, Testing e outros do App || mod.rs:105 só reserva App, Self, Parent, ThisItem, ThisRecord, true, false e Blank; faltam ActiveScreen, Width, Height, Theme, Testing
+705|t|Ver onde a variável é definida e usada, no painel Variáveis || painel Variáveis em estudio.js sem teste (a busca de usos por MCP é conferida em apps-estudio.mjs:25)
+706|p|Visualizar o conteúdo das coleções no painel Variáveis || painel mostra só os usos; o monitor só a contagem de linhas, não o conteúdo da coleção
+708|p|Tela de boas-vindas: cabeçalho e blocos com imagem, título e descrição || modelos.rs (boasvindas) sem imagem nos blocos; apps-telas.mjs:25 só confere que abre sem erro
+710|t|Cabeçalho e formulário: formulário com Enviar e Cancelar || apps-telas.mjs:28 só confere campo vazio; Enviar e Cancelar sem teste
+711|t|Cabeçalho e tabela || modelos.rs; apps-telas.mjs:25 só confere que abre sem erro
+712|t|Tabela e formulário: busca, tabela, formulário e botões Novo, Editar, Excluir, Enviar, Cancelar prontos || busca, Novo e Enviar em apps-telas.mjs:27; Editar, Excluir e Cancelar sem teste
+714|t|Layout Tela dividida: duas metades de 50%; empilha no telefone || metades iguais em apps-telas.mjs:30; empilhar em tela estreita sem teste
+716|f|Tela de e-mail: modelo pronto com envio {R} || não há modelo de e-mail (daria com mailto:)
+719|t|Desligar Ajustar à tela: libera o layout responsivo || pintor.js (função escala); apps-ajustes.mjs:8 só confere que o ajuste é gravado
+722|t|Arrastar um controle com fórmula de posição troca a fórmula por número fixo || apps.js (moveCt e gravaGeo) grava número; sem teste com fórmula de posição
+723|t|Contêiner automático, Justify: Start, Center, End, Space between || só SpaceBetween em apps-telas.mjs:33; demais opções sem teste
+724|t|Contêiner automático, Align: Start, Center, End, Stretch || só Center e Stretch em apps-telas.mjs:33; demais sem teste
+726|t|Contêiner automático, Wrap: quebra para nova linha ou coluna e ignora o Align dos filhos || quebra em apps-telas.mjs:33; ignorar o Align (pintor2.js:33) e a direção coluna sem teste
+727|t|Contêiner automático, Overflow horizontal e vertical: ocultar ou rolar || só rolagem vertical em apps-telas.mjs:33
+729|t|Filho: largura e altura mínimas || largura mínima em apps-telas.mjs:33; altura mínima sem teste
+730|p|Ordem dos filhos: segue a árvore; arrastar na tela fica bloqueado || a ordem segue a árvore, mas o arrastar não é bloqueado: moveCt (apps.js) grava X e Y sem efeito
+731|f|Contêiner automático não aceita tabela de dados, gráficos nem adicionar imagem || o limite do original não é reproduzido; aqui o contêiner aceita tudo
+735|p|Editar o modelo: lápis no canto; mudança vale para todos os itens || a mudança vale para todas as linhas (apps-formulas.mjs:9); não há lápis no canto
+736|t|Layouts prontos: só título, título e subtítulo, título/subtítulo/corpo, com imagem || mesa.js:72-73; conferidos dois e imagem (apps-mesa.mjs:14); só título e título/subtítulo/corpo sem teste
+737|f|Painel Campos: liga cada controle a uma coluna || mesa.js:100 só oferece Campos a formulário e tabela, não a galeria
+746|t|Transition: Pop, Push ou None ao passar o mouse || só Pop em apps-telas.mjs:35; Push sem teste
+747|t|ShowScrollbar, ShowNavigation e NavigationStep || navegação em apps-estilo.mjs:44 e apps-telas.mjs:36; ShowScrollbar sem teste (classicos.js:68)
+749|t|DelayItemLoading, LoadingSpinner e LoadingSpinnerColor || o teste (apps-estilo.mjs:22) só conta as linhas; giro e cor sem teste
+752|f|Limites: não aceita formulário, PDF, Power BI, texto rico, scanner web nem tela rolável dentro || o limite do original não é reproduzido; aqui aceita
+763|p|Redimensionar cartão e controles sem desbloquear || largura só por lista de colunas; falta arrastar a borda do cartão e redimensionar altura e controle
+769|t|Valid: todos os campos atendem às regras || motor.rs:105; apps-cartoes.mjs:19 confere Unsaved e Updates, não Valid
+770|p|Error e ErrorKind: motivo da falha || há Error; falta ErrorKind
+771|t|LastSubmit: último registro salvo, com o ID || motor.rs:105; falta conferir
+775|t|Listas dependentes: opções filtradas pela lista anterior || lista filtrada por outra lista: funciona pelo motor, sem teste
+778|t|Mudança na definição atualiza todas as instâncias do app || renomear conferido em apps-estudio.mjs:12; mudança na definição refletida nas instâncias sem teste
+779|t|Inserir instância pelo menu Inserir, categoria Personalizado || instância criada por MCP em apps-estudio.mjs:10; inserir pela tela sem teste
+783|t|Propriedade de função, entrada ou saída: calcula com parâmetros || saída conferida em apps-ajustes.mjs:18; função de entrada sem teste (acoes.rs, propria)
+784|t|Propriedade de ação: função com efeitos, chamada pelo app || mais.rs:18; ação de componente sem teste
+785|t|Propriedade de evento: app define o que roda quando o componente avisa || acoes.rs (prop_comp e propria); evento de componente sem teste
+787|t|OnReset: roda com Reset(instância) || acoes.rs:74; falta conferir
+788|t|Disparar OnReset quando a entrada muda: caixa na propriedade || acoes.rs:73 (vigia); falta conferir
+789|t|Acessar o escopo do app: libera globais, coleções, controles e tabelas ao componente || acoes.rs:32 (escopo_app); falta conferir
+794|p|Verificar atualizações da biblioteca e revisar notas de versão || avisa versão nova e atualiza (apps-estudio.mjs:14); as notas da versão não aparecem
+798|t|Exportar e importar componentes por arquivo (aposentado, ainda pode ser ligado) || mais.rs (componentes_exportar e componentes_importar); sem teste
+802|t|Fonte padrão do tema || apps-ajustes.mjs:14 só confere a gravação; a fonte nos controles não é conferida
+803|t|Torção e Vibração: −100 a 100 || vibração em apps-estudio.mjs:18; torção sem conferência própria
+809|p|Usar o tema em fórmulas: App.Theme e cores da paleta || App.Theme só expõe primaria, secundaria, fundo e texto (motor.rs:195); falta a paleta. apps-ajustes.mjs:14 usa sem conferir a cor
+810|t|Painel Dados: lista, busca, adiciona, atualiza e remove fontes || lista, busca e usos em apps-ajustes.mjs:20; Tirar do aplicativo e atualizar sem teste
+818|p|Fonte Excel: exige dados formatados como tabela || Excel e CSV entram por importação (cópia); sem ligação viva com a planilha
+820|p|Criar e editar tabela no designer sem sair do Studio {R} || Editar tabela abre o Dados e sai do estúdio
+823|p|Aviso de delegação: sublinhado azul na fórmula || aviso só no verificador (apps-ajustes.mjs:11); falta o sublinhado azul na fórmula
+824|t|Delegáveis em Filter e LookUp: comparações, And, Or, Not, In, StartsWith, EndsWith, IsBlank, TrimEnds, conforme a fonte || só parte dos operadores em apps-oficina.mjs:43
+825|t|Ordenação delegável: Sort por uma coluna e SortByColumns || Sort em apps-oficina.mjs:43; SortByColumns só em memória (fxm.rs:197)
+830|t|Inserir mídia na tela a partir do painel || botão Usar na tela em estudio.js (painel Mídia); sem teste
+831|p|Usar mídia por URL HTTPS aberta || imagem por https passa (pintor2.js:7), sem teste; PDF por endereço é recusado (pintor2.js:9)
+832|t|Mostrar em galeria imagens vindas de caminhos em tabela || imagem por coluna da tabela (mesa.js:73 e pintor2.js:7); sem teste com caminhos
+833|t|Enviar desenho da caneta ou foto para uma fonte com Patch ou fluxo {R} || foto vai para coleção em apps-midia.mjs:25; Patch na tabela sem teste
+834|t|Painel Power Automate: fluxos do app e do ambiente {R} || painel Fluxos em estudio.js; sem teste
+835|f|Criar fluxo de modelo ou do zero em janela no Studio {R} || não dá para criar fluxo dentro do estúdio
+836|t|Adicionar fluxo existente com gatilho do Power Apps {R} || botão Pôr na fórmula em estudio.js; sem teste
+837|t|Chamar fluxo na fórmula: `Fluxo.Run(parâmetros)` e usar a resposta {R} || motor.rs:218; nenhum teste roda .Run() nem usa a resposta (apps-oficina.mjs:35 só exporta)
+838|f|Editar, atualizar e remover fluxo pelo menu `...` {R} || o painel não edita, atualiza nem remove fluxo
+839|p|Menu lateral: Início, Criar, Aprender, Planos, Apps, Hub de IA, Mais e Power Platform || faltam Planos, Hub de IA e Power Platform na página inicial
+844|p|App em branco: Responsivo, Tablet ou Telefone || só Tablet e Telefone ao criar (apps.js:27); falta Responsivo
+850|p|Criar tabelas novas e gerar o app {R} || só a partir de planilha; não desenha tabelas novas no fluxo
+851|p|Lista de apps: abrir, editar, detalhes, filtrar por dono || abrir, editar e detalhes em apps-oficina.mjs:39-41; falta filtrar por dono
+855|t|Ícone: lista pronta ou imagem própria, cor de fundo e cor do ícone || ícone e cores em apps-ajustes.mjs:8; Imagem própria sem teste (estudio2.js:22)
+856|t|Salvamento automático: a cada dois minutos || oficina.js:52; salvar sozinho sem teste
+861|t|Ligar a propriedade App.OnStart || mod.rs:253; falta conferir
+864|t|Ajustar à tela || pintor.js (escala); só a gravação é conferida (apps-ajustes.mjs:8)
+865|p|Bloquear proporção: desligado junto com Ajustar à tela || a chave cai junto com a outra (apps-ajustes.mjs:7, apps-estudio.mjs:29), mas a execução não a usa
+867|f|Mostrar a área de notificações do celular || a chave é gravada (estudio2.js:24) e nada a usa
+869|p|Atualizações: chaves em abas Novo, Prévia, Experimental e Aposentado, com busca || abas e busca em apps-ajustes.mjs:7; modernos, enter_aceita, erros_formula e topo_esquerda não têm efeito no código
+870|p|Suporte: versão do Studio, ID da sessão e copiar detalhes || há sessão e copiar (apps-oficina.mjs:29); falta a versão do estúdio
+876|p|Salvar: cada vez cria uma versão || grava direto; versão só quando pedida ou a cada dois minutos
+879|p|Baixar cópia .msapp || formato próprio .soapp (apps-documentos.mjs:14), não .msapp
+880|p|Importar .msapp como app || abre só .soapp, não .msapp
+888|p|Incorporar em página por iframe, com cor de carregamento {R} || abre em quadro no aplicativo de modelo (apps-modelo.mjs:23); falta a cor de carregamento
+896|t|Comentário: editar e excluir || excluir em apps-estudio.mjs:23; editar sem teste
+909|t|Erro: borda de foco com espessura 0 || mod.rs:246; falta conferir
+910|t|Aviso: áudio ou vídeo sem legendas || mod.rs:246; falta conferir
+911|p|Aviso: gráfico sem rótulos ou mídia e caneta sem controles visíveis || mod.rs:246; gráfico sem rótulos não é acusado porque false é o padrão e não fica gravado; resto sem teste
+912|t|Aviso: HTML em controle que não é texto HTML || mod.rs:246; falta conferir
+913|t|Aviso: início automático de áudio ou vídeo || mod.rs:246; falta conferir
+914|t|Dica: tela com nome padrão || mod.rs:238 (dica para TelaN); falta conferir
+915|t|Dica: controle de estado sem texto de valor || mod.rs:246; falta conferir
+917|t|Dica: caneta sem outro meio de entrada || mod.rs:246; falta conferir
+918|f|Navegação por teclado melhorada (experimental): priorizar filhos e permitir foco nos filhos || não existe
+919|p|Abrir por Ferramentas avançadas, em aba própria ligada à sessão do Studio || o monitor é painel da execução, sem aba própria
+928|p|Painel de desempenho: taxa de abertura, sessões, tempo até interagir, tempo de carga, pedidos de dados {R} || aba Desempenho em apps-oficina.mjs:27; faltam taxa de abertura, sessões e histórico
+933|t|Gravar: usa o app publicado e gera passos; regravar troca os antigos || apps.js (gravar) e estudio2.js:65; gravar e regravar sem teste
+939|t|OnTestCaseStart, OnTestCaseComplete e OnTestSuiteComplete || mais.rs (testes_rodar); OnTestCaseStart é usado em apps-estudio.mjs:21 sem conferir o efeito
+940|t|TestCaseInfo e resultados: nome, descrição e ID do caso e da suíte || mais.rs (testes_rodar); falta conferir
+941|f|Limites: sem componentes, galerias aninhadas, mídia nem coluna de pessoa || os limites do original não são reproduzidos; aqui não recusa
+943|t|Copiar código do controle || Copiar código sem teste
+960|t|Detectar conexão: Connection.Connected e Connection.Metered || apps-acoes.mjs:24 só confere que é true ou false
+965|f|Otimizar para aparelhos (prévia): filtra controles nativos no menu Inserir || o menu Inserir não tem filtro de controles nativos
+967|f|Abrir app por código QR {sensor: câmera} || a câmera existe, mas não há abrir aplicativo por QR

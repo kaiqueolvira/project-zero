@@ -1,0 +1,20 @@
+14¦R('equipe_compartilhar', 'Compartilhar'¦await menu('Compartilhar')¦pela pasta da equipe, de rede ou de um serviço já instalado
+15¦R('equipe_entrar', 'Entrar em item compartilhado'¦'pelo link'¦pela pasta da equipe
+54¦R('equipe_citar', 'Citar'¦'Ana citada'¦pela pasta da equipe
+132¦R('equipe_avisos', 'Avisos da equipe'¦getByText('Beto mudou')¦pela pasta da equipe
+133¦R('equipe_compartilhar', 'Compartilhar'¦'página cita o componente no Beto'¦pela pasta da equipe, de rede ou de um serviço já instalado
+135¦R('equipe_compartilhar', 'Compartilhar'¦'componente no Beto'¦pela pasta da equipe
+136¦cmd("equipe_presenca"¦'Beto vê a Ana'¦pela pasta da equipe
+137¦Acesso de ¦'Ana intacta'¦pela pasta da equipe
+139¦R('equipe_rotulo', 'Rótulo'¦'rótulo no Beto'¦pela pasta da equipe
+55¦cartaoWeb¦'sem marcar, não lê o endereço'¦cartão com título, resumo e imagem do arquivo
+82¦componentes_blocos¦'marcada no Blocos'¦na mensagem da Agenda, no Notas e no Quadro
+# segunda fase e inviáveis
+13¦sugest¦'página e arquivo no espaço'¦páginas, tabelas e arquivos desta máquina que combinam com o nome
+16¦espaco_reuniao¦'página e arquivo no espaço'¦reuniões da Agenda
+56¦projeto_fora¦'atualizada'¦com o endereço e a chave que a pessoa cadastra; a chave fica no cofre do Windows
+57¦projeto_fora¦'Código'¦com o endereço e a chave que a pessoa cadastra
+94¦c.tipo === 'pessoa'¦'nome dos contatos'¦contatos da Agenda e pessoas da equipe
+134¦pagina_link¦'link abre a página'¦link do programa neste computador e para quem usa a mesma pasta da equipe
+138¦equipe_compartilhar¦equipe_entrar¦quem recebe acesso à pasta entra sem conta, só com o nome
+140¦pagina_reter¦'prazo vencido'¦

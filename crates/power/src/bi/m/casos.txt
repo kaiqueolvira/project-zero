@@ -1,0 +1,716 @@
+// base da linguagem
+let a = 1, b = a + 1 in b * 3 ≡ 6
+let #"Nome da etapa" = 5 in #"Nome da etapa" ≡ 5
+let b = a + 1, a = 2 in b ≡ 3
+let ruim = error "não chega aqui", x = 4 in x ≡ 4
+if 1 > 2 then "a" else "b" ≡ "b"
+(each _ + 1)(4) ≡ 5
+((a, optional b) => if b = null then a else a + b)(3) ≡ 3
+((a as number, b as text) as text => Text.From(a) & b)(3, "x") ≡ "3x"
+((a as number) => a)("x") ≡! espera number
+let f = (n) => if n <= 1 then 1 else n * @f(n - 1) in f(10) ≡ 3628800
+{1..4} ≡ {1, 2, 3, 4}
+{"a".."e"} ≡ {"a", "b", "c", "d", "e"}
+{1, 5..7, 9}{2} ≡ 6
+{1, 2}{5}? ≡ null
+{1, 2}{5} ≡! não tem itens suficientes
+[a = 1, b = a + 1][b] ≡ 2
+[a = 1][z]? ≡ null
+[a = 1][z] ≡! não tem o campo 'z'
+[Nome completo = "Ana", x = 1][Nome completo] ≡ "Ana"
+[a = 1, b = 2, c = 3][[a], [c]] ≡ [a = 1, c = 3]
+#table({"A", "B"}, {{1, 2}, {3, 4}}){1}[B] ≡ 4
+#table({"A", "B"}, {{1, 2}, {3, 4}})[A] ≡ {1, 3}
+#table({"A", "B"}, {{1, 2}, {3, 4}}){[A = 3]}[B] ≡ 4
+#table({"A", "B"}, {{1, 2}})[[B]] ≡ #table({"B"}, {{2}})
+try 1 / "a" otherwise 7 ≡ 7
+(try error "falhou")[Error][Message] ≡ "falhou"
+(try 5)[HasError] ≡ false
+try error "x" catch (e) => e[Message] & "!" ≡ "x!"
+try error "x" catch () => 9 ≡ 9
+(try error Error.Record("Regra", "Valor ruim", 42))[Error] ≡ [Reason = "Regra", Message = "Valor ruim", Detail = 42]
+error [Reason = "R", Message.Format = "faltam #{0} de #{1}", Message.Parameters = {2, 5}] ≡! faltam 2 de 5
+... ≡! não informado
+7 - 2 * 3 + 8 / 4 ≡ 3
+"a" & "b" ≡ "ab"
+{1} & {2} ≡ {1, 2}
+[a = 1, b = 2] & [b = 3] ≡ [a = 1, b = 3]
+1 / 0 ≡ #infinity
+1 = 1.0 and "a" <> "A" ≡ true
+null = null ≡ true
+null + 1 ≡ null
+null > 1 ≡ null
+false and null ≡ false
+true or null ≡ true
+not false ≡ true
+null ?? 3 ≡ 3
+2 >= 2 and 2 <= 3 and 1 < 2 and 3 > 2 ≡ true
+"1" + 1 ≡! operador +
+1 is number and "a" is text and null is nullable date ≡ true
+5 as number ≡ 5
+"a" as number ≡! para number
+Value.Metadata(5 meta [Fonte = "x"])[Fonte] ≡ "x"
+1 /* no meio */ + 2 ≡ 3
+Text.Length("a#(#)(x)") ≡ 5
+Text.Length("#(cr,lf)") ≡ 2
+"diz ""oi""" ≡ "diz " & Character.FromNumber(34) & "oi" & Character.FromNumber(34)
+0xFF ≡ 255
+1.5e3 ≡ 1500
+let x = @x + 1 in x ≡! cíclica
+let x = y, y = x in x ≡! cíclica
+naoExiste ≡! não foi reconhecido
+let a = 5, r = [a = a, b = a + 1] in r ≡ [a = 5, b = 6]
+let f = (n) => if n = 0 then 0 else f(n - 1) in f(2) ≡! não foi reconhecido
+let Vendas = Vendas + 1 in Vendas ≡ 100
+let a = 1 in ≡! esperava uma expressão
+[a = 1, a = 2] ≡! aparece duas vezes
+section S; shared Um = 1; Dois = Um + 1; shared Tres = Dois + 1; ≡ [Um = 1, Tres = 3]
+Number.PI > 3.14159 and Number.PI < 3.1416 ≡ true
+Number.E > 2.718 and Number.E < 2.719 ≡ true
+Number.IsNaN(Number.NaN) and Number.PositiveInfinity > 1 and Number.NegativeInfinity < 1 and Number.Epsilon > 0 ≡ true
+Culture.Current ≡ "pt-BR"
+Text.StartsWith(TimeZone.Current, "UTC") ≡ true
+{JoinKind.Inner, JoinKind.FullOuter, Order.Descending, GroupKind.Local, RoundingMode.ToEven, QuoteStyle.Csv, TextEncoding.Utf8} ≡ {0, 3, 1, 0, 4, 1, 65001}
+Record.Field(#shared, "Text.Upper")("a") ≡ "A"
+Record.HasFields(#sections, "Section1") ≡ true
+// texto
+Text.Length("Olá") ≡ 3
+Text.Length(null) ≡ null
+Text.From(3.5) ≡ "3,5"
+Text.From(3.5, "en-US") ≡ "3.5"
+Text.From(#date(2024, 6, 24)) ≡ "24/06/2024"
+Text.From(#date(2024, 6, 24), "en-US") ≡ "6/24/2024"
+Text.From(#datetime(2024, 6, 24, 14, 32, 22)) ≡ "24/06/2024 14:32:22"
+Text.From(true) ≡ "true"
+Text.From(0.1 + 0.2, "en-US") ≡ "0.30000000000000004"
+Text.From(1e20) ≡ "1E+20"
+Text.InferNumberType("12") = Int64.Type ≡ true
+Text.FromBinary(Text.ToBinary("Olá", TextEncoding.Windows), TextEncoding.Windows) ≡ "Olá"
+Binary.ToList(Text.ToBinary("é")) ≡ {195, 169}
+Text.Length(Text.NewGuid()) ≡ 36
+Guid.From("05FE1DADC8C24F3BA4C2D194116B4967") ≡ "05fe1dad-c8c2-4f3b-a4c2-d194116b4967"
+Text.ToList("abc") ≡ {"a", "b", "c"}
+Text.At("Hello, World", 4) ≡ "o"
+Text.Middle("Hello World", 6, 5) ≡ "World"
+Text.Middle("Hello World", 0, 2) ≡ "He"
+Text.Range("Hello World", 6) ≡ "World"
+Text.Range("abc", 2, 5) ≡! passa do fim
+Text.Start("Hello, World", 5) ≡ "Hello"
+Text.End("Hello, World", 5) ≡ "World"
+Text.Insert("ABD", 2, "C") ≡ "ABCD"
+Text.Remove("a,b;c", {",", ";"}) ≡ "abc"
+Text.RemoveRange("ABEFC", 2, 2) ≡ "ABC"
+Text.Replace("the quick brown fox", "fox", "dog") ≡ "the quick brown dog"
+Text.ReplaceRange("ABGF", 2, 1, "CDE") ≡ "ABCDEF"
+Text.Select("a1 b2", {"0".."9"}) ≡ "12"
+Text.Contains("Hello World", "hello") ≡ false
+Text.Contains("Hello World", "hello", Comparer.OrdinalIgnoreCase) ≡ true
+Text.StartsWith("Hello, World", "Hello") ≡ true
+Text.EndsWith("Hello, World", "world") ≡ false
+Text.PositionOf("Hello, World! Hello, World!", "World") ≡ 7
+Text.PositionOf("Hello, World! Hello, World!", "World", Occurrence.Last) ≡ 21
+Text.PositionOf("aXaX", "X", Occurrence.All) ≡ {1, 3}
+Text.PositionOfAny("Hello, World!", {"H", "W"}, Occurrence.All) ≡ {0, 7}
+Text.AfterDelimiter("111-222-333", "-") ≡ "222-333"
+Text.AfterDelimiter("111-222-333", "-", 1) ≡ "333"
+Text.AfterDelimiter("111-222-333", "-", {1, RelativePosition.FromEnd}) ≡ "222-333"
+Text.BeforeDelimiter("111-222-333", "-") ≡ "111"
+Text.BeforeDelimiter("111-222-333", "-", {1, RelativePosition.FromEnd}) ≡ "111"
+Text.BetweenDelimiters("111 (222) 333 (444)", "(", ")") ≡ "222"
+Text.BetweenDelimiters("111 (222) 333 (444)", "(", ")", 1, 0) ≡ "444"
+Text.Clean("AB#(lf)C") ≡ "ABC"
+Text.Combine({"a", null, "b"}, "-") ≡ "a-b"
+Text.Format("#{0}, #{1} e #{2}.", {17, 7, 22}) ≡ "17, 7 e 22."
+Text.Format("#[nome] tem #[idade]", [nome = "Ana", idade = 30]) ≡ "Ana tem 30"
+Text.Lower("AbÇ") ≡ "abç"
+Text.Upper("abç") ≡ "ABÇ"
+Text.Proper("the QUICK brown fOx") ≡ "The Quick Brown Fox"
+Text.PadStart("Nome", 6, "|") ≡ "||Nome"
+Text.PadEnd("Nome", 6) ≡ "Nome  "
+Text.Repeat("ab", 3) ≡ "ababab"
+Text.Reverse("123") ≡ "321"
+Text.Split("a|b||c", "|") ≡ {"a", "b", "", "c"}
+Text.SplitAny("a,b;c", ",;") ≡ {"a", "b", "c"}
+Text.Trim("  a b  ") ≡ "a b"
+Text.Trim("//x/", "/") ≡ "x"
+Text.TrimStart("00012", "0") ≡ "12"
+Text.TrimEnd("1200", {"0"}) ≡ "12"
+Character.FromNumber(9786) ≡ "☺"
+Character.ToNumber("A") ≡ 65
+Uri.EscapeDataString("+money$ é") ≡ "%2Bmoney%24%20%C3%A9"
+Uri.BuildQueryString([a = "1", b = "+$"]) ≡ "a=1&b=%2B%24"
+Uri.Combine("https://a.com/x/y", "../z?q=1") ≡ "https://a.com/z?q=1"
+Uri.Parts("https://ana@site.com:8080/p/q?x=1&y=a%20b#fim")[[Host], [Port], [Path], [Query], [UserName], [Fragment]] ≡ [Host = "site.com", Port = 8080, Path = "/p/q", Query = [x = "1", y = "a b"], UserName = "ana", Fragment = "#fim"]
+Lines.FromText("a#(cr,lf)b#(lf)c") ≡ {"a", "b", "c"}
+Lines.ToText({"a", "b"}, "|") ≡ "a|b|"
+Lines.FromBinary(Text.ToBinary("x#(lf)y")) ≡ {"x", "y"}
+Text.FromBinary(Lines.ToBinary({"x", "y"}, ";")) ≡ "x;y;"
+Comparer.Ordinal("a", "b") < 0 ≡ true
+Comparer.OrdinalIgnoreCase("Abc", "abc") ≡ 0
+Comparer.FromCulture("pt-BR", true)("ÉPOCA", "época") ≡ 0
+Comparer.Equals(Comparer.FromCulture("en-US"), "1", "A") ≡ false
+Replacer.ReplaceText("hEllo world", "hE", "He") ≡ "Hello world"
+Replacer.ReplaceValue(11, 11, 10) ≡ 10
+// número
+Number.IsEven(82) and Number.IsOdd(-81) ≡ true
+Number.From("1.234,56") ≡ 1234.56
+Number.From("12.3%", "en-US") ≡ 0.123
+Number.From(#date(2025, 1, 1)) ≡ 45658
+Number.From("abc") ≡! não dá para converter
+Number.From("(1.000)") ≡ -1000
+Number.FromText("5.0e+10", "en-US") ≡ 50000000000
+Number.ToText(1234.5, "N2") ≡ "1.234,50"
+Number.ToText(1234.5, "N1", "en-US") ≡ "1,234.5"
+Number.ToText(0.256, "P1") ≡ "25,6%"
+Number.ToText(255, "X4") ≡ "00FF"
+Number.ToText(7, "D3") ≡ "007"
+Number.ToText(4, "e", "en-US") ≡ "4.000000e+000"
+Number.ToText(1234.5, "C") ≡ "R$ 1.234,50"
+Number.ToText(1234567.891, "#,##0.00") ≡ "1.234.567,89"
+Number.ToText(0.5, "0.0##") ≡ "0,5"
+Number.ToText(-3, "0;(0);zero") ≡ "(3)"
+Number.ToText(0, "0;(0);zero") ≡ "zero"
+Number.ToText(1500000, "0,,.0 'mi'") ≡ "1,5 mi"
+Number.ToText(12345, "0.00E+00", "en-US") ≡ "1.23E+04"
+Number.ToText(5551234, "000-0000") ≡ "555-1234"
+Number.Round(2.5) ≡ 2
+Number.Round(1.2345, 2) ≡ 1.23
+Number.Round(1.245, 2, RoundingMode.Up) ≡ 1.25
+Number.Round(1.245, 2, RoundingMode.Down) ≡ 1.24
+Number.RoundAwayFromZero(-1.234, 2) ≡ -1.24
+Number.RoundTowardZero(-1.239, 2) ≡ -1.23
+Number.RoundDown(-1.2) ≡ -2
+Number.RoundUp(1.234, 1) ≡ 1.3
+Number.Abs(-3) ≡ 3
+Number.Combinations(5, 3) ≡ 10
+Number.Permutations(5, 3) ≡ 60
+Number.Factorial(10) ≡ 3628800
+Number.Round(Number.Exp(3), 4) ≡ 20.0855
+Number.IntegerDivide(8.3, 3) ≡ 2
+Number.Round(Number.Ln(15), 4) ≡ 2.7081
+Number.Log(8, 2) ≡ 3
+Number.Log10(1000) ≡ 3
+Number.Mod(83, 3) ≡ 2
+Number.Mod(-5, 3) ≡ -2
+Number.Power(6, 3) ≡ 216
+Number.Sign(-182) ≡ -1
+Number.Sqrt(625) ≡ 25
+let x = Number.Random() in x >= 0 and x < 1 ≡ true
+let x = Number.RandomBetween(1, 4) in x >= 1 and x <= 4 ≡ true
+Number.Acos(1) + Number.Asin(0) + Number.Atan(0) ≡ 0
+Number.Round(Number.Atan2(1, 1) * 4, 5) ≡ 3.14159
+Number.Cos(0) + Number.Cosh(0) + Number.Sin(0) + Number.Sinh(0) + Number.Tan(0) + Number.Tanh(0) ≡ 2
+Number.BitwiseAnd(12, 10) ≡ 8
+Number.BitwiseOr(12, 10) ≡ 14
+Number.BitwiseXor(12, 10) ≡ 6
+Number.BitwiseNot(0) ≡ -1
+Number.BitwiseShiftLeft(1, 4) ≡ 16
+Number.BitwiseShiftRight(16, 3) ≡ 2
+Byte.From("4,5") ≡ 4
+Int8.From(4.5, null, RoundingMode.AwayFromZero) ≡ 5
+Int8.From(200) ≡! não cabe
+Int16.From("4") + Int32.From("4") + Int64.From("4") ≡ 12
+Currency.From(1.23455) ≡ 1.2346
+Decimal.From("4,5") + Double.From("4,5") ≡ 9
+Single.From(0.5) ≡ 0.5
+Percentage.From("50%") ≡ 0.5
+Logical.From(2) ≡ true
+Logical.FromText("TRUE") ≡ true
+Logical.FromText("a") ≡! verdadeiro ou falso
+Logical.ToText(true) ≡ "true"
+// data e hora
+#date(2024, 2, 30) ≡! não existe
+Date.AddDays(#date(2011, 5, 14), 5) ≡ #date(2011, 5, 19)
+Date.AddWeeks(#date(2011, 5, 14), 2) ≡ #date(2011, 5, 28)
+Date.AddMonths(#date(2024, 1, 31), 1) ≡ #date(2024, 2, 29)
+Date.AddMonths(#datetime(2011, 5, 14, 8, 15, 22), 18) ≡ #datetime(2012, 11, 14, 8, 15, 22)
+Date.AddQuarters(#date(2011, 5, 14), 1) ≡ #date(2011, 8, 14)
+Date.AddYears(#date(2024, 2, 29), 1) ≡ #date(2025, 2, 28)
+{Date.Day(#date(2011, 5, 14)), Date.Month(#date(2011, 5, 14)), Date.Year(#date(2011, 5, 14))} ≡ {14, 5, 2011}
+Date.DayOfWeek(#date(2011, 2, 21), Day.Sunday) ≡ 1
+Date.DayOfWeek(#date(2011, 2, 21), Day.Monday) ≡ 0
+Date.DayOfWeekName(#date(2011, 12, 31), "en-US") ≡ "Saturday"
+Date.DayOfWeekName(#date(2011, 12, 31)) ≡ "sábado"
+Date.MonthName(#date(2011, 12, 31)) ≡ "dezembro"
+Date.DayOfYear(#date(2011, 3, 1)) ≡ 60
+Date.DaysInMonth(#date(2011, 12, 1)) ≡ 31
+Date.QuarterOfYear(#date(2011, 12, 31)) ≡ 4
+Date.WeekOfYear(#date(2011, 3, 27)) ≡ 14
+Date.WeekOfYear(#date(2011, 3, 27), Day.Monday) ≡ 13
+Date.WeekOfMonth(#date(2011, 3, 15)) ≡ 3
+Date.IsLeapYear(#date(2012, 1, 1)) ≡ true
+Date.StartOfDay(#datetime(2011, 10, 10, 8, 0, 0)) ≡ #datetime(2011, 10, 10, 0, 0, 0)
+Date.EndOfDay(#datetime(2011, 5, 14, 17, 0, 0)) ≡ #datetime(2011, 5, 14, 23, 59, 59.9999999)
+Date.StartOfWeek(#datetime(2011, 10, 11, 8, 10, 32), Day.Monday) ≡ #datetime(2011, 10, 10, 0, 0, 0)
+Date.EndOfWeek(#date(2011, 5, 14), Day.Sunday) ≡ #date(2011, 5, 14)
+Date.StartOfMonth(#date(2011, 10, 10)) ≡ #date(2011, 10, 1)
+Date.EndOfMonth(#date(2011, 5, 14)) ≡ #date(2011, 5, 31)
+Date.StartOfQuarter(#date(2011, 10, 10)) ≡ #date(2011, 10, 1)
+Date.EndOfQuarter(#date(2011, 10, 10)) ≡ #date(2011, 12, 31)
+Date.StartOfYear(#date(2011, 10, 10)) ≡ #date(2011, 1, 1)
+Date.EndOfYear(#date(2011, 5, 14)) ≡ #date(2011, 12, 31)
+Date.From(45658) ≡ #date(2025, 1, 1)
+Date.From("31/01/2024") ≡ #date(2024, 1, 31)
+Date.From("1/31/2024", "en-US") ≡ #date(2024, 1, 31)
+Date.FromText("2010-12-31") ≡ #date(2010, 12, 31)
+Date.FromText("30 Dez 2010", [Format = "dd MMM yyyy", Culture = "pt-BR"]) ≡ #date(2010, 12, 30)
+Date.FromText("5 de março de 2024") ≡ #date(2024, 3, 5)
+Date.FromText("20240305") ≡ #date(2024, 3, 5)
+Date.FromText("31/02/2024") ≡! não dá para converter
+Date.ToText(#date(2010, 12, 31)) ≡ "31/12/2010"
+Date.ToText(#date(2010, 12, 31), "dd MMM yyyy") ≡ "31 dez 2010"
+Date.ToText(#date(2010, 12, 31), [Format = "D"]) ≡ "sexta-feira, 31 de dezembro de 2010"
+Date.ToText(#date(2010, 12, 31), "yyyy/MM/dd") ≡ "2010/12/31"
+Date.ToText(#date(2010, 12, 31), [Format = "ddd", Culture = "en-US"]) ≡ "Fri"
+Date.ToRecord(#date(2011, 12, 31)) ≡ [Year = 2011, Month = 12, Day = 31]
+Date.IsInCurrentDay(DateTime.LocalNow()) and Date.IsInCurrentWeek(DateTime.LocalNow()) and Date.IsInCurrentMonth(DateTime.LocalNow()) and Date.IsInCurrentQuarter(DateTime.LocalNow()) and Date.IsInCurrentYear(DateTime.LocalNow()) ≡ true
+let h = DateTime.Date(DateTime.FixedLocalNow()) in {Date.IsInNextDay(Date.AddDays(h, 1)), Date.IsInPreviousDay(Date.AddDays(h, -1)), Date.IsInNextNDays(Date.AddDays(h, 3), 3), Date.IsInNextNDays(h, 3), Date.IsInPreviousNDays(Date.AddDays(h, -2), 2), Date.IsInPreviousNDays(Date.AddDays(h, -3), 2)} ≡ {true, true, true, false, true, false}
+let h = DateTime.Date(DateTime.FixedLocalNow()) in {Date.IsInNextWeek(Date.AddDays(h, 7)), Date.IsInPreviousWeek(Date.AddDays(h, -7)), Date.IsInNextNWeeks(Date.AddDays(h, 14), 2), Date.IsInPreviousNWeeks(Date.AddDays(h, -14), 1)} ≡ {true, true, true, false}
+let h = Date.StartOfMonth(DateTime.Date(DateTime.FixedLocalNow())) in {Date.IsInNextMonth(Date.AddMonths(h, 1)), Date.IsInPreviousMonth(Date.AddMonths(h, -1)), Date.IsInNextNMonths(Date.AddMonths(h, 2), 2), Date.IsInPreviousNMonths(Date.AddMonths(h, -3), 2)} ≡ {true, true, true, false}
+let h = Date.StartOfMonth(DateTime.Date(DateTime.FixedLocalNow())) in {Date.IsInNextQuarter(Date.AddQuarters(h, 1)), Date.IsInPreviousQuarter(Date.AddQuarters(h, -1)), Date.IsInNextNQuarters(Date.AddQuarters(h, 2), 2), Date.IsInPreviousNQuarters(Date.AddQuarters(h, -3), 2)} ≡ {true, true, true, false}
+let h = Date.StartOfMonth(DateTime.Date(DateTime.FixedLocalNow())) in {Date.IsInNextYear(Date.AddYears(h, 1)), Date.IsInPreviousYear(Date.AddYears(h, -1)), Date.IsInNextNYears(Date.AddYears(h, 2), 2), Date.IsInPreviousNYears(Date.AddYears(h, -3), 2)} ≡ {true, true, true, false}
+Date.IsInYearToDate(DateTime.LocalNow()) ≡ true
+let a = DateTime.FixedLocalNow(), h = (n) => a + #duration(0, n, 0, 0) in {DateTime.IsInCurrentHour(a), DateTime.IsInNextHour(h(1)), DateTime.IsInPreviousHour(h(-1)), DateTime.IsInNextNHours(h(2), 2), DateTime.IsInPreviousNHours(h(-3), 2)} ≡ {true, true, true, true, false}
+let a = DateTime.FixedLocalNow(), h = (n) => a + #duration(0, 0, n, 0) in {DateTime.IsInCurrentMinute(a), DateTime.IsInNextMinute(h(1)), DateTime.IsInPreviousMinute(h(-1)), DateTime.IsInNextNMinutes(h(2), 2), DateTime.IsInPreviousNMinutes(h(-3), 2)} ≡ {true, true, true, true, false}
+let a = DateTime.FixedLocalNow(), h = (n) => a + #duration(0, 0, 0, n) in {DateTime.IsInCurrentSecond(a), DateTime.IsInNextSecond(h(1)), DateTime.IsInPreviousSecond(h(-1)), DateTime.IsInNextNSeconds(h(2), 2), DateTime.IsInPreviousNSeconds(h(-3), 2)} ≡ {true, true, true, true, false}
+DateTime.From("10/31/2010 01:30:00", "en-US") ≡ #datetime(2010, 10, 31, 1, 30, 0)
+DateTime.From(45658.5) ≡ #datetime(2025, 1, 1, 12, 0, 0)
+DateTime.FromText("2010-12-31T01:30:25") ≡ #datetime(2010, 12, 31, 1, 30, 25)
+DateTime.FromText("30 Dez 2010 02:04:50.369", [Format = "dd MMM yyyy HH:mm:ss.fff"]) ≡ #datetime(2010, 12, 30, 2, 4, 50.369)
+DateTime.FromText("12/31/2010 5:04 PM", "en-US") ≡ #datetime(2010, 12, 31, 17, 4, 0)
+DateTime.ToText(#datetime(2010, 12, 31, 13, 30, 25)) ≡ "31/12/2010 13:30:25"
+DateTime.ToText(#datetime(2010, 12, 31, 13, 30, 25), [Format = "h:mm tt", Culture = "en-US"]) ≡ "1:30 PM"
+DateTime.ToText(#datetime(2000, 2, 8, 3, 45, 12), [Format = "s"]) ≡ "2000-02-08T03:45:12"
+DateTime.ToRecord(#datetime(2011, 12, 31, 11, 56, 2)) ≡ [Year = 2011, Month = 12, Day = 31, Hour = 11, Minute = 56, Second = 2]
+DateTime.Date(#datetime(2010, 12, 31, 11, 56, 2)) ≡ #date(2010, 12, 31)
+DateTime.Time(#datetime(2010, 12, 31, 11, 56, 2)) ≡ #time(11, 56, 2)
+DateTime.AddZone(#datetime(2010, 12, 31, 11, 56, 2), 7, 30) ≡ #datetimezone(2010, 12, 31, 11, 56, 2, 7, 30)
+DateTimeZone.RemoveZone(DateTimeZone.ToUtc(DateTimeZone.FromFileTime(129876402529842245))) ≡ #datetime(2012, 7, 24, 21, 50, 52.984224)
+DateTime.FromFileTime(129876402529842245) = DateTimeZone.RemoveZone(DateTimeZone.FromFileTime(129876402529842245)) ≡ true
+Number.Abs(Duration.TotalSeconds(DateTimeZone.UtcNow() - DateTimeZone.LocalNow())) < 2 ≡ true
+Number.Abs(Duration.TotalSeconds(DateTimeZone.FixedUtcNow() - DateTimeZone.FixedLocalNow())) < 2 ≡ true
+#datetimezone(2024, 1, 1, 12, 0, 0, -3, 0) = #datetimezone(2024, 1, 1, 15, 0, 0, 0, 0) ≡ true
+DateTimeZone.FromText("2010-12-31T01:30:00-08:00") ≡ #datetimezone(2010, 12, 31, 1, 30, 0, -8, 0)
+DateTimeZone.ZoneHours(DateTimeZone.From("2020-10-30T01:30:00-08:00")) ≡ -8
+DateTimeZone.ZoneMinutes(#datetimezone(2020, 1, 1, 0, 0, 0, 5, 30)) ≡ 30
+DateTimeZone.RemoveZone(#datetimezone(2011, 12, 31, 9, 15, 36, -7, 0)) ≡ #datetime(2011, 12, 31, 9, 15, 36)
+DateTimeZone.RemoveZone(DateTimeZone.SwitchZone(#datetimezone(2010, 12, 31, 11, 56, 2, 7, 30), 8)) ≡ #datetime(2010, 12, 31, 12, 26, 2)
+DateTimeZone.RemoveZone(DateTimeZone.ToUtc(#datetimezone(2010, 12, 31, 11, 56, 2, 7, 30))) ≡ #datetime(2010, 12, 31, 4, 26, 2)
+DateTimeZone.ToLocal(#datetimezone(2010, 12, 31, 11, 56, 2, 7, 30)) = #datetimezone(2010, 12, 31, 11, 56, 2, 7, 30) ≡ true
+DateTimeZone.ToRecord(#datetimezone(2011, 12, 31, 11, 56, 2, 8, 0)) ≡ [Year = 2011, Month = 12, Day = 31, Hour = 11, Minute = 56, Second = 2, ZoneHours = 8, ZoneMinutes = 0]
+DateTimeZone.ToText(#datetimezone(2010, 12, 31, 1, 30, 25, 2, 0)) ≡ "31/12/2010 01:30:25 +02:00"
+Time.From(0.7575) ≡ #time(18, 10, 48)
+Time.FromText("10:12:31") ≡ #time(10, 12, 31)
+Time.FromText("10:12:31 PM", "en-US") ≡ #time(22, 12, 31)
+Time.ToText(#time(11, 56, 2), "HH:mm") ≡ "11:56"
+Time.ToRecord(#time(11, 56, 2)) ≡ [Hour = 11, Minute = 56, Second = 2]
+{Time.Hour(#time(11, 56, 2)), Time.Minute(#time(11, 56, 2)), Time.Second(#time(11, 56, 2))} ≡ {11, 56, 2}
+Time.StartOfHour(#time(8, 10, 32)) ≡ #time(8, 0, 0)
+Time.EndOfHour(#datetime(2011, 5, 14, 17, 0, 0)) ≡ #datetime(2011, 5, 14, 17, 59, 59.9999999)
+#date(2024, 1, 2) - #date(2024, 1, 1) ≡ #duration(1, 0, 0, 0)
+#datetime(2024, 1, 1, 0, 0, 0) + #duration(0, 1, 30, 0) ≡ #datetime(2024, 1, 1, 1, 30, 0)
+#date(2024, 1, 1) & #time(9, 0, 0) ≡ #datetime(2024, 1, 1, 9, 0, 0)
+let d = #duration(5, 4, 3, 2) in {Duration.Days(d), Duration.Hours(d), Duration.Minutes(d), Duration.Seconds(d)} ≡ {5, 4, 3, 2}
+let d = #duration(1, 12, 0, 0) in {Duration.TotalDays(d), Duration.TotalHours(d), Duration.TotalMinutes(d), Duration.TotalSeconds(d)} ≡ {1.5, 36, 2160, 129600}
+Duration.From(2.525) ≡ #duration(2, 12, 36, 0)
+Duration.FromText("2.05:55:20") ≡ #duration(2, 5, 55, 20)
+Duration.FromText("P1DT2H") ≡ #duration(1, 2, 0, 0)
+Duration.ToRecord(#duration(2, 5, 55, 20)) ≡ [Days = 2, Hours = 5, Minutes = 55, Seconds = 20]
+Duration.ToText(#duration(2, 5, 55, 20)) ≡ "2.05:55:20"
+// listas
+List.Count({1, 2, 3}) ≡ 3
+List.IsEmpty({}) ≡ true
+List.NonNullCount({1, null, 3}) ≡ 2
+List.Alternate({1..10}, 1) ≡ {2..10}
+List.Alternate({1..10}, 1, 1) ≡ {2, 4, 6, 8, 10}
+List.Alternate({1..10}, 1, 2, 1) ≡ {1, 3, 4, 6, 7, 9, 10}
+List.Buffer({1, 2}) ≡ {1, 2}
+List.Distinct({1, 1, 2, 3, 3, 3}) ≡ {1, 2, 3}
+List.Distinct({"a", "A", "b"}, Comparer.OrdinalIgnoreCase) ≡ {"a", "b"}
+List.FindText({"a", "b", "ab"}, "a") ≡ {"a", "ab"}
+List.First({}, -1) ≡ -1
+List.FirstN({3, 4, 5, -1, 7}, each _ > 0) ≡ {3, 4, 5}
+List.InsertRange({1, 2, 5}, 2, {3, 4}) ≡ {1, 2, 3, 4, 5}
+List.IsDistinct({1, 2, 3, 3}) ≡ false
+List.Last({1, 2, 3}) ≡ 3
+List.LastN({3, 4, 5, -1, 7, 8}, 2) ≡ {7, 8}
+List.MatchesAll({11, 12, 13}, each _ > 10) ≡ true
+List.MatchesAny({1, 2}, each _ > 10) ≡ false
+List.Positions({"a", "b"}) ≡ {0, 1}
+List.Range({1..10}, 6, 2) ≡ {7, 8}
+List.Select({1, -3, 4, 9, -2}, each _ > 0) ≡ {1, 4, 9}
+List.Single({1}) ≡ 1
+List.Single({1, 2}) ≡! ter um item
+List.SingleOrDefault({}, -1) ≡ -1
+List.Skip({1, 2, 3, 4, 5}, 3) ≡ {4, 5}
+List.Accumulate({1, 2, 3, 4, 5}, 0, (s, x) => s + x) ≡ 15
+List.Combine({{1, 2}, {3, {4}}}) ≡ {1, 2, 3, {4}}
+List.RemoveFirstN({5, 4, 2, 6, 1}, each _ > 3) ≡ {2, 6, 1}
+List.RemoveItems({1, 2, 3, 4, 2, 5, 5}, {2, 4, 6}) ≡ {1, 3, 5, 5}
+List.RemoveLastN({5, 4, 2, 6, 4}, each _ > 3) ≡ {5, 4, 2}
+List.RemoveMatchingItems({"A", "b"}, {"a"}, Comparer.OrdinalIgnoreCase) ≡ {"b"}
+List.RemoveNulls({1, null, 2}) ≡ {1, 2}
+List.RemoveRange({1, 2, 3, 4, -6, -2, -1, 5}, 4, 3) ≡ {1, 2, 3, 4, 5}
+List.Repeat({1, 2}, 3) ≡ {1, 2, 1, 2, 1, 2}
+List.ReplaceMatchingItems({1, 2, 3, 4, 5}, {{5, -5}, {1, -1}}) ≡ {-1, 2, 3, 4, -5}
+List.ReplaceRange({1, 2, 7, 8, 9, 5}, 2, 3, {3, 4}) ≡ {1, 2, 3, 4, 5}
+List.ReplaceValue({"a", "B", "a"}, "a", "A", Replacer.ReplaceText) ≡ {"A", "B", "A"}
+List.Reverse({1..3}) ≡ {3, 2, 1}
+List.Split({1..5}, 2) ≡ {{1, 2}, {3, 4}, {5}}
+List.Transform({1, 2}, each _ + 1) ≡ {2, 3}
+List.TransformMany({[n = "a", v = {1, 2}], [n = "b", v = {3}]}, each [v], (p, q) => p[n] & Text.From(q)) ≡ {"a1", "a2", "b3"}
+List.Zip({{1, 2}, {3}}) ≡ {{1, 3}, {2, null}}
+List.AllTrue({true, 2 > 1}) and not List.AnyTrue({false, 2 < 0}) ≡ true
+List.Contains({1, 2, 3}, 5) ≡ false
+List.ContainsAll({1, 2, 3}, {3, 2}) and List.ContainsAny({1, 2}, {9, 1}) ≡ true
+List.PositionOf({1, 2, 1}, 1, Occurrence.All) ≡ {0, 2}
+List.PositionOfAny({1, 2, 3}, {3, 2}) ≡ 1
+List.Difference({1, 1, 2, 3}, {1}) ≡ {1, 2, 3}
+List.Intersect({{1..5}, {2..6}, {3..7}}) ≡ {3, 4, 5}
+List.Union({{1..5}, {2..6}, {3..7}}) ≡ {1..7}
+{List.Max({1, 4, 7, 3}), List.Min({1, 4, 7, 3}), List.Max({}, -1)} ≡ {7, 1, -1}
+List.MaxN({3, 4, 5, -1, 7, 8, 2}, 3) ≡ {8, 7, 5}
+List.MinN({3, 4, 5, -1, 7, 8, 2}, 3) ≡ {-1, 2, 3}
+List.Median({5, 3, 1, 7, 9, 2}) ≡ 4
+List.Sort({2, 3, 1}, Order.Descending) ≡ {3, 2, 1}
+List.Sort({2, 3, 1}, (x, y) => Value.Compare(1 / x, 1 / y)) ≡ {3, 2, 1}
+List.Sort({"aaa", "b", "cc"}, each Text.Length(_)) ≡ {"b", "cc", "aaa"}
+List.Sort({"aaa", "b", "cc"}, {Text.Length, Order.Descending}) ≡ {"aaa", "cc", "b"}
+List.Percentile({5, 3, 1, 7, 9}, 0.25) ≡ 3
+List.Percentile({5, 3, 1, 7, 9}, {0.25, 0.5}, [PercentileMode = PercentileMode.ExcelExc]) ≡ {2, 5}
+List.Average({3, 4, 6, null}) * 3 ≡ 13
+List.Average({#date(2011, 1, 1), #date(2011, 1, 3)}) ≡ #date(2011, 1, 2)
+List.Mode({"A", 1, 2, 3, 3, 4, 5, 5}) ≡ 5
+List.Modes({"A", 1, 2, 3, 3, 4, 5, 5}) ≡ {3, 5}
+Number.Round(List.StandardDeviation({1..5}), 6) ≡ 1.581139
+List.Sum({1, null, 2}) ≡ 3
+List.Sum({}) ≡ null
+List.Sum({"a"}) ≡! número ou duração
+Number.Round(List.Covariance({1, 2, 3}, {1, 2, 3}), 6) ≡ 0.666667
+List.Product({1, 2, 3, 3, 4, 5, 5}) ≡ 1800
+List.Dates(#date(2011, 12, 31), 3, #duration(1, 0, 0, 0)) ≡ {#date(2011, 12, 31), #date(2012, 1, 1), #date(2012, 1, 2)}
+List.DateTimes(#datetime(2011, 12, 31, 23, 55, 0), 2, #duration(0, 0, 5, 0)) ≡ {#datetime(2011, 12, 31, 23, 55, 0), #datetime(2012, 1, 1, 0, 0, 0)}
+List.Count(List.DateTimeZones(#datetimezone(2011, 12, 31, 23, 55, 0, -8, 0), 10, #duration(0, 0, 1, 0))) ≡ 10
+List.Durations(#duration(0, 1, 0, 0), 2, #duration(0, 1, 0, 0)) ≡ {#duration(0, 1, 0, 0), #duration(0, 2, 0, 0)}
+List.Times(#time(12, 0, 0), 2, #duration(0, 1, 0, 0)) ≡ {#time(12, 0, 0), #time(13, 0, 0)}
+List.Generate(() => 10, each _ > 7, each _ - 1) ≡ {10, 9, 8}
+List.Generate(() => [x = 1, y = 1], each [x] < 4, each [x = [x] + 1, y = [y] * 2], each [y]) ≡ {1, 2, 4}
+List.Numbers(1, 5, 2) ≡ {1, 3, 5, 7, 9}
+List.Random(3, 2) = List.Random(3, 2) ≡ true
+// registros
+Record.FieldCount([a = 1, b = 2]) ≡ 2
+Record.HasFields([a = 1, b = 2], {"a", "z"}) ≡ false
+Record.AddField([a = 1], "b", 2) ≡ [a = 1, b = 2]
+Record.Combine({[a = 1], [b = 2]}) ≡ [a = 1, b = 2]
+Record.RemoveFields([a = 1, b = 2], "b") ≡ [a = 1]
+Record.RemoveFields([a = 1], "z", MissingField.Ignore) ≡ [a = 1]
+Record.RenameFields([a = 1, b = 2], {"a", "c"}) ≡ [c = 1, b = 2]
+Record.FieldNames(Record.ReorderFields([a = 1, b = 2, c = 3], {"c", "a"})) ≡ {"c", "b", "a"}
+Record.TransformFields([a = "1", b = 2], {"a", Number.FromText}) ≡ [a = 1, b = 2]
+Record.Field([a = 1], "a") ≡ 1
+Record.FieldOrDefault([a = 1], "z", 0) ≡ 0
+Record.FieldNames([b = 1, a = 2]) ≡ {"b", "a"}
+Record.FieldValues([b = 1, a = 2]) ≡ {1, 2}
+Record.ToList([a = 1, b = 2]) ≡ {1, 2}
+Record.SelectFields([a = 1, b = 2, c = 3], {"c", "a"}) ≡ [c = 3, a = 1]
+Record.FromList({1, "x"}, {"a", "b"}) ≡ [a = 1, b = "x"]
+Record.FromList({1, 2}, type [a = number, b = number]) ≡ [a = 1, b = 2]
+Record.ToTable([a = 1, b = 2]) ≡ #table({"Name", "Value"}, {{"a", 1}, {"b", 2}})
+Record.FromTable(#table({"Name", "Value"}, {{"a", 1}, {"b", 2}})) ≡ [a = 1, b = 2]
+// tabelas
+Table.FromColumns({{1, 2}, {3}}, {"A", "B"}) ≡ #table({"A", "B"}, {{1, 3}, {2, null}})
+Table.FromList({"a,1", "b,2"}, null, {"L", "N"}) ≡ #table({"L", "N"}, {{"a", "1"}, {"b", "2"}})
+Table.FromList({1, 2}, Splitter.SplitByNothing()) ≡ #table({"Column1"}, {{1}, {2}})
+Table.FromRecords({[a = 1, b = 2], [b = 4, a = 3]}) ≡ #table({"a", "b"}, {{1, 2}, {3, 4}})
+Table.FromRecords({[a = 1]}, {"a", "b"}, MissingField.UseNull) ≡ #table({"a", "b"}, {{1, null}})
+Table.FromRows({{1, "x"}}, type table [n = number, t = text]) ≡ #table({"n", "t"}, {{1, "x"}})
+Table.FromValue(1) ≡ #table({"Value"}, {{1}})
+Table.FromValue({1, 2}, [DefaultColumnName = "V"]) ≡ #table({"V"}, {{1}, {2}})
+Table.ToColumns(#table({"A", "B"}, {{1, 2}, {3, 4}})) ≡ {{1, 3}, {2, 4}}
+Table.ToList(#table({"A", "B"}, {{"1", "x"}, {"2", "y"}}), Combiner.CombineTextByDelimiter("-")) ≡ {"1-x", "2-y"}
+Table.ToRecords(#table({"A"}, {{1}, {2}})) ≡ {[A = 1], [A = 2]}
+Table.ToRows(#table({"A", "B"}, {{1, 2}})) ≡ {{1, 2}}
+let t = #table({"A", "B"}, {{1, 2}, {3, 4}}) in {Table.RowCount(t), Table.ApproximateRowCount(t), Table.ColumnCount(t), Table.IsEmpty(t)} ≡ {2, 2, 2, false}
+Table.Profile(#table({"A"}, {{1}, {3}, {null}})) ≡ #table({"Column", "Min", "Max", "Average", "StandardDeviation", "Count", "NullCount", "DistinctCount"}, {{"A", 1, 3, 2, Number.Sqrt(2), 3, 1, 3}})
+Table.Schema(#table(type table [a = Int64.Type, b = nullable text], {}))[[Name], [TypeName], [Kind], [IsNullable]] ≡ #table({"Name", "TypeName", "Kind", "IsNullable"}, {{"a", "Int64.Type", "number", false}, {"b", "Text.Type", "text", true}})
+Table.AlternateRows(#table({"A"}, {{1}, {2}, {3}, {4}, {5}}), 1, 1, 1)[A] ≡ {1, 3, 5}
+Table.Combine({#table({"A"}, {{1}}), #table({"B"}, {{2}})}) ≡ #table({"A", "B"}, {{1, null}, {null, 2}})
+#table({"A"}, {{1}}) & #table({"A"}, {{2}}) ≡ #table({"A"}, {{1}, {2}})
+Table.FindText(#table({"A", "B"}, {{"abc", 1}, {"x", 2}}), "b")[B] ≡ {1}
+Table.First(#table({"A"}, {{1}, {2}})) ≡ [A = 1]
+Table.FirstN(#table({"A"}, {{1}, {2}, {0}, {5}}), each [A] > 0)[A] ≡ {1, 2}
+Table.FirstValue(#table({"A"}, {{7}})) ≡ 7
+Table.Last(#table({"A"}, {{1}, {2}})) ≡ [A = 2]
+Table.LastN(#table({"A"}, {{1}, {2}, {3}}), 2)[A] ≡ {2, 3}
+Table.FromPartitions("Ano", {{1994, #table({"T"}, {{"x"}})}, {1995, #table({"T"}, {{"y"}})}}) ≡ #table({"T", "Ano"}, {{"x", 1994}, {"y", 1995}})
+Table.InsertRows(#table({"A"}, {{1}, {3}}), 1, {[A = 2]})[A] ≡ {1, 2, 3}
+Table.InsertRows(#table({"A"}, {{1}}), 1, {[Z = 2]}) ≡! não tem a coluna 'Z'
+Table.MatchesAllRows(#table({"A"}, {{2}, {4}}), each Number.Mod([A], 2) = 0) and Table.MatchesAnyRows(#table({"A"}, {{1}, {4}}), each [A] = 4) ≡ true
+List.Transform(Table.Partition(#table({"A"}, {{2}, {1}, {4}}), "A", 2, each _), each [A]) ≡ {{2, 4}, {1}}
+Table.Range(#table({"A"}, {{1}, {2}, {3}, {4}}), 1, 2)[A] ≡ {2, 3}
+Table.RemoveFirstN(#table({"A"}, {{1}, {2}, {3}}), 1)[A] ≡ {2, 3}
+Table.RemoveLastN(#table({"A"}, {{1}, {2}, {3}}), 1)[A] ≡ {1, 2}
+Table.RemoveRows(#table({"A"}, {{1}, {2}, {3}}), 1)[A] ≡ {1, 3}
+Table.RemoveRowsWithErrors(Table.FromRecords({[A = 1], [A = error "x"], [A = 3]}))[A] ≡ {1, 3}
+Table.RowCount(Table.SelectRowsWithErrors(Table.FromRecords({[A = 1], [A = error "x"]}))) ≡ 1
+Table.Repeat(#table({"A"}, {{1}}), 2)[A] ≡ {1, 1}
+Table.ReplaceRows(#table({"A"}, {{1}, {2}, {3}}), 1, 2, {[A = 9]})[A] ≡ {1, 9}
+Table.ReverseRows(#table({"A"}, {{1}, {2}}))[A] ≡ {2, 1}
+Table.SelectRows(#table({"A", "B"}, {{1, 5}, {2, 50}}), each [B] > 10 and [A] <> null)[A] ≡ {2}
+Table.SingleRow(#table({"A"}, {{1}})) ≡ [A = 1]
+Table.Skip(#table({"A"}, {{1}, {2}, {3}}), 2)[A] ≡ {3}
+List.Transform(Table.SplitAt(#table({"A"}, {{1}, {2}, {3}}), 1), Table.RowCount) ≡ {1, 2}
+List.Transform(Table.Split(#table({"A"}, {{1}, {2}, {3}}), 2), Table.RowCount) ≡ {2, 1}
+Table.Column(#table({"A"}, {{1}}), "A") ≡ {1}
+Table.ColumnNames(#table({"A", "B"}, {})) ≡ {"A", "B"}
+Table.ColumnsOfType(#table(type table [a = Number.Type, b = text], {}), {type number}) ≡ {"a"}
+Table.DemoteHeaders(#table({"A"}, {{1}})) ≡ #table({"Column1"}, {{"A"}, {1}})
+Table.PromoteHeaders(#table({"Column1", "Column2"}, {{"A", "A"}, {1, 2}})) ≡ #table({"A", "A_1"}, {{1, 2}})
+Table.ColumnNames(Table.PromoteHeaders(#table({"x"}, {{#date(1980, 1, 1)}, {1}}), [PromoteAllScalars = true, Culture = "en-US"])) ≡ {"1/1/1980"}
+Table.DuplicateColumn(#table({"A"}, {{1}}), "A", "B") ≡ #table({"A", "B"}, {{1, 1}})
+Table.HasColumns(#table({"A"}, {}), {"A", "Z"}) ≡ false
+Table.Pivot(#table({"k", "a", "v"}, {{"x", "p", 1}, {"x", "q", 2}, {"y", "p", 3}, {"x", "p", 4}}), {"p", "q"}, "a", "v", List.Sum) ≡ #table({"k", "p", "q"}, {{"x", 5, 2}, {"y", 3, null}})
+Table.Unpivot(#table({"k", "p", "q"}, {{"x", 1, null}, {"y", 3, 4}}), {"p", "q"}, "a", "v") ≡ #table({"k", "a", "v"}, {{"x", "p", 1}, {"y", "p", 3}, {"y", "q", 4}})
+Table.UnpivotOtherColumns(#table({"k", "p"}, {{"x", 1}}), {"k"}, "a", "v") ≡ #table({"k", "a", "v"}, {{"x", "p", 1}})
+Table.ColumnNames(Table.PrefixColumns(#table({"A"}, {}), "P")) ≡ {"P.A"}
+Table.RemoveColumns(#table({"A", "B"}, {{1, 2}}), "A") ≡ #table({"B"}, {{2}})
+Table.RemoveColumns(#table({"A"}, {{1}}), "Z") ≡! não tem a coluna 'Z'
+Table.SelectColumns(#table({"A", "B"}, {{1, 2}}), {"B", "Z"}, MissingField.UseNull) ≡ #table({"B", "Z"}, {{2, null}})
+Table.ColumnNames(Table.ReorderColumns(#table({"A", "B", "C"}, {}), {"C", "A"})) ≡ {"C", "B", "A"}
+Table.ColumnNames(Table.RenameColumns(#table({"A", "B"}, {}), {{"A", "X"}, {"B", "A"}})) ≡ {"X", "A"}
+Table.ColumnNames(Table.TransformColumnNames(#table({"ABCDE", "abcd"}, {}), Text.Lower, [MaxLength = 3])) ≡ {"abc", "ab1"}
+Table.AddColumn(#table({"A"}, {{1}, {2}}), "B", each [A] * 10, type number) ≡ #table({"A", "B"}, {{1, 10}, {2, 20}})
+(try Table.AddColumn(#table({"A"}, {{"x"}}), "B", each [A] + 1){0}[B])[HasError] ≡ true
+Table.AddIndexColumn(#table({"A"}, {{"x"}, {"y"}}), "i", 10, 5)[i] ≡ {10, 15}
+Table.AddRankColumn(#table({"n", "v"}, {{"a", 5}, {"b", 9}, {"c", 9}, {"d", 1}}), "r", {"v", Order.Descending})[r] ≡ {1, 1, 3, 4}
+Table.AddRankColumn(#table({"n", "v"}, {{"a", 5}, {"b", 9}, {"c", 9}}), "r", {"v", Order.Descending}, [RankKind = RankKind.Dense])[r] ≡ {1, 1, 2}
+Table.Keys(Table.AddKey(#table({"A"}, {{1}}), {"A"}, true)) ≡ {[Columns = {"A"}, Primary = true]}
+Table.Keys(Table.ReplaceKeys(#table({"A"}, {{1}}), {[Columns = {"A"}, Primary = false]})) ≡ {[Columns = {"A"}, Primary = false]}
+Table.AggregateTableColumn(#table({"k", "t"}, {{1, #table({"a", "b"}, {{1, 2}, {3, 4}})}}), "t", {{"a", List.Sum, "soma"}, {"b", List.Max, "maior"}}) ≡ #table({"k", "soma", "maior"}, {{1, 4, 4}})
+Table.CombineColumns(#table({"A", "B", "C"}, {{"x", "y", 1}}), {"A", "B"}, Combiner.CombineTextByDelimiter(" "), "N") ≡ #table({"N", "C"}, {{"x y", 1}})
+Table.CombineColumnsToRecord(#table({"A", "B"}, {{1, 2}}), "R", {"A", "B"}){0}[R] ≡ [A = 1, B = 2]
+Table.ExpandListColumn(#table({"L", "k"}, {{{1, 2}, "x"}, {{}, "y"}}), "L") ≡ #table({"L", "k"}, {{1, "x"}, {2, "x"}, {null, "y"}})
+Table.ExpandRecordColumn(#table({"r", "k"}, {{[a = 1, b = 2], "x"}}), "r", {"a", "b"}, {"r.a", "r.b"}) ≡ #table({"r.a", "r.b", "k"}, {{1, 2, "x"}})
+Table.ExpandTableColumn(#table({"t", "k"}, {{#table({"a"}, {{1}, {2}}), "x"}}), "t", {"a"}, {"t.a"}) ≡ #table({"t.a", "k"}, {{1, "x"}, {2, "x"}})
+Table.FillDown(#table({"A"}, {{1}, {null}, {2}, {null}}), {"A"})[A] ≡ {1, 1, 2, 2}
+Table.FillUp(#table({"A"}, {{null}, {2}, {null}}), {"A"})[A] ≡ {2, 2, null}
+Table.Group(#table({"k", "v"}, {{"x", 1}, {"y", 2}, {"x", 3}}), {"k"}, {{"total", each List.Sum([v]), type number}, {"n", each Table.RowCount(_)}}) ≡ #table({"k", "total", "n"}, {{"x", 4, 2}, {"y", 2, 1}})
+Table.Group(#table({"k", "v"}, {{"x", 1}, {"x", 2}, {"y", 3}, {"x", 4}}), "k", {"t", each List.Sum([v])}, GroupKind.Local) ≡ #table({"k", "t"}, {{"x", 3}, {"y", 3}, {"x", 4}})
+Table.Group(#table({"k", "v"}, {{"x", 1}, {"X", 2}}), "k", {"t", each List.Sum([v])}, GroupKind.Global, Comparer.OrdinalIgnoreCase) ≡ #table({"k", "t"}, {{"x", 3}})
+Table.Join(#table({"a", "x"}, {{1, "p"}, {2, "q"}}), "a", #table({"b", "y"}, {{2, "r"}, {3, "s"}}), "b") ≡ #table({"a", "x", "b", "y"}, {{2, "q", 2, "r"}})
+Table.Join(#table({"a"}, {{1}, {2}}), "a", #table({"b"}, {{2}, {3}}), "b", JoinKind.FullOuter) ≡ #table({"a", "b"}, {{1, null}, {2, 2}, {null, 3}})
+Table.Join(#table({"a"}, {{1}, {2}}), "a", #table({"b"}, {{2}, {3}}), "b", JoinKind.LeftOuter) ≡ #table({"a", "b"}, {{1, null}, {2, 2}})
+Table.Join(#table({"a"}, {{1}, {2}}), "a", #table({"b"}, {{2}, {3}}), "b", JoinKind.RightOuter) ≡ #table({"a", "b"}, {{2, 2}, {null, 3}})
+Table.Join(#table({"a"}, {{1}, {2}}), "a", #table({"b"}, {{2}, {3}}), "b", JoinKind.LeftAnti) ≡ #table({"a", "b"}, {{1, null}})
+Table.Join(#table({"a"}, {{1}, {2}}), "a", #table({"b"}, {{2}, {3}}), "b", JoinKind.RightAnti) ≡ #table({"a", "b"}, {{null, 3}})
+Table.NestedJoin(#table({"a"}, {{1}, {2}}), {"a"}, #table({"b"}, {{2}, {2}}), {"b"}, "t", JoinKind.LeftOuter)[t] ≡ {#table({"b"}, {}), #table({"b"}, {{2}, {2}})}
+Table.NestedJoin(#table({"a"}, {{1}, {2}}), "a", #table({"b"}, {{2}}), "b", "t", JoinKind.LeftAnti)[a] ≡ {1}
+Table.RowCount(Table.AddJoinColumn(#table({"a"}, {{1}}), "a", #table({"b"}, {{1}}), "b", "t"){0}[t]) ≡ 1
+Table.FuzzyJoin(#table({"a"}, {{"São Paulo"}, {"Recife"}}), "a", #table({"b"}, {{"sao paulo"}, {"Natal"}}), "b", JoinKind.Inner, [Threshold = 0.8]) ≡ #table({"a", "b"}, {{"São Paulo", "sao paulo"}})
+Table.RowCount(Table.FuzzyNestedJoin(#table({"a"}, {{"Banana"}}), "a", #table({"b"}, {{"banan"}, {"uva"}}), "b", "t"){0}[t]) ≡ 1
+Table.FuzzyGroup(#table({"n", "v"}, {{"Recife", 1}, {"recife", 2}, {"Natal", 3}, {"Recife", 4}}), "n", {"s", each List.Sum([v])}) ≡ #table({"n", "s"}, {{"Recife", 7}, {"Natal", 3}})
+Table.AddFuzzyClusterColumn(#table({"n"}, {{"Seattle"}, {"seattl"}, {"Seattle"}}), "n", "g")[g] ≡ {"Seattle", "Seattle", "Seattle"}
+Table.ReplaceErrorValues(Table.FromRecords({[A = error "x"], [A = 3]}), {"A", 0})[A] ≡ {0, 3}
+Table.ReplaceValue(#table({"A"}, {{"goods"}, {"x"}}), "goods", "good", Replacer.ReplaceText, {"A"})[A] ≡ {"good", "x"}
+Table.ReplaceValue(#table({"A", "B"}, {{1, 9}, {2, 8}}), each if [A] = 1 then 9 else null, each [A] * 100, Replacer.ReplaceValue, {"B"})[B] ≡ {100, 8}
+Table.SplitColumn(#table({"A"}, {{"x-y"}, {"z"}}), "A", Splitter.SplitTextByDelimiter("-"), {"p", "q"}) ≡ #table({"p", "q"}, {{"x", "y"}, {"z", null}})
+Table.ColumnNames(Table.SplitColumn(#table({"A"}, {{"x-y-z"}}), "A", Splitter.SplitTextByDelimiter("-"))) ≡ {"A.1", "A.2", "A.3"}
+Table.TransformColumns(#table({"A", "B"}, {{"1", 2}}), {"A", Number.FromText}) ≡ #table({"A", "B"}, {{1, 2}})
+Table.TransformColumns(#table({"A", "B"}, {{"a", "b"}}), {{"A", each _ & "!"}}, Text.Upper) ≡ #table({"A", "B"}, {{"a!", "B"}})
+Table.TransformColumnTypes(#table({"A", "B", "C"}, {{"1.234,5", "31/01/2024", "10%"}}), {{"A", type number}, {"B", type date}, {"C", Percentage.Type}}) ≡ #table({"A", "B", "C"}, {{1234.5, #date(2024, 1, 31), 0.1}})
+Table.TransformColumnTypes(#table({"A"}, {{"1,234.6"}}), {{"A", Int64.Type}}, "en-US")[A] ≡ {1235}
+(try Table.TransformColumnTypes(#table({"A"}, {{"abc"}}), {"A", type number}){0}[A])[Error][Reason] ≡ "DataFormat.Error"
+Table.TransformRows(#table({"A"}, {{1}, {2}}), each [A] + 1) ≡ {2, 3}
+Table.Transpose(#table({"A", "B"}, {{1, 2}, {3, 4}, {5, 6}})) ≡ #table({"Column1", "Column2", "Column3"}, {{1, 3, 5}, {2, 4, 6}})
+let t = #table({"A", "B"}, {{1, "x"}, {2, "y"}}) in {Table.Contains(t, [A = 1]), Table.Contains(t, [A = 1, B = "y"]), Table.ContainsAll(t, {[A = 1], [A = 2]}), Table.ContainsAny(t, {[A = 9], [B = "Y"]}, {"B", Comparer.OrdinalIgnoreCase})} ≡ {true, false, true, true}
+Table.Distinct(#table({"A", "B"}, {{"a", 1}, {"a", 1}, {"a", 2}})) ≡ #table({"A", "B"}, {{"a", 1}, {"a", 2}})
+Table.Distinct(#table({"A", "B"}, {{"a", 1}, {"A", 2}}), {"A", Comparer.OrdinalIgnoreCase})[B] ≡ {1}
+Table.IsDistinct(#table({"A", "B"}, {{1, 1}, {1, 2}}), "A") ≡ false
+Table.PositionOf(#table({"A"}, {{1}, {2}, {1}}), [A = 1], Occurrence.All) ≡ {0, 2}
+Table.PositionOfAny(#table({"A"}, {{1}, {2}, {3}}), {[A = 3], [A = 2]}) ≡ 1
+Table.RemoveMatchingRows(#table({"A", "B"}, {{1, 1}, {2, 2}}), {[A = 1]}, "A")[A] ≡ {2}
+Table.ReplaceMatchingRows(#table({"A"}, {{1}, {2}}), {{[A = 1], [A = -1]}})[A] ≡ {-1, 2}
+Table.Max(#table({"A", "B"}, {{2, 4}, {8, 6}}), "A") ≡ [A = 8, B = 6]
+Table.Min(#table({"A"}, {}), "A", -1) ≡ -1
+Table.MaxN(#table({"A"}, {{1}, {5}, {3}}), "A", 2)[A] ≡ {5, 3}
+Table.MinN(#table({"A"}, {{1}, {5}, {3}}), "A", each [A] < 4)[A] ≡ {1, 3}
+Table.Sort(#table({"A", "B"}, {{2, 1}, {1, 1}, {1, 9}}), {{"A", Order.Ascending}, {"B", Order.Descending}}) ≡ #table({"A", "B"}, {{1, 9}, {1, 1}, {2, 1}})
+Table.Sort(#table({"A"}, {{2}, {3}, {1}}), "A")[A] ≡ {1, 2, 3}
+Table.Buffer(#table({"A"}, {{1}})) ≡ #table({"A"}, {{1}})
+Table.StopFolding(#table({"A"}, {{1}}))[A] ≡ {1}
+// divisores e combinadores
+Splitter.SplitTextByDelimiter(",", QuoteStyle.Csv)("a,""b,c"",d") ≡ {"a", "b,c", "d"}
+Splitter.SplitTextByDelimiter(",", QuoteStyle.None)("a,""b,c""") ≡ {"a", """b", "c"""}
+Splitter.SplitTextByAnyDelimiter({",", ";"})("a,b;c,d") ≡ {"a", "b", "c", "d"}
+Splitter.SplitTextByEachDelimiter({",", ";"})("a,b;c,d") ≡ {"a", "b", "c,d"}
+Splitter.SplitTextByEachDelimiter({","}, null, true)("a,b,c") ≡ {"a,b", "c"}
+Splitter.SplitTextByLengths({2, 3})("AB123") ≡ {"AB", "123"}
+Splitter.SplitTextByPositions({0, 3, 4})("ABC|12345") ≡ {"ABC", "|", "12345"}
+Splitter.SplitTextByRanges({{0, 4}, {2, 10}})("codelimiter") ≡ {"code", "delimiter"}
+Splitter.SplitTextByRepeatedLengths(3)("12345678") ≡ {"123", "456", "78"}
+Splitter.SplitTextByRepeatedLengths(3, true)("12345678") ≡ {"12", "345", "678"}
+Splitter.SplitTextByWhitespace()("a b#(tab)c") ≡ {"a", "b", "c"}
+Splitter.SplitTextByCharacterTransition({"A".."Z"}, {"0".."9"})("Abc123") ≡ {"Abc123"}
+Splitter.SplitTextByCharacterTransition({"a".."z"}, {"0".."9"})("Abc123") ≡ {"Abc", "123"}
+Combiner.CombineTextByDelimiter(";")({"a", "b;c"}) ≡ "a;""b;c"""
+Combiner.CombineTextByEachDelimiter({"=", "+"})({"a", "b", "c"}) ≡ "a=b+c"
+Combiner.CombineTextByLengths({1, 2, 3})({"aaa", "bbb", "ccc"}) ≡ "abbccc"
+Combiner.CombineTextByPositions({0, 5, 10})({"abc", "def", "ghi"}) ≡ "abc  def  ghi"
+Combiner.CombineTextByRanges({{0, 1}, {3, 2}, {6, null}})({"abc", "def", "ghijkl"}) ≡ "a  de ghijkl"
+// valores, tipos, expressões
+Value.Compare(1, 2) ≡ -1
+Value.Equals({1, [a = 2]}, {1, [a = 2]}) ≡ true
+Value.NullableEquals(null, 1) ≡ null
+Type.Is(Value.Type(1), type number) ≡ true
+{Value.Add(1, 2), Value.Subtract(5, 3), Value.Multiply(2, 3), Value.Divide(8, 2)} ≡ {3, 2, 6, 4}
+Value.As(123, Number.Type) ≡ 123
+Value.Is(123, type text) ≡ false
+Table.ColumnNames(Value.ReplaceType(#table({"a"}, {{1}}), type table [b = number])) ≡ {"b"}
+{Value.FromText("12"), Value.FromText("true"), Value.FromText("abc"), Value.FromText("2024-01-31")} ≡ {12, true, "abc", #date(2024, 1, 31)}
+Value.Metadata(Value.RemoveMetadata(1 meta [a = 1])) ≡ []
+Value.Metadata(Value.ReplaceMetadata(1 meta [a = 1], [b = 2])) ≡ [b = 2]
+Value.Optimize(4) ≡ 4
+{Expression.Constant("a""b"), Expression.Constant(1.5), Expression.Constant(#date(2035, 1, 2)), Expression.Constant(#duration(1, 2, 3, 4))} ≡ {"""a""""b""", "1.5", "#date(2035, 1, 2)", "#duration(1, 2, 3, 4)"}
+{Expression.Identifier("MyId"), Expression.Identifier("Meu nome")} ≡ {"MyId", "#""Meu nome"""}
+Expression.Evaluate("x + Soma({1, 2})", [x = 10, Soma = List.Sum]) ≡ 13
+Expression.Evaluate("1 +") ≡! esperava uma expressão
+Diagnostics.Trace(TraceLevel.Information, "m", () => 5, true) ≡ 5
+Function.Invoke(Record.FieldNames, {[A = 1]}) ≡ {"A"}
+{Function.IsDataSource(File.Contents), Function.IsDataSource(Text.Upper)} ≡ {true, false}
+{Type.IsNullable(type nullable number), Type.IsNullable(type number)} ≡ {true, false}
+Type.NonNullable(type nullable number) = type number ≡ true
+Type.ListItem(type {number}) = type number ≡ true
+{Type.IsOpenRecord(type [a = number, ...]), Type.IsOpenRecord(Type.ClosedRecord(type [a = number, ...])), Type.IsOpenRecord(Type.OpenRecord(type [a = number]))} ≡ {true, false, true}
+Type.RecordFields(type [A = number, optional B = any])[B][Optional] ≡ true
+Type.ForRecord([X = [Type = type number, Optional = false]], false) = type [X = number] ≡ true
+Type.TableRow(type table [a = number]) = type [a = number] ≡ true
+Type.TableColumn(type table [a = number, b = text], "b") = type text ≡ true
+Record.FieldNames(Type.FunctionParameters(type function (x as number, y as text) as any)) ≡ {"x", "y"}
+Type.FunctionRequiredParameters(type function (x as number, optional y as text) as any) ≡ 1
+Type.FunctionReturn(type function () as text) = type text ≡ true
+Type.ForFunction([ReturnType = type number, Parameters = [X = type number]], 1) = type function (X as number) as number ≡ true
+Type.Union({type number, type nullable text}) = type any ≡ true
+Type.Union({type number, type null}) = type nullable number ≡ true
+1 is Int64.Type ≡! esperava um tipo
+// binário e formatos
+#binary("AQID") = #binary({1, 2, 3}) ≡ true
+Binary.ToList(Binary.From("1011")) ≡ Binary.ToList(Binary.FromText("1011", BinaryEncoding.Base64))
+Binary.FromText("0a0B", BinaryEncoding.Hex) = Binary.FromList({10, 11}) ≡ true
+{Binary.ToText(#binary({1, 2, 3})), Binary.ToText(#binary({10, 255}), BinaryEncoding.Hex)} ≡ {"AQID", "0aff"}
+{Binary.Length(#binary({1, 2})), Binary.ApproximateLength(#binary({1, 2, 3}))} ≡ {2, 3}
+Binary.Buffer(#binary({1})) = #binary({1}) ≡ true
+Binary.ToList(Binary.Combine({#binary({1}), #binary({2, 3})})) ≡ {1, 2, 3}
+Binary.ToList(Binary.Range(#binary({0..10}), 6, 2)) ≡ {6, 7}
+List.Count(Binary.Split(#binary({1..5}), 2)) ≡ 3
+Text.FromBinary(Binary.Decompress(Binary.Compress(Text.ToBinary("oi oi oi"), Compression.GZip), Compression.GZip)) ≡ "oi oi oi"
+Text.FromBinary(Binary.Decompress(Binary.Compress(Text.ToBinary("oi oi oi"), Compression.Deflate), Compression.Deflate)) ≡ "oi oi oi"
+Binary.Decompress(#binary({1, 2}), Compression.GZip) ≡! não está compactado
+Binary.InferContentType(Text.ToBinary("a;b;c#(lf)1;2;3"))[Content.Type] ≡ "text/csv"
+Json.Document("{""a"": [1, true, null], ""b"": {""c"": ""é""}}") ≡ [a = {1, true, null}, b = [c = "é"]]
+Json.Document("{a}") ≡! JSON inválido
+Text.FromBinary(Json.FromValue([a = {1, 2.5}, d = #date(2024, 1, 2), t = #table({"x"}, {{null}})])) ≡ "{""a"":[1,2.5],""d"":""2024-01-02"",""t"":[{""x"":null}]}"
+Csv.Document("a,b#(lf)1,""x,y""#(lf)") ≡ #table({"Column1", "Column2"}, {{"a", "b"}, {"1", "x,y"}})
+Csv.Document(Text.ToBinary("a;b#(cr,lf)1;2"), [Delimiter = ";", Columns = {"p", "q"}, Encoding = 65001]) ≡ #table({"p", "q"}, {{"a", "b"}, {"1", "2"}})
+Xml.Tables("<r><i id='1'><n>Ana</n></i><i id='2'><n>Bia &amp; Cia</n></i></r>"){0}[Table] ≡ #table({"n", "Attribute:id"}, {{"Ana", "1"}, {"Bia & Cia", "2"}})
+Xml.Document("<r><n x='1'>Ana</n></r>"){0}[Value]{0}[[Name], [Value]] ≡ [Name = "n", Value = "Ana"]
+Xml.Tables("<!DOCTYPE x [<!ENTITY e SYSTEM 'file:///c:/x'>]><r>&e;</r>") ≡! DTD
+File.Contents("C:\segredo.txt") ≡! não achei
+{BinaryFormat.Byte(#binary({7})), BinaryFormat.Null(#binary({}))} ≡ {7, null}
+{BinaryFormat.SignedInteger16(#binary({255, 254})), BinaryFormat.UnsignedInteger16(#binary({1, 0}))} ≡ {-2, 256}
+{BinaryFormat.SignedInteger32(#binary({255, 255, 255, 255})), BinaryFormat.UnsignedInteger32(#binary({0, 0, 1, 0}))} ≡ {-1, 256}
+{BinaryFormat.SignedInteger64(#binary({0, 0, 0, 0, 0, 0, 0, 5})), BinaryFormat.UnsignedInteger64(#binary({0, 0, 0, 0, 0, 0, 1, 0}))} ≡ {5, 256}
+{BinaryFormat.Single(#binary({63, 128, 0, 0})), BinaryFormat.Double(#binary({63, 240, 0, 0, 0, 0, 0, 0}))} ≡ {1, 1}
+BinaryFormat.Decimal(#binary({15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 128})) ≡ -1.5
+{BinaryFormat.7BitEncodedUnsignedInteger(#binary({172, 2})), BinaryFormat.7BitEncodedSignedInteger(#binary({3}))} ≡ {300, -2}
+BinaryFormat.ByteOrder(BinaryFormat.UnsignedInteger16, ByteOrder.LittleEndian)(#binary({1, 0})) ≡ 1
+Binary.ToList(BinaryFormat.Binary(2)(#binary({1, 2, 3}))) ≡ {1, 2}
+BinaryFormat.Text(2, TextEncoding.Ascii)(#binary({65, 66, 67})) ≡ "AB"
+BinaryFormat.List(BinaryFormat.Byte, 2)(#binary({1, 2, 3})) ≡ {1, 2}
+BinaryFormat.List(BinaryFormat.Byte, each _ < 2)(#binary({1, 2, 3})) ≡ {1, 2}
+BinaryFormat.Record([a = BinaryFormat.Byte, b = BinaryFormat.UnsignedInteger16])(#binary({1, 0, 2})) ≡ [a = 1, b = 2]
+BinaryFormat.Transform(BinaryFormat.Byte, each _ + 1)(#binary({1})) ≡ 2
+BinaryFormat.Length(BinaryFormat.List(BinaryFormat.Byte), 2)(#binary({1, 2, 3})) ≡ {1, 2}
+BinaryFormat.Choice(BinaryFormat.Byte, each BinaryFormat.List(BinaryFormat.Byte, _))(#binary({2, 3, 4, 5})) ≡ {3, 4}
+BinaryFormat.Group(BinaryFormat.Byte, {{1, BinaryFormat.Byte}, {2, BinaryFormat.Byte, BinaryOccurrence.Repeating}})(#binary({1, 11, 2, 22, 2, 23})) ≡ {11, {22, 23}}
+// tipos: chaves, partição, características e esquema
+let B = type table [ID = number, Name = text] in Type.TableKeys(Type.AddTableKey(B, {"ID"}, true)) ≡ {[Columns = {"ID"}, Primary = true]}
+Type.TableKeys(Type.ReplaceTableKeys(type table [A = text, B = text], {[Columns = {"A"}, Primary = true], [Columns = {"A", "B"}, Primary = false]})) ≡ {[Columns = {"A"}, Primary = true], [Columns = {"A", "B"}, Primary = false]}
+Type.TableKeys(Type.ReplaceTableKeys(Type.AddTableKey(type table [A = text], {"A"}, true), {})) ≡ {}
+Type.AddTableKey(type table [A = text], {"Z"}, true) ≡! não tem a coluna
+Type.TablePartitionKey(Type.ReplaceTablePartitionKey(type table [A = text], {"A"})) ≡ {"A"}
+Type.TablePartitionKey(type table [A = text]) ≡ null
+Type.Facets(Type.ReplaceFacets(type text, [MaxLength = 10]))[MaxLength] ≡ 10
+Type.Facets(type text)[NumericScale] ≡ null
+Type.ReplaceFacets(type text, [X = 1]) ≡! característica
+Type.TableSchema(type table [A = text, B = nullable number])[Name] ≡ {"A", "B"}
+Table.PartitionKey(Table.ReplacePartitionKey(#table({"A"}, {{1}}), {"A"})) ≡ {"A"}
+Table.PartitionKey(#table({"A"}, {{1}})) ≡ null
+Table.PartitionValues(Table.ReplacePartitionKey(#table({"A", "B"}, {{1, 2}, {1, 3}, {2, 4}}), {"A"})) ≡ #table({"A"}, {{1}, {2}})
+Json.SchemaFromType(type [Name = text, Age = nullable number])[properties][Age][type] ≡ {"number", "null"}
+Json.SchemaFromType(type [Name = text, optional Age = number])[required] ≡ {"Name"}
+Json.SchemaFromType(type {Int64.Type}) ≡ [#"$schema" = "https://json-schema.org/draft/2020-12/schema", type = "array", items = [type = "integer"]]
+// visões
+Table.View(null, [GetType = () => type table [A = number], GetRows = () => #table({"A"}, {{1}, {2}}), GetRowCount = () => 2]) ≡ #table({"A"}, {{1}, {2}})
+Table.View(#table({"A"}, {{9}}), [GetRows = () => error "x"]) ≡ #table({"A"}, {{9}})
+Table.View(#table({"A"}, {{9}}), [GetRows = () => error Table.ViewError([Reason = "R", Message = "parou", Detail = 1])]) ≡! parou
+Table.View(null, [GetRows = () => 1]) ≡! GetType
+Table.ViewFunction((x) => x + 1)(2) ≡ 3
+Binary.View(null, [GetLength = () => 12, GetStream = () => Text.ToBinary("hello world!")]) ≡ Text.ToBinary("hello world!")
+Binary.View(Text.ToBinary("a"), [GetStream = () => error Binary.ViewError([Reason = "R", Message = "chega", Detail = null])]) ≡! chega
+Binary.ViewFunction((x) => x)(1) ≡ 1
+// árvore de expressão
+ItemExpression.From(each _ <> null) ≡ [Kind = "Binary", Operator = "NotEquals", Left = ItemExpression.Item, Right = [Kind = "Constant", Value = null]]
+RowExpression.From(each [CustomerName] = "ALFKI") ≡ [Kind = "Binary", Operator = "Equals", Left = RowExpression.Column("CustomerName"), Right = [Kind = "Constant", Value = "ALFKI"]]
+RowExpression.Column("C") ≡ [Kind = "FieldAccess", Expression = RowExpression.Row, MemberName = "C"]
+ItemExpression.From(each if not (_ > -1) then 1 else 2)[Condition][Operator] ≡ "Not"
+Value.Expression(each _ + 1)[Operator] ≡ "Add"
+Value.Expression(1) ≡ null
+Value.Alternates({7, 8}) ≡ 7
+Value.VersionIdentity(1) ≡ null
+Value.Versions(5){0}[Data] ≡ 5
+Value.NativeQuery(#table({"A"}, {}), "SELECT 1") ≡! não aceita consulta nativa
+Embedded.Value([a = [b = 3]], "a/b") ≡ 3
+Record.HasFields(Module.Versions(), "Core") ≡ true
+Variable.Value("Vendas") ≡ 99
+Variable.Value("Nada") ≡! não está definida
+Variable.ValueOrDefault("Nada", 4) ≡ 4
+Text.Length(Diagnostics.ActivityId()) ≡ 36
+Text.Length(Diagnostics.CorrelationId()) ≡ 36
+Excel.CurrentWorkbook() ≡! Excel.Workbook
+// geografia
+Geography.FromWellKnownText("POINT(-122.127222 47.641944)") ≡ [Kind = "POINT", Longitude = -122.127222, Latitude = 47.641944]
+Geography.ToWellKnownText(Geography.FromWellKnownText("SRID=4326;POLYGON((0 0, 1 0, 1 1, 0 0))")) ≡ "SRID=4326;POLYGON((0 0, 1 0, 1 1, 0 0))"
+Geometry.ToWellKnownText(Geometry.FromWellKnownText("SRID=5;multipolygon (((0 0 1, 1 0 1, 1 1 1, 0 0 1)))"), true) ≡ "MULTIPOLYGON(((0 0 1, 1 0 1, 1 1 1, 0 0 1)))"
+Geometry.ToWellKnownText(Geometry.FromWellKnownText("GEOMETRYCOLLECTION(POINT(1 2), LINESTRING(0 0, 1 1), MULTIPOINT((1 1), (2 2)), MULTILINESTRING((0 0, 1 1)))")) ≡ "GEOMETRYCOLLECTION(POINT(1 2), LINESTRING(0 0, 1 1), MULTIPOINT(1 1, 2 2), MULTILINESTRING((0 0, 1 1)))"
+Geometry.FromWellKnownText("POINT(1)") ≡! duas a quatro
+Geography.FromWellKnownText("CUBO(1 2)") ≡! desconhecida
+GeographyPoint.From(-122.5, 47.5, 3, null, 4326) ≡ [Kind = "POINT", Longitude = -122.5, Latitude = 47.5, Z = 3]
+GeometryPoint.From(1, 2, null, null, 7) ≡ [Kind = "POINT", X = 1, Y = 2, SRID = 7]
+Tables.GetRelationships(#table({"Name", "Data"}, {{"Cliente", Table.AddKey(#table({"Id"}, {{1}}), {"Id"}, true)}, {"Pedido", #table({"N", "ClienteId"}, {{1, 1}})}})) ≡ #table({"Table", "Columns", "RelatedTable", "RelatedColumns"}, {{"Pedido", {"ClienteId"}, "Cliente", {"Id"}}})
+// HTML
+Html.Table("<div class=""name"">Jo</div><span>Manager</span>", {{"Name", ".name"}, {"Title", "span"}}, [RowSelector = ".name"]) ≡ #table({"Name", "Title"}, {{"Jo", "Manager"}})
+Html.Table("<a href=""/test.html"">Test</a>", {{"Link", "a", each [Attributes][href]}}) ≡ #table({"Link"}, {{"/test.html"}})
+Html.Table("<ul><li><b>A</b><i>1</i></li><li><b>B</b></li></ul>", {{"N", "b"}, {"V", "i"}}, [RowSelector = "li"]) ≡ #table({"N", "V"}, {{"A", "1"}, {"B", null}})
+Html.Table("<p>x</p>", {{"N", "p["}}) ≡! seletor inválido
+Web.Page("<table id=t><caption>C</caption><tr><th>A<th>B<tr><td>1<td>2</table>"){0}[Data] ≡ #table({"A", "B"}, {{"1", "2"}})
+Table.SelectRows(Web.Page("<p>oi</p>"), each [Caption] = "Document"){0}[Data]{0}[Text] ≡ "oi"
+// fora do computador: nada sai sem permissão
+Web.Contents("https://exemplo.test/a") ≡! falta permissão
+Web.Contents("ftp://exemplo.test") ≡! http
+WebAction.Request(WebMethod.Post, "https://exemplo.test")() ≡! falta permissão
+WebAction.Request("VOA", "https://exemplo.test") ≡! método
+Sql.Database("srv", "bd") ≡! falta permissão
+Sql.Databases("srv") ≡! falta permissão
+Odbc.Query("Driver={x}", "SELECT 1") ≡! falta permissão
+AdoDotNet.DataSource("System.Data.Odbc", "Driver={x}") ≡! falta permissão
+AdoDotNet.Query("Outro.Provedor", "a=b", "SELECT 1") ≡! provedor
+OleDb.Query("Provider=NadaDisso;Data Source=x", "SELECT 1") ≡! provedor
+MySQL.Database("s", "b") ≡! falta permissão
+PostgreSQL.Database("s", "b") ≡! falta permissão
+Oracle.Database("s") ≡! falta permissão
+DB2.Database("s", "b") ≡! falta permissão
+Informix.Database("s", "b") ≡! falta permissão
+Sybase.Database("s", "b") ≡! falta permissão
+Teradata.Database("s") ≡! falta permissão
+SapHana.Database("s") ≡! falta permissão
+OleDb.DataSource("Provider=NadaDisso;Data Source=x") ≡! provedor

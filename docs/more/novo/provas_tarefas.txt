@@ -1,0 +1,7 @@
+31¦R('equipe_link', 'Copiar link'¦'pelo link'¦pela pasta da equipe, de rede ou de um serviço já instalado
+32¦R('equipe_fechar_porta', 'Só quem já está'¦'porta fechada'¦pela pasta da equipe
+33¦R('equipe_parar', 'Parar de compartilhar'¦'continua com a Ana'¦pela pasta da equipe
+93¦R('equipe_sinc', 'Sincronizar agora'¦'Tudo em dia'¦pela pasta da equipe
+107¦R('equipe_avisos', 'Avisos da equipe'¦getByText('Beto mudou')¦pela pasta da equipe
+# segunda fase e inviáveis
+34¦equipe¦'chega ao Beto como dele'¦pela pasta da equipe

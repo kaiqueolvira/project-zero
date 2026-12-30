@@ -1,0 +1,18 @@
+82¦R('equipe_compartilhar', 'Compartilhar'¦await menu('Compartilhar')¦pela pasta da equipe, de rede ou de um serviço já instalado
+83¦R('equipe_link', 'Copiar link'¦'pelo link'¦pela pasta da equipe, de rede ou de um serviço já instalado
+85¦Senha para abrir a página¦'conteúdo cifrado'¦pela pasta da equipe
+86¦R('equipe_novo_link', 'Trocar o link'¦'link antigo morre '¦pela pasta da equipe
+87¦Acesso de ¦'chegou na Ana'¦pela pasta da equipe
+88¦'codigo_site', 'Código para site'¦frameLocator('iframe')¦pela pasta da equipe
+90¦podeCopiar¦'nem duplicar'¦pela pasta da equipe
+91¦cmd("equipe_leitura"¦'abriu uma vez'¦pela pasta da equipe
+92¦cmd("equipe_leitura"¦'leu tudo'¦pela pasta da equipe
+102¦R('equipe_compartilhar', 'Compartilhar'¦await menu('Compartilhar')¦pela pasta da equipe
+50¦web_cartao¦'cartão sem resposta fica com o endereço'¦cartão com o endereço do formulário
+57¦acervo_abrir¦'sugestão do próprio texto'¦busca só quando a pessoa pede, em acervos de licença livre
+59¦youtube-nocookie¦'vídeo online toca na página depois do clique'¦
+# segunda fase e inviáveis
+49¦case 'documento'¦'documentos')¦o arquivo entra no cartão e aparece como páginas, sem conta
+84¦publicar_enviar¦'QR leva ao link'¦a pessoa cadastra um lugar na internet dela (WebDAV); a história vira página com link estável e código QR
+89¦Compartilhar¦'sem o botão'¦opção ao publicar
+58¦nuvem_trazer¦'arquivo entrou'¦pela pasta da nuvem já instalada no computador

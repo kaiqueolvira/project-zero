@@ -1,0 +1,11 @@
+// Mapa de outros lugares: contornos vindos de um arquivo da pessoa, cor pelo valor, gravação e volta do .xlsx.
+import { plan } from './planilha.util.mjs'; import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
+await plan('mapa', async ({ page, clicar, confere, shot, q, sel, M, ate, poe }) => {
+  const obj = () => M('M.obj.find(o => o.id === G.obj)'), dir = mkdtempSync(join(tmpdir(), 'so-mapa-')), arq = join(dir, 'mundo.geojson');
+  writeFileSync(arq, JSON.stringify({ type: 'FeatureCollection', features: [['Chile', 'CHL', 0], ['Peru', 'PER', 10], ['Uruguai', 'URY', 20]].map(([n, k, x]) => ({ type: 'Feature', properties: { NAME: n, ISO_A3: k }, geometry: { type: 'Polygon', coordinates: [[[x, 0], [x + 9, 0], [x + 9, 9], [x, 9], [x, 0]]] } })) }));
+  await poe('A1', [['País', 'Vendas'], ['Chile', 50], ['per', 20], ['Marte', 5]]); await sel('A1:B4'); await clicar('graf-mapa'); await ate(async () => (await obj())?.sub, 'mapa', 'gráfico de mapa'); confere((await obj()).svg.includes('data-uf="SP"'), 'começa pelo Brasil');
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), clicar('graf-mapa-arquivo')]); await fc.setFiles(arq); await ate(async () => (await obj()).regioes?.itens?.length, 3, 'três lugares lidos'); await ate(async () => (await obj()).svg.includes('data-uf="Chile"'), true, 'desenha os países');
+  const s = (await obj()).svg, cor = u => s.match(new RegExp(`data-uf="${u}"[^>]*?fill="([^"]+)"`))?.[1]; confere(cor('Chile') !== cor('Peru') && cor('Uruguai') === '#E3E3E3', 'cor pelo valor: ' + ['Chile', 'Peru', 'Uruguai'].map(cor)); confere(/não reconhecido/.test(s), 'avisa o lugar desconhecido'); await shot('mapa-paises');
+  const x = await q('exportar', { formato: 'xlsx', modelo: { sessao: await M('G.ses') } }), re = await q('importar', { nome: 'm.xlsx', dados: x.dados ?? x.base64 }), v = await page.evaluate(async s => (await import('/shared/so.js')).call('tela', { sessao: s, visao: { aba: 0, l0: 0, c0: 0, l1: 40, c1: 20 } }), re.sessao); const o = v.obj.find(o => o.tipo === 'grafico'); confere(o?.regioes?.itens?.length === 3 && o.svg.includes('data-uf="Peru"'), 'contornos voltam do .xlsx');
+  await clicar('graf-mapa-brasil'); await ate(async () => (await obj()).svg.includes('data-uf="SP"'), true, 'volta ao Brasil');
+});

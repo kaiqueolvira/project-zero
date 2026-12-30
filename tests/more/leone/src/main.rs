@@ -1,0 +1,14 @@
+use onenote_parser::{contents::{Content, OutlineItem}, Parser};
+use serde_json::{json, Value};
+fn itens(l: &[OutlineItem]) -> Vec<Value> { l.iter().filter_map(|i| i.element()).map(|e| { let mut o = json!({"filhos": itens(e.children()), "lista": e.list_contents().iter().map(|l| l.list_format().iter().collect::<String>()).collect::<Vec<_>>()}); for c in e.contents() { match c {
+    Content::RichText(t) => { o["texto"] = json!(t.text()); let mut ini = 0; let u: Vec<char> = t.text().chars().collect(); let f = t.text_run_formatting(); let ix = t.text_run_indices(); o["trechos"] = f.iter().enumerate().map(|(k, s)| { let fim = ix.get(k).map(|x| *x as usize).unwrap_or(u.len()).min(u.len()); let x: String = u[ini.min(fim)..fim].iter().collect(); ini = fim; json!({"t": x, "b": s.bold(), "i": s.italic(), "u": s.underline(), "s": s.strikethrough(), "tam": s.font_size(), "fonte": s.font(), "oculto": s.hidden(), "link": s.hyperlink(), "cor": format!("{:?}", s.font_color()), "realce": format!("{:?}", s.highlight())}) }).collect(); o["links"] = t.hyperlinks().iter().map(|h| json!(h.target())).collect(); o["marcas"] = t.note_tags().iter().map(|m| json!([m.definition().map(|d| d.label()), format!("{:?}", m.item_status())])).collect() }
+    Content::Table(t) => o["tabela"] = t.contents().iter().map(|r| r.contents().iter().map(|c| c.contents().iter().map(|e| itens_el(e)).collect::<Vec<_>>()).collect::<Vec<_>>()).collect::<Vec<_>>().into(),
+    Content::Image(i) => o["imagem"] = json!([i.size(), i.extension(), i.alt_text(), i.layout_max_width()]), Content::EmbeddedFile(a) => o["arquivo"] = json!([a.filename(), a.size()]), _ => o["outro"] = json!(true) } } o }).collect() }
+fn itens_el(e: &onenote_parser::contents::OutlineElement) -> Value { json!(e.contents().iter().filter_map(|c| c.rich_text()).map(|t| t.text().to_owned()).collect::<Vec<_>>().join(" ")) }
+fn main() {
+    let a = std::env::args().nth(1).expect("arquivo"); let d = std::fs::read(&a).unwrap();
+    let s = Parser::new().parse_section_buffer(&d, typed_path::TypedPath::derive("x.one")).unwrap();
+    let um: Vec<Value> = s.page_series().iter().flat_map(|x| x.pages()).map(|p| json!({"titulo": p.title_text(), "nivel": p.level(), "autor": p.author(), "criada": p.created_time().unix_timestamp(), "caixas": p.contents().iter().map(|c| if let Some(o) = c.outline() { json!({"x": o.offset_horizontal(), "y": o.offset_vertical(), "l": o.layout_max_width(), "itens": itens(o.items())}) } else if let Some(i) = c.image() { json!({"imagem": [i.size(), i.extension()]}) } else { Value::Null }).collect::<Vec<_>>()})).collect();
+    let st = one_note_converter::store::Store::parse(&d).unwrap(); let dois = one_note_converter::doc::extract(&st);
+    println!("{}", json!({"um": um, "avisos": format!("{:?}", s.report()), "dois": format!("{dois:#?}"), "avisos2": st.warnings, "soltos": one_note_converter::store::dangling_references(&st).len()}));
+}

@@ -1,0 +1,43 @@
+21¦cmd("reenviar"¦'cópia para corrigir'¦
+46¦Assinatura das mensagens novas de uma conta¦'pela firma'¦
+156¦cmd("imagens_baixar"¦'um pedido'¦só quando a pessoa pede
+157¦'imagens_sempre'¦'nenhum pedido sai sozinho'¦
+268¦"encaminhar_ja"¦'conteúdo e aviso de automática'¦
+269¦"responder_ja"¦'uma por dia, e nunca para resposta automática'¦
+294¦'clima_tirar'¦'nada antes de escolher o lugar'¦desligado até a pessoa escolher a cidade
+404¦cmd("tarefa_atribuir"¦'avisa que terminou'¦
+489¦Leitor de VBA próprio¦'o que a macro escreveu'¦leitor de VBA próprio, isolado: roda Subs e Functions com mensagens, pastas, eventos e tarefas; não chama o Windows nem outros programas
+492¦cmd("feed_gravar"¦erro('feed_gravar'¦
+552¦'envio_desfazer'¦page.keyboard.press('Control+Enter')¦
+553¦'enviar_receber'¦page.keyboard.press('F9')¦
+554¦'nova_reuniao'¦page.keyboard.press('Control+Shift+q')¦
+555¦'responder_reuniao'¦page.keyboard.press('Control+Alt+r')¦
+556¦'enviar_receber'¦'uma só em Enviados'¦
+557¦cmd("conta_gravar"¦'servidor sugerido'¦contas IMAP, POP e SMTP com senha ou senha de aplicativo; o Exchange entra pelo IMAP do servidor
+558¦cmd("foco_mudar"¦'fora do foco'¦
+559¦em_nome¦'mensagem da pasta pública'¦como pastas do servidor, por IMAP
+560¦em_nome¦'quem entra no servidor sou eu'¦
+561¦em_nome¦'foi para o arquivo do servidor'¦
+562¦cmd("certificado_confiar"¦'conteúdo não aparece no caminho'¦com os certificados do Windows
+563¦cmd("rotulos"¦'bloqueada'¦
+564¦cmd("reuniao_link"¦'link da reunião'¦endereço no serviço de reunião que a pessoa escolher
+565¦Suplementos e macros: código da pessoa¦'categoria'¦aceita os que usam o Office.js de mensagens (assunto, corpo, pessoas, categorias, resposta), por arquivo e num quadro isolado
+566¦Componentes do Blocos dentro da mensagem¦'marcada no Blocos'¦
+567¦cmd("conta_gravar"¦'resposta pela conta que recebeu, com a assinatura dela'¦todas as contas numa só entrada
+568¦'envio_desfazer'¦'voltou para rascunhos'¦
+569¦'catalogo'¦'busca enviada'¦
+570¦cmd("boletim_enviar"¦'uma para cada, sem expor os outros'¦
+571¦'enviar_opcoes'¦'agendada não sai antes'¦
+572¦cmd("cancelar_envio"¦'pedido de cancelamento'¦
+573¦'enviar_opcoes'¦'pedidos de confirmação'¦
+574¦cmd("leitura_responder"¦'avisa quem pediu'¦
+575¦cmd("votar"¦'voto enviado'¦
+576¦'votacao_por'¦'opções para qualquer programa'¦
+577¦cmd("reagir"¦'reação enviada'¦
+578¦cmd("convite_responder"¦'respostas'¦
+579¦'responder_reuniao'¦'reunião a partir da mensagem'¦
+580¦'convite_seguir'¦c('convite_seguir')¦
+581¦'cal_assinar'¦'segue o de fora'¦
+582¦'cal_enviar'¦'leva o .ics'¦
+583¦'cal_publicar'¦'arquivo publicado'¦numa pasta ou num endereço WebDAV que a pessoa informar
+584¦'enviar_vcard'¦c('enviar_vcard')¦

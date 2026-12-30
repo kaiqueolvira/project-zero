@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<g data-color="#2566c9" data-material="gloss"><path d="M56 46H132C176 46 198 72 198 112V150H146V116C146 104 140 98 128 98H56Z"/></g>
+<g data-color="#37a0ff" data-material="gloss"><path d="M112 138H232C244 138 250 151 242 160L184 230C178 238 166 238 160 230L102 160C94 151 100 138 112 138Z"/></g>
+<g data-color="amber" data-material="gloss"><circle cx="58" cy="72" r="50"/></g>
+</svg>

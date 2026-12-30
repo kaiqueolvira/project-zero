@@ -1,0 +1,23 @@
+// Detalhes de cartões e nós, fluxo novo como ferramenta, nome de esquema e volta ao que era ao abrir.
+import './ia-falsa.mjs';
+import { parte, assert } from '../comum.mjs';
+import { base } from './agentes-base.mjs';
+await parte('agentes', 'detalhes', async t => {
+  const { page, ok, preenche, ate, shot } = t, { f, agente, topico, campo, poe, abreT, cv, diz } = base(t), N = 'Detalhes', g = page.locator('.painel.acao'), dl = page.locator('dialog[open]').last();
+  const corpo = { type: 'AdaptiveCard', version: '1.5', body: [{ type: 'TextBlock', text: 'Pedido', style: 'heading' }, { type: 'Input.Text', id: 'nome', label: 'Nome', labelPosition: 'inline' }, { type: 'Container', id: 'mais', isVisible: false, items: [{ type: 'TextBlock', text: 'Escondido' }] }], actions: [{ type: 'Action.ToggleVisibility', title: 'Mais', tooltip: 'Mostra o resto', targetElements: ['mais'] }] };
+  await t.roda('novo'); await preenche({ nome: N, esquema: 'meu_teste' }); await ok(); assert((await agente(N)).esquema === 'so_meu_teste', 'nome de esquema');
+  await f('topico_salvar', { agente: N, nome: 'Cartão', gatilho: { tipo: 'frases', frases: ['abrir cartão'] }, nos: [{ tipo: 'cartao', params: { corpo: JSON.stringify(corpo), saidas: { nome: 'n' } } }] }); await f('conhecimento_adicionar', { agente: N, nome: 'Trocas', texto: 'O prazo de troca é de trinta dias.' });
+  await page.reload(); await page.locator(`[data-doc="${N}"]`).click(); await t.calma(); await t.roda('testar'); await cv.locator('.bal.agente').first().waitFor(); await t.calma(); await diz('abrir cartão'); const ac = cv.locator('.ac').last();
+  await ac.getByRole('heading', { name: 'Pedido' }).waitFor(); const b = ac.getByRole('button', { name: 'Mais' }); assert(await b.getAttribute('title') === 'Mostra o resto', 'dica do botão'); assert(!await ac.getByText('Escondido').isVisible(), 'começa escondido'); await b.click(); await ac.getByText('Escondido').waitFor();
+  const cx = await ac.locator('.lado-r').evaluate(e => [e.children[0].getBoundingClientRect().right, e.querySelector('input').getBoundingClientRect().left, Math.abs(e.children[0].getBoundingClientRect().top - e.querySelector('input').getBoundingClientRect().top)]); assert(cx[0] <= cx[1] && cx[2] < 20, 'rótulo ao lado: ' + cx); await shot('cartao-detalhes'); await t.roda('testar');
+  // o editor do cartão grava as duas opções novas
+  await abreT('Cartão'); await page.locator('.cartao[data-acao]').last().click(); await g.locator('[data-cartao-editar]').click(); await dl.locator('.cd').waitFor(); await dl.locator('.cd-no[data-tipo="Input.Text"]').click(); await dl.locator('[name=cd_labelPosition]').waitFor(); assert(await dl.locator('[name=cd_labelPosition]').inputValue() === 'inline', 'opção no editor'); await shot('cartao-opcoes'); await dl.getByRole('button', { name: 'Cancelar' }).click();
+  // nó de conhecimento: fontes de fora e conhecimento geral
+  await poe('saber'); await g.getByText('Mais opções').click(); await g.locator('[data-campo=menos] input').first().check(); await campo('geral', true); await shot('no-saber'); await ate(async () => { const n = (await topico(N, 'Cartão')).nos.find(x => x.tipo === 'saber'); return n.params.geral === true && n.params.menos?.length === 1; }, 'opções do nó');
+  // variação posta e tirada
+  await poe('mensagem'); await campo('texto', 'Oi'); await g.locator('[data-campo=variacoes]').getByRole('button', { name: 'Adicionar' }).click(); await g.locator('[name=variacoes_0]').fill('Olá'); await g.locator('[name=variacoes_0]').blur(); await ate(async () => (await topico(N, 'Cartão')).nos.find(x => x.tipo === 'mensagem').params.variacoes?.[0] === 'Olá', 'variação'); await g.locator('[data-campo=variacoes]').getByRole('button', { name: 'Remover' }).click(); await ate(async () => !(await topico(N, 'Cartão')).nos.find(x => x.tipo === 'mensagem').params.variacoes?.length, 'variação removida');
+  await t.roda('desfazer_tudo'); await ok(); await ate(async () => (await topico(N, 'Cartão')).nos.length === 1, 'voltou ao que era ao abrir');
+  // fluxo novo como ferramenta
+  await t.roda('v_ferr'); await t.calma(); await t.roda('ferr_fluxo_novo'); await preenche({ nome: 'Consultar pedido', descricao: 'Vê a situação de um pedido', entradas: 'pedido', saidas: 'situacao\nprazo' }); await ok(); await page.locator('tr', { hasText: 'Consultar pedido' }).waitFor(); await shot('fluxo-ferramenta'); const x = (await agente(N)).ferramentas[0]; assert(x.entradas[0].nome === 'pedido' && x.saidas.length === 2, JSON.stringify(x));
+  const nos = await page.evaluate(async () => (await import('/agentes/pw.js')).callEm('fluxos', 'abrir', { fluxo: 'Consultar pedido' })); assert(nos.acoes.at(-1).tipo === 'responder', 'fluxo de partida');
+});

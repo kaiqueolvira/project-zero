@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<g data-color="#096a84" data-material="satin"><path d="M36 26H98C106 26 112 29 117 35L132 54H214A22 22 0 0 1 236 76V190H14V48A22 22 0 0 1 36 26Z"/></g>
+<g data-color="#ddecf0" data-material="satin"><rect x="38" y="72" width="172" height="100" rx="10"/></g>
+<g data-color="#22b4dc" data-material="gloss"><path d="M36 98H220A22 22 0 0 1 242 120V206A22 22 0 0 1 220 228H36A22 22 0 0 1 14 206V120A22 22 0 0 1 36 98Z"/></g>
+<g data-color="#ffc552" data-material="gloss"><circle cx="192" cy="186" r="54"/></g>
+<g data-color="#ffffff" data-material="white"><path d="M192 156V188L212 200" fill="none" stroke="#000" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

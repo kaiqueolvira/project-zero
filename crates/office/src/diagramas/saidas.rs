@@ -1,0 +1,50 @@
+//! Saídas para os outros apps: processo no Word, trechos no PowerPoint e dados no banco local (ida e volta).
+use super::pagina::{self, medida, plano, txt};
+use crate::{banco::base, cena::{self, desenho, letras}, comum::{self as k, b, esc, lista, n, t}};
+use anyhow::{anyhow, bail, Result};
+use base64::{engine::general_purpose::STANDARD as B64, Engine};
+use serde_json::{json, Value};
+use so_core::{s, Ctx};
+use std::fmt::Write;
+
+/// Documento com a imagem de cada página e uma seção por forma: texto, dados e para onde vai.
+pub fn processo(d: &Value, a: &Value, qs: &[usize]) -> Result<Vec<u8>> {
+    let mut h = format!("<html><body><h1>{}</h1>", esc(match t(&d["props"], "titulo") { "" => "Processo", x => x }));
+    for i in qs { let p = &d["paginas"][*i]; let nome = match t(p, "nome") { "" => format!("Página {}", i + 1), x => x.to_string() }; let (w, hh) = medida(d, p); let f = (451. / w).min(560. / hh).min(1.); let png = k::png(&pagina::svg(d, *i, "w", false)?.svg, (900. / w).clamp(1., 3.) as f32)?;
+        write!(h, "<h2>{0}</h2><p><img src=\"data:image/png;base64,{1}\" width=\"{2:.0}\" height=\"{3:.0}\" alt=\"{0}\"></p>", esc(&nome), B64.encode(png), w * f * 96. / 72., hh * f * 96. / 72.)?;
+        let mut v = vec![]; plano(lista(&p["objs"]), &mut v); let nm = |id: &str| v.iter().find(|o| t(o, "id") == id).map(|o| pagina::nome(o)).unwrap_or_default(); let mut fs: Vec<&&Value> = v.iter().filter(|o| o["x1"].is_null() && o["objs"].is_null() && o["cont"].is_null() && !b(o, "oculto") && (!letras::puro(&o["texto"]).trim().is_empty() || o["dadosForma"].as_object().is_some_and(|m| !m.is_empty()))).collect(); fs.sort_by(|a, b| { let q = |o: &Value| { let e = desenho::envolve(o); ((e.1 / 30.).round() as i64, e.0 as i64) }; q(a).cmp(&q(b)) });
+        for (j, o) in fs.iter().enumerate() { let tx = letras::puro(&o["texto"]).replace('\n', " "); write!(h, "<h3>{}. {}</h3>", j + 1, esc(if tx.trim().is_empty() { t(o, "nome") } else { &tx }))?; if !t(o, "alt").is_empty() { write!(h, "<p>{}</p>", esc(t(o, "alt")))? }
+            if let Some(m) = o["dadosForma"].as_object().filter(|m| !m.is_empty() && a["semDados"] != true) { h += "<table border=\"1\"><tr><th>Campo</th><th>Valor</th></tr>"; for (c, x) in m { write!(h, "<tr><td>{}</td><td>{}</td></tr>", esc(c), esc(&txt(x)))? } h += "</table>" }
+            let sai: Vec<String> = v.iter().filter(|l| !l["x1"].is_null() && l["de"]["id"] == o["id"]).map(|l| { let r = letras::puro(&l["texto"]); let q = nm(t(&l["para"], "id")); if r.trim().is_empty() { q } else { format!("{q} ({})", r.trim()) } }).filter(|x| !x.is_empty()).collect(); if !sai.is_empty() { write!(h, "<p>Próximo: {}</p>", esc(&sai.join("; ")))? } } }
+    h += "</body></html>"; let mut m = crate::texto::web::de_html(&h); if !t(&d["props"], "titulo").is_empty() { m["props"]["titulo"] = d["props"]["titulo"].clone() } (crate::texto::T.gravar)(&m)
+}
+fn escala(v: &mut [Value], f: f64) { for o in v { for c in ["x", "y", "w", "h", "x1", "y1", "x2", "y2", "cw", "ch", "raio"] { if let Some(x) = o[c].as_f64() { if !((c == "cw" || c == "ch") && o["caminho"].is_string()) { o[c] = json!(x * f) } } } if let Some(m) = o["meio"].as_array_mut() { for p in m { for i in 0..2 { p[i] = json!(p[i].as_f64().unwrap_or(0.) * f) } } } for c in ["cols", "lins"] { if let Some(q) = o[c].as_array_mut() { for x in q { if let Some(y) = x.as_f64() { *x = json!(y * f) } } } } fn letra(v: &mut Value, f: f64) { match v { Value::Object(o) => { if let Some(x) = o.get("tam").and_then(Value::as_f64) { o.insert("tam".into(), json!((x * f * 10.).round() / 10.)); } for x in o.values_mut() { letra(x, f) } } Value::Array(a) => for x in a { letra(x, f) }, _ => {} } } for c in ["texto", "est", "cels"] { letra(&mut o[c], f) } if let Some(q) = o["objs"].as_array_mut() { escala(q, f) } } }
+/// Um slide por trecho {t, x, y, w, h}; página sem trechos vira um slide inteiro. As formas continuam editáveis.
+pub fn trechos(d: &Value, qs: &[usize]) -> Result<Vec<u8>> {
+    let (w, h) = (960., 540.); let mut m = crate::slides::padrao::base(w, h); m["tema"] = d["tema"].clone(); m["midia"] = d["midia"].clone(); m["props"] = json!({"titulo":t(&d["props"], "titulo"),"autor":t(&d["props"], "autor")}); let mut so = false;
+    let algum = qs.iter().any(|i| !lista(&d["paginas"][*i]["trechos"]).is_empty());
+    for i in qs { let p = &d["paginas"][*i]; let mut objs = lista(&p["objs"]).to_vec(); desenho::religa(&mut objs); let (pw, ph) = medida(d, p); let ts = lista(&p["trechos"]).to_vec(); let ts = if ts.is_empty() && !algum { vec![json!({"t":t(p, "nome"),"x":0,"y":0,"w":pw,"h":ph})] } else { ts };
+        for z in ts { let g = |c: &str| n(&z, c).unwrap_or(0.); let (x, y, l, a) = (g("x"), g("y"), g("w").max(1.), g("h").max(1.)); let mut v: Vec<Value> = objs.iter().filter(|o| { let e = desenho::envolve(o); let (cx, cy) = (e.0 + e.2 / 2., e.1 + e.3 / 2.); cx >= x - 0.5 && cx <= x + l + 0.5 && cy >= y - 0.5 && cy <= y + a + 0.5 && !b(o, "oculto") }).cloned().collect(); if v.is_empty() { continue }
+            let f = (828. / l).min(380. / a).min(2.); for o in v.iter_mut() { cena::move_obj(o, -x, -y) } escala(&mut v, f); for o in v.iter_mut() { cena::move_obj(o, (w - l * f) / 2., 135. + (380. - a * f) / 2.); if let Some(q) = o.as_object_mut() { for c in ["cont", "dadosForma", "camada", "mestre", "gd", "vinc"] { q.remove(c); } } }
+            // Ponta de conector que ficou fora do trecho vira linha solta.
+            let ids: Vec<String> = { let mut q = vec![]; plano(&v, &mut q); q.iter().map(|o| t(o, "id").to_string()).collect() }; for o in v.iter_mut() { for c in ["de", "para"] { if o[c]["id"].as_str().is_some_and(|i| !ids.iter().any(|q| q == i)) { if let Some(q) = o.as_object_mut() { q.remove(c); } } } }
+            crate::slides::cria_slide(&mut m, &json!({"layout":"l6","preenche":[t(&z, "t")],"objs":v}), None)?; so = true } }
+    if !so { bail!("nenhum trecho tem formas") } (crate::slides::T.gravar)(&m)
+}
+fn banco_de(c: &Ctx, a: &Value) -> Result<std::path::PathBuf> { let q = Ctx { dir: c.dir.parent().ok_or_else(|| anyhow!("sem pasta"))?.join("banco"), headless: c.headless }; k::resolver(&q, s(a, "banco")?, base::EXT) }
+/// Banco de dados local: listar, estrutura (tabelas, campos e relações), ler uma tabela ou consulta e gravar linhas.
+pub fn banco(c: &Ctx, a: &Value) -> Result<Value> {
+    match s(a, "acao")? {
+        "listar" => { let q = Ctx { dir: c.dir.parent().ok_or_else(|| anyhow!("sem pasta"))?.join("banco"), headless: c.headless }; let p = k::pasta(&q); let mut v: Vec<String> = std::fs::read_dir(p).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case(base::EXT))).map(|p| k::titulo(&p)).collect(); v.sort(); Ok(json!({"bancos":v})) }
+        "estrutura" => { let q = base::abre(&banco_de(c, a)?, false)?; Ok(json!({"tabelas":base::tabelas(&q)?.iter().map(|x| base::estrutura(&q, x)).collect::<Result<Vec<_>>>()?})) }
+        "ler" => { let q = base::abre(&banco_de(c, a)?, false)?; let sql = match a["sql"].as_str().filter(|x| !x.trim().is_empty()) { Some(x) => { if !base::eh_select(x) { bail!("aqui só vale consulta de leitura (SELECT)") } x.to_string() } None => { let tb = s(a, "tabela")?; let tb = base::tabela_certa(&q, tb).unwrap_or(tb.to_string()); format!("SELECT * FROM {}", base::id(&tb)) } }; base::protege(&q, 20)?; let r = (|| -> Result<Value> { let mut st = q.prepare(&sql)?; let cs: Vec<String> = st.column_names().map(|x| x.to_string()).collect(); let nc = cs.len(); let mut ls = vec![]; let mut rs = st.query([])?; while let Some(r) = rs.next()? { if ls.len() >= 20_000 { break } ls.push(json!((0..nc).map(|i| r.get_ref(i).map(base::sai)).collect::<rusqlite::Result<Vec<_>>>()?)) } Ok(json!({"cols":cs,"linhas":ls})) })(); base::solta(&q)?; r }
+        "gravar" => {
+            let p = banco_de(c, a)?; let tb = s(a, "tabela")?.trim().to_string(); if tb.is_empty() || tb.starts_with("_so_") || tb.contains(['"', '[', ']', ';']) { bail!("nome de tabela inválido") } let cs: Vec<String> = lista(&a["cols"]).iter().filter_map(|x| x.as_str().map(|x| x.trim().to_string())).collect(); if cs.is_empty() || cs.iter().any(String::is_empty) { bail!("faltam as colunas") } let ls = lista(&a["linhas"]);
+            let mut q = if p.exists() { base::abre(&p, true)? } else { base::cria(&p)? }; let ha = base::tabela_certa(&q, &tb).ok(); let modo = a["modo"].as_str().unwrap_or("nova"); if modo == "nova" && ha.is_some() { bail!("já existe a tabela {tb}: escolha acrescentar ou substituir") } let tx = q.transaction()?; let nm = ha.clone().unwrap_or(tb.clone());
+            if ha.is_none() { let tipo = |i: usize| if !ls.is_empty() && ls.iter().all(|l| l[i].is_number() || l[i].is_null()) && ls.iter().any(|l| l[i].is_number()) { "REAL" } else { "TEXT" }; tx.execute_batch(&format!("CREATE TABLE {}({})", base::id(&nm), cs.iter().enumerate().map(|(i, c)| format!("{} {}", base::id(c), tipo(i))).collect::<Vec<_>>().join(", ")))? }
+            else { if modo == "substituir" { tx.execute(&format!("DELETE FROM {}", base::id(&nm)), [])?; } let tem: Vec<String> = tx.prepare(&format!("SELECT * FROM {} LIMIT 0", base::id(&nm)))?.column_names().map(|x| x.to_lowercase()).collect(); for c in &cs { if !tem.contains(&c.to_lowercase()) { tx.execute_batch(&format!("ALTER TABLE {} ADD COLUMN {}", base::id(&nm), base::id(c)))? } } }
+            { let mut st = tx.prepare(&format!("INSERT INTO {}({}) VALUES({})", base::id(&nm), cs.iter().map(|c| base::id(c)).collect::<Vec<_>>().join(", "), vec!["?"; cs.len()].join(", ")))?; for l in ls { st.execute(rusqlite::params_from_iter((0..cs.len()).map(|i| match &l[i] { Value::Null => rusqlite::types::Value::Null, Value::Number(x) => x.as_i64().map(rusqlite::types::Value::Integer).unwrap_or(rusqlite::types::Value::Real(x.as_f64().unwrap_or(0.))), x => rusqlite::types::Value::Text(txt(x)) })))?; } } tx.commit()?; Ok(json!({"tabela":nm,"linhas":ls.len()}))
+        }
+        x => bail!("acao: listar, estrutura, ler ou gravar (veio {x})"),
+    }
+}

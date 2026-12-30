@@ -1,0 +1,119 @@
+Suas histórias	Criar em branco	existe		https://support.microsoft.com/en-us/sway/getting-started-with-sway	R('nova', 'Nova história'	await c('nova'); await poe(page.getByLabel('Título da história', { exact: true }), 'Minha história')
+Suas histórias	Começar por um assunto: a IA monta o esboço	existe		https://support.microsoft.com/en-us/office/create-in-sway-db30c63b-6548-456d-b0e2-9fcd68bfa7a0	R('ia_roteiro'	(await lista()).length === n + 1, 'roteiro da IA'
+Suas histórias	Começar por um documento do Word	existe		https://support.microsoft.com/en-us/office/import-content-into-sway-96e42a2e-1f49-4360-aed5-7b30e7bcff42	R('importar', 'Importar'	cartões do Word
+Suas histórias	Começar por uma apresentação do PowerPoint	existe		https://support.microsoft.com/en-us/office/import-content-into-sway-96e42a2e-1f49-4360-aed5-7b30e7bcff42	R('importar', 'Importar'	slides viram seções
+Suas histórias	Começar por um PDF	existe		https://support.microsoft.com/en-us/office/import-content-into-sway-96e42a2e-1f49-4360-aed5-7b30e7bcff42	R('importar', 'Importar'	texto do PDF
+Suas histórias	Começar por um modelo pronto	existe		https://support.microsoft.com/en-us/sway/getting-started-with-sway	R('usar_modelo'	getByRole('heading', { name: 'Minha viagem' })
+Suas histórias	Salvar como modelo próprio	existe		https://learn.microsoft.com/en-us/answers/questions/4998012/sharing-sways	R('modelo_salvar', 'Salvar como modelo'	cópia do modelo
+Suas histórias	Duplicar	existe		https://www.microsoft.com/en-us/microsoft-365/blog/2016/08/17/sway-design-tips-and-new-templates/	R('duplicar', 'Duplicar história'	(await lista()).length === 2, 'duplicar'
+Suas histórias	Mandar para a lixeira	existe		https://support.microsoft.com/en-us/sway/privacy-settings-in-sway	R('excluir', 'Excluir história'	await c('ver_lixeira'); await n(1);
+Suas histórias	Restaurar da lixeira ou apagar de vez	existe		https://support.microsoft.com/en-us/sway/privacy-settings-in-sway	R('restaurar', 'Restaurar'	linha [data-cmd=restaurar]
+Linha de cartões	Mudar a ordem arrastando	existe		https://support.microsoft.com/en-us/sway/getting-started-with-sway	await call('cartao_mover'	(await tipos())[0] === 'titulo', 'arrastar'
+Linha de cartões	Excluir cartão	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	R('cartao_excluir'	(await tipos()).length === 6, 'excluir'
+Linha de cartões	Botão + em cada cartão para inserir logo abaixo	existe		https://support.microsoft.com/en-us/sway/getting-started-with-sway	R('por_aqui', 'Inserir abaixo'	por_aqui
+Linha de cartões	Arrastar texto e imagens do computador para a lista	existe		https://support.microsoft.com/en-us/sway/getting-started-with-sway	dragover	imagem no lugar
+Linha de cartões	Marcar vários cartões	existe		https://support.microsoft.com/en-us/sway/copy-and-paste-cards-in-sway?ui=en-us&rs=en-ie&ad=ie	R('marcar_tudo', 'Marcar tudo'	.k.marc').nth(1)
+Linha de cartões	Copiar, recortar e colar cartões, também entre histórias	existe		https://support.microsoft.com/en-us/sway/copy-and-paste-cards-in-sway?ui=en-us&rs=en-ie&ad=ie	R('colar', 'Colar'	colar em outra história
+Linha de cartões	Agrupar os cartões marcados	existe		https://www.microsoft.com/en-us/microsoft-365/blog/2016/08/17/sway-design-tips-and-new-templates/	R('agrupar', 'Agrupar'	agrupar pelo botão
+Linha de cartões	Desagrupar	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	R('desagrupar', 'Desagrupar'	desagrupar pelo botão
+Linha de cartões	Abrir e fechar seção ou grupo na lista	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	R('dobrar', 'Abrir ou fechar'	pula o que está fechado
+Linha de cartões	Acrescentar um arquivo do Word, PowerPoint ou PDF a uma história já aberta	existe		https://support.microsoft.com/en-us/office/import-content-into-sway-96e42a2e-1f49-4360-aed5-7b30e7bcff42	R('acrescentar', 'Acrescentar arquivo'	entra no meio
+Linha de cartões	Procurar um texto dentro da história	existe		https://support.microsoft.com/en-us/accessibility/sway/basic-tasks-using-a-screen-reader-with-sway	R('localizar', 'Procurar'	abre a seção e mostra
+Linha de cartões	Desfazer e refazer	existe		https://www.microsoft.com/en-us/microsoft-365/blog/2016/08/17/sway-design-tips-and-new-templates/	C.historico(carregar)	(await tipos())[0] === 'secao', 'desfazer'
+Cartão de título	Título	existe		https://support.microsoft.com/en-us/sway/getting-started-with-sway	'aria-label': 'Título da história'	(await H()).titulo === 'Minha história', 'título'
+Cartão de título	Imagem de fundo do título	existe		https://support.microsoft.com/en-us/sway/captivate-the-class-with-a-narrative-in-sway?ui=en-us&rs=en-us&ad=us	{ rotulo: H.capa ? 'Trocar imagem de capa'	!!(await H()).capa, 'capa'
+Cartão de título	Pontos de foco na imagem do título	existe		https://learn.microsoft.com/en-us/answers/questions/4930553/adding-an-image-to-the-title-card-in-sway	R('sem_foco', 'Tirar os pontos'	foco da capa
+Cartão de título	Logotipo da marca	existe		https://learn.microsoft.com/en-us/office365/servicedescriptions/microsoft-sway-service-description	R('logo', 'Logotipo'	logotipo na página
+Cartões de texto	Cartão de título de seção (Heading 1)	existe		https://support.microsoft.com/en-us/sway/captivate-the-class-with-a-narrative-in-sway?ui=en-us&rs=en-us&ad=us	secao: ['Seção'	(await H()).cartoes[0]?.texto === 'Começo', 'seção'
+Cartões de texto	Imagem no título de seção	existe		https://support.microsoft.com/en-us/sway/captivate-the-class-with-a-narrative-in-sway?ui=en-us&rs=en-us&ad=us	R('fundo', 'Imagem de fundo'	!!(await H()).cartoes[0].anexo, 'fundo'
+Cartões de texto	Cartão de texto	existe		https://support.microsoft.com/en-us/sway/captivate-the-class-with-a-narrative-in-sway?ui=en-us&rs=en-us&ad=us	texto: ['Texto', 'text_t']	/Olá mundo/.test((await H()).cartoes[2]?.html), 'texto'
+Cartões de texto	Transformar cartão de texto em título, e o contrário	existe		https://support.microsoft.com/en-us/accessibility/sway/make-your-sway-design-accessible-to-people-with-disabilities	R('converte', 'Transformar'	virou seção
+Cartões de texto	Enfatizar (negrito)	existe		https://support.microsoft.com/en-us/sway/captivate-the-class-with-a-narrative-in-sway?ui=en-us&rs=en-us&ad=us	['negrito', 'Negrito'	await fmt('negrito', /<b>/)
+Cartões de texto	Realçar (itálico)	existe		https://support.microsoft.com/en-us/sway/captivate-the-class-with-a-narrative-in-sway?ui=en-us&rs=en-us&ad=us	['italico', 'Itálico'	await fmt('italico', /<i>/)
+Cartões de texto	Lista com marcadores	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	['pontos', 'Marcadores'	await fmt('pontos', /<ul>/)
+Cartões de texto	Lista numerada	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	['numeros', 'Numeração'	await fmt('numeros', /<ol>/)
+Cartões de texto	Link	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	R('link', 'Link'	.test((await H()).cartoes[2].html), 'link'
+Cartões de mídia	Cartão de imagem	existe		https://support.microsoft.com/en-us/accessibility/sway/basic-tasks-using-a-screen-reader-with-sway	imagem: ['Imagem', 'image']	await escolhe(() => ins('imagem'), [fs[0]])
+Cartões de mídia	Legenda da imagem	existe		https://learn.microsoft.com/en-us/answers/questions/4937949/adding-text-to-images-on-sway	cp(k, 'legenda', 'Legenda')	d.t.includes('O mar'), 'md'
+Cartões de mídia	Ênfase da imagem: sutil, moderada ou intensa	existe		https://www.microsoft.com/en-us/microsoft-365/blog/2016/08/17/sway-design-tips-and-new-templates/	{ 'aria-label': 'Tamanho' }	i.enfase === 'intensa' && i.alt === 'Mar azul'
+Cartões de mídia	Pontos de foco da imagem	existe		https://support.microsoft.com/en-us/office/add-focus-points-to-images-in-sway-6f1ff7b7-0743-40c5-9b66-4e09fb9d328a	R('sem_foco', 'Tirar os pontos'	dois pontos: o meio deles
+Cartões de mídia	"A imagem inteira é importante": não cortar	existe		https://support.microsoft.com/en-us/office/add-focus-points-to-images-in-sway-6f1ff7b7-0743-40c5-9b66-4e09fb9d328a	A imagem inteira é importante	não corta
+Cartões de mídia	Texto alternativo da imagem	existe		https://support.microsoft.com/en-us/accessibility/sway/make-your-sway-design-accessible-to-people-with-disabilities	'Descrição para leitor de tela'	d.t.includes('alt="Mar azul"')
+Cartões de mídia	Marcar a imagem como decorativa	existe		https://support.microsoft.com/en-us/accessibility/sway/make-your-sway-design-accessible-to-people-with-disabilities	Só decorativa	o leitor pula
+Cartões de mídia	Cartão de vídeo	existe		https://support.microsoft.com/en-us/sway/getting-started-with-sway	video: ['Vídeo', 'video']	v => v.videoWidth) === 320, 'vídeo na página'
+Cartões de mídia	Cartão de áudio	existe		https://learn.microsoft.com/en-us/office365/servicedescriptions/microsoft-sway-service-description	audio: ['Áudio', 'speaker_2']	Math.abs(v.duration - 1) < .1), 'áudio na página'
+Cartões de mídia	Texto alternativo do vídeo	existe		https://support.microsoft.com/en-us/accessibility/sway/make-your-sway-design-accessible-to-people-with-disabilities	Descrição do vídeo	nome do vídeo
+Cartões de mídia	Legenda oculta (closed caption) em vídeo e áudio	existe		https://learn.microsoft.com/en-us/office365/servicedescriptions/microsoft-sway-service-description	R('legenda_oculta', 'Legenda oculta'	legenda do áudio
+Cartões de mídia	Cartão de incorporar conteúdo da web por código ou endereço https	existe		https://support.microsoft.com/en-us/sway/embed-content-in-your-sway	Endereço https ou código do site	código vira endereço
+Cartões de mídia	Incorporar uma história dentro de outra	existe		https://support.microsoft.com/en-us/sway/embed-content-in-your-sway	História dentro da história	uma dentro da outra não gira sem fim
+Cartões de mídia	Incorporar documento do Word, Excel ou PowerPoint	existe	o arquivo entra no cartão e aparece como páginas, sem conta	https://support.microsoft.com/en-us/office/embed-an-office-document-in-sway-a860fe56-6308-4dc4-9b26-072c7f3b51f0	case 'documento'	'documentos')
+Cartões de mídia	Incorporar formulário do Forms	existe	cartão com o endereço do formulário	https://support.microsoft.com/en-us/sway/embed-content-in-your-sway	web_cartao	'cartão sem resposta fica com o endereço'
+Grupos	Grade	existe		https://techcommunity.microsoft.com/t5/sway-blog/create-on-the-go-with-the-new-sway-for-ios/ba-p/198639	{ value: 'grade', label: 'Grade' }	grade: '.grade', comparacao: '.cmp'
+Grupos	Pilha	existe		https://techcommunity.microsoft.com/t5/sway-blog/create-on-the-go-with-the-new-sway-for-ios/ba-p/198639	{ value: 'pilha', label: 'Pilha' }	pilha: '.pilha'
+Grupos	Comparação com divisória que desliza	existe		https://techcommunity.microsoft.com/t5/sway-blog/create-on-the-go-with-the-new-sway-for-ios/ba-p/198639	{ value: 'comparacao', label: 'Antes e depois' }	await rola(vis().locator('.cmp'))
+Grupos	Apresentação de slides	existe		https://www.microsoft.com/en-us/microsoft-365/blog/2016/08/17/sway-design-tips-and-new-templates/	Estilo da apresentação	miniatura atual
+Grupos	Trocar o tipo do grupo	existe		https://techcommunity.microsoft.com/t5/sway-blog/create-on-the-go-with-the-new-sway-for-ios/ba-p/198639	'aria-label': 'Como mostrar'	(await H()).cartoes[2].modo === m, m)
+Grupos	Pôr texto, vídeo e outros cartões no grupo	existe		https://support.microsoft.com/en-us/sway/captivate-the-class-with-a-narrative-in-sway?ui=en-us&rs=en-us&ad=us	R('grupo_novo', 'Pôr no grupo'	pôr outro cartão
+Buscar conteúdo	Sugestões de conteúdo com base no texto	existe	busca só quando a pessoa pede, em acervos de licença livre	https://support.microsoft.com/en-us/sway/search-for-content-in-sway	acervo_abrir	'sugestão do próprio texto'
+Buscar conteúdo	Imagens e arquivos do OneDrive	existe	pela pasta da nuvem já instalada no computador	https://support.microsoft.com/en-us/sway/search-for-content-in-sway	nuvem_trazer	'arquivo entrou'
+Buscar conteúdo	Vídeos do YouTube	existe		https://support.microsoft.com/en-us/sway/search-for-content-in-sway	youtube-nocookie	'vídeo online toca na página depois do clique'
+Design	Ver como fica (guia Design)	existe		https://support.microsoft.com/en-us/sway/getting-started-with-sway	const visual = C.depois	vis().getByRole('heading', { name: 'Começo' })
+Design	Escolher um estilo pronto	existe		https://support.microsoft.com/en-us/sway/getting-started-with-sway	R('por_tema'	(await H()).tema === 'Areia', 'tema'
+Design	Remixar	existe		https://support.microsoft.com/en-us/sway/getting-started-with-sway	R('remixar'	(await H()).tema !== a.tema, 'remixar'
+Design	Personalizar a cor	existe		https://support.microsoft.com/en-us/sway/getting-started-with-sway	R('por_destaque'	(await H()).destaque === '#7552c4', 'destaque'
+Design	Cor à escolha, fora das prontas	existe		https://learn.microsoft.com/en-us/answers/questions/4998537/how-can-i-change-the-colour-of-headings-in-sway-se	R('cores_proprias', 'Minhas cores'	cores na página
+Design	Tirar a paleta de cores de uma imagem	existe		https://learn.microsoft.com/en-us/answers/questions/4998537/how-can-i-change-the-colour-of-headings-in-sway-se	R('paleta_imagem', 'Tirar cores de uma imagem'	destaque vem da imagem
+Design	Personalizar as letras	existe		https://support.microsoft.com/en-us/sway/getting-started-with-sway	R('por_fonte'	(await H()).fonte === 'Editorial', 'letras'
+Design	Tamanho das letras	existe		https://www.microsoft.com/en-us/microsoft-365/blog/2016/08/17/sway-design-tips-and-new-templates/	R('por_tamanho', 'Usar tamanho'	letras maiores
+Design	Textura do fundo	existe		https://support.microsoft.com/en-us/sway/getting-started-with-sway	R('por_textura', 'Usar textura'	textura na página
+Design	Intensidade da animação	existe		https://www.microsoft.com/en-us/microsoft-365/blog/2016/08/17/sway-design-tips-and-new-templates/	R('animacao'	(await H()).animacao === 'nenhuma', 'animação'
+Navegação	Rolagem vertical	existe		https://support.microsoft.com/en-us/sway/getting-started-with-sway	['vertical', 'Vertical', 'arrow_down']	vis().locator('body.m-vertical')
+Navegação	Rolagem horizontal	existe		https://support.microsoft.com/en-us/sway/getting-started-with-sway	['horizontal', 'Horizontal', 'arrow_right']	vis().locator('body.m-horizontal')
+Navegação	Slides	existe		https://support.microsoft.com/en-us/sway/getting-started-with-sway	['slides', 'Slides', 'slide_multiple']	vis().locator('body.m-slides')
+Reproduzir	Reproduzir em tela cheia	existe		https://support.microsoft.com/en-us/sway/getting-started-with-sway	R('reproduzir', 'Reproduzir'	const f = page.frameLocator('.play iframe')
+Reproduzir	Índice das seções para quem lê (visão de navegação)	existe		https://techcommunity.microsoft.com/t5/sway/table-of-contents/td-p/24804	Índice	name: 'Parte dois'
+Reproduzir	Reprodução automática com intervalo	existe		https://learn.microsoft.com/en-us/answers/questions/5185418/sway-pop-up	R('auto_tocar', 'Reprodução automática'	pausado não anda
+Reproduzir	Adaptar a página a qualquer tela	existe		https://learn.microsoft.com/en-us/office365/servicedescriptions/microsoft-sway-service-description	@media	uma coluna no celular
+Acessibilidade	Visão de acessibilidade: alto contraste, sem animação, grupos abertos	existe		https://support.microsoft.com/en-us/accessibility/sway/accessibility-features-in-sway	R('ver_acesso', 'Visão de acessibilidade'	alto contraste, grupos abertos e nada se mexe
+Acessibilidade	Verificador de acessibilidade	existe		https://support.microsoft.com/en-us/accessibility/sway/make-your-sway-design-accessible-to-people-with-disabilities	R('verificar', 'Verificar acessibilidade'	não diz para onde ele leva
+Sair	Exportar para o Word	existe		https://support.microsoft.com/en-gb/sway/frequently-asked-questions-about-sway	R('exportar', 'Exportar'	o Word exportado volta igual
+Sair	Exportar para PDF	existe		https://support.microsoft.com/en-gb/sway/frequently-asked-questions-about-sway	R('exportar', 'Exportar'	o texto está no PDF
+Sair	Imprimir	existe		https://support.microsoft.com/en-gb/sway/frequently-asked-questions-about-sway	R('imprimir', 'Imprimir'	window.__folhas
+Compartilhar e configurações	Compartilhar com pessoas escolhidas	existe	pela pasta da equipe, de rede ou de um serviço já instalado	https://support.microsoft.com/en-us/sway/privacy-settings-in-sway	R('equipe_compartilhar', 'Compartilhar'	await menu('Compartilhar')
+Compartilhar e configurações	Compartilhar com a organização por link	existe	pela pasta da equipe, de rede ou de um serviço já instalado	https://support.microsoft.com/en-us/sway/privacy-settings-in-sway	R('equipe_link', 'Copiar link'	'pelo link'
+Compartilhar e configurações	Compartilhar com qualquer pessoa por link	existe	a pessoa cadastra um lugar na internet dela (WebDAV); a história vira página com link estável e código QR	https://support.microsoft.com/en-us/sway/privacy-settings-in-sway	publicar_enviar	'QR leva ao link'
+Compartilhar e configurações	Senha na história publicada	existe	pela pasta da equipe	https://support.microsoft.com/en-us/sway/privacy-settings-in-sway	Senha para abrir a página	'conteúdo cifrado'
+Compartilhar e configurações	Trocar o endereço e invalidar o link antigo	existe	pela pasta da equipe	https://support.microsoft.com/en-us/sway/privacy-settings-in-sway	R('equipe_novo_link', 'Trocar o link'	'link antigo morre '
+Compartilhar e configurações	Deixar outra pessoa editar	existe	pela pasta da equipe	https://support.microsoft.com/en-us/accessibility/sway/basic-tasks-using-a-screen-reader-with-sway	Acesso de 	'chegou na Ana'
+Compartilhar e configurações	Pegar o código para incorporar num site	existe	pela pasta da equipe	https://support.microsoft.com/en-us/sway/embed-content-in-your-sway	'codigo_site', 'Código para site'	frameLocator('iframe')
+Compartilhar e configurações	Esconder o botão Compartilhar de quem vê	existe	opção ao publicar	https://learn.microsoft.com/en-us/answers/questions/0f7fc154-8b8f-478f-b6e2-80adef8e0c09/sway-privacy-settings?forum=msoffice-all	Compartilhar	'sem o botão'
+Compartilhar e configurações	Permitir ou não que quem vê duplique	existe	pela pasta da equipe	https://learn.microsoft.com/en-us/answers/questions/0f7fc154-8b8f-478f-b6e2-80adef8e0c09/sway-privacy-settings?forum=msoffice-all	podeCopiar	'nem duplicar'
+Compartilhar e configurações	Contagem de visualizações	existe	pela pasta da equipe	https://learn.microsoft.com/en-us/office365/servicedescriptions/microsoft-sway-service-description	cmd("equipe_leitura"	'abriu uma vez'
+Compartilhar e configurações	Análise de leitura (quanto foi lido)	existe	pela pasta da equipe	https://learn.microsoft.com/en-us/office365/servicedescriptions/microsoft-sway-service-description	cmd("equipe_leitura"	'leu tudo'
+Atalhos	Ctrl+F6 e Shift+Ctrl+F6: andar entre as regiões	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	if (e.key !== 'F6'	Shift+Ctrl+F6 volta
+Atalhos	Esc: sair da reprodução	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	if (!$('.play')) return; if (e.key === 'Escape'	press('Escape'); await page.locator('.play').waitFor({ state: 'detached' })
+Atalhos	Alt+seta esquerda: sair da reprodução	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	ArrowLeft	K('Alt+ArrowLeft')
+Atalhos	Ctrl+C, Ctrl+X, Ctrl+V no texto	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	contenteditable	recortar no texto
+Atalhos	Ctrl+C, Ctrl+X, Ctrl+V nos cartões marcados	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	R('recortar', 'Recortar'	colar abaixo
+Atalhos	Delete: excluir o cartão marcado	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	R('excluir_marcados', 'Excluir marcados'	await K('Delete')
+Atalhos	Ctrl+Z e Ctrl+Y	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	ctrl+z	Ctrl+Y
+Atalhos	Alt+Shift+V: visão de acessibilidade	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	alt+shift+v	K('Alt+Shift+v')
+Atalhos	Alt+Shift+P: reproduzir	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	alt+shift+p	K('Alt+Shift+p')
+Atalhos	Alt+Shift+S: compartilhar	existe	pela pasta da equipe	https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	R('equipe_compartilhar', 'Compartilhar'	await menu('Compartilhar')
+Atalhos	Alt+Shift+I: abrir Inserir	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	alt+shift+i	foco na faixa
+Atalhos	Alt+Shift+G: abrir Estilos	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	alt+shift+g	K('Alt+Shift+g')
+Atalhos	Ctrl+B e Ctrl+I	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	ctrl+b	Ctrl+I
+Atalhos	Ctrl+Alt+1: estilo de título	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	ctrl+alt+1	Ctrl+Alt+1
+Atalhos	Ctrl+ponto: lista com marcadores	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	ctrl+.	Ctrl+ponto
+Atalhos	Ctrl+barra: lista numerada	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	ctrl+/	Ctrl+barra
+Atalhos	Ctrl+K: link	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	ctrl+k	Ctrl+K
+Atalhos	Ctrl+clique: seguir o link ao editar	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	R('seguir_link', 'Seguir o link'	Ctrl+clique segue o link
+Atalhos	Ctrl+G e Ctrl+Shift+G: agrupar e desagrupar	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	ctrl+shift+g	agrupar pela tecla
+Atalhos	Shift+setas e Ctrl+Shift+setas: marcar texto	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	contenteditable	Ctrl+Shift+seta marca a palavra
+Atalhos	Ctrl+setas: andar por palavra e parágrafo	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	contenteditable	Ctrl+seta anda por palavra
+Atalhos	Espaço: marcar o cartão	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	R('marcar', 'Marcar cartão'	await K(' ');
+Atalhos	Setas para cima e para baixo: andar entre cartões	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	ArrowDown	K('ArrowDown')
+Atalhos	Setas para a direita e a esquerda: abrir e fechar grupo ou seção	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	ArrowRight	await K('ArrowLeft'); await page.waitForFunction
+Atalhos	Alt+Shift+setas: mover o cartão	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	ArrowDown	mover pela tecla
+Atalhos	Setas na reprodução: anterior e próximo	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	ArrowRight	3 de 5
+Atalhos	Tab e setas na comparação: mover a divisória	existe		https://support.microsoft.com/en-us/accessibility/sway/keyboard-shortcuts-for-sway	Comparar	setas movem a divisória

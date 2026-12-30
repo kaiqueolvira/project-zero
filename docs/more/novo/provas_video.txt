@@ -1,0 +1,20 @@
+8¦R('equipe_compartilhar', 'Compartilhar'¦await menu('Compartilhar')¦pela pasta da equipe, de rede ou de um serviço já instalado
+200¦R('equipe_compartilhar', 'Compartilhar'¦'kit no Beto'¦pela pasta da equipe, de rede ou de um serviço já instalado
+38¦acervo_abrir¦mais('video', 'Rio')¦busca só quando a pessoa pede, em acervos de licença livre
+39¦acervo_abrir¦'a imagem entrou'¦busca só quando a pessoa pede, em acervos de licença livre
+40¦acervo_abrir¦mais('musica', 'Chuva')¦busca só quando a pessoa pede, em acervos de licença livre
+41¦acervo_abrir¦'efeitos'¦busca só quando a pessoa pede, em acervos de licença livre
+42¦acervo_abrir¦'gifs'¦busca só quando a pessoa pede, em acervos de licença livre
+43¦acervo_abrir¦'só em pé'¦busca só quando a pessoa pede, em acervos de licença livre
+# segunda fase e inviáveis
+7¦copia_salvar¦'a cópia abre inteira'¦cópia do projeto com as mídias numa pasta da nuvem já instalada
+11¦regras_ver¦'arquivo para o administrador'¦arquivo de regras da máquina, que só o administrador grava: desliga IA, gravação e download
+14¦nuvem_trazer¦'arquivo entrou'¦pela pasta da nuvem já instalada no computador
+15¦nuvem_trazer¦'lista de pastas'¦pela pasta da biblioteca já sincronizada no computador
+54¦modelos¦'modelo chega como modelo pelo link'¦link da pasta da equipe
+55¦equipe_compartilhar¦'não vira projeto solto'¦pela pasta da equipe
+210¦nuvem_salvar¦'tem conteúdo'¦na pasta da nuvem já instalada no computador
+211¦youtube_enviar¦'chegou um mp4'¦YouTube envia direto, com a conta que a pessoa liga; TikTok e LinkedIn não abrem envio a programas não aprovados: o app salva o vídeo, copia o texto e abre a página de envio
+212¦publicar_enviar¦'o vídeo abre no link'¦publica no lugar cadastrado, com página de player própria
+213¦publicar_enviar¦'o vídeo abre no link'¦publicação no lugar cadastrado pela pessoa
+214¦gravacao_ritmo¦'sai no ritmo da gravação'¦a exportação segue os quadros e a taxa da gravação da reunião

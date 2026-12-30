@@ -1,0 +1,128 @@
+971|p|Criar app com nome e descrição || apps-modelo.mjs:8 cria com nome e tabelas; falta a descrição na criação (apps.js:30)
+972|p|Barra: Voltar, Adicionar página, Configurações, Editar formulário ou exibição, Comentários, Salvar, Publicar, Executar || aba Modelo tem adicionar, opções, verificar e executar (apps.js:192); faltam Comentários no modelo e Editar formulário/exibição
+973|f|Prévia do app em tempo real || o editor (ui/apps/modelo.js) não mostra prévia ao vivo; só executando
+974|p|Painel Páginas: navegação e todas as páginas || só os cartões de áreas e itens; falta a lista de todas as páginas
+975|f|Painel Dados: tabelas do app e do ambiente || não há painel Dados no editor de modelo
+976|f|Painel Automação: fluxos de processo do app || não há painel Automação no editor de modelo
+977|f|Seletor de tamanho da prévia, zoom e ajustar à tela || sem prévia, não há tamanho, zoom nem ajustar
+979|p|Página de painel: sistema, interativo ou Power BI || só painel próprio (gráfico e lista, apps-modelo.mjs:21); falta usar painel do Dados, interativo ou BI
+984|t|Mostrar ou não a página na navegação || campo oculto em ui/apps/modelo.js e visiveis() em aplicativo.js; sem teste
+985|t|Área: título, ícone, ID e textos traduzidos; precisa ligar Áreas || id e ícone em apps-modelo.mjs:10; textos traduzidos (nomeDe, aplicativo.js) sem teste
+986|p|Grupo: título, ID e textos traduzidos || grupo é só um texto; faltam ID e tradução
+987|t|Subárea: título, ícone e ordem || ordem em apps-modelo.mjs:12; ícone próprio sem teste
+988|t|Mostrar Início, Recentes e Fixados: ligados por padrão || Recentes e Fixados em apps-modelo.mjs:20; botão Início sem teste
+990|p|Escolher formulários, exibições e gráficos de cada tabela || editor escolhe exibições e formulários; não oferece gráficos, e o recorte não tem teste de efeito
+991|f|Editar tabela e exibição sem sair do designer || para mudar tabela ou exibição é preciso sair para o Dados
+992|p|Nome, descrição, ícone e página de boas-vindas do app || nome e boas-vindas ok (apps-modelo.mjs:15,17); ícone do aplicativo não é editável no modelo e a descrição só fica em Detalhes
+993|f|Recursos por app: notificações, abas fixas no celular, barra móvel, preenchimento por IA e outros || não há recursos por aplicativo
+994|p|Validar app: lista componentes ausentes (designer clássico) || verificar acha só tabela apagada (src/apps/mod.rs:234) e sem teste do erro; falta página, exibição e formulário ausentes
+995|f|Página de tela inteira, diálogo central, diálogo lateral ou painel lateral || página só abre em tela inteira; sem diálogo nem painel lateral
+996|t|Controles aceitos: subconjunto com texto, data, botão, listas, contêineres, galeria, formulário, imagem, ícone e texto r || página aceita qualquer controle de tela (executa /apps/); só botão testado em apps-modelo.mjs:24
+998|t|Navigate para exibição padrão ou específica da tabela || padrão em apps-modelo.mjs:24; exibição específica (aplicativo.js, mensagem navegar) sem teste
+999|p|Navigate para formulário padrão ou específico do registro || abre o registro (apps-modelo.mjs:24); falta escolher o formulário
+1000|t|Navigate para formulário novo, com ou sem valores iniciais || novo em apps-modelo.mjs:24; valores iniciais sem teste na tela
+1001|f|Param("etn") e Param("id"): tabela e registro recebidos || a página abre sem etn e id (aplicativo.js, mostra())
+1002|p|Back: volta à página anterior ou fecha o diálogo || volta existe (motor.rs:153, aplicativo.js) sem teste; não há diálogo para fechar
+1003|t|Notify: aviso acima da página || Notify vira aviso da execução; não testado dentro da página do modelo
+1004|f|App de tela incorporado em formulário, com o registro atual || não há aplicativo de tela em formulário
+1006|t|Nova exibição com nome e descrição || nome em dados-desenho.mjs:6; descrição (editaX, dados.js) sem teste
+1007|p|Adicionar coluna: clique ou arraste; Todas, Padrão ou Personalizadas || seletor em dados-grade.mjs:23; faltam arrastar e os grupos Todas/Padrão/Personalizadas
+1012|t|Ordenar por uma coluna ou várias com Shift || várias ordens por menu em dados-grade.mjs:27; o Shift (S.soma, grade.js:36) sem teste
+1013|t|Ordenar por, depois por: no painel de propriedades || campo Ordem em editaX (dados.js); sem teste do efeito
+1019|p|Edição na grade: desligada por padrão || a chave funciona (dados-exibicoes.mjs:28), mas o padrão daqui é ligada (grade.js OPCOES)
+1022|p|Agrupamento por coluna: desligado por padrão || a chave funciona (dados-lista.mjs:26); o padrão daqui é ligado
+1023|p|Totais: soma, mínimo, máximo, média; desligado por padrão || soma e média em dados-grade.mjs:31; o padrão daqui é ligado
+1027|p|Barra de letras no rodapé: desligada por padrão || a chave funciona (dados-exibicoes.mjs:28); o padrão daqui é ligada
+1028|p|Paginação no lugar da rolagem infinita: desligada por padrão || a chave funciona (dados-exibicoes.mjs:28); o padrão daqui é ligada
+1029|p|Cores das opções em colunas de escolha: desligado por padrão || a chave existe; o padrão daqui é ligado
+1030|t|Ícone do estado da linha na edição: inválida, salvando || erro em dados-exibicoes.mjs:24; ícone de salvando sem teste
+1043|t|Barra de letras: filtra pela primeira coluna ordenada || letra em dados-grade.mjs:21; seguir a primeira coluna ordenada sem teste
+1044|t|Cabeçalho, ordenar: crescente ou decrescente; Shift soma colunas || crescente/decrescente em dados-registros.mjs:10; Shift no cabeçalho (grade.js:36) sem teste
+1049|p|Filtro por tipo de atividade || existe no Início do Dados (dados-lista.mjs:37); dentro do aplicativo não dá para chegar: falta a tela "Todas as atividades"
+1051|t|Desagrupar; o agrupamento não fica salvo na exibição || desagrupar em dados-grade.mjs:32; não ficar salvo sem teste
+1052|t|Totais no rodapé da coluna; não ficam salvos || totais em dados-grade.mjs:31; não ficarem salvos sem teste
+1056|p|Editar filtros: linha, grupo, tabela relacionada (até 10 níveis), restaurar padrão || editor em dados-filtros.mjs:36-37; falta restaurar o padrão dentro dele
+1064|p|Mostrar como: grade, calendário ou outro controle || grade e calendário em dados-lista.mjs:32; falta outro controle
+1068|p|Mostrar gráfico ao lado da grade || existe no Dados (dados-graficos.mjs:25); falta v_grafico na barra do aplicativo
+1070|p|Formulário de criação rápida: painel lateral || funciona (dados-aparencia.mjs:22), mas abre diálogo no centro, não painel lateral
+1074|p|Designer: painéis Colunas, Componentes, Árvore, Bibliotecas e Regras de negócio || dados-formularios.mjs:12-22, dados-regras.mjs:32; falta o painel Bibliotecas no designer
+1082|p|Coluna: trocar o componente por web, telefone e tablet || computador e celular em dados-formularios2.mjs:21; falta controle próprio para tablet
+1085|p|Mover coluna, seção e aba: arrastar ou recortar e colar || colunas em dados-formularios.mjs:12-14; seção e aba não recortam nem colam, e a aba não arrasta
+1087|t|Árvore: seleciona inclusive itens ocultos || árvore em dados-formularios.mjs:22; escolher item oculto sem teste
+1092|p|Salvamento automático: ligado; grava 30 segundos após a mudança e ao sair || grava sozinho em dados-formularios.mjs:32; vem desligado (ajustes.rs:30) e ao sair pergunta em vez de gravar
+1093|p|Subgrade: tabela, exibição padrão, só relacionados ou todos || tabela e exibição ok; falta escolher entre só relacionados e todos os registros
+1098|p|Exibição rápida: um ou mais formulários conforme a tabela relacionada || só um formulário por componente; falta um por tabela relacionada
+1103|p|Linha do tempo: tipos atividades, notas e publicações || atividades e notas; faltam publicações
+1105|t|Calendário: colunas de início, fim, descrição e duração || cal_opcoes escolhe as colunas; sem teste da escolha
+1106|p|Texto rico: barra configurável, limite de tamanho de imagem ajustável || o editor de texto rico existe; faltam barra configurável e limite de imagem
+1107|t|Entrada por caneta: desenhar e apagar || desenhar em dados-formularios.mjs:31-32; apagar sem teste
+1111|f|Site externo em iframe {R} || o componente web só aceita texto, página HTML e imagem; falta endereço externo
+1113|t|Condições com E/OU, por valor, coluna ou fórmula || E/OU (regras.rs:37, campo juncao); OU em regra sem teste
+1124|p|Locais: grade principal, formulário principal, subgrade, exibição associada e ações rápidas || só lista e registro; faltam subgrade, associada e ações rápidas
+1125|p|Tipos: comando, menu, grupo e botão dividido || só comando simples; faltam menu, grupo e botão dividido
+1126|p|Comando: rótulo, ícone, dica com título e descrição, texto de acessibilidade, ordem || rótulo, ícone, dica e ordem; faltam título separado da dica e texto de acessibilidade
+1127|p|Reordenar comandos arrastando || a ordem muda por setas (dados-comandos.mjs:8); falta arrastar
+1129|f|Ação por função JavaScript || comando só roda fórmula; falta função JavaScript
+1131|p|Self.Selected: Item, AllItems, State, Unsaved || Item e AllItems ok; faltam State e Unsaved
+1132|p|AutoSave: grava o formulário antes da ação; ligado por padrão || sempre salva antes; falta poder desligar, e não há teste
+1135|p|Navigate para página, exibição ou formulário || registro em provas_m.rs:21 (comandos_da_barra); falta escolher formulário, e página e exibição não têm teste no comando
+1136|t|Trocar de app pelo nome no topo || troca() em aplicativo.js; sem teste
+1139|t|Fixados: abrir e desafixar || abrir em apps-modelo.mjs:20; desafixar (fixa(), aplicativo.js:24) sem teste
+1142|t|Criação rápida pelo `+` || botão data-rapida em aplicativo.js; sem teste
+1145|t|Marcas no campo: asterisco obrigatório, mais recomendado, cadeado só leitura || cadeado em dados-miudos.mjs:11; marca de recomendado sem teste
+1148|p|Aba Relacionado: lista de tabelas ligadas || listas ligadas ficam abaixo do formulário (dados-status.mjs:25); falta a aba Relacionado
+1149|p|Navegar pela lista de registros ao lado do formulário || só anterior e próximo (dados-registros.mjs:15); falta a lista ao lado
+1150|p|Edição em massa: dois ou mais registros no mesmo formulário || altera uma coluna por vez (dados-registros.mjs:16); falta o formulário com várias
+1152|t|Pesquisa relacionada: novo registro e trocar exibição || novo em dados-componentes.mjs:30; trocar a exibição só aparece na tela, sem efeito conferido (dados-formularios.mjs:40)
+1159|f|Copiar link e enviar link por e-mail {R} || copiar link local daria para fazer; não existe
+1172|p|Limpar filtros; ícone escuro indica filtro ativo || limpar em dados-atividades.mjs:18; o ícone não muda com filtro ativo
+1180|t|Ler e-mail na própria linha || o e-mail abre na linha do tempo; sem teste do texto lido
+1184|p|Painel do sistema e painel pessoal || existe no Dados (dados-paineis.mjs:8,17); falta o comando paineis no aplicativo
+1186|p|Painel com até seis componentes: gráfico ou lista || no Dados (dados-paineis.mjs:10,16); falta o comando paineis no aplicativo
+1187|p|Escolher tabela, exibição e gráfico do componente || no Dados (dados-paineis.mjs:10); falta o comando paineis no aplicativo
+1188|p|Permitir trocar a exibição: não, todas ou escolhidas || no aplicativo só sim ou não; as escolhidas só no painel do Dados (dados-paineis.mjs:12,16)
+1189|p|Permitir trocar o gráfico || no Dados (dados-paineis.mjs:12); falta no painel do aplicativo
+1190|p|Definir painel como padrão || no Dados (dados-paineis.mjs:27); falta o comando paineis no aplicativo
+1192|p|Gráfico: atualizar, ver registros, expandir, dica ao passar o mouse || no Dados (dados-graficos.mjs:25,28-29); o bloco do aplicativo não atualiza, não expande nem mostra os registros
+1200|t|Gráfico pessoal e do sistema || campo pessoal do gráfico (graficos.rs); sem teste próprio
+1201|p|Painel interativo de vários fluxos: quatro layouts, visão padrão ou em blocos || no Dados (dados-paineis.mjs:19-23); falta o comando paineis no aplicativo
+1202|p|Painel interativo de fluxo único: lista à esquerda, filtros e blocos à direita || no Dados (dados-paineis.mjs:25); falta o comando paineis no aplicativo
+1203|p|Filtro visual: clicar no gráfico filtra tudo || no Dados (dados-paineis.mjs:22); falta o comando paineis no aplicativo
+1204|p|Filtro global e de período; limpar tudo || no Dados (dados-paineis.mjs:22-23); falta o comando paineis no aplicativo
+1205|f|Painel do Power BI {R} || há um app BI local, mas o painel não o usa
+1206|f|Visualizar a exibição no Power BI {R} || há um app BI local, mas a exibição não abre nele
+1218|p|Limites: 10 processos ativos por tabela, 30 etapas e cinco tabelas por processo || 10 ativos e 30 etapas em provas.rs (processo_confere_limites_troca_e_ordem); não achei o limite de cinco tabelas
+1219|p|Ordem dos processos e acesso por papel {R} || ordem em dados-processos.mjs:28; acesso por papel não existe (exige contas)
+1221|t|Caixa de busca global no topo de todas as páginas || caixa no topo (aplicativo.js, busca) sem teste no aplicativo; também não se limita às tabelas do aplicativo
+1222|t|Até três buscas recentes e sete registros recentes || recentes em dados-pesquisa.mjs:17; os limites de três e sete sem teste
+1225|p|Aba principal: 20 melhores resultados agrupados por tabela || mostra 20 resultados; não agrupa por tabela
+1232|t|Planilha estática: todas as páginas, até 100.000 linhas || exportar_registros leva até 1.000.000 de linhas (mod.rs:603); o teste do XLSX só confere que é um zip
+1233|f|Planilha estática só da página atual || não há exportar só a página
+1236|p|Abrir no Excel Online, editar e devolver {R} || baixa, edita e importa de volta (provas_i.rs, modelo_vai_e_volta); falta abrir e devolver num passo só
+1237|p|Baixar modelo Excel com exibição e colunas escolhidas || usa as colunas da exibição aberta (trazer.js:39); falta escolher exibição e colunas na hora
+1238|t|Importar de Excel, CSV ou XML: até 8 MB por arquivo e 32 MB em .zip || Excel, CSV e XML em provas_i.rs:22-31; .zip (trazer.rs:50) sem teste visto
+1245|f|Relatório: rodar com filtro || não há relatórios no Dados
+1246|f|Assistente de relatório: tabela, filtros, agrupamento, colunas e gráfico || não há assistente de relatório
+1248|p|Escrever e-mail em janela ou página, com texto rico || o e-mail é um registro comum; faltam janela própria e texto rico conferido
+1249|f|Até cinco e-mails abertos em janelas, que podem ser minimizadas || não há janelas de e-mail
+1251|p|Modelos: nome, pessoal ou da organização, categoria, idioma e texto dinâmico || nome e texto dinâmico em dados-ajustes.mjs:24-26; faltam pessoal/organização, categoria e idioma
+1253|p|Assinatura com texto fixo ou dinâmico || assinatura fixa em dados-ajustes.mjs:24-26; colunas dinâmicas só são oferecidas no modelo (ajustes.js:74)
+1254|p|Anexos: vários; 5 MB cada por padrão || o e-mail tem uma só coluna de anexo (atividades.rs:76); faltam vários anexos e o limite por arquivo
+1255|p|Página inicial: painel e aba padrão || escolhe a tela inicial do Dados (dados-ajustes.mjs:17-18), sem efeito no aplicativo; falta a aba padrão
+1256|p|Linhas por página: 25 a 250 || funciona no Dados (dados-exibicoes.mjs:34); no aplicativo falta chegar às Preferências
+1263|p|Idioma da interface e da ajuda || muda só os textos das tabelas (dados-textos.mjs:13); a interface fica em português
+1268|p|Densidade: confortável, intermediária ou compacta (prévia) || só normal e compacta, e fora do alcance no aplicativo (Preferências do Dados)
+1269|p|Visual novo: barra flutuante, sombras e campos Fluent || há visual próprio; falta a chave de visual novo com barra flutuante
+1270|f|Central de notificações: sino com contagem, dispensar uma ou todas || não há central de notificações
+1271|f|Aviso temporário: ligar, desligar e tempo em segundos || o aviso dura 3,5 s fixos (crates/core/ui/shared/so.js:164)
+1272|f|Diálogo Sobre: versão e canal || não há diálogo Sobre no aplicativo
+1276|t|Atalhos da grade editável: setas, Enter, espaço, F4 ou Alt+seta, Esc, Page Up e Page Down || dados-exibicoes.mjs:23-26; F4 e Alt+seta (grade.js:45) sem teste
+1279|p|Tema moderno em XML: cor-base, fonte, vibração e torção de −100 a 100 || vibração, torção e XML só nas telas (apps-estudio.mjs:18); o modelo só aceita uma cor
+1280|f|Trocar cores isoladas da paleta || o modelo não troca cores isoladas da paleta
+1281|t|Logotipo e dica do logotipo || m_logo (ui/apps/modelo.js:25) e logo_dica; sem teste
+1282|t|Cores próprias do cabeçalho do app || m_cor (ui/apps/modelo.js:26); sem teste
+1283|f|Tema clássico: clonar, mudar cores, pré-visualizar e publicar || não há tema clássico para o modelo
+1288|t|Abrir app por link {R} || abre por /dados/#app=nome (aplicativo.js); link direto de modelo sem teste
+1290|f|Comentários em páginas e navegação || comentários só em telas e controles (estudio.js); o modelo não tem
+1292|f|Monitor do app: eventos de formulário, visibilidade e menus relacionados || o monitor só vale para telas (apps-oficina.mjs:23-27)
+1300|t|Rodar fluxo sobre linhas selecionadas {R} || teste roda a partir do registro aberto (dados-trabalhos.mjs:24); sobre linhas selecionadas (alvosR, trabalhos.js:96) sem teste

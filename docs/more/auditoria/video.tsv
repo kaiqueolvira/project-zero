@@ -1,0 +1,245 @@
+Início e projeto	Criar vídeo novo	existe		https://support.microsoft.com/en-us/topic/fedb7b6c-4d31-496b-837f-474bc9aa2367	R('novo', 'Novo vídeo'	(await lista())[0]?.nome === nome, 'novo')
+Início e projeto	Abrir projeto pela tela inicial e continuar	existe		https://support.microsoft.com/en-us/topic/fedb7b6c-4d31-496b-837f-474bc9aa2367	R('abrir', 'Abrir'	await c('abrir'); await page.locator('.clip').first().waitFor()
+Início e projeto	Salvar sozinho	existe		https://support.microsoft.com/en-us/topic/fedb7b6c-4d31-496b-837f-474bc9aa2367	call('itens_gravar'	await recarrega(page); await page.locator('.h[data-p]').waitFor()
+Início e projeto	Mudar o nome do projeto	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	R('renomear', 'Renomear'	(await P()).nome === 'Renomeado', 'renomear')
+Início e projeto	Copiar o projeto inteiro	existe		https://support.microsoft.com/en-us/clipchamp/can-i-save-different-versions-of-my-video-in-clipchamp	R('duplicar', 'Duplicar vídeo'	(await lista()).length === 2, 'duplicar')
+Início e projeto	Pastas para organizar os vídeos	existe		https://support.microsoft.com/en-gb/topic/how-to-use-folders-in-clipchamp-60275039-61cc-4e1a-a821-69eff3ad687b	R('pasta_nova'	'excluir pasta'
+Início e projeto	Cópia de segurança do projeto e das mídias na nuvem	existe	cópia do projeto com as mídias numa pasta da nuvem já instalada	https://support.microsoft.com/en-us/clipchamp/feature-comparison-between-clipchamp-for-work-and-personal-versions	copia_salvar	'a cópia abre inteira'
+Início e projeto	Compartilhar o projeto de edição	existe	pela pasta da equipe, de rede ou de um serviço já instalado	https://support.microsoft.com/en-us/clipchamp/feature-comparison-between-clipchamp-for-work-and-personal-versions	R('equipe_compartilhar', 'Compartilhar'	await menu('Compartilhar')
+Início e projeto	Tema claro e escuro conforme o aparelho	existe		https://techcommunity.microsoft.com/blog/microsoft365insiderblog/make-video-editing-simpler-with-new-updates-to-clipchamp/4374346	light-dark(	'escuro como o aparelho'
+Início e projeto	Escolher tema claro ou escuro nas configurações	existe		https://techcommunity.microsoft.com/blog/microsoft365insiderblog/make-video-editing-simpler-with-new-updates-to-clipchamp/4374346	'Tema (todos os apps)'	'escuro escolhido no app'
+Início e projeto	Controles do administrador (desligar IA, gravação e download)	existe	arquivo de regras da máquina, que só o administrador grava: desliga IA, gravação e download	https://support.microsoft.com/en-us/clipchamp/feature-comparison-between-clipchamp-for-work-and-personal-versions	regras_ver	'arquivo para o administrador'
+Mídia	Importar arquivos do computador	existe		https://support.microsoft.com/en-us/topic/fedb7b6c-4d31-496b-837f-474bc9aa2367	R('midia_abrir', 'Importar mídia'	(await P()).midias.length === 3, 'mídias'
+Mídia	Arrastar arquivos do computador para o editor	existe		https://support.microsoft.com/en-us/topic/fedb7b6c-4d31-496b-837f-474bc9aa2367	ed.addEventListener('drop'	'arquivos soltos no editor'
+Mídia	Importar do OneDrive	existe	pela pasta da nuvem já instalada no computador	https://support.microsoft.com/en-us/topic/adding-video-to-your-project-f6b93dec-d4bc-43c0-9456-38d0b2e1a9de	nuvem_trazer	'arquivo entrou'
+Mídia	Importar do SharePoint (trabalho)	existe	pela pasta da biblioteca já sincronizada no computador	https://support.microsoft.com/en-us/clipchamp/feature-comparison-between-clipchamp-for-work-and-personal-versions	nuvem_trazer	'lista de pastas'
+Mídia	Formatos de vídeo MP4, MOV, WEBM, AVI, DIVX, 3GP, WMV, VOB e MKV	existe	os nove formatos com arquivos gerados no teste; os que o Edge não abre o Windows converte	https://support.microsoft.com/en-us/clipchamp/video-file-formats-supported-by-clipchamp	passar(&b	['win.wmv', readFileSync
+Mídia	Formatos de imagem JPG, PNG, TIFF, BMP, GIF, SVG e WEBP	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-images-to-video	TIPOS_OK	'tiff convertido '
+Mídia	Importar som e música	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-audio-or-music-to-videos	escolher('video/*,audio/*,image/*	quer(l => l[2]?.faixa === 1, 'som em cima')
+Mídia	Pôr a mídia na linha do tempo pelo botão	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-text-and-titles-to-a-video	R('midia_por', 'Pôr na linha do tempo'	quer(l => l.length === 1, 'pôr vídeo')
+Mídia	Arrastar a mídia para a linha do tempo	existe		https://support.microsoft.com/en-us/clipchamp/how-to-work-with-the-timeline-in-clipchamp	C.arrastavel(b, 'midia', m.id)	n[4].ini > .3, 'arrastar mídia')
+Mídia	Tirar mídia da biblioteca do projeto	existe		https://support.microsoft.com/en-us/clipchamp/can-i-save-different-versions-of-my-video-in-clipchamp	R('midia_excluir', 'Tirar do projeto'	n.every(k => k.tipo !== 'imagem'), 'tirar mídia')
+Gravar e criar	Gravar a câmera	existe	testado só com aparelho simulado	https://support.microsoft.com/en-us/clipchamp/feature-comparison-between-clipchamp-for-work-and-personal-versions	R('gravar'	'gravar ' + o
+Gravar e criar	Gravar a tela	existe	testado só com aparelho simulado	https://support.microsoft.com/en-us/clipchamp/feature-comparison-between-clipchamp-for-work-and-personal-versions	R('gravar'	'gravar ' + o
+Gravar e criar	Gravar tela e câmera juntas	existe		https://support.microsoft.com/en-us/clipchamp/feature-comparison-between-clipchamp-for-work-and-personal-versions	ambos: 'Tela e câmera'	'câmera no canto'
+Gravar e criar	Gravar a tela com a voz do microfone	existe		https://clipchamp.com/en/blog/how-to-navigate-video-editing-tools/	for (const f of [g.sM, g.sT])	'escolhe o microfone'
+Gravar e criar	Gravar só a voz	existe	testado só com aparelho simulado	https://support.microsoft.com/en-us/clipchamp/how-to-use-the-voice-recorder	R('gravar'	'gravar ' + o
+Gravar e criar	Escolher câmera e microfone	existe		https://clipchamp.com/en/webcam-recorder/	op('cam', 'Câmera'	'escolhe a câmera'
+Gravar e criar	Ver a gravação antes de aceitar	existe		https://clipchamp.com/en/webcam-recorder/	class: 'rever'	locator('video.rever').waitFor()
+Gravar e criar	Pausar e continuar a gravação	existe		https://support.microsoft.com/en-us/clipchamp/speaker-coach-deprecation-what-you-need-to-know	R('rec_pausa'	'tempo parado'
+Gravar e criar	Teleprompter	existe		https://support.microsoft.com/en-us/clipchamp/speaker-coach-deprecation-what-you-need-to-know	teleprompter = ()	'roteiro rola'
+Gravar e criar	Desenhar na tela durante a gravação (live ink)	existe		https://support.microsoft.com/en-us/clipchamp/feature-comparison-between-clipchamp-for-work-and-personal-versions	R('rec_caneta'	'desenho'
+Gravar e criar	Desfocar o fundo da câmera	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. BAIXAR: precisa de um modelo que recorte a pessoa	https://support.microsoft.com/en-us/clipchamp/speaker-coach-deprecation-what-you-need-to-know		
+Gravar e criar	Trocar o fundo da câmera por imagem ou vídeo	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. BAIXAR: precisa de um modelo que recorte a pessoa	https://support.microsoft.com/en-us/clipchamp/speaker-coach-deprecation-what-you-need-to-know		
+Gravar e criar	Voz sintética a partir de texto	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-voiceovers-to-videos	R('voz', 'Texto em voz'	'voz do Windows'
+Gravar e criar	Voz sintética: escolher idioma e voz	existe	vozes instaladas no Windows	https://clipchamp.com/en/features/ai-voice-over-generator/	R('voz'	'outra voz, outro som'
+Gravar e criar	Voz sintética: tom, ritmo e emoção	existe	sete jeitos de falar, feitos com tom, ritmo, volume e pausas da voz do Windows	https://clipchamp.com/en/features/ai-voice-over-generator/	fn emocao	'triste é lento e baixo '
+Gravar e criar	Gerar vídeo a partir de um pedido em texto	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. a IA local escreve o roteiro e põe os textos; imagens e cenas: BAIXAR um modelo de geração	https://techcommunity.microsoft.com/blog/microsoft365insiderblog/microsoft-clipchamp-a-year-in-review-cohesive-ai-powered-video-creation-and-edit/4474506	R('ia_roteiro', 'Roteiro em textos'	
+Biblioteca de conteúdo	Vídeos de acervo	existe	busca só quando a pessoa pede, em acervos de licença livre	https://support.microsoft.com/en-us/clipchamp/feature-comparison-between-clipchamp-for-work-and-personal-versions	acervo_abrir	mais('video', 'Rio')
+Biblioteca de conteúdo	Imagens de acervo	existe	busca só quando a pessoa pede, em acervos de licença livre	https://support.microsoft.com/en-us/clipchamp/feature-comparison-between-clipchamp-for-work-and-personal-versions	acervo_abrir	'a imagem entrou'
+Biblioteca de conteúdo	Músicas de acervo	existe	busca só quando a pessoa pede, em acervos de licença livre	https://support.microsoft.com/en-us/clipchamp/how-to-add-stock-music-and-audio-to-videos	acervo_abrir	mais('musica', 'Chuva')
+Biblioteca de conteúdo	Efeitos sonoros de acervo	existe	busca só quando a pessoa pede, em acervos de licença livre	https://clipchamp.com/en/blog/how-to-navigate-video-editing-tools/	acervo_abrir	'efeitos'
+Biblioteca de conteúdo	GIFs do GIPHY	existe	busca só quando a pessoa pede, em acervos de licença livre	https://clipchamp.com/en/add-stickers-to-video/	acervo_abrir	'gifs'
+Biblioteca de conteúdo	Busca e filtros no acervo	existe	busca só quando a pessoa pede, em acervos de licença livre	https://techcommunity.microsoft.com/blog/microsoft365insiderblog/get-more-out-of-microsoft-clipchamp-with-these-little%E2%80%91known-features/4514855	acervo_abrir	'só em pé'
+Biblioteca de conteúdo	Adesivos e emojis	existe		https://clipchamp.com/en/add-stickers-to-video/	R('por_adesivo'	'fogo na imagem'
+Biblioteca de conteúdo	Formas vetoriais (mais de 120), com cor e tamanho	existe		https://techcommunity.microsoft.com/blog/microsoft365insiderblog/kickstart-your-creativity-with-new-content-and-creative-tools-in-clipchamp/4370139	R('por_forma'	'círculo pintado'
+Biblioteca de conteúdo	Anotações: setas, círculos e marcas	existe		https://clipchamp.com/en/add-stickers-to-video/	R('por_forma'	'marca na imagem: '
+Biblioteca de conteúdo	Molduras sobre o vídeo	existe		https://support.microsoft.com/en-us/topic/fedb7b6c-4d31-496b-837f-474bc9aa2367	f.startsWith('moldura')	'moldura na borda'
+Biblioteca de conteúdo	Fundo de cor lisa como item	existe		https://clipchamp.com/en/whats-new/	R('por_cor', 'Fundo de cor'	quer(l => l[0].cor === '#ff0000', 'vermelho')
+Biblioteca de conteúdo	Fundo em degradê, pronto ou próprio com até 6 cores	existe		https://techcommunity.microsoft.com/blog/microsoft365insiderblog/kickstart-your-creativity-with-new-content-and-creative-tools-in-clipchamp/4370139	R('por_degrade'	'degradê na imagem'
+Biblioteca de conteúdo	Visualizador de áudio (ondas animadas)	existe		https://clipchamp.com/en/features/audio-visualiser/	R('por_onda'	'barras do som'
+Modelos	Modelos de vídeo prontos	existe		https://clipchamp.com/en/video-templates/	R('modelo_usar'	'modelos prontos'
+Modelos	Criar modelo a partir de um projeto (trabalho)	existe		https://techcommunity.microsoft.com/blog/microsoft365insiderblog/stay-on-brand-with-video-templates-in-clipchamp-for-work/4402648	R('modelo_salvar'	'Meu modelo', 'guardado'
+Modelos	Editar e excluir modelos próprios (trabalho)	existe		https://techcommunity.microsoft.com/blog/microsoft365insiderblog/stay-on-brand-with-video-templates-in-clipchamp-for-work/4402648	R('modelo_excluir'	'excluir modelo'
+Modelos	Importar modelo por link (trabalho)	existe	link da pasta da equipe	https://techcommunity.microsoft.com/blog/microsoft365insiderblog/stay-on-brand-with-video-templates-in-clipchamp-for-work/4402648	modelos	'modelo chega como modelo pelo link'
+Modelos	Compartilhar modelo (trabalho)	existe	pela pasta da equipe	https://techcommunity.microsoft.com/blog/microsoft365insiderblog/stay-on-brand-with-video-templates-in-clipchamp-for-work/4402648	equipe_compartilhar	'não vira projeto solto'
+Linha do tempo	Aparar pelas bordas	existe		https://support.microsoft.com/en-us/topic/fedb7b6c-4d31-496b-837f-474bc9aa2367	dur: r3(z - k.ini)	Math.abs(n[1].dur - l[1].dur + 2) < .2, 'aparar o fim')
+Linha do tempo	Dividir	existe		https://support.microsoft.com/en-us/topic/fedb7b6c-4d31-496b-837f-474bc9aa2367	R('dividir', 'Dividir'	Math.abs(l[1].corte - 1) < .06, 'dividir')
+Linha do tempo	Excluir item	existe		https://support.microsoft.com/en-us/topic/fedb7b6c-4d31-496b-837f-474bc9aa2367	R('excluir_item', 'Excluir'	quer(n => n.length === 3, 'excluir')
+Linha do tempo	Duplicar item	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	R('duplicar_item', 'Duplicar'	quer(n => n.length === 4, 'duplicar')
+Linha do tempo	Desfazer e refazer	existe		https://techcommunity.microsoft.com/blog/microsoft365insiderblog/make-video-editing-simpler-with-new-updates-to-clipchamp/4374346	C.historico(carregar)	quer(l => l.length === 3, 'refazer')
+Linha do tempo	Mover itens no tempo	existe		https://clipchamp.com/en/blog/how-to-navigate-video-editing-tools/	g.t === 'mover'	n[1].faixa === 0, 'arrastar')
+Linha do tempo	Empilhar mídias em camadas	existe		https://support.microsoft.com/en-us/clipchamp/how-to-work-with-the-timeline-in-clipchamp	faixa: faixa ?? (m.tipo === 'audio' ? 1 : 0)	new Set(l.slice(2).map(k => k.faixa)).size === 4, 'faixas próprias')
+Linha do tempo	Trazer para a frente ou enviar para trás	existe		https://clipchamp.com/en/blog/how-to-navigate-video-editing-tools/	R('frente', 'Trazer para a frente'	'para a frente'
+Linha do tempo	Apagar um espaço vazio	existe		https://support.microsoft.com/en-us/clipchamp/how-to-remove-gaps-on-the-timeline	R('espaco_fechar'	'fechar espaço'
+Linha do tempo	Apagar todos os espaços de uma vez	existe		https://support.microsoft.com/en-us/clipchamp/how-to-remove-gaps-on-the-timeline	R('espacos_todos'	'todos os espaços, em todas as faixas'
+Linha do tempo	Selecionar vários itens com Shift ou Ctrl e clique	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-filters-to-a-video	if (e.ctrlKey || e.shiftKey) { marcar1(	'Shift e clique'
+Linha do tempo	Aplicar filtro ou efeito a vários itens de uma vez	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-filters-to-a-video	'aria-label': 'Efeito em todos'	'efeito nos dois'
+Linha do tempo	Agrupar e desagrupar itens	existe		https://clipchamp.com/en/blog/grouping/	R('agrupar', 'Agrupar'	'desagrupar');
+Linha do tempo	Mover, duplicar e recolher um grupo como item único	existe		https://techcommunity.microsoft.com/blog/microsoft365insiderblog/make-video-editing-simpler-with-new-updates-to-clipchamp/4374346	R('recolher', 'Recolher ou abrir o grupo'	'recolhido'
+Linha do tempo	Menu do botão direito no item	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-text-and-titles-to-a-video	lt.addEventListener('contextmenu'	'duplicar pelo menu'
+Linha do tempo	Trocar um texto arrastando outro por cima	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-text-and-titles-to-a-video	C.direto('por_texto', { n, em: k.id })	'estilo solto por cima do texto'
+Linha do tempo	Aumentar e diminuir o zoom da linha do tempo	existe		https://support.microsoft.com/en-us/clipchamp/how-to-work-with-the-timeline-in-clipchamp	R('zoom_mais'	'aumentar'
+Linha do tempo	Ajustar a linha do tempo à largura	existe		https://support.microsoft.com/en-us/clipchamp/how-to-work-with-the-timeline-in-clipchamp	R('zoom_caber'	'Ctrl+0 mostra tudo'
+Linha do tempo	Mover a agulha e ver o instante	existe		https://support.microsoft.com/en-us/clipchamp/how-to-work-with-the-timeline-in-clipchamp	gesto = { t: 'agulha' }	'quadro do vídeo na prévia')
+Linha do tempo	Mostrar o tempo ao passar o mouse	existe		https://techcommunity.microsoft.com/blog/microsoft365insiderblog/make-video-editing-simpler-with-new-updates-to-clipchamp/4374346	mostraDica(x * px, tm(x))	'tempo ao passar o mouse'
+Linha do tempo	Mostrar início ou duração enquanto apara	existe		https://techcommunity.microsoft.com/blog/microsoft365insiderblog/make-video-editing-simpler-with-new-updates-to-clipchamp/4374346	'Duração ' + tm(g.m.dur)	'duração enquanto apara'
+Linha do tempo	Recolher o painel lateral e a linha do tempo	existe		https://techcommunity.microsoft.com/blog/microsoft365insiderblog/make-video-editing-simpler-with-new-updates-to-clipchamp/4374346	R('rec_lados'	Control+Alt+3
+Linha do tempo	Botão de sugestões da IA	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois	https://support.microsoft.com/en-us/clipchamp/how-to-work-with-the-timeline-in-clipchamp		
+Prévia	Tocar e pausar	existe		https://support.microsoft.com/en-us/clipchamp/how-to-work-with-the-timeline-in-clipchamp	R('tocar', 'Tocar ou pausar'	> .6, 'tocar anda')
+Prévia	Ir ao começo	existe		https://clipchamp.com/en/blog/how-to-navigate-video-editing-tools/	R('ir_inicio'	'botão do começo'
+Prévia	Voltar 5 segundos	existe		https://clipchamp.com/en/blog/how-to-navigate-video-editing-tools/	R('voltar5'	'volta 5 s'
+Prévia	Avançar 5 segundos	existe		https://clipchamp.com/en/blog/how-to-navigate-video-editing-tools/	R('avancar5'	'5 s'); await c('voltar5')
+Prévia	Ver em tela cheia	existe		https://clipchamp.com/en/whats-new/	R('tela_cheia'	'tela cheia'
+Prévia	Mover o item direto na prévia	existe		https://support.microsoft.com/en-us/clipchamp/how-to-use-picture-in-picture	t: ca ? 'tam' : 'pos'	'mover na prévia')
+Prévia	Mudar o tamanho direto na prévia	existe		https://support.microsoft.com/en-us/clipchamp/how-to-use-picture-in-picture	v.tam = r3(k.tam * f)	'reduzir na prévia')
+Barra flutuante	Proporções 16:9, 9:16, 1:1, 4:3, 4:5, 2:3 e 21:9	existe		https://support.microsoft.com/en-us/clipchamp/how-to-change-the-aspect-ratio-of-a-video	E.tamanhos.map(	'1680x720'
+Barra flutuante	Cor de fundo do vídeo	existe		https://clipchamp.com/en/blog/how-to-navigate-video-editing-tools/	'aria-label': 'Cor de fundo'	'faixa com a cor de fundo'
+Barra flutuante	Fundo do vídeo em degradê	existe		https://clipchamp.com/en/blog/how-to-navigate-video-editing-tools/	acao('fundo_degrade'	'fundo do vídeo'
+Barra flutuante	Cortar a imagem à mão livre	existe		https://support.microsoft.com/en-us/clipchamp/how-to-crop-videos-or-images-in-clipchamp	R('cortar_imagem'	'só a metade azul'
+Barra flutuante	Encaixar ou preencher	existe		https://support.microsoft.com/en-us/clipchamp/how-to-crop-videos-or-images-in-clipchamp	preencher: 'Preencher a área'	'preenche a área toda'
+Barra flutuante	Girar 90 graus por botão	existe		https://clipchamp.com/en/blog/how-to-navigate-video-editing-tools/	R('girar90'	'girado 90 graus na imagem'
+Barra flutuante	Girar livremente	existe		https://clipchamp.com/en/whats-new/	class: 'gira'	'girar pela alça'
+Barra flutuante	Espelhar na horizontal	existe		https://clipchamp.com/en/blog/how-to-navigate-video-editing-tools/	espelho: x	'espelhado na horizontal'
+Barra flutuante	Espelhar na vertical	existe		https://clipchamp.com/en/blog/how-to-navigate-video-editing-tools/	espelho_v: x	'espelhado na vertical'
+Barra flutuante	Imagem no canto, com escolha da posição	existe		https://support.microsoft.com/en-us/clipchamp/how-to-use-picture-in-picture	'Posições prontas'	'canto de cima'
+Texto	Pôr texto e título	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-text-and-titles-to-a-video	R('por_texto', 'Texto'	l[2].faixa === 1, 'faixa')
+Texto	Mudar o conteúdo do texto	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-text-and-titles-to-a-video	'aria-label': 'Texto' }	l[2].texto === 'Ana Souza\nPadeira', 'texto')
+Texto	Editar o texto direto na prévia	existe		https://clipchamp.com/en/add-text-to-video/	'Escrever na imagem'	'escrever na prévia'
+Texto	Letra	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-text-and-titles-to-a-video	'aria-label': 'Letra'	'letra muda a imagem'
+Texto	Tamanho do texto	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-text-and-titles-to-a-video	num1('Tamanho', 'tam'	Math.abs(l[2].tam / n.tam - .5) < .06
+Texto	Alinhamento do texto	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-text-and-titles-to-a-video	esc('Alinhar'	'alinhado à '
+Texto	Cor do texto	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-text-and-titles-to-a-video	cor('Cor da letra'	'cor da letra na imagem'
+Texto	Cor atrás do texto	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-text-and-titles-to-a-video	cor('Caixa atrás'	'caixa atrás na imagem'
+Texto	Sombra no texto	existe		https://clipchamp.com/en/add-text-to-video/	cor('Cor da sombra'	'sombra vermelha na imagem'
+Texto	Posições prontas para o texto	existe		https://clipchamp.com/en/add-text-to-video/	acao('posicao'	'posição pronta'
+Texto	Galeria de estilos de texto por tema	existe		https://techcommunity.microsoft.com/blog/microsoft365insiderblog/kickstart-your-creativity-with-new-content-and-creative-tools-in-clipchamp/4370139	R('por_texto'	'estilos de texto'
+Texto	Faixa com nome (lower third)	existe		https://clipchamp.com/en/add-text-to-video/	['faixa', 'Faixa com nome'	'faixa roxa na imagem'
+Texto	Títulos animados prontos (pessoal)	existe		https://support.microsoft.com/en-us/clipchamp/feature-comparison-between-clipchamp-for-work-and-personal-versions	animacao: 'subir'	'título se mexe'
+Texto	Animações: surgir, deslizar, quicar, máquina de escrever e escala	existe		https://clipchamp.com/en/add-text-to-video/	esc('Animação'	'animação própria: '
+Texto	Duração e direção da animação do texto	existe		https://clipchamp.com/en/add-text-to-video/	esc('Direção', 'a_dir'	'direção da animação'
+Transições	Aplicar transição entre dois itens	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-transitions-and-fades-to-videos	esc('Transição', 'transicao', TR)	'mistura no meio da transição')
+Transições	Arrastar a transição da aba para entre os itens	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-transitions-and-fades-to-videos	C.alvo(b, 'transicao'	'arrastar para entre os itens'
+Transições	Botão de transição entre dois itens	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-transitions-and-fades-to-videos	R('t_menu'	await c('t_menu')
+Transições	Ver a transição ao passar o mouse	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-transitions-and-fades-to-videos	dataset.vivo	canvas[data-vivo]
+Transições	Mudar a duração da transição	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-transitions-and-fades-to-videos	't_dur', .1, 3	await quer(l => l[1].t_dur === 2, 'duração')
+Transições	Tirar a transição	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-transitions-and-fades-to-videos	esc('Transição', 'transicao', TR)	'só o segundo item, sem transição'
+Transições	Fusão cruzada	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-transitions-and-fades-to-videos	fundir: [	'mistura no meio da transição'
+Transições	Fusão com desfoque	existe		https://clipchamp.com/en/blog/video-transitions-transform-video-editing/	fundir_desfoque: [	transições com a mesma imagem
+Transições	Passar pelo preto ou pelo branco	existe		https://clipchamp.com/en/blog/video-transitions-transform-video-editing/	branco: ['Passar pelo branco'	transições com a mesma imagem
+Transições	Limpar para a esquerda ou direita	existe		https://clipchamp.com/en/blog/video-transitions-transform-video-editing/	esc('Lado', 't_dir'	'lado trocado'
+Transições	Limpar em diagonal suave	existe		https://clipchamp.com/en/blog/video-transitions-transform-video-editing/	diagonal: ['Limpar em diagonal'	transições com a mesma imagem
+Transições	Empurrar nas 4 direções	existe		https://clipchamp.com/en/blog/video-transitions-transform-video-editing/	empurrar: ['Empurrar'	'empurrar tem 4 lados diferentes: '
+Transições	Zoom para dentro e para fora	existe		https://clipchamp.com/en/blog/video-transitions-transform-video-editing/	zoom_fora: [	transições com a mesma imagem
+Transições	Giro	existe		https://clipchamp.com/en/blog/video-transitions-transform-video-editing/	giro: ['Giro'	transições com a mesma imagem
+Transições	Glitch entre cenas	existe		https://clipchamp.com/en/blog/video-transitions-transform-video-editing/	glitch: ['Glitch'	transições com a mesma imagem
+Transições	Persianas	existe		https://clipchamp.com/en/blog/video-transitions-transform-video-editing/	persianas: [	transições com a mesma imagem
+Transições	Colagem em quadrados	existe		https://clipchamp.com/en/blog/video-transitions-transform-video-editing/	colagem: [	transições com a mesma imagem
+Transições	Pixelar	existe		https://clipchamp.com/en/blog/video-transitions-transform-video-editing/	pixelar: [	transições com a mesma imagem
+Transições	Troca de cenas (exchange)	existe		https://clipchamp.com/en/blog/video-transitions-transform-video-editing/	troca: [	transições com a mesma imagem
+Transições	Virar página	existe		https://clipchamp.com/en/blog/video-transitions-transform-video-editing/	pagina: [	transições com a mesma imagem
+Transições	Revelar pelo meio	existe		https://clipchamp.com/en/blog/video-transitions-transform-video-editing/	meio: [	transições com a mesma imagem
+Transições	Coração	existe		https://clipchamp.com/en/blog/video-transitions-transform-video-editing/	coracao: [	transições com a mesma imagem
+Transições	Brilho (bloom)	existe		https://clipchamp.com/en/blog/video-transitions-transform-video-editing/	brilho: ['Estouro de luz'	transições com a mesma imagem
+Transições	Queima de filme e fogo	existe		https://clipchamp.com/en/blog/video-transitions-transform-video-editing/	queima: [	transições com a mesma imagem
+Transições	Líquido	existe		https://clipchamp.com/en/blog/video-transitions-transform-video-editing/	liquido: [	transições com a mesma imagem
+Transições	Faixas horizontais	existe		https://clipchamp.com/en/blog/video-transitions-transform-video-editing/	faixas: ['Faixas	transições com a mesma imagem
+Fade	Aparecer aos poucos	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-transitions-and-fades-to-videos	a ? 'Subir som' : 'Aparecer'	'aparecendo'
+Fade	Sumir aos poucos	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-transitions-and-fades-to-videos	a ? 'Baixar som' : 'Sumir'	'sumindo'
+Fade	Subir e baixar o som aos poucos	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-transitions-and-fades-to-videos	a ? 'Subir som' : 'Aparecer'	'som sobe e desce: '
+Filtros	Aplicar filtro	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-filters-to-a-video	esc('Filtro', 'filtro', FI)	Math.abs(g - b) < 6; }, 'cinza')
+Filtros	Intensidade do filtro	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-filters-to-a-video	rg('Força do filtro'	'cor volta em parte'
+Filtros	Tirar o filtro	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-filters-to-a-video	esc('Filtro', 'filtro', FI)	'filtro tirado'
+Efeitos	Ajustes de cada efeito (intensidade, velocidade)	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-special-effects-to-videos	regua2('Velocidade do efeito'	'força muda '
+Efeitos	Ver o efeito ao passar o mouse	existe		https://support.microsoft.com/en-us/clipchamp/how-to-add-special-effects-to-videos	const viva =	'a miniatura anda'
+Efeitos	Fundo verde: trocar a cor pelo vídeo de baixo	existe		https://support.microsoft.com/en-us/clipchamp/how-to-use-the-green-screen-effect-in-clipchamp	'Tirar o fundo verde'	'sem o verde, com o vermelho'
+Efeitos	Fundo verde: cor da tela e limiar	existe		https://support.microsoft.com/en-us/clipchamp/how-to-use-the-green-screen-effect-in-clipchamp	'Cor do fundo a tirar'	'limite'
+Efeitos	Desfoque	existe		https://clipchamp.com/en/blog/video-effects-to-enhance-video-editing/	desfoque: [	efeitos que não mudam a imagem
+Efeitos	Preencher as bordas com desfoque	existe		https://clipchamp.com/en/blog/video-effects-to-enhance-video-editing/	bordas: ['Bordas desfocadas'	'bordas cheias com a própria imagem'
+Efeitos	VHS	existe		https://clipchamp.com/en/blog/video-effects-to-enhance-video-editing/	vhs: [	efeitos que não mudam a imagem
+Efeitos	Glitch	existe		https://clipchamp.com/en/blog/video-effects-to-enhance-video-editing/	glitch: [	efeitos que não mudam a imagem
+Efeitos	Película e brilho suave	existe		https://clipchamp.com/en/blog/video-effects-to-enhance-video-editing/	pelicula: [	efeitos que não mudam a imagem
+Efeitos	Vidro	existe		https://clipchamp.com/en/blog/video-effects-to-enhance-video-editing/	vidro: [	efeitos que não mudam a imagem
+Efeitos	Caleidoscópio	existe		https://clipchamp.com/en/blog/video-effects-to-enhance-video-editing/	caleidoscopio: [	efeitos que não mudam a imagem
+Efeitos	Clarões (flash)	existe		https://clipchamp.com/en/blog/video-effects-to-enhance-video-editing/	clarao: [	efeitos que não mudam a imagem
+Efeitos	Pulsar	existe		https://clipchamp.com/en/blog/video-effects-to-enhance-video-editing/	pulsar: [	efeitos que não mudam a imagem
+Efeitos	Girar continuamente	existe		https://clipchamp.com/en/blog/video-effects-to-enhance-video-editing/	girar: [	efeitos que não mudam a imagem
+Efeitos	Zoom lento e zoom rápido	existe		https://clipchamp.com/en/blog/video-effects-to-enhance-video-editing/	zoom_rapido: [	efeitos que não mudam a imagem
+Efeitos	Vaporwave	existe		https://clipchamp.com/en/blog/video-effects-to-enhance-video-editing/	vaporwave: [	efeitos que não mudam a imagem
+Efeitos	Aberração cromática	existe		https://clipchamp.com/en/blog/video-effects-to-enhance-video-editing/	aberracao: [	efeitos que não mudam a imagem
+Efeitos	Discoteca	existe		https://clipchamp.com/en/blog/video-effects-to-enhance-video-editing/	discoteca: [	efeitos que não mudam a imagem
+Efeitos	Mudança de cor ao longo do tempo	existe		https://clipchamp.com/en/blog/video-effects-to-enhance-video-editing/	cores: [	efeitos que não mudam a imagem
+Efeitos	Quadrinhos	existe		https://clipchamp.com/en/blog/video-effects-to-enhance-video-editing/	quadrinhos: [	efeitos que não mudam a imagem
+Efeitos	Gráficos retrô pixelados	existe		https://clipchamp.com/en/blog/video-effects-to-enhance-video-editing/	retro: [	efeitos que não mudam a imagem
+Efeitos	Repetição vertical e radial	existe		https://clipchamp.com/en/blog/video-effects-to-enhance-video-editing/	radial: [	efeitos que não mudam a imagem
+Efeitos	Fumaça	existe		https://clipchamp.com/en/blog/video-effects-to-enhance-video-editing/	fumaca: [	efeitos que não mudam a imagem
+Ajustar cores	Exposição	existe		https://support.microsoft.com/en-us/clipchamp/how-to-change-the-color-of-a-video	rg('Brilho', 'brilho'	'mais claro'
+Ajustar cores	Contraste	existe		https://support.microsoft.com/en-us/clipchamp/how-to-change-the-color-of-a-video	rg('Contraste'	'mais contraste'
+Ajustar cores	Saturação	existe		https://support.microsoft.com/en-us/clipchamp/how-to-change-the-color-of-a-video	rg('Saturação'	'sem saturação'
+Ajustar cores	Temperatura	existe		https://support.microsoft.com/en-us/clipchamp/how-to-change-the-color-of-a-video	rg('Temperatura'	'mais quente'
+Ajustar cores	Transparência	existe		https://support.microsoft.com/en-us/clipchamp/how-to-change-the-color-of-a-video	rg('Opacidade'	'meio transparente'
+Ajustar cores	Modo de mistura	existe		https://support.microsoft.com/en-us/clipchamp/how-to-change-the-color-of-a-video	esc('Mistura'	'verde vezes vermelho dá preto'
+Ajustar cores	Voltar as cores ao padrão	existe		https://support.microsoft.com/en-us/clipchamp/how-to-change-the-color-of-a-video	R('cores_padrao'	'padrão'
+Ajustar cores	Seletor de cor com conta-gotas e código	existe	o seletor do sistema tem conta-gotas e código	https://techcommunity.microsoft.com/blog/microsoft365insiderblog/kickstart-your-creativity-with-new-content-and-creative-tools-in-clipchamp/4370139	type: 'color', class: ''	'cor da letra na imagem'
+Velocidade	Mudar a velocidade de 0,1x a 16x	existe		https://support.microsoft.com/en-us/clipchamp/how-to-speed-up-or-slow-down-a-video	'Velocidade (0,1 a 16)'	'velocidade'); const tom
+Velocidade	Mudar a velocidade do som sem mudar o tom	existe		https://clipchamp.com/en/blog/how-to-speed-up-slow-down-audio/	'Manter o tom da voz'	'tom mantido: '
+Áudio	Volume de 0 a 200%	existe		https://support.microsoft.com/en-us/clipchamp/how-to-change-the-volume-of-a-video-or-audio-clip	rg('Volume', 'volume', 0, 200)	'volume dobrado no arquivo'
+Áudio	Deixar mudo	existe		https://support.microsoft.com/en-us/clipchamp/how-to-mute-separate-and-delete-audio-from-video	C.marcar(k.mudo	hasText: 'não há som'
+Áudio	Separar o som do vídeo	existe		https://support.microsoft.com/en-us/clipchamp/how-to-mute-separate-and-delete-audio-from-video	R('separar_audio', 'Separar o som'	n[0].mudo && n[3].tipo === 'audio', 'separar som')
+Áudio	Tirar ruído de fundo	existe		https://support.microsoft.com/en-us/clipchamp/how-to-use-noise-suppression	'Tirar ruído de fundo'	`chiado cai e a voz fica
+Áudio	Achar e cortar silêncios de mais de 3 segundos	existe		https://support.microsoft.com/en-au/topic/how-to-use-silence-removal-464e4f50-69b1-4ac2-802f-21e49a354534	R('silencios', 'Cortar silêncios'	'silêncio cortado'
+Áudio	Achar vícios de fala e cortar (trabalho)	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. BAIXAR: precisa de um modelo de reconhecimento de fala (tipo Whisper)	https://support.microsoft.com/en-us/clipchamp/feature-comparison-between-clipchamp-for-work-and-personal-versions		
+Legendas	Legenda automática da fala	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. BAIXAR: precisa de um modelo de reconhecimento de fala (tipo Whisper)	https://support.microsoft.com/en-us/clipchamp/how-to-use-autocaptions-in-clipchamp		
+Legendas	Escolher o idioma da transcrição	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. BAIXAR: precisa de um modelo de reconhecimento de fala (tipo Whisper)	https://support.microsoft.com/en-us/clipchamp/how-to-use-autocaptions-in-clipchamp		
+Legendas	Esconder palavrões na transcrição	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. BAIXAR: precisa de um modelo de reconhecimento de fala (tipo Whisper)	https://support.microsoft.com/en-us/clipchamp/how-to-use-autocaptions-in-clipchamp		
+Legendas	Corrigir palavras na transcrição	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. BAIXAR: precisa de um modelo de reconhecimento de fala (tipo Whisper); legendas importadas já se editam uma a uma	https://support.microsoft.com/en-us/clipchamp/how-to-use-autocaptions-in-clipchamp		
+Legendas	Cortar o vídeo apagando texto da transcrição (trabalho)	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. BAIXAR: precisa de um modelo de reconhecimento de fala (tipo Whisper)	https://support.microsoft.com/en-us/clipchamp/how-to-use-autocaptions-in-clipchamp		
+Legendas	Pular para um ponto pela lista de legendas	existe		https://support.microsoft.com/en-us/clipchamp/how-to-use-autocaptions-in-clipchamp	R('legenda_ir'	'vai até a legenda'
+Legendas	Letra e cor de todas as legendas juntas	existe		https://support.microsoft.com/en-us/clipchamp/how-to-use-autocaptions-in-clipchamp	Cor das legendas	'cor de todas'
+Legendas	Posições prontas da legenda	existe		https://support.microsoft.com/en-us/clipchamp/how-to-use-autocaptions-in-clipchamp	Posição das legendas	'em cima'
+Legendas	Negrito, itálico e sublinhado	existe		https://support.microsoft.com/en-us/clipchamp/how-to-use-autocaptions-in-clipchamp	'Sublinhado')	'Itálico', 'Sublinhado', 'Contorno'
+Legendas	Espaço entre linhas e entre letras	existe		https://support.microsoft.com/en-us/clipchamp/how-to-use-autocaptions-in-clipchamp	num1('Entre linhas (%)'	'entre linhas'
+Legendas	Contorno da legenda	existe		https://support.microsoft.com/en-us/clipchamp/how-to-use-autocaptions-in-clipchamp	C.marcar(k.contorno	'texto muda na imagem'
+Legendas	Sombra da legenda	existe		https://support.microsoft.com/en-us/clipchamp/how-to-use-autocaptions-in-clipchamp	'Cor da sombra'	'sombra vermelha na imagem'
+Legendas	Esconder as legendas sem apagar	existe		https://support.microsoft.com/en-us/clipchamp/how-to-use-autocaptions-in-clipchamp	R('legendas_ocultar'	'some da imagem'
+Legendas	Baixar as legendas em .srt	existe		https://support.microsoft.com/en-us/clipchamp/how-to-use-autocaptions-in-clipchamp	Textos como legenda, .srt	assert(w.t.includes('FIM'), 'srt')
+Kit de marca	Guardar logotipos	existe		https://clipchamp.com/en/brand-kit/	R('marca_mais_logo'	'logotipo'
+Kit de marca	Guardar paletas de cores	existe		https://clipchamp.com/en/brand-kit/	R('marca_paleta'	'cor da marca'
+Kit de marca	Enviar e usar letras próprias	existe		https://clipchamp.com/en/brand-kit/	R('marca_mais_fonte'	'letra da marca'
+Kit de marca	Ter vários kits com nome	existe		https://clipchamp.com/en/brand-kit/	R('marca_nova'	'dois kits'
+Kit de marca	Compartilhar o kit com a organização (trabalho)	existe	pela pasta da equipe, de rede ou de um serviço já instalado	https://support.microsoft.com/en-us/clipchamp/feature-comparison-between-clipchamp-for-work-and-personal-versions	R('equipe_compartilhar', 'Compartilhar'	'kit no Beto'
+Ferramentas de IA	Montagem automática a partir das mídias (pessoal)	existe		https://support.microsoft.com/en-us/clipchamp/how-to-use-video-auto-composition	R('montar', 'Montar sozinho'	'montagem'
+Ferramentas de IA	Montagem automática: estilo, proporção, duração e música	existe		https://support.microsoft.com/en-us/clipchamp/how-to-use-video-auto-composition	{ name: 'estilo', label: 'Estilo'	estilo: 'animado', t: '720x1280'
+Ferramentas de IA	Montagem automática: gerar outra versão	existe		https://support.microsoft.com/en-us/clipchamp/how-to-use-video-auto-composition	R('montar_outra'	'outra versão'
+Ferramentas de IA	Tirar o fundo de uma imagem	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. BAIXAR: precisa de um modelo que separe o objeto do fundo	https://support.microsoft.com/en-us/clipchamp/feature-comparison-between-clipchamp-for-work-and-personal-versions		
+Ferramentas de IA	Melhorar a resolução do vídeo com IA (app do Windows)	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. BAIXAR: precisa de um modelo de super-resolução	https://clipchamp.com/en/whats-new/		
+Exportar	Vídeo MP4 em 480p, 720p ou 1080p	existe		https://support.microsoft.com/en-us/clipchamp/exporting-and-saving-a-video-in-clipchamp	{ value: '480', label: '480p' }	`mp4 em ${q}
+Exportar	Vídeo em 4K	existe		https://support.microsoft.com/en-us/clipchamp/exporting-and-saving-a-video-in-clipchamp	{ value: '2160', label: '4K (2160p)' }	['480', '720', '1080', '2160']
+Exportar	GIF de até 15 segundos	existe		https://support.microsoft.com/en-us/clipchamp/exporting-and-saving-a-video-in-clipchamp	Imagem animada .gif, até 15 segundos	'quadros do gif '
+Exportar	Só o som, em .m4a	existe		https://support.microsoft.com/en-us/clipchamp/exporting-and-saving-a-video-in-clipchamp	Só o som, .m4a	'som do m4a '
+Exportar	Salvar direto no OneDrive, Google Drive ou Dropbox	existe	na pasta da nuvem já instalada no computador	https://support.microsoft.com/en-us/clipchamp/exporting-and-saving-a-video-in-clipchamp	nuvem_salvar	'tem conteúdo'
+Exportar	Enviar para YouTube, TikTok ou LinkedIn	existe	YouTube envia direto, com a conta que a pessoa liga; TikTok e LinkedIn não abrem envio a programas não aprovados: o app salva o vídeo, copia o texto e abre a página de envio	https://support.microsoft.com/en-us/clipchamp/exporting-and-saving-a-video-in-clipchamp	youtube_enviar	'chegou um mp4'
+Exportar	Salvar no SharePoint e abrir no player do Microsoft 365 (trabalho)	existe	publica no lugar cadastrado, com página de player própria	https://support.microsoft.com/en-us/clipchamp/exporting-and-saving-a-video-in-clipchamp	publicar_enviar	'o vídeo abre no link'
+Exportar	Link para assistir ao vídeo pronto	existe	publicação no lugar cadastrado pela pessoa	https://support.microsoft.com/en-us/clipchamp/feature-comparison-between-clipchamp-for-work-and-personal-versions	publicar_enviar	'o vídeo abre no link'
+Exportar	Ajuste automático para gravações do Teams (trabalho)	existe	a exportação segue os quadros e a taxa da gravação da reunião	https://support.microsoft.com/en-us/clipchamp/exporting-and-saving-a-video-in-clipchamp	gravacao_ritmo	'sai no ritmo da gravação'
+Atalhos	Ctrl+Z: desfazer	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	C.historico(carregar)	'Ctrl+Z desfaz'
+Atalhos	Ctrl+Y: refazer	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	C.historico(carregar)	'Ctrl+Y refaz'
+Atalhos	S: dividir	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	s: 'dividir'	'S divide'
+Atalhos	Delete ou Backspace: excluir	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	backspace: 'excluir_item'	'Backspace exclui'
+Atalhos	Ctrl+C e Ctrl+V: copiar e colar itens	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	R('colar', 'Colar'	'copiar e colar'
+Atalhos	Ctrl+D: duplicar	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	'ctrl+d': 'duplicar_item'	'Ctrl+D duplica'
+Atalhos	Ctrl+A: selecionar tudo	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	'ctrl+a': 'sel_tudo'	'Ctrl+A'
+Atalhos	Esc: desmarcar	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	escape: 'desmarcar'	'Esc desmarca'
+Atalhos	Espaço: tocar ou pausar	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	' ': 'tocar'	'espaço pausa'
+Atalhos	Ctrl+G e Ctrl+Shift+G: agrupar e desagrupar	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	'ctrl+g': 'agrupar'	T.press('Control+Shift+G')
+Atalhos	Ctrl+/: lista de atalhos	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	'ctrl+/': 'ver_atalhos'	T.press('Control+/')
+Atalhos	Ctrl+Esquerda e Ctrl+Direita: começo e fim	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	'ctrl+arrowright': 'ir_fim'	'Ctrl+Direita vai ao fim'
+Atalhos	Setas: mover a agulha	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	arrowright: 'quadro_depois'	'seta anda um quadro'
+Atalhos	Shift+setas: mover a agulha em passo maior	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	'shift+arrowright': 'seg_depois'	'1 segundo'
+Atalhos	Seta para cima e para baixo: rolar as faixas	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	R('faixas_rolar'	'seta para baixo rola'
+Atalhos	Ctrl+= e Ctrl+-: zoom da linha do tempo	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	'ctrl+-': 'zoom_menos'	'Ctrl+-'
+Atalhos	Ctrl+0: ver a linha do tempo toda	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	'ctrl+0': 'zoom_caber'	'Ctrl+0 mostra tudo'
+Atalhos	Ctrl+Alt+2: recolher o painel lateral	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	'ctrl+alt+2': 'rec_lados'	T.press('Control+Alt+2')
+Atalhos	Ctrl+Alt+3: recolher a linha do tempo	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	'ctrl+alt+3': 'rec_linha'	T.press('Control+Alt+3')
+Atalhos	Ctrl+Alt+F: recolher os dois	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	'ctrl+alt+f': 'rec_todos'	T.press('Control+Alt+f')
+Atalhos	Alt+1 a Alt+5: ir para cada região da tela	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	C.atalho('alt+' + (n + 1)	'Alt+2 vai à biblioteca'
+Atalhos	Alt+N: ir para o nome do projeto	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	['alt+n', 'renomear']	T.press('Alt+n')
+Atalhos	Alt+I: importar mídia	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	['alt+i', 'midia_abrir']	T.press('Alt+i')
+Atalhos	Alt+E: exportar	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	['alt+e', 'exportar']	T.press('Alt+e')
+Atalhos	Alt+R: proporção	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	['alt+r', 'proporcao']	'Alt+R'
+Atalhos	Alt+H: ajuda	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	['alt+h', 'ajuda']	T.press('Alt+h')
+Atalhos	Tab e Enter: escolher um item	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	pista.addEventListener('keydown'	'Enter escolhe'
+Atalhos	X com setas para os lados: mover o item	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	X preso: mover o item	'X move'
+Atalhos	X com setas para cima e para baixo: trocar de faixa	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	X preso: trocar de faixa	'X troca de faixa'
+Atalhos	Z com setas: aparar o começo	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	Z preso: aparar o começo	'Z apara o começo'
+Atalhos	C com setas: aparar o fim	existe		https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp	C preso: aparar o fim	'C apara o fim'

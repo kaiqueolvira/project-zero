@@ -1,0 +1,17 @@
+65¦'cap_link', 'Copiar link do capítulo'¦'link do capítulo'¦pela pasta da equipe
+67¦R('equipe_citar', 'Citar'¦'Ana citada'¦pela pasta da equipe
+68¦R('equipe_reagir', 'Reagir'¦getByText('👍 1')¦pela pasta da equipe
+92¦R('equipe_compartilhar', 'Compartilhar'¦'lista e mídia no Beto'¦pela pasta da equipe, de rede ou de um serviço já instalado
+128¦cmd("equipe_leitura"¦getByText('leu 80%')¦pela pasta da equipe
+135¦R('equipe_compartilhar', 'Compartilhar'¦await menu('Compartilhar')¦pela pasta da equipe, de rede ou de um serviço já instalado
+136¦'link_tempo', 'Copiar link deste instante'¦'link do instante'¦pela pasta da equipe
+137¦'codigo_site', 'Código para site'¦'página toca o arquivo'¦pela pasta da equipe
+# segunda fase e inviáveis
+6¦recomendados¦'entrou pela recomendação'¦o que a equipe publicou e o que combina com o histórico
+23¦qualidades¦'volta ao original'¦
+27¦relatar¦Nada é enviado sozinho¦vira arquivo ou rascunho de e-mail
+28¦abrir_navegador¦'em teste não abre janela'¦página própria do player neste computador
+41¦abrir_navegador¦press('Alt+o')¦
+57¦transcricao¦'sem transcrição para quem recebeu'¦pela pasta da equipe
+80¦inter_ver¦'resposta da Ana no Beto'¦pela pasta da equipe
+102¦reacoes¦'sem reações'¦pela pasta da equipe

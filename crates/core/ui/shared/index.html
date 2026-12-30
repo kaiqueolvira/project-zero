@@ -1,0 +1,6 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>SuperOffice</title><!--SO-->
+<link rel="stylesheet" href="/shared/fluent.css"></head><body><script type="module">
+import { el, icon } from '/shared/so.js';
+document.body.append(el('main', { class: 'home' }, el('h1', {}, 'SuperOffice'), el('div', { class: 'tiles' },
+  ...SO.apps.map(a => el('a', { class: 'card tile', href: `/${a.id}/`, style: `--brand:${a.color}` }, a.img ? el('img', { src: `/shared/apps/${a.id}-256.png`, alt: '', width: 56, height: 56 }) : icon(a.icon), el('b', {}, a.name), el('span', {}, a.desc))))));
+</script></body></html>

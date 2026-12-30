@@ -1,0 +1,584 @@
+Compor	Criar mensagem nova	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	R('novo_email'	'rascunho salvo'
+Compor	Responder	existe		https://support.microsoft.com/en-us/outlook/reply-to-or-forward-an-email-message	'responder'	'tecla responder'
+Compor	Responder a todos	existe		https://support.microsoft.com/en-us/outlook/reply-to-or-forward-an-email-message	'responder_todos'	'tecla responder a todos'
+Compor	Encaminhar com os anexos	existe		https://support.microsoft.com/en-us/outlook/reply-to-or-forward-an-email-message	'encaminhar'	'encaminhar leva anexo'
+Compor	Salvar rascunho sozinho	existe		https://support.microsoft.com/en-us/outlook/mail/save-an-outlook-message-as-a-eml-file-a-pdf-file-or-as-a-draft	'Salvo às '	'rascunho salvo'
+Compor	Escolher destinatários no campo Para	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	const sugerir	'Ana Souza
+Compor	Campos Cc e Cco	existe		https://support.microsoft.com/en-us/outlook/mail/show-hide-and-view-the-bcc-blind-carbon-copy-field-in-outlook-for-windows	R('tirar_cc'	'tirar cco'
+Compor	Sugerir destinatário ao digitar	existe		https://support.microsoft.com/en-us/outlook/mail/manage-suggested-recipients-in-the-to-cc-and-bcc-fields-in-outlook	const sugerir	'Ana Souza
+Compor	Tirar um nome da lista de sugestões	existe		https://support.microsoft.com/en-us/outlook/mail/manage-suggested-recipients-in-the-to-cc-and-bcc-fields-in-outlook	R('tirar_sugestao'	'tirar_sugestao'
+Compor	Limpar ou desligar a lista de sugestões	existe		https://support.microsoft.com/en-us/outlook/mail/manage-suggested-recipients-in-the-to-cc-and-bcc-fields-in-outlook	R('sugestoes_limpar'	'sugestões limpas'
+Compor	Escrever para uma lista de contatos	existe		https://support.microsoft.com/en-us/office/create-a-contact-group-or-distribution-list-in-outlook-for-pc-88ff6c60-0a1d-4b54-8c9d-9e1a71bc3023	R('escrever_lista'	'escrever para a lista'
+Compor	Marcar importância alta	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	R('por_importancia'	/X-Priority: 1/
+Compor	Marcar importância baixa	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	"baixa" => m = m.header("X-Priority"	/X-Priority: 5/
+Compor	Encaminhar a mensagem como anexo	existe		https://support.microsoft.com/en-us/outlook/reply-to-or-forward-an-email-message	R('encaminhar_anexo'	'encaminhar como anexo'
+Compor	Encaminhar várias mensagens de uma vez como anexos	existe		https://support.microsoft.com/en-us/outlook/reply-to-or-forward-an-email-message	cmd("email_encaminhar_anexo"	encaminhar_anexo
+Compor	Abrir a resposta em janela separada	existe		https://support.microsoft.com/en-us/outlook/reply-to-or-forward-an-email-message	R('em_janela'	'resposta em janela separada'
+Compor	Abrir sempre respostas em janela nova	existe		https://support.microsoft.com/en-us/outlook/reply-to-or-forward-an-email-message	'Abrir respostas em janela separada'	'resposta em janela separada'
+Compor	Juntar várias mensagens num só encaminhamento	existe		https://support.microsoft.com/en-us/outlook/forward-multiple-messages-as-a-combined-single-message	R('encaminhar_juntas'	'duas num só'
+Compor	Escolher como o texto original entra na resposta	existe		https://support.microsoft.com/en-us/outlook/change-how-the-original-message-appears-in-replies-and-forwards	'Na resposta, o texto original'	'original em anexo'
+Compor	Pôr um nome antes dos comentários na resposta	existe		https://support.microsoft.com/en-us/outlook/change-how-the-original-message-appears-in-replies-and-forwards	'Seu nome antes dos comentários'	prefixo: '[Kai]'
+Compor	Reenviar mensagem cancelada	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	cmd("reenviar"	'cópia para corrigir'
+Compor	Escolher figurinhas, imagens e emojis num painel	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	R('emoji'	'emoji'
+Compor	Colar texto Markdown já formatado	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	Markdown	'markdown'
+Compor	Definir data de validade da mensagem	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	validade	r.validade?.startsWith(iso(5))
+Compor	Pôr sinalizador para quem recebe	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	sinal_destino	r.sinal_destino?.texto === 'Responder'
+Compor	Anexar arquivo do computador	existe		https://support.microsoft.com/en-us/outlook/mail/add-pictures-or-attach-files-to-emails-in-outlook	R('anexar'	'encaminhar leva anexo'
+Compor	Tirar anexo da mensagem em edição	existe		https://support.microsoft.com/en-us/outlook/remove-or-delete-attachments-in-outlook	R('tirar_anexo'	'tirar anexo'
+Compor	Anexar outro item (mensagem, evento, contato)	existe		https://support.microsoft.com/en-us/outlook/mail/add-pictures-or-attach-files-to-emails-in-outlook	R('anexar_item'	'anexar contato'
+Compor	Escolher entre arquivos recentes ao anexar	existe		https://support.microsoft.com/en-us/outlook/mail/add-pictures-or-attach-files-to-emails-in-outlook	R('anexar_recente'	'anexar recente'
+Compor	Pôr imagem no corpo da mensagem	existe		https://support.microsoft.com/en-us/outlook/mail/add-pictures-or-attach-files-to-emails-in-outlook	R('imagem'	'girar e posicionar'
+Compor	Arrastar arquivo para dentro da mensagem	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	DownloadURL	hasText: 'solto.txt'
+Compor	Avisar que faltou o anexo	existe		https://support.microsoft.com/en-us/office/add-pictures-or-attach-files-to-emails-in-outlook-bdfafef5-792a-42b1-9a7b-84512d7de7fc	A mensagem fala em anexo	hasText: 'fala em anexo'
+Compor	Mencionar pessoa com @ no texto	existe		https://support.microsoft.com/en-us/outlook/mail/use-mentions-to-get-someone-s-attention-in-outlook	R('mencionar'	'mencionar põe em Para'
+Compor	Mostrar o campo De ao escrever	existe		https://support.microsoft.com/en-us/outlook/mail/show-hide-and-view-the-bcc-blind-carbon-copy-field-in-outlook-for-windows	'Mostrar o campo De'	mostrar_de: true
+Compor	Mala direta com contatos	existe		https://support.microsoft.com/en-us/outlook/use-outlook-contacts-as-a-data-source-for-a-mail-merge	R('mala_direta'	'mala direta'
+Compor	Escolher formato HTML, rich text ou texto puro	existe		https://support.microsoft.com/en-us/outlook/change-the-message-format-to-html-rich-text-format-or-plain-text-in-outlook	'Formato das mensagens novas'	'só texto não tem formatação'
+Compor	Mudar o formato padrão das mensagens	existe		https://support.microsoft.com/en-us/outlook/change-the-message-format-to-html-rich-text-format-or-plain-text-in-outlook	'Formato das mensagens novas'	'só texto não tem formatação'
+Compor	Criar assinatura	existe		https://support.microsoft.com/en-us/outlook/mail/how-to-add-and-change-an-email-signature-in-outlook	R('assinatura_nova'	'assinatura'
+Compor	Editar assinatura	existe		https://support.microsoft.com/en-us/outlook/mail/how-to-add-and-change-an-email-signature-in-outlook	R('assinatura_editar'	'editar assinatura'
+Compor	Excluir assinatura	existe		https://support.microsoft.com/en-us/outlook/mail/how-to-add-and-change-an-email-signature-in-outlook	R('assinatura_excluir'	'excluir assinatura'
+Compor	Pôr assinatura à mão	existe		https://support.microsoft.com/en-us/outlook/mail/how-to-add-and-change-an-email-signature-in-outlook	R('por_assinatura'	por_assinatura
+Compor	Assinatura padrão nas mensagens novas	existe		https://support.microsoft.com/en-us/outlook/mail/how-to-add-and-change-an-email-signature-in-outlook	R('assinatura_nova'	'assinatura das novas'
+Compor	Assinatura padrão própria para respostas e encaminhamentos	existe		https://support.microsoft.com/en-us/outlook/mail/how-to-add-and-change-an-email-signature-in-outlook	(respostas)	'assinatura de resposta com link e imagem'
+Compor	Assinatura com imagem, logotipo ou link formatado	existe		https://support.microsoft.com/en-us/outlook/mail/how-to-add-and-change-an-email-signature-in-outlook	R('assinatura_nova'	'assinatura de resposta com link e imagem'
+Compor	Criar assinatura a partir de um modelo pronto	existe		https://support.microsoft.com/en-us/outlook/create-an-email-signature-from-a-template	export const ASSIN	getByLabel('Modelo de assinatura')
+Compor	Assinatura diferente por conta	existe		https://support.microsoft.com/en-us/outlook/mail/how-to-add-and-change-an-email-signature-in-outlook	Assinatura das mensagens novas de uma conta	'pela firma'
+Formatação	Negrito, itálico e sublinhado	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	'negrito', 'Negrito'	'Ctrl+B'
+Formatação	Tachado	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	'tachado', 'Tachado'	tachado
+Formatação	Sobrescrito e subscrito	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	'sobrescrito', 'Sobrescrito'	sobrescrito
+Formatação	Lista com marcadores	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	'lista_pontos'	'atalho lista'
+Formatação	Lista numerada	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	R('por_lista'	'romanos'
+Formatação	Alinhar texto	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	'esquerda', 'Alinhar à esquerda'	'atalho centro'
+Formatação	Aumentar e diminuir recuo	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	R('recuo_mais'	'Ctrl+T'
+Formatação	Escolher fonte	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	R('fonte'	'fonte'
+Formatação	Tamanho da letra	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	R('tamanho'	'tamanho'
+Formatação	Cor do texto	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	R('cor_letra'	cor_letra
+Formatação	Marca-texto	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	R('cor_marca'	'marca-texto'
+Formatação	Estilos de título	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	R('estilo_texto'	'estilo'
+Formatação	Limpar formatação	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	R('limpar_formato'	'limpar formato'
+Formatação	Inserir link	existe		https://support.microsoft.com/en-us/outlook/customize-the-text-for-a-hyperlink-in-outlook	R('link'	'Ctrl+K põe link'
+Formatação	Link que abre mensagem nova já com assunto	existe		https://support.microsoft.com/en-us/outlook/customize-the-text-for-a-hyperlink-in-outlook	'Assunto da mensagem, se for link de e-mail'	'link abre mensagem com assunto'
+Formatação	Inserir linha horizontal	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	R('separador'	'linha'
+Formatação	Inserir tabela	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	R('tabela'	'coluna inteira'
+Formatação	Inserir linhas e colunas na tabela	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	'linha_acima'	linha_acima
+Formatação	Excluir linha, coluna ou tabela	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	'excluir_tabela'	excluir_tabela
+Formatação	Estilos prontos de tabela	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	R('estilo_tabela'	estilo_tabela
+Formatação	Desenhar tabela	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	R('desenhar_tabela'	desenhar_tabela
+Formatação	Inserir planilha dentro da mensagem	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	R('planilha'	'editar planilha'
+Formatação	Selecionar linha ou coluna inteira da tabela	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	R('sel_linha'	'linha inteira em negrito'
+Formatação	Colar limpando a formatação perigosa	existe		https://support.microsoft.com/en-us/outlook/outlook-advanced-editing-options	R('opcoes_colagem'	'colar só texto'
+Formatação	Opções de colagem	existe		https://support.microsoft.com/en-us/outlook/outlook-advanced-editing-options	R('recolar'	recolar
+Formatação	Pincel de formatação	existe		https://support.microsoft.com/en-us/outlook/use-the-format-painter-in-outlook	R('pincel'	'pincel'
+Formatação	Localizar e substituir no texto	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	R('substituir_txt'	'substituir'
+Formatação	Trocar maiúsculas e minúsculas	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	R('por_caixa'	'MAIÚSCULAS'
+Formatação	Inserir formas	existe		https://support.microsoft.com/en-us/outlook/add-graphics-to-messages-in-outlook	'forma'	'Estrela: Oi'
+Formatação	Inserir ícones	existe		https://support.microsoft.com/en-us/outlook/add-graphics-to-messages-in-outlook	R('icone'	'ícone'
+Formatação	Inserir SmartArt	existe		https://support.microsoft.com/en-us/outlook/add-graphics-to-messages-in-outlook	'diagrama'	'Diagrama: Pl
+Formatação	Inserir gráfico	existe		https://support.microsoft.com/en-us/outlook/add-graphics-to-messages-in-outlook	'grafico'	'Gráfico: Vendas'
+Formatação	Inserir captura de tela	existe		https://support.microsoft.com/en-us/outlook/add-graphics-to-messages-in-outlook	R('captura'	img[alt="Captura de tela"]
+Formatação	Inserir WordArt	existe		https://support.microsoft.com/en-us/outlook/add-graphics-to-messages-in-outlook	'arte'	['arte',
+Formatação	Inserir equação	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	'equacao'	'Equação: x=√(a/b)'
+Formatação	Inserir símbolo	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	R('simbolo'	'símbolo'
+Formatação	Escolher tema da mensagem	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	'tema_msg'	'tema'
+Formatação	Cor, degradê, textura ou imagem de fundo	existe		https://support.microsoft.com/en-us/outlook/change-a-message-background	'fundo_cor'	'degradê'
+Formatação	Papel de carta	existe		https://support.microsoft.com/en-us/outlook/apply-stationery-backgrounds-or-themes-to-email-messages	Papel de carta	'papel pautado'
+Formatação	Formatar imagem	existe		https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd	'Cortar à esquerda (%)'	'girar e posicionar'
+Formatação	Desenhar à mão na mensagem	existe		https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd	R('desenho'	'desenho'
+Formatação	Sugerir palavras ao digitar	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. possível com o modelo de texto local	https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd		
+Formatação	Fonte padrão de mensagens novas e respostas	existe		https://support.microsoft.com/en-us/outlook/mail/change-the-default-font-or-text-color-for-email-messages-in-outlook	'Letra das mensagens novas'	'letra padrão'
+Formatação	Verificar ortografia ao escrever	existe		https://support.microsoft.com/en-us/outlook/mail/how-to-spell-check-before-sending-emails-in-outlook	cmd("ortografia"	'corrigir pelo menu'
+Formatação	Verificar ortografia antes de enviar	existe		https://support.microsoft.com/en-us/outlook/mail/how-to-spell-check-before-sending-emails-in-outlook	'Revisar antes de exportar para enviar'	'revisa antes de exportar'
+Formatação	Dicionário pessoal	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	cmd("dicionario"	'dicionário'
+Formatação	Escolher idioma de correção	existe		https://support.microsoft.com/en-us/outlook/getstarted/manage-language-settings-in-outlook	'Idioma da correção'	'troca de idioma'
+Formatação	Correção automática ao digitar	existe		https://support.microsoft.com/en-us/outlook/auto-correct-auto-format-outlook-messages	'Corrigir ao digitar'	'correção automática'
+Formatação	Formatação automática ao digitar	existe		https://support.microsoft.com/en-us/outlook/auto-correct-auto-format-outlook-messages	'Listas, aspas e traços ao digitar'	autoformatar: false
+Formatação	Criar e apagar entradas da correção automática	existe		https://support.microsoft.com/en-us/outlook/add-or-remove-autocorrect-entries-in-outlook	'Correções próprias (uma por linha: errado = certo)'	'troca própria'
+Modelos	Criar modelo de mensagem	existe		https://support.microsoft.com/en-us/outlook/create-email-templates-in-outlook	R('modelo_novo_email'	m.nome === 'Convite'), 'modelo'
+Modelos	Escrever a partir de um modelo	existe		https://support.microsoft.com/en-us/outlook/create-email-templates-in-outlook	R('usar_modelo'	'usar modelo'
+Modelos	Editar e excluir modelo	existe		https://support.microsoft.com/en-us/outlook/create-email-templates-in-outlook	R('modelo_editar'	'editar modelo'
+Modelos	Inserir modelo no meio do texto	existe		https://support.microsoft.com/en-us/outlook/create-email-templates-in-outlook	R('por_trecho'	(await est()).modelos.length === 1, 'trecho'
+Modelos	Salvar e abrir modelo .oft	existe		https://support.microsoft.com/en-us/outlook/download-add-and-share-templates-as-oft-files-in-outlook	R('modelo_abrir_oft'	'modelo .oft'
+Modelos	Partes rápidas: guardar trecho e reutilizar	existe		https://support.microsoft.com/en-us/word/use-quick-parts-and-autotext-in-word-and-outlook	R('guardar_trecho'	(await est()).modelos.length === 1, 'trecho'
+Modelos	Texto automático	existe		https://support.microsoft.com/en-us/word/use-quick-parts-and-autotext-in-word-and-outlook	R('texto_automatico'	'F3 completa'
+Modelos	Organizar trechos em galeria e categorias	existe		https://support.microsoft.com/en-us/word/use-quick-parts-and-autotext-in-word-and-outlook	label: 'Galeria'	grupo: 'G'
+Modelos	Modelos de reunião	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	R('ev_usar_modelo'	'usar modelo'
+Lista de mensagens	Agrupar por conversa	existe		https://support.microsoft.com/en-us/outlook/mail/view-email-messages-by-conversation-in-outlook	R('conversas'	locator('.conv').waitFor()
+Lista de mensagens	Juntar na conversa mensagens de outras pastas	existe		https://support.microsoft.com/en-us/outlook/mail/view-email-messages-by-conversation-in-outlook	'Juntar mensagens de outras pastas'	'juntar de outras pastas'
+Lista de mensagens	Expandir sempre a conversa escolhida	existe		https://support.microsoft.com/en-us/outlook/mail/view-email-messages-by-conversation-in-outlook	'Abrir sempre a conversa escolhida'	conversa_abrir
+Lista de mensagens	Recuar respostas dentro da conversa	existe		https://support.microsoft.com/en-us/outlook/mail/view-email-messages-by-conversation-in-outlook	'Recuar as mensagens mais antigas'	.msg.sub
+Lista de mensagens	Filtrar sinalizadas	existe		https://support.microsoft.com/en-us/outlook/organize-your-inbox-with-archive-sweep-and-other-tools-in-outlook-on-the-web	['sinalizados', 'Sinalizados']	['sinalizados', ['Alfa']]
+Lista de mensagens	Filtrar não lidas ou com anexo	existe		https://support.microsoft.com/en-us/outlook/organize-your-inbox-with-archive-sweep-and-other-tools-in-outlook-on-the-web	['anexo', 'Com anexo']	['novos', ['Alfa', 'Gama']], ['sinalizados'
+Lista de mensagens	Filtrar mensagens enviadas a mim ou que me mencionam	existe		https://support.microsoft.com/en-us/outlook/organize-your-inbox-with-archive-sweep-and-other-tools-in-outlook-on-the-web	['mencionado', 'Me mencionam']	['mencionado', ['Gama']]
+Lista de mensagens	Ordenar por data, remetente ou assunto	existe		https://support.microsoft.com/en-us/outlook/mail/change-how-the-message-list-is-displayed-in-outlook	['remetente', 'Remetente']	['remetente', 'Beta']
+Lista de mensagens	Ordenar por tamanho, importância, categoria ou anexo	existe		https://support.microsoft.com/en-us/outlook/mail/change-how-the-message-list-is-displayed-in-outlook	['tamanho', 'Tamanho']	['tamanho', 'Beta'], ['importancia', 'Alfa']
+Lista de mensagens	Ajustar quantas linhas de prévia aparecem	existe		https://support.microsoft.com/en-us/outlook/mail/change-how-the-message-list-is-displayed-in-outlook	'Linhas de prévia'	'linhas de prévia'
+Lista de mensagens	Ordenar por tipo de mensagem	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	['tipo', 'Tipo de item']	selectOption('tipo'); await n(3)
+Lista de mensagens	Pular para um ponto da lista ordenada	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	'Lista de mensagens'	'digitar a letra do remetente'
+Lista de mensagens	Ações no cabeçalho do grupo	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	R('grupo_ler'	'grupo lido'
+Lista de mensagens	Separar a lista em grupos por data ou outro campo	existe		https://support.microsoft.com/en-us/outlook/group-or-ungroup-messages-in-your-inbox	const grupoDe	'ordem ao contrário, em grupos por remetente'
+Lista de mensagens	Recolher e expandir grupos	existe		https://support.microsoft.com/en-us/outlook/group-or-ungroup-messages-in-your-inbox	R('grupo_dobrar'	grupo_dobrar
+Lista de mensagens	Escolher várias mensagens com Ctrl	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	K.sel.has(k)	modifiers: ['Control']
+Lista de mensagens	Escolher faixa de mensagens com Shift	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	R('msg_mais'	Shift+Arrow
+Lista de mensagens	Marcar como lida ou não lida	existe		https://support.microsoft.com/en-us/outlook/mark-a-message-as-read-or-unread-in-outlook	R('lido'	'Ctrl+U'
+Lista de mensagens	Marcar como lida ao abrir	existe		https://support.microsoft.com/en-us/outlook/mark-a-message-as-read-or-unread-in-outlook	'Ao abrir'	'marca ao sair'
+Lista de mensagens	Escolher quando marcar como lida	existe		https://support.microsoft.com/en-us/outlook/mark-a-message-as-read-or-unread-in-outlook	'Marcar como lida', 'op'	'marca depois do tempo'
+Lista de mensagens	Marcar todas da pasta como lidas	existe		https://support.microsoft.com/en-us/outlook/working-with-message-folders-in-outlook-on-the-web	R('ler_tudo'	'ler tudo'
+Lista de mensagens	Fixar mensagem no topo	existe		https://support.microsoft.com/en-us/outlook/organize-your-inbox-with-archive-sweep-and-other-tools-in-outlook-on-the-web	R('fixar'	'fixar'
+Lista de mensagens	Escolher densidade da lista	existe		https://support.microsoft.com/en-us/outlook/change-the-look-of-your-mailbox-in-outlook-com-and-outlook-on-the-web	'Espaço entre linhas'	.msg.d-folgada
+Visões	Criar visão própria	existe		https://support.microsoft.com/en-us/outlook/create-change-or-customize-a-view-in-outlook	R('visao_nova'	da('Minha'), 'visão'
+Visões	Trocar entre visões prontas	existe		https://support.microsoft.com/en-us/outlook/create-change-or-customize-a-view-in-outlook	R('visao_usar'	visao_nesta
+Visões	Salvar, copiar e renomear visão	existe		https://support.microsoft.com/en-us/outlook/create-change-or-customize-a-view-in-outlook	R('visao_copiar'	da('Minha (cópia)'), 'copiar'
+Visões	Aplicar a visão a outras pastas	existe		https://support.microsoft.com/en-us/outlook/create-change-or-customize-a-view-in-outlook	R('visao_outras'	visao_outras
+Visões	Restaurar a visão original	existe		https://support.microsoft.com/en-us/outlook/create-change-or-customize-a-view-in-outlook	R('visao_original'	'voltar ao original'
+Visões	Filtro avançado da visão	existe		https://support.microsoft.com/en-us/outlook/create-change-or-customize-a-view-in-outlook	'Mostrar só'	dlg({ lido: '0' }); await n(2)
+Visões	Fonte e tamanho da lista	existe		https://support.microsoft.com/en-us/outlook/create-change-or-customize-a-view-in-outlook	'Letra da lista'	'fonte da lista'
+Visões	Escolher colunas da lista	existe		https://support.microsoft.com/en-us/office/add-or-remove-columns-in-the-inbox-78098e3e-8203-47da-815e-cb66f76b512e	R('escolher_colunas'	'colunas'
+Visões	Mudar ordem e largura das colunas	existe		https://support.microsoft.com/en-us/office/add-or-remove-columns-in-the-inbox-78098e3e-8203-47da-815e-cb66f76b512e	larguras: { ...v.larguras	'largura da coluna'
+Visões	Formatação condicional: cor e fonte por regra	existe		https://support.microsoft.com/en-us/outlook/mail/use-conditional-formatting-rules-to-change-incoming-messages-in-outlook	'Cor por regra'	'cor por regra'
+Visões	Formatação condicional: ordem, ligar e excluir regras	existe		https://support.microsoft.com/en-us/outlook/mail/use-conditional-formatting-rules-to-change-incoming-messages-in-outlook	'Cores por regra'	'desligada, vale a seguinte'
+Painel de leitura	Ler a mensagem ao lado da lista	existe		https://support.microsoft.com/en-us/outlook/use-and-configure-the-reading-pane-to-preview-messages-in-outlook	'aria-label': 'Leitura'	'leitura à direita'
+Painel de leitura	Mudar painel para direita, embaixo ou desligado	existe		https://support.microsoft.com/en-us/outlook/use-and-configure-the-reading-pane-to-preview-messages-in-outlook	R('por_painel'	'painel embaixo'
+Painel de leitura	Zoom da mensagem	existe		https://support.microsoft.com/en-us/outlook/use-and-configure-the-reading-pane-to-preview-messages-in-outlook	R('zoom_mais'	'zoom mais'
+Painel de leitura	Avançar a leitura com a barra de espaço	existe		https://support.microsoft.com/en-us/outlook/use-and-configure-the-reading-pane-to-preview-messages-in-outlook	R('rolar'	'espaço rola'
+Painel de leitura	Abrir mensagem em janela própria	existe		https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd	R('em_janela'	'comando da janela'
+Painel de leitura	Abrir várias janelas ao mesmo tempo	existe		https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd	R('em_janela'	'Enter abre'
+Painel de leitura	Procurar texto dentro da mensagem	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	R('localizar_msg'	localizar_msg
+Painel de leitura	Baixar anexo recebido	existe		https://support.microsoft.com/en-us/outlook/mail/open-save-and-edit-attachments-received-in-outlook	R('baixar_anexo'	'anexo'
+Painel de leitura	Ver anexo sem baixar	existe		https://support.microsoft.com/en-us/outlook/mail/open-save-and-edit-attachments-received-in-outlook	R('ver_anexo'	'ver_anexo'
+Painel de leitura	Baixar todos os anexos	existe		https://support.microsoft.com/en-us/outlook/mail/open-save-and-edit-attachments-received-in-outlook	R('baixar_todos'	'baixar_todos'
+Painel de leitura	Abrir anexo no programa do Windows	existe		https://support.microsoft.com/en-us/outlook/mail/open-save-and-edit-attachments-received-in-outlook	R('abrir_anexo'	'abrir_anexo'
+Painel de leitura	Tirar anexo de mensagem recebida	existe		https://support.microsoft.com/en-us/outlook/remove-or-delete-attachments-in-outlook	R('tirar_recebido'	'tirar anexo recebido'
+Painel de leitura	Arrastar mensagem ou anexo para a área de trabalho	existe		https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd	setData('DownloadURL'	'mensagem sai como arquivo: '
+Painel de leitura	Ver cabeçalhos completos da mensagem	existe		https://support.microsoft.com/en-us/outlook/view-internet-message-headers-in-outlook	R('propriedades'	hasText: 'Message-ID'
+Painel de leitura	Aviso de que respondeu ou encaminhou	existe		https://support.microsoft.com/en-us/outlook/reply-to-or-forward-an-email-message	Você encaminhou esta mensagem.	hasText: 'Você encaminhou'
+Painel de leitura	Bloquear imagens externas	existe		https://support.microsoft.com/en-us/outlook/block-or-unblock-automatic-picture-downloads-in-classic-outlook-email-messages	imagem externa bloqueada	'imagem externa bloqueada'
+Painel de leitura	Baixar imagens desta mensagem	existe	só quando a pessoa pede	https://support.microsoft.com/en-us/outlook/block-or-unblock-automatic-picture-downloads-in-classic-outlook-email-messages	cmd("imagens_baixar"	'um pedido'
+Painel de leitura	Sempre mostrar imagens de um remetente	existe		https://support.microsoft.com/en-us/outlook/block-or-unblock-automatic-picture-downloads-in-classic-outlook-email-messages	'imagens_sempre'	'nenhum pedido sai sozinho'
+Painel de leitura	Ver a importância da mensagem recebida	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	Importância alta	hasText: /importância alta/i
+Painel de leitura	Guardar remetente nos contatos	existe		https://support.microsoft.com/en-us/outlook/people/add-find-edit-or-delete-a-contact-in-outlook	R('guardar_contato'	'guardar contato'
+Painel de leitura	Leitura avançada	existe		https://support.microsoft.com/en-us/topic/open-immersive-reader-for-outlook-9249595c-4b9d-4f27-9f59-bc590a6152da	R('ler_avancado'	ler_avancado
+Painel de leitura	Ouvir a mensagem em voz alta	existe		https://support.microsoft.com/en-us/outlook/listen-to-your-outlook-email-messages	R('ouvir_msg'	'ouvir'
+Pastas	Pastas padrão	existe		https://support.microsoft.com/en-us/office/create-a-folder-or-subfolder-in-outlook-3d3120d4-3c0e-4fef-b396-89b68324eba6	("arquivo", "Arquivo Morto")	hasText: 'Arquivo Morto'
+Pastas	Criar pasta	existe		https://support.microsoft.com/en-us/office/create-a-folder-or-subfolder-in-outlook-3d3120d4-3c0e-4fef-b396-89b68324eba6	R('nova_pasta'	dlg({ v: 'Obras' })
+Pastas	Criar subpasta	existe		https://support.microsoft.com/en-us/office/create-a-folder-or-subfolder-in-outlook-3d3120d4-3c0e-4fef-b396-89b68324eba6	'Nova subpasta'	'subpasta'
+Pastas	Renomear pasta	existe		https://support.microsoft.com/en-us/outlook/working-with-message-folders-in-outlook-on-the-web	R('renomear_pasta'	dlg({ v: 'Reforma' })
+Pastas	Excluir pasta	existe		https://support.microsoft.com/en-us/outlook/working-with-message-folders-in-outlook-on-the-web	R('excluir_pasta'	excluir_pasta
+Pastas	Esvaziar lixeira e lixo eletrônico	existe		https://support.microsoft.com/en-us/outlook/empty-the-deleted-items-folder-in-outlook	R('esvaziar'	'esvaziar manda aos excluídos'
+Pastas	Excluir tudo de uma pasta comum	existe		https://support.microsoft.com/en-us/outlook/delete-all-email-messages-in-outlook	R('esvaziar'	'esvaziar manda aos excluídos'
+Pastas	Mover pasta para dentro de outra	existe		https://support.microsoft.com/en-us/outlook/working-with-message-folders-in-outlook-on-the-web	R('mover_pasta'	'mover pasta'
+Pastas	Mudar a ordem das pastas	existe		https://support.microsoft.com/en-us/outlook/mail/change-the-order-of-folders-in-the-folder-pane-in-outlook	R('pasta_sobe'	'subir pasta'
+Pastas	Ordenar pastas de A a Z	existe		https://support.microsoft.com/en-us/outlook/mail/change-the-order-of-folders-in-the-folder-pane-in-outlook	R('pastas_az'	'A a Z'
+Pastas	Pastas favoritas	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	R('pasta_favorita'	pasta_favorita
+Pastas	Ícone colorido na pasta	existe		https://support.microsoft.com/en-gb/outlook/mail/change-folder-colors	R('pasta_cor'	'cor da pasta'
+Pastas	Mudar o tamanho da área de favoritas	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	favs_altura	'altura dos favoritos fica guardada'
+Pastas	Soltar mensagem numa categoria das favoritas	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	R('cat_favorita'	'arrastar para categoria'
+Pastas	Sugerir pasta ao mover	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	const sugerirPasta	mover_para
+Pastas	Contador de não lidas na pasta	existe		https://support.microsoft.com/en-us/outlook/change-the-appearance-of-the-folder-pane	p["novos"] = json!	'contador de não lidas'
+Pastas	Minimizar ou esconder o painel de pastas	existe		https://support.microsoft.com/en-us/outlook/change-the-appearance-of-the-folder-pane	R('painel_pastas'	painel_pastas
+Pastas	Ver tamanho da pasta	existe		https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd	R('pasta_props'	hasText: /Tamanho: \d/
+Pastas	Limpeza da caixa: achar itens antigos ou grandes	existe		https://support.microsoft.com/en-us/outlook/manage-my-mailbox-size-in-outlook	R('achar_grandes'	vai('achar_grandes')
+Pastas	Mover arrastando para a pasta	existe		https://support.microsoft.com/en-us/outlook/mail/move-or-copy-an-item-to-another-folder-in-outlook	C.alvo(e, 'email'	'arrastar para a pasta'
+Pastas	Mover escolhendo a pasta	existe		https://support.microsoft.com/en-us/outlook/mail/move-or-copy-an-item-to-another-folder-in-outlook	R('mover_email'	'tecla copiar para pasta'); await k('Control+Shift+v')
+Pastas	Copiar mensagem para outra pasta	existe		https://support.microsoft.com/en-us/outlook/mail/move-or-copy-an-item-to-another-folder-in-outlook	R('copiar_email'	'tecla copiar para pasta'
+Organização	Arquivar com um clique	existe		https://support.microsoft.com/en-us/outlook/organize-your-inbox-with-archive-sweep-and-other-tools-in-outlook-on-the-web	R('arquivar'	'arquivar'
+Organização	Excluir mensagem	existe		https://support.microsoft.com/en-us/outlook/delete-all-email-messages-in-outlook	R('excluir_email'	await k('Delete'); await n(2)
+Organização	Excluir de vez com confirmação	existe		https://support.microsoft.com/en-us/outlook/empty-the-deleted-items-folder-in-outlook	R('excluir_ja'	'excluir de vez não passa pelos excluídos'
+Organização	Trazer de volta item excluído	existe		https://support.microsoft.com/en-us/outlook/mail/recover-and-restore-deleted-items-in-outlook	C.alvo(e, 'email'	'excluído volta'
+Organização	Desfazer	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	id: 'desfazer'	await k('Control+z'); await n(3)
+Organização	Recuperar o que já saiu da lixeira	existe		https://support.microsoft.com/en-us/outlook/mail/recover-and-restore-deleted-items-in-outlook	R('apagados_voltar'	'recuperar'
+Organização	Sinalizar mensagem	existe		https://support.microsoft.com/en-us/outlook/flag-email-messages-for-follow-up	R('sinalizar'	'Insert'
+Organização	Sinalizar com data	existe		https://support.microsoft.com/en-us/outlook/flag-email-messages-for-follow-up	R('sinalizar_para'	'sinal com data'
+Organização	Lembrete na mensagem sinalizada	existe		https://support.microsoft.com/en-us/outlook/flag-email-messages-for-follow-up	'ctrl+shift+g'	'tecla sinalizar com data'
+Organização	Marcar sinalização como concluída	existe		https://support.microsoft.com/en-us/outlook/flag-email-messages-for-follow-up	R('sinal_concluir'	'concluir'
+Organização	Texto próprio da sinalização	existe		https://support.microsoft.com/en-us/outlook/flag-email-messages-for-follow-up	email_sinalizar	texto: 'Ver', prazo
+Organização	Escolher a sinalização de um clique	existe		https://support.microsoft.com/en-us/outlook/flag-email-messages-for-follow-up	R('sinal_padrao'	'sinal padrão'
+Organização	Limpar por remetente (Varrer)	existe		https://support.microsoft.com/en-us/outlook/organize-your-inbox-with-archive-sweep-and-other-tools-in-outlook-on-the-web	R('varrer'	'guardar só a mais nova'
+Organização	Adiar mensagem para voltar depois	existe		https://support.microsoft.com/en-us/outlook/organize-your-inbox-with-archive-sweep-and-other-tools-in-outlook-on-the-web	R('adiar'	'adiada'
+Organização	Ignorar conversa	existe		https://support.microsoft.com/en-us/outlook/ignore-all-email-messages-in-a-conversation	R('ignorar'	'tecla ignorar conversa'
+Organização	Limpar mensagens repetidas da conversa, pasta ou subpastas	existe		https://support.microsoft.com/en-us/outlook/use-conversation-clean-up-to-delete-redundant-messages-in-outlook	R('limpar_conversas'	'fica a que tem tudo'
+Lixo eletrônico	Mandar para o lixo eletrônico	existe		https://support.microsoft.com/en-us/outlook/overview-of-the-junk-email-filter-in-classic-outlook	R('lixo'	dlg({ pasta: 'lixo' })
+Lixo eletrônico	Marcar como não é lixo	existe		https://support.microsoft.com/en-us/outlook/overview-of-the-junk-email-filter-in-classic-outlook	R('nao_lixo'	'não é lixo volta à Entrada'
+Lixo eletrônico	Filtro automático de lixo	existe		https://support.microsoft.com/en-us/outlook/overview-of-the-junk-email-filter-in-classic-outlook	fn suspeita	'filtro manda para o lixo'
+Lixo eletrônico	Nível de proteção do filtro	existe		https://support.microsoft.com/en-us/outlook/change-the-level-of-protection-in-the-junk-email-filter-in-outlook	'Só aceitar quem está na lista confiável'	'só confiáveis'
+Lixo eletrônico	Bloquear e desbloquear remetente ou domínio	existe		https://support.microsoft.com/en-us/outlook/mail/block-or-unblock-senders-in-outlook	R('bloquear'	'bloqueado vai para o lixo'
+Lixo eletrônico	Lista de remetentes e destinatários confiáveis	existe		https://support.microsoft.com/en-us/outlook/mail/add-recipients-to-the-safe-senders-list-in-outlook	'Confiáveis (um por linha)'	'confiar'
+Categorias	Pôr categoria na mensagem	existe		https://support.microsoft.com/en-us/outlook/mail/create-and-assign-color-categories-in-outlook	R('por_categoria'	'categoria pelo menu'
+Categorias	Criar categoria	existe		https://support.microsoft.com/en-us/outlook/mail/create-and-assign-color-categories-in-outlook	R('categoria_nova'	c.nome === 'Viagem'), 'nova'
+Categorias	Renomear categoria	existe		https://support.microsoft.com/en-us/outlook/mail/create-and-assign-color-categories-in-outlook	R('categoria_editar'	c.nome === 'Férias'), 'editar'
+Categorias	Trocar a cor da categoria	existe		https://support.microsoft.com/en-us/outlook/mail/create-and-assign-color-categories-in-outlook	R('categorias_cor'	'cor em lote'
+Categorias	Excluir categoria	existe		https://support.microsoft.com/en-us/outlook/mail/create-and-assign-color-categories-in-outlook	R('categoria_excluir'	'sai de tudo'
+Categorias	Ver mensagens de uma categoria	existe		https://support.microsoft.com/en-us/outlook/mail/create-and-assign-color-categories-in-outlook	R('abrir_categoria'	abrir_categoria
+Categorias	Categoria de um clique	existe		https://support.microsoft.com/en-us/outlook/mail/create-and-assign-color-categories-in-outlook	R('cat_um_clique'	'um clique'
+Categorias	Tecla de atalho para a categoria	existe		https://support.microsoft.com/en-us/outlook/mail/create-and-assign-color-categories-in-outlook	'Tecla de atalho'	'categoria pelo teclado'
+Categorias	Tirar todas as categorias de uma vez	existe		https://support.microsoft.com/en-us/outlook/mail/create-and-assign-color-categories-in-outlook	R('sem_categoria'	sem_categoria
+Categorias	Editar ou excluir várias categorias juntas	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	R('categorias_excluir'	'excluir marcadas'
+Busca	Buscar por palavra e remetente	existe		https://support.microsoft.com/en-us/office/learn-to-narrow-your-search-criteria-for-better-searches-in-outlook-d824d1e9-a255-4c8a-8553-276fb895a8da	fn ler_busca	de:loja oferta
+Busca	Buscar por destinatário ou assunto	existe		https://support.microsoft.com/en-us/office/learn-to-narrow-your-search-criteria-for-better-searches-in-outlook-d824d1e9-a255-4c8a-8553-276fb895a8da	"assunto" =>	assunto:
+Busca	Buscar em todas as pastas	existe		https://support.microsoft.com/en-us/outlook/find-a-message-or-item-with-instant-search	texto_todo	'achar do remetente em tudo'
+Busca	Buscar por cc e cco	existe		https://support.microsoft.com/en-us/office/learn-to-narrow-your-search-criteria-for-better-searches-in-outlook-d824d1e9-a255-4c8a-8553-276fb895a8da	"cco" => lista	'condição cco'
+Busca	Buscar por categoria	existe		https://support.microsoft.com/en-us/office/learn-to-narrow-your-search-criteria-for-better-searches-in-outlook-d824d1e9-a255-4c8a-8553-276fb895a8da	"categorias" =>	[{ categorias: ['*'] }, ['Beta']]
+Busca	Buscar por data ou período	existe		https://support.microsoft.com/en-us/office/learn-to-narrow-your-search-criteria-for-better-searches-in-outlook-d824d1e9-a255-4c8a-8553-276fb895a8da	"desde" =>	[{ desde: iso(-15) }, ['Beta', 'Gama']]
+Busca	Buscar por tamanho	existe		https://support.microsoft.com/en-us/office/learn-to-narrow-your-search-criteria-for-better-searches-in-outlook-d824d1e9-a255-4c8a-8553-276fb895a8da	"tam_min" =>	[{ tam_min: 20000 }, ['Beta']]
+Busca	Buscar por anexo e nome do anexo	existe		https://support.microsoft.com/en-us/office/learn-to-narrow-your-search-criteria-for-better-searches-in-outlook-d824d1e9-a255-4c8a-8553-276fb895a8da	"anexo" => lista	[{ anexo: ['nota'] }, ['Beta']]
+Busca	Buscar por não lida, sinalizada ou importância	existe		https://support.microsoft.com/en-us/office/learn-to-narrow-your-search-criteria-for-better-searches-in-outlook-d824d1e9-a255-4c8a-8553-276fb895a8da	"sinalizado" =>	[{ sinalizado: true }, ['Gama']]
+Busca	Buscar com E, OU, NÃO e aspas	existe		https://support.microsoft.com/en-us/office/learn-to-narrow-your-search-criteria-for-better-searches-in-outlook-d824d1e9-a255-4c8a-8553-276fb895a8da	enum No	q('de:ana OU de:beto', 2)
+Busca	Busca avançada em janela	existe		https://support.microsoft.com/en-us/outlook/find-a-message-or-item-with-instant-search	R('busca_avancada'	busca_avancada
+Busca	Buscar em arquivos de dados abertos	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	R('importar_pst'	'a mensagem é do arquivo de dados'
+Pastas de pesquisa	Pasta de pesquisa: não lidas	existe		https://support.microsoft.com/en-us/office/use-search-folders-to-find-messages-or-other-outlook-items-c1807038-01e4-475e-8869-0ccab0a56dc5	['nl', 'Não lidas'	faz('nl', null, ['Alfa', 'Gama'])
+Pastas de pesquisa	Pasta de pesquisa: sinalizadas	existe		https://support.microsoft.com/en-us/office/use-search-folders-to-find-messages-or-other-outlook-items-c1807038-01e4-475e-8869-0ccab0a56dc5	['sn', 'Sinalizadas'	faz('sn', null, ['Alfa'])
+Pastas de pesquisa	Pasta de pesquisa: não lidas ou sinalizadas	existe		https://support.microsoft.com/en-us/office/use-search-folders-to-find-messages-or-other-outlook-items-c1807038-01e4-475e-8869-0ccab0a56dc5	['ns', 'Não lidas ou sinalizadas'	faz('ns', null, ['Alfa', 'Gama'])
+Pastas de pesquisa	Pasta de pesquisa: importantes	existe		https://support.microsoft.com/en-us/office/use-search-folders-to-find-messages-or-other-outlook-items-c1807038-01e4-475e-8869-0ccab0a56dc5	['im', 'Importantes'	faz('im', null, ['Alfa'])
+Pastas de pesquisa	Pasta de pesquisa: de ou para certas pessoas	existe		https://support.microsoft.com/en-us/office/use-search-folders-to-find-messages-or-other-outlook-items-c1807038-01e4-475e-8869-0ccab0a56dc5	['pe', 'De ou para certas pessoas'	faz('pe', 'zoe', ['Beta'])
+Pastas de pesquisa	Pasta de pesquisa: só para mim	existe		https://support.microsoft.com/en-us/office/use-search-folders-to-find-messages-or-other-outlook-items-c1807038-01e4-475e-8869-0ccab0a56dc5	['se', 'Só para mim'	faz('se', null, ['Alfa'])
+Pastas de pesquisa	Pasta de pesquisa: por categoria	existe		https://support.microsoft.com/en-us/office/use-search-folders-to-find-messages-or-other-outlook-items-c1807038-01e4-475e-8869-0ccab0a56dc5	['ca', 'Com qualquer categoria'	faz('ca', null, ['Beta'])
+Pastas de pesquisa	Pasta de pesquisa: com anexos	existe		https://support.microsoft.com/en-us/office/use-search-folders-to-find-messages-or-other-outlook-items-c1807038-01e4-475e-8869-0ccab0a56dc5	['an', 'Com anexo'	faz('an', null, ['Beta'])
+Pastas de pesquisa	Pasta de pesquisa: grandes	existe		https://support.microsoft.com/en-us/office/use-search-folders-to-find-messages-or-other-outlook-items-c1807038-01e4-475e-8869-0ccab0a56dc5	['gr', 'Grandes'	faz('gr', '20', ['Beta'])
+Pastas de pesquisa	Pasta de pesquisa: antigas	existe		https://support.microsoft.com/en-us/office/use-search-folders-to-find-messages-or-other-outlook-items-c1807038-01e4-475e-8869-0ccab0a56dc5	['at', 'Antigas'	faz('at', '2', ['Alfa'])
+Pastas de pesquisa	Pasta de pesquisa: com certas palavras	existe		https://support.microsoft.com/en-us/office/use-search-folders-to-find-messages-or-other-outlook-items-c1807038-01e4-475e-8869-0ccab0a56dc5	['pa', 'Com certas palavras'	faz('pa', 'gama', ['Gama'])
+Pastas de pesquisa	Pasta de pesquisa com critério próprio	existe		https://support.microsoft.com/en-us/office/use-search-folders-to-find-messages-or-other-outlook-items-c1807038-01e4-475e-8869-0ccab0a56dc5	['li', 'Critério próprio'	faz('li', null, ['Gama'], { de: 'caio' })
+Pastas de pesquisa	Escolher pastas incluídas, renomear e excluir	existe		https://support.microsoft.com/en-us/office/use-search-folders-to-find-messages-or-other-outlook-items-c1807038-01e4-475e-8869-0ccab0a56dc5	R('pesquisa_editar'	'editar pesquisa'
+Regras	Criar regra	existe		https://support.microsoft.com/en-us/outlook/mail/manage-email-messages-by-using-rules-in-outlook	R('regra_nova'	(await rs()).length === 1, 'regra'
+Regras	Editar regra	existe		https://support.microsoft.com/en-us/outlook/mail/manage-email-messages-by-using-rules-in-outlook	R('regra_editar'	'exceção'
+Regras	Excluir regra	existe		https://support.microsoft.com/en-us/outlook/mail/manage-email-messages-by-using-rules-in-outlook	R('regra_excluir'	!(await rs()).length, 'excluir'
+Regras	Ligar e desligar regra	existe		https://support.microsoft.com/en-us/outlook/mail/manage-email-messages-by-using-rules-in-outlook	R('regra_ligar'	'desligada não roda'
+Regras	Rodar regras agora na Entrada	existe		https://support.microsoft.com/en-us/outlook/mail/manage-email-messages-by-using-rules-in-outlook	R('regras_aplicar'	iguais(m.categorias, ['c1']); }, 'rodar'
+Regras	Rodar regras em outra pasta	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	'Com as subpastas'	'com subpastas'
+Regras	Rodar regra em mensagem que chega	existe		https://support.microsoft.com/en-us/outlook/mail/manage-email-messages-by-using-rules-in-outlook	fn rodar_regras	'roda no que chega'
+Regras	Parar de processar outras regras	existe		https://support.microsoft.com/en-us/office/edit-or-fix-a-broken-rule-in-outlook-e1847992-8aa1-4158-8e24-ad043decf1eb	sim(r, "parar")	'parar de processar regras'
+Regras	Exceções na regra	existe		https://support.microsoft.com/en-us/outlook/mail/manage-email-messages-by-using-rules-in-outlook	r["exceto"]	'exceto não pega'
+Regras	Criar regra a partir de uma mensagem	existe		https://support.microsoft.com/en-us/outlook/mail/manage-email-messages-by-using-rules-in-outlook	R('regra_da_mensagem'	'regra pela mensagem, rodada na hora'
+Regras	Mudar a ordem das regras	existe		https://support.microsoft.com/en-us/outlook/mail/manage-email-messages-by-using-rules-in-outlook	R('org_subir'	'subir'
+Regras	Condição: de, para, assunto ou texto	existe		https://support.microsoft.com/en-us/office/edit-or-fix-a-broken-rule-in-outlook-e1847992-8aa1-4158-8e24-ad043decf1eb	fn uma(c: &Ctx	[{ texto: ['beta', 'orçamento'] }, ['Beta', 'Gama']]
+Regras	Condição: tem anexo	existe		https://support.microsoft.com/en-us/office/edit-or-fix-a-broken-rule-in-outlook-e1847992-8aa1-4158-8e24-ad043decf1eb	"com_anexo" =>	[{ com_anexo: true }, ['Beta']]
+Regras	Ação: mover, pôr categoria e marcar como lida	existe		https://support.microsoft.com/en-us/outlook/mail/manage-email-messages-by-using-rules-in-outlook	"mover" =>	iguais(m.categorias, ['c1']); }, 'rodar'
+Regras	Ação: sinalizar	existe		https://support.microsoft.com/en-us/office/edit-or-fix-a-broken-rule-in-outlook-e1847992-8aa1-4158-8e24-ad043decf1eb	"sinalizar" => sinalizar	'sinalizar, importância e fixar'
+Regras	Condição: meu nome em Para, em Cc ou só para mim	existe		https://support.microsoft.com/en-us/office/edit-or-fix-a-broken-rule-in-outlook-e1847992-8aa1-4158-8e24-ad043decf1eb	"so_eu" =>	[{ so_eu: true }, ['Alfa']]
+Regras	Condição: texto no cabeçalho	existe		https://support.microsoft.com/en-us/office/edit-or-fix-a-broken-rule-in-outlook-e1847992-8aa1-4158-8e24-ad043decf1eb	"cabecalho" => lista	[{ cabecalho: ['X-Campanha: verao'] }, ['Alfa']]
+Regras	Condição: recebida entre datas	existe		https://support.microsoft.com/en-us/office/edit-or-fix-a-broken-rule-in-outlook-e1847992-8aa1-4158-8e24-ad043decf1eb	"ate" =>	[{ ate: iso(-15) }, ['Alfa']]
+Regras	Condição: tamanho da mensagem	existe		https://support.microsoft.com/en-us/office/edit-or-fix-a-broken-rule-in-outlook-e1847992-8aa1-4158-8e24-ad043decf1eb	"tam_max" =>	[{ tam_max: 20000 }, ['Alfa', 'Gama']]
+Regras	Condição: importância ou sensibilidade	existe		https://support.microsoft.com/en-us/office/edit-or-fix-a-broken-rule-in-outlook-e1847992-8aa1-4158-8e24-ad043decf1eb	"sensibilidade" =>	[{ sensibilidade: 'confidencial' }, ['Gama']]
+Regras	Ação: tocar som	existe		https://support.microsoft.com/en-us/office/edit-or-fix-a-broken-rule-in-outlook-e1847992-8aa1-4158-8e24-ad043decf1eb	tocar('regra')	'regra toca som'
+Regras	Ação: mostrar alerta	existe		https://support.microsoft.com/en-us/office/edit-or-fix-a-broken-rule-in-outlook-e1847992-8aa1-4158-8e24-ad043decf1eb	r.alertas	getByText('Chegou a que você espera')
+Regras	Condição: categoria ou menção a mim	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	"mencionado" =>	[{ mencionado: true }, ['Gama']]
+Regras	Ação: tirar categorias	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	"tirar_categorias" =>	'tirar categorias e marcar como lida'
+Regras	Ação: excluir ou excluir de vez	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	"excluir_ja" =>	'ação excluir de vez'
+Regras	Ligar ou excluir várias regras juntas	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	R('regras_ligar'	'ligar marcadas'
+Regras	Importar e exportar regras no arquivo .rwz	inviavel	o .rwz só abre no Outlook clássico e não há especificação pública; no lugar, as regras saem e entram por arquivo .json próprio (pronto e testado)	https://support.microsoft.com/en-us/outlook/mail/import-or-export-a-set-of-rules-in-classic-outlook		
+Regras	Regra que encaminha ou redireciona sozinha	existe		https://support.microsoft.com/en-us/outlook/mail/use-rules-to-automatically-forward-messages	"encaminhar_ja"	'conteúdo e aviso de automática'
+Regras	Regra que responde com modelo	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	"responder_ja"	'uma por dia, e nunca para resposta automática'
+Etapas rápidas	Etapas rápidas prontas	existe		https://support.microsoft.com/en-us/office/automate-common-or-repetitive-tasks-with-quick-steps-in-outlook-b184f89f-3738-4562-96de-c0244ea830f2	R('etapas_prontas'	'voltar às prontas'
+Etapas rápidas	Criar etapa rápida com várias ações	existe		https://support.microsoft.com/en-us/office/automate-common-or-repetitive-tasks-with-quick-steps-in-outlook-b184f89f-3738-4562-96de-c0244ea830f2	R('etapa_nova'	'rodar etapa'
+Etapas rápidas	Editar, copiar e excluir etapa rápida	existe		https://support.microsoft.com/en-us/office/automate-common-or-repetitive-tasks-with-quick-steps-in-outlook-b184f89f-3738-4562-96de-c0244ea830f2	R('etapa_copiar'	e.nome === 'Resposta (cópia)'), 'copiar'
+Etapas rápidas	Mudar a ordem das etapas rápidas	existe		https://support.microsoft.com/en-us/office/automate-common-or-repetitive-tasks-with-quick-steps-in-outlook-b184f89f-3738-4562-96de-c0244ea830f2	ordenavel('etapas'	org_subir
+Etapas rápidas	Atalho de teclado da etapa rápida	existe		https://support.microsoft.com/en-us/office/automate-common-or-repetitive-tasks-with-quick-steps-in-outlook-b184f89f-3738-4562-96de-c0244ea830f2	R('etapa_tecla'	'etapa pelo teclado'
+Etapas rápidas	Etapa rápida: mover e marcar como lida	existe		https://support.microsoft.com/en-us/office/automate-common-or-repetitive-tasks-with-quick-steps-in-outlook-b184f89f-3738-4562-96de-c0244ea830f2	"mover" =>	'rodar etapa'
+Etapas rápidas	Etapa rápida: responder e excluir	existe		https://support.microsoft.com/en-us/office/automate-common-or-repetitive-tasks-with-quick-steps-in-outlook-b184f89f-3738-4562-96de-c0244ea830f2	"responder" | "responder_todos"	vai('etapa', g.id); await page.locator('.compor')
+Etapas rápidas	Etapa rápida: criar tarefa ou evento da mensagem	existe		https://support.microsoft.com/en-us/office/automate-common-or-repetitive-tasks-with-quick-steps-in-outlook-b184f89f-3738-4562-96de-c0244ea830f2	"evento" =>	'etapa cria evento'
+Etapas rápidas	Etapa rápida que usa modelo	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	"modelo" =>	'etapa usa modelo'
+Calendário: visões	Ver por dia	existe		https://support.microsoft.com/en-us/outlook/calendar/change-how-you-view-your-outlook-calendar	'v_' +	vai('v_dia'); await hd(1)
+Calendário: visões	Ver por semana de trabalho	existe		https://support.microsoft.com/en-us/outlook/calendar/change-how-you-view-your-outlook-calendar	util: ['Semana de trabalho'	vai('v_util'); await hd(5)
+Calendário: visões	Ver por semana	existe		https://support.microsoft.com/en-us/outlook/calendar/change-how-you-view-your-outlook-calendar	semana:	vai('v_semana'); await hd(7)
+Calendário: visões	Ver por mês	existe		https://support.microsoft.com/en-us/outlook/calendar/change-how-you-view-your-outlook-calendar	const mes = 	page.locator('.cmes').waitFor()
+Calendário: visões	Ver em lista	existe		https://support.microsoft.com/en-us/outlook/create-change-or-customize-a-view-in-outlook	const lista = evs	page.locator('.clista .li')
+Calendário: visões	Escolher quantos dias aparecem	existe		https://support.microsoft.com/en-us/outlook/calendar/change-how-you-view-your-outlook-calendar	R('ver_dias'	vai('ver_dias', 2); await hd(2)
+Calendário: visões	Visão de agendamento lado a lado na horizontal	existe		https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd	const agendamento	'uma linha por calendário'
+Calendário: visões	Ir para hoje	existe		https://support.microsoft.com/en-us/outlook/calendar/change-how-you-view-your-outlook-calendar	R('cal_hoje'	vai('cal_hoje'); await dia(h)
+Calendário: visões	Avançar e voltar no calendário	existe		https://support.microsoft.com/en-us/outlook/calendar/change-how-you-view-your-outlook-calendar	R('cal_antes'	'avança'
+Calendário: visões	Mini calendário do mês	existe		https://support.microsoft.com/en-us/outlook/calendar/change-how-you-view-your-outlook-calendar	R('mini_antes'	'mês pequeno'
+Calendário: visões	Mudar a escala de tempo	existe		https://support.microsoft.com/en-us/outlook/calendar/change-the-calendar-time-scale-in-outlook	R('por_escala'	'escala de 60'
+Calendário: visões	Mostrar segundo e terceiro fuso horário	existe		https://support.microsoft.com/en-us/outlook/getstarted/manage-time-zone-settings-in-outlook	'Terceiro fuso'	'três colunas de hora'
+Calendário: visões	Trocar o fuso do calendário	existe		https://support.microsoft.com/en-us/outlook/getstarted/manage-time-zone-settings-in-outlook	R('fusos'	'hora em Tóquio'
+Calendário: visões	Números das semanas	existe		https://support.microsoft.com/en-us/office/turn-on-or-off-week-numbers-in-month-view-and-the-date-navigator-for-outlook-194c16b6-c0be-4aad-a84a-2ad00f174e58	'Mostrar o número da semana'	page.locator('.nsem'
+Calendário: visões	Escolher como começa a primeira semana do ano	existe		https://support.microsoft.com/en-us/outlook/calendar-settings-in-outlook-on-the-web	export const numSemana	'primeira semana do ano'
+Calendário: visões	Clima no calendário	existe	desligado até a pessoa escolher a cidade	https://support.microsoft.com/en-us/outlook/calendar-settings-in-outlook-on-the-web	'clima_tirar'	'nada antes de escolher o lugar'
+Calendário: visões	Primeiro dia da semana	existe		https://support.microsoft.com/en-us/outlook/calendar-settings-in-outlook-on-the-web	export const inicioSem	'semana começa em '
+Calendário: visões	Horário de expediente	existe		https://support.microsoft.com/en-us/outlook/calendar-settings-in-outlook-on-the-web	'Começo do expediente (hora)'	'expediente na grade'
+Calendário: visões	Escolher os dias de trabalho	existe		https://support.microsoft.com/en-us/outlook/calendar-settings-in-outlook-on-the-web	'Dias de trabalho'	'dias de trabalho'
+Calendário: visões	Cor de fundo do calendário	existe		https://support.microsoft.com/en-us/outlook/change-the-background-color-of-your-calendar	'Cor de fundo do calendário'	'cor de fundo'
+Calendário: visões	Cor automática por regra no calendário	existe		https://support.microsoft.com/en-us/outlook/use-conditional-formatting-to-give-your-calendar-a-visual-refresh	R('cores_regra'	'cor pela regra'
+Calendário: visões	Calendários lado a lado	existe		https://support.microsoft.com/en-us/outlook/calendar/view-multiple-calendars-at-the-same-time-in-outlook	'modo_lado'	'cada um na sua coluna'
+Calendário: visões	Sobrepor calendários em abas	existe		https://support.microsoft.com/en-us/outlook/calendar/view-multiple-calendars-at-the-same-time-in-outlook	R('cal_sobrepor'	'só o da aba'
+Calendário: visões	Ver vários calendários juntos	existe		https://support.microsoft.com/en-us/outlook/calendar/view-multiple-calendars-at-the-same-time-in-outlook	R('cal_mostrar'	!(await um('Casa')).visivel, 'ocultar'
+Calendário: visões	Fichas do evento com várias categorias	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	R('ev_cat'	'as duas na ficha'
+Calendário: eventos	Criar evento com título, local e horário	existe		https://support.microsoft.com/en-us/outlook/create-or-schedule-an-appointment	R('novo_evento'	'evento gravado'
+Calendário: eventos	Mostrar como livre, ocupado, provisório ou ausente	existe		https://support.microsoft.com/en-us/outlook/create-or-schedule-an-appointment	['provisorio', 'Provisório']	'ocupado'
+Calendário: eventos	Mostrar como trabalhando em outro lugar	existe		https://support.microsoft.com/en-us/outlook/create-or-schedule-an-appointment	['fora', 'Trabalhando em outro lugar']	hasText: 'Duas' }).waitFor()
+Calendário: eventos	Evento de dia inteiro	existe		https://support.microsoft.com/en-us/outlook/create-or-schedule-an-appointment	'Dia inteiro'	'clique duplo no topo é dia inteiro'
+Calendário: eventos	Evento particular	existe		https://support.microsoft.com/en-us/outlook/calendar/make-an-appointment-or-meeting-private	R('ev_privado'	assert(e.privado && e.presencial
+Calendário: eventos	Categoria no evento	existe		https://support.microsoft.com/en-us/outlook/training/use-calendar-categories-and-reminders-in-outlook	R('ev_categoria'	'campos'
+Calendário: eventos	Descrição do evento	existe		https://support.microsoft.com/en-us/outlook/create-or-schedule-an-appointment	'Descrição'	<b>Levar capacete<\/b>
+Calendário: eventos	Datas escritas por extenso nos campos	existe		https://support.microsoft.com/en-us/outlook/create-or-schedule-an-appointment	'Data por extenso'	'data por extenso'
+Calendário: eventos	Criar evento a partir de mensagem	existe		https://support.microsoft.com/en-us/outlook/create-or-schedule-an-appointment	R('criar_evento'	vai('criar_evento')
+Calendário: eventos	Criar evento escrevendo uma frase	existe		https://support.microsoft.com/en-us/outlook/create-or-schedule-an-appointment	R('rapido'	'rápido'
+Calendário: eventos	Anexar arquivo ao evento	existe		https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd	R('anexar_evento'	c('anexar_evento')
+Calendário: eventos	Escolher vários eventos ao mesmo tempo	existe		https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd	R('ev_todos'	'excluir em lote'
+Calendário: eventos	Recortar, copiar e colar evento	existe		https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd	R('ev_colar'	'recortar e colar'
+Calendário: eventos	Fuso próprio no começo e no fim do evento	existe		https://support.microsoft.com/en-us/outlook/getstarted/manage-time-zone-settings-in-outlook	'Fuso do começo'	e.fuso_inicio === 'Asia/Tokyo'
+Calendário: eventos	Duplicar evento	existe		https://support.microsoft.com/en-us/outlook/calendar/add-your-out-of-office-event-to-the-outlook-calendar-of-others	R('ev_duplicar'	'duplicar'
+Calendário: eventos	Copiar evento arrastando com Ctrl	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	v.ctrlKey	'Ctrl+arrastar copia'
+Calendário: eventos	Mudar o título direto na grade	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	const renomear	'mudar o título na grade'
+Calendário: eventos	Ver .ics solto no calendário antes de importar	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	R('ver_ics'	'ver não importa'
+Calendário: eventos	Criar evento arrastando na grade	existe		https://support.microsoft.com/en-us/outlook/create-or-schedule-an-appointment	const criar = (c, d, cal)	'criar arrastando'
+Calendário: eventos	Criar evento com clique duplo	existe		https://support.microsoft.com/en-us/outlook/create-or-schedule-an-appointment	c.addEventListener('dblclick'	'clique duplo no horário'
+Calendário: eventos	Mover evento arrastando	existe		https://support.microsoft.com/en-us/outlook/create-or-schedule-an-appointment	const mexer = (b, e, c)	'mover 2 h'
+Calendário: eventos	Mudar duração arrastando a borda	existe		https://support.microsoft.com/en-us/outlook/create-or-schedule-an-appointment	const estica	'esticar 1 h'
+Calendário: eventos	Mudar de dia arrastando no mês	existe		https://support.microsoft.com/en-us/outlook/create-or-schedule-an-appointment	const receber	'arrastar no mês'
+Calendário: eventos	Excluir evento	existe		https://support.microsoft.com/en-us/outlook/create-or-schedule-an-appointment	R('evento_excluir'	'tecla excluir evento'
+Calendário: eventos	Repetir por semana nos dias escolhidos	existe		https://support.microsoft.com/en-us/outlook/create-or-schedule-an-appointment	FREQ=WEEKLY;BYDAY=	'FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=5', 'regra'
+Calendário: eventos	Repetir por dia, mês ou ano	existe		https://support.microsoft.com/en-us/outlook/create-or-schedule-an-appointment	FREQ=YEARLY	'todo ano'
+Calendário: eventos	Mudar só uma ocorrência	existe		https://support.microsoft.com/en-us/outlook/create-or-schedule-an-appointment	'Só esta ocorrência'	'só esta'
+Calendário: eventos	Mudar esta e as próximas	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	'Esta e as próximas'	'esta e as próximas'
+Calendário: eventos	Excluir a série inteira	existe		https://support.microsoft.com/en-us/outlook/create-or-schedule-an-appointment	'A série toda'	'excluir série'
+Calendário: eventos	Buscar eventos	existe		https://support.microsoft.com/en-us/outlook/training/search-for-calendar-items-in-outlook	'Buscar eventos'	getByLabel('Buscar eventos').fill('sala')
+Calendário: eventos	Duração padrão dos eventos	existe		https://support.microsoft.com/en-us/outlook/calendar-settings-in-outlook-on-the-web	'Duração padrão do evento (minutos)'	'duração padrão'
+Calendário: eventos	Terminar ou começar eventos mais cedo	existe		https://support.microsoft.com/en-us/outlook/calendar-settings-in-outlook-on-the-web	'Deixar folga entre eventos'	'termina mais cedo'
+Calendário: eventos	Apagar eventos repetidos	existe		https://support.microsoft.com/en-us/outlook/delete-duplicate-calendar-items	R('cal_repetidos'	'tirar repetidos'
+Calendário: eventos	Marcar evento como presencial	existe		https://support.microsoft.com/en-us/office/schedule-in-person-events-in-outlook-956ae899-096e-419d-b812-a515d0710611	'Presencial'	assert(e.privado && e.presencial
+Calendário: eventos	Convidados no evento	existe		https://support.microsoft.com/en-us/office/save-a-meeting-invite-as-a-draft-in-outlook-7a0bc039-48b6-4c01-9fdb-5e309da5a795	R('ev_convite'	'convite'
+Calendário: lembretes	Lembrete no evento	existe		https://support.microsoft.com/en-us/outlook/calendar/add-or-delete-notifications-or-reminders-in-outlook	'Lembrete'	'lembrete padrão'
+Calendário: lembretes	Janela de lembretes	existe		https://support.microsoft.com/en-us/outlook/turn-off-or-postpone-a-reminder	class: 'lem'	'dois no motor'
+Calendário: lembretes	Adiar lembrete	existe		https://support.microsoft.com/en-us/outlook/turn-off-or-postpone-a-reminder	'Adiar por'	'adiado'
+Calendário: lembretes	Dispensar lembrete	existe		https://support.microsoft.com/en-us/outlook/turn-off-or-postpone-a-reminder	R('lem_dispensar'	'dispensado'
+Calendário: lembretes	Dispensar todos os lembretes	existe		https://support.microsoft.com/en-us/outlook/turn-off-or-postpone-a-reminder	R('lem_todos'	'dispensar todos'
+Calendário: lembretes	Lembrete padrão dos eventos novos	existe		https://support.microsoft.com/en-us/outlook/calendar-settings-in-outlook-on-the-web	'Lembrete padrão dos eventos'	'lembrete padrão'
+Calendário: lembretes	Som do lembrete	existe		https://support.microsoft.com/en-us/outlook/outlook-options-advanced	'Som no lembrete'	'som do lembrete desligado'
+Calendário: lembretes	Lembretes por cima das outras janelas	existe		https://support.microsoft.com/en-us/outlook/outlook-options-advanced	topo: true	'lembrete por cima das outras janelas'
+Calendário: lembretes	Dispensar sozinho lembretes de eventos passados	existe		https://support.microsoft.com/en-us/outlook/outlook-options-advanced	'Dispensar sozinho lembretes de eventos que já passaram'	'dispensa o que já passou'
+Calendário: lembretes	Aviso do calendário com o app fechado	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	fn talvez()	aviso com o app fechado
+Calendário: vários	Criar outro calendário	existe		https://support.microsoft.com/en-us/outlook/calendar/create-additional-calendars	R('cal_novo'	'calendário'
+Calendário: vários	Mostrar e ocultar calendário	existe		https://support.microsoft.com/en-us/outlook/calendar/view-multiple-calendars-at-the-same-time-in-outlook	R('cal_mostrar'	!(await um('Casa')).visivel, 'ocultar'
+Calendário: vários	Renomear calendário	existe		https://support.microsoft.com/en-us/outlook/working-with-multiple-calendars-in-outlook-on-the-web	R('cal_editar'	cor === '#ff8800', 'editar'
+Calendário: vários	Trocar a cor do calendário	existe		https://support.microsoft.com/en-us/outlook/change-the-background-color-of-your-calendar	R('cal_editar'	'cor do calendário no evento'
+Calendário: vários	Excluir calendário	existe		https://support.microsoft.com/en-US/Outlook/calendar/delete-a-calendar-in-outlook	R('cal_excluir'	'excluir calendário'
+Calendário: vários	Agrupar calendários	existe		https://support.microsoft.com/en-us/outlook/working-with-multiple-calendars-in-outlook-on-the-web	R('grupo_mostrar'	'mostrar o grupo'
+Calendário: vários	Ordenar calendários de A a Z	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	R('cals_az'	'de A a Z'
+Calendário: vários	Feriados do país	existe		https://support.microsoft.com/en-us/outlook/calendar/add-holidays-to-your-calendar-in-outlook	R('feriados'	'feriados'
+Calendário: vários	Feriados próprios por arquivo .hol	existe		https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd	R('importar_hol'	'.hol'
+Calendário: vários	Calendário de aniversários	existe		https://support.microsoft.com/en-us/outlook/calendar/add-a-birthday-calendar-and-reminder-in-outlook	Aniversário de	'aniversário no calendário'
+Contatos	Criar contato	existe		https://support.microsoft.com/en-us/outlook/create-view-and-edit-contacts-and-contact-lists-in-outlook	R('novo_contato'	await p('Endereço 1'
+Contatos	Editar empresa, cargo, e-mails, telefones e notas	existe		https://support.microsoft.com/en-us/outlook/create-view-and-edit-contacts-and-contact-lists-in-outlook	'empresa'	await p('Anotações', 'linha 1
+Contatos	Excluir contato	existe		https://support.microsoft.com/en-us/outlook/people/add-find-edit-or-delete-a-contact-in-outlook	R('excluir_contato'	(await cs()).length === 2, 'excluir'
+Contatos	Favoritar contato	existe		https://support.microsoft.com/en-us/outlook/people/manage-contacts-in-outlook	R('favoritar'	'favorito'
+Contatos	Categoria no contato	existe		https://support.microsoft.com/en-us/outlook/people/manage-contacts-in-outlook	R('contato_categoria'	(await cs({ categoria: 'c2' })).length === 1
+Contatos	Buscar contato	existe		https://support.microsoft.com/en-us/outlook/people/add-find-edit-or-delete-a-contact-in-outlook	'Buscar contatos'	getByLabel('Buscar contatos')
+Contatos	Escrever para o contato	existe		https://support.microsoft.com/en-us/outlook/create-view-and-edit-contacts-and-contact-lists-in-outlook	R('escrever_para'	'escrever para'
+Contatos	Foto do contato	existe		https://support.microsoft.com/en-au/office/add-or-change-a-contact-picture-71805caf-3072-4612-8166-79e7a4c4d5d6	R('por_foto'	'foto'
+Contatos	Mais campos: apelido, departamento, cônjuge e datas	existe		https://support.microsoft.com/en-us/office/profile-cards-in-microsoft-365-e80f931f-5fc4-4a59-ba6e-c1e35a85b501	'conjuge'	'bodas'
+Contatos	Vários telefones e endereços com tipo	existe		https://support.microsoft.com/en-us/office/profile-cards-in-microsoft-365-e80f931f-5fc4-4a59-ba6e-c1e35a85b501	Tipo de	'tipo do telefone'
+Contatos	Ordenar por nome, sobrenome, empresa ou recentes	existe		https://support.microsoft.com/en-us/outlook/people/manage-contacts-in-outlook	'Ordenar contatos'	'por empresa'
+Contatos	Escolher colunas da lista de contatos	existe		https://support.microsoft.com/en-us/outlook/people/manage-contacts-in-outlook	R('contato_colunas'	'coluna fora'
+Contatos	Escolher como o nome é arquivado	existe		https://support.microsoft.com/en-us/outlook/people/manage-contacts-in-outlook	R('contato_arquivar_como'	contato_arquivar_como
+Contatos	Índice de letras	existe		https://support.microsoft.com/en-us/outlook/create-view-and-edit-contacts-and-contact-lists-in-outlook	R('ir_letra'	'ir_letra', 'Z'
+Contatos	Juntar contatos da mesma pessoa	existe		https://support.microsoft.com/en-us/outlook/create-view-and-edit-contacts-and-contact-lists-in-outlook	R('juntar_contatos'	'juntar num só'
+Contatos	Mudar a visão dos contatos	existe		https://support.microsoft.com/en-us/outlook/create-view-and-edit-contacts-and-contact-lists-in-outlook	'ct_lista'	vai('ct_lista')
+Contatos	Achar e juntar contatos repetidos	existe		https://support.microsoft.com/en-gb/office/resolve-or-delete-duplicate-contacts-0fa9c0a0-499a-48ab-b818-4e6463ccb9fa?ui=en-us&rs=en-gb&ad=gb	R('achar_repetidos'	'juntar repetidos'
+Contatos	Recuperar contato excluído	existe		https://support.microsoft.com/en-us/outlook/people/restore-or-recover-a-deleted-contact-in-outlook	R('apagados_voltar'	'contato recuperado'
+Contatos	Pastas de contatos	existe		https://support.microsoft.com/en-us/outlook/people/manage-contacts-in-outlook	R('cpasta_nova'	'mover para a pasta'
+Contatos	Cartão de visita: ver e editar o desenho	existe		https://support.microsoft.com/en-us/outlook/create-and-share-contacts-as-electronic-business-cards	R('cartao_editar'	'cartão desenhado'
+Contatos	Pôr cartão de visita na assinatura	existe		https://support.microsoft.com/en-us/outlook/create-and-share-contacts-as-electronic-business-cards	R('cartao_assinatura'	'cartão na assinatura'
+Contatos	Encaminhar contato como vCard	existe		https://support.microsoft.com/en-us/office/share-contacts-as-vcards-ee4f63f4-94f9-4861-8340-4517590d9459	R('enviar_vcard'	'enviar como cartão'
+Contatos	Excluir vários contatos juntos	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	R('cts_todos'	'excluir vários contatos de uma vez'
+Contatos	Criar lista de contatos	existe		https://support.microsoft.com/en-us/office/create-a-contact-group-or-distribution-list-in-outlook-for-pc-88ff6c60-0a1d-4b54-8c9d-9e1a71bc3023	R('lista_nova'	'lista com os marcados'
+Contatos	Pôr contato na lista	existe		https://support.microsoft.com/en-us/office/create-a-contact-group-or-distribution-list-in-outlook-for-pc-88ff6c60-0a1d-4b54-8c9d-9e1a71bc3023	R('na_lista'	'na lista'
+Contatos	Tirar contato da lista	existe		https://support.microsoft.com/en-us/office/create-a-contact-group-or-distribution-list-in-outlook-for-pc-88ff6c60-0a1d-4b54-8c9d-9e1a71bc3023	R('tirar_da_lista'	'tirar da lista'
+Contatos	Renomear lista	existe		https://support.microsoft.com/en-us/office/create-a-contact-group-or-distribution-list-in-outlook-for-pc-88ff6c60-0a1d-4b54-8c9d-9e1a71bc3023	R('lista_editar'	'renomear lista'
+Contatos	Excluir lista	existe		https://support.microsoft.com/en-us/office/create-a-contact-group-or-distribution-list-in-outlook-for-pc-88ff6c60-0a1d-4b54-8c9d-9e1a71bc3023	R('lista_excluir'	'excluir lista'
+Tarefas	Criar tarefa dentro do app	existe		https://support.microsoft.com/en-us/outlook/calendar/create-tasks-with-to-do-in-outlook	R('tf_nova'	'nova completa'
+Tarefas	Tarefa com início, prazo, estado, prioridade e % concluída	existe		https://support.microsoft.com/en-us/outlook/assign-and-track-tasks-in-classic-outlook	'Quanto já foi feito'	'prioridade'
+Tarefas	Tarefa que se repete	existe		https://support.microsoft.com/en-us/outlook/assign-and-track-tasks-in-classic-outlook	cmd("tarefas"	'a próxima aparece no dia seguinte'
+Tarefas	Lembrete da tarefa	existe		https://support.microsoft.com/en-us/outlook/calendar/manage-tasks-with-to-do-in-outlook	lembrete_resolver	titulo: 'Tarefa agora', lembrete
+Tarefas	Etapas dentro da tarefa	existe		https://support.microsoft.com/en-us/outlook/calendar/manage-tasks-with-to-do-in-outlook	R('tf_etapa_feita'	'etapa feita'
+Tarefas	Categoria, nota e arquivo na tarefa	existe		https://support.microsoft.com/en-us/outlook/calendar/manage-tasks-with-to-do-in-outlook	R('tf_anexar'	'baixar arquivo'
+Tarefas	Listas próprias de tarefas	existe		https://support.microsoft.com/en-us/outlook/calendar/manage-tasks-with-to-do-in-outlook	R('tf_lista_nova'	'duplicar lista'
+Tarefas	Listas inteligentes	existe		https://support.microsoft.com/en-us/outlook/calendar/manage-tasks-with-to-do-in-outlook	const FIXAS	(await uma('Ligar')).importante, 'importante'
+Tarefas	Ver mensagens sinalizadas como tarefas	existe		https://support.microsoft.com/en-us/outlook/calendar/manage-tasks-with-to-do-in-outlook	T.sinais	'concluir sinal'
+Tarefas	Ordenar tarefas	existe		https://support.microsoft.com/en-us/outlook/calendar/manage-tasks-with-to-do-in-outlook	'Ordenar tarefas'	'por prazo'
+Tarefas	Meu Dia ao lado do e-mail e do calendário	existe		https://support.microsoft.com/en-us/outlook/calendar/use-my-day-with-to-do-in-outlook	R('barra'	'só o Meu Dia'
+Tarefas	Arrastar mensagem para criar tarefa	existe		https://support.microsoft.com/en-us/outlook/calendar/drag-a-message-to-create-a-task	cmd("tarefa_do_email"	'mensagem arrastada vira tarefa'
+Tarefas	Arrastar tarefa para o calendário	existe		https://support.microsoft.com/en-US/Outlook/calendar/drag-a-task-to-your-calendar-with-to-do-in-outlook	C.alvo(c, 'tarefa'	'tarefa vira evento'
+Tarefas	Barra de pendências	existe		https://support.microsoft.com/en-us/outlook/create-and-view-tasks-with-to-do-bar-in-classic-outlook	R('barra'	'criar na barra'
+Tarefas	Lista diária de tarefas embaixo do calendário	existe		https://support.microsoft.com/en-us/outlook/create-and-view-tasks-with-to-do-bar-in-classic-outlook	R('tarefas_dia'	'nova na faixa'
+Tarefas	Escolher o que a barra mostra	existe		https://support.microsoft.com/en-us/office/customize-the-to-do-bar-in-classic-outlook-1ca75cf8-6bfb-4ccb-8efc-7ee5831aef8d	R('barra_partes'	vai('barra_partes')
+Tarefas	Visões de tarefas	existe		https://support.microsoft.com/en-us/office/view-your-tasks-2146bc92-2d5c-407f-a619-2b2e372b2ca2	'Visão de tarefas'	'atrasadas'
+Tarefas	Atribuir tarefa a outra pessoa e receber o andamento	existe		https://support.microsoft.com/en-us/outlook/assign-and-track-tasks-in-classic-outlook	cmd("tarefa_atribuir"	'avisa que terminou'
+Anotações	Criar anotação	existe		https://support.microsoft.com/en-us/outlook/create-a-note-in-classic-outlook-for-windows	R('nova_nota'	'salva sozinha'
+Anotações	Abrir e editar anotação em janelinha	existe		https://support.microsoft.com/en-us/outlook/create-a-note-in-classic-outlook-for-windows	R('nota_abrir'	'arrastar a janelinha'
+Anotações	Cor ou categoria da anotação	existe		https://support.microsoft.com/en-us/outlook/create-a-note-in-classic-outlook-for-windows	R('nota_cor'	'Verde'
+Anotações	Ver anotações em ícones ou lista	existe		https://support.microsoft.com/en-us/outlook/create-a-note-in-classic-outlook-for-windows	R('notas_lista'	vai('notas_lista')
+Anotações	Excluir anotação	existe		https://support.microsoft.com/en-us/outlook/create-a-note-in-classic-outlook-for-windows	R('nota_excluir'	(await ns()).length === 1, 'excluir'
+Anotações	Notas autoadesivas com formatação e imagem	existe		https://support.microsoft.com/en-us/office/create-edit-and-view-sticky-notes-in-outlook-com-or-outlook-on-the-web-d9ee4b90-96cf-4d56-b622-ceed8e4f6b10	R('nova_nota'	'nota em negrito'
+Importar e exportar	Importar mensagem .eml	existe		https://support.microsoft.com/en-us/outlook/mail/open-eml-msg-and-oft-files-in-new-outlook-and-outlook-on-the-web	R('importar_email'	'.eml exportado é o original'
+Importar e exportar	Salvar mensagem como .eml	existe		https://support.microsoft.com/en-us/outlook/mail/save-an-outlook-message-as-a-eml-file-a-pdf-file-or-as-a-draft	R('exportar_eml'	'.eml exportado é o original'
+Importar e exportar	Salvar mensagem como .html	existe		https://support.microsoft.com/en-us/outlook/mail/save-an-outlook-message-as-a-eml-file-a-pdf-file-or-as-a-draft	R('salvar_como'	['html', 'Linha 7']
+Importar e exportar	Salvar mensagem como .txt	existe		https://support.microsoft.com/en-us/outlook/mail/save-an-outlook-message-as-a-eml-file-a-pdf-file-or-as-a-draft	R('salvar_como'	['txt', 'Linha 7']
+Importar e exportar	Salvar mensagem como .pdf	existe		https://support.microsoft.com/en-us/outlook/mail/save-an-outlook-message-as-a-eml-file-a-pdf-file-or-as-a-draft	R('salvar_como'	['pdf', '%PDF']
+Importar e exportar	Salvar mensagem como .msg	existe		https://support.microsoft.com/en-us/outlook/mail/save-an-outlook-message-as-a-eml-file-a-pdf-file-or-as-a-draft	R('salvar_como'	'.msg reabre'
+Importar e exportar	Abrir mensagem .msg	existe		https://support.microsoft.com/en-us/outlook/mail/open-eml-msg-and-oft-files-in-new-outlook-and-outlook-on-the-web	cmd("email_ver_arquivo"	'.msg reabre'
+Importar e exportar	Abrir mensagem .eml sem importar	existe		https://support.microsoft.com/en-us/outlook/mail/open-eml-msg-and-oft-files-in-new-outlook-and-outlook-on-the-web	R('abrir_eml'	'abrir não importa'
+Importar e exportar	Importar arquivo .pst	existe		https://support.microsoft.com/en-us/outlook/import-email-contacts-and-calendar-from-an-outlook-pst-file	R('importar_pst'	'pst aberto'
+Importar e exportar	Exportar tudo para .pst	existe		https://support.microsoft.com/en-us/outlook/export-emails-contacts-and-calendar-items-to-outlook-using-a-pst-file	R('exportar_pst'	=== '!BDN', 'pst'
+Importar e exportar	Abrir .pst ao lado das outras pastas	existe		https://support.microsoft.com/en-us/outlook/open-and-find-items-in-an-outlook-data-file-pst	R('fechar_dados'	'fechar arquivo de dados'
+Importar e exportar	Cópia de segurança de tudo num arquivo	existe		https://support.microsoft.com/en-us/outlook/back-up-your-outlook-email	R('backup'	'restaurar juntando'
+Importar e exportar	Não importar item repetido	existe		https://support.microsoft.com/en-us/outlook/import-email-contacts-and-calendar-from-an-outlook-pst-file	cmd("email_importar"	'mbox'
+Importar e exportar	Importar calendário .ics	existe		https://support.microsoft.com/en-us/outlook/import-or-subscribe-to-a-calendar-in-outlook-com-or-outlook-on-the-web	R('importar_ics'	'série importada'
+Importar e exportar	Salvar calendário em .ics	existe		https://support.microsoft.com/en-us/office/export-an-outlook-calendar-to-google-calendar-662fa3bb-0794-4b18-add8-9968b665f4e6	R('cal_exportar'	'período e sem particulares'
+Importar e exportar	Importar contatos .vcf	existe		https://support.microsoft.com/en-us/outlook/import-contacts-from-icloud-vcard-vcf-file-to-outlook	R('importar_contatos'	'vcf 2.1 e completar'
+Importar e exportar	Importar contatos .csv	existe		https://support.microsoft.com/en-us/outlook/people/import-or-export-contacts-in-outlook-using-a-csv-file	R('importar_contatos'	(await cs()).length === 3, 'importar'
+Importar e exportar	Ligar as colunas do arquivo aos campos do contato	existe		https://support.microsoft.com/en-us/outlook/import-contacts-from-an-excel-spreadsheet-to-classic-outlook	R('importar_contatos'	'dizer o que é cada coluna'
+Importar e exportar	Exportar contatos .csv	existe		https://support.microsoft.com/en-us/outlook/people/import-or-export-contacts-in-outlook-using-a-csv-file	R('exportar_contatos'	'contatos em .csv'
+Importar e exportar	Exportar contatos .vcf	existe		https://support.microsoft.com/en-us/office/share-contacts-as-vcards-ee4f63f4-94f9-4861-8340-4517590d9459	R('exportar_contatos'	'vcf sem perda'
+Importar e exportar	Arquivar itens antigos por pasta e data	existe		https://support.microsoft.com/en-us/outlook/archive-items-manually	R('arquivar_antigos'	'arquivar antigos'
+Importar e exportar	Arquivamento automático	existe		https://support.microsoft.com/en-us/outlook/autoarchive-settings-explained	'Arquivar sozinho'	'arquiva sozinho, cada pasta com a sua regra'
+Importar e exportar	Arquivamento automático próprio por pasta	existe		https://support.microsoft.com/en-us/outlook/autoarchive-settings-explained	R('pasta_arquivar'	'pasta com nunca fica'
+Impressão	Imprimir mensagem	existe		https://support.microsoft.com/en-us/office/print-messages-calendars-or-other-outlook-items-d2c0b12b-e308-41ce-9016-a3089ebdbe38	R('imprimir'	'só as escolhidas'
+Impressão	Ver antes de imprimir com opções no app	existe		https://support.microsoft.com/en-us/office/print-messages-calendars-or-other-outlook-items-d2c0b12b-e308-41ce-9016-a3089ebdbe38	class: 'previa'	.previa .folha
+Impressão	Imprimir a lista de mensagens em tabela	existe		https://support.microsoft.com/en-us/office/print-messages-calendars-or-other-outlook-items-d2c0b12b-e308-41ce-9016-a3089ebdbe38	nome: 'Lista em tabela'	'tabela sem corpo'
+Impressão	Configurar página: fonte, papel, cabeçalho e rodapé	existe		https://support.microsoft.com/en-us/office/print-messages-calendars-or-other-outlook-items-d2c0b12b-e308-41ce-9016-a3089ebdbe38	'Tamanho da letra'	getByLabel('Cabeçalho').fill('Topo da folha')
+Impressão	Guardar estilos de impressão próprios	existe		https://support.microsoft.com/en-us/office/print-messages-calendars-or-other-outlook-items-d2c0b12b-e308-41ce-9016-a3089ebdbe38	'Configuração guardada'	'configuração guardada volta'
+Impressão	Imprimir contatos	existe		https://support.microsoft.com/en-us/office/print-messages-calendars-or-other-outlook-items-d2c0b12b-e308-41ce-9016-a3089ebdbe38	import { P, arq, cartao }	p.estilo('fichas'
+Impressão	Imprimir os anexos junto	existe		https://support.microsoft.com/en-us/office/print-attachments-received-in-email-messages-b4250404-7431-457a-ba5c-9a1381c9b47e	'Imprimir os anexos junto'	'anexo impresso junto'
+Impressão	Imprimir calendário por dia, semana ou mês	existe		https://support.microsoft.com/en-us/office/print-a-calendar-showing-appointments-and-meetings-ad03c408-1607-4a24-8b35-2c9f46930760	inicioSem, grade	p.estilo('mes', [/Reunião/])
+Impressão	Imprimir calendário em três partes	existe		https://support.microsoft.com/en-us/office/print-a-calendar-showing-appointments-and-meetings-ad03c408-1607-4a24-8b35-2c9f46930760	'tres'	p.estilo('tres'
+Impressão	Imprimir agenda da semana ou detalhes do calendário	existe		https://support.microsoft.com/en-us/office/print-a-calendar-showing-appointments-and-meetings-ad03c408-1607-4a24-8b35-2c9f46930760	'agenda'	p.estilo('agenda'
+Impressão	Escolher período e esconder particulares ao imprimir	existe		https://support.microsoft.com/en-us/office/print-a-calendar-showing-appointments-and-meetings-ad03c408-1607-4a24-8b35-2c9f46930760	Esconder os detalhes dos particulares	'detalhe escondido'
+Impressão	Imprimir calendário em branco	existe		https://support.microsoft.com/en-us/outlook/print-a-blank-calendar	'branco'	'em branco'
+Opções	Escolher o que abre depois de excluir ou mover	existe		https://support.microsoft.com/en-us/outlook/mail-settings	'Depois de excluir ou mover, abrir'	depois: 'lista'
+Opções	Ordem das mensagens na conversa	existe		https://support.microsoft.com/en-us/outlook/mail-settings	'Ordem das mensagens na conversa'	conversa_ordem: 'antigas'
+Opções	Pasta em que o app abre	existe		https://support.microsoft.com/en-us/outlook/outlook-options-advanced	'Pasta em que o app abre'	pasta_inicial: 'arquivo'
+Opções	Esvaziar Itens Excluídos ao sair	existe		https://support.microsoft.com/en-us/outlook/outlook-options-advanced	'Esvaziar Itens Excluídos ao sair'	'esvaziar ao sair'
+Opções	Ligar ou desligar a confirmação de excluir de vez	existe		https://support.microsoft.com/en-us/outlook/outlook-options-advanced	S.config.confirmar	'excluir de vez sem perguntar'
+Opções	Aviso na tela ao entrar mensagem nova	existe		https://support.microsoft.com/en-us/outlook/getstarted/turn-new-message-alert-pop-up-on-or-off-in-outlook	R('novo_abrir'	'Chegou agora'
+Opções	Sons do app	existe		https://support.microsoft.com/en-us/outlook/turn-sound-effects-on-or-off-in-outlook	const tocar	'sem som'
+Opções	Trocar idioma, formato de data e hora	existe	formatos de data e de hora mudam; a interface muda para inglês em Preferências, com 2621 textos, e o texto da pessoa não muda (tests/superoffice/idioma.mjs). Só inglês; frases com data digitadas seguem em português	https://support.microsoft.com/en-us/outlook/getstarted/manage-language-settings-in-outlook	'Formato da hora'	
+Interface	Escolher claro, escuro ou do sistema no app	existe		https://support.microsoft.com/en-us/outlook/mail/dark-mode-in-outlook	colorScheme = _tema	tema: 'dark'
+Interface	Modo escuro	existe		https://support.microsoft.com/en-us/outlook/mail/dark-mode-in-outlook	aplicarTema	'tema guardado'
+Interface	Trocar o fundo da mensagem no modo escuro	existe		https://support.microsoft.com/en-us/outlook/mail/dark-mode-in-outlook	'Fundo claro nas mensagens quando o tema é escuro'	'mensagem acompanha o tema escuro'
+Interface	Temas de cores do app	existe		https://support.microsoft.com/en-us/outlook/getstarted/what-s-new-in-new-outlook-for-windows	cores = [	'cor do app'
+Interface	Barra de status com informações	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	situacao.email	'situação do e-mail'
+Interface	Personalizar a faixa de opções	existe		https://support.microsoft.com/en-us/office/foundations-experiences/customize-the-ribbon-in-office	personalizar_faixa	personalizar_faixa
+Interface	Faixa simplificada ou completa	existe		https://support.microsoft.com/en-gb/outlook/getstarted/getting-started-with-the-new-outlook-for-windows	faixa: 	'faixa em uma linha'
+Interface	Barra de acesso rápido	existe		https://support.microsoft.com/en-us/office/customize-the-quick-access-toolbar	'Pôr no acesso rápido'	getByText('Pôr no acesso rápido')
+Interface	Escolher e ordenar os módulos na barra	existe		https://support.microsoft.com/en-us/outlook/change-what-appears-on-the-navigation-bar-in-classic-outlook-for-windows	R('modulos'	'ordem nova'
+Interface	Ir de um módulo a outro	existe		https://support.microsoft.com/en-us/outlook/change-what-appears-on-the-navigation-bar-in-classic-outlook-for-windows	R('ir_area'	await area(x, a)
+Interface	Buscar comando pelo nome	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'Achar comando (Alt+Q)'	page.keyboard.press('Alt+q')
+Interface	Teclas de acesso da faixa com Alt	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	kbd.tecla	kbd.tecla
+Interface	Ajuda dentro do app	existe		https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd	Procurar na ajuda	getByLabel('Procurar na ajuda')
+Interface	Novidades dentro do app	existe		https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd	R('novidades'	vai('novidades')
+Interface	Deslizar para excluir ou arquivar no toque	existe		https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd	const deslizar	'deslizar arquiva'
+Menus de contexto	Menu da mensagem	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	const menuMsg	'menu da mensagem'
+Menus de contexto	Menu da tabela na mensagem	existe		https://support.microsoft.com/en-us/outlook/customize-your-email-message	'ordenar_tabela'	'ordenar tabela'
+Menus de contexto	Menu da pasta	existe		https://support.microsoft.com/en-us/outlook/working-with-message-folders-in-outlook-on-the-web	const menuPasta	'menu da pasta'
+Menus de contexto	Menu do espaço vazio do calendário	existe		https://support.microsoft.com/en-us/outlook/create-or-schedule-an-appointment	const menuVazio	'menu do espaço vazio'
+Menus de contexto	Menu do evento	existe		https://support.microsoft.com/en-us/outlook/calendar/add-your-out-of-office-event-to-the-outlook-calendar-of-others	const menuEv	'menu do evento'
+Menus de contexto	Menu do contato	existe		https://support.microsoft.com/en-us/outlook/people/manage-contacts-in-outlook	const menuC 	'menu do contato'
+Menus de contexto	Menu do texto na mensagem	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	itensTexto	'menu do texto: '
+IA	Resumir mensagem ou conversa	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. Saiu da tela na reconstrução; volta junto com o resto da IA	https://support.microsoft.com/en-us/outlook/copilot-pages/summarize-an-email-thread-with-copilot-in-outlook		
+IA	Rascunhar resposta	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. Saiu da tela na reconstrução; volta junto com o resto da IA	https://support.microsoft.com/en-us/office/draft-an-email-message-with-copilot-in-outlook-3eb1d053-89b8-491c-8a6e-746015238d9b		
+IA	Escrever mensagem nova a partir de um pedido	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois	https://support.microsoft.com/en-us/office/draft-an-email-message-with-copilot-in-outlook-3eb1d053-89b8-491c-8a6e-746015238d9b		
+IA	Mudar tom e tamanho do rascunho	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois	https://support.microsoft.com/en-us/outlook/frequently-asked-questions-about-copilot-in-outlook		
+IA	Dicas para melhorar o texto antes de enviar	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois	https://support.microsoft.com/en-us/outlook/frequently-asked-questions-about-copilot-in-outlook		
+IA	Marcar mensagens prioritárias	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois	https://support.microsoft.com/en-us/outlook/frequently-asked-questions-about-copilot-in-outlook		
+IA	Resumir anexos	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois	https://support.microsoft.com/en-us/outlook/frequently-asked-questions-about-copilot-in-outlook		
+IA	Escrever no jeito do dono	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois	https://support.microsoft.com/en-us/outlook/copilot-outlook/ask-copilot-to-make-email-drafts-sound-like-you		
+IA	Criar pauta da reunião	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois	https://support.microsoft.com/en-us/outlook/copilot-outlook/create-a-meeting-agenda-with-copilot-in-outlook		
+IA	Criar regra descrevendo em texto	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois	https://support.microsoft.com/en-us/outlook/create-and-view-outlook-rules-with-microsoft-365-copilot		
+IA	Traduzir a mensagem recebida	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois	https://support.microsoft.com/en-us/outlook/translator-in-outlook-for-windows		
+IA	Traduzir o texto escolhido	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois	https://support.microsoft.com/en-us/outlook/translator-in-outlook-for-windows		
+IA	Ditar mensagem por voz	ia	fora por decisão do dono em 22/12/2026: ele cuida da IA depois. BAIXAR: precisa de um modelo local de reconhecimento de fala, como o Whisper; opção para o dono: usar o ditado do Windows com Win+H	https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd		
+Extensões	Macros VBA	existe	leitor de VBA próprio, isolado: roda Subs e Functions com mensagens, pastas, eventos e tarefas; não chama o Windows nem outros programas	https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd	Leitor de VBA próprio	'o que a macro escreveu'
+Extensões	Suplementos COM	inviavel	carregam o modelo de objetos do Outlook, que só existe com o Office instalado; opção para o dono: ferramentas pelo MCP	https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd		
+Extensões	Formulários personalizados	existe		https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd	R('formulario_novo'	'formulário na mensagem'
+Extensões	Ler feeds RSS	existe		https://support.microsoft.com/en-us/outlook/subscribe-to-an-rss-feed	cmd("feed_gravar"	erro('feed_gravar'
+Atalhos	Ctrl+N: item novo	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	T('ctrl+n'	k('Control+n'); await page.getByLabel('Título do evento')
+Atalhos	Ctrl+P: imprimir	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	T('ctrl+p'	k('Control+p')
+Atalhos	Ctrl+B, Ctrl+I, Ctrl+U: negrito, itálico, sublinhado	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+b'	'Ctrl+B'
+Atalhos	Ctrl+Z: desfazer	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+z': 'desfazer'	k('Control+z'); await n(3)
+Atalhos	Delete: excluir	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	delete	k('Delete'); await n(2)
+Atalhos	Shift+Delete: excluir de vez	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	shift+delete	press('Shift+Delete')
+Atalhos	Ctrl+R: responder	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+r'	'tecla responder'
+Atalhos	Ctrl+Shift+R: responder a todos	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+shift+r'	'tecla responder a todos'
+Atalhos	Ctrl+F: encaminhar	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+f'	'tecla encaminhar'
+Atalhos	Ctrl+Alt+F: encaminhar como anexo	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+alt+f'	'tecla encaminhar como anexo'
+Atalhos	Ctrl+Q e Ctrl+U: marcar lida e não lida	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+q'	'Ctrl+Q'
+Atalhos	Insert: sinalizar	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	insert	'Insert tira'
+Atalhos	Ctrl+Shift+G: sinalizar com data	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+shift+g'	'tecla sinalizar com data'
+Atalhos	Ctrl+1 a Ctrl+8: trocar de módulo	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+' + 	k(`Control+${i + 1}`)
+Atalhos	Ctrl+Shift+M: nova mensagem de qualquer lugar	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+shift+m'	k('Control+Shift+m')
+Atalhos	Ctrl+Shift+A: novo evento	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+shift+a'	k('Control+Shift+a')
+Atalhos	Ctrl+Shift+C: novo contato	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+shift+c'	k('Control+Shift+c')
+Atalhos	Ctrl+Shift+L: nova lista de contatos	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+shift+l'	k('Control+Shift+l')
+Atalhos	Ctrl+Shift+K: nova tarefa	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+shift+k'	k('Control+Shift+k')
+Atalhos	Ctrl+Shift+N: nova anotação	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+shift+n'	k('Control+Shift+n')
+Atalhos	Ctrl+Shift+E: nova pasta	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+shift+e'	k('Control+Shift+e')
+Atalhos	Ctrl+Shift+P: nova pasta de pesquisa	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+shift+p'	k('Control+Shift+p')
+Atalhos	Ctrl+Shift+V: mover para pasta	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+shift+v'	k('Control+Shift+v')
+Atalhos	Ctrl+Shift+Y: copiar para pasta	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+shift+y'	k('Control+Shift+y')
+Atalhos	Ctrl+Y: ir para pasta	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+y'	k('Control+y')
+Atalhos	Ctrl+Shift+I e Ctrl+Shift+O: ir para Entrada e Saída	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+shift+i'	k('Control+Shift+i')
+Atalhos	Ctrl+E e F3: ir para a busca	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+e'	k('F3'); await foco(
+Atalhos	Ctrl+Shift+F: busca avançada	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+shift+f'	k('Control+Shift+f')
+Atalhos	F4: procurar no texto	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	f4: 'localizar_msg'	k('F4'); await page.getByLabel(/Localizar/)
+Atalhos	Ctrl+O e Enter: abrir item	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+o'	'tecla abrir'
+Atalhos	Ctrl+S: salvar	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+s'	'tecla salvar'
+Atalhos	F12: salvar como	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	T('f12', 'salvar_como'	k('F12')
+Atalhos	Ctrl+K: inserir link ou conferir nomes	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+k'	'tecla conferir nomes'
+Atalhos	Ctrl+Period e Ctrl+Comma: próxima e anterior	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	ctrl+.	'Ctrl+ponto'
+Atalhos	Space e Shift+Space: rolar a leitura	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	R('rolar_volta'	'shift+espaço volta'
+Atalhos	Ctrl+Alt+1 a Ctrl+Alt+5: trocar visão do calendário	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+alt+	k('Control+Alt+5')
+Atalhos	Alt+1 a Alt+0: ver de 1 a 10 dias	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'alt+' + 	k('Alt+0'); await hd(10)
+Atalhos	Alt+= e Alt+-: ver mês e semana	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'v_mes'	k('Alt+='); await page.locator('.cmes')
+Atalhos	Ctrl+G: ir para data	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+g'	k('Control+g')
+Atalhos	Alt+Home e Alt+End: começo e fim da semana	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	alt+home	k('Alt+Home')
+Atalhos	Alt+Page Up e Alt+Page Down: mês anterior e próximo	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	alt+pagedown	'próximo mês'
+Atalhos	Ctrl+] e Ctrl+[: mudar tamanho da letra	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+]'	'Ctrl+] aumenta'
+Atalhos	Ctrl+Space: limpar formatação	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+ '	'atalho limpar'
+Atalhos	Ctrl+T: aumentar recuo	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+t'	'Ctrl+T'
+Atalhos	Ctrl+L: alinhar à esquerda	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+l'	'Ctrl+L'
+Atalhos	Ctrl+Shift+D: ignorar conversa	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+shift+d'	'tecla ignorar conversa'
+Atalhos	Ctrl+Alt+J: não é lixo	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+alt+j'	k('Control+Alt+j')
+Atalhos	Ctrl+H: localizar e substituir	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+h'	p('Control+h')
+Atalhos	F2: renomear pasta	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	f2: 'renomear_pasta'	k('F2'); await dlg({ v: 'Reforma' })
+Atalhos	Shift+F3: trocar maiúsculas e minúsculas	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'shift+f3'	'shift+F3'
+Atalhos	Ctrl+Shift+L: lista com marcadores	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'ctrl+shift+l', 'lista_pontos'	'atalho lista'
+Atalhos	Setas e Shift+setas: andar e escolher na lista	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	R('msg_menos'	'seta desce'
+Atalhos	Home e End: primeira e última mensagem	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	R('msg_primeira'	'Home'
+Atalhos	Esc: fechar a mensagem ou a busca	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	escape	k('Escape'); await page.locator('.leit .vazio')
+Atalhos	Ctrl+Seta: dia anterior e próximo	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	ctrl+arrow	k('Control+ArrowRight')
+Atalhos	Alt+Seta para cima e para baixo: semana anterior e próxima	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	alt+arrow	k('Alt+ArrowDown')
+Atalhos	Alt+S e Alt+D: adiar e dispensar lembrete	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	T('alt+s', 'lem_adiar'	'adiar pelo teclado'
+Atalhos	Alt+Enter: propriedades do item	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	alt+enter	k('Alt+Enter')
+Atalhos	Interrogação: ver os atalhos	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	Atalhos do teclado	press('?')
+Atalhos	Ctrl+Enter e Alt+S: enviar	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'envio_desfazer'	page.keyboard.press('Control+Enter')
+Atalhos	F9: enviar e receber	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'enviar_receber'	page.keyboard.press('F9')
+Atalhos	Ctrl+Shift+Q: convidar para reunião	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'nova_reuniao'	page.keyboard.press('Control+Shift+q')
+Atalhos	Ctrl+Alt+R: responder com reunião	existe		https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd	'responder_reuniao'	page.keyboard.press('Control+Alt+r')
+Rede	Enviar e receber mensagens	existe		https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd	'enviar_receber'	'uma só em Enviados'
+Rede	Contas Exchange, Microsoft 365, IMAP, POP e Gmail	existe	contas IMAP, POP e SMTP com senha ou senha de aplicativo; o Exchange entra pelo IMAP do servidor	https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd	cmd("conta_gravar"	'servidor sugerido'
+Rede	Caixa Prioritária e Outros	existe		https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd	cmd("foco_mudar"	'fora do foco'
+Rede	Pastas públicas	existe	como pastas do servidor, por IMAP	https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd	em_nome	'mensagem da pasta pública'
+Rede	Caixas compartilhadas e delegados	existe		https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd	em_nome	'quem entra no servidor sou eu'
+Rede	Arquivo morto online	existe		https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd	em_nome	'foi para o arquivo do servidor'
+Rede	Assinar e cifrar com S/MIME	existe	com os certificados do Windows	https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd	cmd("certificado_confiar"	'conteúdo não aparece no caminho'
+Rede	Rótulos de confidencialidade e proteção de dados	existe		https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd	cmd("rotulos"	'bloqueada'
+Rede	Reunião do Teams	existe	endereço no serviço de reunião que a pessoa escolher	https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd	cmd("reuniao_link"	'link da reunião'
+Rede	Suplementos da web	existe	aceita os que usam o Office.js de mensagens (assunto, corpo, pessoas, categorias, resposta), por arquivo e num quadro isolado	https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd	Suplementos e macros: código da pessoa	'categoria'
+Rede	Componentes do Loop na mensagem	existe		https://support.microsoft.com/en-us/office/compare-outlook-for-windows-features-de453583-1e76-48bf-975a-2e9cd2ee16dd	Componentes do Blocos dentro da mensagem	'marcada no Blocos'
+Rede	Caixa de entrada unificada	existe	todas as contas numa só entrada	https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	cmd("conta_gravar"	'resposta pela conta que recebeu, com a assinatura dela'
+Rede	Desfazer envio	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	'envio_desfazer'	'voltou para rascunhos'
+Rede	Catálogo de endereços da empresa (LDAP)	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	'catalogo'	'busca enviada'
+Rede	Boletins informativos	existe		https://learn.microsoft.com/en-us/officeupdates/release-notes-outlook-new	cmd("boletim_enviar"	'uma para cada, sem expor os outros'
+Rede	Agendar ou atrasar o envio	existe		https://support.microsoft.com/en-us/outlook/mail/delay-or-schedule-sending-email-messages-in-outlook	'enviar_opcoes'	'agendada não sai antes'
+Rede	Cancelar mensagem já enviada	existe		https://support.microsoft.com/en-us/outlook/mail/how-to-recall-an-email-in-outlook-requirements-limitations-steps	cmd("cancelar_envio"	'pedido de cancelamento'
+Rede	Pedir confirmação de leitura e entrega	existe		https://support.microsoft.com/en-us/outlook/mail/add-and-request-read-receipts-and-delivery-notifications-in-outlook	'enviar_opcoes'	'pedidos de confirmação'
+Rede	Responder a pedidos de confirmação	existe		https://support.microsoft.com/en-us/outlook/mail/add-and-request-read-receipts-and-delivery-notifications-in-outlook	cmd("leitura_responder"	'avisa quem pediu'
+Rede	Botões de votação	existe		https://support.microsoft.com/en-us/office/use-voting-buttons-in-messages-4d10e079-8ea1-489a-a79c-18cb71ae12dd	cmd("votar"	'voto enviado'
+Rede	Enquete na mensagem	existe		https://support.microsoft.com/en-us/office/create-a-poll-in-outlook-46893563-ab12-4bd0-aff7-26f5a488fea0	'votacao_por'	'opções para qualquer programa'
+Rede	Reagir à mensagem	existe		https://support.microsoft.com/en-us/outlook/mail/reactions-in-microsoft-outlook	cmd("reagir"	'reação enviada'
+Rede	Enviar convite e receber respostas	existe		https://support.microsoft.com/en-us/office/save-a-meeting-invite-as-a-draft-in-outlook-7a0bc039-48b6-4c01-9fdb-5e309da5a795	cmd("convite_responder"	'respostas'
+Rede	Responder a uma mensagem com reunião	existe		https://support.microsoft.com/en-us/outlook/respond-to-an-email-message-with-a-meeting-request-in-outlook	'responder_reuniao'	'reunião a partir da mensagem'
+Rede	Seguir reunião sem participar	existe		https://support.microsoft.com/en-us/office/follow-a-meeting-in-outlook-4dd196ec-b4ae-4fca-9577-cb9c297723be	'convite_seguir'	c('convite_seguir')
+Rede	Assinar calendário da internet	existe		https://support.microsoft.com/en-us/outlook/import-or-subscribe-to-a-calendar-in-outlook-com-or-outlook-on-the-web	'cal_assinar'	'segue o de fora'
+Rede	Enviar o calendário por e-mail	existe		https://support.microsoft.com/en-ie/office/send-an-outlook-calendar-in-an-email-message-51ecca41-8fb1-48af-9383-b12e1c0d5512?ui=en-us&rs=en-ie&ad=ie	'cal_enviar'	'leva o .ics'
+Rede	Publicar e compartilhar calendário	existe	numa pasta ou num endereço WebDAV que a pessoa informar	https://support.microsoft.com/en-us/outlook/introduction-to-publishing-internet-calendars	'cal_publicar'	'arquivo publicado'
+Rede	Enviar cartão de visita por e-mail	existe		https://support.microsoft.com/en-us/outlook/create-and-share-contacts-as-electronic-business-cards	'enviar_vcard'	c('enviar_vcard')

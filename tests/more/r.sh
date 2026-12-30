@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Partes de um app, com limites curtos. uso: r.sh app parte...
+LIM=${LIM:-170} BX=12000 ESP=${ESP:-7000} timeout 178 bash "$(dirname "$0")/roda.sh" "$@" 2>&1 | cut -c1-700

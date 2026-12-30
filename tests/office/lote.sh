@@ -1,0 +1,2 @@
+# Compila (se der certo) e roda a fila. Uso: lote.sh <parte>… ; SEM=1 pula a compilação. Saída em saida/lote.txt.
+cd C:/Users/Kaiqu/Desktop/Claude/pessoal/superoffice; { [ "$SEM" ] || CARGO_TARGET_DIR=target/office cargo build -j 5 -p so-office --message-format short 2>&1 | grep -E "error|Finished"; [ "${PIPESTATUS[0]}" = 0 ] || [ "$SEM" ] && bash tests/office/fila.sh "$@"; } > tests/office/saida/lote.txt 2>&1

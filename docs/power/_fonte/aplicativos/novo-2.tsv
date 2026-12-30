@@ -1,0 +1,176 @@
+334	t	apps.js:139 (seção Populares) e apps.js:143 (comando na faixa); conferir que Populares aparece e insere
+336	p	falta adicionar conector (só tabelas e busca, estudio2.js:79); dá para fazer com os conectores do app Fluxos, sem conta só os locais
+338	t	mesa.js:96 e estudio3.js:57 (paleta); clicar numa cor pronta e ver o fundo da tela mudar
+339	t	apps.js:165 desenha a imagem no editor; conferir a imagem no palco (envio em apps-mesa.mjs:8, execução em apps-controles.mjs:54)
+340	x	apps-ferramentas.mjs:36, apps-ferramentas.mjs:38, apps-ajustes.mjs:11, apps-estudio.mjs:23, apps-oficina.mjs:13
+342	x	apps-ferramentas.mjs:25, apps-ferramentas.mjs:31, apps-estudio.mjs:16, apps-estudio.mjs:18
+343	x	apps-ferramentas.mjs:28
+346	x	apps-ferramentas.mjs:28
+367	x	apps-ferramentas.mjs:25
+368	t	mais.rs (procurar); conferir achados em telas, coleções, dados, mídia, fluxos e componentes
+369	t	estudio.js:23 (botões de categoria); escolher uma categoria e ver a lista filtrada
+370	x	apps-teclas.mjs:16
+371	x	apps-teclas.mjs:16
+372	x	apps-teclas.mjs:16
+374	t	estudio.js:30; clicar na definição achada e ver o painel dela aberto
+375	x	apps-teclas.mjs:17
+376	t	mais.rs (midia_adicionar); conferir a recusa acima de 64 MB por arquivo e 200 MB no total
+377	x	apps-teclas.mjs:23
+381	t	apps.js:101 (altF); arrastar a borda da barra e ver a altura crescer
+386	x	apps-teclas.mjs:19, apps-mesa.mjs:27
+393	t	apps.js:101 lê enter_aceita; conferir Enter com a chave ligada e desligada e a quebra de linha
+398	x	apps-teclas.mjs:30, apps-mesa.mjs:32
+399	t	mesa.js:122; apertar Ctrl+Shift+P e ver a versão guardada e a publicação aberta
+402	x	apps-teclas.mjs:8
+403	x	apps-teclas.mjs:9
+404	x	apps-teclas.mjs:9
+405	x	apps-teclas.mjs:10
+406	x	apps-teclas.mjs:10
+407	x	apps-teclas.mjs:10
+411	x	apps-teclas.mjs:8
+413	x	apps-teclas.mjs:11
+414	t	apps.js:76; Ctrl+G agrupa e, de novo, desagrupa
+422	t	mesa.js:144 e apps.js:158; conferir arraste sem encaixe com Alt e com Ctrl+Shift (Alt+clique em apps-mesa.mjs:23)
+423	x	apps-teclas.mjs:15, apps-teclas.mjs:19
+424	x	apps-mesa.mjs:19, apps-teclas.mjs:19
+426	t	mesa.js:123; a prova de Ctrl+Shift+F6 (apps-teclas.mjs:20) aceita quase qualquer foco; conferir a região exata
+430	x	apps-controles.mjs:22, apps-estilo.mjs:27
+431	x	apps-controles.mjs:21
+434	t	acoes.rs:73 (vigia); mudar Reset de falso para verdadeiro e ver o campo voltar ao padrão
+436	x	apps-controles.mjs:15
+443	x	apps-controles.mjs:17
+444	t	pintor2.js:23; conferir os quatro cantos num controle que não seja contêiner
+445	x	apps-controles.mjs:15
+446	x	apps-controles.mjs:16, apps-estilo.mjs:26
+447	x	apps-controles.mjs:21, apps-estilo.mjs:27
+448	x	apps-controles.mjs:21, apps-estilo.mjs:27
+449	x	apps-controles.mjs:22, apps-estilo.mjs:27
+452	x	apps-controles.mjs:18, apps-estilo.mjs:26
+453	x	apps-controles.mjs:18, apps-estilo.mjs:26
+454	x	apps-controles.mjs:19
+456	p	falta Tile na lista de posições do painel (apps.js:104); por fórmula funciona (apps-controles.mjs:24)
+462	x	apps-controles.mjs:20
+466	x	apps-controles.mjs:27
+467	x	apps-controles.mjs:27
+468	x	apps-controles.mjs:28
+469	x	apps-controles.mjs:28
+470	x	apps-controles.mjs:28
+474	t	pintor2.js:70; conferir itálico, sublinhado, cor, realce, tamanho, numeração e limpar (resto em apps-midia.mjs:29)
+478	x	apps-controles.mjs:32
+480	x	apps-controles.mjs:29
+482	x	apps-controles.mjs:30
+483	x	apps-controles.mjs:30, apps-estilo.mjs:32
+484	x	apps-controles.mjs:30, apps-estilo.mjs:32
+485	x	apps-controles.mjs:31
+492	t	motor.rs:107 (SelectedItemsText) e classicos.js:66 (ItemPaddingLeft); conferir o texto e o recuo na tela
+493	x	apps-controles.mjs:31
+495	t	classicos.js (deslizante); conferir que ReadOnly impede mudar o valor
+496	t	classicos.js (deslizante); conferir RailHoverFill e ValueHoverFill com o mouse em cima
+497	t	classicos.js (avaliacao); conferir ShowValue mostrando a nota
+498	t	classicos.js:69 e motor.rs:331; conferir a data escrita em outro idioma
+499	t	motor.rs e classicos.js (data); conferir que StartYear e EndYear limitam o calendário
+502	t	catalogo.txt (padrão 60000) e pintor.js; conferir Repeat e Start
+504	t	pintor.js só conta na execução; conferir que o tempo fica parado no editor
+506	t	pintor2.js (caneta); conferir SelectionThickness (ShowControls em apps-controles.mjs:33)
+507	x	apps-controles.mjs:23, apps-estilo.mjs:29
+508	t	classicos.js:44; conferir o desenho das setas e figuras, a cor e o clique
+510	x	apps-controles.mjs:26, apps-estilo.mjs:40
+511	x	apps-controles.mjs:26, apps-estilo.mjs:40
+515	x	apps-controles.mjs:32
+516	p	YouTube não toca dentro do app, só abre no navegador; tocar pede internet (resto em apps-midia.mjs:22)
+517	t	pintor2.js:58; conferir AutoPause ao trocar de tela (resto em apps-midia.mjs:22)
+522	t	classicos.js e pintor2.js (anexo de imagem); conferir Error com arquivo inválido (resto em apps-estilo.mjs:40)
+523	t	pintor.js e pintor2.js (anexos); conferir o arquivo baixado (anexar e excluir em apps-modernos.mjs:54)
+528	t	pintor2.js (camera); conferir que Camera troca o aparelho (AvailableDevices em apps-midia.mjs:25)
+529	t	pintor2.js (camera); conferir o intervalo de StreamRate e seus limites (Stream em apps-midia.mjs:25)
+532	t	pintor2.js (microfone); conferir que Mic escolhe o aparelho (OnStart e OnStop em apps-midia.mjs:25)
+535	t	pintor2.js (visor de PDF); conferir FindPrevious (resto em apps-midia.mjs:23)
+536	t	pintor2.js (visor de PDF); conferir as teclas J e N (K e R em apps-midia.mjs:23)
+539	t	pintor2.js (leitor); conferir PreferFrontCamera, BeepOnScan e VibrateOnScan
+541	t	pintor2.js (scannerweb); conferir FlashlightEnabled
+545	p	falta NumberOfSeries (a quantidade vem de SeriesFields); o resto está em classicos.js:38-39 e motor.rs, sem prova
+546	p	falta NumberOfSeries (a quantidade vem de SeriesFields); YAxisMin e YAxisMax estão em motor.rs, sem prova
+548	t	classicos.js:36-37 e motor.rs (LabelPosition); conferir borda, fatias afastadas e rótulo dentro da pizza
+549	p	faltam Workspace, Dashboard e TileUrl (há Report, Page e Tile, mapa.js:64); bloco local desenhado e clique sem prova; dá para fazer local
+550	t	mapa.js:62 (filtroBloco); filtrar por Tabela/Coluna eq 'valor' e ver o bloco mudar
+552	l	aqui o contêiner aceita qualquer controle de propósito; o limite é do original
+554	x	apps-controles.mjs:52
+555	x	apps-controles.mjs:53, apps-telas.mjs:33
+556	t	pintor2.js:23; conferir raio por canto no contêiner automático (sombra em apps-controles.mjs:52)
+559	t	pintor2.js (sombra); conferir Light e Medium na grade (Heavy em apps-midia.mjs:31)
+560	t	motor.rs:110; abrir a tabela e ver a primeira linha já selecionada
+562	x	apps-controles.mjs:45, apps-modernos.mjs:62
+563	x	apps-controles.mjs:45, apps-modernos.mjs:60
+564	t	pintor2.js (tabela); conferir SelectedColor (hover em apps-controles.mjs:45)
+565	t	motor.rs (extra, tabela) e pintor2.js; conferir a ordem por Order e a largura automática
+566	t	pintor2.js:127 e motor.rs:249; clicar no valor com IsHyperlink e ver OnSelectLink rodar
+569	x	apps-controles.mjs:54, apps-telas.mjs:34, apps-formulas.mjs:20
+570	x	apps-controles.mjs:52
+571	x	apps-controles.mjs:58
+572	t	pintor.js:82; conferir o indicador e sua cor durante uma carga demorada
+573	t	mapa.js:23; três pinos provados (apps-ferramentas.mjs:16), falta conferir o limite de 5.000
+575	x	apps-ferramentas.mjs:21
+577	t	mapa.js:19; conferir centro inicial e limites 0 e 22 do zoom (zoom em apps-ferramentas.mjs:17)
+578	x	apps-ferramentas.mjs:16
+579	t	mapa.js:55; conferir bússola e inclinação (zoom em apps-ferramentas.mjs:17)
+580	t	mapa.js:38; conferir cor e ícone vindos das colunas
+581	t	mapa.js:39; conferir OnHover e None (ao clicar em apps-ferramentas.mjs:16)
+582	t	mapa.js:39 e 48; conferir OnChange e OnSelect (carga e clique em apps-ferramentas.mjs:16-19)
+583	t	mapa.js:49-56; conferir polígono, círculo e nome da forma (retângulo e exclusão em apps-ferramentas.mjs:19-20)
+584	t	mapa.js:13 e 32; conferir cor e limite de 500 (forma e nome em apps-ferramentas.mjs:21)
+589	t	visor3d.js; conferir .glb, .stl e zoom (.obj e giro em apps-midia.mjs:24)
+590	t	pintor2.js (objeto3d); conferir ShowPins escondendo os pinos com itens (resto em apps-midia.mjs:24)
+591	x	apps-controles.mjs:49, apps-midia.mjs:24
+592	t	pintor2.js:95; conferir OnChange (os outros em apps-midia.mjs:24)
+599	t	apps.js:139 e apps.js:62; desligar a chave e ver o grupo Moderno sumir do Inserir
+600	f	falta versão por controle, aviso e botão Atualizar; dá para fazer sem internet nem conta
+601	f	falta o comando que troca controles clássicos pelos modernos; dá para fazer sem internet nem conta
+602	t	pintor2.js:23; conferir raio por canto num controle moderno (resto em apps-estilo.mjs:26-27)
+607	t	pintor2.js:96 (anexos); conferir Auto e Hover (Hidden em apps-controles.mjs:49, Visible em apps-modernos.mjs:54)
+608	t	pintor2.js:96-99; conferir a contagem de não salvos no rodapé
+609	t	pintor2.js:97-98; conferir LastSelectedFile, LastError e IsUploading
+610	t	pintor2.js (anexos); conferir OnSelect (resto em apps-modernos.mjs:54)
+612	t	pintor2.js (avatar); conferir Colorful mudando a cor por nome (resto em apps-controles.mjs:35)
+613	t	pintor2.js:102; conferir ItemTooltip (resto em apps-modernos.mjs:37)
+614	x	apps-controles.mjs:36, apps-modernos.mjs:37
+618	x	apps-controles.mjs:36, apps-modernos.mjs:39
+619	t	pintor2.js:103; conferir a cor de Critical (resto em apps-modernos.mjs:39)
+624	x	apps-controles.mjs:37, apps-modernos.mjs:44
+625	x	apps-controles.mjs:37, apps-modernos.mjs:44
+626	x	apps-controles.mjs:46, apps-modernos.mjs:45
+628	x	apps-controles.mjs:46, apps-modernos.mjs:45
+629	t	pintor2.js (galeriacartoes); conferir MinCardWidth mudando as colunas e o padrão 240
+630	t	pintor2.js (galeriacartoes); conferir CardImageRatio (resto em apps-controles.mjs:46-47)
+632	t	classicos.js:62 (Label) e motor.rs:104 (Checked); conferir os dois (OnCheck e OnUncheck em apps-controles.mjs:29)
+633	t	motor.rs:99 (ItemDisplayText); conferir o texto dos itens (SearchText em apps-estilo.mjs:34)
+635	t	classicos.js (combo); conferir DelayOutput (erro em apps-controles.mjs:43)
+636	t	motor.rs:331; conferir LongAbbreviated e o formato livre dd/mm/yyyy
+638	t	motor.rs:99 (ItemDisplayText); conferir o texto dos itens da lista
+639	t	apps.js:62; inserir um campo e ver FilledDarker (aparências em apps-modernos.mjs:56)
+641	t	pintor2.js (faceta); conferir o filtro por faixa de data (sim ou não em apps-controles.mjs:48)
+642	x	apps-controles.mjs:48, apps-modernos.mjs:46
+643	t	pintor.js (formulario); conferir as colunas em tela estreita (modos em apps-acoes.mjs:25)
+644	x	apps-provas.mjs:34, apps-cartoes.mjs:19
+646	t	pintor2.js e classicos.js (icone); conferir IconStyle no ícone
+648	x	apps-controles.mjs:43, apps-modernos.mjs:49
+651	x	apps-controles.mjs:42, apps-modernos.mjs:51
+653	x	apps-controles.mjs:38, apps-modernos.mjs:41
+654	x	apps-controles.mjs:38, apps-modernos.mjs:42
+655	t	motor.rs:99 (ItemDisplayText); conferir o texto das opções
+656	t	classicos.js (avaliacao); conferir meia estrela (Step Half) e Icon
+657	t	classicos.js (deslizante); conferir ControlSize Small, Medium e Large
+658	x	apps-controles.mjs:39, apps-modernos.mjs:42
+660	x	apps-controles.mjs:40, apps-modernos.mjs:52
+661	t	classicos.js (rotulo); conferir OnSelect (Wrap e Align em apps-controles.mjs:19-20)
+662	t	classicos.js (entrada); conferir o tipo Search (resto em apps-controles.mjs:27)
+664	t	classicos.js (entrada); conferir ValidationState (resto em apps-controles.mjs:28 e apps-modernos.mjs:56)
+665	t	classicos.js:63 (Label, LabelPosition) e motor.rs:104 (Checked); conferir os três
+666	t	pintor2.js (tabela, evento mais) e motor.rs:249; rolar além de 200 linhas e ver as seguintes
+667	p	DelegateSearch existe no catálogo, mas nada a lê; dá para ligar sem internet nem conta (busca em apps-modernos.mjs:61)
+669	t	motor.rs (tabela, PageSize); conferir o padrão 100 com valor inválido (None em apps-controles.mjs:45)
+670	x	apps-controles.mjs:45, apps-modernos.mjs:61
+671	t	pintor2.js:127; conferir a coluna Image (resto em apps-modernos.mjs:62)
+672	t	pintor2.js:127 e motor.rs:318; conferir Icon na coluna (resto em apps-modernos.mjs:60)
+673	p	AllItemsLoaded é sempre verdadeiro (catalogo.txt), mesmo com linhas por carregar; dá para fazer local (resto em apps-modernos.mjs:60)
+675	t	pintor2.js (tabela); conferir seleção de faixa com Shift e o rodapé de ShowFooter (lista em apps-modernos.mjs:62)
+678	t	mod.rs:260 recusa e motor.rs:277 calcula; conferir a recusa de variável e de coleção no verificador

@@ -1,0 +1,72 @@
+11|t|Interpolação de texto: `$"Olá {Nome}"`; chaves literais dobradas `{{ }}`; aceita aninhamento || interpolação básica testada (fx.rs:243); chaves duplas {{ }} e interpolação aninhada sem teste (lang.rs:45-63)
+13|p|Operador `.`: acessa propriedade, campo, enum ou sinal (`!` aceito por compatibilidade) || o ponto funciona; o operador antigo A!b não é lido (lang.rs:127-135)
+14|p|Separador decimal: varia com o idioma do autor (ponto ou vírgula) || a vírgula decimal funciona (apps-mesa.mjs:30), mas é escolhida por botão; não segue o idioma de quem edita
+30|t|Operador `in`: pertence a tabela/coleção, ou trecho de texto sem diferenciar maiúsculas || em tabela testado (fx.rs:247); trecho dentro de texto sem teste (fx.rs:148)
+32|p|Desambiguação `Tabela[@Campo]`: pega o campo de um escopo de registro externo || só funciona com apelido de As (fxm.rs:176); Tabela[@Campo] pelo nome da tabela devolve a coluna inteira (lang.rs:131, fx.rs:137)
+34|f|Validação de tipo `Fonte@{...}`: confere o registro contra a fonte de dados || a sintaxe é aceita, mas nada é conferido: só devolve o registro (fx.rs:161)
+44|p|Nome de exibição e nome lógico: o editor sugere o nome de exibição; o lógico também é aceito se digitado || o motor aceita o nome de exibição (motor.rs:201, fx.rs:139), sem teste; o editor sugere só o nome interno (ui/apps/apps.js:86-91)
+45|f|Nomes repetidos: o nome lógico aparece entre parênteses para diferenciar || as sugestões não mostram o nome lógico entre parênteses (ui/apps/apps.js:86-91)
+46|p|Fórmula independente de idioma: o app é salvo neutro e os separadores mudam conforme quem edita || a fórmula é guardada neutra (apps-mesa.mjs:30), mas a troca é por botão, não pelo idioma de quem edita
+49|p|Tipo Choice: rótulo traduzível apoiado em número; compara-se pelo enum, não pelo rótulo || a escolha vira texto; sem enum da tabela nem valor numérico (motor.rs:213, banco.rs reg_fx)
+50|p|Tipo Yes/No: rótulo traduzível apoiado em booleano || só verdadeiro/falso, sem os rótulos na fórmula
+58|p|Tipo Decimal: base 10, até 28 dígitos; ainda não disponível em canvas || usa ponto flutuante; não tem 28 dígitos exatos (fxm.rs:143)
+61|t|Tipo Image: URI de .jpeg, .png, .svg, .gif etc.; aceita recurso do app, web e `data:` base64 || recurso do app e data: testados (apps-estudio.mjs:16, apps-execucao.mjs:14); imagem por endereço da web sem teste (ui/apps/pintor2.js:3,8)
+64|p|Tipo Record reference: referência a registro de busca polimórfica || AsType/IsType funcionam com registro comum (apps-acoes.mjs:12); não há coluna de busca que aponte para várias tabelas
+65|p|Tipo Table: conjunto de registros com os mesmos campos; campo ausente vira blank || campo ausente dá erro em vez de vazio ao ler o registro (fx.rs:139, 209)
+70|p|URI interno de mídia: `appres://blobmanager/...` para recurso do app ou foto capturada || recurso do app usa appres:// (apps-estudio.mjs:16); foto capturada vira data:, não endereço interno
+79|t|Filter: registros que atendem a uma ou mais condições (todas combinadas) || uma condição testada (fx.rs:247); várias condições como argumentos sem teste (fx.rs:210, 229)
+82|p|AddColumns: acrescenta colunas calculadas a tabela ou registro || com tabela funciona (fx.rs:247); com registro devolve tabela em vez de registro (fx.rs:219)
+97|p|ForAll: avalia fórmula ou ação para cada registro; não aceita UpdateContext, Clear nem ClearCollect; não delega || itera (fxm.rs:198), mas não recusa UpdateContext, Clear e ClearCollect dentro dela
+99|t|Sequence: tabela de números (0 a 50.000 linhas), com início e passo opcionais (padrão 1); passo pode ser negativo || só a quantidade é testada; início, passo e passo negativo sem teste (fx.rs:223)
+101|p|Table: cria tabela a partir de registros/tabelas, unindo colunas; também converte Dynamic || junta as linhas, mas não une colunas diferentes (fx.rs:209)
+103|p|CountA: conta não blank (texto vazio entra na conta) || texto vazio não entra na conta (fx.rs:188)
+106|p|Collect: acrescenta valor, registro ou tabela a uma fonte; cria a coleção se não existir e novas colunas se preciso || cria e acrescenta (apps-execucao.mjs:15); registros antigos não ganham a coluna nova e o acesso dá erro (motor.rs:155)
+118|t|Refresh: relê a fonte de dados || motor.rs:165
+119|t|Revert: relê a fonte ou um registro e limpa seus erros || limpar erros testado (apps-acoes.mjs:10); reler a fonte ou um só registro sem teste (registros.rs, Revert)
+120|t|Defaults: registro com os valores padrão da fonte (vazio se ela não informa) || usado como base (apps-acoes.mjs:9); os valores padrão nunca são conferidos (motor.rs:212)
+121|p|Choices: valores possíveis de coluna de escolha/busca; filtro opcional por início de texto; não delega || a lista é testada (apps-acoes.mjs:11); falta o filtro por início de texto (motor.rs:213)
+129|f|Dataverse.Unmask: pede o valor sem máscara de coluna protegida, em um registro {R} || não existe Unmask nem coluna mascarada nas tabelas; daria para fazer localmente
+135|p|Text com formato de data: m, mm, mmm, mmmm, d, dd, ddd, dddd, yy, yyyy, h, hh, m, mm, s, ss, f, AM/PM, a/p || f devolve sempre zeros e a/p não existe (fmt.rs, data)
+136|p|Text com idioma: etiqueta de idioma do formato e do resultado (`[$-pt-BR]` no formato e 3º argumento) || só pt, en, es, fr e de (fxm.rs:43; teste fxm.rs:204)
+139|p|Concatenate: junta textos soltos ou colunas || textos soltos funcionam (fxm.rs:202); coluna ou tabela não (fx.rs:190)
+140|t|Find: posição de um texto dentro de outro (começa em 1); blank se não achar; diferencia maiúsculas || posição testada (fx.rs:246); não achar e diferença de maiúsculas sem teste (fx.rs:196)
+143|t|Mid: caracteres do meio, a partir de uma posição; sem quantidade vai até o fim || com quantidade testado; sem quantidade não (fx.rs:192)
+151|t|Split: quebra texto em tabela; separador vazio divide por caractere || separador normal testado (fx.rs:246); separador vazio não (fx.rs:198)
+162|p|Language: etiqueta BCP-47 do usuário, como `pt-BR` || devolve sempre "pt-BR", sem olhar o idioma do computador (fxm.rs:135)
+166|t|Padrões prontos (enum Match): Any, Comma, Digit, Email, Hyphen, LeftParen, Letter, MultipleDigits, MultipleLetters, Mult || só Email, MultipleDigits, Hyphen e MultipleLetters têm teste (fxm.rs:26; testes 207-208)
+167|p|Opções de busca (MatchOptions): BeginsWith, Complete, Contains, EndsWith, IgnoreCase, Multiline, NumberedSubMatches (Dot || faltam DotAll e FreeSpacing (fxm.rs:72-73)
+179|t|Round: arredonda ao mais próximo; casas negativas arredondam à esquerda da vírgula || casas negativas sem teste (fx.rs:106)
+184|p|Rand: aleatório de 0 a menor que 1; só muda quando a fórmula é reavaliada || a faixa é testada (fxm.rs:212), mas o número muda a cada redesenho em vez de ficar guardado
+204|t|Value: texto para número, com idioma opcional; aceita moeda local, `%` e notação científica || idioma e % testados; moeda e notação científica sem teste (fxm.rs:143)
+214|p|Date: monta data; ano de 0 a 1899 soma 1900; mês e dia excedentes transbordam || falta somar 1900 aos anos 0 a 1899; transbordo de mês e dia sem teste (fx.rs:204)
+217|t|DateAdd: soma ou subtrai unidades (TimeUnit Milliseconds, Seconds, Minutes, Hours, Days padrão, Months, Quarters, Years) || dias, meses, minutos e segundos testados; horas, trimestres, anos e milissegundos sem teste (fx.rs:104)
+218|t|DateDiff: diferença nas mesmas unidades || trimestre, ano e milissegundo sem teste (fx.rs:105)
+251|t|FirstError e AllErrors: dados do erro com Kind, Message, Source, Observed e Details (HttpStatusCode, HttpResponse) || Kind, Message e Details testados; Source e Observed sem teste (fxm.rs:18)
+252|t|ErrorKind de dados: Conflict, ConstraintViolation, CreatePermission, DeletePermission, EditPermission, GeneratedValue, M || os tipos vindos de gravações reais são adivinhados pela mensagem e não têm teste (fxm.rs:14-17)
+253|t|Propagação de erros: o erro atravessa as fórmulas dependentes, como no Excel || passagem do erro de um controle para outro sem teste (motor.rs:82-88)
+254|p|Faixa de erro padrão: erro não tratado aparece ao usuário no topo; o mesmo aviso não se repete em seguida || o aviso aparece (apps-execucao.mjs:15), mas no canto de baixo (so.css .toasts), e o mesmo aviso se repete
+255|t|Divisão por zero: gera erro e o controle mostra blank || erro testado (fxm.rs:213); controle em branco sem teste (motor.rs:284)
+256|p|Gerenciamento de erros por fórmula: ligado por padrão em apps novos; chave em Settings > Updates > Retired || a chave erros_formula é gravada (mais.rs:159, ui/apps/estudio2.js:15), mas nada na execução a lê: ligar ou desligar não muda nada
+257|t|Navigate: troca de tela, com transição e variáveis de contexto opcionais || troca de tela e variáveis testadas (apps-execucao.mjs:18); a transição não é conferida (ui/apps/pintor.js:48)
+258|p|Back: volta à tela anterior, com a transição inversa por padrão || volta (apps-execucao.mjs:18); sem transição inversa nem transição como argumento (motor.rs:153)
+259|p|Transições de tela: None (padrão), Fade, Cover, CoverRight, UnCover, UnCoverRight || só Fade e dois deslizes; Cover sai igual a CoverRight e UnCover igual a UnCoverRight; sem teste (ui/apps/pintor.js:48)
+260|p|Launch: abre página ou outro app, com parâmetros por pares ou registro || registro funciona (apps-acoes.mjs:22, 26); pares soltos nome/valor não são aceitos (motor.rs:172)
+261|p|Destino do Launch: LaunchTarget New, Replace, Self ou nome próprio de aba || só Replace e aba nova; nome próprio de aba é ignorado; sem teste (ui/apps/pintor.js:48)
+264|p|Notify: faixa no topo; tipos Information, Success, Warning, Error; até 500 caracteres; some em 10 s (0 = fica) || falta o tempo (3º argumento; some sempre em 3,5 s), o limite de 500 letras e a cor de Warning, que sai como informação (motor.rs:154, ui/apps/pintor.js:48)
+269|t|PDF: gera PDF de tela, galeria ou contêiner com Size, DPI (padrão 96), Margin, Orientation e ExpandContainers (experimen || gerador testado (apps/pagina.rs:59); a função PDF() em si sem teste (acoes.rs:97)
+271|t|Select: dispara o OnSelect de outro controle; aceita linha e controle filho de galeria; só na mesma tela || controle e linha testados (apps-acoes.mjs:14); filho de galeria sem teste e não limita à mesma tela (motor.rs:169)
+272|p|SetFocus: põe o foco em Button, Icon, Image, Label ou TextInput da mesma tela || caixa de texto funciona (apps-acoes.mjs:23); rótulo e imagem não recebem foco (ui/apps/pintor.js:48)
+281|p|Concurrent: roda fórmulas em paralelo, sem ordem garantida (mínimo duas) || roda todas (apps-acoes.mjs:14), mas uma depois da outra, não em paralelo
+282|t|Enable: liga um sinal (hoje só Location) {sensor: GPS} || acoes.rs:89 e ui/apps/pintor.js:52
+283|t|Disable: desliga o sinal {sensor: GPS} || acoes.rs:89
+287|f|User().Email: e-mail (UPN) do usuário || devolve sempre vazio (motor.rs:211)
+289|f|User().Image: foto do usuário || devolve sempre vazio (motor.rs:211)
+291|t|Host.BrowserUserAgent: texto do navegador || acoes.rs:77
+295|t|Host.Version: versão do player; blank no Studio || acoes.rs:77
+304|t|Type: define tipo próprio (em App.Formulas com `:=`, ou dentro de ParseJSON) || dentro de ParseJSON testado (fxm.rs:187); := em App.Formulas sem teste (motor.rs:35)
+307|t|ColorValue: cor por nome CSS, `#rrggbb` ou `#rrggbbaa` || #rrggbb testado (apps-formulas.mjs:20); nome CSS e 8 dígitos sem teste (fx.rs:91)
+309|t|ColorFade: escurece ou clareia, de −1 a 1 || clarear testado (fx.rs:247); escurecer não (fx.rs:225)
+319|t|Location: Latitude, Longitude e Altitude {sensor: GPS} || acoes.rs:77
+320|t|Connection.Connected: há rede ou não || o teste aceita verdadeiro ou falso, então não prova nada (apps-acoes.mjs:24; acoes.rs:77, 119)
+321|t|Connection.Metered: conexão tarifada ou não || só o valor padrão falso é conferido (acoes.rs:77)
+328|t|Barra de comandos contextual: muda conforme o objeto (App, tela, botão, forma, ícone, formulário, galeria, rótulo, texto || texto, vários controles, galeria, formulário e tabela testados (apps-mesa.mjs:12-15); App, tela, forma e ícone sem teste (ui/apps/mesa.js)

@@ -1,0 +1,17 @@
+// Designer: ações favoritas, ordem dos subfluxos, filtro de variáveis e limpar valores.
+import { parte, assert } from '../comum.mjs';
+import { base } from './fluxos-base.mjs';
+await parte('fluxos', 'designer', async t => {
+  const { page, shot, cmd, aba, ate, calma } = t, { f } = base(t), P = (tipo, params = {}, x = {}) => ({ tipo, params, ...x }), pal = page.locator('.dk-pal');
+  const abre = async () => { await page.goto(page.url().split('#')[0]); await page.locator('[data-aba=desktop]').click(); await page.locator('[data-doc=D]').click(); await page.locator('.dk-l').first().waitFor(); await calma(); };
+  await f('criar', { nome: 'D', desk: true }); for (const nome of ['Zebra', 'Abelha', 'Item_10', 'Item_2']) await f('desk_subfluxo', { fluxo: 'D', nome });
+  await f('desk_adicionar', { fluxo: 'D', sub: 'Main', acoes: [P('definir', { para: 'Texto1', valor: 'oi' }), P('definir', { para: 'Num1', valor: '%2 + 3%' }), P('lista_nova', {}, { produz: { Lista: 'Lista1' } })] }); await abre();
+  // favoritar põe a ação no topo, vale ao reabrir e sai de novo
+  const est = tp => pal.locator(`[data-fav=${tp}]`); await page.getByLabel('Procurar ações').fill('esperar'); await est('esperar').first().hover(); await est('esperar').first().click(); await page.getByLabel('Procurar ações').fill(''); const fav = pal.locator('details', { hasText: 'Favoritos' }).first(); await fav.waitFor(); await abre(); await fav.locator('summary').click().catch(() => { }); assert(await fav.locator('[data-tipo=esperar]').count() === 1, 'favorita ficou ao reabrir'); await shot('favoritos');
+  if (!await fav.locator('[data-fav=esperar]').isVisible()) await fav.locator('summary').click(); await fav.locator('[data-fav=esperar]').click(); await ate(async () => await pal.locator('details', { hasText: 'Favoritos' }).count() === 0, 'saiu dos favoritos');
+  // ordem dos subfluxos na tela; a guardada não muda
+  const nomes = () => page.locator('[data-sub]').evaluateAll(l => l.map(x => x.dataset.sub)); assert((await nomes()).join() === 'Main,Zebra,Abelha,Item_10,Item_2', 'manual ' + await nomes()); await page.locator('[data-ordena]').click(); await shot('ordenar'); await page.locator('[data-cmd=dk_ord_nome]').last().click(); await ate(async () => (await nomes()).join() === 'Main,Abelha,Item_2,Item_10,Zebra', 'por nome'); await page.locator('[data-sub="Item_10"]').click(); await aba('Ação'); assert(await page.locator('[data-cmd=dk_sub_esq]').first().isDisabled().catch(() => true), 'mover só na ordem manual'); await t.roda('dk_ord_criacao'); await ate(async () => (await nomes()).join() === 'Main,Zebra,Abelha,Item_10,Item_2', 'por criação'); await t.roda('dk_ord_manual'); await page.locator('[data-sub=Main]').click();
+  // variáveis: tipo dos valores depois de rodar, e limpar
+  await aba('Página Inicial'); await cmd('dk_rodar'); await page.locator('[data-variavel=Num1] .v', { hasText: '5' }).waitFor(); const vs = () => page.locator('[data-variavel]').evaluateAll(l => l.map(x => x.dataset.variavel).join()); const tp = page.getByLabel('Filtrar por tipo');
+  await tp.selectOption('numero'); await ate(async () => await vs() === 'Num1', 'só número'); await tp.selectOption('texto'); await ate(async () => await vs() === 'Texto1', 'só texto'); await shot('variaveis'); await tp.selectOption('tabela'); await page.getByText('Nenhuma variável com esse filtro').waitFor(); await tp.selectOption(''); await cmd('dk_var_limpar'); await ate(async () => await page.locator('[data-variavel] .v').count() === 0, 'limpou os valores');
+});

@@ -1,0 +1,17 @@
+46¦R('equipe_responder', 'Responder'¦'conversa no Beto'¦pela pasta da equipe
+109¦R('equipe_conduzir', 'Todos seguem a minha visão'¦'todos seguem quem conduz'¦pela pasta da equipe
+110¦R('equipe_seguir', 'Seguir alguém'¦'parou de seguir'¦pela pasta da equipe
+111¦.eq-cs¦locator('.eq-cs span'¦pela pasta da equipe
+112¦cmd("equipe_presenca"¦'Beto vê a Ana'¦pela pasta da equipe
+113¦R('equipe_compartilhar', 'Compartilhar'¦await menu('Compartilhar')¦pela pasta da equipe, de rede ou de um serviço já instalado
+114¦Acesso de ¦'Ana intacta'¦pela pasta da equipe
+115¦R('equipe_link', 'Copiar link'¦'link copiado'¦pela pasta da equipe
+50¦acervo_abrir¦'a imagem entrou'¦busca só quando a pessoa pede, em acervos de licença livre
+55¦web_cartao¦'imagem no cartão'¦cartão com capa; o vídeo abre no navegador
+57¦'Componente do Blocos'¦componente: async¦componentes do Blocos
+# segunda fase e inviáveis
+27¦ver_autor¦'autor'¦o nome da pessoa na pasta da equipe ou nas opções
+58¦enquete_votar¦'os dois votos'¦enquete no quadro, com votos pela pasta da equipe
+74¦modelo_salvar¦'modelo no Beto'¦pela pasta da equipe
+117¦quadro_reuniao¦'ligado no compromisso'¦o quadro entra no compromisso da Agenda e abre nele
+121¦relatar¦Nada é enviado sozinho¦o relato vira arquivo ou rascunho de e-mail; nada sai sozinho

@@ -1,0 +1,6 @@
+15¦acervo_abrir¦'a imagem entrou'¦busca só quando a pessoa pede, em acervos de licença livre
+16¦acervo_abrir¦'ilustrações'¦busca só quando a pessoa pede, em acervos de licença livre
+# segunda fase e inviáveis
+56¦qrcode¦'QR para o celular'¦publica o desenho no lugar cadastrado e mostra o código QR
+57¦publicar_enviar¦'imagem no link'¦link próprio, pastas da nuvem já instalada e e-mail pela Agenda
+7¦relatar¦Nada é enviado sozinho¦vira arquivo ou rascunho de e-mail; nada sai sozinho

@@ -1,0 +1,2 @@
+import { todas } from './util.mjs';
+await todas('texto', ['edicao', 'fonte', 'paragrafo', 'capitular', 'prova', 'prova2', 'prova3', 'varios', 'objeto', 'mestre', 'acessivel', 'colagem', 'tabela', 'estilos', 'busca', 'atalhos', 'layout', 'vista', 'revisao', 'opcoes', 'refs', 'desenhos', 'design', 'campos', 'equacoes', 'imagem', 'inserir', 'mais', 'correio', 'extra', 'arquivo', 'arquivos', 'formatos', 'controles', 'macros', 'desenhar', 'ia', 'mcp']);

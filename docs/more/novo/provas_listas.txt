@@ -1,0 +1,13 @@
+163¦Só eu vejo¦'outra pessoa não vê'¦pela pasta da equipe
+206¦R('equipe_citar', 'Citar'¦'Ana citada'¦pela pasta da equipe
+262¦R('equipe_compartilhar', 'Compartilhar'¦await menu('Compartilhar')¦pela pasta da equipe, de rede ou de um serviço já instalado
+271¦Acesso de ¦'Ana intacta'¦pela pasta da equipe
+272¦itens_de¦'só os próprios'¦pela pasta da equipe
+273¦rascunhos¦'rascunho da Ana escondido'¦pela pasta da equipe
+# segunda fase e inviáveis
+23¦grupo_gravar¦'fora do grupo não acha'¦
+38¦lugar_procurar¦'só procurou quando pedi'¦procura o endereço no OpenStreetMap só quando a pessoa pede
+207¦item_copiar_link¦'link da equipe'¦pela pasta da equipe
+282¦planilha_ligar¦'o arquivo fica'¦a planilha ligada é regravada quando a lista muda
+128¦fluxo_rodar¦tipo: 'botao'¦com os fluxos do próprio app, sem nuvem
+236¦fluxo_gravar¦'uma vez por dia'¦fluxos próprios: ao criar, ao mudar, por hora e por botão; criam itens, tarefas, mensagens e avisos, sem nuvem

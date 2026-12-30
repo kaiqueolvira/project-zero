@@ -1,0 +1,36 @@
+import sys
+B='C:/Users/Kaiqu/AppData/Local/Temp/claude/s/557789732813/scratchpad/ensaio2/'; novo={}
+def ed(p,*sub):
+    s=novo.get(p) or open(B+p,encoding='utf8',newline='').read()
+    for a,b in sub:
+        assert s.count(a)==1,(p,s.count(a),a[:100]); s=s.replace(a,b)
+    novo[p]=s
+ed('Cargo.toml',('regex = "1"','regex = "1"\nfancy-regex = "0.21"'))
+ed('src/lib.rs',('pub mod fx;','pub mod fx;\npub mod fxm;'))
+ed('src/dados/fusos.rs',('pub fn agora() -> NaiveDateTime','/// Minutos entre o horário local e o UTC (180 em Brasília).\npub fn desloca(l: f64) -> f64 { let l = date(l); (a_utc(l, meu()) - l).num_minutes() as f64 }\npub fn agora() -> NaiveDateTime'))
+ed('src/lang.rs',("""T::Id(n) | T::QId(n) => e = Ast::Member(Box::new(e), n), _ => bail!("nome esperado depois de '.'") } }""","""T::Id(n) | T::QId(n) => e = match &e { Ast::Id(a) if self.lang == Lang::Fx && self.is("(") => { let a = format!("{a}.{n}"); self.nx(); Ast::Call(a, self.args(")")?) } _ => Ast::Member(Box::new(e), n) }, _ => bail!("nome esperado depois de '.'") } }
+            else if self.lang == Lang::Fx && self.is("@") && matches!(self.t.get(self.i + 1), Some((T::Op("{"), _))) { self.nx(); let r = self.prim()?; e = Ast::Call("_confere".into(), vec![e, r]) }"""),
+ ("""            T::Op("[") if self.lang == Lang::Fx =>""","""            T::Op("[") if self.lang == Lang::Fx && self.is("@") => { self.nx(); let (T::Id(n) | T::QId(n)) = self.nx() else { bail!("nome esperado em [@...]") }; self.need("]")?; Ast::Call("_global".into(), vec![Ast::Id(n)]) }
+            T::Op("[") if self.lang == Lang::Fx =>"""))
+f=open(B+'src/fx.rs',encoding='utf8',newline='').read(); i=f.index('const CORES:'); j=f.index('fn cor(s: &str)'); novo['src/fx.rs']=f[:i]+f[j:]
+ed('src/fx.rs',('pub fn com_prazo<R>(','/// Devolve ao prazo o tempo que a pessoa levou para responder.\npub fn estica(d: std::time::Duration) { if let Some(f) = FIM.get() { FIM.set(Some(f + d)) } }\npub fn com_prazo<R>('),('let c = CORES.iter().find(|(k, _)| igual(k, s)).map(|c| c.1).unwrap_or(s);','let nm = crate::fxm::cor_css(s); let c = nm.as_deref().unwrap_or(s);'),
+ ('if en == "Color" { return cor(k).map(cor_txt) }','if en == "Color" { return cor(k).map(cor_txt) } if self.h.nome(en)?.is_none() { if let Some(x) = crate::fxm::enumera(en, k) { return Ok(x) } if en.contains(\'.\') { return Ok(t(k)) } }'),
+ ('X::V(V::Err(e)) => bail!("{e}"), X::V(v) => v.num().ok_or_else(|| anyhow!("esperava um número")), _ =>','X::V(V::Err(e)) => bail!("{e}"), X::V(v) => v.num().ok_or_else(|| anyhow!("esperava um número")), X::Rec(_) if self.unico().is_some() => self.unico().unwrap_or(&NADA).num(), _ =>'),
+ ('X::V(V::Null) => bail!("a data está em branco"), _ =>','X::V(V::Null) => bail!("a data está em branco"), X::Rec(_) if self.unico().is_some() => self.unico().unwrap_or(&NADA).data(), _ =>'),
+ ('_ => bail!("\'{s}\' não é verdadeiro nem falso") }, X::V(V::Err(e)) => bail!("{e}"), _ =>','_ => bail!("\'{s}\' não é verdadeiro nem falso") }, X::V(V::Err(e)) => bail!("{e}"), X::Rec(_) if self.unico().is_some() => self.unico().unwrap_or(&NADA).bool(), _ =>'),
+ ('    pub fn linhas(&self)','    /// Valor de um registro que só tem a coluna Value (item de lista simples).\n    fn unico(&self) -> Option<&X> { match self { X::Rec(r) if r.len() == 1 && &*r[0].0 == "Value" => Some(&r[0].1), _ => None } }\n    /// JSON sem tipo: campo ausente vale vazio em vez de erro.\n    pub fn dinamico(v: &Value) -> X { match v { Value::Object(m) => X::Rec(Arc::new(std::iter::once((Arc::from("_dyn"), b(true))).chain(m.iter().map(|(k, x)| (Arc::from(&**k), X::dinamico(x)))).collect())), Value::Array(l) => tab(l.iter().map(|x| if x.is_object() { X::dinamico(x) } else { rec(vec![("Value", X::dinamico(x))]) }).collect()), v => X::de(v, false) } }\n    pub fn linhas(&self)'),
+ ('X::Rec(r) => Value::Object(r.iter().map(|(k, x)| (k.to_string(), x.js()))','X::Rec(r) => Value::Object(r.iter().filter(|c| &*c.0 != "_dyn").map(|(k, x)| (k.to_string(), x.js()))'),
+ ('_ => x.iter().all(|(k, v)| c.campo(k)','_ => x.iter().filter(|c| &*c.0 != "_dyn").all(|(k, v)| c.campo(k)'),
+ ('    /// Função do app. Recebe','    /// Tipo próprio definido no app.\n    fn tipo(&mut self, _n: &str) -> Result<Option<Ast>> { Ok(None) }\n    /// Referência de registro vista como linha de uma tabela: None = o nome não é tabela; Some(None) = é de outra tabela.\n    fn como_tabela(&mut self, _x: &X, _n: &str) -> Result<Option<Option<X>>> { Ok(None) }\n    /// Nomes lógicos das colunas com este nome de exibição.\n    fn logicos(&mut self, _n: &str) -> Vec<String> { vec![] }\n    /// Função do app. Recebe'),
+ ("bail!(\"nome não reconhecido: '{k}'\")","for l in self.h.logicos(k) { if let Some(x) = self.escopo(&l) { return Ok(x) } } bail!(\"nome não reconhecido: '{k}'\")"),
+ ('X::Rec(_) => x.campo(k).cloned().ok_or_else(|| anyhow!("o registro não tem o campo \'{k}\'")),','X::Rec(_) => self.campo_de(x, k),'),
+ ('    pub fn num(&mut self, a: &Ast)','    /// Campo pelo nome lógico ou de exibição.\n    pub fn campo_de(&mut self, x: &X, k: &str) -> Result<X> { if let Some(v) = x.campo(k) { return Ok(v.clone()) } for l in self.h.logicos(k) { if let Some(v) = x.campo(&l) { return Ok(v.clone()) } } if x.campo("_dyn").is_some() { return Ok(NADA) } bail!("o registro não tem o campo \'{k}\'") }\n    pub fn num(&mut self, a: &Ast)'),
+ ('if let Some(x) = self.h.chama(f, a, self.esc)? { return Ok(x) }','if let Some(x) = self.h.chama(f, a, self.esc)? { return Ok(x) } match f { "_global" => { let g = std::mem::take(self.esc); let r = self.ev(&a[0]); *self.esc = g; return r } "_confere" => return self.ev(&a[1]), _ => {} } if let Some(x) = crate::fxm::chama(self, f, a)? { return Ok(x) }'),
+ ('a[1..].iter().map(|c| self.col(c)).collect::<Result<Vec<_>>>()?; let (g, cs)','a[1..].iter().map(|c| self.col(c)).collect::<Result<Vec<_>>>()?; let (g, cs)') if False else ('IsNumeric Sum Average','IsNumeric Sum Average'),
+ ('Sin Cos Tan Asin Acos Atan Degrees','Sin Cos Tan Cot Asin Acos Atan Atan2 Acot Dec2Hex Hex2Dec Degrees'),('Lógica", "If Switch','Lógica", "IsBlankOrError If Switch'),('GUID JSON ParseJSON"','GUID JSON ParseJSON HashTags Language UniChar Type RecordOf IsType AsType Column ColumnNames"'),('UTCToday IsUTCToday"','UTCToday IsUTCToday TimeZoneOffset Calendar.MonthsLong Calendar.MonthsShort Calendar.WeekdaysLong Calendar.WeekdaysShort Clock.AmPm Clock.AmPmShort Clock.IsClock24"'),('Sequence Shuffle Patch"','Sequence Shuffle Patch Summarize"'),
+ ('const ENUMS: &[&str] = &[','const ENUMS: &[&str] = &["LaunchTarget", "TraceSeverity", "LayoutWrap", "LayoutOverflow", "ValidationState", "PenMode", "VirtualKeyboardMode", "Live", "TextRole", "ImageRotation", "LabelPosition", "TextPosition", "Zoom", "GridStyle", "Direction", "PDFViewer", "DateTimeZone", "Transition", "DropShadow", "BarcodeType", "ScreenSize", "Presence", "Themes", "ButtonAppearance", "ConfirmButton", "SelectedState", '),
+ ('Ast::Call(f, l) => { o.push(format!("{f}()"))','Ast::Call(f, l) => { if let Some((a, _)) = f.split_once(\'.\') { o.push(a.to_owned()) } if !f.starts_with(\'_\') { o.push(format!("{f}()")) }'))
+ed('src/apps/mod.rs',(' || f == "IsBlankOrError" || f == "UniChar"',''))
+if '--faz' in sys.argv:
+    for q,t in novo.items(): open(B+q,'w',encoding='utf8',newline='').write(t)
+print('ok',list(novo))

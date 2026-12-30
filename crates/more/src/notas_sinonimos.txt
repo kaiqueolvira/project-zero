@@ -1,0 +1,418 @@
+# Grupos de palavras de mesmo sentido, uma linha por sentido.
+abandonar, deixar, largar, desistir
+abraçar, envolver, cingir
+abrir, destrancar, descerrar
+abrir, iniciar, inaugurar
+absurdo, disparate, despropósito
+acabar, terminar, concluir, finalizar, encerrar
+aceitar, concordar, admitir, consentir
+achar, encontrar, localizar, descobrir
+achar, pensar, julgar, supor
+acontecer, ocorrer, suceder
+acordo, trato, pacto, combinação
+adequado, apropriado, conveniente, próprio
+adiar, protelar, postergar, prorrogar
+afirmar, declarar, dizer, garantir
+agora, já, neste momento, atualmente
+agradável, prazeroso, aprazível, gostoso
+ajudar, auxiliar, apoiar, socorrer
+ajuda, auxílio, apoio, socorro
+alegre, contente, feliz, satisfeito
+alegria, felicidade, contentamento, satisfação
+algo, alguma coisa
+alterar, mudar, modificar, trocar
+alto, elevado, grande
+amar, adorar, gostar, querer
+ambiente, meio, espaço
+amigo, companheiro, colega, parceiro
+ampliar, aumentar, expandir, alargar
+analisar, examinar, estudar, avaliar
+antigo, velho, remoto
+anular, cancelar, invalidar
+aparecer, surgir, despontar
+apressado, afobado, impaciente
+aprender, estudar, assimilar
+aproveitar, usar, desfrutar
+arrumar, organizar, ordenar, ajeitar
+assunto, tema, matéria, tópico
+atenção, cuidado, zelo
+atrasar, demorar, retardar
+atual, presente, moderno
+aumento, crescimento, acréscimo, alta
+auxiliar, assistente, ajudante
+barato, econômico, acessível
+barulho, ruído, som
+base, fundamento, alicerce
+belo, bonito, lindo, formoso
+bom, ótimo, excelente, positivo
+bravo, irritado, zangado, furioso
+breve, curto, rápido, sucinto
+briga, discussão, conflito, disputa
+buscar, procurar, pesquisar
+calmo, tranquilo, sereno, sossegado
+calor, quentura, ardor
+caminho, rota, trajeto, percurso
+cansado, exausto, fatigado, esgotado
+capaz, apto, competente, hábil
+caro, custoso, dispendioso
+casa, lar, residência, moradia
+causa, motivo, razão, origem
+cedo, antecipadamente
+certo, correto, exato, preciso
+certeza, convicção, segurança
+chefe, líder, gestor, dirigente
+chegar, alcançar, atingir
+cidade, município, localidade
+claro, evidente, nítido, óbvio
+claro, luminoso, iluminado
+cliente, comprador, freguês
+coisa, objeto, item
+combinar, acertar, ajustar
+começar, iniciar, principiar, dar início
+começo, início, princípio
+comentar, observar, mencionar
+completo, inteiro, total, integral
+complicado, difícil, complexo, árduo
+comprar, adquirir, obter
+comum, frequente, habitual, corriqueiro
+conceito, noção, ideia, definição
+confirmar, comprovar, validar, ratificar
+conseguir, obter, alcançar
+conselho, recomendação, orientação, sugestão
+consequência, resultado, efeito
+construir, erguer, edificar, montar
+contar, narrar, relatar
+contar, calcular, enumerar
+contrário, oposto, inverso
+conversa, diálogo, bate-papo
+convidar, chamar, convocar
+cópia, reprodução, duplicata
+corrigir, consertar, retificar, emendar
+coragem, valentia, bravura, ousadia
+crescer, aumentar, desenvolver
+criar, inventar, elaborar, produzir
+cuidar, zelar, tratar
+custo, preço, valor, despesa
+dano, prejuízo, estrago
+dar, oferecer, entregar, conceder
+decidir, resolver, determinar
+decisão, resolução, deliberação
+defeito, falha, imperfeição
+deixar, permitir, autorizar
+demonstrar, mostrar, provar
+dentro, no interior
+depressa, rapidamente, logo
+desafio, provocação, prova
+descansar, repousar, relaxar
+descrever, detalhar, retratar
+desejo, vontade, anseio
+destruir, arruinar, demolir, devastar
+detalhe, pormenor, minúcia
+devagar, lentamente, sem pressa
+diferença, distinção, contraste
+diferente, distinto, diverso
+diminuir, reduzir, encurtar, abaixar
+dinheiro, verba, recurso, capital
+direção, rumo, sentido
+discutir, debater, tratar
+distante, longe, afastado
+divertido, engraçado, animado
+dividir, repartir, separar, partir
+documento, registro, papel
+doença, enfermidade, moléstia
+dono, proprietário
+dúvida, incerteza, hesitação
+economizar, poupar, guardar
+eficaz, eficiente, efetivo
+empresa, companhia, firma, negócio
+encher, preencher, completar
+engano, erro, equívoco, falha
+ensinar, instruir, explicar, educar
+entender, compreender, perceber
+entrar, ingressar, adentrar
+entregar, dar, passar
+enviar, mandar, remeter, encaminhar
+equipe, time, grupo
+errado, incorreto, equivocado
+errar, falhar, enganar-se
+escolher, selecionar, optar, eleger
+esconder, ocultar, encobrir
+escrever, redigir, registrar
+esforço, empenho, dedicação
+especial, particular, singular
+esperar, aguardar
+esquecer, olvidar, deixar de lado
+essencial, fundamental, indispensável, vital
+estragar, danificar, quebrar
+estranho, esquisito, incomum, diferente
+estudo, pesquisa, análise
+etapa, fase, passo
+evitar, impedir, prevenir
+exemplo, modelo, amostra
+exigir, requerer, demandar
+experiência, vivência, prática
+explicar, esclarecer, elucidar
+extenso, longo, comprido
+fábrica, indústria, usina
+fácil, simples, descomplicado
+falar, dizer, conversar, expressar
+falso, mentiroso, irreal
+falta, ausência, carência
+famoso, conhecido, célebre, ilustre
+fazer, realizar, executar, efetuar
+fechar, trancar, cerrar
+feio, desagradável, horrível
+festa, comemoração, celebração
+filho, descendente, herdeiro
+fim, final, término, conclusão
+finalidade, objetivo, propósito, meta
+firme, seguro, estável, sólido
+fome, apetite
+força, vigor, energia, potência
+forma, maneira, modo, jeito
+formato, forma, feitio
+forte, robusto, vigoroso, resistente
+fraco, débil, frágil
+frio, gelado, gélido
+funcionar, operar, trabalhar
+funcionário, empregado, colaborador
+futuro, porvir, amanhã
+ganhar, vencer, conquistar
+ganho, lucro, benefício
+gastar, consumir, despender
+geral, amplo, global
+gigante, enorme, imenso, colossal
+grande, enorme, amplo, vasto
+grave, sério, preocupante
+gritar, berrar, bradar
+grupo, conjunto, equipe
+guardar, conservar, manter, armazenar
+hábito, costume, rotina
+história, narrativa, relato, conto
+homem, sujeito, indivíduo
+honesto, íntegro, correto, sincero
+humilde, modesto, simples
+ideia, pensamento, noção, plano
+identificar, reconhecer, distinguir
+igual, idêntico, mesmo
+imaginar, supor, conceber
+imediato, instantâneo, direto
+importante, relevante, significativo, essencial
+importância, relevância, peso, valor
+impossível, inviável, irrealizável
+incluir, inserir, acrescentar, adicionar
+incrível, extraordinário, espantoso, surpreendente
+indicar, apontar, mostrar, assinalar
+informação, dado, notícia
+informar, avisar, comunicar, notificar
+inteligente, esperto, sagaz, perspicaz
+interessante, atraente, curioso, instigante
+investigar, apurar, averiguar
+jovem, moço, novo
+juntar, unir, reunir, ligar
+justo, imparcial, correto
+lembrar, recordar, rememorar
+lento, vagaroso, demorado
+ler, percorrer, interpretar
+levar, transportar, carregar, conduzir
+limpar, higienizar, lavar
+limpo, asseado, higiênico
+lista, relação, rol
+livre, solto, desimpedido
+local, lugar, ponto, sítio
+loja, estabelecimento, comércio
+luta, combate, batalha
+mandar, ordenar, determinar
+manter, conservar, preservar, sustentar
+máquina, aparelho, equipamento
+maravilhoso, magnífico, esplêndido, fantástico
+mau, ruim, malvado, perverso
+médico, doutor, clínico
+medo, receio, temor, pavor
+melhorar, aperfeiçoar, aprimorar
+menino, garoto, rapaz
+mentira, falsidade, inverdade
+misturar, mesclar, combinar
+momento, instante, ocasião
+morar, residir, habitar, viver
+morrer, falecer, perecer
+mostrar, exibir, apresentar, expor
+motivar, incentivar, estimular, animar
+mudança, alteração, modificação, transformação
+muito, bastante, demais
+mundo, planeta, universo
+necessário, preciso, indispensável, obrigatório
+necessidade, exigência, precisão
+negar, recusar, rejeitar
+nervoso, agitado, tenso, irritado
+normal, comum, habitual
+notar, perceber, reparar
+novo, recente, inédito, moderno
+obrigação, dever, compromisso
+observar, olhar, notar, reparar
+ocupado, atarefado, cheio
+odiar, detestar, abominar
+oferecer, propor, ofertar
+olhar, ver, observar, fitar
+opinião, parecer, ponto de vista
+oportunidade, chance, ocasião
+organização, ordem, arrumação
+ouvir, escutar
+pagar, quitar, saldar
+palavra, termo, vocábulo
+parar, cessar, interromper, deter
+parte, pedaço, porção, fração
+partir, sair, ir embora
+passado, antigo, anterior
+pedir, solicitar, requisitar
+pedido, solicitação, requisição
+pensar, refletir, raciocinar, meditar
+pequeno, reduzido, diminuto, miúdo
+perder, extraviar
+perfeito, impecável, ideal
+pergunta, questão, indagação, dúvida
+perguntar, indagar, questionar
+perigo, risco, ameaça
+perigoso, arriscado, inseguro
+permitir, autorizar, consentir, deixar
+perto, próximo, junto
+pessoa, indivíduo, ser humano
+planejar, programar, projetar
+plano, projeto, programa
+pobre, carente, necessitado
+poder, conseguir, ser capaz
+porém, mas, contudo, todavia, entretanto, no entanto
+porque, pois, visto que, já que
+portanto, logo, assim, por isso
+possível, viável, realizável
+posterior, seguinte, subsequente
+precisar, necessitar, carecer
+preguiça, indolência, moleza
+preocupação, inquietação, aflição
+preparar, aprontar, arrumar
+presente, regalo, lembrança
+primeiro, inicial, primário
+principal, essencial, central, maior
+problema, dificuldade, obstáculo, transtorno
+produzir, fabricar, gerar, criar
+professor, docente, educador, mestre
+profissão, ofício, ocupação, carreira
+progresso, avanço, evolução
+proibir, vetar, impedir
+prometer, garantir, assegurar
+pronto, acabado, concluído, preparado
+propor, sugerir, apresentar
+proteger, defender, resguardar, abrigar
+prova, teste, exame
+próximo, seguinte, vizinho
+publicar, divulgar, editar
+puro, limpo, límpido
+quantidade, número, volume
+quase, por pouco, praticamente
+quebrar, partir, romper
+quente, aquecido, cálido
+querer, desejar, almejar
+quieto, calado, silencioso
+rápido, veloz, ligeiro, ágil
+raro, incomum, escasso
+realidade, verdade, fato
+receber, ganhar, acolher
+reclamar, queixar-se, protestar
+reclamação, queixa, protesto
+recomeçar, retomar, reiniciar
+recuperar, reaver, resgatar
+redução, diminuição, queda
+regra, norma, lei, preceito
+regular, normal, constante
+relatório, informe, parecer
+remover, retirar, tirar, eliminar
+repetir, refazer, reiterar
+representar, simbolizar, significar
+resistir, aguentar, suportar
+resolver, solucionar, decidir
+respeito, consideração, apreço
+responder, replicar, retorquir
+resposta, réplica, solução
+resto, sobra, restante
+resultado, efeito, produto, desfecho
+resumo, síntese, sumário
+reunião, encontro, assembleia
+revisar, rever, conferir
+rico, abastado, próspero
+rir, gargalhar, sorrir
+roubar, furtar, surrupiar
+roupa, vestuário, traje
+rua, via, avenida
+ruim, mau, péssimo, desagradável
+saber, conhecer, dominar
+sair, partir, retirar-se
+salário, remuneração, ordenado, vencimento
+saudável, sadio, são
+secreto, oculto, sigiloso, confidencial
+seguir, acompanhar, continuar
+segredo, sigilo, mistério
+seguro, protegido, garantido
+sempre, constantemente, eternamente
+sentir, perceber, experimentar
+separar, apartar, dividir, isolar
+sério, grave, compenetrado
+serviço, trabalho, tarefa
+significado, sentido, acepção
+silêncio, quietude, calma
+simples, fácil, singelo, básico
+sincero, franco, verdadeiro, honesto
+sistema, método, organização
+situação, condição, estado, circunstância
+sobre, acerca de, a respeito de
+sofrer, padecer, suportar
+solução, resposta, saída, resolução
+somente, apenas, só, unicamente
+sonho, desejo, aspiração
+sorte, fortuna, acaso
+suave, macio, delicado, brando
+subir, ascender, elevar-se
+sucesso, êxito, triunfo
+suficiente, bastante, satisfatório
+sugestão, proposta, conselho
+sujo, imundo, encardido
+surpresa, espanto, admiração
+talento, dom, aptidão, habilidade
+talvez, quiçá, possivelmente
+também, igualmente, além disso
+tarefa, trabalho, atividade, incumbência
+temer, recear
+tempo, período, época
+tentar, procurar, experimentar
+terminar, acabar, concluir, encerrar
+texto, escrito, redação
+tirar, retirar, remover, extrair
+todo, inteiro, completo
+tolo, bobo, ingênuo
+tomar, pegar, agarrar
+total, completo, integral, pleno
+trabalhar, atuar, laborar
+trabalho, serviço, emprego, ocupação
+transformar, converter, mudar
+triste, infeliz, abatido, melancólico
+tristeza, melancolia, desânimo
+trocar, substituir, permutar
+único, exclusivo, singular
+urgente, imediato, inadiável
+usar, utilizar, empregar, aplicar
+útil, proveitoso, vantajoso
+uso, utilização, emprego
+valioso, precioso, estimável
+vantagem, benefício, proveito
+vários, diversos, muitos
+vazio, oco, desocupado
+vender, comercializar, negociar
+ver, enxergar, avistar, observar
+verdade, realidade, veracidade
+verdadeiro, real, autêntico, genuíno
+verificar, conferir, checar, averiguar
+viagem, passeio, excursão, jornada
+vida, existência
+visitar, conhecer, percorrer
+viver, existir, morar
+voltar, retornar, regressar
+vontade, desejo, disposição

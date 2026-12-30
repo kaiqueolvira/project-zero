@@ -1,0 +1,27 @@
+4¦Para você¦'.comp', { hasText: 'novo.txt' }¦pela pasta da equipe
+6¦Mudado por¦'só do Beto'¦pela pasta da equipe
+7¦Compartilhados¦'Da equipe, para entrar'¦pela pasta da equipe
+9¦R('equipe_entrar', 'Entrar em item compartilhado'¦'entrou'¦pela pasta da equipe
+21¦'eq_pedir', 'Pedir arquivos'¦'pedido chega'¦pela pasta da equipe
+32¦Mudado por¦'só do Beto'¦pela pasta da equipe
+46¦Acesso de ¦Acesso de Beto¦pela pasta da equipe
+47¦'eq_comentar', 'Comentar'¦'conversa no Beto'¦pela pasta da equipe
+75¦'eq_assinatura', 'Pedir assinatura'¦'a assinatura chega'¦pela pasta da equipe
+121¦R('equipe_compartilhar', 'Compartilhar'¦'Beto recebe'¦pela pasta da equipe, de rede ou de um serviço já instalado
+122¦R('equipe_validade', 'Validade'¦'2999-01-01', 'validade'¦pela pasta da equipe
+123¦'eq_codigo', 'Código para site'¦'código'¦pela pasta da equipe
+124¦R('equipe_sinc', 'Sincronizar agora'¦'segue ligado depois de renomear'¦pela pasta da equipe, de rede ou de um serviço já instalado
+125¦'eq_ajustes', 'Ajustes da troca'¦'pasta fora'¦pela pasta da equipe
+126¦'eq_pausar', 'Pausar por um tempo'¦'volta em 8 horas'¦pela pasta da equipe
+127¦'eq_liberar', 'Deixar só na equipe'¦'saiu do disco'¦pela pasta da equipe
+128¦'eq_sempre', 'Sempre neste computador'¦data-sit=fixo¦pela pasta da equipe
+129¦data-sit¦data-sit=nuvem¦pela pasta da equipe
+130¦'eq_backup', 'Copiar pastas do Windows'¦'só o que mudou'¦pela pasta da equipe
+132¦limite_kbs¦'respeita o limite de velocidade'¦pela pasta da equipe
+# segunda fase e inviáveis
+5¦reuniao¦'só reunião com arquivo'¦reuniões da Agenda
+8¦biblioteca¦'Obra/a.txt'¦pela pasta da equipe
+120¦equipe_compartilhar¦keyboard.press('s')¦pela pasta da equipe
+131¦eq_ajustes¦'-fora'¦sem a pasta da equipe, tudo abre e grava aqui; quando ela volta, sincroniza
+133¦equipe_ajustes¦'parada em rede limitada'¦
+134¦arquivos-fundo¦'início com o Windows só depois de ligar'¦opcional, desligado de início

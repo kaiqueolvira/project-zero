@@ -1,0 +1,322 @@
+9	x	fxm.rs:175
+10	x	fx.rs:247 e fxm.rs:185
+11	t	interpolação básica testada (fx.rs:243); chaves duplas {{ }} e interpolação aninhada sem teste (lang.rs:45-63)
+12	x	fxm.rs:175
+13	p	o ponto funciona; o operador antigo A!b não é lido (lang.rs:127-135)
+14	p	a vírgula decimal funciona (apps-mesa.mjs:30), mas é escolhida por botão; não segue o idioma de quem edita
+15	x	fxm.rs:175
+16	x	fx.rs:243
+17	x	fx.rs:243
+18	x	fx.rs:243
+19	x	fxm.rs:175
+20	x	fx.rs:243
+21	x	fx.rs:243
+22	x	fx.rs:247
+23	x	fxm.rs:175
+24	x	fx.rs:243 e fxm.rs:212
+25	x	fxm.rs:175
+26	x	fx.rs:243
+27	x	fxm.rs:175
+28	x	fxm.rs:175
+29	x	fxm.rs:175
+30	t	em tabela testado (fx.rs:247); trecho dentro de texto sem teste (fx.rs:148)
+31	x	fx.rs:247
+32	p	só funciona com apelido de As (fxm.rs:176); Tabela[@Campo] pelo nome da tabela devolve a coluna inteira (lang.rs:131, fx.rs:137)
+33	x	apps-telas.mjs:37 e fxm.rs:177
+34	f	a sintaxe é aceita, mas nada é conferido: só devolve o registro (fx.rs:161)
+35	x	apps-mesa.mjs:30
+36	x	apps-mesa.mjs:30
+37	x	fx.rs:247
+38	x	apps-formulas.mjs:8-9
+39	x	fxm.rs:176 e apps-acoes.mjs:14
+40	x	apps-telas.mjs:34 e apps-execucao.mjs:12
+41	x	apps-telas.mjs:34 e apps-acoes.mjs:14
+42	x	fx.rs:247
+43	x	fx.rs:247
+44	p	o motor aceita o nome de exibição (motor.rs:201, fx.rs:139), sem teste; o editor sugere só o nome interno (ui/apps/apps.js:86-91)
+45	f	as sugestões não mostram o nome lógico entre parênteses (ui/apps/apps.js:86-91)
+46	p	a fórmula é guardada neutra (apps-mesa.mjs:30), mas a troca é por botão, não pelo idioma de quem edita
+47	x	apps-mesa.mjs:30 (nomes não mudam)
+48	x	fxm.rs:180 e 212
+49	p	a escolha vira texto; sem enum da tabela nem valor numérico (motor.rs:213, banco.rs reg_fx)
+50	p	só verdadeiro/falso, sem os rótulos na fórmula
+51	x	fxm.rs:180
+52	x	apps-formulas.mjs:8
+53	x	fxm.rs:181
+54	x	fxm.rs:181
+55	x	fxm.rs:181
+56	x	fxm.rs:176
+57	x	fxm.rs:176
+58	p	usa ponto flutuante; não tem 28 dígitos exatos (fxm.rs:143)
+59	x	fxm.rs:201
+60	x	apps-modernos.mjs:62
+61	t	recurso do app e data: testados (apps-estudio.mjs:16, apps-execucao.mjs:14); imagem por endereço da web sem teste (ui/apps/pintor2.js:3,8)
+62	x	apps-midia.mjs:22
+63	x	fx.rs:247
+64	p	AsType/IsType funcionam com registro comum (apps-acoes.mjs:12); não há coluna de busca que aponte para várias tabelas
+65	p	campo ausente dá erro em vez de vazio ao ler o registro (fx.rs:139, 209)
+66	x	fxm.rs:181
+67	x	apps-telas.mjs:37
+68	x	fxm.rs:186
+69	x	fxm.rs:180
+70	p	recurso do app usa appres:// (apps-estudio.mjs:16); foto capturada vira data:, não endereço interno
+71	x	apps-estilo.mjs:16 e 37
+72	x	fxm.rs:182
+73	x	fxm.rs:182
+74	x	fxm.rs:180
+75	x	fxm.rs:186
+76	x	fxm.rs:186
+77	x	fxm.rs:186
+78	x	fxm.rs:186
+79	t	uma condição testada (fx.rs:247); várias condições como argumentos sem teste (fx.rs:210, 229)
+80	x	fx.rs:247
+81	x	apps-execucao.mjs:12 e 17
+82	p	com tabela funciona (fx.rs:247); com registro devolve tabela em vez de registro (fx.rs:219)
+83	x	fxm.rs:197
+84	x	fxm.rs:198
+85	x	fxm.rs:197
+86	x	fx.rs:247
+87	x	fxm.rs:197
+88	x	fxm.rs:197
+89	x	fxm.rs:197
+90	x	fxm.rs:197
+91	x	fxm.rs:197
+92	x	fxm.rs:197
+93	x	fxm.rs:197
+94	x	fx.rs:247
+95	x	fxm.rs:198
+96	x	fxm.rs:198
+97	p	itera (fxm.rs:198), mas não recusa UpdateContext, Clear e ClearCollect dentro dela
+98	x	fx.rs:247
+99	t	só a quantidade é testada; início, passo e passo negativo sem teste (fx.rs:223)
+100	x	fxm.rs:198 (conteúdo preservado)
+101	p	junta as linhas, mas não une colunas diferentes (fx.rs:209)
+102	x	fxm.rs:198
+103	p	texto vazio não entra na conta (fx.rs:188)
+104	x	fxm.rs:198
+105	x	fxm.rs:198
+106	p	cria e acrescenta (apps-execucao.mjs:15); registros antigos não ganham a coluna nova e o acesso dá erro (motor.rs:155)
+107	x	apps-acoes.mjs:5 e 7
+108	x	apps-acoes.mjs:5 e 7
+109	x	apps-acoes.mjs:9
+110	x	apps-acoes.mjs:9
+111	x	apps-acoes.mjs:9
+112	x	apps-acoes.mjs:9
+113	x	apps-acoes.mjs:9
+114	x	apps-acoes.mjs:8-9
+115	x	apps-acoes.mjs:8
+116	x	apps-acoes.mjs:7
+117	x	apps-acoes.mjs:8
+118	t	motor.rs:165
+119	t	limpar erros testado (apps-acoes.mjs:10); reler a fonte ou um só registro sem teste (registros.rs, Revert)
+120	t	usado como base (apps-acoes.mjs:9); os valores padrão nunca são conferidos (motor.rs:212)
+121	p	a lista é testada (apps-acoes.mjs:11); falta o filtro por início de texto (motor.rs:213)
+122	x	apps-acoes.mjs:11
+123	x	apps-acoes.mjs:11
+124	x	apps-acoes.mjs:11
+125	x	apps-acoes.mjs:11
+126	x	apps-acoes.mjs:11
+127	x	apps-acoes.mjs:12
+128	x	apps-acoes.mjs:12
+129	f	não existe Unmask nem coluna mascarada nas tabelas; daria para fazer localmente
+130	x	apps-acoes.mjs:12
+131	x	apps-acoes.mjs:12
+132	x	apps-acoes.mjs:10
+133	x	fxm.rs:203-204
+134	x	fxm.rs:204 e fmt.rs (mascaras)
+135	p	f devolve sempre zeros e a/p não existe (fmt.rs, data)
+136	p	só pt, en, es, fr e de (fxm.rs:43; teste fxm.rs:204)
+137	x	fxm.rs:181
+138	x	fx.rs:247
+139	p	textos soltos funcionam (fxm.rs:202); coluna ou tabela não (fx.rs:190)
+140	t	posição testada (fx.rs:246); não achar e diferença de maiúsculas sem teste (fx.rs:196)
+141	x	fxm.rs:202
+142	x	fxm.rs:201
+143	t	com quantidade testado; sem quantidade não (fx.rs:192)
+144	x	fxm.rs:201
+145	x	fxm.rs:201
+146	x	fxm.rs:201
+147	x	fxm.rs:201
+148	x	fx.rs:246
+149	x	fxm.rs:201
+150	x	fx.rs:246
+151	t	separador normal testado (fx.rs:246); separador vazio não (fx.rs:198)
+152	x	fxm.rs:201
+153	x	fxm.rs:201
+154	x	fx.rs:246
+155	x	fxm.rs:201
+156	x	fxm.rs:201
+157	x	fxm.rs:201
+158	x	fxm.rs:201
+159	x	fxm.rs:201
+160	x	fxm.rs:201
+161	x	fxm.rs:201
+162	p	devolve sempre "pt-BR", sem olhar o idioma do computador (fxm.rs:135)
+163	x	fxm.rs:208
+164	x	fxm.rs:207
+165	x	fxm.rs:207
+166	t	só Email, MultipleDigits, Hyphen e MultipleLetters têm teste (fxm.rs:26; testes 207-208)
+167	p	faltam DotAll e FreeSpacing (fxm.rs:72-73)
+168	x	fxm.rs:208-209
+169	x	fxm.rs:208-209
+170	x	fxm.rs:208-209
+171	x	fxm.rs:208-209
+172	x	fxm.rs:212
+173	x	fxm.rs:212
+174	x	fxm.rs:212
+175	x	fxm.rs:212
+176	x	fxm.rs:212
+177	x	fxm.rs:212
+178	x	fxm.rs:212
+179	t	casas negativas sem teste (fx.rs:106)
+180	x	fxm.rs:212
+181	x	fx.rs:243
+182	x	fxm.rs:212
+183	x	fxm.rs:212
+184	p	a faixa é testada (fxm.rs:212), mas o número muda a cada redesenho em vez de ficar guardado
+185	x	fxm.rs:212
+186	x	fx.rs:247
+187	x	fxm.rs:212
+188	x	fx.rs:247
+189	x	fxm.rs:212
+190	x	fxm.rs:212
+191	x	fxm.rs:212
+192	x	fxm.rs:212
+193	x	fxm.rs:212
+194	x	fxm.rs:212
+195	x	fxm.rs:212
+196	x	fxm.rs:212
+197	x	fxm.rs:212
+198	x	fxm.rs:212
+199	x	fxm.rs:212
+200	x	fxm.rs:212
+201	x	fxm.rs:212
+202	x	fxm.rs:212
+203	x	fxm.rs:212
+204	t	idioma e % testados; moeda e notação científica sem teste (fxm.rs:143)
+205	x	fxm.rs:212
+206	x	fxm.rs:212
+207	x	fxm.rs:212
+208	x	fxm.rs:212
+209	x	fxm.rs:212
+210	x	fxm.rs:202
+211	x	fxm.rs:216
+212	x	fxm.rs:216
+213	x	fxm.rs:216
+214	p	falta somar 1900 aos anos 0 a 1899; transbordo de mês e dia sem teste (fx.rs:204)
+215	x	fxm.rs:216
+216	x	fxm.rs:216
+217	t	dias, meses, minutos e segundos testados; horas, trimestres, anos e milissegundos sem teste (fx.rs:104)
+218	t	trimestre, ano e milissegundo sem teste (fx.rs:105)
+219	x	fxm.rs:217
+220	x	fxm.rs:216
+221	x	fx.rs:244
+222	x	fxm.rs:216
+223	x	fxm.rs:216
+224	x	fxm.rs:216
+225	x	fxm.rs:216
+226	x	fxm.rs:216
+227	x	fxm.rs:216
+228	x	fxm.rs:216
+229	x	fxm.rs:216
+230	x	fxm.rs:216
+231	x	fxm.rs:216
+232	x	fxm.rs:216
+233	x	fxm.rs:216
+234	x	fxm.rs:216
+235	x	fxm.rs:216
+236	x	fxm.rs:216
+237	x	fxm.rs:216
+238	x	fx.rs:243
+239	x	fx.rs:243
+240	x	fxm.rs:220 e 175
+241	x	fxm.rs:220 e 175
+242	x	fxm.rs:220 e 175
+243	x	fx.rs:243
+244	x	fx.rs:243
+245	x	fxm.rs:180
+246	x	fxm.rs:220
+247	x	fxm.rs:221
+248	x	fxm.rs:220
+249	x	fxm.rs:220
+250	x	fxm.rs:221
+251	t	Kind, Message e Details testados; Source e Observed sem teste (fxm.rs:18)
+252	t	os tipos vindos de gravações reais são adivinhados pela mensagem e não têm teste (fxm.rs:14-17)
+253	t	passagem do erro de um controle para outro sem teste (motor.rs:82-88)
+254	p	o aviso aparece (apps-execucao.mjs:15), mas no canto de baixo (so.css .toasts), e o mesmo aviso se repete
+255	t	erro testado (fxm.rs:213); controle em branco sem teste (motor.rs:284)
+256	p	a chave erros_formula é gravada (mais.rs:159, ui/apps/estudio2.js:15), mas nada na execução a lê: ligar ou desligar não muda nada
+257	t	troca de tela e variáveis testadas (apps-execucao.mjs:18); a transição não é conferida (ui/apps/pintor.js:48)
+258	p	volta (apps-execucao.mjs:18); sem transição inversa nem transição como argumento (motor.rs:153)
+259	p	só Fade e dois deslizes; Cover sai igual a CoverRight e UnCover igual a UnCoverRight; sem teste (ui/apps/pintor.js:48)
+260	p	registro funciona (apps-acoes.mjs:22, 26); pares soltos nome/valor não são aceitos (motor.rs:172)
+261	p	só Replace e aba nova; nome próprio de aba é ignorado; sem teste (ui/apps/pintor.js:48)
+262	x	apps-acoes.mjs:26
+263	x	apps-acoes.mjs:26
+264	p	falta o tempo (3º argumento; some sempre em 3,5 s), o limite de 500 letras e a cor de Warning, que sai como informação (motor.rs:154, ui/apps/pintor.js:48)
+265	x	apps-acoes.mjs:23
+266	x	apps-acoes.mjs:22
+267	x	apps-acoes.mjs:22
+268	x	apps-acoes.mjs:22
+269	t	gerador testado (apps/pagina.rs:59); a função PDF() em si sem teste (acoes.rs:97)
+270	x	apps-execucao.mjs:17
+271	t	controle e linha testados (apps-acoes.mjs:14); filho de galeria sem teste e não limita à mesma tela (motor.rs:169)
+272	p	caixa de texto funciona (apps-acoes.mjs:23); rótulo e imagem não recebem foco (ui/apps/pintor.js:48)
+273	x	apps-acoes.mjs:25
+274	x	apps-acoes.mjs:25
+275	x	apps-acoes.mjs:25
+276	x	apps-acoes.mjs:25
+277	x	apps-acoes.mjs:25
+278	r	é do formulário do SharePoint, serviço de nuvem
+279	x	apps-execucao.mjs:15
+280	x	apps-telas.mjs:37 e apps-acoes.mjs:14
+281	p	roda todas (apps-acoes.mjs:14), mas uma depois da outra, não em paralelo
+282	t	acoes.rs:89 e ui/apps/pintor.js:52
+283	t	acoes.rs:89
+284	x	apps-acoes.mjs:19 e apps-oficina.mjs:26
+285	x	apps-estudio.mjs:21
+286	x	apps-estudio.mjs:21
+287	f	devolve sempre vazio (motor.rs:211)
+288	x	apps-acoes.mjs:14 (usa o login do Windows)
+289	f	devolve sempre vazio (motor.rs:211)
+290	r	o identificador vem do Entra, serviço de nuvem
+291	t	acoes.rs:77
+292	x	apps-acoes.mjs:14
+293	x	apps-acoes.mjs:14
+294	r	locatário só existe na nuvem (hoje devolve vazio)
+295	t	acoes.rs:77
+296	x	apps-acoes.mjs:14
+297	x	apps-acoes.mjs:24
+298	x	fxm.rs:192-193
+299	x	fxm.rs:192-193
+300	x	fxm.rs:186
+301	x	fxm.rs:187
+302	x	fxm.rs:186
+303	x	fxm.rs:186
+304	t	dentro de ParseJSON testado (fxm.rs:187); := em App.Formulas sem teste (motor.rs:35)
+305	x	fxm.rs:189
+306	x	fxm.rs:180
+307	t	#rrggbb testado (apps-formulas.mjs:20); nome CSS e 8 dígitos sem teste (fx.rs:91)
+308	x	fx.rs:247 e fxm.rs:180
+309	t	clarear testado (fx.rs:247); escurecer não (fx.rs:225)
+310	a	depende de IA; já há código (motor.rs:217, acoes.rs:96)
+311	a	depende de IA; já há código (motor.rs:217, acoes.rs:96)
+312	a	depende de IA; já há código (motor.rs:217, acoes.rs:96)
+313	a	depende de IA; já há código (motor.rs:217, acoes.rs:96)
+314	a	depende de IA; já há código (motor.rs:217, acoes.rs:96)
+315	a	depende de IA; já há código (motor.rs:217, acoes.rs:96)
+316	a	depende de IA; já há código (motor.rs:217, acoes.rs:96)
+317	i	exige acelerômetro
+318	i	exige bússola
+319	t	acoes.rs:77
+320	t	o teste aceita verdadeiro ou falso, então não prova nada (apps-acoes.mjs:24; acoes.rs:77, 119)
+321	t	só o valor padrão falso é conferido (acoes.rs:77)
+322	r	é o estado da sincronização com servidor (hoje devolve "Synced" fixo)
+323	i	exige leitor NFC
+324	r	é configuração de aparelho gerenciado por servidor
+325	x	apps-acoes.mjs:13
+326	x	apps-acoes.mjs:13
+327	x	apps-acoes.mjs:13
+328	t	texto, vários controles, galeria, formulário e tabela testados (apps-mesa.mjs:12-15); App, tela, forma e ícone sem teste (ui/apps/mesa.js)
+329	x	apps-mesa.mjs:13
+330	x	apps-documentos.mjs:15

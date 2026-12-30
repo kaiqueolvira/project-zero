@@ -1,0 +1,11 @@
+# Confere os .one gerados pelas Notas com dois leitores independentes. Só para teste: não entra em nenhum app.
+[package]
+name = "leone"
+version = "0.1.0"
+edition = "2021"
+[workspace]
+[dependencies]
+onenote_parser = "=2.1.1"
+one-note-converter = "=0.1.2"
+typed-path = "0.12"
+serde_json = "1"

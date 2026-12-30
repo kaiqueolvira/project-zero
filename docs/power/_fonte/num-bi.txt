@@ -1,0 +1,2718 @@
+# Inventário de funções — Microsoft Power BI (Desktop + serviço)
+## Lacunas
+1 O recurso Perguntas e Respostas tem retirada anunciada para fevereiro de 2027, com o Copilot no lugar; o inventário o mantém porque ainda está documentado.
+2 O Copilot independente, o Copilot de aplicativos e os modelos de dados em tempo real também têm retirada anunciada; tratar como baixa prioridade.
+3 Faltou detalhe oficial de opções de formato: rotação das fatias da pizza, escala das bolhas por magnitude ou intervalo, sazonalidade e "ignorar últimos" na previsão, e agrupamento "Outros" no mapa de árvore.
+4 Linha de proporção da dispersão, eixo de reprodução, pincel de formatação e rótulo de conversão do funil existem na documentação, mas sem página que liste suas opções.
+5 Recuperação automática do arquivo: só citada no histórico de novidades, sem intervalo nem pasta.
+6 Fluxo de blocos do painel: citado nas configurações, sem explicação do funcionamento.
+7 Filtros no nível do painel: a documentação atual diz que painel não aceita filtro; não entrou na lista.
+8 Editor de consultas: classificar por posição, agrupar por semelhança, exibições de diagrama e de esquema, sinais de dobra e agregações de percentil estão documentados sobretudo para a versão on-line ou para o editor novo em prévia; confirmar no aplicativo.
+9 Editor de consultas: parte dos comandos de número e de data dos menus foi confirmada só pela lista de colunas por exemplos e pelas funções M.
+10 Modelo: criação de hierarquia, resumo padrão, sinônimos e quantidade de compartimentos têm pouca descrição oficial.
+11 A página do conector Python no Power Query não existe mais (404); o item veio da página do Power BI sobre scripts Python.
+12 Funções M marcadas como de uso interno ou indisponíveis foram agrupadas ou omitidas, ex.: Cdm.Contents.
+13 Conectores de terceiros aparecem agrupados por nome, sem as opções de cada um.
+14 Relatórios paginados, administração, segurança de rede e capacidades estão em resumo; as configurações do locatário não foram listadas uma a uma.
+15 Recursos em prévia mudam todo mês; a leitura foi feita em dezembro de 2026.
+## DAX: operadores, sintaxe e constantes
+16 Operador DAX `+`: soma; também serve de sinal unário
+17 Operador DAX `-`: subtração ou troca de sinal
+18 Operador DAX `*`: multiplicação
+19 Operador DAX `/`: divisão
+20 Operador DAX `^`: potência
+21 Operador DAX `=`: igualdade que trata BLANK como 0, texto vazio, falso e 30/12/1899
+22 Operador DAX `==`: igualdade estrita; BLANK só é igual a BLANK
+23 Operadores DAX `>` e `<`: maior e menor
+24 Operadores DAX `>=` e `<=`: maior ou igual e menor ou igual
+25 Operador DAX `<>`: diferente
+26 Operador DAX `&`: concatena textos
+27 Operador DAX `&&`: E lógico entre duas condições
+28 Operador DAX `||`: OU lógico entre duas condições
+29 Operador DAX `IN`: testa se o valor (ou a linha) está numa tabela, ex.: `'Produto'[Cor] IN {"Azul","Preto"}`
+30 Precedência DAX: `^`, sinal, `*` `/`, `+` `-`, `&`, comparações e IN, NOT; empate resolve da esquerda para a direita; parênteses mudam a ordem
+31 Construtor de tabela DAX `{ }`: cria tabela em linha; uma coluna chama-se Value, várias chamam-se Value1, Value2...; tipos diferentes na mesma coluna são convertidos a um tipo comum
+## DAX: agregação
+32 DAX APPROXIMATEDISTINCTCOUNT: contagem distinta estimada, mais rápida que a exata
+33 DAX AVERAGE: média dos números de uma coluna
+34 DAX AVERAGEA: média da coluna tratando também valores não numéricos
+35 DAX AVERAGEX: média de uma expressão avaliada linha a linha numa tabela
+36 DAX COUNT: conta linhas não vazias da coluna; não aceita booleano
+37 DAX COUNTA: conta linhas não vazias, inclusive booleanas
+38 DAX COUNTAX: conta resultados não vazios de uma expressão por linha
+39 DAX COUNTBLANK: conta células vazias da coluna
+40 DAX COUNTROWS: conta linhas de uma tabela ou expressão de tabela
+41 DAX COUNTX: conta linhas em que a expressão resulta em número
+42 DAX DISTINCTCOUNT: quantidade de valores distintos da coluna, contando o vazio
+43 DAX DISTINCTCOUNTNOBLANK: quantidade de valores distintos sem contar o vazio
+44 DAX MAX: maior valor da coluna, ou o maior entre duas expressões
+45 DAX MAXA: maior valor da coluna aceitando lógicos e números em texto
+46 DAX MAXX: maior resultado de uma expressão por linha
+47 DAX MIN: menor valor da coluna, ou o menor entre duas expressões
+48 DAX MINA: menor valor da coluna aceitando lógicos e números em texto
+49 DAX MINX: menor resultado de uma expressão por linha
+50 DAX PRODUCT: multiplica os números da coluna
+51 DAX PRODUCTX: multiplica o resultado da expressão de cada linha
+52 DAX SUM: soma os números da coluna
+53 DAX SUMX: soma o resultado da expressão de cada linha
+## DAX: data e hora
+54 DAX CALENDAR: gera tabela com coluna Date contínua entre data inicial e final
+55 DAX CALENDARAUTO: gera coluna Date contínua com intervalo deduzido dos dados do modelo; aceita o mês final do ano fiscal
+56 DAX DATE: monta data a partir de ano, mês e dia
+57 DAX DATEDIFF: quantidade de fronteiras de intervalo entre duas datas (segundo a ano)
+58 DAX DATEVALUE: converte texto em data
+59 DAX DAY: dia do mês, 1 a 31
+60 DAX EDATE: data deslocada N meses antes ou depois
+61 DAX EOMONTH: último dia do mês, N meses antes ou depois
+62 DAX HOUR: hora de 0 a 23
+63 DAX MINUTE: minuto de 0 a 59
+64 DAX MONTH: mês de 1 a 12
+65 DAX NETWORKDAYS: dias úteis inteiros entre duas datas, com fim de semana e feriados configuráveis
+66 DAX NOW: data e hora atuais
+67 DAX QUARTER: trimestre de 1 a 4
+68 DAX SECOND: segundo de 0 a 59
+69 DAX TIME: monta hora a partir de hora, minuto e segundo
+70 DAX TIMEVALUE: converte texto em hora
+71 DAX TODAY: data atual
+72 DAX UTCNOW: data e hora atuais em UTC
+73 DAX UTCTODAY: data atual em UTC
+74 DAX WEEKDAY: dia da semana de 1 a 7, com escolha do primeiro dia
+75 DAX WEEKNUM: número da semana no ano conforme return_type
+76 DAX YEAR: ano com quatro dígitos, de 1900 a 9999
+77 DAX YEARFRAC: fração do ano entre duas datas, com base de contagem de dias
+## DAX: filtro, contexto e janela
+78 DAX ALL: todas as linhas da tabela ou valores da coluna, ignorando filtros
+79 DAX ALLCROSSFILTERED: remove todos os filtros aplicados à tabela, inclusive os cruzados
+80 DAX ALLEXCEPT: remove filtros da tabela, menos os das colunas indicadas
+81 DAX ALLNOBLANKROW: como ALL, sem a linha vazia criada por relação incompleta
+82 DAX ALLSELECTED: remove filtros de linha e coluna do visual, mantendo filtros externos
+83 DAX CALCULATE: avalia expressão num contexto de filtro modificado
+84 DAX CALCULATETABLE: avalia expressão de tabela num contexto de filtro modificado
+85 DAX EARLIER: valor da coluna num nível externo de avaliação
+86 DAX EARLIEST: valor da coluna no nível mais externo de avaliação
+87 DAX FILTER: subconjunto da tabela que atende à condição
+88 DAX FIRST: em cálculo visual, valor da primeira linha do eixo; atalho de INDEX(1)
+89 DAX FIRSTNONBLANK: primeiro valor da coluna cuja expressão não é vazia
+90 DAX FIRSTNONBLANKVALUE: primeiro resultado não vazio da expressão, na ordem da coluna
+91 DAX INDEX: linha em posição absoluta dentro da partição ordenada
+92 DAX KEEPFILTERS: soma o filtro ao contexto atual em vez de substituí-lo
+93 DAX LAST: em cálculo visual, valor da última linha do eixo; atalho de INDEX(-1)
+94 DAX LASTNONBLANK: último valor da coluna cuja expressão não é vazia
+95 DAX LASTNONBLANKVALUE: último resultado não vazio da expressão, na ordem da coluna
+96 DAX LOOKUP: em cálculo visual, busca valor na matriz visual com filtros, herdando o contexto atual
+97 DAX LOOKUPVALUE: valor da linha que atende a um ou mais critérios de busca, com resultado alternativo
+98 DAX LOOKUPWITHTOTALS: em cálculo visual, busca valor com filtros e trata o que não foi informado como total
+99 DAX MATCHBY: nas funções de janela, define as colunas que identificam a linha atual
+100 DAX MOVINGAVERAGE: em cálculo visual, média móvel ao longo do eixo
+101 DAX NEXT: em cálculo visual, valor da linha seguinte; atalho de OFFSET(1)
+102 DAX OFFSET: linha deslocada N posições antes ou depois da atual
+103 DAX ORDERBY: define a ordem dentro da partição nas funções de janela
+104 DAX PARTITIONBY: define as colunas que particionam a janela
+105 DAX PREVIOUS: em cálculo visual, valor da linha anterior; atalho de OFFSET(-1)
+106 DAX RANGE: em cálculo visual, intervalo de linhas relativo à atual; atalho de WINDOW
+107 DAX RANK: posição da linha na partição, com empates
+108 DAX REMOVEFILTERS: limpa filtros das tabelas ou colunas indicadas
+109 DAX ROWNUMBER: posição única da linha na partição, sem empates
+110 DAX RUNNINGSUM: em cálculo visual, soma acumulada ao longo do eixo
+111 DAX SELECTEDVALUE: valor único filtrado da coluna, ou resultado alternativo
+112 DAX WINDOW: várias linhas dentro de um intervalo absoluto ou relativo da partição
+## DAX: financeiras
+113 DAX ACCRINT: juros acumulados de título com pagamento periódico
+114 DAX ACCRINTM: juros acumulados de título que paga no vencimento
+115 DAX AMORDEGRC: depreciação por período contábil com coeficiente conforme a vida útil
+116 DAX AMORLINC: depreciação linear por período contábil
+117 DAX COUPDAYBS: dias do início do período de cupom até a liquidação
+118 DAX COUPDAYS: dias do período de cupom que contém a liquidação
+119 DAX COUPDAYSNC: dias da liquidação até o próximo cupom
+120 DAX COUPNCD: data do próximo cupom após a liquidação
+121 DAX COUPNUM: número de cupons entre liquidação e vencimento, arredondado para cima
+122 DAX COUPPCD: data do cupom anterior à liquidação
+123 DAX CUMIPMT: juros acumulados de empréstimo entre dois períodos
+124 DAX CUMPRINC: principal acumulado pago entre dois períodos
+125 DAX DB: depreciação por saldo decrescente fixo
+126 DAX DDB: depreciação por saldo decrescente duplo ou outro fator
+127 DAX DISC: taxa de desconto de um título
+128 DAX DOLLARDE: converte preço em fração para decimal
+129 DAX DOLLARFR: converte preço decimal para fração
+130 DAX DURATION: duração de Macaulay para valor de face 100
+131 DAX EFFECT: taxa efetiva anual a partir da nominal
+132 DAX FV: valor futuro com taxa constante
+133 DAX INTRATE: taxa de juros de título totalmente investido
+134 DAX IPMT: parcela de juros de um pagamento
+135 DAX ISPMT: juros de um período com amortização constante
+136 DAX MDURATION: duração modificada de Macaulay para valor de face 100
+137 DAX NOMINAL: taxa nominal anual a partir da efetiva
+138 DAX NPER: número de períodos de um investimento
+139 DAX ODDFPRICE: preço por 100 de título com primeiro período irregular
+140 DAX ODDFYIELD: rendimento de título com primeiro período irregular
+141 DAX ODDLPRICE: preço por 100 de título com último período irregular
+142 DAX ODDLYIELD: rendimento de título com último período irregular
+143 DAX PDURATION: períodos necessários para atingir um valor
+144 DAX PMT: pagamento constante de um empréstimo
+145 DAX PPMT: parcela de principal de um pagamento
+146 DAX PRICE: preço por 100 de título com juros periódicos
+147 DAX PRICEDISC: preço por 100 de título com desconto
+148 DAX PRICEMAT: preço por 100 de título que paga no vencimento
+149 DAX PV: valor presente com taxa constante
+150 DAX RATE: taxa por período de uma anuidade
+151 DAX RECEIVED: valor recebido no vencimento de título totalmente investido
+152 DAX RRI: taxa equivalente ao crescimento de um investimento
+153 DAX SLN: depreciação linear de um período
+154 DAX SYD: depreciação pela soma dos dígitos dos anos
+155 DAX TBILLEQ: rendimento equivalente a título de letra do Tesouro
+156 DAX TBILLPRICE: preço por 100 de letra do Tesouro
+157 DAX TBILLYIELD: rendimento de letra do Tesouro
+158 DAX VDB: depreciação de qualquer período, inclusive parcial, por saldo decrescente variável
+159 DAX XIRR: taxa interna de retorno com datas irregulares
+160 DAX XNPV: valor presente líquido com datas irregulares
+161 DAX YIELD: rendimento de título com juros periódicos
+162 DAX YIELDDISC: rendimento anual de título com desconto
+163 DAX YIELDMAT: rendimento anual de título que paga no vencimento
+## DAX: informação
+164 DAX COLUMNSTATISTICS: tabela com estatísticas de cada coluna de cada tabela do modelo
+165 DAX CONTAINS: verdadeiro se existir linha com os valores pedidos nas colunas
+166 DAX CONTAINSROW: verdadeiro se a linha de valores existir na tabela
+167 DAX CONTAINSSTRING: verdadeiro se um texto contém outro, sem diferenciar maiúsculas
+168 DAX CONTAINSSTRINGEXACT: verdadeiro se um texto contém outro, diferenciando maiúsculas
+169 DAX CUSTOMDATA: conteúdo da propriedade CustomData da conexão
+170 DAX HASONEFILTER: verdadeiro se há exatamente um valor filtrado diretamente
+171 DAX HASONEVALUE: verdadeiro se o contexto deixou um só valor distinto
+172 DAX ISAFTER: verdadeiro se a linha vem depois do ponto dado, como num Start At
+173 DAX ISBLANK: testa vazio
+174 DAX ISBOOLEAN: testa valor lógico; igual a ISLOGICAL
+175 DAX ISCROSSFILTERED: testa se a coluna está filtrada direta ou indiretamente
+176 DAX ISCURRENCY: testa decimal fixo; igual a ISDECIMAL
+177 DAX ISDATETIME: testa data/hora
+178 DAX ISDECIMAL: testa decimal fixo; igual a ISCURRENCY
+179 DAX ISDOUBLE: testa ponto flutuante
+180 DAX ISEMPTY: testa tabela vazia
+181 DAX ISERROR: testa erro
+182 DAX ISEVEN: testa número par
+183 DAX ISFILTERED: testa se a coluna tem filtro direto
+184 DAX ISINSCOPE: testa se a coluna é o nível atual da hierarquia
+185 DAX ISINT64: testa inteiro; igual a ISINTEGER
+186 DAX ISINTEGER: testa inteiro; igual a ISINT64
+187 DAX ISLOGICAL: testa valor lógico; igual a ISBOOLEAN
+188 DAX ISNONTEXT: testa se não é texto; vazio conta como verdadeiro
+189 DAX ISNUMBER: testa número; igual a ISNUMERIC
+190 DAX ISNUMERIC: testa número; igual a ISNUMBER
+191 DAX ISODD: testa número ímpar
+192 DAX ISONORAFTER: testa se a linha está no ponto dado ou depois dele
+193 DAX ISSELECTEDMEASURE: em item de cálculo, testa se a medida atual está na lista
+194 DAX ISSTRING: testa texto; igual a ISTEXT
+195 DAX ISSUBTOTAL: em SUMMARIZE, cria coluna que marca linhas de subtotal
+196 DAX ISTEXT: testa texto; igual a ISSTRING
+197 DAX NAMEOF: nome de tabela, coluna, medida ou calendário como texto
+198 DAX NONVISUAL: em SUMMARIZECOLUMNS, marca filtro de valor como não visual
+199 DAX SELECTEDMEASURE: em item de cálculo, referencia a medida atual
+200 DAX SELECTEDMEASUREFORMATSTRING: em item de cálculo, devolve o formato da medida atual
+201 DAX SELECTEDMEASURENAME: em item de cálculo, devolve o nome da medida atual
+202 DAX TABLEOF: referência à tabela de uma coluna, medida ou calendário
+203 DAX TEXTCONTAINS: testa busca de texto completo numa coluna
+204 DAX TEXTSIMILARITY: nota de relevância entre texto da coluna e busca
+205 DAX USERCULTURE: idioma/região do usuário atual
+206 DAX USERNAME: domínio e nome do usuário da conexão
+207 DAX USEROBJECTID: ID de objeto ou SID do usuário atual
+208 DAX USERPRINCIPALNAME: nome principal (UPN) do usuário, usado em segurança por linha
+## DAX: lógicas
+209 DAX AND: verdadeiro se os dois argumentos forem verdadeiros
+210 DAX BITAND: E bit a bit
+211 DAX BITLSHIFT: desloca bits à esquerda
+212 DAX BITOR: OU bit a bit
+213 DAX BITRSHIFT: desloca bits à direita
+214 DAX BITXOR: OU exclusivo bit a bit
+215 DAX COALESCE: primeira expressão que não é vazia
+216 DAX FALSE: valor falso
+217 DAX IF: devolve um valor se a condição for verdadeira, outro se não
+218 DAX IF.EAGER: como IF, mas avalia sempre os dois ramos
+219 DAX IFERROR: devolve valor alternativo se a expressão der erro
+220 DAX NOT: inverte valor lógico
+221 DAX OR: verdadeiro se um dos dois argumentos for verdadeiro
+222 DAX SWITCH: compara expressão com lista de valores e devolve o resultado correspondente, com padrão
+223 DAX TRUE: valor verdadeiro
+## DAX: matemáticas e trigonométricas
+224 DAX ABS: valor absoluto
+225 DAX ACOS: arco cosseno
+226 DAX ACOSH: arco cosseno hiperbólico
+227 DAX ACOT: arco cotangente
+228 DAX ACOTH: arco cotangente hiperbólico
+229 DAX ASIN: arco seno
+230 DAX ASINH: arco seno hiperbólico
+231 DAX ATAN: arco tangente
+232 DAX ATANH: arco tangente hiperbólico
+233 DAX CEILING: arredonda para cima ao múltiplo de significância
+234 DAX CONVERT: converte expressão para outro tipo de dado
+235 DAX COS: cosseno
+236 DAX COSH: cosseno hiperbólico
+237 DAX COT: cotangente em radianos
+238 DAX COTH: cotangente hiperbólica
+239 DAX CURRENCY: converte para tipo moeda (decimal fixo)
+240 DAX DEGREES: radianos para graus
+241 DAX DIVIDE: divisão com resultado alternativo ou BLANK quando o divisor é zero
+242 DAX EVEN: arredonda para cima ao par mais próximo
+243 DAX EXP: e elevado ao número
+244 DAX FACT: fatorial
+245 DAX FLOOR: arredonda em direção a zero ao múltiplo de significância
+246 DAX GCD: máximo divisor comum
+247 DAX INT: arredonda para baixo ao inteiro
+248 DAX ISO.CEILING: arredonda para cima ao múltiplo, seguindo a regra ISO
+249 DAX LCM: mínimo múltiplo comum
+250 DAX LN: logaritmo natural
+251 DAX LOG: logaritmo na base indicada
+252 DAX LOG10: logaritmo de base 10
+253 DAX MOD: resto da divisão, com o sinal do divisor
+254 DAX MROUND: arredonda ao múltiplo desejado
+255 DAX ODD: arredonda para cima ao ímpar mais próximo
+256 DAX PI: valor de pi com 15 dígitos
+257 DAX POWER: potência
+258 DAX QUOTIENT: parte inteira da divisão
+259 DAX RADIANS: graus para radianos
+260 DAX RAND: aleatório de 0 (incluído) a 1 (excluído)
+261 DAX RANDBETWEEN: aleatório entre dois números
+262 DAX ROUND: arredonda ao número de casas
+263 DAX ROUNDDOWN: arredonda em direção a zero
+264 DAX ROUNDUP: arredonda para longe de zero
+265 DAX SIGN: sinal do número
+266 DAX SIN: seno
+267 DAX SINH: seno hiperbólico
+268 DAX SQRT: raiz quadrada
+269 DAX SQRTPI: raiz quadrada de número vezes pi
+270 DAX TAN: tangente
+271 DAX TANH: tangente hiperbólica
+272 DAX TRUNC: remove a parte decimal
+## DAX: outras, pai-filho e relações
+273 DAX BLANK: devolve vazio
+274 DAX ERROR: gera erro com mensagem própria
+275 DAX EVALUATEANDLOG: devolve o valor e o registra em log de avaliação, para depurar
+276 DAX EXTERNALMEASURE: chama medida definida em modelo remoto {rede: depende de modelo publicado por outra pessoa}
+277 DAX TOCSV: tabela como texto CSV
+278 DAX TOJSON: tabela como texto JSON
+279 DAX PATH: texto com os identificadores de todos os ancestrais do item
+280 DAX PATHCONTAINS: testa se o item está no caminho
+281 DAX PATHITEM: item na posição do caminho, da esquerda
+282 DAX PATHITEMREVERSE: item na posição do caminho, contando do fim
+283 DAX PATHLENGTH: número de níveis do caminho, incluindo o próprio item
+284 DAX CROSSFILTER: muda a direção do filtro cruzado de uma relação dentro do cálculo
+285 DAX RELATED: valor relacionado de outra tabela
+286 DAX RELATEDTABLE: linhas relacionadas de outra tabela no contexto atual
+287 DAX USERELATIONSHIP: ativa uma relação inativa só naquele cálculo
+## DAX: estatísticas
+288 DAX BETA.DIST: distribuição beta
+289 DAX BETA.INV: inversa da beta acumulada
+290 DAX CHISQ.DIST: distribuição qui-quadrado
+291 DAX CHISQ.DIST.RT: cauda direita da qui-quadrado
+292 DAX CHISQ.INV: inversa da cauda esquerda da qui-quadrado
+293 DAX CHISQ.INV.RT: inversa da cauda direita da qui-quadrado
+294 DAX COMBIN: número de combinações
+295 DAX COMBINA: número de combinações com repetição
+296 DAX CONFIDENCE.NORM: intervalo de confiança pela normal
+297 DAX CONFIDENCE.T: intervalo de confiança pela t de Student
+298 DAX EXPON.DIST: distribuição exponencial
+299 DAX GEOMEAN: média geométrica da coluna
+300 DAX GEOMEANX: média geométrica de expressão por linha
+301 DAX LINEST: regressão linear por mínimos quadrados sobre colunas
+302 DAX LINESTX: regressão linear por mínimos quadrados sobre expressões por linha
+303 DAX MEDIAN: mediana da coluna
+304 DAX MEDIANX: mediana de expressão por linha
+305 DAX NORM.DIST: distribuição normal com média e desvio dados
+306 DAX NORM.INV: inversa da normal acumulada
+307 DAX NORM.S.DIST: normal padrão
+308 DAX NORM.S.INV: inversa da normal padrão acumulada
+309 DAX PERCENTILE.EXC: percentil k da coluna, extremos excluídos
+310 DAX PERCENTILE.INC: percentil k da coluna, extremos incluídos
+311 DAX PERCENTILEX.EXC: percentil exclusivo de expressão por linha
+312 DAX PERCENTILEX.INC: percentil inclusivo de expressão por linha
+313 DAX PERMUT: número de permutações
+314 DAX POISSON.DIST: distribuição de Poisson
+315 DAX RANK.EQ: posição de um número numa coluna
+316 DAX RANKX: posição de uma expressão entre as linhas da tabela, com ordem e regra de empate
+317 DAX SAMPLE: amostra de N linhas da tabela
+318 DAX SAMPLECARTESIANPOINTSBYCOVER: amostra de pontos XY sem os sobrepostos, usada em dispersão densa
+319 DAX STDEV.P: desvio padrão da população
+320 DAX STDEV.S: desvio padrão da amostra
+321 DAX STDEVX.P: desvio padrão populacional de expressão por linha
+322 DAX STDEVX.S: desvio padrão amostral de expressão por linha
+323 DAX T.DIST: t de Student, cauda esquerda
+324 DAX T.DIST.2T: t de Student bicaudal
+325 DAX T.DIST.RT: t de Student, cauda direita
+326 DAX T.INV: inversa da t, cauda esquerda
+327 DAX T.INV.2T: inversa bicaudal da t
+328 DAX VAR.P: variância da população
+329 DAX VAR.S: variância da amostra
+330 DAX VARX.P: variância populacional de expressão por linha
+331 DAX VARX.S: variância amostral de expressão por linha
+## DAX: manipulação de tabelas
+332 DAX ADDCOLUMNS: acrescenta colunas calculadas a uma tabela
+333 DAX ADDMISSINGITEMS: acrescenta combinações de itens que não existem na tabela
+334 DAX CROSSJOIN: produto cartesiano das tabelas
+335 DAX CURRENTGROUP: linhas do grupo atual dentro de GROUPBY
+336 DAX DATATABLE: declara tabela com tipos e valores em linha
+337 DAX DETAILROWS: avalia a expressão de linhas de detalhe de uma medida
+338 DAX DISTINCT (coluna): valores distintos de uma coluna
+339 DAX DISTINCT (tabela): tabela sem linhas repetidas
+340 DAX EXCEPT: linhas de uma tabela que não estão na outra
+341 DAX FILTERS: valores aplicados diretamente como filtro na coluna
+342 DAX GENERATE: combina cada linha da tabela 1 com a tabela 2 avaliada naquele contexto, sem linhas vazias
+343 DAX GENERATEALL: como GENERATE, mantendo linhas sem correspondência
+344 DAX GENERATESERIES: tabela de uma coluna com sequência aritmética (início, fim, passo)
+345 DAX GROUPBY: agrupa sem CALCULATE implícito, para agregações sobre resultados
+346 DAX IGNORE: em SUMMARIZECOLUMNS, tira expressões do teste de vazio
+347 DAX INTERSECT: linhas comuns às duas tabelas, mantendo repetidas
+348 DAX NATURALINNERJOIN: junção interna por colunas de mesmo nome/linhagem
+349 DAX NATURALLEFTOUTERJOIN: junção externa à esquerda por colunas comuns
+350 DAX ROLLUP: acrescenta linhas de subtotal em SUMMARIZE
+351 DAX ROLLUPADDISSUBTOTAL: acrescenta subtotais e coluna indicadora em SUMMARIZECOLUMNS
+352 DAX ROLLUPGROUP: trata várias colunas como um só grupo de subtotal
+353 DAX ROLLUPISSUBTOTAL: liga grupos de subtotal à coluna indicadora em ADDMISSINGITEMS
+354 DAX ROW: tabela de uma linha com as expressões dadas
+355 DAX SELECTCOLUMNS: tabela só com as colunas/expressões escolhidas
+356 DAX SUBSTITUTEWITHINDEX: semijunção à esquerda trocando colunas comuns por índice
+357 DAX SUMMARIZE: resumo por grupos com totais
+358 DAX SUMMARIZECOLUMNS: resumo por grupos com filtros e subtotais; base das consultas dos visuais
+359 DAX TOPN: N primeiras linhas conforme a ordenação
+360 DAX TREATAS: aplica uma tabela como filtro em colunas de tabela não relacionada
+361 DAX UNION: empilha tabelas
+362 DAX VALUES: valores distintos da coluna ou linhas da tabela, incluindo a linha vazia de relação
+## DAX: texto
+363 DAX COMBINEVALUES: junta valores com delimitador, útil em chaves compostas de DirectQuery
+364 DAX CONCATENATE: junta dois textos
+365 DAX CONCATENATEX: junta o resultado de expressão por linha, com delimitador e ordem
+366 DAX EXACT: compara textos diferenciando maiúsculas
+367 DAX FIND: posição de um texto em outro, diferenciando maiúsculas
+368 DAX FIXED: arredonda número e devolve texto, com ou sem separador de milhar
+369 DAX FORMAT: converte valor em texto conforme máscara e, opcionalmente, idioma
+370 DAX LEFT: primeiros N caracteres
+371 DAX LEN: quantidade de caracteres
+372 DAX LOWER: minúsculas
+373 DAX MID: trecho a partir da posição com tamanho dado
+374 DAX REPLACE: troca trecho por posição e quantidade de caracteres
+375 DAX REPT: repete texto N vezes
+376 DAX RIGHT: últimos N caracteres
+377 DAX SEARCH: posição de um texto em outro, sem diferenciar maiúsculas
+378 DAX SUBSTITUTE: troca um texto por outro
+379 DAX TRIM: tira espaços sobrando, deixando um entre palavras
+380 DAX UNICHAR: caractere Unicode do código dado
+381 DAX UNICODE: código do primeiro caractere
+382 DAX UPPER: maiúsculas
+383 DAX VALUE: converte texto em número
+## DAX: inteligência de tempo
+384 DAX CLOSINGBALANCEWEEK: expressão no último dia da semana do contexto
+385 DAX CLOSINGBALANCEMONTH: expressão no último dia do mês
+386 DAX CLOSINGBALANCEQUARTER: expressão no último dia do trimestre
+387 DAX CLOSINGBALANCEYEAR: expressão no último dia do ano
+388 DAX DATEADD: datas do contexto deslocadas N intervalos para frente ou para trás
+389 DAX DATESBETWEEN: datas entre início e fim
+390 DAX DATESINPERIOD: datas a partir de um início, por N intervalos de dia, mês, trimestre ou ano
+391 DAX DATESWTD: datas da semana até a data
+392 DAX DATESMTD: datas do mês até a data
+393 DAX DATESQTD: datas do trimestre até a data
+394 DAX DATESYTD: datas do ano até a data, com fim de ano fiscal opcional
+395 DAX ENDOFWEEK: último dia da semana do contexto
+396 DAX ENDOFMONTH: último dia do mês do contexto
+397 DAX ENDOFQUARTER: último dia do trimestre do contexto
+398 DAX ENDOFYEAR: último dia do ano do contexto
+399 DAX FIRSTDATE: primeira data do contexto
+400 DAX LASTDATE: última data do contexto
+401 DAX NEXTDAY: datas do dia seguinte
+402 DAX NEXTWEEK: datas da semana seguinte
+403 DAX NEXTMONTH: datas do mês seguinte
+404 DAX NEXTQUARTER: datas do trimestre seguinte
+405 DAX NEXTYEAR: datas do ano seguinte
+406 DAX OPENINGBALANCEWEEK: expressão na primeira data da semana
+407 DAX OPENINGBALANCEMONTH: expressão na primeira data do mês
+408 DAX OPENINGBALANCEQUARTER: expressão na primeira data do trimestre
+409 DAX OPENINGBALANCEYEAR: expressão na primeira data do ano
+410 DAX PARALLELPERIOD: período inteiro paralelo, deslocado N intervalos
+411 DAX PREVIOUSDAY: datas do dia anterior
+412 DAX PREVIOUSWEEK: datas da semana anterior
+413 DAX PREVIOUSMONTH: datas do mês anterior
+414 DAX PREVIOUSQUARTER: datas do trimestre anterior
+415 DAX PREVIOUSYEAR: datas do ano anterior
+416 DAX SAMEPERIODLASTYEAR: mesmas datas um ano antes
+417 DAX STARTOFWEEK: primeiro dia da semana do contexto
+418 DAX STARTOFMONTH: primeiro dia do mês do contexto
+419 DAX STARTOFQUARTER: primeiro dia do trimestre do contexto
+420 DAX STARTOFYEAR: primeiro dia do ano do contexto
+421 DAX TOTALWTD: total acumulado da semana até a data
+422 DAX TOTALMTD: total acumulado do mês até a data
+423 DAX TOTALQTD: total acumulado do trimestre até a data
+424 DAX TOTALYTD: total acumulado do ano até a data
+## DAX: metadados do modelo (INFO)
+425 DAX INFO.VIEW.COLUMNS: tabela com colunas do modelo com nomes legíveis; pode alimentar tabela calculada
+426 DAX INFO.VIEW.MEASURES: tabela com medidas com nome, fórmula e formato; pode alimentar tabela calculada
+427 DAX INFO.VIEW.RELATIONSHIPS: tabela com relações com tabelas, colunas, cardinalidade e direção; pode alimentar tabela calculada
+428 DAX INFO.VIEW.TABLES: tabela com tabelas com descrição, modo de armazenamento e se está oculta; pode alimentar tabela calculada
+429 DAX INFO.ALTERNATEOFDEFINITIONS: tabela com definições de coluna alternativa usadas em agregações
+430 DAX INFO.ANNOTATIONS: tabela com anotações do modelo
+431 DAX INFO.ATTRIBUTEHIERARCHIES: tabela com hierarquias de atributo
+432 DAX INFO.ATTRIBUTEHIERARCHYSTORAGES: tabela com armazenamento das hierarquias de atributo
+433 DAX INFO.CALCDEPENDENCY: tabela com dependências de cálculo de uma consulta ou objeto
+434 DAX INFO.CALCULATIONGROUPS: tabela com grupos de cálculo
+435 DAX INFO.CALCULATIONITEMS: tabela com itens de cálculo
+436 DAX INFO.CALENDARCOLUMNGROUPS: tabela com grupos de colunas dos calendários
+437 DAX INFO.CALENDARCOLUMNREFERENCES: tabela com referências de colunas dos calendários
+438 DAX INFO.CALENDARS: tabela com calendários do modelo
+439 DAX INFO.CATALOGS: tabela com catálogos (bancos) disponíveis
+440 DAX INFO.CHANGEDPROPERTIES: tabela com propriedades alteradas de objetos vindos de fora
+441 DAX INFO.COLUMNPARTITIONSTORAGES: tabela com armazenamento de coluna por partição
+442 DAX INFO.COLUMNPERMISSIONS: tabela com permissões por coluna (segurança de objeto)
+443 DAX INFO.COLUMNS: tabela com colunas, no esquema interno
+444 DAX INFO.COLUMNSTORAGES: tabela com armazenamento das colunas
+445 DAX INFO.CSDLMETADATA: tabela com metadados do banco em XML
+446 DAX INFO.CULTURES: tabela com idiomas/culturas do modelo
+447 DAX INFO.DATACOVERAGEDEFINITIONS: tabela com definições de cobertura de dados das partições
+448 DAX INFO.DATASOURCES: tabela com fontes de dados
+449 DAX INFO.DELTATABLEMETADATASTORAGES: tabela com metadados de tabelas Delta
+450 DAX INFO.DEPENDENCIES: tabela com dependências de cálculo
+451 DAX INFO.DETAILROWSDEFINITIONS: tabela com expressões de linhas de detalhe
+452 DAX INFO.DICTIONARYSTORAGES: tabela com dicionários e compressão
+453 DAX INFO.EXCLUDEDARTIFACTS: tabela com artefatos excluídos
+454 DAX INFO.EXPRESSIONS: tabela com expressões compartilhadas (M e parâmetros)
+455 DAX INFO.EXTENDEDPROPERTIES: tabela com propriedades estendidas
+456 DAX INFO.FORMATSTRINGDEFINITIONS: tabela com definições de formato dinâmico
+457 DAX INFO.FUNCTIONS: tabela com funções DAX disponíveis no motor
+458 DAX INFO.GENERALSEGMENTMAPSEGMENTMETADATASTORAGES: tabela com metadados do mapa geral de segmentos
+459 DAX INFO.GROUPBYCOLUMNS: tabela com colunas de agrupamento
+460 DAX INFO.HIERARCHIES: tabela com hierarquias
+461 DAX INFO.HIERARCHYSTORAGES: tabela com armazenamento das hierarquias
+462 DAX INFO.KPIS: tabela com indicadores KPI
+463 DAX INFO.LEVELS: tabela com níveis das hierarquias
+464 DAX INFO.LINGUISTICMETADATA: tabela com esquema linguístico das perguntas em linguagem natural
+465 DAX INFO.MEASURES: tabela com medidas, no esquema interno
+466 DAX INFO.MODEL: tabela com propriedades do modelo
+467 DAX INFO.OBJECTTRANSLATIONS: tabela com traduções dos objetos
+468 DAX INFO.PARQUETFILESTORAGES: tabela com arquivos Parquet usados
+469 DAX INFO.PARTITIONS: tabela com partições das tabelas
+470 DAX INFO.PARTITIONSTORAGES: tabela com armazenamento das partições
+471 DAX INFO.PERSPECTIVECOLUMNS: tabela com colunas das perspectivas
+472 DAX INFO.PERSPECTIVEHIERARCHIES: tabela com hierarquias das perspectivas
+473 DAX INFO.PERSPECTIVEMEASURES: tabela com medidas das perspectivas
+474 DAX INFO.PERSPECTIVES: tabela com perspectivas
+475 DAX INFO.PERSPECTIVETABLES: tabela com tabelas das perspectivas
+476 DAX INFO.PROPERTIES: tabela com propriedades do motor
+477 DAX INFO.QUERYGROUPS: tabela com grupos de consultas
+478 DAX INFO.REFRESHPOLICIES: tabela com políticas de atualização incremental
+479 DAX INFO.RELATEDCOLUMNDETAILS: tabela com detalhes de coluna relacionada
+480 DAX INFO.RELATIONSHIPINDEXSTORAGES: tabela com índices das relações
+481 DAX INFO.RELATIONSHIPS: tabela com relações, no esquema interno
+482 DAX INFO.RELATIONSHIPSTORAGES: tabela com armazenamento das relações
+483 DAX INFO.ROLEMEMBERSHIPS: tabela com membros das funções de segurança
+484 DAX INFO.ROLES: tabela com funções de segurança
+485 DAX INFO.SEGMENTMAPSTORAGES: tabela com mapas de segmentos
+486 DAX INFO.SEGMENTSTORAGES: tabela com segmentos de dados
+487 DAX INFO.STORAGEFILES: tabela com arquivos de armazenamento
+488 DAX INFO.STORAGEFOLDERS: tabela com pastas de armazenamento
+489 DAX INFO.STORAGETABLECOLUMNS: tabela com estatísticas das colunas em memória
+490 DAX INFO.STORAGETABLECOLUMNSEGMENTS: tabela com segmentos das colunas em memória
+491 DAX INFO.STORAGETABLES: tabela com estatísticas das tabelas em memória
+492 DAX INFO.TABLEPERMISSIONS: tabela com filtros de linha por função
+493 DAX INFO.TABLES: tabela com tabelas, no esquema interno
+494 DAX INFO.TABLESTORAGES: tabela com armazenamento das tabelas
+495 DAX INFO.USERDEFINEDFUNCTIONS: tabela com funções DAX criadas pelo usuário
+496 DAX INFO.VARIATIONS: tabela com variações de coluna (hierarquia de data automática)
+## DAX: consultas, funções do usuário e cálculos visuais
+497 Instrução EVALUATE: devolve uma expressão de tabela; é a única parte obrigatória de uma consulta DAX; aceita medida entre chaves
+498 Vários EVALUATE: uma consulta pode devolver vários resultados, escolhidos numa lista
+499 Instrução DEFINE: declara entidades (medida, variável, tabela, coluna, função) válidas só na consulta
+500 Instrução MEASURE: cria medida com escopo de consulta dentro de DEFINE
+501 Instrução FUNCTION: declara função do usuário dentro de DEFINE
+502 Instrução ORDER BY: ordena o resultado, crescente ou decrescente
+503 Instrução START AT: começa o resultado ordenado num valor
+504 Variáveis VAR / RETURN: guardam resultado com nome, calculado uma vez, para usar na expressão
+505 Modo de consulta DAX: tela com editor, guia de consultas, grade de resultado e painel de dados
+506 Formatar consulta DAX: indenta e põe funções em maiúsculas; Shift+Alt+F
+507 Comentar/descomentar consulta DAX: põe ou tira `//` nas linhas; Ctrl+/
+508 Localizar na consulta DAX: Ctrl+F com maiúsculas, palavra inteira, expressão regular e todas as ocorrências
+509 Substituir na consulta DAX: Ctrl+H, uma a uma ou todas, com opção de preservar maiúsculas
+510 Paleta de comandos da consulta DAX: busca ações do editor; Ctrl+Alt+P
+511 Executar e cancelar consulta DAX: roda tudo ou só as linhas marcadas e permite parar no meio
+512 Atualizar modelo com alterações: grava no modelo as medidas de DEFINE MEASURE, criando ou sobrescrevendo
+513 CodeLens de medida: link acima da medida para adicionar ou sobrescrever só aquela no modelo
+514 Autocompletar DAX: sugestões enquanto digita; Enter ou Tab aceita, Esc fecha
+515 Passar o mouse na medida: mostra fórmula, nome e descrição
+516 Lâmpada de ações rápidas DAX: cria DEFINE da medida, com ou sem as medidas que ela referencia
+517 Descrição de medida por `///`: comentário triplo acima da medida vira a descrição salva no modelo
+518 Grade de resultados DAX: copia como tabela com cabeçalho, redimensiona, ordena e filtra linhas já devolvidas
+519 Erro de consulta DAX: mostra linha e coluna do erro e permite copiar a mensagem
+520 Guias de consulta DAX: várias consultas em guias com nome, salvas no arquivo; em projeto viram arquivos .dax na pasta DAXQueries
+521 Consulta rápida "definir todas as medidas do modelo": gera consulta com todas as fórmulas
+522 Consulta rápida "definir nova medida": gera bloco pronto para criar medida
+523 Consulta rápida "100 primeiras linhas": lista a tabela com colunas uma por linha e ORDER BY
+524 Consulta rápida "estatísticas de coluna": mínimo, máximo, média, contagem e outras, conforme o tipo
+525 Consulta rápida "definir medidas da tabela": gera as medidas de uma tabela
+526 Consulta rápida "prévia de dados": valores distintos da coluna
+527 Consulta rápida "avaliar medida": mostra o resultado, com espaço para agrupar
+528 Consulta rápida "definir com referências e avaliar": traz a medida e todas as que ela usa
+529 Função DAX do usuário (UDF): lógica com parâmetros salva no modelo e usada em medidas, colunas, visuais e outras funções
+530 Tipos de parâmetro de UDF: AnyVal, Scalar, Table, AnyRef, CalendarRef, ColumnRef, MeasureRef, TableRef
+531 Subtipos de parâmetro de UDF: Variant, Int64, Decimal, Double, String, DateTime, Boolean, Numeric
+532 Modo de parâmetro de UDF: `val` calcula antes, `expr` calcula dentro da função
+533 Gerenciar UDFs: nó Funções no explorador de modelo; em projeto ficam em functions.tmdl
+534 Novo cálculo visual: fórmula DAX guardada no próprio visual, sobre os dados já agregados dele
+535 Janela de cálculo visual: prévia do visual, barra de fórmulas e matriz com os resultados ao digitar
+536 Ocultar campo no cálculo visual: campo segue disponível na fórmula e some do visual
+537 Eixo do cálculo visual (Axis): ROWS, COLUMNS e ROWPAGES (múltiplos pequenos), sozinhos ou combinados em qualquer ordem
+538 Reinício do cálculo visual (Reset): número positivo é nível absoluto, negativo é relativo, coluna, ou HIGHESTPARENT, LOWESTPARENT, NONE
+539 DAX COLLAPSE: em cálculo visual, avalia num nível acima do eixo, ex.: percentual do pai
+540 DAX COLLAPSEALL: em cálculo visual, avalia no total do eixo, ex.: percentual do total
+541 DAX EXPAND: em cálculo visual, avalia num nível abaixo do eixo
+542 DAX EXPANDALL: em cálculo visual, avalia no nível das folhas do eixo
+543 DAX ISATLEVEL: em cálculo visual, informa se a coluna está presente no nível atual
+544 Modelos de cálculo visual: soma acumulada, média móvel, percentual do pai, do total, média dos filhos, contra anterior, próximo, primeiro e último, busca com e sem totais
+545 Seletor de parâmetros do cálculo visual: lista valores válidos com Ctrl+Espaço
+546 Formato do cálculo visual: tipo de dado e formato próprios, só no visual
+547 Cor por cálculo visual: devolve código hexadecimal e alimenta formatação condicional
+## Tela inicial, faixas de opções e painéis
+548 Tela inicial: ponto único para criar, abrir e achar relatórios
+549 Novo relatório na tela inicial: abre tela em branco para começar
+550 Recomendados na tela inicial: arquivos vistos ou editados há pouco; seção recolhível
+551 Lista Recentes: nome, local e data da última abertura de cada arquivo
+552 Compartilhados comigo na tela inicial: lista arquivos de colegas {rede: arquivos de outras pessoas}
+553 Modo de exibição de relatório: tela de desenho com páginas, visuais e painéis
+554 Modo de exibição de tabela: grade com os dados já carregados, linha a linha
+555 Modo de exibição de modelo: diagrama de tabelas e relações
+556 Trocar de modo: ícones na barra lateral esquerda
+557 Pesquisa na faixa de opções: acha comandos conforme digita e mostra ajuda
+558 Faixa dinâmica: mostra só os comandos válidos para o que está selecionado
+559 Recolher faixa de opções: vira uma linha única que continua contextual
+560 Dicas de tecla: Alt mostra letras para acionar botões pelo teclado
+561 Galeria de visuais na faixa: insere visual direto da faixa Inserir
+562 Guia Ferramentas de medida: tabela inicial, formato e categoria da medida selecionada
+563 Guia Ferramentas de coluna: tipo, formato, categoria, resumo, classificar por coluna e grupos
+564 Guia Ferramentas de tabela: relações, data, calendário e ações da tabela
+565 Guia Design: galeria de temas e atalhos de página
+566 Guia Otimizar: pausa consultas, atualiza visuais e abre analisador de desempenho
+567 Pausar visuais: nenhuma consulta é enviada enquanto se edita; visual fica com aviso de alteração pendente
+568 Atualizar um só visual pausado: botão no aviso do visual, mantendo os demais parados
+569 Atualizar visuais: reconsulta todos os visuais do relatório
+570 Retomar consultas: sai da pausa e atualiza tudo
+571 Painel Dados: lista tabelas, campos, medidas, hierarquias e pastas, com pesquisa
+572 Ícones do painel Dados: diferenciam pasta, número, coluna calculada, medida, grupo de medidas, KPI e hierarquia
+573 Painel Criar visual: escolhe o tipo e os campos do visual
+574 Painel Formatar: opções do visual ou da página, com busca
+575 Alternador de painéis: troca ou empilha os painéis à direita
+576 Abrir sempre novo painel: opção que põe painéis lado a lado em vez de trocar
+577 Interação no objeto: formata clicando no próprio elemento do visual
+578 Modo de formatação no visual: duplo clique muda a borda para azul e ativa seleção de partes
+579 Minibarra de ferramentas: ao clicar direito numa parte do visual, traz formatação rápida
+580 Editar título no visual: duplo clique no título ou rótulo e digitar
+581 Sugerir um tipo: escolhe o tipo de visual conforme os campos adicionados; desliga ao escolher à mão
+582 Adicionar vários campos de uma vez: lista de dados com caixas de seleção
+583 Tema claro do aplicativo: texto escuro em fundo claro
+584 Tema escuro do aplicativo: texto claro em fundo escuro, sem mudar o relatório
+585 Tema padrão do sistema: segue o Windows
+586 Nova página: botão + ou Inserir; em branco ou cópia da atual
+587 Excluir página: x na guia; remove os visuais junto
+588 Ocultar página: some na leitura, continua acessível por detalhamento; não é medida de segurança
+589 Copiar visual entre relatórios: Ctrl+C e Ctrl+V levando a formatação própria; avisa campos que faltam
+590 Copiar todos os visuais da página: seleciona tudo e cola em outro arquivo
+## Modelo: tabelas, colunas, medidas e tipos
+591 Filtrar no modo de tabela: escolhe valores ou filtro avançado por coluna, sem mudar o modelo
+592 Ordenar no modo de tabela: crescente ou decrescente por coluna, só para inspecionar
+593 Copiar no modo de tabela: célula, coluna inteira ou tabela inteira
+594 Nova medida: fórmula DAX calculada na hora conforme o contexto
+595 Medida implícita: soma, média, mínimo, máximo ou contagem automática ao arrastar uma coluna
+596 Desencorajar medidas implícitas: propriedade do modelo que tira o somatório e obriga a usar medidas
+597 Nova coluna calculada: DAX por linha, gravada no modelo e recalculada na atualização
+598 Nova tabela calculada: tabela gerada por expressão DAX
+599 Barra de fórmulas: edição de DAX com autocompletar e erros apontados
+600 Tabela inicial da medida: muda a tabela em que ela aparece
+601 Pasta de exibição: agrupa campos; `\` cria subpasta e `;` põe o campo em mais de uma pasta
+602 Tabela só de medidas: tabela com todas as colunas ocultas sobe para o topo do painel Dados
+603 Ocultar tabela, coluna ou medida: some do painel de relatório e continua usável em fórmulas
+604 Descrição de campo: texto mostrado ao passar o mouse
+605 Sinônimos de campo: nomes alternativos para perguntas em linguagem natural
+606 Tipo número decimal: ponto flutuante de 64 bits, 15 dígitos de precisão
+607 Tipo decimal fixo: 4 casas e 19 dígitos, até 922.337.203.685.477,5807
+608 Tipo número inteiro: 64 bits; visuais mostram com exatidão até 9.007.199.254.740.991
+609 Tipo data/hora: data com hora
+610 Tipo data: só a data
+611 Tipo hora: só a hora
+612 Tipo texto: cadeia Unicode; comparação do modelo não diferencia maiúsculas
+613 Tipo verdadeiro/falso: lógico
+614 Tipo binário: só no editor de consultas; precisa ser convertido antes de carregar
+615 Tipos só do editor de consultas: data/hora/fuso vira data/hora e duração vira decimal ao carregar
+616 Categoria de dados: marca a coluna como lugar (endereço, cidade, CEP, estado, país, latitude, longitude), URL da Web, URL de imagem ou código de barras
+617 Medida como link: medida com categoria URL da Web vira link que muda com o contexto
+618 Classificar por coluna: ordena texto por outra coluna de mesma granularidade, ex.: mês pelo número
+619 Resumo padrão da coluna: soma, média, mínimo, máximo, contagem, contagem distinta ou não resumir
+620 Agrupar valores: junta itens em grupos com nome e grupo Outros; vira novo campo
+621 Editar grupos: caixa com valores não agrupados, renomear, agrupar e desagrupar
+622 Compartimentalização (bins): cria faixas de tamanho fixo ou por número de faixas para número e data; não vale para medidas
+623 Importar KPIs do Excel: traz valor, meta e status de modelo Power Pivot
+624 Vários diagramas: guias com só parte das tabelas do modelo
+625 Adicionar tabelas relacionadas ao diagrama: traz as ligadas à tabela ou ao layout
+626 Propriedades em lote: Ctrl seleciona várias tabelas ou campos e muda tudo junto
+627 Explorador de modelo: árvore com contagem e busca de tabelas, medidas, relações, funções, perspectivas, culturas e grupos de cálculo
+628 Traduções do modelo (culturas): nomes e descrições por idioma
+629 Perspectivas: subconjuntos de tabelas, colunas e medidas para personalização
+630 Comportamento de filtro de valor: automático, independente ou combinado para colunas da mesma tabela
+## Modelo: relações, hierarquias e armazenamento
+631 Detecção automática de relações: ao carregar tabelas, liga colunas pelo nome quando há confiança alta
+632 Gerenciar relações: lista com novo, editar, excluir e detectar automaticamente
+633 Criar relação por arraste: solta uma coluna sobre a outra no diagrama
+634 Editor de relação: escolhe tabelas e colunas com prévia e valida cardinalidade
+635 Editar relação no painel de propriedades: sem prévia nem consulta, só valida ao aplicar
+636 Editar várias relações juntas: Ctrl nas linhas e aplicar em uma só operação
+637 Excluir relação: tecla Delete com confirmação
+638 Cardinalidade muitos para um: tipo mais comum, chave única em um lado
+639 Cardinalidade um para um: valores únicos nos dois lados
+640 Cardinalidade um para muitos: inverso do muitos para um
+641 Cardinalidade muitos para muitos: não exige valores únicos
+642 Filtro cruzado único: filtra do lado "um" para o "muitos"
+643 Filtro cruzado em ambas as direções: filtra nos dois sentidos
+644 Aplicar filtro de segurança em ambas as direções: estende a segurança por linha ao filtro bidirecional
+645 Relação ativa: só uma por caminho; linha contínua no diagrama
+646 Relação inativa: linha tracejada, usada por fórmula com USERELATIONSHIP
+647 Pressupor integridade referencial: em DirectQuery usa junção interna para ganhar desempenho
+648 Indicadores da relação no diagrama: 1, * e setas mostram cardinalidade e direção
+649 Relações limitadas e regulares: entre fontes diferentes a relação é limitada e não cria linha vazia
+650 Erro de chave repetida: atualização falha se o lado "um" receber valores duplicados
+651 Criar hierarquia: arrasta campos em níveis dentro da tabela, na ordem desejada
+652 Usar hierarquia no visual: habilita detalhar por níveis
+653 Modo Importar: dados copiados e comprimidos em memória
+654 Modo DirectQuery: consulta a fonte a cada interação, sem copiar dados
+655 Modo Dual: tabela serve como importada ou DirectQuery conforme a consulta
+656 Tabela híbrida: histórico importado e última partição em DirectQuery
+657 Conexão dinâmica (live): relatório sem modelo local, usando modelo publicado {rede: modelo num servidor ou serviço}
+658 Direct Lake: lê tabelas Delta do OneLake direto para a memória {rede: exige Fabric}
+659 Modelo composto: tabelas importadas e DirectQuery de fontes diferentes no mesmo modelo
+660 DirectQuery sobre modelo semântico publicado: acrescenta tabelas e medidas a modelo de outra equipe {rede: modelo publicado}
+661 Mudar modo de armazenamento: de DirectQuery para Importar ou Dual, sem volta depois
+662 Agregações do usuário: tabela resumida responde às consultas no lugar da detalhada
+663 Gerenciar agregações: por coluna define GroupBy, soma, mínimo, máximo, contagem ou contagem de linhas, com tabela e coluna de detalhe
+664 Validações de agregação: tipos iguais, sem cadeia de três tabelas, sem repetidas e detalhe em DirectQuery
+665 Agregações automáticas: tabelas de resumo criadas pelo sistema a partir do uso
+## Modelo: tempo, parâmetros, grupos de cálculo e segurança
+666 Data/hora automática: cria tabela oculta por coluna de data com ano, trimestre, mês e dia, em anos completos
+667 Marcar como tabela de data: escolhe a coluna de data única e sem falhas usada nas funções de tempo
+668 Calendário no modelo: define nome e liga colunas a categorias de tempo; aceita vários por tabela
+669 Categorias completas de calendário: ano, trimestre, mês, semana e data com o ano incluído
+670 Categorias parciais de calendário: trimestre do ano; mês do ano e do trimestre; semana do ano, trimestre e mês; dia do ano, trimestre, mês e semana
+671 Coluna principal e associadas do calendário: a principal ordena e calcula; as associadas seguem a mesma categoria
+672 Calendários não gregorianos: fiscal, varejo 4-4-5, 4-5-4, 5-4-4, 13 meses e lunar
+673 Datas com falhas: calendário permite pular dias sem dado, como fins de semana
+674 Validar calendário: confere se as colunas combinam com as categorias
+675 Grupo de cálculo: itens DAX aplicados a qualquer medida, ex.: ano até a data, ano anterior
+676 Item de cálculo: expressão com SELECTEDMEASURE, com nome e ordem próprios
+677 Formato dinâmico do item de cálculo: expressão DAX que define a máscara do resultado
+678 Precedência entre grupos de cálculo: número que define qual se aplica primeiro
+679 Expressões de seleção do grupo de cálculo: resultado para nenhuma ou várias seleções
+680 Parâmetro de intervalo numérico (hipotético): nome, tipo, mínimo, máximo, incremento e padrão; cria tabela e medida
+681 Adicionar segmentação do parâmetro à página: opção ao criar o parâmetro
+682 Parâmetro de campo: leitor troca medida ou dimensão do visual por uma segmentação
+683 Editar parâmetro de campo: fórmula DAX com nome, referência e ordem
+684 Mostrar valores do campo selecionado: segmentação de parâmetro vira hierarquia de valores
+685 Manter nível de hierarquia: matriz continua expandida ao trocar o campo do parâmetro
+686 Atualização incremental: parâmetros RangeStart e RangeEnd dividem a tabela em partições por data
+687 Período de arquivo da atualização incremental: quanto histórico guardar
+688 Período de atualização incremental: quanto recarregar a cada execução
+689 Detectar alterações de dados: recarrega só dias cuja coluna de alteração mudou
+690 Atualizar só dias completos: ignora o dia ainda incompleto
+691 Dados mais recentes em tempo real: acrescenta partição DirectQuery ao fim da tabela
+692 Gerenciar funções de segurança: cria papéis com filtro por tabela
+693 Editor padrão de segurança por linha: condições montadas por menus
+694 Editor DAX de segurança por linha: expressão verdadeira/falsa por linha, com validação
+695 Segurança por linha dinâmica: filtra pelo usuário conectado com USERPRINCIPALNAME e tabela de permissões {rede: depende de vários usuários}
+696 Exibir como função: testa o relatório como se fosse um papel ou outro usuário
+697 Atribuir membros a funções: pessoas ou grupos no serviço {rede: contas de outras pessoas}
+698 Segurança em nível de objeto: tabela ou coluna some para o papel (permissão None ou Read)
+699 Medida rápida: assistente que gera DAX por formulário
+700 Medidas rápidas por categoria: média, variância, máximo, mínimo e média ponderada por categoria
+701 Medidas rápidas de filtro: valor filtrado, diferença, diferença percentual e vendas de novos clientes
+702 Medidas rápidas de tempo: acumulados de ano, trimestre e mês, variação anual, trimestral e mensal, média móvel
+703 Medidas rápidas de total: acumulado e total da categoria com ou sem filtros
+704 Medidas rápidas matemáticas: quatro operações, diferença percentual e coeficiente de correlação
+705 Medidas rápidas de texto: avaliação em estrelas e lista de valores concatenada
+706 Modo TMDL: edita o modelo inteiro como código, com destaque, autocompletar e formatação Shift+Alt+F
+707 Gerar script TMDL: arrasta objetos para o editor ou envia para guia nova ou área de transferência
+708 Aplicar TMDL: executa o script no modelo e mostra resultado ou erro detalhado
+709 Visualizar diferenças TMDL: compara antes e depois, lado a lado ou em linha
+710 Painéis Problemas e Saída do TMDL: erros por guia com salto para a linha
+711 Renomear em massa no TMDL: localizar e substituir com expressão regular
+## Formato de valores
+712 Formato em três níveis: modelo, visual e elemento; o mais específico vence
+713 Máscara numérica: `0`, `#`, separador de milhar, decimal, `%` e notação científica
+714 Máscara com escala: vírgula antes do decimal divide por mil a cada repetição
+715 Seções da máscara: positivo; negativo; zero, com texto próprio
+716 Texto fixo na máscara: entre aspas, antes ou depois do número
+717 Máscara de data: d, dd, ddd, dddd, m, mm, mmm, mmmm, yy, yyyy
+718 Máscara de hora: h, hh, n, nn, s, ss, AM/PM
+719 Formatos nomeados de data: data geral, data longa, data abreviada, hora longa e hora abreviada
+720 Formato dinâmico de medida: expressão DAX escolhe a máscara e o valor segue numérico
+721 Unidades de exibição: automático, nenhum, milhares, milhões, bilhões, trilhões ou personalizado
+722 Unidade de exibição personalizada: código de formato próprio no elemento
+723 Desligar escala automática do relatório: mostra valores inteiros por padrão
+724 Localidade padrão do formato: datas e números iguais para todo leitor, sem seguir o navegador
+## Obter dados: experiência, modos e opções
+725 Janela Obter Dados: busca e categorias Tudo, Arquivo, Banco de Dados, Microsoft Fabric, Power Platform, Azure, Serviços Online e Outros
+726 Fontes comuns: menu rápido com as fontes mais usadas
+727 Fontes recentes: reabre conexões já usadas
+728 Inserir dados: tabela digitada ou colada direto, com nome e colunas
+729 Consulta em branco: começa com código M próprio
+730 Navegador: lista tabelas da fonte com prévia; marcar várias; carregar ou transformar
+731 Carregar: importa do jeito que está para o modelo
+732 Transformar dados: abre no editor de consultas antes de carregar
+733 Atualizar dados: recarrega todas as consultas ou só uma tabela
+734 Configurações da fonte de dados: muda caminho, credencial e nível de privacidade; limpa permissões
+735 Arquivo PBIDS: atalho com uma fonte de dados e modo, sem senha; exportável das configurações
+736 Autenticação da fonte: anônima, Windows, básica, chave de API ou conta organizacional, por nível de endereço
+737 Origem do arquivo CSV: escolhe a codificação; UTF-8 só é reconhecido com BOM
+738 Delimitador do CSV: dois-pontos, vírgula, igual, ponto e vírgula, espaço, tabulação, personalizado ou largura fixa
+739 Detecção de tipo do CSV: pelas 200 primeiras linhas, pelo arquivo todo ou nenhuma
+740 Texto sem estrutura: vira uma coluna com uma linha por linha do arquivo
+741 Opções do PDF: página inicial e final, juntar tabelas de várias páginas, usar bordas como limite de célula
+742 Web básica: endereço único com prévia das tabelas da página
+743 Web avançada: monta o endereço por partes e parâmetros, tempo limite e cabeçalhos HTTP
+744 Exibição da página no Navegador: destaca cada tabela encontrada na página
+745 Adicionar tabela usando exemplos: digita amostras e extrai o resto da página
+746 Combinar arquivos da pasta: junta arquivos de mesma estrutura a partir de um exemplo e cria função
+747 Filtrar arquivos da pasta: por nome, extensão, data ou caminho, incluindo subpastas
+748 Servidor de banco: informa servidor, banco opcional e modo Importar ou DirectQuery
+749 Opções avançadas de banco: tempo limite (padrão 10 minutos), instrução SQL, colunas de relação e hierarquia completa
+750 Consulta nativa: envia SQL próprio à fonte, com pedido de aprovação antes de rodar
+751 Parâmetro dinâmico de consulta: segmentação muda o parâmetro M enviado à fonte em DirectQuery
+752 Atualização automática de página: intervalo fixo, padrão 30 minutos e mínimo 1 segundo, em DirectQuery
+753 Detecção de alteração da página: só atualiza quando uma medida de controle muda
+754 Limite do DirectQuery: resultado intermediário de até 1.000.000 de linhas
+## Obter dados: arquivos, pastas, bancos e genéricos
+755 Fonte Excel: planilhas, tabelas e intervalos nomeados de .xlsx, .xlsm, .xls e .xlsb
+756 Fonte Texto/CSV: arquivos .txt e .csv com prévia
+757 Fonte XML: estrutura hierárquica em tabelas
+758 Fonte JSON: registros e listas convertidos em tabela
+759 Fonte Pasta: lista arquivos com conteúdo, datas e caminho
+760 Fonte PDF: tabelas e páginas encontradas no documento
+761 Fonte Parquet: arquivo colunar local ou por endereço
+762 Fonte Access: banco .accdb e .mdb
+763 Fonte SQL Server: tabelas, visões e funções, com DirectQuery
+764 Fonte SQL Server Analysis Services: modelo tabular ou multidimensional, importado ou ao vivo
+765 Fonte Oracle: tabelas e visões, com DirectQuery
+766 Fonte IBM Db2: tabelas e visões
+767 Fonte IBM Informix: tabelas e visões (prévia)
+768 Fonte IBM Netezza: armazém de dados
+769 Fonte MySQL: tabelas, visões e funções
+770 Fonte MariaDB: tabelas e visões, com DirectQuery
+771 Fonte PostgreSQL: tabelas e visões, com DirectQuery
+772 Fonte Sybase: tabelas e visões
+773 Fonte Teradata: tabelas e visões
+774 Fonte SAP HANA: visões e pacotes
+775 Fonte SAP BW servidor de aplicativos: cubos e consultas
+776 Fonte SAP BW servidor de mensagens: cubos e consultas com balanceamento
+777 Fonte SAP ERP: tabelas e funções (prévia)
+778 Fonte Impala: tabelas Hadoop
+779 Fonte Vertica: armazém colunar
+780 Fonte Exasol: banco em memória
+781 Fonte ClickHouse: banco colunar
+782 Fonte SingleStore: banco distribuído, com DirectQuery
+783 Fonte Essbase: cubos
+784 Fonte Spark: tabelas Spark
+785 Fonte Hive LLAP: tabelas Hive
+786 Fonte Hadoop HDFS: arquivos do cluster
+787 Fonte MarkLogic: documentos
+788 Fonte Denodo: camada de virtualização
+789 Fonte Dremio Software: servidor próprio
+790 Fonte TIBCO Data Virtualization: visões virtuais
+791 Fonte Actian: banco analítico (prévia)
+792 Fonte Kyligence: cubos OLAP
+793 Fonte Kyvos ODBC: cubos OLAP
+794 Fonte AtScale: cubos semânticos
+795 Fonte Jethro: aceleração de consultas (prévia)
+796 Fonte Indexima: índice analítico
+797 Fonte Starburst: consultas federadas
+798 Fonte Linkar: bancos Pick/multivalor (prévia)
+799 Fonte ElasticSearch: índices de busca (prévia)
+800 Fonte OpenSearch Project: índices de busca (prévia)
+801 Fonte Active Directory: usuários, grupos e computadores do domínio {rede: domínio com várias contas}
+802 Fonte Web: páginas, arquivos e APIs por endereço
+803 Fonte OData: serviços por endereço raiz, com escolha de tabelas relacionadas
+804 Fonte ODBC: DSN ou cadeia de conexão com instrução SQL opcional
+805 Fonte OLE DB: cadeia de conexão com instrução SQL opcional
+806 Fonte script Python: importa quadros pandas de script local
+807 Fonte script R: importa quadros de dados de script local
+808 Fonte FHIR: dados de saúde por servidor FHIR
+809 Fonte SDMX (SIS-CC): dados estatísticos por serviço (prévia)
+810 Conectores personalizados: arquivos .mez/.pqx criados com o kit do Power Query
+## Obter dados: serviços on-line e nuvem
+811 Fonte Pasta do SharePoint: arquivos de um site {rede: serviço externo ou servidor compartilhado}
+812 Fonte Lista do SharePoint: listas de servidor próprio {rede: serviço externo ou servidor compartilhado}
+813 Fonte Lista do SharePoint Online: listas na nuvem {rede: serviço externo ou servidor compartilhado}
+814 Fonte Microsoft Exchange: caixa de correio, calendário e contatos {rede: serviço externo ou servidor compartilhado}
+815 Fonte Microsoft Exchange Online: correio na nuvem {rede: serviço externo ou servidor compartilhado}
+816 Fonte Calendário do Outlook: eventos (prévia) {rede: serviço externo ou servidor compartilhado}
+817 Fonte Email do Outlook: mensagens (prévia) {rede: serviço externo ou servidor compartilhado}
+818 Fonte Google Sheets: planilhas on-line {rede: serviço externo ou servidor compartilhado}
+819 Fonte Google Analytics: dados de audiência {rede: serviço externo ou servidor compartilhado}
+820 Fonte Google BigQuery: tabelas do armazém {rede: serviço externo ou servidor compartilhado}
+821 Fonte Google BigQuery (Microsoft Entra ID): BigQuery com conta corporativa {rede: serviço externo ou servidor compartilhado}
+822 Fonte Looker: modelos semânticos {rede: serviço externo ou servidor compartilhado}
+823 Fonte Dataverse: tabelas da Power Platform {rede: serviço externo ou servidor compartilhado}
+824 Fonte Dynamics 365 (Dataverse): tabelas do CRM {rede: serviço externo ou servidor compartilhado}
+825 Fonte Dynamics 365 Business Central: ERP na nuvem {rede: serviço externo ou servidor compartilhado}
+826 Fonte Dynamics 365 Business Central local: ERP em servidor próprio {rede: serviço externo ou servidor compartilhado}
+827 Fonte Dynamics 365 Customer Insights: perfis de clientes (prévia) {rede: serviço externo ou servidor compartilhado}
+828 Fonte Dynamics NAV: ERP em servidor próprio {rede: serviço externo ou servidor compartilhado}
+829 Fonte Common Data Service (herdado): antigo Dataverse {rede: serviço externo ou servidor compartilhado}
+830 Fonte Fluxos de dados: tabelas preparadas por outros {rede: serviço externo ou servidor compartilhado}
+831 Fonte Modelos semânticos do Power BI: modelos publicados {rede: serviço externo ou servidor compartilhado}
+832 Fonte Datamarts: banco gerenciado (prévia) {rede: serviço externo ou servidor compartilhado}
+833 Fonte Lakehouse: tabelas do Fabric (prévia) {rede: serviço externo ou servidor compartilhado}
+834 Fonte Warehouse: armazém do Fabric (prévia) {rede: serviço externo ou servidor compartilhado}
+835 Fonte Ponto de extremidade SQL do Fabric: consultas SQL (prévia) {rede: serviço externo ou servidor compartilhado}
+836 Fonte Banco de dados SQL no Fabric: banco gerenciado (prévia) {rede: serviço externo ou servidor compartilhado}
+837 Fonte Banco KQL: eventos do Fabric (prévia) {rede: serviço externo ou servidor compartilhado}
+838 Fonte Arquivos do OneLake: arquivos do Fabric (prévia) {rede: serviço externo ou servidor compartilhado}
+839 Fonte Banco de Dados SQL do Azure: banco gerenciado {rede: serviço externo ou servidor compartilhado}
+840 Fonte Azure Synapse Analytics: armazém de dados {rede: serviço externo ou servidor compartilhado}
+841 Fonte Azure Analysis Services: modelos tabulares {rede: serviço externo ou servidor compartilhado}
+842 Fonte Azure Cosmos DB: documentos, versão 1 e 2 {rede: serviço externo ou servidor compartilhado}
+843 Fonte Azure Cosmos DB para MongoDB vCore: documentos (prévia) {rede: serviço externo ou servidor compartilhado}
+844 Fonte Azure Blob Storage: arquivos em contêiner {rede: serviço externo ou servidor compartilhado}
+845 Fonte Azure Table Storage: tabelas chave-valor {rede: serviço externo ou servidor compartilhado}
+846 Fonte Azure Data Lake Storage Gen1 e Gen2: arquivos em data lake {rede: serviço externo ou servidor compartilhado}
+847 Fonte Azure Databricks: tabelas lakehouse {rede: serviço externo ou servidor compartilhado}
+848 Fonte Databricks: tabelas lakehouse fora do Azure {rede: serviço externo ou servidor compartilhado}
+849 Fonte Azure Data Explorer (Kusto): registros e telemetria {rede: serviço externo ou servidor compartilhado}
+850 Fonte Azure HDInsight: arquivos HDFS e Spark {rede: serviço externo ou servidor compartilhado}
+851 Fonte Banco do Azure para MySQL e PostgreSQL: bancos gerenciados {rede: serviço externo ou servidor compartilhado}
+852 Fonte Azure HorizonDB: banco gerenciado {rede: serviço externo ou servidor compartilhado}
+853 Fonte Azure Resource Graph: inventário de recursos {rede: serviço externo ou servidor compartilhado}
+854 Fonte Azure Cost Management: custos {rede: serviço externo ou servidor compartilhado}
+855 Fonte Azure DevOps: quadros e trabalhos, nuvem ou servidor {rede: serviço externo ou servidor compartilhado}
+856 Fonte Microsoft Sentinel: segurança (prévia) {rede: serviço externo ou servidor compartilhado}
+857 Fonte Intune Data Warehouse: dispositivos (prévia) {rede: serviço externo ou servidor compartilhado}
+858 Fonte Viva Insights: hábitos de trabalho {rede: serviço externo ou servidor compartilhado}
+859 Fonte Amazon Athena: consultas em arquivos S3 {rede: serviço externo ou servidor compartilhado}
+860 Fonte Amazon Redshift: armazém de dados {rede: serviço externo ou servidor compartilhado}
+861 Fonte Amazon S3: arquivos (prévia) {rede: serviço externo ou servidor compartilhado}
+862 Fonte Amazon OpenSearch: busca (prévia) {rede: serviço externo ou servidor compartilhado}
+863 Fonte Snowflake: armazém de dados {rede: serviço externo ou servidor compartilhado}
+864 Fonte Objetos do Salesforce: tabelas do CRM {rede: serviço externo ou servidor compartilhado}
+865 Fonte Relatórios do Salesforce: relatórios prontos {rede: serviço externo ou servidor compartilhado}
+866 Fonte MongoDB Atlas SQL: coleções por SQL {rede: serviço externo ou servidor compartilhado}
+867 Fonte Delta Sharing: tabelas compartilhadas {rede: serviço externo ou servidor compartilhado}
+868 Fonte GitHub: repositórios (prévia) {rede: serviço externo ou servidor compartilhado}
+869 Fonte Bitbucket: repositórios (prévia) {rede: serviço externo ou servidor compartilhado}
+870 Fonte Asana: tarefas {rede: serviço externo ou servidor compartilhado}
+871 Fonte Wrike: tarefas (prévia) {rede: serviço externo ou servidor compartilhado}
+872 Fonte Smartsheet: planilhas {rede: serviço externo ou servidor compartilhado}
+873 Fonte Zendesk: chamados (prévia) {rede: serviço externo ou servidor compartilhado}
+874 Fonte Zoho Creator: aplicativos {rede: serviço externo ou servidor compartilhado}
+875 Fonte Quickbase: tabelas {rede: serviço externo ou servidor compartilhado}
+876 Fonte SurveyMonkey: pesquisas {rede: serviço externo ou servidor compartilhado}
+877 Fonte LinkedIn Sales Navigator: vendas (prévia) {rede: serviço externo ou servidor compartilhado}
+878 Fonte LinkedIn Learning: cursos {rede: serviço externo ou servidor compartilhado}
+879 Fonte Adobe Analytics: audiência {rede: serviço externo ou servidor compartilhado}
+880 Fonte Bloomberg: dados financeiros {rede: serviço externo ou servidor compartilhado}
+881 Fonte FactSet: dados financeiros {rede: serviço externo ou servidor compartilhado}
+882 Demais conectores de terceiros: Acterys, ADP, Anaplan, appFigures, Assemble Views, Attio, Autodesk Construction Cloud, Automation Anywhere, Automy, Azure Device Registry, BI Connector, Bitly, Bitsight, BQE Core, BuildingConnected, CData Connect Cloud, Celonis, Cherwell, CloudBluePSA, Cognite, Data Virtuality, Data.World, Digital Construction Works, Dremio Cloud, Dynatrace Grail, Eduframe, Emigo, Entersoft, EQuIS, eWay-CRM, Exact Online, 15Five e Funnel {rede: serviços de terceiros}
+883 Outros conectores de terceiros: Hexagon PPM, Industrial App Store, InformationGrid, Intersystems Health Insight, inwink, Jamf Pro, Kognitwin, KX kdb Insights, LEAP, Marketo, Data Manager for Energy, MicroStrategy, Mixpanel, OneStream, Oracle ERP, Palantir Foundry, Paxata, Planview, Product Insights, Profisee, QubolePresto, Roamler, Samsara, Shortcuts, Siteimprove, SoftOne, SolarWinds, Solver, SparkPost, SumTotal, Supermetrics, SweetIQ, TeamDesk, Tenforce, Topcon, Usercube, Vena, Vessel Insight, Webtrends, Windsor, Witivio, CCH Tagetik e Zucchetti {rede: serviços de terceiros}
+## Editor de consultas: tela, etapas e gestão
+884 Editor de consultas: janela com faixa, painel de consultas, prévia, configurações e barra de status
+885 Guias do editor de consultas: Página Inicial, Transformar, Adicionar Coluna, Exibição, Ferramentas e Ajuda
+886 Fechar e aplicar: grava as consultas no modelo e volta ao relatório
+887 Aplicar sem fechar: carrega e mantém o editor aberto
+888 Atualizar visualização: recarrega a prévia de uma ou de todas as consultas
+889 Barra de fórmulas M: mostra e edita a expressão da etapa
+890 Editor avançado: código M completo da consulta, com verificação de sintaxe
+891 Barra de status do editor: tempo, número de colunas e linhas e situação
+892 Etapas aplicadas: lista ordenada; clicar mostra o dado naquele ponto
+893 Editar configurações da etapa: engrenagem reabre a caixa que criou a etapa
+894 Renomear etapa: nome próprio na lista
+895 Descrição da etapa: texto em Propriedades, com ícone e dica
+896 Excluir etapa: x ao lado da etapa
+897 Excluir até o fim: apaga a etapa e todas as seguintes
+898 Inserir etapa depois: cria etapa no meio da lista
+899 Mover etapa: antes, depois ou por arraste
+900 Extrair anteriores: leva as etapas de cima para uma nova consulta
+901 Exibir consulta nativa: mostra o SQL gerado para a fonte
+902 Dobramento de consulta: etapas possíveis são executadas na própria fonte
+903 Indicadores de dobramento: mostram por etapa se vai para a fonte
+904 Plano de consulta: detalha o que roda na fonte e o que roda local
+905 Painel Consultas: navega, renomeia e pesquisa consultas
+906 Duplicar consulta: cópia independente das etapas
+907 Referenciar consulta: nova consulta que parte do resultado da outra
+908 Excluir consulta: com confirmação
+909 Grupos de consultas: pastas com arrastar e soltar
+910 Copiar e colar consulta: entre arquivos, levando dependências
+911 Habilitar carga: desliga o envio da consulta ao modelo
+912 Incluir na atualização do relatório: exclui a consulta do atualizar tudo
+913 Dependências da consulta: diagrama de fontes, consultas e carga
+914 Exibição de diagrama: etapas como blocos ligados, com botão + para adicionar transformação
+915 Exibição de esquema: só nomes e tipos de coluna, para remover, renomear e reordenar rápido
+916 Qualidade da coluna: percentual de válido, erro, vazio, desconhecido e erro inesperado
+917 Distribuição da coluna: gráfico de frequência com contagem distinta e única
+918 Perfil da coluna: estatísticas e distribuição de valores com filtro ao clicar
+919 Agrupar no perfil da coluna: junta valores do gráfico, por exemplo por tamanho do texto
+920 Copiar perfil da coluna: envia estatísticas para a área de transferência
+921 Base do perfil: 1.000 primeiras linhas ou todo o conjunto
+922 Ir para coluna: localiza coluna pelo nome; Ctrl+G
+923 Diagnóstico de consultas: grava o que cada etapa executou e por quanto tempo
+924 Níveis de privacidade: nenhum, particular, organizacional e público, para impedir vazamento ao combinar fontes
+925 Ignorar níveis de privacidade: combinação rápida, sem isolamento
+926 Gerenciar parâmetros: nome, descrição, obrigatório, tipo, valores sugeridos e valor atual
+927 Valores sugeridos do parâmetro: qualquer valor, lista fixa ou resultado de outra consulta
+928 Converter consulta em parâmetro: e o inverso, para valor simples
+929 Usar parâmetro na etapa: em filtros, substituições, caminhos e servidores
+930 Editar parâmetros fora do editor: caixa com os valores no relatório
+931 Criar função a partir de consulta: parâmetros viram argumentos e a função acompanha a consulta
+932 Invocar função: executa com argumentos digitados
+933 Invocar função personalizada por linha: nova coluna com o resultado da função
+934 Script Python no editor: transforma a tabela com pandas local
+935 Script R no editor: transforma a tabela com R local
+936 Exportar resultados de consulta: envia a tabela a destino do Fabric {rede: exige Fabric}
+## Editor de consultas: transformações de tabela e linhas
+937 Usar primeira linha como cabeçalho: promove valores a nomes de coluna
+938 Usar cabeçalhos como primeira linha: rebaixa nomes para dados
+939 Manter primeiras linhas: N do topo
+940 Manter últimas linhas: N do fim
+941 Manter intervalo de linhas: primeira linha e quantidade
+942 Manter duplicatas: só linhas repetidas nas colunas escolhidas
+943 Manter erros: só linhas com erro
+944 Remover primeiras linhas: N do topo
+945 Remover últimas linhas: N do fim
+946 Remover linhas alternadas: padrão de remover e manter
+947 Remover duplicatas: por colunas marcadas; diferencia maiúsculas
+948 Remover linhas em branco: linhas totalmente vazias
+949 Remover erros: linhas com erro nas colunas marcadas
+950 Remover vazios: tira nulos e textos em branco pelo menu do filtro
+951 Filtro por lista: marca valores; carrega 1.000 distintos por vez
+952 Filtro básico de linhas: até duas regras com e/ou na mesma coluna
+953 Filtro avançado de linhas: várias regras em várias colunas
+954 Filtros de texto: igual, diferente, começa com, termina com, contém, não contém
+955 Filtros de número: igual, maior, menor, entre e afins
+956 Filtros de data: antes, depois, entre, períodos relativos (dia, semana, mês, trimestre, ano)
+957 Filtrar pela célula: menu do valor aplica filtro do tipo
+958 Limpar filtro da coluna: volta a mostrar tudo
+959 Classificar linhas: crescente ou decrescente por várias colunas, com ordem numerada
+960 Inverter linhas: última vira primeira
+961 Transpor: linhas viram colunas
+962 Contar linhas: devolve o total
+963 Agrupar por: uma ou várias colunas com uma ou várias agregações
+964 Operações do agrupamento: soma, média, mediana, mínimo, máximo, contar linhas, contar linhas distintas e todas as linhas
+965 Percentil e contagem distinta no agrupamento: por coluna, com percentil de 0 a 100
+966 Agrupamento difuso: junta chaves parecidas usando limite de semelhança
+967 Coluna dinâmica: valores de uma coluna viram colunas, com função de agregação ou sem agregar
+968 Transformar colunas em linhas: gera pares Atributo e Valor das colunas marcadas
+969 Transformar outras colunas em linhas: mantém as marcadas e converte as demais, inclusive futuras
+970 Transformar só as selecionadas em linhas: colunas novas ficam de fora
+971 Mesclar consultas: junta duas tabelas por uma ou mais colunas, na atual ou em nova consulta
+972 Junção externa esquerda: tudo da primeira e correspondentes da segunda
+973 Junção externa direita: tudo da segunda e correspondentes da primeira
+974 Junção externa completa: tudo das duas
+975 Junção interna: só correspondentes
+976 Junção anti esquerda: só da primeira sem par
+977 Junção anti direita: só da segunda sem par
+978 Junção cruzada: todas as combinações, por coluna personalizada com a outra consulta
+979 Estimativa de correspondências: a caixa mostra quantas linhas casam
+980 Mesclagem difusa: compara texto por semelhança; limite de 0,00 a 1,00, padrão 0,80
+981 Opções da mesclagem difusa: ignorar maiúsculas, combinar partes do texto, mostrar pontuação, máximo de correspondências e tabela de transformação
+982 Expandir coluna mesclada: escolhe campos e usa ou não o nome como prefixo
+983 Agregar coluna mesclada: soma, contagem e outras em vez de expandir
+984 Acrescentar consultas: empilha duas ou mais tabelas, na atual ou em nova; coluna ausente vira nulo
+985 Converter em lista: transforma a coluna numa lista
+986 Converter em tabela: lista ou registro vira tabela
+## Editor de consultas: colunas
+987 Escolher colunas: caixa com marcação das que ficam
+988 Remover colunas: apaga as marcadas
+989 Remover outras colunas: mantém só as marcadas
+990 Renomear coluna: duplo clique no cabeçalho
+991 Mover coluna: antes, depois, início, fim ou arraste
+992 Duplicar coluna: cópia com sufixo
+993 Alterar tipo da coluna: ícone do cabeçalho com lista de tipos
+994 Alterar tipo usando localidade: interpreta número e data de outro idioma
+995 Detectar tipo de dados: analisa valores das colunas marcadas
+996 Tipo porcentagem: decimal com máscara de percentual
+997 Tipo data/hora/fuso horário: guarda o deslocamento de UTC
+998 Tipo duração: intervalo de tempo
+999 Tipo qualquer: sem tipo definido
+1000 Substituir valores: troca texto ou célula inteira; opção de caracteres especiais
+1001 Substituir erros: troca erro por valor fixo
+1002 Preencher para baixo: repete o último valor nos nulos abaixo
+1003 Preencher para cima: repete o próximo valor nos nulos acima
+1004 Dividir coluna por delimitador: primeiro, último ou cada ocorrência, em colunas ou linhas, com número de colunas e aspas
+1005 Dividir coluna por número de caracteres: uma vez à esquerda, à direita ou repetidamente
+1006 Dividir coluna por posições: lista de posições iniciais
+1007 Dividir coluna de minúscula para maiúscula: quebra na mudança
+1008 Dividir coluna de maiúscula para minúscula: quebra na mudança
+1009 Dividir coluna de dígito para não dígito: quebra na mudança
+1010 Dividir coluna de não dígito para dígito: quebra na mudança
+1011 Mesclar colunas: junta com separador, na própria tabela ou em coluna nova
+1012 Coluna personalizada: fórmula M com lista de colunas e verificação de erro
+1013 Coluna condicional: regras se/então/senão com coluna, operador, valor e saída
+1014 Coluna de índice: a partir de 0, de 1 ou início e incremento próprios
+1015 Coluna de exemplos: digita o resultado e o editor deduz a fórmula, de todas ou das colunas marcadas
+1016 Amostra da coluna de exemplos: usa até 100 linhas da prévia
+1017 Coluna de classificação: posição por uma ou mais colunas, com regra de empate
+1018 Agrupar valores parecidos: coluna com o valor mais frequente de cada grupo, limite padrão 0,8
+1019 Analisar coluna como JSON: texto vira registro ou lista expansível
+1020 Analisar coluna como XML: texto vira tabela expansível
+1021 Expandir registro ou lista: em colunas ou em novas linhas
+1022 Extrair valores da lista: junta itens com separador
+1023 Tratar erro com try/otherwise: usa valor alternativo na coluna personalizada
+## Editor de consultas: texto, número, data e hora
+1024 Texto em minúsculas: converte a coluna
+1025 Texto em maiúsculas: converte a coluna
+1026 Colocar cada palavra em maiúscula: primeira letra de cada palavra
+1027 Cortar texto: tira espaços no início e no fim
+1028 Limpar texto: remove caracteres não imprimíveis
+1029 Adicionar prefixo ou sufixo: texto fixo antes ou depois
+1030 Extrair comprimento: quantidade de caracteres
+1031 Extrair primeiros caracteres: N do início
+1032 Extrair últimos caracteres: N do fim
+1033 Extrair intervalo: posição inicial e quantidade
+1034 Extrair texto antes do delimitador: com escolha da ocorrência
+1035 Extrair texto após o delimitador: com escolha da ocorrência
+1036 Extrair texto entre delimitadores: início e fim
+1037 Manter ou remover caracteres: só os da lista informada
+1038 Estatísticas da coluna numérica: soma, mínimo, máximo, mediana, média, desvio padrão, contagem e contagem distinta
+1039 Operações padrão: somar, multiplicar, subtrair, dividir, divisão inteira e resto
+1040 Operações de percentual: percentual do valor e percentual de
+1041 Operações científicas: valor absoluto, potência, raiz, exponencial, logaritmo e fatorial
+1042 Trigonometria na coluna: seno, cosseno, tangente e inversas
+1043 Arredondar para cima: inteiro acima
+1044 Arredondar para baixo: inteiro abaixo
+1045 Arredondar com casas: número de casas decimais
+1046 Informações do número: par, ímpar e sinal
+1047 Faixas de número: cria intervalos por exemplo, como 15.000 a 20.000
+1048 Idade: diferença entre a data e agora, como duração
+1049 Somente data: tira a hora
+1050 Ano da data: ano, início do ano e fim do ano
+1051 Mês da data: número, nome, dias no mês, início e fim
+1052 Trimestre da data: número, início e fim
+1053 Semana da data: do ano, do mês, início e fim
+1054 Dia da data: do mês, da semana, do ano, nome, início e fim do dia
+1055 Subtrair datas: dias entre duas colunas
+1056 Combinar data e hora: junta duas colunas
+1057 Data mais antiga e mais recente: mínimo e máximo da coluna
+1058 Partes da hora: hora, minuto, segundo, início e fim da hora
+1059 Hora local: converte data/hora com fuso
+1060 Duração em partes: dias, horas, minutos, segundos e totais
+1061 Deslocar data e hora: soma ou subtrai dias, horas, minutos e segundos
+1062 Adicionar data ou hora UTC atual: coluna com o momento da consulta
+## Linguagem M: base
+1063 M let/in: nomeia etapas e devolve o resultado final; diferencia maiúsculas
+1064 M if/then/else: escolha entre dois valores
+1065 M each: função curta de um parâmetro `_`
+1066 M função `(a, b) =>`: função própria com tipos opcionais e parâmetros opcionais
+1067 M lista `{ }`: sequência; item por posição `{0}`; intervalos como `{1..10}`
+1068 M registro `[ ]`: campos com nome; acesso por `[Campo]`
+1069 M tabela: linhas e colunas; acesso por linha `{n}` e coluna `[Nome]`
+1070 M nome com espaço: escrito como `#"Nome da etapa"`
+1071 M try/otherwise: captura erro e troca por outro valor
+1072 M error: gera erro com motivo, mensagem e detalhe
+1073 M operadores: aritméticos, comparação, `and`, `or`, `not`, `&` para juntar, `??` para nulo e `meta`
+1074 M is e as: testa e exige tipo
+1075 M metadados: informações presas a um valor
+1076 M comentários: `//` em linha e `/* */` em bloco
+1077 M avaliação preguiçosa: só calcula o que o resultado precisa
+1078 M seções e shared: agrupam membros de um documento
+1079 M cultura: conversões e formatos aceitam código de idioma
+1080 M formatos de número e data: códigos padrão e personalizados em ToText
+1081 M enumerações: constantes como JoinKind, Order, GroupKind, RoundingMode, TextEncoding e QuoteStyle
+1082 M constantes: Number.PI, Number.E, Number.Epsilon, Number.NaN, infinitos positivo e negativo
+1083 M valores dinâmicos: Culture.Current e TimeZone.Current
+## Funções M: tabela
+1084 M #table: cria tabela a partir de colunas e linhas
+1085 M ItemExpression.From: árvore de sintaxe do corpo de uma função de item
+1086 M RowExpression.Column: árvore de sintaxe do acesso a uma coluna
+1087 M RowExpression.From: árvore de sintaxe do corpo de uma função de linha
+1088 M Table.FromColumns: tabela a partir de listas de colunas
+1089 M Table.FromList: tabela a partir de lista, com função que divide cada item
+1090 M Table.FromRecords: tabela a partir de lista de registros
+1091 M Table.FromRows: tabela a partir de lista de linhas
+1092 M Table.FromValue: tabela com uma coluna a partir de um valor
+1093 M Table.View: tabela com tratadores próprios de consulta, usada em conectores
+1094 M Table.ViewError: erro que não aciona o plano alternativo da visão
+1095 M Table.ViewFunction: função interceptável por uma visão
+1096 M Table.ToColumns: lista de listas por coluna
+1097 M Table.ToList: lista juntando os valores de cada linha
+1098 M Table.ToRecords: lista de registros
+1099 M Table.ToRows: lista de listas por linha
+1100 M Table.ApproximateRowCount: número aproximado de linhas
+1101 M Table.ColumnCount: número de colunas
+1102 M Table.IsEmpty: testa tabela sem linhas
+1103 M Table.PartitionValues: como a tabela está particionada
+1104 M Table.Profile: perfil das colunas: mínimo, máximo, média, desvio, contagens
+1105 M Table.RowCount: número de linhas
+1106 M Table.Schema: descrição das colunas e tipos
+1107 M Tables.GetRelationships: relações entre um conjunto de tabelas
+1108 M Table.AlternateRows: mantém e pula linhas em padrão
+1109 M Table.Combine: empilha lista de tabelas
+1110 M Table.FindText: linhas que contêm o texto
+1111 M Table.First: primeira linha ou padrão
+1112 M Table.FirstN: N primeiras linhas ou enquanto a condição valer
+1113 M Table.FirstValue: primeiro valor da primeira linha
+1114 M Table.FromPartitions: junta tabelas particionadas
+1115 M Table.InsertRows: insere linhas numa posição
+1116 M Table.Last: última linha ou padrão
+1117 M Table.LastN: N últimas linhas
+1118 M Table.MatchesAllRows: testa se todas as linhas atendem
+1119 M Table.MatchesAnyRows: testa se alguma linha atende
+1120 M Table.Partition: divide a tabela em grupos por coluna
+1121 M Table.Range: linhas a partir de um deslocamento
+1122 M Table.RemoveFirstN: tira N linhas do início
+1123 M Table.RemoveLastN: tira N linhas do fim
+1124 M Table.RemoveRows: remove quantidade de linhas numa posição
+1125 M Table.RemoveRowsWithErrors: remove linhas com erro
+1126 M Table.Repeat: repete as linhas N vezes
+1127 M Table.ReplaceRows: troca um intervalo de linhas
+1128 M Table.ReverseRows: inverte a ordem
+1129 M Table.SelectRows: filtra por condição
+1130 M Table.SelectRowsWithErrors: só linhas com erro
+1131 M Table.SingleRow: a única linha da tabela, ou erro
+1132 M Table.Skip: pula as primeiras linhas
+1133 M Table.SplitAt: devolve as N primeiras e o restante
+1134 M Table.Column: valores de uma coluna como lista
+1135 M Table.ColumnNames: nomes das colunas
+1136 M Table.ColumnsOfType: nomes das colunas de certos tipos
+1137 M Table.DemoteHeaders: cabeçalhos viram primeira linha
+1138 M Table.DuplicateColumn: copia uma coluna
+1139 M Table.HasColumns: testa se as colunas existem
+1140 M Table.Pivot: valores viram colunas
+1141 M Table.PrefixColumns: põe prefixo nos nomes
+1142 M Table.PromoteHeaders: primeira linha vira cabeçalho
+1143 M Table.RemoveColumns: remove colunas
+1144 M Table.ReorderColumns: reordena colunas
+1145 M Table.RenameColumns: renomeia colunas
+1146 M Table.SelectColumns: mantém só as colunas indicadas
+1147 M Table.TransformColumnNames: aplica função a todos os nomes
+1148 M Table.Unpivot: colunas indicadas viram atributo e valor
+1149 M Table.UnpivotOtherColumns: as demais colunas viram atributo e valor
+1150 M Table.AddColumn: coluna calculada por função da linha
+1151 M Table.AddFuzzyClusterColumn: coluna com representante de valores parecidos
+1152 M Table.AddIndexColumn: coluna numerada com início e passo
+1153 M Table.AddJoinColumn: junção colocada numa coluna nova
+1154 M Table.AddKey: declara chave da tabela
+1155 M Table.AggregateTableColumn: agrega coluna de tabelas em várias colunas
+1156 M Table.CombineColumns: junta colunas com função combinadora
+1157 M Table.CombineColumnsToRecord: junta colunas num registro
+1158 M Table.ExpandListColumn: uma linha por item da lista
+1159 M Table.ExpandRecordColumn: campos do registro viram colunas
+1160 M Table.ExpandTableColumn: campos da tabela aninhada viram colunas
+1161 M Table.FillDown: preenche nulos com o valor de cima
+1162 M Table.FillUp: preenche nulos com o valor de baixo
+1163 M Table.FuzzyGroup: agrupa chaves parecidas
+1164 M Table.FuzzyJoin: junção por semelhança
+1165 M Table.FuzzyNestedJoin: junção por semelhança em coluna aninhada
+1166 M Table.Group: agrupa por chave com agregações; global ou local
+1167 M Table.Join: junta linhas de duas tabelas por chave
+1168 M Table.Keys: chaves da tabela
+1169 M Table.NestedJoin: junção com resultado aninhado numa coluna
+1170 M Table.PartitionKey: chave de partição
+1171 M Table.ReplaceErrorValues: troca erros por valor em colunas
+1172 M Table.ReplaceKeys: troca as chaves
+1173 M Table.ReplacePartitionKey: troca a chave de partição
+1174 M Table.ReplaceValue: troca um valor por outro em colunas
+1175 M Table.Split: divide em tabelas de tamanho fixo
+1176 M Table.SplitColumn: divide coluna com função separadora
+1177 M Table.TransformColumns: aplica função a colunas
+1178 M Table.TransformColumnTypes: muda tipos com cultura opcional
+1179 M Table.TransformRows: aplica função a cada linha e devolve lista
+1180 M Table.Transpose: troca linhas por colunas
+1181 M Table.Contains: testa se o registro existe como linha
+1182 M Table.ContainsAll: testa se todos os registros existem
+1183 M Table.ContainsAny: testa se algum registro existe
+1184 M Table.Distinct: remove linhas repetidas
+1185 M Table.IsDistinct: testa se não há repetidas
+1186 M Table.PositionOf: posição de uma linha
+1187 M Table.PositionOfAny: posição de qualquer das linhas
+1188 M Table.RemoveMatchingRows: remove as linhas indicadas
+1189 M Table.ReplaceMatchingRows: troca as linhas indicadas
+1190 M Table.AddRankColumn: coluna de classificação por critérios
+1191 M Table.Max: maior linha por critério
+1192 M Table.MaxN: maiores linhas por critério
+1193 M Table.Min: menor linha por critério
+1194 M Table.MinN: menores linhas por critério
+1195 M Table.Sort: ordena por colunas e direção
+1196 M Table.Buffer: guarda a tabela em memória, isolada de mudanças
+1197 M Table.StopFolding: impede que etapas seguintes vão para a fonte
+## Funções M: lista
+1198 M List.Count: número de itens
+1199 M List.IsEmpty: testa lista vazia
+1200 M List.NonNullCount: itens não nulos
+1201 M List.Alternate: pega e pula itens em padrão
+1202 M List.Buffer: guarda a lista em memória
+1203 M List.Distinct: remove repetidos
+1204 M List.FindText: itens que contêm o texto
+1205 M List.First: primeiro item ou padrão
+1206 M List.FirstN: N primeiros ou enquanto a condição valer
+1207 M List.InsertRange: insere valores numa posição
+1208 M List.IsDistinct: testa se não há repetidos
+1209 M List.Last: último item ou padrão
+1210 M List.LastN: N últimos
+1211 M List.MatchesAll: testa se todos atendem
+1212 M List.MatchesAny: testa se algum atende
+1213 M List.Positions: lista das posições
+1214 M List.Range: trecho a partir de posição
+1215 M List.Select: filtra por condição
+1216 M List.Single: único item, ou erro
+1217 M List.SingleOrDefault: único item, ou padrão se vazia
+1218 M List.Skip: pula itens do início
+1219 M List.Accumulate: acumula um resultado percorrendo a lista
+1220 M List.Combine: junta várias listas numa só
+1221 M List.RemoveFirstN: tira itens do início
+1222 M List.RemoveItems: tira itens presentes na segunda lista
+1223 M List.RemoveLastN: tira itens do fim
+1224 M List.RemoveMatchingItems: tira todas as ocorrências dos valores
+1225 M List.RemoveNulls: tira nulos
+1226 M List.RemoveRange: tira quantidade a partir de posição
+1227 M List.Repeat: repete a lista N vezes
+1228 M List.ReplaceMatchingItems: troca valores por pares antigo/novo
+1229 M List.ReplaceRange: troca um intervalo
+1230 M List.ReplaceValue: troca um valor com função substituidora
+1231 M List.Reverse: inverte a ordem
+1232 M List.Split: divide em listas de tamanho fixo
+1233 M List.Transform: aplica função a cada item
+1234 M List.TransformMany: aplica função que gera vários itens por item
+1235 M List.Zip: junta itens de mesma posição de várias listas
+1236 M List.AllTrue: testa se todas as expressões são verdadeiras
+1237 M List.AnyTrue: testa se alguma é verdadeira
+1238 M List.Contains: testa se contém o valor
+1239 M List.ContainsAll: testa se contém todos os valores
+1240 M List.ContainsAny: testa se contém algum valor
+1241 M List.PositionOf: posição de um valor
+1242 M List.PositionOfAny: primeira posição de qualquer valor
+1243 M List.Difference: itens da primeira que não estão na segunda
+1244 M List.Intersect: itens comuns
+1245 M List.Union: união das listas
+1246 M List.Max: maior valor ou padrão
+1247 M List.MaxN: maiores valores
+1248 M List.Median: mediana
+1249 M List.Min: menor valor ou padrão
+1250 M List.MinN: menores valores
+1251 M List.Sort: ordena com critério
+1252 M List.Percentile: percentis pelas probabilidades dadas
+1253 M List.Average: média de números, datas ou durações
+1254 M List.Mode: valor mais frequente
+1255 M List.Modes: todos os valores mais frequentes
+1256 M List.StandardDeviation: desvio padrão amostral
+1257 M List.Sum: soma
+1258 M List.Covariance: covariância entre duas listas
+1259 M List.Product: produto
+1260 M List.Dates: gera datas com início, quantidade e passo
+1261 M List.DateTimes: gera data/hora com início, quantidade e passo
+1262 M List.DateTimeZones: gera data/hora com fuso
+1263 M List.Durations: gera durações
+1264 M List.Generate: gera itens com início, condição e próximo
+1265 M List.Numbers: gera números com início, quantidade e passo
+1266 M List.Random: gera números aleatórios
+1267 M List.Times: gera horas com início, quantidade e passo
+## Funções M: texto
+1268 M Text.InferNumberType: deduz o tipo numérico do texto
+1269 M Text.Length: quantidade de caracteres
+1270 M Character.FromNumber: caractere do código
+1271 M Character.ToNumber: código do caractere
+1272 M Guid.From: converte valor em GUID
+1273 M Text.From: converte valor em texto
+1274 M Text.FromBinary: decodifica binário em texto com codificação
+1275 M Text.NewGuid: gera GUID novo
+1276 M Text.ToBinary: codifica texto em binário
+1277 M Text.ToList: lista de caracteres
+1278 M Text.At: caractere numa posição, contando de zero
+1279 M Text.Middle: trecho até um tamanho
+1280 M Text.Range: trecho com posição e quantidade
+1281 M Text.Start: N primeiros caracteres
+1282 M Text.End: N últimos caracteres
+1283 M Text.Insert: insere texto numa posição
+1284 M Text.Remove: remove caracteres indicados
+1285 M Text.RemoveRange: remove quantidade numa posição
+1286 M Text.Replace: troca todas as ocorrências
+1287 M Text.ReplaceRange: troca trecho por posição
+1288 M Text.Select: mantém só os caracteres indicados
+1289 M Text.Contains: testa se contém
+1290 M Text.EndsWith: testa o final
+1291 M Text.PositionOf: posição da ocorrência, -1 se não houver
+1292 M Text.PositionOfAny: posição do primeiro de vários caracteres
+1293 M Text.StartsWith: testa o início
+1294 M Text.AfterDelimiter: texto depois do delimitador
+1295 M Text.BeforeDelimiter: texto antes do delimitador
+1296 M Text.BetweenDelimiters: texto entre dois delimitadores
+1297 M Text.Clean: remove não imprimíveis
+1298 M Text.Combine: junta textos com separador
+1299 M Text.Format: preenche modelo com valores de lista ou registro
+1300 M Text.Lower: minúsculas
+1301 M Text.PadEnd: completa à direita até o tamanho
+1302 M Text.PadStart: completa à esquerda até o tamanho
+1303 M Text.Proper: primeira letra de cada palavra maiúscula
+1304 M Text.Repeat: repete o texto
+1305 M Text.Reverse: inverte os caracteres
+1306 M Text.Split: divide por separador
+1307 M Text.SplitAny: divide por qualquer dos caracteres
+1308 M Text.Trim: tira caracteres das pontas
+1309 M Text.TrimEnd: tira do fim
+1310 M Text.TrimStart: tira do início
+1311 M Text.Upper: maiúsculas
+## Funções M: número e lógico
+1312 M Byte.From: converte em inteiro de 8 bits sem sinal
+1313 M Currency.From: converte em moeda (4 casas)
+1314 M Decimal.From: converte em decimal
+1315 M Double.From: converte em ponto flutuante duplo
+1316 M Int8.From: converte em inteiro de 8 bits
+1317 M Int16.From: converte em inteiro de 16 bits
+1318 M Int32.From: converte em inteiro de 32 bits
+1319 M Int64.From: converte em inteiro de 64 bits
+1320 M Percentage.From: converte em porcentagem
+1321 M Single.From: converte em ponto flutuante simples
+1322 M Number.IsEven: testa par
+1323 M Number.IsNaN: testa não número
+1324 M Number.IsOdd: testa ímpar
+1325 M Number.From: converte valor em número
+1326 M Number.FromText: converte texto em número com cultura
+1327 M Number.ToText: converte número em texto com formato
+1328 M Number.Round: arredonda com casas e regra de meio
+1329 M Number.RoundAwayFromZero: arredonda para longe de zero
+1330 M Number.RoundDown: arredonda para baixo
+1331 M Number.RoundTowardZero: arredonda em direção a zero
+1332 M Number.RoundUp: arredonda para cima
+1333 M Number.Abs: valor absoluto
+1334 M Number.Combinations: número de combinações
+1335 M Number.Exp: exponencial
+1336 M Number.Factorial: fatorial
+1337 M Number.IntegerDivide: parte inteira da divisão
+1338 M Number.Ln: logaritmo natural
+1339 M Number.Log: logaritmo na base dada
+1340 M Number.Log10: logaritmo de base 10
+1341 M Number.Mod: resto
+1342 M Number.Permutations: número de permutações
+1343 M Number.Power: potência
+1344 M Number.Sign: sinal: 1, -1 ou 0
+1345 M Number.Sqrt: raiz quadrada
+1346 M Number.Random: aleatório entre 0 e 1
+1347 M Number.RandomBetween: aleatório entre dois números
+1348 M Number.Acos: arco cosseno
+1349 M Number.Asin: arco seno
+1350 M Number.Atan: arco tangente
+1351 M Number.Atan2: arco tangente da divisão de dois números
+1352 M Number.Cos: cosseno
+1353 M Number.Cosh: cosseno hiperbólico
+1354 M Number.Sin: seno
+1355 M Number.Sinh: seno hiperbólico
+1356 M Number.Tan: tangente
+1357 M Number.Tanh: tangente hiperbólica
+1358 M Number.BitwiseAnd: E bit a bit
+1359 M Number.BitwiseNot: negação bit a bit
+1360 M Number.BitwiseOr: OU bit a bit
+1361 M Number.BitwiseShiftLeft: desloca bits à esquerda
+1362 M Number.BitwiseShiftRight: desloca bits à direita
+1363 M Number.BitwiseXor: OU exclusivo bit a bit
+1364 M Logical.From: converte valor em lógico
+1365 M Logical.FromText: converte "true" e "false" em lógico
+1366 M Logical.ToText: converte lógico em texto
+## Funções M: data
+1367 M Date.AddDays: soma dias
+1368 M Date.AddWeeks: soma semanas
+1369 M Date.AddMonths: soma meses
+1370 M Date.AddQuarters: soma trimestres
+1371 M Date.AddYears: soma anos
+1372 M Date.Day: dia do mês
+1373 M Date.DayOfWeek: dia da semana de 0 a 6, com primeiro dia escolhido
+1374 M Date.DayOfWeekName: nome do dia da semana
+1375 M Date.DayOfYear: dia do ano
+1376 M Date.DaysInMonth: dias do mês
+1377 M Date.StartOfDay: início do dia
+1378 M Date.EndOfDay: fim do dia
+1379 M Date.StartOfWeek: início da semana
+1380 M Date.EndOfWeek: fim da semana
+1381 M Date.StartOfMonth: início do mês
+1382 M Date.EndOfMonth: fim do mês
+1383 M Date.StartOfQuarter: início do trimestre
+1384 M Date.EndOfQuarter: fim do trimestre
+1385 M Date.StartOfYear: início do ano
+1386 M Date.EndOfYear: fim do ano
+1387 M Date.IsInCurrentDay: testa se está no dia atual
+1388 M Date.IsInNextDay: testa se está no dia seguinte
+1389 M Date.IsInPreviousDay: testa se está no dia anterior
+1390 M Date.IsInNextNDays: testa se está nos próximos N dias
+1391 M Date.IsInPreviousNDays: testa se está nos últimos N dias
+1392 M Date.IsInCurrentWeek: testa se está na semana atual
+1393 M Date.IsInNextWeek: testa se está na semana seguinte
+1394 M Date.IsInPreviousWeek: testa se está na semana anterior
+1395 M Date.IsInNextNWeeks: testa se está nas próximas N semanas
+1396 M Date.IsInPreviousNWeeks: testa se está nas últimas N semanas
+1397 M Date.IsInCurrentMonth: testa se está no mês atual
+1398 M Date.IsInNextMonth: testa se está no mês seguinte
+1399 M Date.IsInPreviousMonth: testa se está no mês anterior
+1400 M Date.IsInNextNMonths: testa se está nos próximos N meses
+1401 M Date.IsInPreviousNMonths: testa se está nos últimos N meses
+1402 M Date.IsInCurrentQuarter: testa se está no trimestre atual
+1403 M Date.IsInNextQuarter: testa se está no trimestre seguinte
+1404 M Date.IsInPreviousQuarter: testa se está no trimestre anterior
+1405 M Date.IsInNextNQuarters: testa se está nos próximos N trimestres
+1406 M Date.IsInPreviousNQuarters: testa se está nos últimos N trimestres
+1407 M Date.IsInCurrentYear: testa se está no ano atual
+1408 M Date.IsInNextYear: testa se está no ano seguinte
+1409 M Date.IsInPreviousYear: testa se está no ano anterior
+1410 M Date.IsInNextNYears: testa se está nos próximos N anos
+1411 M Date.IsInPreviousNYears: testa se está nos últimos N anos
+1412 M Date.IsInYearToDate: testa se está no ano até hoje
+1413 M Date.IsLeapYear: testa ano bissexto
+1414 M Date.Month: número do mês
+1415 M Date.MonthName: nome do mês com cultura
+1416 M Date.QuarterOfYear: trimestre de 1 a 4
+1417 M Date.WeekOfMonth: semana no mês
+1418 M Date.WeekOfYear: semana no ano
+1419 M Date.Year: ano
+1420 M Date.From: converte valor em data
+1421 M Date.FromText: converte texto em data com formato e cultura
+1422 M Date.ToRecord: registro com ano, mês e dia
+1423 M Date.ToText: data em texto com formato
+1424 M #date: cria data de ano, mês e dia
+## Funções M: data/hora, fuso, hora e duração
+1425 M DateTime.AddZone: acrescenta fuso a data/hora
+1426 M DateTime.Date: parte da data
+1427 M DateTime.Time: parte da hora
+1428 M DateTime.LocalNow: agora no fuso local
+1429 M DateTime.FixedLocalNow: agora local, fixo durante a avaliação
+1430 M DateTime.From: converte valor em data/hora
+1431 M DateTime.FromFileTime: converte número de 64 bits de arquivo
+1432 M DateTime.FromText: converte texto em data/hora
+1433 M DateTime.ToRecord: registro com as partes
+1434 M DateTime.ToText: data/hora em texto
+1435 M #datetime: cria data/hora das partes
+1436 M DateTime.IsInCurrentHour: testa se está na hora atual
+1437 M DateTime.IsInNextHour: testa se está na hora seguinte
+1438 M DateTime.IsInPreviousHour: testa se está na hora anterior
+1439 M DateTime.IsInNextNHours: testa se está nas próximas N horas
+1440 M DateTime.IsInPreviousNHours: testa se está nas últimas N horas
+1441 M DateTime.IsInCurrentMinute: testa se está no minuto atual
+1442 M DateTime.IsInNextMinute: testa se está no minuto seguinte
+1443 M DateTime.IsInPreviousMinute: testa se está no minuto anterior
+1444 M DateTime.IsInNextNMinutes: testa se está nos próximos N minutos
+1445 M DateTime.IsInPreviousNMinutes: testa se está nos últimos N minutos
+1446 M DateTime.IsInCurrentSecond: testa se está no segundo atual
+1447 M DateTime.IsInNextSecond: testa se está no segundo seguinte
+1448 M DateTime.IsInPreviousSecond: testa se está no segundo anterior
+1449 M DateTime.IsInNextNSeconds: testa se está nos próximos N segundos
+1450 M DateTime.IsInPreviousNSeconds: testa se está nos últimos N segundos
+1451 M DateTimeZone.UtcNow: agora em UTC
+1452 M DateTimeZone.FixedUtcNow: agora em UTC, fixo durante a avaliação
+1453 M DateTimeZone.LocalNow: agora com fuso local
+1454 M DateTimeZone.FixedLocalNow: agora com fuso local, fixo
+1455 M DateTimeZone.From: converte valor em data/hora com fuso
+1456 M DateTimeZone.FromFileTime: converte número de arquivo
+1457 M DateTimeZone.FromText: converte texto com fuso
+1458 M DateTimeZone.RemoveZone: tira o fuso
+1459 M DateTimeZone.SwitchZone: muda para outro fuso
+1460 M DateTimeZone.ToLocal: converte para o fuso local
+1461 M DateTimeZone.ToUtc: converte para UTC
+1462 M DateTimeZone.ToRecord: registro com as partes
+1463 M DateTimeZone.ToText: texto com formato
+1464 M DateTimeZone.ZoneHours: horas do fuso
+1465 M DateTimeZone.ZoneMinutes: minutos do fuso
+1466 M #datetimezone: cria data/hora com deslocamento
+1467 M Time.EndOfHour: fim da hora
+1468 M Time.StartOfHour: início da hora
+1469 M Time.From: converte valor em hora
+1470 M Time.FromText: converte texto em hora
+1471 M Time.Hour: hora
+1472 M Time.Minute: minuto
+1473 M Time.Second: segundo
+1474 M Time.ToRecord: registro com as partes
+1475 M Time.ToText: hora em texto
+1476 M #time: cria hora das partes
+1477 M Duration.Days: parte de dias
+1478 M Duration.Hours: parte de horas
+1479 M Duration.Minutes: parte de minutos
+1480 M Duration.Seconds: parte de segundos
+1481 M Duration.TotalDays: duração toda em dias
+1482 M Duration.TotalHours: duração toda em horas
+1483 M Duration.TotalMinutes: duração toda em minutos
+1484 M Duration.TotalSeconds: duração toda em segundos
+1485 M Duration.From: converte valor em duração
+1486 M Duration.FromText: converte texto em duração
+1487 M Duration.ToRecord: registro com as partes
+1488 M Duration.ToText: texto no formato d.h:m:s
+1489 M #duration: cria duração de dias, horas, minutos e segundos
+## Funções M: registro, valor e tipo
+1490 M Record.FieldCount: número de campos
+1491 M Record.HasFields: testa se os campos existem
+1492 M Record.AddField: acrescenta campo
+1493 M Record.Combine: junta registros
+1494 M Record.RemoveFields: remove campos
+1495 M Record.RenameFields: renomeia campos
+1496 M Record.ReorderFields: reordena campos
+1497 M Record.TransformFields: aplica função a campos
+1498 M Record.Field: valor de um campo por nome dinâmico
+1499 M Record.FieldNames: nomes dos campos
+1500 M Record.FieldOrDefault: valor do campo ou padrão
+1501 M Record.FieldValues: valores dos campos
+1502 M Record.SelectFields: mantém só os campos indicados
+1503 M Record.FromList: registro a partir de lista e nomes
+1504 M Record.FromTable: registro a partir de tabela nome/valor
+1505 M Record.ToList: valores em lista
+1506 M Record.ToTable: tabela nome/valor
+1507 M Geography.FromWellKnownText: texto WKT geográfico em registro
+1508 M Geography.ToWellKnownText: ponto geográfico em WKT
+1509 M GeographyPoint.From: ponto geográfico por partes
+1510 M Geometry.FromWellKnownText: texto WKT geométrico em registro
+1511 M Geometry.ToWellKnownText: ponto geométrico em WKT
+1512 M GeometryPoint.From: ponto geométrico por partes
+1513 M Value.Alternates: planos de consulta alternativos
+1514 M Value.Compare: -1, 0 ou 1 conforme a comparação
+1515 M Value.Equals: testa igualdade
+1516 M Value.Expression: árvore de sintaxe do valor
+1517 M Value.VersionIdentity: identidade da versão do valor
+1518 M Value.Versions: versões disponíveis do valor
+1519 M Value.NativeQuery: roda consulta nativa numa fonte
+1520 M Value.NullableEquals: igualdade que pode ser nula
+1521 M Value.Optimize: versão otimizada da consulta
+1522 M Value.Type: tipo do valor
+1523 M Value.Add: soma com precisão escolhida
+1524 M Value.Divide: divide com precisão escolhida
+1525 M Value.Multiply: multiplica com precisão escolhida
+1526 M Value.Subtract: subtrai com precisão escolhida
+1527 M Value.As: devolve o valor se o tipo servir
+1528 M Value.Is: testa o tipo
+1529 M Value.ReplaceType: troca o tipo atribuído
+1530 M Value.FromText: deduz valor tipado de texto
+1531 M Value.Metadata: lê metadados
+1532 M Value.RemoveMetadata: remove metadados
+1533 M Value.ReplaceMetadata: troca metadados
+1534 M Embedded.Value: acessa valor por nome em mashup embutido
+1535 M Module.Versions: versões do módulo e dependências
+1536 M Variable.Value: valor de uma variável
+1537 M Variable.ValueOrDefault: valor de variável ou padrão
+1538 M Type.AddTableKey: acrescenta chave ao tipo tabela
+1539 M Type.ClosedRecord: versão fechada do tipo registro
+1540 M Type.Facets: facetas do tipo
+1541 M Type.ForFunction: tipo de função com parâmetros e retorno
+1542 M Type.ForRecord: tipo de registro a partir de campos
+1543 M Type.FunctionParameters: parâmetros do tipo função
+1544 M Type.FunctionRequiredParameters: número mínimo de parâmetros
+1545 M Type.FunctionReturn: tipo de retorno
+1546 M Type.Is: testa compatibilidade entre tipos
+1547 M Type.IsNullable: testa se aceita nulo
+1548 M Type.IsOpenRecord: testa registro aberto
+1549 M Type.ListItem: tipo do item da lista
+1550 M Type.NonNullable: tipo sem nulo
+1551 M Type.OpenRecord: versão aberta do registro
+1552 M Type.RecordFields: campos do tipo registro
+1553 M Type.ReplaceFacets: troca facetas
+1554 M Type.ReplaceTableKeys: troca chaves do tipo tabela
+1555 M Type.ReplaceTablePartitionKey: troca chave de partição do tipo
+1556 M Type.TableColumn: tipo de uma coluna
+1557 M Type.TableKeys: chaves do tipo tabela
+1558 M Type.TablePartitionKey: chave de partição do tipo
+1559 M Type.TableRow: tipo da linha
+1560 M Type.TableSchema: descrição das colunas do tipo
+1561 M Type.Union: união de tipos
+## Funções M: binário, divisão, combinação e apoio
+1562 M Binary.ApproximateLength: tamanho aproximado
+1563 M Binary.Buffer: guarda binário em memória
+1564 M Binary.Combine: junta binários
+1565 M Binary.Compress: compacta (GZip, Deflate e outros)
+1566 M Binary.Decompress: descompacta
+1567 M Binary.From: converte valor em binário
+1568 M Binary.FromList: lista de números em binário
+1569 M Binary.FromText: decodifica Base64 ou hexadecimal
+1570 M Binary.InferContentType: deduz tipo MIME
+1571 M Binary.Length: tamanho em bytes
+1572 M Binary.Range: trecho por posição
+1573 M Binary.Split: divide em blocos
+1574 M Binary.ToList: lista de números
+1575 M Binary.ToText: codifica em Base64 ou hexadecimal
+1576 M Binary.View: binário com tratadores próprios
+1577 M Binary.ViewError: erro que não aciona plano alternativo no binário
+1578 M Binary.ViewFunction: função interceptável por visão de binário
+1579 M #binary: cria binário de números ou texto
+1580 M BinaryFormat.7BitEncodedSignedInteger: lê inteiro de 64 bits com sinal em blocos de 7 bits
+1581 M BinaryFormat.7BitEncodedUnsignedInteger: lê inteiro de 64 bits sem sinal em blocos de 7 bits
+1582 M BinaryFormat.Binary: lê sequência de bytes
+1583 M BinaryFormat.Byte: lê um byte
+1584 M BinaryFormat.ByteOrder: define ordem dos bytes
+1585 M BinaryFormat.Choice: escolhe o próximo formato conforme valor lido
+1586 M BinaryFormat.Decimal: lê decimal de 16 bytes
+1587 M BinaryFormat.Double: lê ponto flutuante de 8 bytes
+1588 M BinaryFormat.Group: lê grupo de itens com chave
+1589 M BinaryFormat.Length: limita quantos bytes ler
+1590 M BinaryFormat.List: lê sequência como lista
+1591 M BinaryFormat.Null: lê zero bytes e devolve nulo
+1592 M BinaryFormat.Record: lê registro com formatos por campo
+1593 M BinaryFormat.SignedInteger16: lê inteiro de 16 bits com sinal
+1594 M BinaryFormat.SignedInteger32: lê inteiro de 32 bits com sinal
+1595 M BinaryFormat.SignedInteger64: lê inteiro de 64 bits com sinal
+1596 M BinaryFormat.Single: lê ponto flutuante de 4 bytes
+1597 M BinaryFormat.Text: lê texto com codificação
+1598 M BinaryFormat.Transform: transforma o valor lido
+1599 M BinaryFormat.UnsignedInteger16: lê inteiro de 16 bits sem sinal
+1600 M BinaryFormat.UnsignedInteger32: lê inteiro de 32 bits sem sinal
+1601 M BinaryFormat.UnsignedInteger64: lê inteiro de 64 bits sem sinal
+1602 M Combiner.CombineTextByDelimiter: função que junta com um delimitador
+1603 M Combiner.CombineTextByEachDelimiter: função que junta com delimitadores em sequência
+1604 M Combiner.CombineTextByLengths: função que junta por tamanhos
+1605 M Combiner.CombineTextByPositions: função que junta por posições
+1606 M Combiner.CombineTextByRanges: função que junta por posição e tamanho
+1607 M Comparer.Equals: testa igualdade com comparador
+1608 M Comparer.FromCulture: comparador por cultura, com ou sem maiúsculas
+1609 M Comparer.Ordinal: comparador binário
+1610 M Comparer.OrdinalIgnoreCase: comparador binário sem diferenciar maiúsculas
+1611 M Splitter.SplitByNothing: função que não divide
+1612 M Splitter.SplitTextByCharacterTransition: função que divide na mudança de tipo de caractere
+1613 M Splitter.SplitTextByAnyDelimiter: função que divide por qualquer delimitador
+1614 M Splitter.SplitTextByDelimiter: função que divide por delimitador
+1615 M Splitter.SplitTextByEachDelimiter: função que divide por delimitadores em ordem
+1616 M Splitter.SplitTextByLengths: função que divide por tamanhos
+1617 M Splitter.SplitTextByPositions: função que divide por posições
+1618 M Splitter.SplitTextByRanges: função que divide por intervalos
+1619 M Splitter.SplitTextByRepeatedLengths: função que divide em tamanhos repetidos
+1620 M Splitter.SplitTextByWhitespace: função que divide por espaço em branco
+1621 M Replacer.ReplaceText: troca trecho de texto, usada em substituir valores
+1622 M Replacer.ReplaceValue: troca valor inteiro, usada em substituir valores
+1623 M Lines.FromBinary: linhas de um binário em lista
+1624 M Lines.FromText: linhas de um texto em lista
+1625 M Lines.ToBinary: lista de linhas em binário
+1626 M Lines.ToText: lista de linhas em texto
+1627 M Uri.BuildQueryString: registro em parâmetros de endereço
+1628 M Uri.Combine: junta base e caminho relativo
+1629 M Uri.EscapeDataString: codifica caracteres especiais (RFC 3986)
+1630 M Uri.Parts: divide o endereço em partes
+1631 M Expression.Constant: código M de um valor constante
+1632 M Expression.Evaluate: executa texto como código M
+1633 M Expression.Identifier: código M de um nome
+1634 M Diagnostics.ActivityId: identificador da execução
+1635 M Diagnostics.CorrelationId: identificador para correlacionar chamadas
+1636 M Diagnostics.Trace: registra mensagem de diagnóstico e devolve o valor
+1637 M Error.Record: registro de erro com motivo, mensagem e detalhe
+## Funções M: acesso a dados
+1638 M Access.Database: estrutura de um banco Access
+1639 M AdoDotNet.DataSource: esquema de fonte ADO.NET
+1640 M AdoDotNet.Query: consulta nativa por ADO.NET
+1641 M AnalysisServices.Database: cubos ou modelos de um banco Analysis Services
+1642 M AnalysisServices.Databases: bancos Analysis Services de um servidor
+1643 M Arrow.Document: lê documento Arrow
+1644 M Arrow.FromBinary: converte binário Arrow
+1645 M Arrow.ToBinary: gera binário Arrow
+1646 M Csv.Document: CSV em tabela com delimitador, colunas, codificação e aspas
+1647 M Cube.AddAndExpandDimensionColumn: acrescenta dimensão ao cubo
+1648 M Cube.AddMeasureColumn: acrescenta medida do cubo
+1649 M Cube.ApplyParameter: aplica parâmetro ao cubo
+1650 M Cube.AttributeMemberId: identificador do membro
+1651 M Cube.AttributeMemberProperty: propriedade do atributo
+1652 M Cube.CollapseAndRemoveColumns: reduz a granularidade do cubo
+1653 M Cube.Dimensions: dimensões disponíveis
+1654 M Cube.DisplayFolders: árvore de pastas do cubo
+1655 M Cube.MeasureProperties: propriedades de medidas
+1656 M Cube.MeasureProperty: uma propriedade da medida
+1657 M Cube.Measures: medidas disponíveis
+1658 M Cube.Parameters: parâmetros aplicáveis
+1659 M Cube.Properties: propriedades das dimensões
+1660 M Cube.PropertyKey: chave de uma propriedade
+1661 M Cube.ReplaceDimensions: troca o conjunto de dimensões
+1662 M Cube.Transform: aplica lista de funções de cubo
+1663 M DB2.Database: tabelas e visões do Db2
+1664 M DeltaLake.Metadata: registro de transações de tabela Delta
+1665 M DeltaLake.Table: conteúdo de tabela Delta
+1666 M Essbase.Cubes: cubos Essbase
+1667 M Excel.CurrentWorkbook: conteúdo da pasta de trabalho atual, só no Excel
+1668 M Excel.Workbook: planilhas, tabelas e nomes de um arquivo Excel
+1669 M File.Contents: bytes de um arquivo
+1670 M Folder.Contents: arquivos e pastas de um diretório
+1671 M Folder.Files: arquivos do diretório e subpastas
+1672 M Hdfs.Contents: arquivos e pastas do Hadoop
+1673 M Hdfs.Files: arquivos do Hadoop com subpastas
+1674 M Html.Table: tabela por seletores CSS sobre HTML
+1675 M Informix.Database: tabelas do Informix
+1676 M Json.Document: lê JSON
+1677 M Json.FromValue: gera JSON de um valor
+1678 M Json.SchemaFromType: gera esquema JSON de um tipo
+1679 M MySQL.Database: tabelas do MySQL
+1680 M OData.Feed: tabelas de serviço OData
+1681 M Odbc.DataSource: tabelas por ODBC
+1682 M Odbc.InferOptions: deduz recursos SQL do driver
+1683 M Odbc.Query: consulta nativa por ODBC
+1684 M OleDb.DataSource: tabelas por OLE DB
+1685 M OleDb.Query: consulta nativa por OLE DB
+1686 M Oracle.Database: tabelas do Oracle
+1687 M Pdf.Tables: tabelas de um PDF
+1688 M PostgreSQL.Database: tabelas do PostgreSQL
+1689 M RData.FromBinary: quadros de arquivo RData
+1690 M SapBusinessWarehouse.Cubes: cubos do SAP BW
+1691 M SapHana.Database: pacotes do SAP HANA
+1692 M Soda.Feed: tabela de serviço SODA 2.0
+1693 M Sql.Database: tabelas de um banco SQL Server
+1694 M Sql.Databases: bancos de um SQL Server
+1695 M Sybase.Database: tabelas do Sybase
+1696 M Teradata.Database: tabelas do Teradata
+1697 M Web.BrowserContents: HTML da página já processada pelo navegador
+1698 M Web.Contents: conteúdo de endereço com cabeçalhos, consulta e tempo limite
+1699 M Web.Headers: cabeçalhos HTTP da resposta
+1700 M Web.Page: partes e tabelas de um HTML
+1701 M WebAction.Request: requisição HTTP como ação
+1702 M Xml.Document: XML em tabela hierárquica
+1703 M Xml.Tables: XML em tabelas aninhadas achatadas
+1704 M ActiveDirectory.Domains: domínios da floresta {rede: domínio corporativo}
+1705 M AdobeAnalytics.Cubes: conjuntos do Adobe Analytics {rede: serviço externo}
+1706 M AzureStorage.BlobContents: conteúdo de um blob {rede: serviço de nuvem}
+1707 M AzureStorage.Blobs: contêineres de uma conta {rede: serviço de nuvem}
+1708 M AzureStorage.DataLake: arquivos do data lake {rede: serviço de nuvem}
+1709 M AzureStorage.DataLakeContents: conteúdo de arquivo do data lake {rede: serviço de nuvem}
+1710 M AzureStorage.Tables: tabelas da conta {rede: serviço de nuvem}
+1711 M Exchange.Contents: itens da caixa Exchange {rede: serviço de correio}
+1712 M FabricAI.Prompt: envia texto a modelo de IA e devolve resposta por linha
+1713 M GoogleAnalytics.Accounts: contas do Google Analytics {rede: serviço externo}
+1714 M HdInsight.Containers: contêineres do HDInsight {rede: serviço de nuvem}
+1715 M HdInsight.Contents: conteúdo do HDInsight {rede: serviço de nuvem}
+1716 M HdInsight.Files: arquivos do HDInsight {rede: serviço de nuvem}
+1717 M AccessControlEntry.ConditionToIdentities: identidades aceitas por uma condição {rede: controle entre usuários}
+1718 M Identity.From: cria identidade {rede: controle entre usuários}
+1719 M Identity.IsMemberOf: testa participação em grupo {rede: controle entre usuários}
+1720 M IdentityProvider.Default: provedor de identidade padrão {rede: controle entre usuários}
+1721 M Salesforce.Data: objetos do Salesforce {rede: serviço externo}
+1722 M Salesforce.Reports: relatórios do Salesforce {rede: serviço externo}
+1723 M SharePoint.Contents: pastas e arquivos do site {rede: servidor compartilhado}
+1724 M SharePoint.Files: arquivos do site {rede: servidor compartilhado}
+1725 M SharePoint.Tables: listas do site {rede: servidor compartilhado}
+## Visuais: gráficos de colunas, barras, linhas e área
+1726 Gráfico de colunas empilhadas: séries somadas em cada categoria
+1727 Gráfico de colunas agrupadas: séries lado a lado
+1728 Gráfico de colunas 100% empilhadas: participação de cada série
+1729 Gráfico de barras empilhadas: séries somadas na horizontal
+1730 Gráfico de barras agrupadas: séries lado a lado na horizontal
+1731 Gráfico de barras 100% empilhadas: participação na horizontal
+1732 Gráfico de linhas: pontos ligados, uma linha por medida ou por valor da legenda
+1733 Gráfico de área: linha com preenchimento até o eixo, camadas transparentes
+1734 Gráfico de área empilhada: total acumulado das séries
+1735 Gráfico de área 100% empilhada: participação ao longo do eixo
+1736 Gráfico de linhas e colunas empilhadas: combina os dois com um ou dois eixos
+1737 Gráfico de linhas e colunas agrupadas: combina os dois com um ou dois eixos
+1738 Campos dos gráficos de eixo: eixo X, eixo Y, legenda, múltiplos pequenos e dicas de ferramenta
+1739 Eixo Y secundário: segunda escala para outra medida
+1740 Sincronizar eixos: mesma escala nos dois eixos quando mínimo e máximo ficam automáticos e o secundário oculto
+1741 Tipo do eixo: contínuo ou categórico
+1742 Intervalo do eixo: mínimo e máximo próprios ou por fx
+1743 Escala logarítmica: no lugar da linear
+1744 Inverter intervalo do eixo: valores crescem no sentido contrário
+1745 Título do eixo: texto, só título, só unidade ou ambos
+1746 Rótulos do eixo: fonte, cor, tamanho, unidade e casas
+1747 Concatenar rótulos do eixo: níveis da hierarquia numa linha ou em linhas separadas
+1748 Posição inicial da rolagem: começa no início ou no fim do eixo
+1749 Linhas de grade: horizontais e verticais, com cor, estilo e espessura
+1750 Controle deslizante de zoom: alças no eixo X ou Y, com rótulos e dicas
+1751 Cor da coluna ou barra: por série, por categoria ou por fx
+1752 Espaçamento entre colunas: distância entre categorias e séries
+1753 Cor da linha: por série, com degradê por condição e trecho da linha
+1754 Largura da linha: espessura por série
+1755 Estilo da linha: sólida, tracejada, pontilhada ou padrão próprio de traços
+1756 Pontas do tracejado: reta, redonda ou quadrada, com opção de escalar pela largura
+1757 Interpolação da linha: reta, suave (monótona ou cardinal) ou degrau
+1758 Marcadores: forma, tamanho e cor por série ou categoria
+1759 Rótulos de dados: posição, unidade, casas, cor, fundo e valor por série
+1760 Rótulos de total: soma no topo das pilhas
+1761 Rótulos da série: nome da linha ao lado dela, com cor da série e fundo
+1762 Fundo da área de plotagem: imagem e transparência
+## Visuais: partes do todo, fluxo, dispersão e Gantt
+1763 Gráfico de faixas: maior valor sempre no topo de cada período, com fitas ligando as posições
+1764 Espaçamento das faixas: percentual da altura máxima da coluna
+1765 Cor da série nas faixas: igual à série ou cinza
+1766 Transparência das faixas: padrão 30
+1767 Borda das faixas: linha escura em cima e embaixo, desligada por padrão
+1768 Gráfico de cascata: saldo corrente com aumentos, reduções e total em cores próprias
+1769 Detalhamento da cascata: campo que explica a variação entre períodos
+1770 Máximo de detalhamentos da cascata: quantas categorias aparecem por ponto, ex.: 2
+1771 Gráfico de pizza: fatias por legenda, detalhes e valores
+1772 Gráfico de rosca: pizza com furo e raio interno ajustável
+1773 Valor central da rosca: total ou outra medida, com rótulo, imagem e fundo
+1774 Rótulos das fatias: categoria, valor, percentual e posição
+1775 Mapa de árvore: retângulos aninhados por categoria e detalhes, maior no canto superior esquerdo
+1776 Saturação do mapa de árvore: cor por valor; não combina com o campo Detalhes
+1777 Gráfico de funil: etapas em sequência com percentual da primeira e da anterior
+1778 Rótulo de taxa de conversão: percentual no topo e na base do funil
+1779 Gráfico de dispersão: dois eixos numéricos com legenda e valores
+1780 Gráfico de bolhas: dispersão com tamanho por medida
+1781 Gráfico de pontos: eixo X com categoria
+1782 Eixo de reprodução: anima os pontos ao longo do tempo
+1783 Tamanho das bolhas: ajuste relativo, ex.: -10, com opção de evitar corte na borda
+1784 Ajuste automático dos marcadores: tamanho conforme o espaço
+1785 Forma do marcador na dispersão: por série ou categoria
+1786 Quantidade de pontos na dispersão: volume de dados ajustável
+1787 Gráfico de Gantt: linhas por tarefa com início, fim, progresso e até 3 níveis de categoria (prévia)
+1788 Marco no Gantt: tarefa com fim vazio vira marcador
+1789 Progresso no Gantt: percentual dentro da barra, com altura, sobreposição ou contorno
+1790 Colunas extras no Gantt: responsável, situação e outras, com totais e largura própria
+1791 Cor do Gantt: cor única que desce às categorias com transparência de 0%, 70%, 80%, 90% e 100%
+1792 Eixo do Gantt: escala automática de ano a dia ou fixa por nível
+1793 Sombrear dias no Gantt: destaca fins de semana e outros dias
+1794 Zoom do eixo do Gantt: controle deslizante de período
+1795 Limite do Gantt: até 1.000 linhas
+## Visuais: tabela e matriz
+1796 Tabela: colunas com cabeçalho e linha de total
+1797 Matriz: linhas, colunas e valores com subtotais, como tabela dinâmica
+1798 Predefinições de estilo da grade: padrão, nenhum, mínimo, cabeçalho em negrito, linhas alternadas, contraste, chamativo, esparso e condensado
+1799 Layout compacto da matriz: hierarquia recuada numa só coluna
+1800 Layout de estrutura de tópicos da matriz: cada nível em coluna própria com total no topo
+1801 Layout tabular da matriz: níveis em colunas, sem recuo
+1802 Repetir cabeçalhos de linha: repete o nome em cada linha
+1803 Congelar cabeçalhos de linha: ficam visíveis ao rolar para o lado; ligado por padrão
+1804 Expandir e recolher na matriz: ícones + e - em linhas e colunas, de 8 a 60 pixels
+1805 Expansão automática da matriz: abre todos os níveis ao carregar
+1806 Limite de colunas da matriz: até 100 visíveis
+1807 Largura automática das colunas: ajustar ao conteúdo, crescer para caber ou fixa
+1808 Base do ajuste de largura: 20 primeiras colunas e 50 linhas
+1809 Larguras personalizadas: valor por coluna e botão para limpar
+1810 Largura de coluna por condição: fx muda a largura, inclusive para esconder
+1811 Redimensionar coluna: arraste ou menu da coluna
+1812 Grades horizontais e verticais: cor e largura de 1 a 10
+1813 Borda da grade: em tudo, cabeçalho de coluna, de linha ou valores; em cima, embaixo, esquerda e direita
+1814 Preenchimento de linha: espaço acima e abaixo
+1815 Tamanho de fonte global da grade: muda todos os textos juntos
+1816 Linhas em branco na matriz: separam grupos, com cor e borda
+1817 Cores alternadas da grade: texto e fundo por linha
+1818 Quebra de texto nas células: texto longo em várias linhas
+1819 Alternar valores para linhas: mostra medidas como linhas
+1820 Alinhamento de cabeçalho: esquerda, centro ou direita
+1821 Subtotais de linha: por nível, com rótulo, posição e formato
+1822 Subtotais de coluna: por nível, com rótulo e formato
+1823 Totais gerais: linha e coluna com rótulo e formato
+1824 Totais personalizados: soma, média, mínimo, máximo, contagem, contagem distinta ou nenhum
+1825 Formatar coluna específica: cor, alinhamento, unidade e casas, no cabeçalho, valores, subtotal ou total
+1826 Elementos de célula: fundo, fonte, barras, ícones e endereço por coluna
+1827 Ícone de URL: troca o endereço por um símbolo clicável
+1828 Tamanho da imagem na grade: altura e largura
+1829 Classificar tabela pelo cabeçalho: clique na coluna; Shift para várias
+1830 Reordenar colunas: arraste no painel de campos ou no cabeçalho
+1831 Copiar valor: conteúdo de uma célula
+1832 Copiar seleção: células escolhidas com cabeçalhos
+1833 Minigráfico: linha ou coluna dentro da célula, com eixo X e medida
+1834 Marcadores do minigráfico: maior, menor, primeiro, último, com cor, forma e tamanho
+1835 Limites do minigráfico: até 52 pontos por gráfico e 5 minigráficos por visual
+## Visuais: cartão, KPI e medidor
+1836 Cartão: um ou vários números em destaque no mesmo visual
+1837 Layout dos cartões: horizontal, vertical ou grade, com ordem de destaque, imagem e rótulos
+1838 Tamanho fixo dos cartões: altura e largura em pixels, com barra de rolagem
+1839 Ajustar cartões ao espaço: crescem para ocupar o visual
+1840 Categorias no cartão: repete os cartões por valor de um campo
+1841 Selecionar categoria no cartão: clique filtra os outros visuais; Ctrl marca várias
+1842 Cabeçalho de categoria no cartão: texto e imagem de fundo
+1843 Rótulos de referência: medidas de apoio com título, valor, detalhe e divisória
+1844 Imagem do cartão: grande, com encaixe e efeitos
+1845 Imagem do destaque: pequena, ao lado do valor, com posição e tamanho
+1846 Estado ao passar o mouse no cartão: muda imagem, cor e efeito
+1847 Gráfico de tendência no cartão: linha, coluna, barra ou mapa de forma (prévia)
+1848 Unidade do cartão: automática, nenhuma, mil, milhão e outras
+1849 Cartão antigo: visual clássico de um valor, ainda aberto em arquivos antigos
+1850 Cartão de várias linhas antigo: lista de campos por registro
+1851 KPI: indicador, tendência ao fundo e meta
+1852 Direção do KPI: maior é melhor ou menor é melhor, com três cores
+1853 Distância da meta do KPI: valor, percentual ou ambos
+1854 Rótulo de meta do KPI: ligar, desligar e formatar
+1855 Data no KPI: mostra o último ponto da tendência
+1856 Medidor radial: arco com valor, mínimo, máximo e meta
+1857 Valores do medidor: por campos ou digitados no formato
+1858 Cores e rótulos do medidor: preenchimento, meta, dados e destaque
+## Visuais: mapas
+1859 Mapa do Azure: mapa base com camadas, por endereço ou latitude e longitude
+1860 Estilos do mapa: em branco, cinza claro e escuro, contraste, noite, ruas, relevo e satélite
+1861 Elementos do mapa: rótulos, fronteiras, estados, municípios, prédios e ruas ligados ou não
+1862 Controles do mapa: zoom, rotação, inclinação, estilo e seleção na área
+1863 Zoom automático do mapa: enquadra os dados
+1864 Camada de marcadores: bolhas, ícones ou imagem por endereço, com tamanho e borda
+1865 Agrupar bolhas: junta pontos próximos num círculo com contagem
+1866 Camada de barras 3D: caixa ou cilindro com altura, largura e transparência
+1867 Camada de mapa de calor: raio de 1 a 200 pixels (padrão 20), intensidade de 0 a 1 (padrão 0,5) e três cores
+1868 Camada de mapa preenchido: regiões coloridas por valor
+1869 Camada de pizza no mapa: fatias por legenda em cada ponto
+1870 Camada de caminhos: liga pontos em ordem para mostrar rotas
+1871 Camada de referência: arquivo GeoJSON, WKT, KML, SHP ou CSV, ou endereço
+1872 Estilo da camada de referência: preenchimento, borda e transparência por condição
+1873 Camada de blocos: mapa próprio por endereço {x}/{y}/{z}
+1874 Camada de tráfego: trânsito ao vivo sobre o mapa {rede: serviço de tráfego}
+1875 Ordem das camadas do mapa: acima ou abaixo dos rótulos e das ruas
+1876 Limites de valor da camada: mínimo e máximo para cortar extremos
+1877 Mapa de formas: regiões coloridas de mapas prontos ou próprios (prévia)
+1878 Projeção do mapa de formas: equirretangular, Mercator ou ortográfica
+1879 Mapa próprio no mapa de formas: arquivo TopoJSON ou GeoJSON com chaves
+1880 Chaves do tipo de mapa: lista dos nomes aceitos para casar com os dados
+1881 Cores do mapa de formas: por local, por legenda ou por saturação
+1882 Mapa básico do Bing: bolhas por local; em descontinuação
+1883 Mapa coroplético do Bing: regiões sombreadas; em descontinuação
+1884 Mapa ArcGIS: camadas, simbologia e referência da Esri {rede: serviço da Esri}
+1885 Drill em mapas: país, estado e cidade como hierarquia
+1886 Categoria geográfica do campo: melhora a localização de endereços
+## Visuais de IA e narrativa
+1887 Árvore de decomposição: abre uma medida por dimensões, na ordem que o leitor escolher
+1888 Divisão por IA na árvore: escolhe o campo com maior ou menor valor
+1889 Tipo de análise da árvore: absoluta ou relativa à média do nível
+1890 Bloquear nível da árvore: leitor não remove nem troca o nível
+1891 Barras por nível da árvore: quantidade mostrada e rolagem
+1892 Principais influenciadores: fatores que mais mudam o resultado, em ordem de peso
+1893 Alvo categórico nos influenciadores: probabilidade maior que nos demais, em vezes
+1894 Alvo numérico nos influenciadores: quanto aumenta ou diminui a média
+1895 Expandir por nos influenciadores: muda o detalhe da análise sem virar fator
+1896 Principais segmentos: grupos com combinação de fatores e alvo alto
+1897 Contagens nos influenciadores: anel na bolha com a parcela dos dados
+1898 Só mostrar valores influenciadores: caixa que filtra o gráfico lateral
+1899 Narrativa inteligente: texto automático de uma página ou visual
+1900 Valores dinâmicos na narrativa: números calculados que acompanham filtros
+1901 Editar narrativa: texto livre com formatação junto dos valores
+1902 Resumir visual: menu de contexto cria narrativa daquele visual
+1903 Ícone de narrativa no cabeçalho: resumo sob demanda
+1904 Detecção de anomalias: marca pontos fora do esperado em gráfico de linhas de tempo
+1905 Sensibilidade das anomalias: percentual que muda a quantidade marcada
+1906 Faixa esperada das anomalias: cor, estilo e transparência
+1907 Explicar anomalia: painel com fatores e força
+1908 Explicar por campos: escolhe quais campos entram na explicação
+1909 Requisitos das anomalias: mínimo de 4 pontos e uma só série
+1910 Visual de Perguntas e Respostas: pergunta em texto vira gráfico
+1911 Sugestões de perguntas: lista pronta clicável
+1912 Converter resposta em visual: transforma o resultado em gráfico comum
+## Visuais: script, imagem, incorporados e galeria
+1913 Visual de imagem: arquivo do computador, endereço ou campo
+1914 Estados da imagem: todos, padrão, ao passar o mouse e pressionado
+1915 Encaixe da imagem: ajustar, preencher, centralizar ou esticar
+1916 Efeitos da imagem: exposição, contraste, saturação e desfoque
+1917 Visual Python: imagem gerada por script sobre os campos escolhidos
+1918 Visual R: imagem gerada por script sobre os campos escolhidos
+1919 Visual de relatório paginado: mostra o relatório ligado por parâmetros
+1920 Barra e aplicação automática no visual paginado: liga ferramentas e filtros imediatos
+1921 Visual do Power Apps: aplicativo dentro da página {rede: serviço Power Apps}
+1922 Visual do Power Automate: botão que roda um fluxo {rede: serviço Power Automate}
+1923 Importar visual de arquivo: adiciona .pbiviz ao relatório
+1924 Obter mais visuais: galeria pública com visuais certificados {rede: loja on-line}
+1925 Visuais da organização: catálogo interno {rede: catálogo da empresa}
+1926 Restaurar visuais padrão: desfaz a personalização do painel
+1927 Fixar visual no painel: mantém visual importado entre arquivos
+## Formatação comum dos visuais
+1928 Guias do painel de formato: Visual para o tipo e Geral para todos
+1929 Pesquisar no painel de formato: acha a opção pelo nome
+1930 Redefinir formato: volta um cartão ou tudo ao padrão
+1931 Tamanho do visual: altura e largura em pixels
+1932 Bloquear proporção: mantém a relação ao redimensionar
+1933 Posição do visual: horizontal e vertical em pixels
+1934 Preenchimento do visual: espaço interno nos quatro lados
+1935 Visual responsivo: muda o layout conforme o tamanho
+1936 Manter ordem das camadas: não traz o visual para a frente ao selecionar
+1937 Título do visual: texto fixo ou por fx, nível de título, fonte, cor, fundo, alinhamento e quebra
+1938 Subtítulo do visual: segunda linha com formato próprio
+1939 Divisória do título: cor, estilo, largura e opção de ignorar o preenchimento
+1940 Espaçamento do título: distância entre título, subtítulo, divisória e gráfico
+1941 Plano de fundo do visual: cor e transparência
+1942 Borda do visual: cor, cantos arredondados e espessura
+1943 Sombra do visual: cor, dentro ou fora, posição, desfoque, distância e ângulo
+1944 Brilho do visual: efeito em volta do contorno
+1945 Formato de dados do visual: máscara só para aquele visual, por medida ou coluna
+1946 Cabeçalho do visual: cor, borda, transparência e ícones escolhidos
+1947 Ícones do cabeçalho: drill, foco, filtro, mais opções, copiar, comentário, alerta e personalizar
+1948 Texto alternativo: descrição para leitor de tela, fixa ou por fx
+1949 Botão de filtro no visual: abre os filtros daquele visual por cima, com contagem dos ativos
+1950 Posição do botão de ação: dentro do título, acima ou abaixo
+1951 Legenda: posição, título, fonte, cor e estilo de linha e marcador
+1952 Dica de ferramenta padrão: campos do visual e extras com agregação
+1953 Só campos da dica: esconde os do visual e mostra os adicionados
+1954 Dica em forma de frase: modelo de texto com campos entre chaves e valores em negrito
+1955 Formato da dica: fonte, cor, fundo, transparência e ações
+1956 Dica de ajuda: ícone com texto ou página de explicação
+1957 Múltiplos pequenos: repete o gráfico por categoria em grade
+1958 Grade dos múltiplos pequenos: linhas e colunas até 6 por 6, com rolagem
+1959 Título dos múltiplos pequenos: posição, alinhamento e fonte
+1960 Clicar no título do múltiplo: destaca todos os dados daquela parte
+1961 Pincel de formatação: copia o formato de um visual para outro
+## Formatação condicional
+1962 Botão fx: liga qualquer opção compatível a um campo ou medida
+1963 Estilo gradiente: mínimo e máximo, com cor central opcional
+1964 Limites do gradiente: menor e maior valor ou números próprios
+1965 Estilo por regras: faixas com condição e cor, por número ou percentual
+1966 Estilo por valor do campo: medida devolve cor em hex, RGB, HSL ou nome
+1967 Agregação da regra: soma, média, contagem e outras sobre o campo base
+1968 Formatar vazios: como zero, sem formato ou cor própria
+1969 Cor de fundo condicional: em células
+1970 Cor da fonte condicional: em células
+1971 Aplicar formato condicional a: só valores, valores e totais ou só totais
+1972 Barras de dados: cor positiva e negativa, direção, eixo, limites e só a barra
+1973 Ícones condicionais: conjuntos de setas, formas, indicadores e classificação, por regra
+1974 Posição do ícone condicional: à esquerda, à direita ou só o ícone
+1975 Ícone próprio por medida: endereço de imagem ou SVG
+1976 URL condicional: célula vira link vindo de outro campo
+1977 Título condicional: texto do título por medida de texto
+1978 Cor de dados condicional: colunas, barras, linhas, áreas, mapas e outros
+1979 Trecho de linha condicional: cada pedaço da linha com sua cor
+1980 Cor do tema por medida: nome de cor do tema no lugar do código
+1981 Aviso de campo com erro: ícone quando o campo da regra sumiu
+1982 Limpar formatação condicional: remove uma ou todas as regras do campo
+1983 Imagens em tabela: coluna marcada como URL da imagem, em tabela, matriz, segmentação e cartão
+1984 Links em tabela: coluna marcada como URL da Web, em texto, ícone ou outro campo
+## Análises no gráfico
+1985 Linha de tendência: direção geral, por série ou combinada
+1986 Linha constante no eixo X: referência vertical em valor fixo ou por fx
+1987 Linha constante no eixo Y: referência horizontal em valor fixo ou por fx
+1988 Linha de mínimo: menor valor da medida
+1989 Linha de máximo: maior valor da medida
+1990 Linha de média: média da medida
+1991 Linha de mediana: mediana da medida
+1992 Linha de percentil: percentil escolhido da medida
+1993 Formato da linha de referência: nome, cor, transparência, estilo, posição e rótulo
+1994 Sombreado da linha constante: preenche antes ou depois do valor
+1995 Sombreamento de simetria: na dispersão, mostra qual eixo tem valor maior
+1996 Linha de proporção: na dispersão, razão entre totais dos eixos
+1997 Barras de erro por campo: limites superior e inferior, absolutos ou relativos
+1998 Barras de erro por percentual: faixa calculada sobre a medida
+1999 Formato das barras de erro: cor, largura, borda, marcador e rótulo
+2000 Faixa de erro: área, linhas ou ambas, em gráfico de linhas
+2001 Barras de erro na dica: intervalo, absoluto, relativo ou oculto
+2002 Previsão: linha futura em gráfico de tempo com uma série
+2003 Opções da previsão: comprimento e intervalo de confiança
+2004 Formato da previsão: cor, estilo da linha e faixa de confiança
+2005 Marcador de anomalia: forma, tamanho, rotação, cor e borda
+2006 Amostragem de alta densidade em linhas: preserva picos ao reduzir pontos
+2007 Limite de séries: até 60 por visual
+2008 Limite de pontos: 3.500 na maioria, 10.000 em algumas dispersões, 30.000 no mapa e 150.000 em R
+2009 Amostragem de alta densidade na dispersão: mantém extremos e forma da nuvem
+2010 Redução de dados: por janela, primeiros, últimos ou amostra uniforme
+2011 Mostrar valor como: percentual do total geral, da coluna ou da linha
+2012 Mostrar itens sem dados: exibe categorias sem valor
+## Filtros
+2013 Painel Filtros: cartões por nível, com o que está aplicado
+2014 Filtro de visual: vale para um visual
+2015 Filtro de página: vale para todos os visuais da página
+2016 Filtro de relatório: vale para todas as páginas
+2017 Filtro de detalhamento: contexto recebido de outra página
+2018 Filtro básico: lista com seleção, busca e contagem de linhas
+2019 Exigir seleção única no filtro: só um valor por vez
+2020 Filtro avançado: duas condições com e/ou
+2021 Condições de texto do filtro: contém, não contém, começa com, é, não é, em branco e vazio, com negações
+2022 Condições de número do filtro: menor, maior, igual, diferente e em branco
+2023 Condições de data do filtro: é, antes, depois, a partir de e em branco
+2024 Filtro N superiores: primeiros ou últimos N por um valor
+2025 Filtro de data relativa: último, este ou próximo, com quantidade e unidade; incluir hoje
+2026 Filtro de hora relativa: minutos ou horas a partir de agora
+2027 Filtro de medida: compara resultado agregado do visual
+2028 Incluir ou excluir ponto: menu de contexto cria filtro com a seleção
+2029 Filtro automático: criado para cada campo do visual
+2030 Filtro de drill-down: criado ao descer num item
+2031 Filtro por endereço: recebido como parâmetro no link
+2032 Bloquear filtro: leitor vê e não muda
+2033 Ocultar filtro: leitor não vê
+2034 Renomear filtro: título próprio no cartão
+2035 Reordenar filtros: arraste dentro da seção
+2036 Classificar cartões de filtro: ordem crescente ou decrescente
+2037 Pesquisar no painel Filtros: acha cartão pelo nome
+2038 Ocultar painel Filtros: some para o leitor ou só na edição
+2039 Formatar painel Filtros: fundo, borda, título, cabeçalho e largura
+2040 Formatar cartões de filtro: aparência de disponível e de aplicado
+2041 Impedir mudança de tipo de filtro: trava básico ou avançado para o leitor
+2042 Salvar filtros do leitor: guarda ou não a última escolha
+2043 Botão Aplicar do painel: aplica todas as mudanças juntas
+2044 Limpar filtro: apaga a seleção do cartão
+2045 Ver filtros que afetam o visual: lista no ícone do cabeçalho
+2046 Filtro cruzado: seleção num visual reduz os dados dos outros
+2047 Realce cruzado: seleção num visual apaga o que não é relacionado
+2048 Editar interações: escolhe filtrar, realçar ou nada entre dois visuais
+2049 Seleção múltipla de pontos: Ctrl e clique em um ou vários visuais
+2050 Seleção por retângulo: arraste com Ctrl ou Shift, ou tecla S no teclado
+## Segmentações de dados
+2051 Segmentação de dados: filtro sempre visível na página
+2052 Segmentação em lista vertical: caixas de seleção
+2053 Segmentação suspensa: lista que abre ao clicar
+2054 Segmentação em bloco: valores como botões
+2055 Segmentação Entre: dois limites com controle deslizante
+2056 Segmentação Antes ou menor que: só limite final
+2057 Segmentação Depois ou maior que: só limite inicial
+2058 Segmentação de data relativa: último, próximo ou este, em dias, semanas, meses ou anos
+2059 Períodos de calendário na segmentação: semana, mês e ano inteiros
+2060 Segmentação de hora relativa: minutos ou horas
+2061 Seletor de data: calendário, controle deslizante e período relativo
+2062 Âncora do seletor de data: hoje, primeira data ou última data dos dados, com deslocamento
+2063 Data única no seletor: força um só dia
+2064 Seleção única na segmentação: um valor por vez
+2065 Seleção múltipla com Ctrl: exige a tecla ou aceita clique simples
+2066 Selecionar tudo na segmentação: opção no topo da lista
+2067 Limpar seleção da segmentação: ícone no cabeçalho
+2068 Pesquisar na segmentação: caixa de busca na lista
+2069 Mostrar selecionados primeiro: leva marcados ao topo
+2070 Resumo da segmentação: mostra a escolha no cabeçalho
+2071 Segmentação hierárquica: vários campos com expandir e recuo próprio
+2072 Ícone de hierarquia da segmentação: divisa, mais/menos ou acento
+2073 Segmentação responsiva: encolhe até virar ícone de filtro
+2074 Encaixe em números inteiros: controle deslizante pula de um em um
+2075 Sincronizar segmentações: escolhe em que páginas filtra e em quais aparece
+2076 Grupo de sincronização: une segmentações por nome, por campo e por filtro
+2077 Segmentação de botões: cartões clicáveis com imagem, rótulo e estados
+2078 Layout da segmentação de botões: vertical, horizontal ou grade, fixo ou ajustado
+2079 Rótulo de realce nos botões: medida por item que reage a outros visuais
+2080 Forçar seleção: sempre um item marcado
+2081 Segmentação em lista nova: hierarquia, modo suspenso, busca e itens formatáveis
+2082 Restringir a nós finais: só o último nível pode ser marcado
+2083 Colar valores na segmentação: seleciona itens a partir da área de transferência
+2084 Segmentação de entrada: leitor digita o texto ou número do filtro
+2085 Operadores da segmentação de entrada: contém todos, contém algum, não contém, começa com, não começa, é e não é
+2086 Filtro numérico digitado: valor, maior que, menor que ou intervalo 1-2
+2087 Etiquetas da segmentação de entrada: editar, remover e agrupar valores
+2088 Modo de entrada sem coluna: guarda o texto digitado para uso em outra ação
+2089 Botão Aplicar todas as segmentações: só atualiza ao clicar
+2090 Botão Limpar todas as segmentações: desfaz todas de uma vez
+2091 Estilo da segmentação: cores de cabeçalho, itens, borda e controle deslizante
+## Navegação: drill, detalhamento, dicas de página, indicadores e botões
+2092 Fazer drill up: sobe um nível da hierarquia
+2093 Modo de drill down: clique num ponto desce só naquele item
+2094 Ir para o próximo nível: todos os itens passam ao nível de baixo
+2095 Expandir tudo um nível: mostra o nível de baixo junto do atual
+2096 Aplicar drill a: só o visual ou a página inteira
+2097 Página de detalhamento: página de destino filtrada pelo item clicado
+2098 Campos de detalhamento: por categoria ou por valor resumido
+2099 Manter todos os filtros no detalhamento: leva também os outros filtros
+2100 Botão Voltar automático: criado na página de detalhamento
+2101 Detalhamento entre relatórios: abre outro relatório com o mesmo campo
+2102 Botão de detalhamento: ação com página de destino; fica desativado sem seleção
+2103 Dica de página: página pequena aparece ao passar o mouse
+2104 Campos da dica de página: escolhem em quais dados ela aparece sozinha
+2105 Dica de página manual: escolhida no formato do visual
+2106 Tamanho de dica: modelo de tela próprio para dica de página
+2107 Indicador: guarda página, filtros, segmentações, seleção, ordem, drill e visibilidade
+2108 Opções do indicador: dados, exibição, página atual, todos os visuais ou só os escolhidos
+2109 Atualizar indicador: regrava com o estado atual
+2110 Renomear, excluir e reordenar indicadores: no painel de indicadores
+2111 Grupo de indicadores: reúne e separa itens
+2112 Exibir indicadores em sequência: apresentação com próximo e anterior
+2113 Navegador de indicadores: botões criados e atualizados sozinhos
+2114 Navegador de páginas: botões com nome e ordem das páginas
+2115 Páginas do navegador: mostrar ocultas, dicas ou escolher uma a uma
+2116 Layout do navegador: horizontal, vertical ou grade, com espaçamento
+2117 Botão com ação Voltar: volta à página anterior
+2118 Botão com ação de indicador: aplica um indicador
+2119 Botão com ação de navegação: vai a uma página, fixa ou por fx
+2120 Botão com ação de URL: abre endereço, fixo ou por fx
+2121 Botão de Perguntas e Respostas: abre a janela de perguntas
+2122 Botão de função de dados: grava, altera ou apaga dado na fonte e atualiza o relatório
+2123 Alerta dentro do relatório: aviso guardado como dado e mostrado conforme o contexto
+2124 Estados do botão: padrão, ao passar o mouse, pressionado, desabilitado e carregando
+2125 Forma do botão: retângulo, arredondado, seta, paralelogramo e outras
+2126 Ícone do botão: pronto ou próprio, com encaixe, posição e tamanho
+2127 Texto do botão: por estado, com fonte e alinhamento
+2128 Efeitos do botão: preenchimento, imagem, borda, sombra, brilho e rotação
+2129 Dica do botão: texto fixo ou por fx
+2130 Ação em formas e imagens: qualquer elemento vira link de navegação
+2131 Ctrl e clique no botão: testa a ação durante a edição
+2132 Entradas da função de dados: segmentação de botão, lista ou texto, campo ou medida viram parâmetros
+2133 Parâmetro opcional da função: usa o valor padrão se ficar vazio
+2134 Mensagem da função de dados: retorno de texto ou erro amigável ao leitor
+2135 Aviso dentro do relatório: notificação lida de uma tabela
+2136 Rótulos de hierarquia em linha: mostra e classifica por todos os níveis ao expandir
+## Página, tela, camadas e elementos
+2137 Renomear página: duplo clique na guia
+2138 Reordenar páginas: arraste das guias
+2139 Página inicial do relatório: só uma por arquivo, abre primeiro
+2140 Exibição da página: ajustar à página, à largura ou tamanho real
+2141 Tamanho da página: 16:9, 4:3, carta, dica ou personalizado
+2142 Tamanhos prontos de tela: 1280x720, 1920x1080, 2560x1440 e 3840x2160
+2143 Alinhamento vertical da página: em cima, no meio ou embaixo
+2144 Tela de fundo: cor, imagem, encaixe e transparência da página
+2145 Papel de parede: cor ou imagem fora da página; padrão branco
+2146 Linhas de grade da tela: guia visual para posicionar
+2147 Ajustar à grade: encaixa ao mover e redimensionar
+2148 Guias inteligentes: mostram alinhamento com outros objetos ao arrastar
+2149 Bloquear objetos: impede mover e redimensionar
+2150 Mover visual: arraste ou setas; Shift dá passos maiores
+2151 Redimensionar visual: alças ou medidas exatas
+2152 Copiar e colar visual: na página, entre páginas e entre arquivos
+2153 Copiar visual como imagem: inclui título e legenda
+2154 Alinhar visuais: esquerda, centro, direita, em cima, no meio e embaixo
+2155 Distribuir visuais: espaços iguais na horizontal ou vertical
+2156 Trazer para frente: um passo ou à frente de todos
+2157 Enviar para trás: um passo ou atrás de todos
+2158 Painel Seleção: lista objetos com mostrar, ocultar, renomear e reordenar
+2159 Ordem das camadas: mudar pelo painel Seleção
+2160 Ordem de tabulação: sequência de leitura pelo teclado, por objeto
+2161 Agrupar visuais: move e formata em conjunto; aceita grupo dentro de grupo
+2162 Mesclar grupos: une dois grupos num só
+2163 Fundo do grupo: cor atrás dos itens
+2164 Selecionar vários visuais: Ctrl e clique ou retângulo
+2165 Caixa de texto: fonte, tamanho, cor, alinhamento, listas, sobrescrito e subscrito
+2166 Link na caixa de texto: endereço em parte do texto
+2167 Valor dinâmico na caixa de texto: medida com unidade, casas de 0 a 15 e cor
+2168 Formas: retângulos, setas, linhas, estrelas e outras com texto, rotação e borda
+2169 Inserir imagem: arquivo do computador com encaixe e efeito
+2170 Cabeçalho moderno do visual: ícones sobrepostos sem ocupar espaço do gráfico
+## Temas
+2171 Galeria de temas: prontos, com claros, escuros e para daltonismo
+2172 Voltar ao tema padrão: remove tema aplicado
+2173 Tema base: Fluent 2, Clássico 2026 ou Clássico 2018
+2174 Personalizar tema: cores, textos, visuais, página e painel de filtros
+2175 Importar tema: arquivo JSON
+2176 Baixar tema: exporta o atual em JSON
+2177 Cores de dados do tema: lista em ordem, com variações geradas quando acabam
+2178 Cores de sentimento do tema: bom, neutro e ruim, usadas na cascata e no KPI
+2179 Cores divergentes do tema: máximo, centro, mínimo e nulo para gradientes
+2180 Cores estruturais do tema: níveis de texto, fundos, realce da tabela e links
+2181 Classes de texto do tema: destaque, cabeçalho, título e rótulo, com fonte, tamanho e cor
+2182 Estilos de visual no tema: padrão de qualquer opção de formato por tipo de visual
+2183 Página no tema: tamanho, fundo e papel de parede padrão
+2184 Cor personalizada: hexadecimal ou RGB no seletor, com cores recentes
+2185 Predefinição de estilo: grupo de formatos com nome por tipo de visual
+2186 Salvar predefinição a partir do visual: grava o formato atual no tema
+2187 Predefinição padrão: aplicada em visuais novos daquele tipo
+2188 Validação do tema: esquema JSON aponta erro ao importar
+2189 Temas da organização: galeria mantida pelo administrador {rede: compartilhados na empresa}
+## Layout de celular
+2190 Exibição de layout móvel: tela retrato por página
+2191 Criar layout móvel automático: distribui os visuais lendo da esquerda para a direita
+2192 Painel Visuais da página: arrasta itens para a tela do celular
+2193 Remover todos da tela móvel: sem apagar da página original
+2194 Filtrar visuais por situação: visíveis ou ocultos
+2195 Formato só do celular: muda fonte, grade e forma sem alterar o computador
+2196 Desfazer formato móvel: volta a herdar do computador por opção ou visual
+2197 Camadas no celular: ordem própria pelo painel Seleção
+2198 Visual fora do layout móvel: não aparece no celular
+## Dados do visual e agregação
+2199 Alterar resumo do campo: não resumir, soma, média, mínimo, máximo, contagem, contagem distinta, desvio, variância e mediana
+2200 Resumo de campo de texto: primeiro, último, contagem distinta e contagem
+2201 Renomear campo só no visual: não muda o modelo
+2202 Mostrar como tabela: dados do gráfico embaixo ou ao lado
+2203 Mostrar tabela do ponto: registros por trás do item clicado
+2204 Exportar dados resumidos: valores do visual com filtros aplicados
+2205 Exportar dados subjacentes: linhas do modelo, conforme permissão do arquivo
+2206 Exportar em CSV: até 30.000 linhas
+2207 Exportar em XLSX: até 150.000 linhas
+2208 Exportar com layout atual: tabela e matriz como aparecem
+2209 Exportar com conexão ao vivo: Excel ligado ao modelo, até 500.000 linhas {rede: modelo publicado}
+2210 Opção de exportação do relatório: nada, só resumido ou resumido e subjacente
+2211 Classificar eixo: por qualquer campo do visual, crescente ou decrescente
+2212 Modo de foco: visual em tela cheia dentro do relatório
+2213 Destaque: esmaece os outros visuais
+2214 Explicar aumento ou diminuição: gráficos com as causas da variação entre dois pontos
+2215 Encontrar onde a distribuição é diferente: compara a parte com o todo
+2216 Insights rápidos: até 32 cartões com achados automáticos do modelo
+2217 Tipos de insight: maiores e menores, mudança, correlação, constante, dominante, atípico, tendência, sazonalidade e proporção estável
+2218 Personalizar visual: leitor muda tipo, campos, legenda e agregação sem alterar o original
+2219 Perspectiva na personalização: limita os campos oferecidos
+2220 Desfazer personalização: por visual ou no relatório todo
+2221 Explorar dados: tela livre para montar matriz e gráfico a partir de um visual
+2222 Resumo automático na exploração: grade e gráfico lado a lado ou empilhados
+## Desempenho e otimização
+2223 Analisador de desempenho: mede o tempo de cada visual
+2224 Iniciar e parar gravação: mede enquanto se usa o relatório
+2225 Atualizar visuais no analisador: todos ou só um
+2226 Consulta DAX do visual: tempo e cópia do texto
+2227 Consulta direta do visual: tempo da fonte externa
+2228 Exibição do visual: tempo de desenho
+2229 Outros no analisador: preparo e espera por outros visuais
+2230 Exportar medições: arquivo JSON
+2231 Ordenar medições: por tempo em cada coluna
+2232 Executar consulta na exibição DAX: abre a consulta copiada para testar
+2233 Limites de consulta simulados: compartilhada, premium, Analysis Services, próprios ou nenhum
+2234 Tempo limite de consulta: 225 segundos na capacidade e 600 no Analysis Services
+2235 Atualizar visuais pausados: roda todos sob demanda
+2236 Predefinições de otimização: interatividade, redução de consulta ou própria
+2237 Máximo de avaliações simultâneas: quantas consultas o editor roda juntas
+2238 Memória por avaliação: limite usado em cada consulta
+2239 Trabalhos simultâneos: tabelas carregadas em paralelo, com Padrão, Um ou Próprio
+## Acessibilidade
+2240 Navegação completa por teclado: painéis, faixa, tela, visuais e pontos
+2241 Leitor de tela: lê título, tipo do visual, texto alternativo e valores
+2242 Alto contraste: segue o tema do sistema ou o escolhido
+2243 Tabela acessível de dados: valores do visual em grade para leitura
+2244 Mostrar visuais como tabelas: todo o relatório em grades (prévia)
+2245 Ocultar da ordem de tabulação: itens decorativos ficam fora da leitura
+2246 Marcadores por série: diferenciam sem depender de cor
+2247 Aviso de atalhos: tecla ? mostra a lista
+2248 Janelas acessíveis: medidas rápidas, formato condicional, perguntas e avisos operáveis pelo teclado
+## Atalhos de teclado do relatório e do modelo
+2249 Ctrl+F6: passa o foco entre seções
+2250 Tab e Shift+Tab: avança e volta dentro da seção
+2251 Enter ou Espaço: marca e desmarca objeto
+2252 Ctrl+Espaço: marca vários objetos
+2253 Alt: mostra dicas de tecla da faixa
+2254 Alt+Shift+F10: foco no menu do visual
+2255 Alt+Shift+F11: mostra os dados do visual
+2256 Ctrl+Seta direita: entra no visual
+2257 Esc: sai da camada ou do visual
+2258 Ctrl+Enter: marca vários pontos
+2259 Ctrl+Shift+C: limpa a seleção
+2260 Ctrl+H: mostra ou oculta a dica
+2261 Setas no visual selecionado: movem pouco; com Shift, movem mais
+2262 Ctrl+G no relatório: agrupa visuais
+2263 Ctrl+Home e Ctrl+End na tabela: primeira e última célula
+2264 Page Up e Page Down na tabela: primeira e última linha visível
+2265 Shift+Setas na tabela: marca linhas seguidas
+2266 Ctrl+Alt+O: abre o link da célula
+2267 Shift+F10: menu de contexto
+2268 Shift+Seta direita na matriz: expande
+2269 Shift+Seta esquerda na matriz: recolhe
+2270 Alt+Shift+1: recolhe todas as tabelas do painel
+2271 Alt+Shift+9: expande todas as tabelas do painel
+2272 Ctrl+Mais e Ctrl+Menos: zoom da tela
+2273 Alt+Page Up e Alt+Page Down: rola para os lados
+2274 Setas, Home e End na segmentação: anda entre itens
+2275 F6: ativa o painel Seleção
+2276 Ctrl+Shift+F: sobe uma camada
+2277 Ctrl+Shift+B: desce uma camada
+2278 Ctrl+Shift+S: mostra ou oculta objeto
+2279 Ctrl+Tab ao inserir dados: sai da grade
+2280 Ctrl+Alt+R no modelo: vai do cartão à relação
+2281 Shift+Alt+R no modelo: volta ao cartão anterior
+2282 Enter na relação: abre propriedades
+## Atalhos do editor de fórmulas DAX
+2283 Enter ou Ctrl+Enter na fórmula: confirma
+2284 Shift+Enter: nova linha abaixo
+2285 Ctrl+Shift+Enter: nova linha acima
+2286 Ctrl+G na fórmula: vai para a linha
+2287 Alt+Seta: move a linha
+2288 Shift+Alt+Seta: copia a linha
+2289 Ctrl+Shift+K: apaga a linha
+2290 Ctrl+Del: apaga a palavra
+2291 Ctrl+Shift+barra invertida: vai ao parêntese par
+2292 Ctrl+Home e Ctrl+End na fórmula: início e fim do código
+2293 Ctrl+]: aumenta o recuo
+2294 Ctrl+[: diminui o recuo
+2295 Alt+Clique: cria outro cursor
+2296 Ctrl+Alt+Setas: cursor em várias linhas
+2297 Ctrl+L: marca a linha
+2298 Ctrl+Shift+L: marca todas as ocorrências da seleção
+2299 Ctrl+F2: marca todas as ocorrências da palavra
+2300 Ctrl+D: marca a próxima ocorrência
+2301 Ctrl+/: comenta ou tira o comentário
+2302 Ctrl+Espaço na fórmula: mostra sugestões
+2303 Ctrl+I: mostra ou oculta detalhes da sugestão
+2304 Ctrl+J: expande ou recolhe a barra
+2305 Ctrl+M na fórmula: solta o Tab para sair da barra
+2306 Ctrl+Mais e Ctrl+Menos na fórmula: tamanho da letra
+## Atalhos do editor de consultas
+2307 Ctrl+Alt+D: obter dados
+2308 Ctrl+Alt+T: inserir dados
+2309 Ctrl+M na consulta: consulta em branco
+2310 Ctrl+Shift+M: editor avançado
+2311 Ctrl+Alt+C: coluna personalizada
+2312 Ctrl+K: escolher colunas
+2313 Ctrl+G na consulta: ir para coluna
+2314 Ctrl+E: coluna de exemplos
+2315 Alt+F5: atualizar a consulta
+2316 Alt+Q: pesquisar comandos
+2317 Alt+Seta para baixo: menu de filtro da coluna
+2318 Ctrl+Seta para baixo no cabeçalho: menu de tipo
+## Copilot e preparo dos dados para IA
+2319 Painel do Copilot: conversa ao lado do relatório ou do modelo
+2320 Sugerir conteúdo: esboço de páginas com base nos dados
+2321 Criar página com o Copilot: visuais escolhidos a partir do pedido
+2322 Editar visuais com o Copilot: adicionar, trocar tipo ou campo e excluir
+2323 Desfazer ação do Copilot: volta as últimas mudanças feitas por ele
+2324 Resumir relatório: texto da página ou do relatório, com referência aos visuais
+2325 Resumir modelo: explica tabelas e possíveis usos
+2326 Perguntar aos dados: resposta em texto, número ou gráfico, mesmo fora do relatório
+2327 Ver raciocínio da resposta: filtros e cálculo usados
+2328 Narrativa com Copilot: visual de resumo com páginas ou visuais incluídos e notas de origem
+2329 Ajustar resumo por pedido: muda tom, tamanho e foco; pedido até 10.000 caracteres
+2330 Escrever consulta DAX por pedido: na exibição de consulta, com manter ou descartar
+2331 Explicar DAX: descreve a consulta selecionada
+2332 Sugerir medidas por pedido: cria fórmula a partir de texto
+2333 Descrição de medida por IA: preenche o campo a partir da fórmula
+2334 Modelagem por conversa: cria e altera tabelas, colunas, medidas, relações e papéis
+2335 Análise do modelo por IA: aponta nomes ruins e melhorias de estrutura
+2336 Aprovar mudanças da IA no modelo: revisão antes de aplicar
+2337 Seletor de habilidade: responder dados, analisar visuais ou criar páginas
+2338 Limpar conversa do Copilot: recomeça sem histórico
+2339 Esquema de dados para IA: escolhe campos que a IA pode usar
+2340 Instruções para IA: texto com termos e regras do negócio
+2341 Respostas verificadas: visual aprovado ligado a frases de gatilho e filtros
+2342 Aprovado para Copilot: marca o modelo como pronto para perguntas
+2343 Busca de conteúdo pelo Copilot: acha relatório por nome, página, título, campo e descrição
+2344 Relatório como aplicativo: IA gera aplicativo interativo sobre o modelo, com conversa e edição (prévia)
+## Perguntas e Respostas: configuração
+2345 Perguntas com filtro, período e primeiros N: interpreta frases com data relativa e ordem
+2346 Pedir tipo de gráfico na pergunta: "como gráfico de pizza"
+2347 Autocompletar pergunta: sugere campos e valores
+2348 Sublinhado de termos: duplo vermelho no que não reconhece, com sugestões; cores ajustáveis
+2349 Sinônimos de campos: outros nomes para tabelas e colunas
+2350 Relações de linguagem: verbos, adjetivos e preposições ligando campos
+2351 Ensinar termo: define palavra como sinônimo ou filtro
+2352 Gerenciar termos: lista e exclui o que foi ensinado
+2353 Rever perguntas: lista das feitas nos últimos 28 dias para corrigir
+2354 Sugerir perguntas próprias: aparecem no visual
+2355 Ocultar campo das perguntas: tira do vocabulário
+2356 Rótulo de linha: campo que representa cada registro
+2357 Esquema linguístico: arquivo YAML exportável e importável
+2358 Perguntas em destaque: definidas no modelo publicado
+## Relatórios paginados
+2359 Relatório paginado: documento por página para imprimir, com todas as linhas
+2360 Arquivo RDL: definição do relatório salva no computador
+2361 Assistentes do relatório paginado: tabela, matriz, gráfico e mapa
+2362 Editor paginado simples: monta tabela na web com arrastar e soltar
+2363 Tabela, matriz e lista: mesma região de dados com grupos e detalhes
+2364 Grupos do relatório paginado: linhas e colunas, com hierarquia recursiva
+2365 Totais em grupos: linha ou coluna de total
+2366 Mesclar células do paginado: em cabeçalhos e corpo
+2367 Classificação interativa: leitor clica no cabeçalho
+2368 Repetir cabeçalho em cada página: linhas e colunas
+2369 Quebra de página: por grupo, tabela ou retângulo
+2370 Cabeçalho e rodapé do paginado: com número de página, data e opção de sumir na primeira ou última
+2371 Margens e tamanho do papel: medidas exatas da página
+2372 Mapa do documento: índice para saltar
+2373 Mostrar e ocultar itens: abrir detalhes pelo clique
+2374 Ação de detalhamento paginado: abre outro relatório com parâmetros
+2375 Sub-relatório: relatório dentro de outro, com parâmetros
+2376 Gráficos do paginado: área, barra, coluna, linha, pizza, polar, intervalo, dispersão, forma e ações
+2377 Mapa de árvore e explosão solar no paginado: hierarquia em retângulos ou anéis
+2378 Medidores do paginado: ponteiros, faixas e escalas
+2379 Indicadores do paginado: ícones por faixa de valor
+2380 Minigráficos e barras de dados do paginado: dentro das células
+2381 Mapas do paginado: camadas, regras de cor e legenda
+2382 Faixas no gráfico paginado: destacam intervalo do eixo
+2383 Quebra de escala no gráfico paginado: esconde trecho vazio do eixo
+2384 Média móvel no gráfico paginado: série calculada
+2385 Efeitos do gráfico paginado: 3D, bisel e textura
+2386 Imagem no paginado: incorporada, externa, do banco ou de fundo
+2387 Fonte de dados do paginado: SQL Server, Oracle, Teradata, ODBC, Analysis Services e modelos
+2388 Conjunto de dados do paginado: consulta em texto ou por construtor, com tempo limite
+2389 Inserir dados no paginado: tabela digitada dentro do arquivo
+2390 Mensagem sem dados: texto quando a região vem vazia
+2391 Campos calculados do paginado: expressão sobre o conjunto
+2392 Filtro do paginado: no conjunto, na região ou no grupo
+2393 Parâmetros do paginado: texto, número, data e lógico, com padrão e valores disponíveis
+2394 Parâmetro de vários valores: seleção múltipla
+2395 Parâmetros em cascata: um limita o próximo
+2396 Organizar painel de parâmetros: posição e ordem
+2397 Parâmetro por endereço: valor enviado no link
+2398 Expressões do paginado: em valor, cor, visibilidade e quase toda propriedade
+2399 Coleções internas: Globals, User, Parameters, Fields, ReportItems e Variables
+2400 Código próprio no paginado: funções em Visual Basic
+2401 Agregações do paginado: Sum, Avg, Count, CountDistinct, CountRows, Min, Max, First, Last, Aggregate e Union
+2402 Estatística do paginado: StDev, StDevP, Var e VarP
+2403 Acumulados do paginado: RunningValue, RowNumber e Previous
+2404 Pesquisas do paginado: Lookup, LookupSet e Multilookup
+2405 Escopo no paginado: InScope e Level
+2406 Exportar paginado em PDF: com etiquetas de acessibilidade
+2407 Exportar paginado em Word: documento com tabelas
+2408 Exportar paginado em Excel: planilha por página
+2409 Exportar paginado em PowerPoint: slide por página
+2410 Exportar paginado em CSV e XML: só dados
+2411 Exportar paginado em imagem e MHTML: TIFF e outros, ou página web única
+2412 Visualizar e imprimir paginado: prévia com navegação e configuração de página
+2413 Diagnóstico do paginado: tempos de consulta e montagem
+2414 Idioma do paginado: localidade por relatório ou caixa de texto
+## Arquivos, exportar e imprimir
+2415 Arquivo PBIX: relatório, consultas, modelo e dados num só arquivo
+2416 Arquivo PBIT: modelo com páginas, consultas e parâmetros, sem dados
+2417 Descrição do modelo PBIT: texto mostrado ao abrir
+2418 Abrir PBIT: pede parâmetros e carrega os dados
+2419 Projeto PBIP: pasta com arquivos de texto do relatório e do modelo
+2420 Pastas do projeto: .Report e .SemanticModel, com .gitignore
+2421 Formato TMDL no projeto: um arquivo por tabela do modelo
+2422 Formato PBIR no projeto: um arquivo por página, visual e indicador
+2423 Validação do projeto: esquema JSON por arquivo, usado pelo editor de código
+2424 Mudança externa no projeto: aplicativo avisa e aplica alterações feitas fora
+2425 Limite de caminho do projeto: 260 caracteres no Windows
+2426 Recuperação automática: recupera o arquivo após falha
+2427 Exportar para PDF: todas as páginas visíveis, até 50
+2428 Valores atuais ou padrão na exportação: com ou sem os filtros do momento
+2429 Páginas ocultas na exportação: caixa para deixar de fora
+2430 Exportar só a página atual: em PDF ou PowerPoint
+2431 Exportar para PowerPoint como imagem: um slide por página, com título e texto alternativo
+2432 Imprimir página: orientação, margens e escala
+2433 Imprimir visual: a partir do modo de foco
+2434 Publicar: envia ao espaço de trabalho; substitui se o nome for igual {rede: servidor}
+2435 Baixar PBIX do serviço: cópia ligada ou com o modelo {rede: relatório publicado}
+2436 Abrir e salvar no OneDrive ou SharePoint: arquivo compartilhado {rede: nuvem}
+2437 Compartilhar pelo aplicativo: envia arquivo ou relatório {rede: outras pessoas}
+2438 Código QR do relatório: imagem que abre o relatório no celular {rede: relatório publicado}
+2439 Relatório rápido: cola tabela de até 512 KB e recebe página automática com resumo
+2440 Ferramentas externas: guia que abre programas ligados ao modelo local
+2441 Registrar ferramenta externa: arquivo .pbitool.json na pasta própria
+2442 Configurações do relatório: filtros persistentes, busca, exportação, personalização e páginas
+2443 Posição das páginas: lista lateral ou guias embaixo na leitura
+2444 Diagnóstico do aplicativo: rastreamento e pacote de informações
+2445 Tipos de atualização no aplicativo: só visuais, dados ou estrutura
+## Consumo do relatório
+2446 Modo de leitura: usa filtros, drill e dicas sem mudar o relatório
+2447 Modo de edição: altera o relatório publicado
+2448 Tela cheia: esconde menus e painéis
+2449 Zoom do relatório: percentual e ajuste à janela
+2450 Redefinir relatório: volta aos filtros do autor
+2451 Indicador pessoal: visão do leitor, até 20 por relatório, com opção de ser a padrão
+2452 Copiar visual para colar: imagem com dados e link
+2453 Favoritos: estrela em relatório, painel e aplicativo
+2454 Recentes: itens abertos por último
+2455 Página inicial: recomendados, recentes e atalhos
+2456 Busca global: por nome, dono e tipo
+2457 Classificar e filtrar listas: por tipo, dono e data
+2458 Conteúdo relacionado: relatórios, painéis e modelo ligados
+2459 Data da última atualização: horário e contato do responsável
+2460 Salvar exploração: guarda a análise ou transforma em relatório
+2461 Comentários: em painel, relatório ou visual, até 2.000 caracteres; guardam os filtros vistos {rede: conversa entre pessoas}
+2462 Menções em comentários: @ avisa a pessoa {rede: várias pessoas}
+2463 Painel de insights: lista anomalias, tendências e análise de KPI da página, com guias Principais e Todos
+2464 Insights de um visual: análise só do gráfico escolhido
+2465 Aviso de insight ao abrir: notificação que se desliga sozinha se for ignorada
+2466 Tipos de insight do bloco: maiores e menores, mudança, correlação, constante, maior contribuinte, atípico, tendência, sazonal, proporção estável e data atípica
+## Painéis e blocos
+2467 Painel: uma tela com blocos de vários relatórios
+2468 Fixar visual: cria bloco a partir do relatório
+2469 Fixar página dinâmica: página inteira interativa como bloco
+2470 Fixar resposta de pergunta: resultado vira bloco
+2471 Fixar insight rápido: cartão achado vira bloco
+2472 Fixar intervalo do Excel: tabela ou gráfico da pasta de trabalho
+2473 Fixar bloco em outro painel: cópia do bloco
+2474 Bloco de imagem: endereço da imagem com link
+2475 Bloco de texto: conteúdo formatado com link
+2476 Bloco de vídeo: endereço de vídeo incorporado {rede: vídeo on-line}
+2477 Bloco de conteúdo da web: código HTML incorporado
+2478 Mover e redimensionar bloco: arraste na grade
+2479 Detalhes do bloco: título, subtítulo, última atualização e link próprio
+2480 Clique no bloco: abre o relatório, a página ou o link
+2481 Foco do bloco: amplia com filtro temporário
+2482 Exportar dados do bloco: CSV
+2483 Excluir bloco: não apaga o visual do relatório
+2484 Pergunta no painel: caixa de texto no topo
+2485 Tema do painel: claro, escuro, daltônico, próprio ou JSON
+2486 Manter tema no bloco: do relatório ou do painel
+2487 Imagem de fundo do painel: por endereço
+2488 Fluxo de blocos: opção nas configurações do painel
+2489 Duplicar painel: cópia no mesmo lugar
+2490 Layout de celular do painel: ordem e tamanho próprios
+2491 Bloco em tempo real: cartão, linha, barra, coluna ou medidor com dados contínuos
+2492 Modelo por push: recebe linhas por API e guarda histórico (em retirada pela Microsoft)
+2493 Modelo de streaming: guarda só janela curta, como 1 hora, sem relatório (em retirada)
+2494 Análise de uso do painel: visualizações por dia {rede: vários leitores}
+## Alertas e assinaturas
+2495 Alerta de dados em bloco: cartão, KPI ou medidor numérico
+2496 Condição do alerta: acima ou abaixo do limite
+2497 Frequência do alerta: no máximo a cada hora ou uma vez por dia
+2498 Vários alertas por bloco: cada um com nome e ligado ou desligado
+2499 Limite de alertas: até 250 por pessoa
+2500 Central de notificações: lista os avisos recebidos
+2501 Alerta em visual de relatório: medida, condição, limite e aviso
+2502 Gerenciar alertas: lista geral para editar e excluir
+2503 Alerta por email: envia mensagem quando dispara {rede: envio de email}
+2504 Alerta dispara fluxo: chama automação externa {rede: serviço de automação}
+2505 Assinatura agendada: envia ou gera o relatório em horário marcado; até 24 por relatório ou painel
+2506 Frequência da assinatura: por hora, dia, semana, mês ou após atualização
+2507 Horário da assinatura: em ponto ou aos 15, 30 e 45 minutos, com fuso
+2508 Período da assinatura: início e fim
+2509 Anexo da assinatura: relatório completo em PDF ou PowerPoint, até 50 páginas e 25 MB
+2510 Assinatura com os filtros atuais: guarda a visão do momento
+2511 Assinatura desligada: pausa sem excluir
+2512 Executar assinatura agora: envio imediato
+2513 Resumo de IA na assinatura: texto junto da imagem
+2514 Destinatários da assinatura: outras pessoas e grupos {rede: envio de email}
+2515 Assinatura dinâmica: filtro e destinatário vindos de uma tabela {rede: envio a várias pessoas}
+## Atualização, gateway e fluxos de dados
+2516 Atualizar agora: carga imediata do modelo
+2517 Atualização agendada: dias, horários e fuso
+2518 Limite de agendamentos: 8 por dia no Pro e 48 no premium
+2519 Aviso de falha da atualização: ao dono e a contatos
+2520 Desativação por falhas: agenda para após 4 falhas seguidas ou 2 meses sem visita
+2521 Histórico de atualizações: início, fim, tipo, situação e erro
+2522 Detalhes da atualização: tempo por tabela e partição
+2523 Cancelar atualização: interrompe a que está rodando
+2524 Só estrutura ou só dados: sincroniza colunas sem carga, ou o contrário
+2525 Parâmetros do modelo publicado: muda valor sem abrir o arquivo
+2526 Credenciais da fonte no serviço: por conexão, com privacidade
+2527 Cache de consulta: resultados guardados da página inicial
+2528 Formato de modelo grande: além do limite comum
+2529 Histórico de versões do modelo: guarda, nomeia e restaura
+2530 Mapa de agendamentos: horários ocupados por modelo {rede: capacidade compartilhada}
+2531 Gateway padrão: liga fontes locais ao serviço para várias pessoas {rede: ponte com a nuvem}
+2532 Gateway pessoal: liga fontes locais para uma pessoa {rede: ponte com a nuvem}
+2533 Gateway de rede virtual: fontes em rede do Azure {rede: nuvem}
+2534 Réplicas de consulta: divide leitura entre cópias {rede: muitos usuários}
+2535 Fluxo de dados: consultas reaproveitadas por vários modelos
+2536 Tabela vinculada em fluxo: usa resultado de outro fluxo
+2537 Tabela calculada em fluxo: transforma dado já guardado
+2538 Editar modelo na web: tabelas, relações, medidas e papéis no navegador, com salvamento automático
+2539 Modo de exibição do modelo na web: abre protegido contra mudança, com troca para edição
+2540 Edição simultânea do modelo: várias pessoas no mesmo modelo {rede: várias pessoas}
+## Métricas e scorecards
+2541 Scorecard: lista de metas com situação e tendência, até 1.000 itens
+2542 Meta manual: valor atual e alvo digitados
+2543 Meta conectada: valor ou alvo vindo de um visual
+2544 Datas da meta: início e vencimento
+2545 Submetas: até 4 níveis
+2546 Acumular submetas: soma, média, mínimo ou máximo
+2547 Situações prontas: lista padrão que pode ser restaurada
+2548 Situações próprias: nome e cor, com ordem
+2549 Regras de situação: por valor, percentual do alvo ou data, com situação padrão
+2550 Registrar andamento: data, valor, situação e nota
+2551 Histórico da meta: gráfico com os registros
+2552 Ciclo de acompanhamento: diário por padrão, com outro período à escolha
+2553 Metas vinculadas: mesma meta em outro scorecard
+2554 Hierarquia do scorecard: mesma lista por região, área ou produto, até 5 com 5 níveis
+2555 Exibição compacta ou em lista: muda o desenho do scorecard
+2556 Filtrar metas: por texto, situação e responsável
+2557 Colunas do scorecard: mostrar, ocultar e renomear
+2558 Visual de métricas no relatório: scorecard dentro da página
+2559 Mover scorecard: para outro espaço
+2560 Responsáveis da meta: uma ou mais pessoas {rede: várias pessoas}
+2561 Permissões por meta: ver, atualizar valor, nota ou situação {rede: várias pessoas}
+2562 Seguir meta: aviso quando muda {rede: avisos entre pessoas}
+2563 Assinatura do scorecard: envio por email {rede: envio de email}
+## Espaços de trabalho, aplicativos e governança
+2564 Meu espaço de trabalho: área pessoal de itens
+2565 Pastas no espaço de trabalho: organizam relatórios e modelos
+2566 Espaço de trabalho de equipe: área comum de itens {rede: várias pessoas}
+2567 Papéis do espaço: administrador, membro, colaborador e leitor {rede: várias pessoas}
+2568 Lista de contatos do espaço: recebe avisos {rede: várias pessoas}
+2569 Aplicativo: conjunto publicado de relatórios com navegação própria {rede: distribuição}
+2570 Públicos do aplicativo: conteúdo diferente por grupo {rede: distribuição}
+2571 Navegação do aplicativo: seções, links e ordem
+2572 Atualizar aplicativo: publica as mudanças quando o autor quiser {rede: distribuição}
+2573 Instalação automática do aplicativo: entra sozinho para as pessoas {rede: distribuição}
+2574 Aplicativo de modelo: pacote com parâmetros para outras empresas {rede: distribuição}
+2575 Promover item: selo de recomendado {rede: várias pessoas}
+2576 Certificar item: selo oficial por pessoas autorizadas {rede: várias pessoas}
+2577 Descobrir modelos: aparecem na busca e aceitam pedido de acesso {rede: várias pessoas}
+2578 Exibição de linhagem: diagrama de fontes, modelos, relatórios e painéis
+2579 Análise de impacto: mostra o que depende do modelo antes de mudar
+2580 Avisar afetados: mensagem aos donos {rede: várias pessoas}
+2581 Métricas de uso do relatório: aberturas, leitores e tempo {rede: vários leitores}
+2582 Marcas do item: etiquetas para organizar
+2583 Integração com Git: envia, atualiza e compara versões {rede: repositório remoto}
+2584 Pipeline de implantação: desenvolvimento, teste e produção com comparação {rede: servidor}
+2585 Aplicativo como item: vários por espaço, com relatórios, paginados, blocos de anotações e mapas {rede: distribuição}
+2586 Conteúdo em destaque: aparece na página inicial dos colegas {rede: várias pessoas}
+## Compartilhar e incorporar
+2587 Link de compartilhamento: toda a empresa, quem tem acesso ou pessoas escolhidas {rede: outras pessoas}
+2588 Acesso direto: concede leitura, recompartilhar e criação {rede: outras pessoas}
+2589 Pedir acesso: mensagem ao dono {rede: outras pessoas}
+2590 Compartilhar visão filtrada: link com a seleção atual {rede: outras pessoas}
+2591 Filtro no endereço: ?filter=Tabela/Campo eq 'valor'
+2592 Operadores do filtro no endereço: eq, ne, ge, gt, le, lt, in e and; até 10 filtros
+2593 Publicar na web: endereço público sem senha {rede: internet}
+2594 Incorporar em site: moldura com login {rede: servidor}
+2595 Opções do endereço incorporado: página inicial, painéis e barra de ações
+2596 Incorporar no SharePoint: parte da página {rede: nuvem}
+2597 Guia no Teams: relatório em canal ou conversa {rede: nuvem}
+2598 Relatório vivo no PowerPoint: página ou visual interativo no slide {rede: relatório publicado}
+2599 Analisar no Excel: tabela dinâmica ligada ao modelo {rede: modelo publicado}
+2600 Tabela conectada no Excel: consulta atualizável ao modelo {rede: modelo publicado}
+2601 Automatizar com fluxos: atualizar, exportar e avisar {rede: serviço de automação}
+2602 Convidados externos: pessoas de outra empresa {rede: outras pessoas}
+2603 Congelar visual no PowerPoint: vira imagem fixa {rede: relatório publicado}
+2604 Anotar visual no PowerPoint: texto preso ao ponto e atualizado com o dado {rede: relatório publicado}
+2605 Controle de vários visuais no PowerPoint: ação em lote sobre os suplementos (prévia) {rede: relatório publicado}
+2606 Visual vivo no Outlook e Loop: componente que segue atualizado (prévia) {rede: nuvem}
+2607 Notificações no Teams: compartilhamentos e pedidos de acesso {rede: várias pessoas}
+2608 Ver PBIX no navegador: abre arquivo do OneDrive ou SharePoint {rede: nuvem}
+## Segurança e administração
+2609 Membros dos papéis de linha: pessoas e grupos por papel {rede: várias pessoas}
+2610 Testar como papel no serviço: vê os dados como outro {rede: várias pessoas}
+2611 Permissão de criação: usar o modelo em novos relatórios {rede: várias pessoas}
+2612 Rótulos de confidencialidade: público, geral, confidencial e outros, seguem na exportação {rede: política da empresa}
+2613 Herança do rótulo: do modelo para relatórios e painéis {rede: política da empresa}
+2614 Prevenção de perda de dados: detecta dado sensível e avisa {rede: política da empresa}
+2615 Portal de administração: configurações, capacidades, usuários e auditoria {rede: administração da empresa}
+2616 Configurações do locatário: ligar para todos, grupos ou ninguém {rede: administração da empresa}
+2617 Controles de exportação: Excel, CSV, PDF, PowerPoint, imagem e impressão {rede: administração da empresa}
+2618 Controle de publicação na web: quem pode gerar código {rede: administração da empresa}
+2619 Controle de visuais personalizados: só certificados ou da organização {rede: administração da empresa}
+2620 Domínios: agrupam espaços por área {rede: administração da empresa}
+2621 Log de auditoria: ações por usuário, data e item {rede: administração da empresa}
+2622 Capacidades: recursos dedicados de F2 a F8192 {rede: servidor}
+2623 Mensagem antes de publicar: texto do administrador {rede: administração da empresa}
+2624 Identidade da marca: logotipo, capa e cor do portal {rede: administração da empresa}
+2625 Recuperar itens excluídos: prazo de retenção
+2626 Códigos de incorporação: lista e revogação {rede: administração da empresa}
+## Aplicativo para celular
+2627 Relatório no celular: usa o layout móvel em retrato ou a página em paisagem
+2628 Rodapé do relatório: páginas, filtros, redefinir, girar e mais ações; fixo ou dinâmico
+2629 Toque simples ou duplo: define como selecionar no visual
+2630 Seleção múltipla por toque: opção do aplicativo
+2631 Puxar para atualizar: ou por botão
+2632 Uso sem conexão: guarda até 250 MB para leitura
+2633 Filtro por localização: usa cidade ou estado atual
+2634 Ler código de barras: filtra pelo produto lido
+2635 Ler código QR: abre relatório ou bloco
+2636 Tema escuro do celular: modo claro ou escuro
+2637 Anotar e compartilhar captura: desenho e texto sobre a tela {rede: envio a outras pessoas}
+2638 Alertas no celular: aviso na tela do aparelho
+2639 Atalhos do celular: abrem relatório ou painel direto da tela inicial (Android)
+2640 Início do celular: frequentes, recentes, recomendados, métricas e atividade
+2641 Etiqueta NFC: aproximar o aparelho abre o item
+2642 Relógio Apple: mostra KPI e cartões do painel
+2643 Tela dividida no tablet: ao lado de outro aplicativo
+2644 Métricas no celular: registrar andamento e notas

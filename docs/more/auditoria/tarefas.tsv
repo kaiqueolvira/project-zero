@@ -1,0 +1,107 @@
+Listas inteligentes	Meu Dia: lista do dia atual	existe		https://support.microsoft.com/en-us/todo/my-day-and-suggestions	meudia: ['Meu Dia'	t.meu_dia === iso(), 'entrada rápida
+Listas inteligentes	Criar tarefa direto no Meu Dia	existe		https://support.microsoft.com/en-us/todo/my-day-and-suggestions	cmd("criar"	t.meu_dia === iso()
+Listas inteligentes	Pôr ou tirar do Meu Dia uma tarefa existente	existe		https://support.microsoft.com/en-us/todo/my-day-and-suggestions	P('s_meudia'	await c('s_meudia'); await par(t => t.meu_dia === iso())
+Listas inteligentes	Meu Dia zera sozinho a cada noite	existe		https://support.microsoft.com/en-us/todo/my-day-and-suggestions	t.meu_dia === C.hoje(	'Meu Dia zerado'
+Listas inteligentes	Sugestões para o Meu Dia (lâmpada), com botão de adicionar	existe		https://support.microsoft.com/en-us/todo/my-day-and-suggestions	R('sugestoes', 'Sugestões'	'sugestão no Meu Dia'
+Listas inteligentes	O que sobrou de ontem volta como sugestão	existe		https://support.microsoft.com/en-us/todo/my-day-and-suggestions	cmd("sugestoes"	'sugestão no Meu Dia'
+Listas inteligentes	Sugestões mostram as atrasadas e as que vencem hoje	existe		https://support.microsoft.com/en-us/office/use-a-screen-reader-to-work-with-suggestions-in-to-do-8fab6045-90b7-4dc3-abe9-90225280ab29	cmd("sugestoes"	await s('Vence hoje').waitFor()
+Listas inteligentes	Importante: junta as tarefas com estrela	existe		https://support.microsoft.com/en-us/todo/add-steps-importance-notes-tags-and-categories-to-your-tasks	R('visao'	h1('Importante')
+Listas inteligentes	Planejado: tarefas com data, separadas por período	existe		https://support.microsoft.com/en-us/todo/add-due-dates-and-reminders-in-microsoft-to-do	'Próximos 7 dias', 'Mais tarde'	getByText('Atrasadas (1)')
+Listas inteligentes	Planejado: ver só hoje, amanhã ou a semana	existe		https://techcommunity.microsoft.com/blog/to-doblog/new-features-come-to-microsoft-to-do/1359840	const planejado	'semana sem as distantes'
+Listas inteligentes	Todas: todas as tarefas de todas as listas	existe		https://techcommunity.microsoft.com/blog/to-doblog/new-features-come-to-microsoft-to-do/1359840	todas: ['Todas', 'apps_list'	await c('visao', 'Todas'); await item('Longe').waitFor()
+Listas inteligentes	Concluídas: tudo que já foi feito	existe		https://techcommunity.microsoft.com/blog/to-doblog/new-features-come-to-microsoft-to-do/1359840	concluidas: ['Concluídas'	c('visao', 'Concluídas')
+Listas inteligentes	Todas e Concluídas agrupadas por lista	existe		https://techcommunity.microsoft.com/blog/to-doblog/new-features-come-to-microsoft-to-do/1359840	const porLista	hasText: 'Outra (1)'
+Listas inteligentes	Recolher e abrir os grupos de uma visão	existe		https://techcommunity.microsoft.com/blog/to-doblog/new-features-come-to-microsoft-to-do/1359840	R('dobrar'	c('dobrar', 'Mais tarde')
+Listas inteligentes	Atribuído a mim	existe	vêm do app Planos, na mesma máquina	https://support.microsoft.com/en-us/planner/see-planner-tasks-in-microsoft-to-do	cmd("atribuidas"	'prazo no Planos'
+Listas inteligentes	E-mail sinalizado	existe		https://support.microsoft.com/en-us/office/manage-tasks-with-to-do-in-outlook-6e8a991b-ea62-4009-a7f7-62b70a57ec18	cmd("sinalizados"	'concluída na Agenda'
+Listas	Criar lista	existe		https://support.microsoft.com/en-us/todo/create-and-share-lists	R('nova_lista', 'Nova lista'	l.nome === 'Obra' && l.grupo === 'Casa'
+Listas	Renomear lista	existe		https://support.microsoft.com/en-us/office/use-a-screen-reader-to-work-with-lists-in-to-do-23df9ffd-e7a2-43c3-b57d-ffcc1603f0fa	L('lista_editar', 'Editar lista'	l.nome === 'Reforma'), 'editar lista'
+Listas	Emoji como ícone da lista	existe		https://support.microsoft.com/en-us/todo/customize-your-lists	R('nova_lista'	hasText: '🔨 Obra'
+Listas	Cor de fundo da lista	existe		https://support.microsoft.com/en-us/todo/customize-your-lists	R('tema_cor'	'cor da lista'
+Listas	Imagem de fundo da lista	existe		https://support.microsoft.com/en-us/todo/customize-your-lists	R('tema_imagem'	'imagem'
+Listas	Excluir lista	existe		https://support.microsoft.com/en-us/todo/delete-and-restore-lists	L('lista_excluir', 'Excluir lista'	'excluir lista');
+Listas	Recuperar lista excluída	existe		https://support.microsoft.com/en-us/todo/delete-and-restore-lists	R('lixeira'	'lista volta com a tarefa'
+Listas	Duplicar lista	existe		https://support.microsoft.com/en-us/todo/duplicating-lists-on-windows-and-web	L('lista_duplicar', 'Duplicar lista'	'duplicar lista'
+Listas	Criar grupo de listas	existe		https://support.microsoft.com/en-us/todo/organize-your-lists	label: 'Grupo (opcional)'	l.grupo === 'Casa'
+Listas	Arrastar uma lista para dentro de um grupo	existe		https://support.microsoft.com/en-us/todo/organize-your-lists	C.arrastavel	'arrastar lista para o grupo'
+Listas	Renomear grupo de listas	existe		https://support.microsoft.com/en-us/todo/organize-your-lists	R('grupo_renomear'	'renomear grupo'
+Listas	Desagrupar mantendo as listas	existe		https://support.microsoft.com/en-us/todo/organize-your-lists	R('grupo_desfazer'	'desagrupar mantém as listas'
+Listas	Visão em grade da lista (colunas)	existe		https://support.microsoft.com/en-us/todo/create-edit-delete-and-restore-tasks	R('grade'	'cabeçalho ordena'
+Listas	Concluídas reunidas no fim da lista	existe		https://techcommunity.microsoft.com/blog/to-doblog/new-features-come-to-microsoft-to-do/1359840	R('ver_feitas'	'concluídas no fim'
+Listas	Compartilhar lista por link de convite	existe	pela pasta da equipe, de rede ou de um serviço já instalado	https://support.microsoft.com/en-us/todo/create-and-share-lists	R('equipe_link', 'Copiar link'	'pelo link'
+Listas	Limitar o acesso aos membros atuais	existe	pela pasta da equipe	https://support.microsoft.com/en-us/todo/create-and-share-lists	R('equipe_fechar_porta', 'Só quem já está'	'porta fechada'
+Listas	Parar de compartilhar	existe	pela pasta da equipe	https://support.microsoft.com/en-us/todo/create-and-share-lists	R('equipe_parar', 'Parar de compartilhar'	'continua com a Ana'
+Listas	Atribuir tarefa a alguém na lista compartilhada (@)	existe	pela pasta da equipe	https://techcommunity.microsoft.com/blog/to-doblog/six-tips-to-make-the-most-of-microsoft-to-do-on-windows/1578451	equipe	'chega ao Beto como dele'
+Ordenar e buscar	Ordenar por importância	existe		https://support.microsoft.com/en-us/todo/sort-and-search-in-lists	const ORD = [['importancia'	por('Importância'
+Ordenar e buscar	Ordenar por vencimento	existe		https://support.microsoft.com/en-us/todo/sort-and-search-in-lists	const ORD = [['importancia'	por('Vencimento'
+Ordenar e buscar	Ordenar por adicionada ao Meu Dia	existe		https://support.microsoft.com/en-us/todo/sort-and-search-in-lists	const ORD = [['importancia'	por('No Meu Dia'
+Ordenar e buscar	Ordenar em ordem alfabética	existe		https://support.microsoft.com/en-us/todo/sort-and-search-in-lists	const ORD = [['importancia'	por('Alfabética'
+Ordenar e buscar	Ordenar por data de criação	existe		https://support.microsoft.com/en-us/todo/sort-and-search-in-lists	const ORD = [['importancia'	por('Data de criação'
+Ordenar e buscar	Tirar a ordenação e voltar à ordem manual	existe		https://support.microsoft.com/en-us/todo/move-tasks-between-or-within-lists	R('ordem_tirar'	'volta à manual'
+Ordenar e buscar	Buscar em tarefas, etapas, etiquetas e notas	existe		https://support.microsoft.com/en-us/todo/sort-and-search-in-lists	busca em título, nota, etapas e etiquetas	await page.keyboard.type('CRACHA')
+Tarefas	Criar tarefa digitando e apertando Enter	existe		https://support.microsoft.com/en-us/todo/create-edit-delete-and-restore-tasks	'aria-label': 'Adicionar tarefa'	'entrada rápida: '
+Tarefas	Abrir o painel de detalhes	existe		https://support.microsoft.com/en-us/todo/create-edit-delete-and-restore-tasks	'aria-label': 'Detalhes'	await page.locator('.det').waitFor({ state: 'hidden' })
+Tarefas	Mudar o título no painel	existe		https://support.microsoft.com/en-us/todo/create-edit-delete-and-restore-tasks	cmd("editar"	'mudar o título'
+Tarefas	Concluir e reabrir	existe		https://support.microsoft.com/en-us/todo/using-keyboard-shortcuts-in-microsoft-to-do	R('concluir', 'Concluir'	'concluir na lista'
+Tarefas	Marcar como importante (estrela)	existe		https://support.microsoft.com/en-us/todo/add-steps-importance-notes-tags-and-categories-to-your-tasks	R('importante', 'Importante'	'estrela'
+Tarefas	Excluir tarefa	existe		https://support.microsoft.com/en-us/todo/create-edit-delete-and-restore-tasks	P('s_excluir'	'tarefa fora'
+Tarefas	Selecionar várias com Shift	existe		https://support.microsoft.com/en-us/todo/move-tasks-between-or-within-lists	e.shiftKey && S.sel.size	modifiers: ['Shift']
+Tarefas	Excluir várias de uma vez	existe		https://support.microsoft.com/en-us/todo/create-edit-delete-and-restore-tasks	P('s_excluir'	'excluir várias'
+Tarefas	Recuperar tarefa excluída	existe		https://support.microsoft.com/en-us/todo/create-edit-delete-and-restore-tasks	cmd("lixeira_restaurar"	'tarefa volta'
+Tarefas	Mover tarefas para outra lista	existe		https://support.microsoft.com/en-us/todo/move-tasks-between-or-within-lists	P('s_mover'	await par(t => t.lista === ob.id)
+Tarefas	Arrastar para mudar a posição na lista	existe		https://support.microsoft.com/en-us/todo/move-tasks-between-or-within-lists	call('mover', { tipo: 'tarefas'	'arrastar muda a posição'
+Detalhes da tarefa	Adicionar etapa	existe		https://support.microsoft.com/en-us/todo/add-steps-importance-notes-tags-and-categories-to-your-tasks	cmd("etapa_gravar"	'etapa ' + n
+Detalhes da tarefa	Concluir etapa	existe		https://support.microsoft.com/en-us/todo/add-steps-importance-notes-tags-and-categories-to-your-tasks	R('etapa_feita', 'Concluir etapa'	'etapa feita'
+Detalhes da tarefa	Contador de etapas na linha da tarefa	existe		https://support.microsoft.com/en-us/todo/add-steps-importance-notes-tags-and-categories-to-your-tasks	class: 'netapas'	hasText: '1 de 2'
+Detalhes da tarefa	Anotação na tarefa	existe		https://support.microsoft.com/en-us/todo/add-steps-importance-notes-tags-and-categories-to-your-tasks	nota_html	'texto puro acompanha'
+Detalhes da tarefa	Anotação formatada: negrito, itálico, sublinhado e lista numerada	existe		https://support.microsoft.com/en-us/todo/add-steps-importance-notes-tags-and-categories-to-your-tasks	nota_html	'formatos: ' + h
+Detalhes da tarefa	Etiqueta com # no título	existe		https://support.microsoft.com/en-us/todo/add-steps-importance-notes-tags-and-categories-to-your-tasks	#etiqueta e ! (importante)	t.etiquetas[0] === 'casa'
+Detalhes da tarefa	Clicar na etiqueta e ver todas as tarefas com ela	existe		https://support.microsoft.com/en-us/todo/add-steps-importance-notes-tags-and-categories-to-your-tasks	R('ver_etiqueta'	c('ver_etiqueta', 'trabalho')
+Detalhes da tarefa	Dar uma ou mais categorias coloridas	existe		https://support.microsoft.com/en-us/todo/add-steps-importance-notes-tags-and-categories-to-your-tasks	R('cat_por'	'duas categorias'
+Detalhes da tarefa	Categorias iguais às do e-mail sinalizado	existe		https://support.microsoft.com/en-us/todo/add-steps-importance-notes-tags-and-categories-to-your-tasks	cmd("categorias"	'categoria também na Agenda'
+Detalhes da tarefa	Anexar arquivo de qualquer tipo	existe		https://support.microsoft.com/en-us/todo/add-files-to-your-tasks	P('anexar'	anexos.length === 1, 'anexo'
+Detalhes da tarefa	Abrir ou baixar o anexo	existe		https://support.microsoft.com/en-us/todo/add-files-to-your-tasks	R('baixar_anexo', 'Baixar anexo'	'anexo volta'
+Datas, lembretes e repetição	Vence hoje	existe		https://support.microsoft.com/en-us/todo/add-due-dates-and-reminders-in-microsoft-to-do	P('s_hoje'	await c('s_hoje'); await par
+Datas, lembretes e repetição	Vence amanhã	existe		https://support.microsoft.com/en-us/todo/add-due-dates-and-reminders-in-microsoft-to-do	P('s_amanha'	await c('s_amanha'); await par
+Datas, lembretes e repetição	Vence na próxima semana (atalho pronto)	existe		https://support.microsoft.com/en-us/todo/add-due-dates-and-reminders-in-microsoft-to-do	itensPrazo	'próxima semana'
+Datas, lembretes e repetição	Escolher a data de vencimento	existe		https://support.microsoft.com/en-us/todo/add-due-dates-and-reminders-in-microsoft-to-do	par('calendar', 'Vence'	await eh('vence', '2030-01-31')
+Datas, lembretes e repetição	Lembrar em data e hora escolhidas	existe		https://support.microsoft.com/en-us/todo/add-due-dates-and-reminders-in-microsoft-to-do	par('alert', 'Lembrar'	await eh('lembrete', '2030-01-30T08:00')
+Datas, lembretes e repetição	Lembretes prontos: mais tarde hoje, amanhã, próxima semana	existe		https://support.microsoft.com/en-us/todo/add-due-dates-and-reminders-in-microsoft-to-do	itensLembrete	'lembrete pronto'
+Datas, lembretes e repetição	Aviso na hora do lembrete	existe		https://support.microsoft.com/en-us/todo/add-due-dates-and-reminders-in-microsoft-to-do	cmd("avisar_fechado"	'aviso ligado na Agenda'
+Datas, lembretes e repetição	Repetir todo dia, dias úteis, toda semana, todo mês ou todo ano	existe		https://support.microsoft.com/en-us/todo/add-due-dates-and-reminders-in-microsoft-to-do	itensRepete	'todo ano'
+Datas, lembretes e repetição	Repetição personalizada: a cada N e dias da semana	existe		https://support.microsoft.com/en-us/todo/add-due-dates-and-reminders-in-microsoft-to-do	par('arrow_repeat_all', 'Repetir'	{ freq: 'semanal', cada: 2, dias: [2] }
+Datas escritas no título	Reconhecer a data digitada no título	existe		https://support.microsoft.com/en-us/todo/smart-due-date-reminder-recognition-in-microsoft-to-do	if p == "hoje" { quando = Some(h) }	t.vence === iso(1) && t.lembrete
+Datas escritas no título	Reconhecer data e hora como lembrete	existe		https://support.microsoft.com/en-us/todo/smart-due-date-reminder-recognition-in-microsoft-to-do	x["lembrete"] = json!(format!("{d}T{t}"))	t.lembrete === iso(1) + 'T15:30'
+Datas escritas no título	Reconhecer a repetição digitada	existe		https://support.microsoft.com/en-us/todo/smart-due-date-reminder-recognition-in-microsoft-to-do	x["repete"] = json!({"freq":"semanal"	'repetição entendida'
+Datas escritas no título	Destacar o trecho reconhecido enquanto digita	existe		https://support.microsoft.com/en-us/todo/smart-due-date-reminder-recognition-in-microsoft-to-do	const pintaEco	'sem marca'
+Datas escritas no título	Desfazer o reconhecimento com Backspace	existe		https://support.microsoft.com/en-us/todo/smart-due-date-reminder-recognition-in-microsoft-to-do	Backspace logo depois do trecho marcado	'Backspace só tira a marca'
+Datas escritas no título	Botões na barra de entrada para mudar vencimento, lembrete e repetição	existe		https://support.microsoft.com/en-us/todo/smart-due-date-reminder-recognition-in-microsoft-to-do	botaoE('e_prazo'	'botões da entrada: '
+Datas escritas no título	Opção de desligar o reconhecimento	existe		https://support.microsoft.com/en-us/todo/smart-due-date-reminder-recognition-in-microsoft-to-do	S.cfg.entender	'desligado'
+Datas escritas no título	Opção de manter ou tirar a data do título	existe		https://support.microsoft.com/en-us/todo/smart-due-date-reminder-recognition-in-microsoft-to-do	R('opcoes'	'título inteiro'
+Imprimir	Imprimir a lista ou salvar em PDF	existe		https://support.microsoft.com/en-us/todo/printing-lists-in-microsoft-to-do	R('imprimir'	hasText: 'Mala' }).waitFor()
+Imprimir	Escolher se imprime as etapas	existe		https://support.microsoft.com/en-us/todo/printing-lists-in-microsoft-to-do	Imprimir as etapas	v('Meias', false)
+Imprimir	Escolher se imprime as anotações	existe		https://support.microsoft.com/en-us/todo/printing-lists-in-microsoft-to-do	Imprimir as anotações	v('casaco', false)
+Menus de contexto	Botão direito na tarefa	existe		https://support.microsoft.com/en-us/todo/create-edit-delete-and-restore-tasks	C.comMenu(d	M('Meu Dia')
+Menus de contexto	Botão direito na lista da barra lateral (duplicar, imprimir)	existe		https://support.microsoft.com/en-us/todo/duplicating-lists-on-windows-and-web	export const menuLista	'duplicar pelo menu'
+Menus de contexto	Botão direito no grupo de listas (renomear, desagrupar)	existe		https://support.microsoft.com/en-us/todo/organize-your-lists	export const menuGrupo	'renomear grupo'
+Atalhos	Ctrl+N: nova tarefa	existe		https://support.microsoft.com/en-us/todo/using-keyboard-shortcuts-in-microsoft-to-do	R('nova_tarefa'	press('Control+n')
+Atalhos	Ctrl+L: nova lista	existe		https://support.microsoft.com/en-us/todo/using-keyboard-shortcuts-in-microsoft-to-do	R('nova_lista'	press('Control+l')
+Atalhos	Ctrl+T: pôr no Meu Dia	existe		https://support.microsoft.com/en-us/todo/using-keyboard-shortcuts-in-microsoft-to-do	P('s_meudia'	'Ctrl+T'
+Atalhos	Ctrl+D: concluir	existe		https://support.microsoft.com/en-us/todo/using-keyboard-shortcuts-in-microsoft-to-do	P('s_concluir'	'Ctrl+D'
+Atalhos	Ctrl+F: buscar	existe		https://support.microsoft.com/en-us/todo/using-keyboard-shortcuts-in-microsoft-to-do	R('buscar'	press('Control+f')
+Atalhos	Ctrl+V: colar	existe		https://support.microsoft.com/en-us/todo/using-keyboard-shortcuts-in-microsoft-to-do	R('colar'	'colar vira tarefas'
+Atalhos	Ctrl+R: sincronizar	existe	pela pasta da equipe	https://support.microsoft.com/en-us/todo/using-keyboard-shortcuts-in-microsoft-to-do	R('equipe_sinc', 'Sincronizar agora'	'Tudo em dia'
+Atalhos	Ctrl+1: barra lateral compacta	existe		https://support.microsoft.com/en-us/todo/using-keyboard-shortcuts-in-microsoft-to-do	R('compacta'	body.compacta
+Atalhos	Ctrl+B, Ctrl+I, Ctrl+U na anotação	existe		https://support.microsoft.com/en-us/todo/add-steps-importance-notes-tags-and-categories-to-your-tasks	nota_html	press('Control+b')
+Configurações	Tarefa nova no começo ou no fim da lista	existe		https://techcommunity.microsoft.com/blog/to-doblog/new-features-come-to-microsoft-to-do/1359840	R('opcoes'	'nova no fim'
+Configurações	Tarefa com estrela sobe para o topo	existe		https://techcommunity.microsoft.com/blog/to-doblog/new-features-come-to-microsoft-to-do/1359840	R('opcoes'	'estrela sobe'
+Configurações	Confirmar antes de excluir	existe		https://support.microsoft.com/en-us/todo/create-edit-delete-and-restore-tasks	R('opcoes'	'sem pergunta'
+Configurações	Ligar e desligar menus de contexto	existe		https://support.microsoft.com/en-us/todo/duplicating-lists-on-windows-and-web	!S.cfg.menus	'menus desligados'
+Configurações	Ligar e desligar listas inteligentes	existe		https://techcommunity.microsoft.com/blog/to-doblog/new-features-come-to-microsoft-to-do/1359840	S.cfg.fora	opc('E-mails sinalizados', false)
+Configurações	Som ao concluir	existe		https://techcommunity.microsoft.com/discussions/to-do/microsoft-to-do-problems-with-the-bell-sound/2264104	R('opcoes'	window.sons === 2
+Configurações	Tema: do sistema, claro ou escuro	existe		https://support.microsoft.com/en-us/office/using-microsoft-to-do-in-dark-mode-ea4ff60c-6fdf-4685-a761-1ab53e6c2c39	C.shell(	'tema guardado'
+Configurações	Número de pendências no ícone da barra de tarefas	existe		https://techcommunity.microsoft.com/blog/to-doblog/six-tips-to-make-the-most-of-microsoft-to-do-on-windows/1578451	cmd("emblema"	'número no ícone ' + n
+Configurações	Fixar na barra de tarefas pelas configurações	existe	cria o atalho na área de trabalho ou no menu Iniciar; o Windows só deixa a própria pessoa fixar na barra, e o diálogo diz como	https://techcommunity.microsoft.com/blog/to-doblog/six-tips-to-make-the-most-of-microsoft-to-do-on-windows/1578451	R('fixar'	'atalho de verdade'
+Contas e integrações	Sincronizar as tarefas com o Outlook	existe	a Agenda e o Tarefas usam a mesma lista na mesma máquina; não há conta de fora para sincronizar	https://support.microsoft.com/en-us/office/using-microsoft-to-do-with-outlook-tasks-c7a0253d-b8cc-4054-b94b-c194e0e5308a	cmd("avisar_fechado"	'concluída na Agenda'
+Contas e integrações	Tarefas do Planner dentro do To Do	existe		https://support.microsoft.com/en-us/planner/see-planner-tasks-in-microsoft-to-do	cmd("atribuidas"	'concluído no Planos'
+Contas e integrações	Avisos de mudança em lista compartilhada	existe	pela pasta da equipe	https://support.microsoft.com/en-us/todo/get-notifications-for-shared-lists	R('equipe_avisos', 'Avisos da equipe'	getByText('Beto mudou')

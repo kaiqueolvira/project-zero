@@ -1,0 +1,630 @@
+Arquivo	Novo desenho em branco	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	't:paisagem:	Ofício deitado em branco
+Arquivo	Novo a partir de modelo, com busca e categorias	existe		https://support.microsoft.com/en-us/visio/featured-visio-templates-and-diagrams	Unidade de medida	desenho novo em polegadas
+Arquivo	Novo a partir de desenho existente	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	novo-de	novo sem nome com o conteúdo
+Arquivo	Abrir desenho	existe	.vsdx e formatos do item de importação	https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'Procurar na biblioteca'	'abrir na tela'
+Arquivo	Arquivos recentes	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	PREF.recN	fixado em cima
+Arquivo	Salvar	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'Salvar sozinho'	true, 'salvar')
+Arquivo	Salvar como	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'vstx'	visio.template.main
+Arquivo	Recuperação automática	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	recuperar	volta o que não foi salvo
+Arquivo	Fechar	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	beforeunload	avisa só quando há algo por salvar
+Arquivo	Propriedades do documento	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'empresa'	propriedades voltam
+Arquivo	Remover informações pessoais e ocultas	existe		https://support.microsoft.com/fr-fr/office/collab-files/remove-hidden-data-and-personal-information-by-inspecting-documents-presentations-or-workbooks?ad=fr&correlationid=58a53e7b-1a17-4905-abc2-4432f9ab853c&ocmsassetid=ha010037593&rs=fr-fr&ui=fr-fr	limpar-info	autor, comentários, ocultas e origem saem
+Arquivo	Reduzir o tamanho do arquivo	existe		https://support.microsoft.com/en-us/office/reduce-the-size-of-a-visio-file-5f7af540-4fb8-4ec7-80a2-92bd7749e714	['img-compactar', 'Compactar imagens…'	'compactar aplica o corte'
+Arquivo	Verificador de compatibilidade	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	compat-diag	CAD perde os dados
+Arquivo	Somente leitura e proteção do documento	existe		https://support.microsoft.com/en-us/visio/prevent-changes-to-a-visio-file	proteger-doc	estêncil não mudou
+Arquivo	Compartilhar e coautoria	2fase	depende de contas e servidor	https://support.microsoft.com/en-us/office/work-together-on-visio-drawings-413c0b5a-0d52-4ace-af85-8b9bf115bbbf		
+Arquivo	Publicar no SharePoint	2fase	depende de servidor	https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds		
+Arquivo	Enviar por e-mail	2fase	anexar cópia; depende do programa de e-mail ou de conta	https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds		
+Imprimir	Imprimir com visualização	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	verPdf('Imprimir'	passo('imprime'
+Imprimir	Imprimir desenho grande em várias folhas	existe	blocos quando a página é maior que o papel	https://support.microsoft.com/en-us/office/reduce-or-enlarge-a-drawing-when-you-print-it-5adf808d-4c0c-494c-bf89-13930bb4274e	Folhas na largura	'uma página em 4 folhas: '
+Imprimir	Ajustar a N folhas na largura e na altura	existe		https://support.microsoft.com/en-us/office/reduce-or-enlarge-a-drawing-when-you-print-it-5adf808d-4c0c-494c-bf89-13930bb4274e	Folhas na largura	'uma página em 4 folhas: '
+Imprimir	Reduzir ou ampliar a impressão por porcentagem	existe		https://support.microsoft.com/en-us/office/reduce-or-enlarge-a-drawing-when-you-print-it-5adf808d-4c0c-494c-bf89-13930bb4274e	name: 'escala'	metade do tamanho na folha: 
+Imprimir	Centralizar na horizontal e na vertical	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	name: 'centroV'	centralizar muda por sentido: 
+Imprimir	Imprimir linhas de grade	existe		https://support.microsoft.com/en-US/Visio/print-gridlines	D.impressao	grade na folha
+Imprimir	Cabeçalho e rodapé	existe		https://support.microsoft.com/en-US/Visio/add-a-header-or-footer-in-visio	cabEsq	esquerda, centro e direita
+Imprimir	Formatar cabeçalho e rodapé	existe		https://support.microsoft.com/en-us/visio/format-footers-and-headers-in-visio	margem	tamanho e cor
+Imprimir	Papel da impressora separado do tamanho da página	existe	tamanho, orientação e margens do papel	https://support.microsoft.com/en-us/visio/change-the-drawing-page-or-printer-paper-size	'papel'	'papel em pé'
+Exportar	Desenho do Visio (.vsdx)	existe		https://learn.microsoft.com/en-us/office/client-developer/visio/introduction-to-the-visio-file-formatvsdx	vsdx::	propriedades voltam
+Exportar	Modelo (.vstx)	existe		https://learn.microsoft.com/en-us/office/client-developer/visio/introduction-to-the-visio-file-formatvsdx	'vstx'	visio.template.main
+Exportar	Estêncil (.vssx)	existe		https://learn.microsoft.com/en-us/office/client-developer/visio/introduction-to-the-visio-file-formatvsdx	'vssx'	visio.stencil.main
+Exportar	Arquivo com macros (.vsdm, .vssm, .vstm)	existe		https://learn.microsoft.com/en-us/office/client-developer/visio/introduction-to-the-visio-file-formatvsdx	vbaProject	macro volta igual ao regravar
+Exportar	Desenho do Visio 2003-2010 (.vsd)	inviavel	formato binário fechado, sem especificação publicada: gravar às cegas geraria arquivo que o Visio pode recusar. Abrir .vsd funciona, e para o Visio 2003 a 2010 dá para salvar em .vdx, que ele abre	https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds		
+Exportar	PDF	existe	páginas escolhidas, vetorial, com links	https://support.microsoft.com/en-us/visio/save-a-visio-diagram-as-a-graphic-or-image-file	'exportar-' + f	'PDF com texto e link: '
+Exportar	XPS	existe		https://support.microsoft.com/en-us/visio/visio-desktop-mcp/visio-desktop-mcp-tools-and-capabilities	['xps', 'XPS', 'document']	await sai('xps')
+Exportar	PNG	existe	resolução, tamanho e fundo transparente	https://support.microsoft.com/en-us/visio/save-a-visio-diagram-as-a-graphic-or-image-file	'exportar-' + f	'só a seleção, transparente: '
+Exportar	JPG	existe		https://support.microsoft.com/en-us/visio/save-a-visio-diagram-as-a-graphic-or-image-file	label: 'Cor do fundo'	passo('imagem'
+Exportar	SVG	existe		https://support.microsoft.com/en-us/visio/save-a-visio-diagram-as-a-graphic-or-image-file	"svg" => um(i)?.into_bytes()	' ida e volta mantém os textos'
+Exportar	EMF	existe		https://support.microsoft.com/en-us/visio/save-a-visio-diagram-as-a-graphic-or-image-file	['emf', 'EMF (vetorial)'	for (const f of ['emf', 'wmf'])
+Exportar	TIFF	existe		https://support.microsoft.com/en-us/visio/visio-desktop-mcp/visio-desktop-mcp-tools-and-capabilities	['tif', 'TIFF'	[['tif', 'TIFF'], ['bmp', 'BMP']
+Exportar	GIF	existe		https://support.microsoft.com/en-us/visio/visio-desktop-mcp/visio-desktop-mcp-tools-and-capabilities	['gif', 'GIF'	[['tif', 'TIFF'], ['bmp', 'BMP']
+Exportar	BMP	existe		https://support.microsoft.com/en-us/visio/visio-desktop-mcp/visio-desktop-mcp-tools-and-capabilities	['bmp', 'BMP'	[['tif', 'TIFF'], ['bmp', 'BMP']
+Exportar	Opções de saída de imagem	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.applicationsettings	tif::MODOS	passo('tiff'
+Exportar	Página da Web (.htm)	existe		https://support.microsoft.com/en-US/Visio/save-a-drawing-as-a-web-page-htm-file	BUSCA_WEB	acha pelo dado, sem acento
+Exportar	AutoCAD (.dwg)	falta	depende do sim do dono para usar a biblioteca de DWG	https://support.microsoft.com/en-us/visio/open-insert-convert-and-save-dwg-and-dxf-autocad-drawings		
+Exportar	AutoCAD Interchange (.dxf)	existe		https://support.microsoft.com/en-us/visio/open-insert-convert-and-save-dwg-and-dxf-autocad-drawings	"dxf" => dxf::grava(&d, i)?	'dxf completo'
+Exportar	Processo para Word	existe		https://support.microsoft.com/en-us/office/document-visio-process-diagrams-in-word-48073f4f-c6d4-4cc0-b9ae-3cb65e2ee158	document	dados em tabela e títulos de verdade
+Exportar	Trechos de slide para PowerPoint	existe		https://support.microsoft.com/en-us/visio/compare-visio-versions-and-features	trechos	ordem dos trechos
+Exportar	Dados da forma para banco de dados	existe		https://support.microsoft.com/en-gb/office/export-shape-data-to-a-database-be4ab198-4f2f-43d0-8ed1-62985e2fedc1	banco-gravar	linhas no banco, com número
+Importar	.vsdx, .vssx e .vstx	existe		https://learn.microsoft.com/en-us/office/client-developer/visio/introduction-to-the-visio-file-formatvsdx	'vstm'	abrir .vssx mostra as formas
+Importar	.vsd, .vss e .vst (binário antigo)	existe	abre .vsd, .vss e .vst; o texto, as formas e os conectores viram desenho editável	https://learn.microsoft.com/en-us/office/client-developer/visio/introduction-to-the-visio-file-formatvsdx	'importar'	cad-vsd
+Importar	.vdx, .vsx e .vtx (XML antigo)	existe		https://learn.microsoft.com/en-us/office/client-developer/visio/introduction-to-the-visio-file-formatvsdx	'vtx', 'vsd'	estêncil antigo abre com as formas
+Importar	SVG como formas	existe		https://support.microsoft.com/en-us/visio/import-or-insert-graphics-into-visio-drawings?ui=en-us&rs=en-us&ad=us	pub fn de_svg(d: &[u8])	' ida e volta mantém os textos'
+Importar	EMF e WMF	existe		https://support.microsoft.com/en-us/visio/import-or-insert-graphics-into-visio-drawings?ui=en-us&rs=en-us&ad=us	imagem-vetorial	 vira imagem
+Importar	Desenho DWG ou DXF como objeto na página	parcial	DXF entra como objeto ou como formas, com escala e camadas; sem DWG	https://support.microsoft.com/en-us/visio/open-insert-convert-and-save-dwg-and-dxf-autocad-drawings	cad-inserir	CAD num objeto só
+Importar	Converter objetos CAD em formas	existe		https://support.microsoft.com/en-us/visio/open-insert-convert-and-save-dwg-and-dxf-autocad-drawings	cad-converter	converte só a camada pedida e apaga o original dela
+Importar	Converter vários arquivos DWG de uma vez	falta	com DXF funciona; DWG depende do sim do dono para usar a biblioteca de DWG	https://support.microsoft.com/en-us/visio/convert-multiple-autocad-drawings		
+Importar	Mostrar ou ocultar camadas do desenho CAD	existe		https://support.microsoft.com/en-US/Visio/hide-or-show-layers-in-an-autocad-drawing	cad-camadas	camada oculta
+Página Inicial: Área de Transferência	Recortar, copiar e colar	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'recortar'	'colar objeto'
+Página Inicial: Área de Transferência	Colar especial	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	['colar-esp', 'Colar especial…'	'colar como imagem'
+Página Inicial: Área de Transferência	Duplicar	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'duplicar'	'duplicar')
+Página Inicial: Área de Transferência	Colar no local clicado	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'colar-aqui'	cola no ponto clicado
+Página Inicial: Área de Transferência	Pincel de formatação	existe	copia só o visual, não os dados	https://support.microsoft.com/en-US/Visio/copy-the-fill-and-formatting-from-one-shape-to-another	'pincel'	'copiar formato'
+Página Inicial: Área de Transferência	Desfazer e refazer vários passos	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	['desfazer-varios', 'Desfazer vários passos…'	'desfaz dois passos'
+Página Inicial: Área de Transferência	Repetir a última ação	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	['repetir', 'Repetir a última ação'	'repetir a última ação em outra forma'
+Página Inicial: Fonte	Fonte e tamanho	existe		https://support.microsoft.com/en-us/office/format-text-in-a-visio-drawing-0f6befc2-feb2-4ee3-bf2a-ac8b3d293763	dl-fontes	run('fonte'), 'Georgia', 'fonte'
+Página Inicial: Fonte	Aumentar e diminuir o tamanho	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'fonte-maior'	'fonte maior'
+Página Inicial: Fonte	Negrito	existe		https://support.microsoft.com/en-us/office/format-text-in-a-visio-drawing-0f6befc2-feb2-4ee3-bf2a-ac8b3d293763	'neg', 'Negrito'	'negrito só no trecho'
+Página Inicial: Fonte	Itálico	existe		https://support.microsoft.com/en-us/office/format-text-in-a-visio-drawing-0f6befc2-feb2-4ee3-bf2a-ac8b3d293763	'ita', 'Itálico'	'itálico por atalho'
+Página Inicial: Fonte	Sublinhado e sublinhado duplo	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'sub-duplo'	['sub-duplo', 'sub', 'duplo']
+Página Inicial: Fonte	Tachado e tachado duplo	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	['tac-duplo', 'Tachado duplo'	'tachado duplo'
+Página Inicial: Fonte	Cor do texto	existe		https://support.microsoft.com/en-us/office/format-text-in-a-visio-drawing-0f6befc2-feb2-4ee3-bf2a-ac8b3d293763	'cor-fonte'	'cor da fonte do tema'
+Página Inicial: Fonte	Subscrito e sobrescrito	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'sobrescrito'	['sobrescrito', 'pos', 30]
+Página Inicial: Fonte	Maiúsculas e versalete	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	['versalete', 'Versalete'	'versalete muda o desenho'
+Página Inicial: Fonte	Caixa Texto: escala, espaçamento e transparência de caracteres	existe		https://support.microsoft.com/en-us/office/format-text-in-a-visio-drawing-0f6befc2-feb2-4ee3-bf2a-ac8b3d293763	['caixa-fonte', 'Fonte…'	'caixa Fonte aplica tudo'
+Página Inicial: Parágrafo	Alinhar à esquerda, centro, direita e justificar	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'al-just'	['al-just', 'j']
+Página Inicial: Parágrafo	Alinhar ao topo, meio e base do bloco	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'v-meio'	['v-meio', 'meio']
+Página Inicial: Parágrafo	Marcadores	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	['marc-cor', 'Personalizar'	'a imagem aparece como marcador'
+Página Inicial: Parágrafo	Aumentar e diminuir recuo	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'nivel-mais'	'aumentar nível'
+Página Inicial: Parágrafo	Espaçamento entre parágrafos e linhas	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'paragrafo'	'opções de parágrafo'
+Página Inicial: Parágrafo	Tabulações	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	['tabulacoes', 'Tabulações…'	'pontos de preenchimento até o número'
+Página Inicial: Parágrafo	Margens e fundo do bloco de texto	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'txt-fundo'	o fundo do texto aparece no desenho
+Página Inicial: Parágrafo	Girar texto 90 graus	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'dir-90'	['dir-90', 'v90']
+Página Inicial: Parágrafo	Texto vertical	existe		https://support.microsoft.com/en-us/visio/format-existing-text-as-vertical-text	['txt-empilhado', 'Letras empilhadas'	'uma letra embaixo da outra'
+Página Inicial: Ferramentas	Ponteiro	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'ponteiro'	null, 'ponteiro')
+Página Inicial: Ferramentas	Conector	existe	arrastar entre formas cola as pontas	https://support.microsoft.com/en-us/visio/edit-connector-lines-arrows-or-points	'conectar'	'conector de forma a forma'
+Página Inicial: Ferramentas	Texto	existe	cria caixa ou edita o texto da forma	https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'caixa-texto'	'digitar em caixa de texto'
+Página Inicial: Ferramentas	Bloco de texto: mover, girar e dimensionar o texto	existe		https://support.microsoft.com/en-au/office/add-edit-move-or-rotate-text-in-visio-11027d0c-c576-4112-8b09-f55b1c32928f	bloco-texto	mover o bloco não move a forma
+Página Inicial: Ferramentas	Ponto de conexão	existe		https://support.microsoft.com/en-us/visio/edit-connector-lines-arrows-or-points	['ponto-novo', 'Adicionar ponto de conexão'	'adicionar ponto'
+Página Inicial: Ferramentas	Retângulo	existe		https://support.microsoft.com/en-US/Visio/draw-a-shape-in-visio	['des-retangulo', 'Desenhar retângulo'	['des-retangulo', 'Control+8', 'rect']
+Página Inicial: Ferramentas	Elipse	existe		https://support.microsoft.com/en-US/Visio/draw-a-shape-in-visio	['des-elipse', 'Desenhar elipse'	['des-elipse', 'Control+9', 'ellipse']
+Página Inicial: Ferramentas	Linha	existe		https://support.microsoft.com/en-US/Visio/draw-a-shape-in-visio	'linha-seta'	['linha', 'rota'], ['linha-seta']
+Página Inicial: Ferramentas	Forma livre	existe		https://support.microsoft.com/en-US/Visio/draw-a-shape-in-visio	livre-opcoes	precisão baixa e suavidade alta: menos pontos e curvas
+Página Inicial: Ferramentas	Arco	existe		https://support.microsoft.com/en-US/Visio/draw-a-shape-in-visio	'arco'	Ctrl+7: arco de um canto ao outro
+Página Inicial: Ferramentas	Lápis	existe		https://support.microsoft.com/en-US/Visio/draw-a-shape-in-visio	'lapis'	o lápis faz arco quando o traço é curvo
+Página Inicial: Ferramentas	Fechar forma aberta para receber preenchimento	existe		https://support.microsoft.com/en-US/Visio/draw-a-shape-in-visio	forma-fechar	fechar forma aberta dá preenchimento
+Página Inicial: Ferramentas	Adicionar, mover e apagar vértices	existe		https://support.microsoft.com/en-US/Visio/draw-a-shape-in-visio	vertice-novo	Alt+clique apaga o vértice
+Página Inicial: Estilos de Forma	Estilos rápidos	existe	galeria que segue o tema	https://support.microsoft.com/en-us/visio/format-a-shape-in-visio	'estilo-forma'	'estilo rápido'
+Página Inicial: Estilos de Forma	Preenchimento sólido	existe		https://support.microsoft.com/en-us/visio/format-a-shape-in-visio	'preenche'	'preenchimento'
+Página Inicial: Estilos de Forma	Preenchimento em gradiente	existe		https://support.microsoft.com/en-us/visio/format-a-shape-in-visio	'pre-grad'	['grad', 45], 'gradiente'
+Página Inicial: Estilos de Forma	Preenchimento com padrão	existe		https://support.microsoft.com/en-us/visio/format-a-shape-in-visio	'pre-padrao'	'xadrez', 'padrão'
+Página Inicial: Estilos de Forma	Transparência do preenchimento e da linha	existe		https://support.microsoft.com/en-us/visio/format-a-shape-in-visio	['pre-transp', 'Transparência do preenchimento…'	'só o preenchimento fica transparente: '
+Página Inicial: Estilos de Forma	Linha: cor, espessura e tracejado	existe		https://support.microsoft.com/en-us/visio/format-a-shape-in-visio	'contorno'	'espessura ' + w
+Página Inicial: Estilos de Forma	Pontas de linha e setas	existe		https://support.microsoft.com/en-us/visio/edit-connector-lines-arrows-or-points	'ponta-tam'	a ponta do fim cresce
+Página Inicial: Estilos de Forma	Arredondar cantos	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'cantos'	arredondar os quatro cantos
+Página Inicial: Estilos de Forma	Sombra	existe		https://support.microsoft.com/en-us/visio/format-a-shape-in-visio	'sombra-'	'sombra ' + k
+Página Inicial: Estilos de Forma	Reflexo	existe		https://support.microsoft.com/en-us/visio/format-a-shape-in-visio	'reflexo'	['reflexo', [35, 60, 90, 0]]
+Página Inicial: Estilos de Forma	Brilho	existe		https://support.microsoft.com/en-us/visio/format-a-shape-in-visio	'brilho'	['brilho', [5, 11, 18, 0]]
+Página Inicial: Estilos de Forma	Efeito 3D	existe		https://support.microsoft.com/en-us/visio/format-a-shape-in-visio	'r3-opcoes'	'a lateral aparece na cor pedida'
+Página Inicial: Estilos de Forma	Painel Formatar Forma	existe		https://support.microsoft.com/en-us/visio/format-a-shape-in-visio	'painel-formatar'	'painel: largura'
+Página Inicial: Estilos de Forma	Estilos nomeados de texto, linha e preenchimento	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	estilo-definir	redefinir o estilo atualiza quem o usa
+Página Inicial: Organizar	Alinhar à esquerda, centro e direita	existe	alinha pela borda do conjunto ou pela página, não pela forma principal	https://support.microsoft.com/en-us/visio/align-and-position-shapes-in-a-diagram	['alinhar-' + k, r, i	'alinhar ' + k
+Página Inicial: Organizar	Alinhar acima, no meio e abaixo	existe		https://support.microsoft.com/en-us/visio/align-and-position-shapes-in-a-diagram	['alinhar-' + k, r, i	['topo', 'meio', 'base']
+Página Inicial: Organizar	Distribuir na horizontal e na vertical	existe		https://support.microsoft.com/en-us/visio/align-and-position-shapes-in-a-diagram	['dist-opcoes', 'Distribuir…'	'distribuir pelo lado esquerdo'
+Página Inicial: Organizar	Distribuir criando guias	existe		https://support.microsoft.com/en-us/visio/align-and-position-shapes-in-a-diagram	['dist-opcoes', 'Distribuir…'	'cria as guias'
+Página Inicial: Organizar	Alinhar e espaçar automaticamente	existe		https://support.microsoft.com/en-us/visio/align-and-position-shapes-in-a-diagram	'auto-alinhar'	passo('espaco'
+Página Inicial: Organizar	Alinhar automaticamente	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'auto-alinhar'	'alinhar e espaçar'
+Página Inicial: Organizar	Espaçar automaticamente	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	['espacar', 'Espaçar automaticamente'	'espaçar deixa 2 cm entre as colunas'
+Página Inicial: Organizar	Opções de espaçamento	existe		https://support.microsoft.com/en-us/visio/align-and-position-shapes-in-a-diagram	['espacar-opcoes', 'Opções de espaçamento'	'espaçar deixa 2 cm entre as colunas'
+Página Inicial: Organizar	Evitar quebras de página ao organizar	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	['quebra-fugir', 'Tirar formas de cima das quebras'	'sai de cima da quebra de página'
+Página Inicial: Organizar	Girar 90 graus à direita e à esquerda	existe		https://support.microsoft.com/en-us/visio/select-move-resize-and-rotate-shapes	'girar-d'	'girar o grupo'
+Página Inicial: Organizar	Girar pela alça, com ângulo livre	existe		https://support.microsoft.com/en-us/visio/select-move-resize-and-rotate-shapes	if (h === 'rot') return rotaciona	'alça gira'
+Página Inicial: Organizar	Inverter na horizontal e na vertical	existe		https://support.microsoft.com/pt-br/topic/virar-ou-inverter-uma-forma-eb6e6348-f1e1-4229-b711-09a42ad8e02c	'virar-h'	'inverter')
+Página Inicial: Organizar	Girar ou inverter o diagrama inteiro	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	['dg-virar-h', 'Inverter o diagrama na horizontal'	'girar à direita põe a linha em coluna'
+Página Inicial: Organizar	Trazer para frente e avançar	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'frente'	'trazer para a frente'
+Página Inicial: Organizar	Enviar para trás e recuar	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'recuar'	'enviar para trás'
+Página Inicial: Organizar	Agrupar e desagrupar	existe		https://support.microsoft.com/en-us/visio/group-or-ungroup-shapes-in-visio	'agrupar'	'desagrupar')
+Página Inicial: Organizar	Adicionar ao grupo e remover do grupo	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	['grupo-por', 'Adicionar ao grupo'	'adicionar ao grupo'
+Página Inicial: Organizar	Selecionar forma dentro do grupo	existe		https://support.microsoft.com/en-us/visio/group-or-ungroup-shapes-in-visio	C.grupo	dois cliques entram no grupo
+Página Inicial: Organizar	Converter objeto em grupo	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	['grupo-virar', 'Converter em grupo'	imagem vira grupo
+Página Inicial: Edição	Localizar	existe		https://support.microsoft.com/en-us/visio/find-and-replace-text-in-visio	'procurar-tudo'	acha no texto, no nome e nos dados
+Página Inicial: Edição	Substituir texto	existe		https://support.microsoft.com/en-us/visio/find-and-replace-text-in-visio	'procurar-tudo'	palavra inteira
+Página Inicial: Edição	Alterar forma	existe	troca mantendo posição, conexões, texto, formato e dados	https://support.microsoft.com/en-us/visio/replace-one-shape-with-another	'trocar-forma'	'trocar forma'
+Página Inicial: Edição	Selecionar tudo	existe		https://support.microsoft.com/pt-br/topic/ferramentas-de-sele%C3%A7%C3%A3o-de-formas-812c8f5a-e7c4-40ed-82f0-c796916878b3	'selecionar-tudo'	'selecionar tudo'
+Página Inicial: Edição	Seleção por área	existe		https://support.microsoft.com/pt-br/topic/ferramentas-de-sele%C3%A7%C3%A3o-de-formas-812c8f5a-e7c4-40ed-82f0-c796916878b3	seleciona(	2, 'laço'
+Página Inicial: Edição	Seleção por laço	existe		https://support.microsoft.com/pt-br/topic/ferramentas-de-sele%C3%A7%C3%A3o-de-formas-812c8f5a-e7c4-40ed-82f0-c796916878b3	['laco', 'Seleção por laço'	'laço pega só o que está dentro'
+Página Inicial: Edição	Selecionar por tipo	existe	forma, conector, grupo, camada etc.	https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'selecionar-tipo'	'selecionar por tipo'
+Camadas	Criar, renomear e excluir camada	existe		https://support.microsoft.com/en-us/office/add-a-layer-adcb61d3-5e8b-431e-bb9d-4a35eae28e48	'camada-nova'	camada renomeada
+Camadas	Atribuir formas a uma ou mais camadas	existe		https://support.microsoft.com/en-us/office/use-layers-to-set-properties-for-multiple-shapes-e61f432b-998c-461a-b99c-c6fbcc5c62e5	['camada-varias', 'Várias camadas'	'forma em duas camadas'
+Camadas	Visível	existe		https://support.microsoft.com/en-us/office/use-layers-to-set-properties-for-multiple-shapes-e61f432b-998c-461a-b99c-c6fbcc5c62e5	'camadas'	'camada escondida some'
+Camadas	Imprimir	existe		https://support.microsoft.com/en-us/office/use-layers-to-set-properties-for-multiple-shapes-e61f432b-998c-461a-b99c-c6fbcc5c62e5	imp && c["imprime"] == false	a outra sai
+Camadas	Ativa	existe	formas novas entram nela	https://support.microsoft.com/en-us/office/use-layers-to-set-properties-for-multiple-shapes-e61f432b-998c-461a-b99c-c6fbcc5c62e5	camAtiva	'forma nova vai para a camada ativa'
+Camadas	Bloquear	existe		https://support.microsoft.com/en-us/visio/lock-or-unlock-a-layer	'camadas'	'camada travada não seleciona'
+Camadas	Ajustar e colar	existe		https://support.microsoft.com/en-us/office/use-layers-to-set-properties-for-multiple-shapes-e61f432b-998c-461a-b99c-c6fbcc5c62e5	'camada-ajuste'	não cola na camada
+Camadas	Cor da camada	existe		https://support.microsoft.com/en-us/office/use-layers-to-set-properties-for-multiple-shapes-e61f432b-998c-461a-b99c-c6fbcc5c62e5	['camada-cor-transp', 'Transparência da camada'	'transparência da camada'
+Camadas	Remover camadas sem uso	existe		https://support.microsoft.com/en-us/office/use-layers-to-set-properties-for-multiple-shapes-e61f432b-998c-461a-b99c-c6fbcc5c62e5	['camada-limpar', 'Remover camadas sem uso'	'camada sem uso sai'
+Inserir	Nova página em branco	existe		https://support.microsoft.com/en-us/office/add-a-new-page-in-visio-46ac5427-ebfd-4082-9755-fdf9968069d3	'pg-nova'	'página nova'
+Inserir	Nova página de plano de fundo	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'pg-fundo'	'página de fundo'
+Inserir	Duplicar página	existe		https://support.microsoft.com/en-us/office/add-a-new-page-in-visio-46ac5427-ebfd-4082-9755-fdf9968069d3	'pg-duplicar'	'duplicar página'
+Inserir	Imagem do computador	existe		https://support.microsoft.com/en-us/visio/insert-pictures-into-a-visio-diagram?redirectSourcePath=%252fen-ie%252farticle%252fadd-and-modify-a-picture-in-visio-online-2b658fd9-57ea-4824-a459-21d4eac74d0e&ui=en-US&rs=en-US&ad=US	'imagem'	'inserir imagem'
+Inserir	Imagens online	2fase	depende de serviço de busca na internet	https://support.microsoft.com/en-us/visio/insert-pictures-into-a-visio-diagram?redirectSourcePath=%252fen-ie%252farticle%252fadd-and-modify-a-picture-in-visio-online-2b658fd9-57ea-4824-a459-21d4eac74d0e&ui=en-US&rs=en-US&ad=US		
+Inserir	Ícones	existe		https://support.microsoft.com/en-us/visio/insert-pictures-into-a-visio-diagram?redirectSourcePath=%252fen-ie%252farticle%252fadd-and-modify-a-picture-in-visio-online-2b658fd9-57ea-4824-a459-21d4eac74d0e&ui=en-US&rs=en-US&ad=US	'icones-diag'	dois ícones na página
+Inserir	Banco de imagens, pessoas recortadas e adesivos	2fase	acervo é um serviço on-line	https://support.microsoft.com/en-us/visio/insert-pictures-into-a-visio-diagram?redirectSourcePath=%252fen-ie%252farticle%252fadd-and-modify-a-picture-in-visio-online-2b658fd9-57ea-4824-a459-21d4eac74d0e&ui=en-US&rs=en-US&ad=US		
+Inserir	Desenho CAD	parcial	DXF entra com escala e camadas; DWG depende do sim do dono para usar a biblioteca de DWG	https://support.microsoft.com/en-us/visio/open-insert-convert-and-save-dwg-and-dxf-autocad-drawings	cad-inserir	CAD num objeto só
+Inserir	Contêiner	existe		https://support.microsoft.com/en-us/visio/clarify-the-structure-of-diagrams-by-using-containers-and-lists	'rec-e-' + k	'estilo do recipiente'
+Inserir	Texto explicativo ligado à forma	existe		https://support.microsoft.com/en-us/visio/annotate-a-diagram-by-using-callouts	'texto-explicativo'	o bico toca a forma
+Inserir	Conector	existe		https://support.microsoft.com/en-us/visio/add-connectors-between-visio-shapes	'conector-seta'	'conector gruda nas duas formas'
+Inserir	Hiperlink para página ou forma deste arquivo	existe		https://support.microsoft.com/en-us/office/add-or-remove-a-hyperlink-in-a-visio-drawing-271fb2a8-4081-47db-a333-487315c05085	['link-forma', 'Link para uma forma'	'o link leva à forma'
+Inserir	Hiperlink para outro arquivo	existe		https://support.microsoft.com/en-us/office/add-or-remove-a-hyperlink-in-a-visio-drawing-271fb2a8-4081-47db-a333-487315c05085	['link-arquivo', 'Link para outro arquivo'	'link para arquivo'
+Inserir	Hiperlink para site ou e-mail	existe		https://support.microsoft.com/en-us/office/add-or-remove-a-hyperlink-in-a-visio-drawing-271fb2a8-4081-47db-a333-487315c05085	'mailto:'	'link no objeto'
+Inserir	Vários hiperlinks na mesma forma	existe		https://support.microsoft.com/en-us/office/add-or-remove-a-hyperlink-in-a-visio-drawing-271fb2a8-4081-47db-a333-487315c05085	'links-menu'	menu com os dois
+Inserir	Caixa de texto horizontal e vertical	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'caixa-vertical'	texto na vertical
+Inserir	Campo	existe		https://support.microsoft.com/en-us/office/insert-a-text-field-into-a-shape-0225c22e-3e5e-4ea7-9ca0-1ec91386cb1e	'campo-formula'	recalcula
+Inserir	Símbolo	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'simbolo'	'símbolo no texto'
+Inserir	Fórmula matemática	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'ver_equacao'	equação entra como desenho
+Inserir	Objeto incorporado de outro programa (OLE)	existe	planilha, documento, apresentação, arquivo e modelo 3D; edita no app da suíte e volta para a página	https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	obj-planilha	planilha nova
+Imagem (contexto)	Cortar	existe		https://support.microsoft.com/en-us/visio/crop-and-modify-pictures-by-using-the-picture-tools	'img-cortar'	'cortar')
+Imagem (contexto)	Compactar e apagar áreas cortadas	existe		https://support.microsoft.com/en-us/visio/crop-and-modify-pictures-by-using-the-picture-tools	'img-compactar'	compactar aplica o corte
+Imagem (contexto)	Brilho e contraste	existe		https://support.microsoft.com/en-us/visio/crop-and-modify-pictures-by-using-the-picture-tools	'img-ajustes'	'correções'
+Imagem (contexto)	Balanceamento automático	existe		https://support.microsoft.com/en-us/visio/crop-and-modify-pictures-by-using-the-picture-tools	['img-auto', 'Balanceamento automático'	'balanceamento automático'
+Imagem (contexto)	Transparência e desfoque	existe		https://support.microsoft.com/en-us/visio/crop-and-modify-pictures-by-using-the-picture-tools	['img-nitidez', 'Nitidez e cor…'	passo('transparente'
+Design	Orientação da página	existe		https://support.microsoft.com/en-us/visio/change-the-page-setup-by-using-auto-size-or-selecting-size-and-orientation	'orient-r'	'retrato'
+Design	Tamanho da página	existe	padrões e personalizado	https://support.microsoft.com/en-us/visio/change-the-page-setup-by-using-auto-size-or-selecting-size-and-orientation	'tamanho-pagina'	'tamanho A3'
+Design	Ajustar ao desenho	existe		https://support.microsoft.com/en-us/visio/change-the-page-setup-by-using-auto-size-or-selecting-size-and-orientation	'ajustar-desenho'	'ajustar ao desenho'
+Design	Dimensionamento automático da página	existe		https://support.microsoft.com/en-us/visio/change-the-page-setup-by-using-auto-size-or-selecting-size-and-orientation	'pg-auto'	cresce uma folha para o lado
+Design	Escala do desenho	existe		https://support.microsoft.com/en-gb/office/change-the-drawing-scale-on-a-page-in-visio-05c24456-67bf-47f7-b5dc-d5caa9974f19	ESCALAS	1:1000 em metros
+Design	Propriedades da página	existe	nome, tipo, plano de fundo e unidade de medida	https://support.microsoft.com/en-us/visio/add-a-background-or-watermark-in-visio	'pg-config'	'configurar página'
+Design	Temas	existe		https://support.microsoft.com/en-us/office/apply-a-professional-look-to-your-drawings-with-themes-fa448a47-88ef-49e3-a7ff-407bb694cb1c?redirectsourcepath=%252fen-us%252farticle%252fadd-shape-formats-and-themes-in-visio-for-the-web-11b978a8-a313-4d42-94a3-36b979ba9e60	'temas'	'o tema muda as cores'
+Design	Variantes do tema	existe		https://support.microsoft.com/en-us/office/apply-a-professional-look-to-your-drawings-with-themes-fa448a47-88ef-49e3-a7ff-407bb694cb1c?redirectsourcepath=%252fen-us%252farticle%252fadd-shape-formats-and-themes-in-visio-for-the-web-11b978a8-a313-4d42-94a3-36b979ba9e60	'tema-v-' + k	'variante troca as cores'
+Design	Cores do tema e cores novas	existe		https://support.microsoft.com/en-us/office/apply-a-professional-look-to-your-drawings-with-themes-fa448a47-88ef-49e3-a7ff-407bb694cb1c?redirectsourcepath=%252fen-us%252farticle%252fadd-shape-formats-and-themes-in-visio-for-the-web-11b978a8-a313-4d42-94a3-36b979ba9e60	'tema-editar'	'personalizar tema'
+Design	Efeitos do tema	existe		https://support.microsoft.com/en-us/office/apply-a-professional-look-to-your-drawings-with-themes-fa448a47-88ef-49e3-a7ff-407bb694cb1c?redirectsourcepath=%252fen-us%252farticle%252fadd-shape-formats-and-themes-in-visio-for-the-web-11b978a8-a313-4d42-94a3-36b979ba9e60	'tema-e-' + k	'efeito de relevo'
+Design	Aplicar tema a formas novas	existe		https://support.microsoft.com/en-us/office/apply-a-professional-look-to-your-drawings-with-themes-fa448a47-88ef-49e3-a7ff-407bb694cb1c?redirectsourcepath=%252fen-us%252farticle%252fadd-shape-formats-and-themes-in-visio-for-the-web-11b978a8-a313-4d42-94a3-36b979ba9e60	tema-novas	com o tema, usa a cor dele
+Design	Impedir tema numa forma	existe		https://support.microsoft.com/en-us/office/apply-a-professional-look-to-your-drawings-with-themes-fa448a47-88ef-49e3-a7ff-407bb694cb1c?redirectsourcepath=%252fen-us%252farticle%252fadd-shape-formats-and-themes-in-visio-for-the-web-11b978a8-a313-4d42-94a3-36b979ba9e60	['tema-impedir', 'Não aplicar tema a esta forma'	'tema não mexe na forma impedida'
+Design	Planos de fundo prontos	existe		https://support.microsoft.com/en-us/visio/add-a-background-or-watermark-in-visio	'fdp-' + k	'plano de fundo pronto'
+Design	Marca-d'água	existe		https://support.microsoft.com/en-us/visio/add-a-background-or-watermark-in-visio	['marca-dagua', "Marca-d'água"	"marca-d'água na página de fundo"
+Design	Bordas e títulos	existe	galeria com título, data e número da página	https://support.microsoft.com/en-us/visio/add-a-page-border-or-title	'borda-'	'campos da borda: '
+Design	Refazer layout da página	existe		https://support.microsoft.com/en-us/office/re-layout-a-diagram-in-visio-abfd3fbd-c2a8-4c11-bc4c-789466e6aedb	previa-layout	mostra as duas formas
+Design	Estilo dos conectores: ângulo reto, reto e curvo	existe		https://support.microsoft.com/en-us/office/re-layout-a-diagram-in-visio-abfd3fbd-c2a8-4c11-bc4c-789466e6aedb	poeRota('reta')	todos os conectores da página
+Design	Mostrar saltos de linha	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'salto-'	'salto em arco'
+Layout automático	Fluxograma	existe	direções de cima, de baixo, da esquerda e da direita	https://support.microsoft.com/en-us/office/re-layout-a-diagram-in-visio-abfd3fbd-c2a8-4c11-bc4c-789466e6aedb	'flx-baixo'	'layout ' + k
+Layout automático	Hierarquia	existe		https://support.microsoft.com/en-us/office/re-layout-a-diagram-in-visio-abfd3fbd-c2a8-4c11-bc4c-789466e6aedb	arvoreIni	passo('hierarquia'
+Layout automático	Árvore compacta	existe		https://support.microsoft.com/en-us/office/re-layout-a-diagram-in-visio-abfd3fbd-c2a8-4c11-bc4c-789466e6aedb	'compacta'	['compacta', 'O[0].y < O[1].y']
+Layout automático	Radial	existe		https://support.microsoft.com/en-us/office/re-layout-a-diagram-in-visio-abfd3fbd-c2a8-4c11-bc4c-789466e6aedb	'radial'	espalhada por igual
+Layout automático	Circular	existe		https://support.microsoft.com/en-us/office/re-layout-a-diagram-in-visio-abfd3fbd-c2a8-4c11-bc4c-789466e6aedb	'circulo'	passo('circular'
+Layout automático	Configurar layout	existe	posicionamento, direção, espaçamento, estilo de roteamento, seleção ou página	https://support.microsoft.com/en-us/visio/align-and-position-shapes-in-a-diagram	'lay-opcoes'	'opções de layout'
+Páginas	Guias de página e troca de página	existe		https://support.microsoft.com/en-us/visio/reorder-and-rename-pages	abas-pg	'trocar pela aba'
+Páginas	Renomear página	existe		https://support.microsoft.com/en-us/visio/reorder-and-rename-pages	'pg-renomear'	'renomear página'
+Páginas	Reordenar arrastando ou pela caixa	existe		https://support.microsoft.com/en-us/visio/reorder-and-rename-pages	'pg-ordenar'	'arrastar a aba'
+Páginas	Excluir página	existe		https://support.microsoft.com/en-us/visio/reorder-and-rename-pages	'pg-excluir'	'excluir página'
+Páginas	Copiar página para outro desenho	existe		https://support.microsoft.com/en-us/office/copy-pages-and-shapes-in-a-visio-drawing-bf5c5262-0688-4306-a1ac-748e406b0e4f	pg-enviar	página copiada para o outro desenho
+Páginas	Atribuir plano de fundo à página	existe		https://support.microsoft.com/en-us/visio/add-a-background-or-watermark-in-visio	'pg-config'	o fundo escolhido aparece
+Páginas	Editar a página de plano de fundo	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'pg-fundo'	'o fundo aparece na página'
+Páginas	Ir para a página	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	['pg-lista', 'Ir para a página'	'ir para a página pela lista'
+Conectores	Colar na forma inteira (dinâmica)	existe	a ponta procura o melhor lado	https://support.microsoft.com/en-us/office/glue-or-unglue-connectors-c55370ae-a3c3-4468-9232-b32604f7252f	'conectar'	'conector acompanha a forma'
+Conectores	Colar no ponto (estática)	existe		https://support.microsoft.com/en-us/office/glue-or-unglue-connectors-c55370ae-a3c3-4468-9232-b32604f7252f	p: u.m.p	a ponta fica no mesmo ponto
+Conectores	Descolar conector	existe		https://support.microsoft.com/en-us/office/glue-or-unglue-connectors-c55370ae-a3c3-4468-9232-b32604f7252f	'con-soltar'	'soltar')
+Conectores	Desvio automático de formas	existe		https://support.microsoft.com/en-us/visio/edit-connector-lines-arrows-or-points	desvia(v)	a linha desvia da forma
+Conectores	Mover trecho do conector	existe		https://support.microsoft.com/en-us/visio/edit-connector-lines-arrows-or-points	'con-refazer'	'cotovelo ajustável'
+Conectores	Mudar o tipo pelo botão direito	existe		https://support.microsoft.com/en-us/visio/edit-connector-lines-arrows-or-points	con-curvo	botão direito: conector curvo
+Conectores	Refazer rota: livre, se preciso, nunca ou ao cruzar	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'con-regra'	nunca: o meio do caminho não muda
+Conectores	Texto do conector e posição do texto	existe		https://support.microsoft.com/pt-br/visio/add-and-edit-connector-text?ad=br&rs=pt-br&ui=pt-br	bloco-texto	o texto do conector acompanha quando a forma anda
+Conectores	Saltos de linha: quais linhas saltam	existe		https://support.microsoft.com/en-us/visio/add-or-remove-connector-line-jumps	'salto-'	salta a de baixo
+Conectores	Saltos de linha: estilo e tamanho	existe	arco, vão, quadrado e 2 a 7 lados, com tamanho; vai e volta no .vsdx	https://support.microsoft.com/en-us/visio/add-or-remove-connector-line-jumps	salto-e-n	cada salto tem o seu desenho
+Conectores	Dividir o conector ao soltar uma forma em cima	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.applicationsettings	'autoconectar'	'soltar no conector divide'
+Conectores	Excluir conectores ao excluir a forma	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.applicationsettings	['con-apagar-junto', 'Excluir conectores com a forma'	'conector sai junto com a forma'
+Conectores	Conectar formas selecionadas na ordem	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'con-ligar'	'conectar selecionadas'
+Conectores	Trocar as pontas do conector	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'con-inverter'	'inverter')
+Conectores	Ligar um conector a outro	existe		https://support.microsoft.com/en-us/visio/add-connectors-between-visio-shapes	naLinha	gruda no meio do outro conector
+Pontos de conexão	Adicionar ponto	existe		https://support.microsoft.com/en-us/visio/edit-connector-lines-arrows-or-points	['ponto-novo', 'Adicionar ponto de conexão'	'adicionar ponto'
+Pontos de conexão	Mover ponto	existe		https://support.microsoft.com/en-us/visio/edit-connector-lines-arrows-or-points	['ponto-novo', 'Adicionar ponto de conexão'	'arrastar move o ponto'
+Pontos de conexão	Excluir ponto	existe		https://support.microsoft.com/en-us/visio/edit-connector-lines-arrows-or-points	'ponto-excluir'	'excluir ponto'
+Pontos de conexão	Mostrar ou ocultar pontos	existe		https://support.microsoft.com/en-us/visio/edit-connector-lines-arrows-or-points	pontos-ver	Ctrl+Shift+1 mostra os pontos de conexão
+Pontos de conexão	Tipo do ponto: para dentro, para fora ou ambos	existe		https://support.microsoft.com/en-us/visio/edit-connector-lines-arrows-or-points	'ponto-ambos'	'.menu button', { hasText: 'Para dentro e para fora' }
+AutoConectar	Setas azuis ao passar o mouse	existe	clique cria e liga a próxima forma	https://support.microsoft.com/en-us/visio/add-connectors-between-visio-shapes	'data-ac'	'conexão rápida '
+AutoConectar	Minibarra com formas rápidas	existe	abre com o botão direito; quatro formas fixas por categoria	https://support.microsoft.com/en-us/visio/add-connectors-between-visio-shapes	const RAP =	'escolher a forma'
+AutoConectar	Soltar forma na seta de outra	existe		https://support.microsoft.com/en-us/visio/add-connectors-between-visio-shapes	naSeta	nasce ao lado e ligada
+AutoConectar	Ligar ou desligar na aba Exibição	existe		https://support.microsoft.com/en-us/visio/add-connectors-between-visio-shapes	'autoconectar'	'desligar conexão automática'
+Janela Formas e estênceis	Arrastar mestre para a página	existe		https://support.microsoft.com/en-US/Visio/use-the-shapes-window-to-organize-and-find-shapes	'data-forma'	'arrastar do estêncil'
+Janela Formas e estênceis	Soltar várias formas de uma vez	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	if (e.ctrlKey && e.key === 'Enter')	'teclado marca e insere várias formas'
+Janela Formas e estênceis	Abrir estêncil pelo menu Mais Formas	existe	por categoria	https://support.microsoft.com/en-us/office/find-more-shapes-and-stencils-0475ddea-2a0a-4dec-ab8c-7dda9e63bca9	'est-mais'	'abrir estêncil de rede'
+Janela Formas e estênceis	Pesquisar formas	existe		https://support.microsoft.com/en-us/office/find-more-shapes-and-stencils-0475ddea-2a0a-4dec-ab8c-7dda9e63bca9	chaves	pesquisa acha pela palavra-chave
+Janela Formas e estênceis	Formas rápidas	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	['est-rapidas', 'Formas rápidas'	'formas rápidas'
+Janela Formas e estênceis	Estêncil do documento	existe		https://support.microsoft.com/en-us/office/find-more-shapes-and-stencils-0475ddea-2a0a-4dec-ab8c-7dda9e63bca9	['est-doc', 'Estêncil do documento'	'estêncil do documento'
+Janela Formas e estênceis	Novo estêncil	existe		https://support.microsoft.com/en-us/visio/create-save-and-share-custom-stencils	'est-criar'	'criar estêncil'
+Janela Formas e estênceis	Salvar estêncil em Minhas Formas	existe		https://support.microsoft.com/en-us/visio/create-save-and-share-custom-stencils	'est-exportar'	'importar estêncil'
+Janela Formas e estênceis	Favoritos	existe		https://support.microsoft.com/en-us/office/find-more-shapes-and-stencils-0475ddea-2a0a-4dec-ab8c-7dda9e63bca9	['est-favorita', 'Adicionar aos favoritos'	clicar('est-favoritos')
+Janela Formas e estênceis	Adicionar a Minhas Formas	existe		https://support.microsoft.com/en-us/visio/create-save-and-share-custom-stencils	'est-guardar'	'guardar forma'
+Janela Formas e estênceis	Copiar forma entre estênceis	existe		https://support.microsoft.com/en-us/office/copy-a-shape-from-one-stencil-to-another-95cd5577-1377-4767-a307-bf1ef8440df5	est-copiar	copiar para outro estêncil
+Janela Formas e estênceis	Ativar edição do estêncil	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	est-editar	e não exclui
+Janela Formas e estênceis	Criar mestre arrastando desenho para o estêncil	existe		https://support.microsoft.com/en-us/visio/create-a-shape	est-guardar	arrastar da página cria a forma no estêncil
+Janela Formas e estênceis	Editar mestre e atualizar todas as cópias	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	est-m-abrir	as cópias mudam e guardam tamanho e texto próprios
+Janela Formas e estênceis	Propriedades do mestre	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	est-propriedades	dica na forma
+Janela Formas e estênceis	Editar imagem do ícone do mestre	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	est-m-icone	ícone desenhado ponto a ponto
+Janela Formas e estênceis	Reordenar mestres no estêncil	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	data-forma	reordenar arrastando
+Janela Formas e estênceis	Modos de exibição	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'detalhes'	detalhes: uma forma por linha
+Janela Formas e estênceis	Fechar estêncil	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	abertos = abertos.filter(x => x !== nm)	fechar não apaga
+Janela Formas e estênceis	Recolher a janela Formas	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'est-painel'	'fechar painel de formas'
+Dados	Importação rápida do Excel	existe		https://support.microsoft.com/en-us/office/import-data-to-shapes-in-your-drawing-d174b3fd-3079-42fd-81e8-2dbf8d38bb03	'ext-importar'	os gráficos de dados aparecem sozinhos
+Dados	Importação personalizada: Excel	existe		https://support.microsoft.com/en-us/office/import-data-to-shapes-in-your-drawing-d174b3fd-3079-42fd-81e8-2dbf8d38bb03	filtraTabela	só as colunas e linhas escolhidas
+Dados	Importação personalizada: Access	existe		https://support.microsoft.com/en-us/visio/data-selector-wizard	do_access	dados do Access nas formas
+Dados	Importação personalizada: SQL Server, OLE DB e ODBC	2fase	servidor de banco na rede	https://support.microsoft.com/en-us/visio/data-selector-wizard		
+Dados	Importação personalizada: lista do SharePoint	2fase	depende de servidor e conta	https://support.microsoft.com/en-us/visio/data-selector-wizard		
+Dados	Importação por conexão já criada	existe		https://support.microsoft.com/en-us/visio/data-selector-wizard	'ext-conexoes'	reusa a guardada
+Dados	Janela Dados Externos	existe	grade com ícone de linha vinculada	https://support.microsoft.com/en-us/office/import-data-to-shapes-in-your-drawing-d174b3fd-3079-42fd-81e8-2dbf8d38bb03	'externos'	'painel marca as ligadas'
+Dados	Vincular linha a forma arrastando	existe		https://support.microsoft.com/en-us/office/import-data-to-shapes-in-your-drawing-d174b3fd-3079-42fd-81e8-2dbf8d38bb03	ext-ligar	soltar a linha em uma forma vincula
+Dados	Criar forma já vinculada arrastando a linha	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'data-lin'	'arrastar linha cria a forma'
+Dados	Vincular automaticamente	existe		https://support.microsoft.com/en-us/office/import-data-to-shapes-in-your-drawing-d174b3fd-3079-42fd-81e8-2dbf8d38bb03	'ext-ligar-por'	liga pelo campo escolhido
+Dados	Desvincular linha ou forma	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'ext-desligar'	null, 'desligar')
+Dados	Configurar colunas	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	ext-colunas	coluna oculta e coluna renomeada
+Dados	Atualizar tudo	existe		https://support.microsoft.com/en-us/office/refresh-imported-data-ab3668a1-873d-4109-8fa2-532670bc01e2	['ext-reler', 'Atualizar da origem'	'atualiza da origem'
+Dados	Atualização periódica	existe		https://support.microsoft.com/en-us/office/refresh-imported-data-ab3668a1-873d-4109-8fa2-532670bc01e2	ext-origem	atualiza sozinho no intervalo
+Dados	Resolver conflitos de atualização	existe		https://support.microsoft.com/en-us/office/refresh-imported-data-ab3668a1-873d-4109-8fa2-532670bc01e2	['ext-conflitos', 'Conflitos de atualização'	'conflito resolvido'
+Dados	Alterar origem ou chave da conexão	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	['ext-origem', 'Origem dos dados'	'atualiza da origem'
+Dados	Mostrar vínculos na página	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	['ext-vinculos', 'Mostrar vínculos'	'vínculos à vista'
+Gráficos de dados	Galeria e aplicação à seleção	existe		https://support.microsoft.com/en-us/office/enhance-your-data-with-data-graphics-5aac3853-4fc2-453d-8a82-776f91423f46	gd-galeria	aplica pela galeria
+Gráficos de dados	Texto explicativo de dados	existe		https://support.microsoft.com/en-us/visio/how-to-use-text-callout-data-graphics	'graficos-dados'	'mostra o dado ao lado'
+Gráficos de dados	Barra de dados e medidores	existe		https://support.microsoft.com/en-us/visio/how-to-use-data-bars	termometro	velocímetro pelo valor
+Gráficos de dados	Conjunto de ícones	existe		https://support.microsoft.com/en-us/office/enhance-your-data-with-data-graphics-5aac3853-4fc2-453d-8a82-776f91423f46	semaforo	estrelas: quatro e uma
+Gráficos de dados	Cor por valor	existe	valor único ou faixa	https://support.microsoft.com/en-us/office/color-shapes-according-to-their-data-fa42a92f-019d-4baa-940e-e477b9b9dfeb	fn faixa(	'cor por valor'
+Gráficos de dados	Criar e editar gráfico de dados com vários itens	existe		https://learn.microsoft.com/en-us/office/vba/visio/concepts/about-displaying-data-graphically-visio	gd-galeria	edita e renomeia sem perder as formas
+Gráficos de dados	Posição padrão e ajuste manual por forma	existe		https://support.microsoft.com/en-us/office/move-data-graphics-85868c7d-44da-4cbe-a696-34fe9389c5b7?ui=en-us&rs=en-us&ad=us	'gd-pos-'	posição só desta forma
+Gráficos de dados	Ocultar o texto da forma	existe		https://learn.microsoft.com/en-us/office/vba/visio/concepts/about-displaying-data-graphically-visio	['gd-esconde-texto', 'Ocultar o texto da forma'	'oculta o texto'
+Gráficos de dados	Remover gráfico de dados	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'gd-forma'	'some só dela'
+Gráficos de dados	Aplicar sozinho após vincular	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	gd-auto	aplica ao vincular
+Gráficos de dados	Painel Campos de Gráficos de Dados	existe		https://support.microsoft.com/en-us/visio/how-to-use-data-bars	gd-campos	painel de campos liga
+Gráficos de dados	Inserir legenda horizontal ou vertical	existe		https://support.microsoft.com/en-us/office/add-a-legend-to-data-graphics-38c5fe02-d785-4b37-9604-f80d11eae2b0	'gd-legenda-h'	legenda em linha
+Dados da forma	Janela Dados da Forma	existe	editar valores da seleção	https://support.microsoft.com/en-us/office/add-data-to-visio-shapes-09272394-5243-4e1b-bcfa-425a8b4d1ce2	'dados-forma'	'editar no painel'
+Dados da forma	Definir campos	existe		https://support.microsoft.com/en-us/office/add-data-to-visio-shapes-09272394-5243-4e1b-bcfa-425a8b4d1ce2	['campo-definir', 'Definir campo'	na ordem da chave
+Dados da forma	Conjuntos de dados da forma	existe		https://support.microsoft.com/en-us/office/add-data-sets-to-shapes-05264f86-4948-4132-8b4a-91636e6c9a7e	['conjunto-criar', 'Criar conjunto de dados'	'conjunto aplicado'
+Dados da forma	Excluir campo	existe		https://support.microsoft.com/en-us/office/add-data-to-visio-shapes-09272394-5243-4e1b-bcfa-425a8b4d1ce2	Remover o campo	'remover campo'
+Dados da forma	Mostrar dado no texto da forma	existe		https://support.microsoft.com/en-us/office/insert-a-text-field-into-a-shape-0225c22e-3e5e-4ea7-9ca0-1ec91386cb1e	'prop:' + k	acompanha o dado
+Relatório de formas	Executar relatório pronto	existe		https://support.microsoft.com/en-us/visio/create-a-report-of-shape-data	['rel-pronto', 'Relatórios guardados'	cd('rel-pronto', { n: 'Inventário', s: 'xml' })
+Relatório de formas	Criar ou modificar definição	existe		https://support.microsoft.com/en-us/visio/create-a-report-of-shape-data	Ordenar por	planilha em ordem
+Relatório de formas	Saída em planilha	existe		https://support.microsoft.com/en-us/visio/create-a-report-of-shape-data	'tabela_xlsx'	planilha em ordem
+Relatório de formas	Saída em HTML	existe		https://support.microsoft.com/en-us/visio/create-a-report-of-shape-data	'relatorio'	página com a tabela, sem HTML do desenho
+Relatório de formas	Saída em XML	existe		https://support.microsoft.com/en-us/visio/create-a-report-of-shape-data	['rel-pronto', 'Relatórios guardados'	cd('rel-pronto', { n: 'Inventário', s: 'xml' })
+Relatório de formas	Saída como forma no desenho	existe	tabela na página, com cópia da definição	https://support.microsoft.com/en-us/visio/create-a-report-of-shape-data	'relatorio'	'relatório vira tabela'
+Processo	Criar subprocesso novo	existe	página nova ligada à forma	https://support.microsoft.com/en-us/office/create-subprocesses-and-reuse-them-in-a-process-diagram-fdc231b7-2c47-4565-8716-8e94227caac6	'sub-criar'	'subprocesso de uma forma'
+Processo	Criar subprocesso da seleção	existe	move as formas e deixa uma forma ligada	https://support.microsoft.com/en-us/office/create-subprocesses-and-reuse-them-in-a-process-diagram-fdc231b7-2c47-4565-8716-8e94227caac6	'sub-criar'	'criar subprocesso'
+Processo	Vincular subprocesso a página ou arquivo existente	existe		https://support.microsoft.com/en-us/office/create-subprocesses-and-reuse-them-in-a-process-diagram-fdc231b7-2c47-4565-8716-8e94227caac6	'sub-ligar'	subprocesso em outro arquivo
+Processo	Verificar diagrama	existe		https://support.microsoft.com/en-us/office/validate-a-structured-diagram-c98ecf8e-17d9-48df-9414-d482a90bbbb2	pub fn verifica	'problemas: '
+Processo	Regras a verificar: fluxograma, funcional cruzado e BPMN	existe		https://support.microsoft.com/en-us/office/validate-a-structured-diagram-c98ecf8e-17d9-48df-9414-d482a90bbbb2	regras-conjuntos	as outras regras saem
+Processo	Janela Problemas	existe	clique leva à forma	https://support.microsoft.com/en-us/office/validate-a-structured-diagram-c98ecf8e-17d9-48df-9414-d482a90bbbb2	'Conferir diagrama'	'ir para o problema'
+Processo	Ordenar problemas por regra, categoria ou página	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	Mostrar ignorados	ordena por regra
+Processo	Ignorar este problema	existe		https://support.microsoft.com/en-us/office/validate-a-structured-diagram-c98ecf8e-17d9-48df-9414-d482a90bbbb2	'Ignorar regra'	'ignorar um'
+Processo	Ignorar a regra	existe		https://support.microsoft.com/en-us/office/validate-a-structured-diagram-c98ecf8e-17d9-48df-9414-d482a90bbbb2	'Ignorar regra'	'ignorar regra'
+Processo	Mostrar problemas ignorados e voltar a verificar	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	Mostrar ignorados	esconde os ignorados
+Processo	Importar regras de outro desenho	existe		https://support.microsoft.com/en-us/office/validate-a-structured-diagram-c98ecf8e-17d9-48df-9414-d482a90bbbb2	regras-importar	regras importadas
+Processo	Regras próprias de validação	existe		https://support.microsoft.com/en-us/visio/compare-visio-versions-and-features	['regra-nova', 'Regra própria de validação'	'regra própria aponta a forma'
+BPMN	Atividade: tarefa, tipo, laço e instâncias	existe		https://support.microsoft.com/en-us/visio/create-bpmn-compliant-processes	'bpmn-atividade'	atributos e contorno grosso
+BPMN	Evento: tipo, gatilho ou resultado	existe		https://support.microsoft.com/en-us/visio/create-bpmn-compliant-processes	'bpmn-evento'	evento intermediário
+BPMN	Gateway: tipo	existe		https://support.microsoft.com/en-us/visio/create-bpmn-compliant-processes	'bpmn-gateway'	decisão complexa
+BPMN	Subprocesso recolhido e expandido	existe		https://support.microsoft.com/en-us/visio/create-bpmn-compliant-processes	Subprocesso expandido	expandido vira recipiente
+BPMN	Estêncil com os elementos do BPMN 2.0	existe		https://support.microsoft.com/en-us/visio/create-bpmn-compliant-processes	'bpmn-elementos'	mais de 50 elementos
+BPMN	Fluxo de sequência, mensagem e associação	existe		https://support.microsoft.com/en-us/visio/create-bpmn-compliant-processes	bpmn-f-	'fluxo ' + k
+Visualizador de Dados	Fluxograma a partir de tabela do Excel	existe		https://support.microsoft.com/en-us/visio/create-a-data-visualizer-diagram	'criar-fluxo'	passo('fluxo-xlsx'
+Visualizador de Dados	Fluxograma funcional cruzado a partir de tabela	existe		https://support.microsoft.com/en-us/visio/create-a-data-visualizer-diagram	("Fase", "fase")	passo('fluxo-xlsx'
+Visualizador de Dados	Assistente Criar Diagrama a partir de Dados	existe		https://support.microsoft.com/en-us/visio/use-the-create-diagram-from-data-wizard	Forma de cada tipo	cria com a forma de cada tipo
+Visualizador de Dados	Usar qualquer estêncil no mapeamento	existe		https://support.microsoft.com/en-US/Visio/data-visualizer-frequently-asked-questions	Forma de cada tipo	tipo do passo usa forma do meu estêncil
+Visualizador de Dados	Atualizar diagrama com aviso de conflito	existe		https://support.microsoft.com/en-us/visio/create-a-data-visualizer-diagram	'dados-atualizar'	mostra os conflitos
+Visualizador de Dados	Atualizar os dados de origem a partir do desenho	existe		https://support.microsoft.com/en-us/visio/create-a-diagram-in-excel-with-the-visio-data-visualizer-add-in	ext-exportar	dados do desenho vão para a tabela
+Visualizador de Dados	Revincular origem dos dados	existe		https://support.microsoft.com/en-US/Visio/data-visualizer-frequently-asked-questions	'dados-religar'	segue a tabela nova
+Visualizador de Dados	Exportar pela aba Design das Ferramentas de Dados	existe		https://support.microsoft.com/en-us/visio/create-a-data-visualizer-diagram	'dados-exportar'	exporta os passos
+Visualizador de Dados	Suplemento Visualizador de Dados dentro do Excel	2fase	depende de suplemento conectado ao serviço do Visio	https://support.microsoft.com/en-us/visio/create-a-diagram-in-excel-with-the-visio-data-visualizer-add-in		
+Revisão	Verificar ortografia	existe		https://support.microsoft.com/en-au/visio/check-spelling-and-grammar-in-visio	'ortografia'	acha o primeiro erro
+Revisão	Verificar ortografia ao digitar	existe		https://support.microsoft.com/en-au/visio/check-spelling-and-grammar-in-visio	'orto-digitar'	sublinha ao digitar
+Revisão	Ignorar todas e adicionar ao dicionário	existe		https://support.microsoft.com/en-au/visio/check-spelling-and-grammar-in-visio	'orto-ign'	alterar todas
+Revisão	Dicionário de sinônimos	falta	IA local: fora por decisão do dono	https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds		
+Revisão	Traduzir texto	falta	IA local: fora por decisão do dono	https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds		
+Revisão	Idioma de revisão	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'idioma-revisao'	idioma da forma
+Revisão	Verificar acessibilidade	existe		https://support.microsoft.com/en-us/office/make-your-visio-diagram-accessible-to-people-with-disabilities-e2c847a9-f010-4fef-af65-16e252829d44	['acessivel', 'Verificar acessibilidade'	aponta só a de pouco contraste
+Revisão	Texto alternativo da forma, página e mestre	existe		https://support.microsoft.com/en-us/office/make-your-visio-diagram-accessible-to-people-with-disabilities-e2c847a9-f010-4fef-af65-16e252829d44	Texto alternativo das cópias	a cópia leva o texto alternativo do mestre
+Revisão	Novo comentário em forma ou página	existe		https://support.microsoft.com/en-US/Visio/review-and-add-comments-to-visio-diagrams	'comentario'	'comentário')
+Revisão	Editar, responder e excluir comentário	existe		https://support.microsoft.com/en-US/Visio/review-and-add-comments-to-visio-diagrams	com-editar	editar comentário
+Revisão	Painel Comentários	existe		https://support.microsoft.com/en-US/Visio/review-and-add-comments-to-visio-diagrams	'comentarios'	'excluir comentário'
+Revisão	Comentário anterior e próximo	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	com-prox	próximo vai ao segundo
+Revisão	Mostrar ou ocultar comentários	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	com-ver	ocultar comentários
+Revisão	Tinta: caneta, marcador e borracha	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'marca-texto'	a borracha apaga o que toca
+Exibição	Modo de apresentação	existe	tela cheia, página a página	https://support.microsoft.com/en-us/visio/present-a-detailed-diagram-to-an-audience	'apresentar'	'próxima página'
+Exibição	Régua	existe		https://support.microsoft.com/en-us/office/show-or-hide-rulers-in-visio-dc386513-5869-4d19-9071-1777d0451f89	'regua'	régua aparece e some
+Exibição	Grade	existe		https://support.microsoft.com/en-us/office/show-hide-or-change-the-grid-in-visio-8774ff39-c24d-4c03-a6ff-934a9e770cb9	'grade'	grade aparece
+Exibição	Espaçamento e origem da grade e da régua	existe		https://support.microsoft.com/en-us/office/show-hide-or-change-the-grid-in-visio-8774ff39-c24d-4c03-a6ff-934a9e770cb9	'regua-config'	zero da régua mudou
+Exibição	Guias e pontos de guia	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'guia-ponto'	a guia leva a forma
+Exibição	Quebras de página	existe		https://support.microsoft.com/en-us/visio/change-the-page-setup-by-using-auto-size-or-selecting-size-and-orientation	'quebras'	'quebras de página'
+Exibição	Grade dinâmica	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'imas'	gruda no alinhamento
+Exibição	Pontos de conexão visíveis	existe		https://support.microsoft.com/en-us/visio/edit-connector-lines-arrows-or-points	pontos-ver	Ctrl+Shift+1 mostra os pontos de conexão
+Exibição	Ajustar a: régua, grade, guias, geometria	existe		https://support.microsoft.com/en-us/office/show-hide-or-change-the-grid-in-visio-8774ff39-c24d-4c03-a6ff-934a9e770cb9	'ajuste', 'Ajustar e colar'	ajusta às subdivisões da régua
+Exibição	Colar a: geometria, guias, alças, vértices e pontos	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	colaVert	gruda na alça de uma forma girada
+Exibição	Força do ajuste	existe	de 1 a 60 pontos da tela	https://learn.microsoft.com/en-us/office/vba/api/visio.applicationsettings	fForma	força alta puxa
+Exibição	Extensões de forma	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.applicationsettings	'perp', 'Perpendicular'	tangente ao círculo
+Exibição	Zoom por porcentagem e controle deslizante	existe		https://support.microsoft.com/en-us/office/zoom-and-pan-in-a-diagram-f9ee5535-7402-4e97-8b93-127e3ecbf027	'zoom-mais'	controle deslizante
+Exibição	Ajustar à janela	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	'zoom-ajustar'	'ajustar à janela'
+Exibição	Largura da página	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'zoom-largura'	'largura da página'
+Exibição	Painel Panorâmica e Zoom	existe		https://support.microsoft.com/en-us/office/zoom-and-pan-in-a-diagram-f9ee5535-7402-4e97-8b93-127e3ecbf027	'mapa'	'panorâmica leva até lá'
+Exibição	Painel Tamanho e Posição	existe		https://support.microsoft.com/en-us/visio/select-move-resize-and-rotate-shapes	'tamanho-posicao'	gira em volta do pino
+Exibição	Painel Navegação do diagrama	existe		https://support.microsoft.com/en-us/office/make-your-visio-diagram-accessible-to-people-with-disabilities-e2c847a9-f010-4fef-af65-16e252829d44	'navegacao', 'Navegação'	ordem de empilhar
+Exibição	Nova janela do mesmo desenho	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	nova-janela	a outra janela abre no mesmo arquivo
+Exibição	Organizar lado a lado e em cascata	existe	lado a lado, empilhar e em cascata	https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'jan-cascata'	pede em cascata
+Exibição	Alternar janelas	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	'jan-alternar'	clicar('jan-alternar')
+Exibição	Barra de status	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	L ${f(c.w)}	'medida na escala: '
+Exibição	Unidade de medida	existe		https://support.microsoft.com/en-us/visio/change-the-ruler-measurement-units-in-visio	'unidade', 'Unidade de medida'	régua em polegadas
+Suplementos (Extras do Visio)	Matriz de formas	existe		https://learn.microsoft.com/en-us/answers/questions/4786790/how-do-i-create-a-2-d-array-of-shapes	['matriz', 'Matriz de formas'	'matriz de 2 por 3'
+Suplementos (Extras do Visio)	Área e perímetro da forma	existe		https://support.microsoft.com/en-us/office/show-size-or-dimensions-of-shapes-in-visio-98fb5a5a-baab-41f6-b838-67c031ffa656?ad=us&redirectsourcepath=%252fpt-br%252farticle%252fmedir-formas-no-visio-6fdc79a7-ccf7-4105-90c5-db0a1f819299&rs=en-us&ui=en-us	['medir-area', 'Área e perímetro'	'área e perímetro: '
+Suplementos (Extras do Visio)	Ferramenta de medida	existe		https://support.microsoft.com/en-us/office/measure-the-distance-between-two-points-3f260f1e-d68b-4d98-b0d3-dcabca9d0dd2	['medir', 'Ferramenta de medida'	mostra a medida na escala
+Suplementos (Extras do Visio)	Cotas	existe		https://support.microsoft.com/en-us/office/show-size-or-dimensions-of-shapes-in-visio-98fb5a5a-baab-41f6-b838-67c031ffa656?ad=us&redirectsourcepath=%252fpt-br%252farticle%252fmedir-formas-no-visio-6fdc79a7-ccf7-4105-90c5-db0a1f819299&rs=en-us&ui=en-us	['cota-largura', 'Cota da largura'	'cota acompanha a forma'
+Forma (contexto e Operações)	União	existe		https://support.microsoft.com/en-us/office/draw-a-picture-by-combining-and-merging-shapes-2c9ce121-7b28-46ed-aec9-eae20cdddb15	drop('mesclar-formas', 'Mesclar formas'	'área de ' + m
+Forma (contexto e Operações)	Combinar	existe		https://support.microsoft.com/en-us/office/draw-a-picture-by-combining-and-merging-shapes-2c9ce121-7b28-46ed-aec9-eae20cdddb15	'combinar', '	['combinar', 15000
+Forma (contexto e Operações)	Fragmentar	existe		https://support.microsoft.com/en-us/office/draw-a-picture-by-combining-and-merging-shapes-2c9ce121-7b28-46ed-aec9-eae20cdddb15	'fragmento', '	['fragmento', 17500
+Forma (contexto e Operações)	Interseção	existe		https://support.microsoft.com/en-us/office/draw-a-picture-by-combining-and-merging-shapes-2c9ce121-7b28-46ed-aec9-eae20cdddb15	'intersecao', '	['intersecao', 2500
+Forma (contexto e Operações)	Subtrair	existe		https://support.microsoft.com/en-us/office/draw-a-picture-by-combining-and-merging-shapes-2c9ce121-7b28-46ed-aec9-eae20cdddb15	'subtrair', '	['subtrair', 7500
+Forma (contexto e Operações)	Aparar	existe		https://support.microsoft.com/en-us/office/trim-lines-and-shapes-in-visio-drawings-327ca90d-d4f4-4da5-af6d-7a8b1b689648	op-aparar	aparar duas linhas em cruz dá quatro pedaços
+Forma (contexto e Operações)	Unir linhas	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	op-unir	unir três linhas em um triângulo fechado
+Forma (contexto e Operações)	Deslocar (paralelas)	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	op-deslocar	deslocar uma linha faz as paralelas
+Forma (contexto e Operações)	Ajustar curva	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	op-curva	ajustar curva passa pelos vértices
+Forma (contexto e Operações)	Inverter pontas	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'con-inverter'	g, 'inverter')
+Forma (contexto e Operações)	Mover, dimensionar e manter proporção	existe		https://support.microsoft.com/en-us/visio/select-move-resize-and-rotate-shapes	shiftKey	Shift mantém a proporção
+Contêiner (contexto)	Pôr e tirar formas	existe		https://support.microsoft.com/en-us/visio/clarify-the-structure-of-diagrams-by-using-containers-and-lists	arrumaListas	tirar da lista arrastando encolhe a lista
+Contêiner (contexto)	Adicionar seleção a contêiner novo	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'rec-caixa'	'recipiente em volta da seleção'
+Contêiner (contexto)	Margens	existe		https://support.microsoft.com/en-us/visio/video-organize-shapes-in-containers	['rec-margem', 'Margem do recipiente'	'margem de 1 cm ajusta ao conteúdo'
+Contêiner (contexto)	Ajustar ao conteúdo	existe		https://support.microsoft.com/en-us/visio/clarify-the-structure-of-diagrams-by-using-containers-and-lists	'rec-ajustar'	'ajustar ao conteúdo'
+Contêiner (contexto)	Redimensionar sozinho	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.containerproperties.resizeasneeded	['rec-auto', 'Ajustar sozinho ao conteúdo'	'recipiente acompanha a forma'
+Contêiner (contexto)	Estilo do contêiner	existe		https://support.microsoft.com/en-us/visio/video-organize-shapes-in-containers	'rec-e-' + k	'estilo do recipiente'
+Contêiner (contexto)	Estilo do título e sem título	existe		https://support.microsoft.com/en-us/visio/video-organize-shapes-in-containers	'rec-t-' + k	'título embaixo'
+Contêiner (contexto)	Bloquear	existe		https://support.microsoft.com/en-us/visio/clarify-the-structure-of-diagrams-by-using-containers-and-lists	['rec-bloquear', 'Bloquear recipiente'	'bloquear trava o conteúdo'
+Contêiner (contexto)	Selecionar conteúdo	existe		https://support.microsoft.com/en-us/visio/clarify-the-structure-of-diagrams-by-using-containers-and-lists	'rec-conteudo'	'selecionar conteúdo'
+Contêiner (contexto)	Desfazer contêiner	existe	mantém as formas	https://support.microsoft.com/en-us/visio/clarify-the-structure-of-diagrams-by-using-containers-and-lists	'rec-soltar'	'desfazer recipiente'
+Contêiner (contexto)	Listas: ordem e inserir antes ou depois	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	lista-antes	subir na lista
+Organograma	Assistente a partir de planilha ou texto	existe		https://support.microsoft.com/en-us/visio/create-an-organization-chart-automatically-from-employee-data	criar-organograma	reparte em páginas
+Organograma	Assistente digitando os dados	existe		https://support.microsoft.com/en-us/visio/create-an-organization-chart-automatically-from-employee-data	'criar-organograma'	'organograma')
+Organograma	Assistente a partir do Exchange	2fase	depende de servidor e conta	https://support.microsoft.com/en-us/visio/create-an-organization-chart-automatically-from-employee-data		
+Organograma	Soltar subordinado sobre o superior	existe		https://support.microsoft.com/en-US/Visio/create-an-organization-chart-without-external-data	['org-soltar', 'Pôr abaixo do superior em cima do qual está'	'soltar em cima liga ao superior'
+Organograma	Tipos de cargo: executivo, gerente, assistente, consultor, vaga etc.	existe		https://support.microsoft.com/en-us/visio/create-an-organization-chart-in-visio	'cargo-' + k	'tipo executivo'
+Organograma	Mudar o tipo de cargo	existe		https://support.microsoft.com/en-us/topic/how-to-create-flexible-organization-charts-in-visio-d2cf9960-24a1-4790-e626-ac4005be6308	'cargo-' + k	'vaga tracejada'
+Organograma	Layout: horizontal, vertical, lado a lado e híbrido	existe		https://support.microsoft.com/en-us/visio/lay-out-the-shapes-in-your-organization-chart?ui=en-us&rs=en-us&ad=us	['org-hibrido', 'Subordinados nos dois lados'	'nos dois lados'
+Organograma	Organizar subordinados	existe		https://support.microsoft.com/en-us/visio/lay-out-the-shapes-in-your-organization-chart?ui=en-us&rs=en-us&ad=us	['org-hibrido', 'Subordinados nos dois lados'	'lado a lado na mesma altura'
+Organograma	Refazer layout	existe		https://support.microsoft.com/en-us/visio/lay-out-the-shapes-in-your-organization-chart?ui=en-us&rs=en-us&ad=us	'redispor'	subordinados na mesma linha
+Organograma	Mover para a esquerda ou acima, direita ou abaixo	existe		https://support.microsoft.com/en-us/visio/lay-out-the-shapes-in-your-organization-chart?ui=en-us&rs=en-us&ad=us	'org-' + k	'mover para a esquerda'
+Organograma	Mostrar ou ocultar subordinados	existe		https://support.microsoft.com/en-us/topic/how-to-create-flexible-organization-charts-in-visio-d2cf9960-24a1-4790-e626-ac4005be6308	['org-ocultar', 'Mostrar ou ocultar subordinados'	'oculta os subordinados'
+Organograma	Espaçamento e tamanho das formas	existe		https://support.microsoft.com/en-us/visio/lay-out-the-shapes-in-your-organization-chart?ui=en-us&rs=en-us&ad=us	org-tamanho	tamanho e espaços
+Organograma	Estilos de forma do organograma	existe		https://support.microsoft.com/en-us/visio/create-an-organization-chart-in-visio	org-estilos	cor muda por nível
+Organograma	Inserir, trocar, mostrar e apagar imagem	existe		https://support.microsoft.com/en-us/visio/create-an-organization-chart-in-visio	['org-foto', 'Foto da pessoa'	'foto no bloco'
+Organograma	Inserir várias imagens de uma pasta	existe		https://support.microsoft.com/en-us/visio/create-an-organization-chart-in-visio	['org-fotos', 'Fotos de vários arquivos'	'foto casa com o nome do arquivo'
+Organograma	Opções de exibição	existe		https://support.microsoft.com/en-us/office/show-or-hide-information-in-a-visio-organization-chart-86a164a1-69bc-4e84-8c5c-2debe092f4dd	['org-campos', 'Campos em cada bloco'	'campos com linha divisória'
+Organograma	Dividir em várias páginas	existe		https://support.microsoft.com/en-US/Visio/about-breaking-your-organization-chart-across-multiple-pages	['org-dividir', 'Dividir em nova página'	'divide em nova página'
+Organograma	Sincronizar cópias entre páginas	existe		https://support.microsoft.com/en-US/Visio/about-breaking-your-organization-chart-across-multiple-pages	['org-sincronizar', 'Sincronizar cópias'	'sincroniza a cópia'
+Organograma	Quadro de equipe	existe		https://support.microsoft.com/en-us/visio/create-an-organization-chart-in-visio	['org-equipe', 'Quadro de equipe'	'quadro de equipe'
+Organograma	Relação pontilhada	existe		https://support.microsoft.com/en-us/visio/create-an-organization-chart-in-visio	['org-pontilhada', 'Relação pontilhada'	'relação pontilhada'
+Organograma	Importar dados	existe		https://support.microsoft.com/en-us/visio/create-an-organization-chart-in-visio	criar-organograma	campos escolhidos
+Organograma	Exportar dados para planilha ou texto	existe		https://support.microsoft.com/en-us/visio/create-an-organization-chart-in-visio	['org-exportar', 'Exportar organograma'	'exporta nome, cargo e chefe'
+Organograma	Comparar duas versões	existe		https://support.microsoft.com/en-us/visio/create-an-organization-chart-in-visio	['org-comparar', 'Comparar com outra versão'	'compara versões: '
+Planta	Paredes que se unem nos cantos	existe		https://support.microsoft.com/en-ie/office/create-a-floor-plan-ec17da08-64aa-4ead-9b9b-35e821645791?ui=en-us&rs=en-ie&ad=ie	seguePlanta	as vizinhas acompanham
+Planta	Forma de sala	existe		https://support.microsoft.com/en-ie/office/create-a-floor-plan-ec17da08-64aa-4ead-9b9b-35e821645791?ui=en-us&rs=en-ie&ad=ie	pl-espaco	nome, uso e área em metros
+Planta	Portas e janelas que giram e colam na parede	existe		https://support.microsoft.com/en-ie/office/create-a-floor-plan-ec17da08-64aa-4ead-9b9b-35e821645791?ui=en-us&rs=en-ie&ad=ie	pl-porta	a porta gira e cola na parede vertical
+Planta	Plano de espaço: espaços e recursos	existe		https://support.microsoft.com/en-us/office/create-a-space-plan-8cafd876-5d83-434c-bcdc-6892bea74736	pl-espaco	recursos no espaço certo, o resto espera
+Planta	Importar dados de espaços e recursos	existe		https://support.microsoft.com/en-us/office/create-a-space-plan-8cafd876-5d83-434c-bcdc-6892bea74736	pl-importar	recursos no espaço certo, o resto espera
+Planta	Janela Explorador com itens não posicionados	existe		https://support.microsoft.com/en-us/office/create-a-space-plan-8cafd876-5d83-434c-bcdc-6892bea74736	pl-explorador	arrasta do explorador para a página
+Planta	Opções de exibição dos espaços	existe		https://support.microsoft.com/en-us/office/create-a-space-plan-8cafd876-5d83-434c-bcdc-6892bea74736	pl-exibir	cor por uso
+Planta	Escala e unidade próprias da planta	existe		https://support.microsoft.com/en-gb/office/change-the-drawing-scale-on-a-page-in-visio-05c24456-67bf-47f7-b5dc-d5caa9974f19	pl-escala	escala só da página
+Funcional Cruzado	Orientação horizontal ou vertical	existe		https://support.microsoft.com/en-us/visio/create-a-cross-functional-flowchart	rec-raia	mover raia vertical de lado
+Funcional Cruzado	Inserir raia antes ou depois	existe		https://support.microsoft.com/en-us/visio/create-a-cross-functional-flowchart	Inserir raia depois	raias coladas
+Funcional Cruzado	Reordenar raia arrastando	existe		https://support.microsoft.com/en-us/visio/create-a-cross-functional-flowchart	ordenaRaias	a primeira vira a segunda
+Funcional Cruzado	Redimensionar raia	existe		https://support.microsoft.com/en-us/visio/create-a-cross-functional-flowchart	raia-mais	redimensionar raia
+Funcional Cruzado	Excluir raia com as formas	existe		https://support.microsoft.com/en-us/visio/create-a-cross-functional-flowchart	rec-raia	excluir a raia leva as formas dela
+Funcional Cruzado	Inserir separador de fase	existe		https://support.microsoft.com/en-us/visio/create-a-cross-functional-flowchart	'fase-mais'	'separador de fase'
+Funcional Cruzado	Mover separador empurra as formas	existe		https://support.microsoft.com/en-us/visio/create-a-cross-functional-flowchart	fase-mais	só o que vem depois anda e a raia cresce
+Funcional Cruzado	Barra de título e nome das raias	existe		https://support.microsoft.com/en-us/visio/create-a-cross-functional-flowchart	['raia-titulo', 'Barra de título das raias'	'barra de título das raias'
+Funcional Cruzado	Mostrar ou ocultar título e separadores	existe		https://learn.microsoft.com/en-us/answers/questions/6023880/my-visio-suddently-showing-the-word-phase-between	fase-ver	ocultar separadores
+Linha do Tempo	Linha do tempo em bloco, linha e cilindro	existe		https://support.microsoft.com/en-us/office/create-a-timeline-in-visio-49902c25-587d-4b81-98f3-124485bf8083	['can', 'Cilindro']	linha do tempo em cilindro
+Linha do Tempo	Configurar período, escala e formato de data	existe		https://support.microsoft.com/en-us/office/create-a-timeline-in-visio-49902c25-587d-4b81-98f3-124485bf8083	['tempo-nova', 'Linha do tempo com período'	'onze divisões de mês'
+Linha do Tempo	Marco	existe		https://support.microsoft.com/en-us/office/create-a-timeline-in-visio-49902c25-587d-4b81-98f3-124485bf8083	['tempo-marco', 'Marco'	'marco no meio do ano'
+Linha do Tempo	Intervalo	existe		https://support.microsoft.com/en-us/office/create-a-timeline-in-visio-49902c25-587d-4b81-98f3-124485bf8083	['tempo-intervalo', 'Intervalo'	'intervalo do tamanho do período'
+Linha do Tempo	Linha do tempo expandida	existe		https://support.microsoft.com/en-us/office/create-a-timeline-in-visio-49902c25-587d-4b81-98f3-124485bf8083	['tempo-expandir', 'Linha do tempo expandida'	'expandida leva o marco'
+Linha do Tempo	Importar do Project	existe	lê .mpp e o XML do Project	https://support.microsoft.com/en-us/office/import-and-export-timeline-data-between-visio-and-project-bc09becb-8c77-49b1-8e47-af3cf8cb7242	gantt-projeto	Gantt do .mpp
+Linha do Tempo	Exportar para o Project	existe		https://support.microsoft.com/en-us/office/import-and-export-timeline-data-between-visio-and-project-bc09becb-8c77-49b1-8e47-af3cf8cb7242	['projeto-xml', 'Exportar para gerenciador de projeto'	clicar('projeto-xml')
+Gantt, PERT e Calendário	Gráfico de Gantt com opções de data e unidade	existe		https://support.microsoft.com/en-us/visio/share-schedule-and-task-details-with-a-visio-gantt-chart	gantt-datas	coluna de duração e unidade
+Gantt, PERT e Calendário	Tarefas com início, fim e duração	existe		https://support.microsoft.com/en-us/visio/share-schedule-and-task-details-with-a-visio-gantt-chart	gantt-tarefa	editar as tarefas, com semanas
+Gantt, PERT e Calendário	Vincular tarefas dependentes	existe		https://support.microsoft.com/en-us/visio/share-schedule-and-task-details-with-a-visio-gantt-chart	gantt-ligar	vincular empurra
+Gantt, PERT e Calendário	Dias e horas úteis	existe		https://support.microsoft.com/en-us/visio/share-schedule-and-task-details-with-a-visio-gantt-chart	horasDia	tarefa nova em horas, depois da B
+Gantt, PERT e Calendário	Importar tarefas de planilha ou texto	existe		https://support.microsoft.com/en-us/office/import-data-from-project-into-a-visio-gantt-chart-28ba5c52-3f41-4fb5-b044-0281c71a9b58	'criar-gantt'	passo('gantt-arq'
+Gantt, PERT e Calendário	Rede PERT	existe		https://support.microsoft.com/en-us/office/create-visio-pert-charts-to-plan-projects-and-analyze-dependencies-fe81f477-963e-4977-8e5b-7be634030deb	'criar-pert'	'pert')
+Gantt, PERT e Calendário	Calendário de dia, semana, mês e ano	existe		https://support.microsoft.com/en-gb/office/create-a-calendar-in-visio-7e109f41-d8f3-4de4-ba88-ea47d46dafa3	criar-calendario	calendário: 
+Gantt, PERT e Calendário	Importar compromissos do Outlook	parcial	lê o .ics exportado pelo Outlook; sem ligar à conta	https://support.microsoft.com/en-us/topic/397ce3f8-9762-4d67-b9e8-266f96d9c0ad	agenda_ics	compromissos do .ics
+Debate (mapa mental)	Tópico principal, subtópico e mesmo nível	existe		https://support.microsoft.com/en-us/visio/create-a-mind-map-in-visio	['mm-principal', 'Tópico principal'	'subtópico e irmão'
+Debate (mapa mental)	Janela Estrutura de Tópicos	existe		https://support.microsoft.com/en-us/visio/create-a-mind-map-in-visio	['mm-topicos', 'Estrutura de tópicos'	arrastar muda o nível
+Diagrama Dinâmico	Criar a partir de planilha	existe		https://support.microsoft.com/en-US/Visio/create-a-pivotdiagram-in-visio	['din-criar', 'Diagrama dinâmico'	'total geral'
+Diagrama Dinâmico	Adicionar categoria (dividir nó)	existe		https://support.microsoft.com/en-US/Visio/create-a-pivotdiagram-in-visio	['din-dividir', 'Dividir por categoria'	'divide e ordena pelo maior'
+Diagrama Dinâmico	Totais: soma, média, mínimo, máximo e contagem	existe		https://support.microsoft.com/en-US/Visio/create-a-pivotdiagram-in-visio	din-total	total: 
+Diagrama Dinâmico	Classificar e filtrar	existe		https://support.microsoft.com/en-US/Visio/create-a-pivotdiagram-in-visio	din-filtrar	filtro recalcula e esconde o que ficou vazio
+Engenharia de Processo	Tubulação que se divide ao inserir válvula	existe		https://support.microsoft.com/en-us/visio/create-a-p-id-or-pfd	x:valvula	o cano se divide na válvula
+Engenharia de Processo	Etiqueta automática do componente	existe		https://support.microsoft.com/en-us/visio/create-a-p-id-or-pfd	['pid-etiquetas', 'Etiquetar componentes'	'etiquetas'); await cd('pid-renumerar'
+Engenharia de Processo	Renumerar componentes	existe		https://support.microsoft.com/en-us/visio/create-a-p-id-or-pfd	['pid-renumerar', 'Renumerar componentes'	['B-10', 'VG-10', 'B-15'], 'renumerar'
+Engenharia de Processo	Listas de equipamentos, tubos, válvulas e instrumentos	existe		https://support.microsoft.com/en-us/visio/create-a-p-id-or-pfd	['pid-lista', 'Lista de componentes'	'lista de válvulas'
+Banco de dados	Entidade com atributos e chaves	existe		https://support.microsoft.com/en-us/visio/create-a-diagram-with-crow-s-foot-database-notation	er-entidade	entidade e campos
+Banco de dados	Relação com cardinalidade	existe		https://support.microsoft.com/en-us/visio/create-a-diagram-with-crow-s-foot-database-notation	['con-ponta-tam', 'Cardinalidade das pontas'	'cardinalidade e verbo'
+Banco de dados	Engenharia reversa de banco existente	existe		https://support.microsoft.com/en-us/visio/create-a-database-model-also-known-as-entity-relationship-diagram-in-visio	er-reversa	chaves e cardinalidade lidas
+Banco de dados	Notação relacional, IDEF1X ou pé de galinha	existe		https://support.microsoft.com/en-us/office/show-crow-s-foot-notation-in-a-database-model-diagram-2b199d79-c75f-4936-9bbe-808713f6bda3	er-n-idef	marcas do IDEF1X
+Banco de dados	Mostrar verbo, cardinalidade e ação referencial	existe		https://support.microsoft.com/en-us/visio/define-a-relationship-in-a-database-model-diagram	er-relacao	cardinalidade e ações
+ShapeSheet	Abrir para forma, página e documento	existe		https://learn.microsoft.com/en-us/office/client-developer/visio/open-the-shapesheet-for-a-shape-page-or-document	['planilha-forma', 'Planilha da forma'	'célula do documento'
+ShapeSheet	Ver fórmulas ou valores	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	['planilha-forma', 'Planilha da forma'	'ver fórmulas'
+ShapeSheet	Editar célula com fórmula	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	['planilha-forma', 'Planilha da forma'	'largura por fórmula de outra forma'
+ShapeSheet	Mostrar e inserir seções	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	Inserir seção	inserir seção
+ShapeSheet	Inserir, excluir e mudar tipo de linha	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'fx-tipo'	passa para dados da forma
+ShapeSheet	Inserir função ou nome	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	['fx-funcao', 'Inserir função'	'inserir função'
+ShapeSheet	Completar fórmula ao digitar	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.applicationsettings	fx-lista	a célula usa a lista ao digitar
+ShapeSheet	Janela de rastreamento	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	['fx-rastrear', 'Rastrear fórmula'	confere(/Sheet\..*Width/.test(
+ShapeSheet	Geometria	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.vissectionindices	Geometria	vértice pela planilha
+ShapeSheet	Alças de controle	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.vissectionindices	Alças de controle	alça de controle pela planilha
+ShapeSheet	Pontos de conexão	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.vissectionindices	'Pontos de conexão', 'Connections.X'	'seção de pontos'
+ShapeSheet	Células do usuário e rascunho	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.vissectionindices	rascunho	rascunho calculado
+ShapeSheet	Dados da forma	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.vissectionindices	Dados da forma	dado pela planilha
+ShapeSheet	Hiperlinks	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.vissectionindices	'Hyperlink.1'	link pela planilha
+ShapeSheet	Campos de texto, caracteres, parágrafo e tabulação	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.vissectionindices	'Parágrafo'	alinhamento do parágrafo
+ShapeSheet	Camadas da página	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.vissectionindices	Camadas	camadas pela planilha
+ShapeSheet	Paradas de gradiente	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.vissectionindices	gradiente	paradas do gradiente
+ShapeSheet	Ações no menu da forma	existe		https://learn.microsoft.com/en-us/office/vba/visio/How-to/add-macros-or-add-ons-to-a-shape-s-shortcut-menu	'Ações'	ação no menu da forma roda
+Desenvolvedor	Mostrar a aba Desenvolvedor	existe		https://learn.microsoft.com/en-us/office/vba/visio/how-to/run-visio-in-developer-mode	Modo desenvolvedor	modo desenvolvedor mostra a guia
+Desenvolvedor	Explorador de Desenho	existe		https://support.microsoft.com/en-us/office/prevent-or-allow-changes-to-shapes-e65decf4-0eed-4fd6-a7d9-b286abcbc7eb	['explorador', 'Explorador do desenho'	forma de origem marca as cópias
+Desenvolvedor	Nome da forma	existe		https://support.microsoft.com/en-us/office/add-or-remove-a-hyperlink-in-a-visio-drawing-271fb2a8-4081-47db-a333-487315c05085	'painel-selecao'	nome guardado
+Desenvolvedor	Comportamento: tipo de interação, seleção e grupo	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'comportamento', 'Comportamento'	o clique marca a forma de dentro
+Desenvolvedor	Comportamento: duplo clique	existe		https://learn.microsoft.com/en-us/office/vba/visio/How-to/associate-macros-or-add-ons-with-the-double-click-behavior-of-shapes	'grupo', 'Abrir o grupo'	só o grupo
+Desenvolvedor	Proteção da forma	existe		https://support.microsoft.com/en-us/office/prevent-or-allow-changes-to-shapes-e65decf4-0eed-4fd6-a7d9-b286abcbc7eb	['protecao', 'Proteção da forma'	'exclusão protegida'
+Desenvolvedor	Gravar macro	existe		https://support.microsoft.com/en-gb/office/record-macros-in-visio-05c29ac5-922d-4fd4-8d60-8e2ccd3ecc5a	['macro-gravar', 'Gravar macro'	'macro grava os comandos'
+Desenvolvedor	Editor e execução de VBA	existe	editor e execução próprios, com os objetos do Visio (Document, Page, Shape, Cell, Selection, Master); o projeto VBA vai no .vsdm	https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	registraMacrosVisio	a macro inteira é um passo
+Desenvolvedor	Suplementos COM e .vsl	inviavel	são binários que chamam o processo do Visio por COM; não carregam em outro programa	https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds		
+Desenvolvedor	Controles ActiveX	inviavel	exigem hospedeiro ActiveX nativo; a tela em HTML não o oferece	https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds		
+Opções	AutoConectar	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.applicationsettings	'autoconectar'	'desligar conexão automática'
+Opções	Grade dinâmica e auxílios de desenho	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.applicationsettings	'imas'	gruda no alinhamento
+Opções	Dividir conectores	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.applicationsettings	'op-dividir'	desligado, não divide
+Opções	Mostrar mais alças ao passar o mouse	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.applicationsettings	'op-alcas'	alças aparecem ao passar
+Opções	Centralizar seleção ao dar zoom	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.applicationsettings	PREF.centro	zoom centraliza a seleção
+Opções	Zoom com a roda do mouse	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.applicationsettings	PREF.roda	a roda só rola
+Opções	Enter confirma o texto	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.applicationsettings	chk('Enter confirma o texto', 'enter'	'Enter confirma o texto')
+Opções	Precisão e suavização da forma livre	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.applicationsettings	livre-opcoes	precisão baixa e suavidade alta: menos pontos e curvas
+Opções	Níveis de desfazer	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.applicationsettings	PREF.desf	só desfaz o limite escolhido
+Opções	Transições suaves	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.applicationsettings	'op-suave'	o zoom passa por valores do meio
+Opções	Quantidade de arquivos recentes	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.applicationsettings	PREF.recN	só os recentes pedidos
+Opções	Mostrar pesquisa de formas	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.applicationsettings	PREF.pesq	pesquisa escondida
+Opções	Nome e iniciais do usuário	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.applicationsettings	'usuario-nome'	iniciais no comentário
+Opções	Formato padrão de salvamento	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.applicationsettings	PREF.fmt	formato sugerido
+Opções	Avisos ao abrir e salvar	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.applicationsettings	Avisar ao gravar num formato que perde algo	e grava se a pessoa quiser
+Opções	Cores da página, do fundo e do estêncil	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.applicationsettings	corEst	cor do fundo do estêncil
+Opções	Letras e linhas por mestre no estêncil	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.applicationsettings	PREF.estLinhas	linhas por forma
+Opções	Modo desenvolvedor	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.applicationsettings	Modo desenvolvedor	sem o modo, a guia some
+Opções	Pastas de Minhas Formas, desenhos, modelos e estênceis	existe		https://learn.microsoft.com/en-us/office/client-developer/visio/run-in-developer-mode-display-the-developer-tab	'pastas-diag'	abre o modelo da pasta
+Opções	AutoCorreção	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	'autocorrecao'	troca própria
+Faixa e janela	Recolher a faixa	existe		https://learn.microsoft.com/en-us/office/vba/api/visio.visuicmds	recolh	Ctrl+F1 recolhe a faixa
+Faixa e janela	Pesquisar comando na barra de título	existe		https://support.microsoft.com/en-us/visio/what-s-new-in-visio-2024	registraJanelas	Alt+Q acha e roda o comando
+Faixa e janela	Minibarra de formatação no botão direito	existe		https://support.microsoft.com/en-us/visio/add-connectors-between-visio-shapes	'minibarra'	negrito pela minibarra
+Faixa e janela	Painéis flutuantes e encaixados	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	PREF.soltos	painel solto
+IA	Criar e alterar diagrama por texto	parcial	criar pela IA local testado; alterar por texto só pelo MCP	https://support.microsoft.com/en-us/visio/visio-desktop-mcp/visio-desktop-mcp-tools-and-capabilities	'ia-fluxo'	
+IA	Resumir diagrama em lista ou tabela	parcial	botão Resumir da IA local; sem teste do efeito	https://support.microsoft.com/en-us/visio/visio-desktop-mcp/visio-desktop-mcp-tools-and-capabilities	['Resumir', 'Resuma	
+IA	Validar layout: sobreposição, texto vazando, fora da página e contraste	existe		https://support.microsoft.com/en-us/visio/visio-desktop-mcp/visio-desktop-mcp-tools-and-capabilities	"contraste"	texto que não cabe
+Modelos: Geral	Diagrama básico	existe		https://support.microsoft.com/en-us/visio/featured-visio-templates-and-diagrams	"basico"	todos os modelos exportam
+Modelos: Geral	Diagrama de blocos	existe		https://support.microsoft.com/en-us/visio/featured-visio-templates-and-diagrams	"Diagrama de blocos"	'ida e volta dos modelos em .vsdx: '
+Modelos: Geral	Matriz de negócios	existe		https://support.microsoft.com/en-us/visio/featured-visio-templates-and-diagrams	"matriz2"	todos os modelos exportam
+Modelos: Geral	Pirâmide	existe		https://support.microsoft.com/en-us/visio/featured-visio-templates-and-diagrams	"piramide"	'ida e volta dos modelos em .vsdx: '
+Modelos: Geral	Ciclo	existe		https://support.microsoft.com/en-us/visio/featured-visio-templates-and-diagrams	"ciclo"	'ida e volta dos modelos em .vsdx: '
+Modelos: Geral	Diagrama de Venn	existe		https://support.microsoft.com/en-us/office/create-a-venn-diagram-in-visio-447d65f4-79a3-411d-811d-bfdea7f83e2d	"Diagrama de Venn"	'ida e volta dos modelos em .vsdx: '
+Modelos: Geral	Diagrama de árvore	existe		https://support.microsoft.com/en-us/visio/create-a-tree-diagram	"arvore"	todos os modelos exportam
+Modelos: Geral	Desenho isométrico	existe		https://support.microsoft.com/en-us/visio/isometric-drawings	"isometrico"	todos os modelos exportam
+Modelos: Fluxograma	Fluxograma básico	existe		https://support.microsoft.com/en-us/visio/create-a-basic-flowchart-in-visio	"Fluxograma básico"	'ida e volta dos modelos em .vsdx: '
+Modelos: Fluxograma	Fluxograma funcional cruzado	existe		https://support.microsoft.com/en-us/visio/create-a-cross-functional-flowchart	"Fluxograma funcional cruzado"	'ida e volta dos modelos em .vsdx: '
+Modelos: Fluxograma	Diagrama BPMN	existe		https://support.microsoft.com/en-us/visio/create-bpmn-compliant-processes	"Diagrama BPMN"	'ida e volta dos modelos em .vsdx: '
+Modelos: Fluxograma	Fluxo de trabalho	existe		https://support.microsoft.com/en-us/visio/compare-visio-versions-and-features	"trabalho"	todos os modelos exportam
+Modelos: Fluxograma	IDEF0	existe		https://support.microsoft.com/en-us/office/create-idef0-diagrams-ea7a9289-96e0-4df8-bb26-a62ea86417fc	"idef0"	todos os modelos exportam
+Modelos: Fluxograma	SDL	existe		https://support.microsoft.com/en-us/visio/compare-visio-versions-and-features	"SDL", "Flux	todos os modelos exportam
+Modelos: Fluxograma	Fluxo de trabalho do SharePoint (só o estêncil)	existe		https://support.microsoft.com/en-us/visio/compare-visio-versions-and-features	"aprovacao"	todos os modelos exportam
+Modelos: Fluxograma	Seis Sigma	existe		https://support.microsoft.com/en-us/visio/create-a-six-sigma-flowchart-or-house-of-quality-diagram	"seis"	todos os modelos exportam
+Modelos: Negócios	Organograma	existe		https://support.microsoft.com/en-us/visio/create-an-organization-chart-in-visio	"Organograma horizontal"	'ida e volta dos modelos em .vsdx: '
+Modelos: Negócios	Análise de árvore de falhas	existe		https://support.microsoft.com/en-us/visio/create-a-fault-tree-analysis-diagram	"Árvore de falhas"	'ida e volta dos modelos em .vsdx: '
+Modelos: Negócios	Cadeia de processos EPC	existe		https://support.microsoft.com/en-us/visio/create-an-event-driven-process-chain-epc-diagram	"Cadeia de processos (EPC)"	'ida e volta dos modelos em .vsdx: '
+Modelos: Negócios	Mapa de fluxo de valor	existe		https://support.microsoft.com/en-us/visio/process-diagrams-in-visio	"Mapa de fluxo de valor"	'ida e volta dos modelos em .vsdx: '
+Modelos: Negócios	TQM	existe		https://support.microsoft.com/en-us/visio/compare-visio-versions-and-features	Qualidade total	todos os modelos exportam
+Modelos: Negócios	Causa e efeito	existe		https://support.microsoft.com/en-us/visio/compare-visio-versions-and-features	"Causa e efeito"	'ida e volta dos modelos em .vsdx: '
+Modelos: Negócios	Auditoria	existe		https://support.microsoft.com/en-us/visio/compare-visio-versions-and-features	"auditoria"	todos os modelos exportam
+Modelos: Negócios	Gráficos e tabelas de marketing	existe		https://support.microsoft.com/en-us/visio/compare-visio-versions-and-features	"marketing"	todos os modelos exportam
+Modelos: Negócios	ITIL	existe		https://support.microsoft.com/en-us/visio/compare-visio-versions-and-features	"itil"	todos os modelos exportam
+Modelos: Negócios	Debate	existe		https://support.microsoft.com/en-us/visio/create-a-mind-map-in-visio	"Mapa mental"	'ida e volta dos modelos em .vsdx: '
+Modelos: Negócios	Diagrama dinâmico	existe		https://support.microsoft.com/en-US/Visio/create-a-pivotdiagram-in-visio	"dinamico"	todos os modelos exportam
+Modelos: Negócios	Casa da qualidade	existe		https://support.microsoft.com/en-us/visio/create-a-six-sigma-flowchart-or-house-of-quality-diagram	"casaQual"	todos os modelos exportam
+Modelos: Rede	Rede básica	existe		https://support.microsoft.com/en-us/visio/compare-visio-versions-and-features	"Rede básica"	'ida e volta dos modelos em .vsdx: '
+Modelos: Rede	Rede detalhada	existe		https://support.microsoft.com/en-us/visio/create-a-detailed-network-diagram-in-visio-linked-to-external-data	"redeDet"	todos os modelos exportam
+Modelos: Rede	Diagrama de rack	existe		https://support.microsoft.com/en-us/visio/create-a-rack-diagram	'rack-equip'	encaixa em U ao soltar
+Modelos: Rede	Active Directory	existe		https://support.microsoft.com/en-us/visio/compare-visio-versions-and-features	"dominio"	todos os modelos exportam
+Modelos: Rede	Diretório LDAP	existe		https://support.microsoft.com/en-us/visio/compare-visio-versions-and-features	"ldap"	todos os modelos exportam
+Modelos: Rede	Azure	existe		https://support.microsoft.com/en-us/visio/create-azure-diagrams-in-visio	"nuvemA"	todos os modelos exportam
+Modelos: Rede	AWS	existe		https://support.microsoft.com/en-us/visio/create-aws-diagrams-in-visio	"nuvemB"	todos os modelos exportam
+Modelos: Plantas e mapas	Planta baixa	existe		https://support.microsoft.com/en-ie/office/create-a-floor-plan-ec17da08-64aa-4ead-9b9b-35e821645791?ui=en-us&rs=en-ie&ad=ie	"planta"	todos os modelos exportam
+Modelos: Plantas e mapas	Layout de escritório	existe		https://support.microsoft.com/en-au/visio/create-an-office-layout-diagram	"Planta de escritório"	'ida e volta dos modelos em .vsdx: '
+Modelos: Plantas e mapas	Planta residencial	existe		https://support.microsoft.com/en-us/visio/compare-visio-versions-and-features	"Planta residencial"	'ida e volta dos modelos em .vsdx: '
+Modelos: Plantas e mapas	Plano de espaço	existe		https://support.microsoft.com/en-us/office/create-a-space-plan-8cafd876-5d83-434c-bcdc-6892bea74736	"espacos"	todos os modelos exportam
+Modelos: Plantas e mapas	Planta de fábrica	existe		https://support.microsoft.com/en-US/Visio/create-a-plant-layout	"fabrica"	todos os modelos exportam
+Modelos: Plantas e mapas	Planta do terreno	existe		https://support.microsoft.com/en-gb/office/create-a-site-plan-d6d55b55-4e35-49b9-9d96-705485d9e2dd	"terreno"	todos os modelos exportam
+Modelos: Plantas e mapas	Elétrica e telecomunicações	existe		https://support.microsoft.com/en-us/office/create-an-electrical-and-telecom-plan-5430cb52-551e-483b-b777-30ba2f772f91	"eletrica"	todos os modelos exportam
+Modelos: Plantas e mapas	HVAC	existe		https://support.microsoft.com/en-us/visio/create-an-hvac-plan-in-visio?ui=en-us&rs=en-us&ad=us	Climatização	todos os modelos exportam
+Modelos: Plantas e mapas	Encanamento e tubulação	existe		https://support.microsoft.com/en-us/visio/create-a-plumbing-and-piping-plan	"agua"	todos os modelos exportam
+Modelos: Plantas e mapas	Segurança e acesso	existe		https://support.microsoft.com/en-US/Visio/create-a-security-and-access-plan	"seguranca"	todos os modelos exportam
+Modelos: Plantas e mapas	Teto refletido	existe		https://support.microsoft.com/en-US/Visio/create-a-reflected-ceiling-plan	"teto"	todos os modelos exportam
+Modelos: Plantas e mapas	Mapa de direções	existe		https://support.microsoft.com/en-us/visio/create-a-map-in-visio	"rota3d"	todos os modelos exportam
+Modelos: Plantas e mapas	Mapa de direções 3D	existe		https://support.microsoft.com/en-us/visio/create-a-map-in-visio	"rota3d"	todos os modelos exportam
+Modelos: Software e banco de dados	UML classe	existe		https://support.microsoft.com/en-us/visio/uml-diagrams-in-visio	"UML: classes"	'ida e volta dos modelos em .vsdx: '
+Modelos: Software e banco de dados	UML sequência	existe		https://support.microsoft.com/en-us/visio/create-a-uml-sequence-diagram	"UML: sequência"	'ida e volta dos modelos em .vsdx: '
+Modelos: Software e banco de dados	UML caso de uso	existe		https://support.microsoft.com/en-us/visio/uml-diagrams-in-visio	"UML: casos de uso"	'ida e volta dos modelos em .vsdx: '
+Modelos: Software e banco de dados	UML atividade	existe		https://support.microsoft.com/en-us/visio/uml-diagrams-in-visio	"UML: atividades"	'ida e volta dos modelos em .vsdx: '
+Modelos: Software e banco de dados	UML estado	existe		https://support.microsoft.com/en-us/visio/uml-diagrams-in-visio	"UML: estados"	'ida e volta dos modelos em .vsdx: '
+Modelos: Software e banco de dados	UML componente	existe		https://support.microsoft.com/en-us/visio/uml-diagrams-in-visio	"umlComp"	todos os modelos exportam
+Modelos: Software e banco de dados	UML comunicação	existe		https://support.microsoft.com/en-us/visio/uml-diagrams-in-visio	"umlCom"	todos os modelos exportam
+Modelos: Software e banco de dados	UML implantação	existe		https://support.microsoft.com/en-us/visio/uml-diagrams-in-visio	"umlImpl"	todos os modelos exportam
+Modelos: Software e banco de dados	Notação pé de galinha	existe		https://support.microsoft.com/en-us/visio/create-a-diagram-with-crow-s-foot-database-notation	'er-relacao'	pé de galinha
+Modelos: Software e banco de dados	Notação de Chen	existe		https://support.microsoft.com/en-us/visio/compare-visio-versions-and-features	"chen"	todos os modelos exportam
+Modelos: Software e banco de dados	Modelo de banco de dados	existe		https://support.microsoft.com/en-us/visio/create-a-database-model-also-known-as-entity-relationship-diagram-in-visio	"Entidade e relacionamento"	'ida e volta dos modelos em .vsdx: '
+Modelos: Software e banco de dados	Diagrama de fluxo de dados	existe		https://support.microsoft.com/en-us/visio/create-a-data-flow-diagram-in-visio	"Diagrama de fluxo de dados"	'ida e volta dos modelos em .vsdx: '
+Modelos: Software e banco de dados	Wireframe de site e celular	existe		https://support.microsoft.com/en-us/visio/compare-visio-versions-and-features	"Esboço de tela"	'ida e volta dos modelos em .vsdx: '
+Modelos: Software e banco de dados	Mapa de site	existe		https://support.microsoft.com/en-us/visio/compare-visio-versions-and-features	"Mapa de site"	'ida e volta dos modelos em .vsdx: '
+Modelos: Software e banco de dados	Aplicativo empresarial	existe		https://support.microsoft.com/en-us/visio/compare-visio-versions-and-features	"empresarial"	todos os modelos exportam
+Modelos: Software e banco de dados	Estrutura do programa	existe		https://support.microsoft.com/en-us/visio/compare-visio-versions-and-features	"estrutura"	todos os modelos exportam
+Modelos: Engenharia	Elétrica básica	existe		https://support.microsoft.com/en-us/visio/create-an-electrical-engineering-diagram	"eletrica"	todos os modelos exportam
+Modelos: Engenharia	Circuitos e lógica	existe		https://support.microsoft.com/en-us/visio/create-an-electrical-engineering-diagram	"logica"	todos os modelos exportam
+Modelos: Engenharia	Sistemas de controle industrial	existe		https://support.microsoft.com/en-us/visio/create-an-electrical-engineering-diagram	"controle"	todos os modelos exportam
+Modelos: Engenharia	Sistemas	existe		https://support.microsoft.com/en-us/visio/compare-visio-versions-and-features	"sistemas"	todos os modelos exportam
+Modelos: Engenharia	Potência hidráulica e pneumática	existe		https://support.microsoft.com/en-us/visio/compare-visio-versions-and-features	"hidraulica"	todos os modelos exportam
+Modelos: Engenharia	Peças e montagem	existe		https://support.microsoft.com/en-us/visio/create-part-and-assembly-drawings-in-visio	"pecas"	todos os modelos exportam
+Modelos: Engenharia	Tubulação e instrumentação (P&ID)	existe		https://support.microsoft.com/en-us/visio/create-a-p-id-or-pfd	Tubulação e instrumentação (P&ID)	todos os modelos exportam
+Modelos: Engenharia	Fluxo de processo (PFD)	existe		https://support.microsoft.com/en-us/visio/create-a-p-id-or-pfd	Fluxo de processo (PFD)	todos os modelos exportam
+Modelos: Agenda	Linha do tempo	existe		https://support.microsoft.com/en-us/office/create-a-timeline-in-visio-49902c25-587d-4b81-98f3-124485bf8083	"tempo", "Linha do tempo"	'ida e volta dos modelos em .vsdx: '
+Modelos: Agenda	Gráfico de Gantt	existe		https://support.microsoft.com/en-us/visio/share-schedule-and-task-details-with-a-visio-gantt-chart	"gantt", "Gráfico de Gantt"	'ida e volta dos modelos em .vsdx: '
+Modelos: Agenda	Gráfico PERT	existe		https://support.microsoft.com/en-us/office/create-visio-pert-charts-to-plan-projects-and-analyze-dependencies-fe81f477-963e-4977-8e5b-7be634030deb	"Rede PERT"	'ida e volta dos modelos em .vsdx: '
+Modelos: Agenda	Calendário	existe		https://support.microsoft.com/en-gb/office/create-a-calendar-in-visio-7e109f41-d8f3-4de4-ba88-ea47d46dafa3	"Calendário do mês"	'ida e volta dos modelos em .vsdx: '
+Menu de contexto	Forma: recortar, copiar, colar, agrupar, ordem, alterar, dados, link e comentário	existe		https://support.microsoft.com/en-us/office/work-together-on-visio-drawings-413c0b5a-0d52-4ace-af85-8b9bf115bbbf	soMenu	botão direito: trocar a forma
+Menu de contexto	Conector: tipo de linha, texto e formato	existe		https://support.microsoft.com/en-us/visio/edit-connector-lines-arrows-or-points	con-curvo	botão direito: texto do conector
+Menu de contexto	Página: inserir, duplicar, renomear, excluir, reordenar e configurar	existe		https://support.microsoft.com/en-us/visio/reorder-and-rename-pages	pg-duplicar	guia: renomear
+Menu de contexto	Mestre: adicionar a Minhas Formas, editar e propriedades	existe		https://support.microsoft.com/en-us/visio/create-save-and-share-custom-stencils	est-m-abrir	menu: renomear
+Menu de contexto	Raia: inserir antes ou depois	existe		https://support.microsoft.com/en-us/visio/create-a-cross-functional-flowchart	Inserir raia antes	raias coladas
+Atalhos	Ctrl+N, Ctrl+I, Ctrl+S: negrito, itálico, sublinhado	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	'op-teclas'	Ctrl+N negrito
+Atalhos	Ctrl+Shift+> e Ctrl+Shift+<: aumentar e diminuir a fonte	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	ctrl+shift+	'Ctrl+Shift+>'
+Atalhos	Ctrl+= e Ctrl+Shift+=: subscrito e sobrescrito	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	ctrl+=	Ctrl+Shift+= sobrescrito
+Atalhos	Ctrl+Shift+K: versalete	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	['versalete', 'Versalete'	'Ctrl+Shift+K desliga o versalete'
+Atalhos	F11: caixa Texto	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	'caixa-fonte': ['f11']	F11 abre a caixa Fonte
+Atalhos	F3: painel Formatar Forma	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	'painel-formatar': ['f3']	F3 liga ou desliga o painel de formato
+Atalhos	Ctrl+X, Ctrl+C, Ctrl+V: recortar, copiar, colar	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	Listener('cut'	cola o recortado
+Atalhos	Ctrl+Z: desfazer	existe		https://support.microsoft.com/en-us/office/re-layout-a-diagram-in-visio-abfd3fbd-c2a8-4c11-bc4c-789466e6aedb	'ctrl+z'	page.keyboard.press('Control+z')
+Atalhos	Ctrl+A: selecionar tudo no texto	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	teclasApp	Ctrl+A seleciona todo o texto
+Atalhos	Ctrl+Shift+H: inserir campo de altura	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	campo-altura	o campo mostra a altura
+Atalhos	Enter ou Espaço: editar o texto da forma	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	editar-texto	Espaço abre o texto
+Atalhos	F2: alternar entre texto e seleção	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	editar-texto	F2 volta à seleção
+Atalhos	Esc: sair do texto ou da ferramenta	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	'Escape'	'Esc sai do texto e mantém a seleção'
+Atalhos	Ctrl+Shift+P: pincel de formatação	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	'pincel': ['ctrl+shift+p']	Ctrl+Shift+P copia o formato
+Atalhos	Ctrl+Shift+C e Ctrl+Shift+V: copiar e colar formatação	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	'ctrl+shift+c'	copiar e colar formatação
+Atalhos	Ctrl+G ou Ctrl+Shift+G: agrupar	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	'ctrl+g'	'Control+Shift+G' : 'Control+g'); await ate('O.map
+Atalhos	Ctrl+Shift+U: desagrupar	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	'desagrupar': ['ctrl+shift+u']	Ctrl+Shift+U desagrupa
+Atalhos	Ctrl+Shift+F: trazer para a frente	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	'frente': ['ctrl+shift+f']	Ctrl+Shift+F traz para a frente
+Atalhos	Ctrl+Shift+B: enviar para trás	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	'tras': ['ctrl+shift+b']	Ctrl+Shift+B manda para trás
+Atalhos	Ctrl+Q (Ctrl+L em inglês) e Ctrl+R: girar à esquerda e à direita	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	naMesa('ctrl+q')	Ctrl+Q também
+Atalhos	Ctrl+H e Ctrl+J: inverter na horizontal e na vertical	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	naMesa('ctrl+j')	Ctrl+J inverte na vertical
+Atalhos	F8: alinhar formas	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	'alinhar': ['f8']	F8 abre Alinhar, e à esquerda alinha
+Atalhos	Alt+F9: Ajustar e Colar	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	'ajuste': ['alt+f9']	Alt+F9 muda a grade
+Atalhos	Ctrl+1: Ponteiro	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	'ctrl+1'	page.keyboard.press('Control+1')
+Atalhos	Ctrl+2: Texto	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	'caixa-texto': ['ctrl+2']	Ctrl+2 cria caixa de texto
+Atalhos	Ctrl+3: Conector	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	'ctrl+3'	'ferramenta conector'
+Atalhos	Ctrl+4: Lápis	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	'lapis': ['ctrl+4']	Ctrl+4: lápis faz reta quando o traço é reto
+Atalhos	Ctrl+5: Forma livre	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	'traco-livre': ['ctrl+5']	Ctrl+5: forma livre sem suavizar só tem retas
+Atalhos	Ctrl+6: Linha	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	'linha': ['ctrl+6']	Ctrl+6 desenha linha
+Atalhos	Ctrl+7: Arco	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	'arco': ['ctrl+7']	Ctrl+7: arco de um canto ao outro
+Atalhos	Ctrl+8: Retângulo	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	'des-retangulo': [	['des-retangulo', 'Control+8', 'rect']
+Atalhos	Ctrl+9: Elipse	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	'des-elipse': [	['des-elipse', 'Control+9', 'ellipse']
+Atalhos	Ctrl+Shift+1: Ponto de conexão	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	pontos-ver	Ctrl+Shift+1 mostra os pontos de conexão
+Atalhos	Ctrl+Shift+4: Bloco de texto	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	bloco-texto	Ctrl+Shift+4: o texto vira um bloco próprio
+Atalhos	Ctrl+setas: sugestões do AutoConectar	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	autoconectar	Ctrl+seta cria a próxima forma ligada
+Atalhos	Tab e Shift+Tab: próxima forma e anterior	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	e.key === 'Tab'	q1, 'Shift+Tab'
+Atalhos	Setas: mover a forma, ou a página se nada selecionado	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	passoShift	sem seleção, a seta move a página
+Atalhos	Shift+setas: mover um pixel	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	passoShift	Shift+seta anda um pixel
+Atalhos	Alt+F6 e Alt+Shift+F6: ampliar e reduzir	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	'zoom-mais': ['alt+f6']	Alt+Shift+F6 reduz
+Atalhos	Ctrl+Shift+W: ajustar à janela	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	'zoom-ajustar': ['ctrl+shift+w']	Ctrl+Shift+W mostra a página inteira
+Atalhos	F5: apresentação	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	apresentar	F5 apresenta
+Atalhos	Ctrl+Page Down e Ctrl+Page Up: trocar de página	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	PageDown	'Ctrl+PageDown'
+Atalhos	Ctrl+Tab ou Ctrl+F6: trocar de desenho aberto	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	'jan-alternar'	janelas-lista
+Atalhos	F6: passar entre painéis	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	['painel-seguinte', 'Próximo painel'	page.keyboard.press('Shift+F6')
+Atalhos	Ctrl+K: hiperlink	existe		https://support.microsoft.com/en-us/office/add-or-remove-a-hyperlink-in-a-visio-drawing-271fb2a8-4081-47db-a333-487315c05085	'ctrl+k'	['Control+k', /link|endereço/i]
+Atalhos	Estêncil: setas, Home, End e Page Up/Down para andar	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	PageUp	PageUp volta
+Atalhos	Estêncil: Ctrl+Enter insere os mestres escolhidos	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	if (e.ctrlKey && e.key === 'Enter')	'teclado marca e insere várias formas'
+Atalhos	Estêncil: Ctrl+A seleciona todos os mestres	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	est-m-	Ctrl+A marca todas as formas
+Atalhos	Estêncil em edição: Delete, Ctrl+X, Ctrl+V e F2	existe		https://support.microsoft.com/pt-br/accessibility/visio/keyboard-shortcuts-for-visio	est-m-recortar	F2 renomeia

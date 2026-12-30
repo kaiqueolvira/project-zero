@@ -1,0 +1,13 @@
+// Componentes do Blocos dentro da mensagem: quem não tem o componente vê a cópia que foi junto; quem tem (neste computador ou pela pasta da equipe) vê o conteúdo de agora e marca as tarefas ali mesmo.
+import * as C from './comum.js'; import * as rico from './rico.js'; import { R } from './base.js'; import * as em from './email.js';
+const { el, call, dialog, $$ } = C; let vez = 0;
+const inerte = h => { const t = el('template'); t.innerHTML = h; for (const x of $$('table', t.content)) { x.setAttribute('style', 'border-collapse:collapse'); for (const c of $$('td,th', x)) c.setAttribute('style', 'border:1px solid #c8c8c8;padding:4px 8px'); } return t; };
+export const vivos = async () => {
+  const n = ++vez, ls = $$('.leit .corpo [data-comp]', em.tela); if (!ls.length) return; const ids = [...new Set(ls.map(x => x.dataset.comp))], r = await call('componentes_blocos', { ids }).catch(() => []); if (n !== vez) return;
+  for (const x of ls) { const k = r.find(k => k.id === x.dataset.comp); if (!k || !x.isConnected) continue; x.classList.add('vivo'); x.replaceChildren(el('b', {}, k.titulo || 'Componente'), el('small', { class: 'fg2' }, ' · atualizado, do Blocos'));
+    if (k.itens) for (const t of k.itens) x.append(C.marcar(!!t.feito, async v => { await call('componente_marcar', { componente: k.id, item: t.id, feito: v }); await vivos(); }, [t.texto, t.quem && `(${t.quem})`, t.prazo && 'até ' + C.fmt(t.prazo)].filter(Boolean).join(' '))); else x.append(...[...inerte(k.html).content.childNodes].flatMap(q => q.className === 'k' || q.firstElementChild?.tagName === 'B' ? [...q.childNodes].slice(1) : [q])); }
+};
+export const comandos = () => {
+  R('por_componente', 'Componente do Blocos', 'puzzle_piece', async () => { const v = rico.marca(), l = await call('componentes_blocos'); if (!l.length) throw new Error('o app Blocos ainda não tem componentes'); const r = await dialog({ title: 'Componente do Blocos', ok: 'Pôr na mensagem', body: el('p', { class: 'fg2' }, 'Vai uma cópia junto. Quem divide o componente com você vê sempre a versão de agora.'), fields: [{ name: 'c', label: 'Componente', options: l.map(k => ({ value: k.id, label: `${k.titulo || 'Sem título'} (${k.tipo})` })) }] }); if (!r) return; const [k] = await call('componentes_blocos', { ids: [r.c] }); v?.(); const x = el('div', { 'data-comp': k.id }); x.append(inerte(k.html).content); rico.inserir(x.outerHTML + '<p><br></p>'); }, { enabled: () => !!em.E.msg?.rascunho });
+  C.estilo('.leit .corpo [data-comp].vivo{border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:6px;padding:8px 12px;margin:8px 0}');
+};

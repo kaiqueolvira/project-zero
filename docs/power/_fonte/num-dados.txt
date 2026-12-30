@@ -1,0 +1,1120 @@
+1 Lista completa de tipos de gráfico: a documentação aberta só dá exemplos; Funnel, Line e Tag não confirmados como opção de criação.
+2 Fluxo clássico em segundo plano: opções "sob demanda", escopo e início automático não têm página lida com a lista completa.
+3 Atalhos da grade nova: não foi achada página própria; constam só os da grade editável.
+4 Menus de contexto: não há página única; itens espalhados nas áreas de tabela, coluna e grade, só os citados nas páginas lidas.
+5 Lidas só em parte: pesquisa do Dataverse (parte final, operadores), hierarquia de segurança, linha do tempo, regras de máscara, modelos Word e Excel, tabelas virtuais, Synapse Link, resumo por IA, plug-ins, solution checker.
+6 Só visão geral lida: pipelines, Git, inteligência do Dataverse, MCP e business skills.
+7 Não abertas: modelo semântico, link com Microsoft Fabric, relatórios, configuração das abas de e-mail, marketing, vendas, serviço e metas do sistema, restauração de linhas excluídas.
+## Tabelas
+8 Listar tabelas: abas Recommended (só padrão), Custom (só personalizadas) e All (todas)
+9 Filtrar lista de tabelas pelo cabeçalho: Filter by por propriedade (Type, Managed, Tags)
+10 Tipo Standard: tabela comum; é o tipo indicado para a maioria dos casos
+11 Tipo Activity: tabela de atividade com assunto, início, fim, vencimento e duração; coluna primária sempre Subject; dono só usuário/equipe
+12 Tipo Virtual: linhas lidas de fonte externa em tempo de execução {R}
+13 Tipo Elastic: para volumes acima de dezenas de milhões de linhas {R}
+14 Exibir atividade nos menus: opção Display in Activity menus ao criar tabela Activity; não muda depois de salvar
+15 Atividades prontas: Appointment, Email, Fax, Letter, Phone Call, Recurring Appointment, Task
+16 Propriedade User or team: linha pertence a usuário ou equipe; imutável após criar
+17 Propriedade Organization: acesso controlado no nível da organização; imutável após criar; não vale para Activity
+18 Propriedade Filtered: acesso liberado conforme o valor de uma coluna; imutável após criar
+19 Criar tabela: Start from blank no designer visual
+20 Criar tabela: Set advanced properties (painel New table com todas as propriedades)
+21 Criar tabela: importar arquivo Excel ou .CSV, por escolha ou arrastar e soltar; prévia das 20 primeiras linhas e carga completa após salvar
+22 Criar tabela por arquivo: Edit column na prévia para trocar nome ou tipo de dados
+23 Criar tabela: importar lista do SharePoint (prévia), por URL, site recente ou nova conexão {R}
+24 Criar tabela por lista: Edit table properties e Row ownership antes de criar {R}
+25 Criar tabela: Start with Copilot, por descrição em linguagem natural, com opções de quantidade, tamanho e relações {R}
+26 Criar tabela: Create a virtual table por assistente {R}
+27 Designer visual: arrastar tabelas na tela para reposicionar
+28 Designer visual: zoom + e zoom −
+29 Designer visual: Fit view ajusta tudo à área visível
+30 Designer visual: Show map / Hide map (minimapa)
+31 Designer visual: New table e Existing table (acrescenta uma ou mais tabelas existentes)
+32 Designer visual: Hide data / View data abre e fecha o editor de linhas
+33 Designer visual: Create relationships com Ctrl+clique em duas tabelas
+34 Designer visual: criar relação arrastando a alça da tabela até outra
+35 Designer visual: Remove apaga a tabela nova com seus dados; tabela existente só sai do designer
+36 Designer visual: menu ... do cartão com Hide/View data, Row ownership, Properties e Remove
+37 Designer visual: escolher colunas exibidas no cartão da tabela (mais/menos), exibindo ou ocultando a relação do lookup
+38 Designer visual: editor de linhas para criar, editar e excluir linhas, criar colunas, trocar propriedade e propriedades
+39 Designer visual, limites de colunas: não cria Rich text, Customer, Autonumber nem Formula
+40 Designer visual, limites de relações: aceita nova↔nova 1:N e N:1 e existente→nova 1:N; não aceita N:N nem existente↔existente
+41 Display name: nome no singular; editável depois
+42 Plural display name: nome no plural; editável depois
+43 Description: finalidade da tabela
+44 Enable Attachments: anexa notas e arquivos às linhas; depois de ligado não desliga
+45 Primary column, nome: padrão "Name"; nome interno `<prefixo>_name`
+46 Primary column, tamanho máximo: padrão 100 (opção do explorador clássico)
+47 Primary column, tranca: nome e descrição não mudam pelo painel depois de salvar
+48 Schema name: gerado do nome com o prefixo do publicador; sem espaços; imutável após salvar
+49 Choose a table image: ícone da tabela nas áreas de design; não aparece nos apps
+50 Color: cor da tabela em apps orientados a modelo
+51 Apply duplicate detection rules: permite criar regras de duplicidade para a tabela
+52 Track changes: rastreia o que mudou desde a última sincronização
+53 Provide custom help: liga e define a Help URL do botão de ajuda
+54 Audit changes to its data: grava mudanças das linhas; requer auditoria do ambiente
+55 Leverage quick create form if available: usa o formulário de criação rápida no botão Create
+56 Enable long term retention: permite políticas de retenção de longo prazo {R}
+57 Creating a new activity: associa atividades às linhas; não desliga depois
+58 Doing a mail merge: permite mala direta com a tabela
+59 Setting up OneNote integration: notas do OneNote nas linhas {R}
+60 Setting up SharePoint document management: documentos da linha no SharePoint {R}
+61 Can have connections: permite conexões informais entre linhas; não desliga depois
+62 Can have a contact email: permite enviar e-mail à linha; cria coluna de e-mail se faltar; não desliga depois {R}
+63 Have an access team: permite modelos de equipe de acesso {R}
+64 Can be linked to feedback: comentários e notas por linha; não desliga depois
+65 Appear in search results: inclui a tabela na pesquisa
+66 Can be taken offline: deixa os dados disponíveis sem rede
+67 Can be added to a queue: permite uso em filas; não desliga depois {R}
+68 Business process flows: habilita fluxos de processo na tabela; não desliga depois (explorador clássico)
+69 Areas that display this table: áreas do mapa do site que mostram a tabela (clássico; não vale para apps orientados a modelo)
+70 Enable for mobile e Read-only in mobile: uso e somente leitura nos apps móveis (clássico)
+71 Enable for phone express: uso no app de telefone (clássico)
+72 Offline capability for Dynamics 365 for Outlook e Reading pane: opções para o Outlook (clássico) {R}
+73 Primary Image: define a coluna de imagem que representa a linha; [None], Default Image ou coluna personalizada
+74 Editar tabela: Properties na barra de comandos
+75 Hub da tabela, Schema: atalhos para Columns, Relationships e Keys
+76 Hub da tabela, Data experiences: atalhos para Forms, Views, Charts e Dashboards
+77 Hub da tabela, Customizations: atalhos para Business rules e Commands
+78 Hub da tabela, Table columns and data: ver e criar linhas; botão "+n more" escolhe colunas exibidas
+79 Designer da tabela: Edit abre edição de linhas e colunas, propriedades e criação de app orientado a modelo
+80 Update forms and views, Add these columns: colunas visíveis na prévia; padrão são as recém-criadas ou acrescentadas
+81 Update forms and views, To these forms: principais, criação rápida e exibição rápida; padrão todos os principais; não duplica coluna
+82 Update forms and views, And to these views: públicas, localização avançada, associada, localização rápida e pesquisa; padrão todas menos pesquisa; não duplica coluna
+83 Editar tabela dentro do designer de app: Data > ... > Edit table, com Update and close
+84 Excluir tabela personalizada: apaga os dados e as linhas filhas de relação parental; não vale para tabela de solução gerenciada
+85 Bloqueio de exclusão por dependência: mostra erro; dependências são vistas pelo explorador
+## Tabelas elásticas
+86 Criar tabela elástica: New table > Set advanced properties > Type = Elastic {R}
+87 Time to live: coluna criada automaticamente; valor em segundos contado da última modificação; a linha some ao expirar
+88 Esquema flexível: colunas JSON guardam estruturas variáveis
+89 Escala automática por carga e volume {R}
+90 Relações aceitas: 1:N; N:1 quando a tabela N é padrão
+91 Recursos aceitos: propriedade de linha (usuário ou organização), rastreio de mudanças, auditoria, offline móvel, pesquisa, exclusão em massa, coluna de arquivo, segurança de coluna
+92 Restrição de transação: sem transação entre vários registros
+93 Restrição de filtro: não filtra por colunas de tabelas relacionadas em exibições nem consultas
+94 Recursos não aceitos: regras de negócio, gráficos, fluxos de processo, N:N com tabela padrão, chave alternativa, duplicidade, calculada e cumulativa, comparação de colunas, compartilhamento de tabela, índice composto, cascata, ordenar por lookup, conexões, equipes de acesso, filas, anexos, importar/exportar
+95 Consultas agregadas não aceitas: distinct com outra ordenação, distinct paginado ou com várias ordens, ordenar com agrupar, agrupar em junção externa, distinct em tabela de usuário
+96 Tipos de coluna não aceitos: Currency, Formula, Whole number com formato (duração, idioma, fuso) e Customer
+## Colunas: criação e propriedades
+97 Criar coluna pela área Columns da tabela: New column abre o painel de propriedades
+98 Criar coluna pelo designer de formulário ou de exibição
+99 Listar colunas: filtros All, Custom e Customizable (clássico)
+100 Display Name: rótulo; editável depois
+101 Name: nome único com prefixo do publicador; imutável após criar
+102 Data type: imutável após salvar, exceto texto ↔ numeração automática
+103 Format: opções conforme o tipo de dados
+104 Behavior: Simple, Calculated ou Rollup
+105 Required = Optional: salva sem valor
+106 Required = Business Recommended: salva sem valor; mostra símbolo azul ao lado
+107 Required = Business Required: bloqueia salvar sem valor; não bloqueia se a coluna só está em guia ou seção oculta
+108 SystemRequired: nível fixo do sistema; o criador não define
+109 Searchable: aparece na localização avançada e na criação de exibições; ligado por padrão
+110 Searchable indisponível: fórmula, imagem e PartyList; em Customer fica sempre ligado
+111 Sortable: ordenação em painéis interativos; desligado por padrão
+112 Sortable indisponível: Choices, Customer, File, Formula, Image e PartyList
+113 Description: vira dica ao passar o mouse no rótulo
+114 Allow form fill assistance (prévia): sugestões de IA na coluna; dá para desligar em dados sensíveis {R}
+115 Maximum length: limite de caracteres abaixo do máximo do tipo; reduzir não corta dados existentes
+116 IME mode: Active (padrão), Auto, Disabled ou Inactive; só cliente web antigo
+117 Enable column security: restringe a coluna além da tabela
+118 Enable auditing: inclui a coluna na auditoria
+119 Appears in dashboard's global filter: vira filtro global em painel interativo
+120 Minimum value e Maximum value: faixa aceita em colunas numéricas
+121 Decimal places: casas decimais em ponto flutuante e decimal
+122 Propriedade gerenciada Allow customizations: chave geral; se falsa, as outras não valem
+123 Propriedades gerenciadas da coluna: Display name can be modified, Can change requirement level, Can change additional properties
+124 Excluir coluna personalizada: perde os dados; não vale para solução gerenciada; coluna em uso precisa ser removida dos componentes antes
+125 Show Dependencies: lista componentes que usam a coluna
+126 Excluir lookup: remove também a relação 1:N
+## Tipos de coluna
+127 Text: uma linha; padrão 100, máximo 4.000 caracteres
+128 Text Area: várias linhas; padrão 100, máximo 4.000; número de linhas exibidas configurável
+129 Multiline Text: padrão 150, máximo 1.048.576 caracteres; número de linhas exibidas configurável
+130 Email: texto validado como e-mail e exibido como link mailto
+131 URL: texto validado como URL e exibido como link
+132 Phone: texto validado como telefone e exibido como link de chamada
+133 Ticker Symbol: texto com link para a cotação {R}
+134 Autonumber: texto gerado ao criar a linha (ver área própria)
+135 Whole Number, sem formato: −2.147.483.648 a 2.147.483.647
+136 Whole Number, Duration: lista de intervalos ou texto "x minutes", "x hours", "x days"; aceita decimal em horas e dias; arredonda ao minuto
+137 Whole Number, Timezone: lista de fusos horários
+138 Whole Number, Language code: lista de idiomas do ambiente; grava o LCID
+139 Big (BigInt): até 9.223.372.036.854.775.807; não aparece em apps de tela nem orientados a modelo
+140 Decimal Number: até 10 casas; faixa de ±100.000.000.000; valor exato
+141 Floating Point Number: até 5 casas; faixa de ±100.000.000.000; valor aproximado
+142 Currency: faixa de ±922.337.203.685.477
+143 Currency, precisão por Pricing Decimal Precision: valor único da organização
+144 Currency, precisão por Currency Precision: usa a da moeda da linha
+145 Currency, precisão específica: de 0 a 4 casas
+146 Currency, colunas automáticas: a primeira cria o lookup Currency e Exchange Rate; cada uma cria também `<nome>_Base`, só leitura
+147 Moedas ativas da organização: cadastro com taxa de câmbio frente à moeda base
+148 Moeda padrão do usuário: opção pessoal
+149 Precisão numérica no app: até 15 dígitos exatos
+150 Date and Time: a partir de 01/01/1753 00:00
+151 Date Only: data sem hora visível
+152 Choice: uma opção da lista
+153 Choices: várias opções; não funciona em fluxos de trabalho, processos, ações, regras de negócio, gráficos, cumulativas nem calculadas
+154 Yes/No: rótulos configuráveis; padrão Yes e No; no formulário vira opção, caixa ou lista
+155 Lookup simples: aponta para uma linha de uma tabela
+156 Customer: lookup para conta ou contato
+157 Owner: usuário ou equipe dona da linha
+158 PartyList: várias linhas de várias tabelas, como Para e Cc; só o sistema cria
+159 Regarding: uma linha entre várias tabelas, nas atividades
+160 Lookup de várias tabelas (polimórfico): não se cria no portal, só por código
+161 Lookup, nome exibido: mostra a coluna primária da linha alvo mesmo a quem não pode ler a linha
+162 Status: Active e Inactive nas tabelas personalizadas; não aceita novas opções
+163 Status Reason: opções editáveis, cada uma ligada a um Status
+164 Unique Identifier: GUID de cada linha, criado pelo sistema
+165 Time Stamp: número de versão da linha, usado pelo sistema
+166 File: tamanho máximo padrão 32 MB; até 131.072 KB no designer; tamanho imutável após salvar; não funciona em processos, regras, gráficos, cumulativas nem calculadas
+167 File no formulário: enviar ou excluir vale na hora, sem esperar salvar; obrigatoriedade não é validada
+168 Image: jpg, jpeg, gif, bmp ou png, menor que 30 MB; convertida para jpg; GIF animado guarda só o 1º quadro
+169 Image, Maximum image size: padrão 10.240 KB, mínimo 1 KB, máximo 30.720 KB
+170 Image, miniatura: recorte quadrado até 144×144 px
+171 Image, Primary Image: uma por tabela; mostrada no cabeçalho do formulário
+172 Image no formulário: Choose file, Open (tamanho real em nova guia) e Delete
+173 Formula: valor por Power Fx (ver área própria)
+174 Prompt: resultado de IA guardado na coluna (ver área de IA) {R}
+## Data e hora: comportamento e formato
+175 Behavior User local: grava em UTC e mostra no fuso do usuário; padrão de Date and time
+176 Behavior Time zone independent: sem conversão; padrão de Date only
+177 Behavior Date only: não guarda hora
+178 Format Date and time: mostra data e hora
+179 Format Date only: mostra só a data; a hora continua gravada, salvo no Behavior Date only
+180 Trocar User local para outro comportamento: uma única vez; afeta só valores novos ou alterados
+181 Fuso do usuário: vem das opções pessoais, não do sistema operacional
+182 Hora omitida na digitação: assume 00:00
+183 Horário inexistente na virada do horário de verão: ajusta, volta ao anterior, mostra erro ou esconde no seletor
+184 Bloquear a troca em solução gerenciada: CanChangeDateTimeBehavior = False
+185 Operadores inválidos no Date only: Older Than X Minutes, Older Than X Hours, Last X Hours, Next X Hours
+## Numeração automática
+186 String prefixed number: prefixo fixo opcional e número crescente, como Contoso-1000
+187 Date prefixed number: data UTC formatada e número; vários formatos de data à escolha
+188 Custom: junta texto fixo, sequência, data e texto aleatório
+189 Marcador {SEQNUM:n}: sequência com no mínimo n dígitos, completada com zeros; passa de n sem erro; n mínimo 1
+190 Marcador {RANDSTRING:n}: alfanumérico aleatório de 1 a 6 caracteres; 7 ou mais dá erro ao salvar a linha
+191 Marcador {DATETIMEUTC:formato}: data UTC em formato .NET, como yyyyMMddhhmmss
+192 Vários marcadores aleatórios e de data no mesmo formato
+193 Seed value: início da sequência; padrão 1000; não vai junto na solução
+194 Converter texto existente em numeração automática, e desligar de volta, a qualquer momento
+195 Buracos na sequência: linha iniciada e cancelada perde o número
+196 Edição do formato de uma coluna já criada
+197 Controle no formulário: precisa ser desabilitado à parte; o valor aparece depois de salvar
+## Colunas de fórmula (Power Fx)
+198 Criar coluna de fórmula: tipo fx Formula com editor e Intellisense, que sugere e corrige
+199 Tipo resultante deduzido da fórmula: fórmula editável desde que não mude o tipo
+200 Get formula suggestions (prévia): fórmula a partir de linguagem natural, só com uma tabela {R}
+201 Operadores: + - * / % in exactin &
+202 Tipos de retorno: texto, decimal, inteiro, flutuante, Sim/Não, escolha e data/hora; moeda não é produzida
+203 Precisão decimal: 0 a 10; padrão 2
+204 Funções lógicas: And, Or, Not, If, IfError, Switch, IsBlank, IsError, Blank, Error
+205 Funções numéricas: Abs, Average, Decimal, Exp, Float, Int, Ln, Max, Min, Mod, Power, Round, RoundDown, RoundUp, Sqrt, Sum, Trunc, Value
+206 Funções de texto: Char, Concatenate, EndsWith, Left, Len, Lower, Mid, Replace, Right, StartsWith, Substitute, Text, Trim, TrimEnds, Upper
+207 Funções de data: DateAdd, DateDiff, Day, Hour, ISOWeekNum, IsUTCToday, Minute, Month, Now, Second, UTCNow, UTCToday, Weekday, WeekNum, Year
+208 WeekNum e Weekday: não aceitam o argumento de início da semana
+209 Text e Value: só números inteiros; Text de número exige formato; sem "." e "," de localidade
+210 Número em função de texto: exige Text(número, formato); não há conversão automática
+211 Moeda na fórmula: só por Decimal(coluna); não usa moeda de tabela relacionada nem colunas _Base
+212 DateDiff: User local só combina com User local; independente de fuso combina com independente ou só data
+213 Nulo numérico vale 0 nas contas intermediárias
+214 Limite de expressão: 1.000 caracteres
+215 Limite de profundidade: 10 fórmulas encadeadas
+216 Referência a outras fórmulas: permitida; a si mesma ou em ciclo, não
+217 Faixa de cálculo: ±100.000.000.000; sem valor mínimo e máximo configuráveis
+218 Colunas não aceitas na fórmula: inteiro com formato idioma, duração ou fuso; texto com formato e-mail, área de texto, cotação ou URL
+219 Ordenação desligada: fórmula com coluna relacionada, coluna lógica, outra fórmula ou calculada, ou UTCNow()
+220 Uso em cumulativa: só fórmula simples da mesma linha e sem função de tempo
+221 Sem gatilho: fórmula não dispara fluxo, plug-in nem regra de duplicidade; não mostra valor offline no celular
+## Colunas calculadas
+222 Criar coluna calculada: Behavior = Calculated, com editor de CONDITION e ACTION
+223 Tipos aceitos: Text, Choice, Yes/No, Whole Number, Decimal, Currency, Date Time
+224 Condição: tabela atual ou relacionada, coluna, operador, tipo e valor
+225 Várias condições: todas com AND ou todas com OR; trocar uma troca todas
+226 Ação: fórmula com Intellisense
+227 Coluna da tabela pai: `<Lookup>.<Coluna>`; não vale para lookup de várias tabelas, como Customer
+228 ADDHOURS, ADDDAYS, ADDWEEKS, ADDMONTHS, ADDYEARS (inteiro, data): somam tempo à data
+229 SUBTRACTHOURS, SUBTRACTDAYS, SUBTRACTWEEKS, SUBTRACTMONTHS, SUBTRACTYEARS (inteiro, data): tiram tempo da data
+230 DIFFINMINUTES, DIFFINHOURS, DIFFINDAYS, DIFFINWEEKS, DIFFINMONTHS, DIFFINYEARS (data, data): diferença inteira; exigem mesmo comportamento de data
+231 CONCAT(texto, ...): junta textos; aspas internas com \"
+232 TRIMLEFT(texto, n) e TRIMRIGHT(texto, n): tiram n caracteres do começo ou do fim
+233 Now(): data atual; coluna com ela não ordena
+234 Data literal: não aceita; só comparação com outras colunas de data
+235 Limite de consulta: 50 calculadas únicas por exibição, gráfico ou visualização
+236 Limite de encadeamento: 5; sem ciclos; no máximo duas tabelas
+237 Moeda relacionada: conta feita sobre o valor base e a taxa da linha
+238 Coluna protegida na conta: o editor avisa e sugere proteger a calculada
+239 Coluna simples não vira calculada; calculada não dispara fluxo, plug-in nem duplicidade
+## Colunas cumulativas (rollup)
+240 Criar cumulativa: Behavior = Rollup; editor com Source table, Related table e Aggregation
+241 Funções: SUM, COUNT, MIN, MAX, AVG
+242 Tipos aceitos: moeda, data/hora, só data, decimal, duração, idioma, fuso e inteiro
+243 Filtros na origem e na relacionada: várias condições
+244 Agregar pela hierarquia: linhas filhas, com ou sem tabela relacionada
+245 Agregar atividades: todas as atividades ligadas, inclusive por Activity Party com filtro de tipo de participação
+246 Coluna auxiliar `<nome>_date`: hora do último cálculo
+247 Coluna auxiliar `<nome>_state`: 0 NotCalculated, 1 Calculated, 2 OverflowError, 3 OtherError, 4 RetryLimitExceeded, 5 HierarchicalRecursionLimitReached, 6 LoopDetected, 7 CurrencyMissing
+248 Recalculate no formulário: ícone de calculadora mostra valor e hora; até 50.000 linhas e 10 níveis de hierarquia
+249 Tarefa Mass Calculate Rollup Field: recalcula tudo 12 h após criar ou alterar; ações Resume, Postpone, Pause
+250 Tarefa Calculate Rollup Field: cálculo incremental por tabela, mínimo de 1 hora; ações Modify Recurrence, Resume, Postpone, Pause
+251 Limites: 200 cumulativas por ambiente e 50 por tabela (MaxRollupFieldsPerOrg e MaxRollupFieldsPerEntity)
+252 Arredondamento: valores são ajustados à precisão da cumulativa antes de agregar
+253 Restrições: não agrega outra cumulativa nem N:N; não dispara fluxo; só relação 1:N direta
+## Status e transições
+254 Acrescentar razões de status por Status: cada Status precisa de ao menos uma
+255 Edit Status Reason Transitions: define para quais razões cada uma pode ir (tabela Case e personalizadas; explorador clássico)
+256 Enable Status Reason Transitions: liga ou desliga; desligar guarda as transições definidas
+257 Regra de validade: cada razão de status ativo precisa de caminho até um status inativo
+## Escolhas (choices)
+258 Escolha global: criada na solução por New > Choice e reutilizada em várias colunas
+259 Escolha local: opções só daquela coluna
+260 Sync with global choice: Yes usa a global escolhida; No cria opções próprias
+261 New choice e Edit choice: criar ou editar a global a partir da coluna
+262 Selecting multiple choices is allowed: vira seleção múltipla
+263 Default choice: opção inicial
+264 Label da opção: texto exibido
+265 Value da opção: número único gerado com prefixo do publicador; editável
+266 Cor da opção: usada em gráficos
+267 Descrição da opção: não aparece ao usuário
+268 External value da opção: mapeia valor de fonte externa em tabela virtual
+269 Hidden: esconde a opção em apps orientados a modelo de visual moderno; não vale para seleção múltipla
+270 Name, External type name e Description da escolha global
+271 Reordenar opções: subir e descer
+272 Remover opção: linhas que a usam ficam com valor inválido
+## Relações
+273 Listar relações da tabela: área Relationships
+274 One-to-many (1:N): cria lookup na tabela relacionada
+275 Many-to-one (N:1): a mesma relação vista pela tabela filha; cria lookup na atual
+276 Many-to-many (N:N): cria tabela de interseção
+277 Criar relação ao adicionar coluna Lookup
+278 Lookup column display name, name, description e requirement (Optional, Business Recommended, Business Required)
+279 Relationship name: único; em N:N também Relationship table name
+280 Searchable da relação: some da localização avançada se desligado
+281 Várias relações entre o mesmo par de tabelas
+282 Editar relação no portal: só nome de exibição e descrição do lookup
+283 Display option: Do not Display, Use Custom Label ou Use Plural Name
+284 Custom label: rótulo da lista relacionada
+285 Display area: Details, Marketing, Sales ou Service
+286 Display order: a partir de 10.000; menor aparece antes
+287 Cascade All: age em todas as linhas relacionadas
+288 Cascade Active: age só nas ativas
+289 Cascade User-owned: age nas do mesmo dono da principal
+290 Cascade None: não faz nada
+291 Remove Link: limpa o lookup das relacionadas
+292 Restrict: impede excluir a principal enquanto houver relacionadas
+293 Ação Assign: Cascade All, Active, User-owned ou None {R}
+294 Ação Reparent: Cascade All, Active, User-owned ou None
+295 Ação Share: Cascade All, Active, User-owned ou None {R}
+296 Ação Unshare: Cascade All, Active, User-owned ou None {R}
+297 Ação Delete: Cascade All, Remove Link ou Restrict
+298 Ação Merge: Cascade All ou None
+299 Ação Rollup View: Cascade All, Active, User-owned ou None
+300 Relação parental: qualquer uma com cascata em Assign, Delete, Reparent, Share ou Unshare; em geral uma por par de tabelas
+301 Limite: tabela personalizada não pode ser principal em cascata sobre tabela de sistema
+302 Limite: a filha só pode ter uma relação com cascata (sem dois pais)
+303 Limpeza de acesso herdado: tarefa revoga permissões ao trocar Reparent ou Share para None {R}
+304 Excluir relação 1:N: apaga o lookup; bloqueada por dependências
+305 Excluir relação N:N: apaga a tabela de interseção e os vínculos
+306 Propriedade gerenciada da relação: só Allow customizations
+## Mapeamento de colunas e hierarquia
+307 Mapear colunas da relação 1:N: preenche a linha filha nova com valores da principal, editáveis antes de salvar
+308 Filtrar relações mapeáveis: lista Type = Mappable (clássico)
+309 New mapping: escolhe uma coluna de origem e uma de destino; precisa publicar
+310 Generate Mappings: cria por nomes e tipos parecidos e substitui os existentes
+311 Regras do mapeamento: mesmo tipo e formato; destino com tamanho igual ou maior; um mapeamento por destino; origem visível no formulário
+312 Marcar relação hierárquica: opção Hierarchical em relação da tabela com ela mesma; uma por tabela
+313 Consultar hierarquia: operadores Under e Not Under na localização avançada e nos fluxos
+## Chaves alternativas
+314 Listar chaves: área Keys da tabela
+315 New key: Display name, Name e colunas escolhidas
+316 Tipos aceitos: Decimal, inteiro, texto de uma linha, data/hora, lookup e choice; não aceita coluna com segurança
+317 Unicidade: impede linha com a mesma combinação; nulo não é validado
+318 Limites: 10 chaves por tabela, 16 colunas e 900 bytes por chave
+319 Estados da chave: Pending, In Progress, Active, Failed; só vale quando Active
+320 Caracteres que travam atualização pela chave: / # < > * % & : \ ? +
+321 Excluir chave: remover da solução ou do ambiente
+## Exibições (views)
+322 Exibição pública: uso geral, no seletor, em subgrades e painéis
+323 Exibição Quick Find: resultado da busca rápida e define as colunas pesquisadas
+324 Exibição Advanced Find: resultado da localização avançada e colunas padrão de exibições novas
+325 Exibição Associated: lista padrão de linhas relacionadas
+326 Exibição Lookup: lista ao escolher linha em lookup; mostra só as 3 primeiras colunas
+327 Exibição pessoal: do usuário; visível só a ele até compartilhar
+328 Exibições criadas com a tabela: Active, Inactive, Quick Find Active, Advanced Find, Associated e Lookup
+329 New view: nome, descrição e sugestão opcional de colunas por IA {R}
+330 + View column ou arrastar do painel Table columns
+331 Painel de colunas: filtros Default, Standard e Custom
+332 Aba Related: colunas de tabelas relacionadas
+333 Remove column: pelo menu do cabeçalho
+334 Largura da coluna: arrastar a divisa
+335 Mover coluna: arrastar ou Move Right / Move Left
+336 Ordenar pelo cabeçalho: A-Z, Z-A, crescente ou decrescente
+337 Ordenar por várias colunas: Shift ao escolher a ordem ou Then sort by no painel
+338 Remover ordenação ou filtro: X no painel de propriedades
+339 Filter by no cabeçalho: filtro direto na coluna
+340 Edit filters: construtor de expressões
+341 Add row: condição com coluna, operador e valor
+342 Add group: grupo com And (padrão) ou Or
+343 Collapse: mostra o grupo como expressão
+344 Add related table: condição em tabela N:1, 1:N ou N:N; o vínculo aceita só Contains data
+345 Make group e Ungroup: agrupar e desagrupar condições marcadas
+346 Save e Save and publish: rascunho ou disponível no app
+347 Set as default view: exibição pública padrão da tabela
+348 Turn off / Turn on: esconde ou volta exibição pública; a padrão não pode ser desligada
+349 Excluir exibição pública personalizada: Delete from this environment ou Remove from this solution; as de sistema não são excluídas
+350 Colunas de busca (find columns) e indicador de presença: só no designer clássico
+351 Acesso por função: exibição de sistema visível só a funções escolhidas; exige EnableRoleBasedSystemViews {R}
+352 Propriedade gerenciada Customizable: por exibição ou para todas da tabela
+## Operadores de filtro e FetchXML
+353 Igualdade: eq, ne (neq obsoleto)
+354 Comparação: gt, ge, lt, le para número, data e texto
+355 Faixa: between, not-between para número e data
+356 Lista: in, not-in
+357 Vazio: null, not-null em todos os tipos
+358 Texto por padrão: like, not-like
+359 Texto por início: begins-with, not-begin-with
+360 Texto por fim: ends-with, not-end-with
+361 Escolha múltipla: contain-values, not-contain-values
+362 Usuário: eq-userid, ne-userid, eq-userlanguage
+363 Dono: eq-userteams, eq-useroruserteams {R}
+364 Hierarquia de gestão: eq-useroruserhierarchy, eq-useroruserhierarchyandteams {R}
+365 Unidade de negócio: eq-businessid, ne-businessid {R}
+366 Hierarquia de linhas: above, under, not-under, eq-or-above, eq-or-under
+367 Dia: today, yesterday, tomorrow
+368 Data exata: on, on-or-before, on-or-after
+369 Período atual: this-week, this-month, this-year, this-fiscal-period, this-fiscal-year
+370 Período anterior: last-seven-days, last-week, last-month, last-year, last-fiscal-period, last-fiscal-year
+371 Período seguinte: next-seven-days, next-week, next-month, next-year, next-fiscal-period, next-fiscal-year
+372 Últimos X: last-x-hours, days, weeks, months, years, fiscal-periods, fiscal-years
+373 Próximos X: next-x-hours, days, weeks, months, years, fiscal-periods, fiscal-years
+374 Mais antigo que X: olderthan-x-minutes, hours, days, weeks, months, years
+375 Fiscal específico: in-fiscal-year, in-fiscal-period, in-fiscal-period-and-year, in-or-before-fiscal-period-and-year, in-or-after-fiscal-period-and-year
+376 Semana: de domingo a sábado em last-week
+377 Comparar com outra coluna da mesma tabela: valueof em condition
+378 Filtrar tabela ligada após junção externa: entityname em condition
+379 fetch top: até 5.000 linhas; não combina com page, count nem returntotalrecordcount
+380 fetch count, page e paging-cookie: paginação
+381 fetch returntotalrecordcount: total de linhas
+382 fetch distinct: sem linhas repetidas
+383 fetch aggregate: agregação, limite padrão de 50.000 registros; aggregatelimit reduz
+384 fetch useraworderby: ordena escolha pelo número em vez do rótulo
+385 fetch datasource="retained": só linhas em retenção longa {R}
+386 fetch latematerialize e options: ajustes de desempenho do servidor
+387 Agregações: avg, count, countcolumn, max, min, sum
+388 countcolumn com distinct: conta valores únicos
+389 groupby: agrupa por coluna
+390 dategrouping: day, week, month, quarter, year, fiscal-period, fiscal-year
+391 usertimezone: agrupa datas no fuso do usuário (padrão) ou em UTC
+392 rowaggregate="CountChildren": conta filhas na hierarquia
+393 link-entity: name, from, to, alias, link-type (padrão inner) e intersect; vale para N:1, 1:N e N:N
+## Grade no app: exibições do usuário
+394 Seletor de exibições: My Views e System Views com busca; selo Default na padrão
+395 Edit columns: adicionar (com busca, Standard, Custom, All e Related), remover, mover ou arrastar
+396 Edit filters: editar, excluir, Add row, Add group, Add related entity, Make group, Ungroup, Apply
+397 Advanced lookup ao escolher valor de condição de lookup
+398 Reset to default: desfaz mudanças de colunas ou filtros
+399 Filter by keyword: filtra a exibição atual pelo começo do texto
+400 Quick find: busca na exibição de localização rápida da tabela
+401 Busca iniciada por *: aviso de lentidão; pode ser bloqueada
+402 Contador de linhas da exibição
+403 Contador de registros da página, como 21-40 de 100
+404 Navegação por páginas
+405 Barra de letras (jump bar): filtra pela primeira letra da coluna ordenada
+406 Ordenar no cabeçalho; Shift soma colunas
+407 Filtrar no cabeçalho por vários valores
+408 Filtrar lookup por lista com sugestões; até 100 resultados
+409 Filtrar data: em ou após, próximo ano fiscal, semana passada e outros
+410 Filtrar atividades por tipo
+411 Group by: uma coluna por vez; datas por dia, semana, mês, trimestre ou ano; não vale para lookup; não salva na exibição
+412 Ungroup: desfaz agrupamento
+413 Totals: soma, máximo, mínimo ou média no rodapé e por grupo; não salva na exibição
+414 Show as: troca entre controles configurados (como calendário) e lembra a escolha
+415 Ajustar largura mínima da coluna por arraste
+416 Asterisco no nome: exibição alterada e não salva
+417 Save as new view: nome e descrição
+418 Save changes to current view: exige permissão de escrita
+419 Set current view as my default e Reset default view
+420 Manage and share views, ordem: pessoais antes, sistema antes ou A a Z
+421 Manage and share views, Hide / Show: esconde só para o usuário; a padrão não pode ser escondida
+422 Manage and share views, Edit info: nome e descrição
+423 Manage and share views, Share: compartilha exibição pessoal {R}
+424 Manage and share views, Assign: passa a outro dono {R}
+425 Manage and share views, Delete e Activate / Deactivate
+426 Download Fetch XML da exibição: exige privilégio próprio
+## Controle de grade do Power Apps
+427 Aplicar controle a uma subgrade ou a todas as exibições da tabela, por Web, Phone e Tablet
+428 Rolagem infinita: seleciona até 1.000 linhas
+429 Enable editing: edição na célula; padrão No
+430 Enable filtering: padrão Yes
+431 Enable sorting: padrão Yes
+432 Enable grouping: padrão No; não funciona com paginação
+433 Enable aggregation: soma, mínimo, máximo e média; padrão No
+434 Allow column reordering: arrastar ou Move left / right; padrão No
+435 Enable multiselect: várias linhas; padrão Yes
+436 Allow range selection: selecionar faixa e copiar para o Excel; padrão Yes
+437 Enable jump bar: padrão No
+438 Enable pagination: botões de página no lugar da rolagem; padrão No
+439 Enable OptionSet colors: cor de fundo da opção; padrão No
+440 Show row status icons: inválida, salvando, pendente; padrão Yes
+441 Show data type icons: ícone do tipo no cabeçalho; padrão No
+442 Navigation types allowed: All (padrão), Primary only ou None
+443 Reflow behavior: Reflow (padrão), Grid only ou List only
+444 Show avatar no modo lista: padrão Yes
+445 Number of columns for list view: padrão 3, máximo 10
+446 Enable banded rows for list view: faixas de cor; padrão No
+447 Show column labels for list view: padrão No
+448 Child items e Child items parent ID: grade aninhada com tabela, exibição e coluna de vínculo
+449 Disable editing in child items grid: padrão No
+450 Customizer control: liga um componente de código para mudar células
+451 Use first column for lookup edits: padrão No
+452 Card Form: formulário de cartão para o modo lista
+453 Limites do modo lista: sem ordenar, selecionar tudo nem barra de letras
+## Visualização de coluna na grade (prévia)
+454 Escolher visualização na própria coluna: vale em todas as grades e exibições; None volta ao texto
+455 Radial Dial: anel de 0 a 100 com o valor no centro
+456 Line Chart: minilinha de números separados por vírgula em coluna de texto
+457 Heat Map: barra colorida (verde, âmbar, vermelho) de 0 a 100; aceita choice
+458 Star Rating: 0 a 5 estrelas; decimal preenche parte
+## Formulários: tipos e gestão
+459 Main form: tela principal da linha; o novo copia o principal existente
+460 Quick create form: painel lateral para criar linha; um único formulário vale para todos
+461 Quick view form: só leitura, dentro de outro formulário, ligado a um lookup; sem cabeçalho, rodapé nem scripts
+462 Card form: resumo compacto em exibições e subgrades
+463 New form: tipo, nome, descrição e sugestão opcional de colunas (quick view e quick create) {R}
+464 Título do formulário: exibido ao usuário; obrigatório
+465 Descrição do formulário: só para criadores
+466 Max Width: padrão 1900 px
+467 Show image: mostra a imagem primária no cabeçalho
+468 Save only e Save and publish
+469 Form order: ordem por conjunto (Main, Quick Create, Quick View, Card), arrastando ou por teclado
+470 Form settings, Security role: Everyone ou funções escolhidas; só formulário principal {R}
+471 Form settings, Fallback form: formulário para quem não tem outro liberado
+472 Form settings, Form access checker: confere quem acessa cada formulário {R}
+473 Ativar e desativar formulário principal
+474 Salvamento automático: 30 segundos após a mudança e ao sair da linha; pode ser desligado
+475 Indicador de mudanças não salvas com botão de salvar
+## Designer de formulário
+476 Prévia em tempo real (WYSIWYG) do formulário
+477 Barra de comandos: Save, Publish, Undo, Redo, Cut, Paste, Paste before, Delete
+478 Trocar tamanho da prévia: várias telas
+479 Zoom por controle deslizante e Fit to width
+480 Show hidden: mostra elementos ocultos na prévia
+481 Painel Columns: busca, filtro e Show only unused columns
+482 Painel Components: busca e prévia do componente
+483 Painel Tree view: hierarquia para achar e selecionar elementos
+484 Painel Form libraries: ver e adicionar bibliotecas JavaScript
+485 Adicionar coluna: arrastar, clicar ou Add to selected section
+486 Mover coluna, componente, seção ou guia: arrastar ou recortar e colar
+487 Arrastar sobre o título da guia troca a guia ativa
+488 Criar coluna da tabela no designer: New table column
+489 Editar coluna da tabela no designer: Edit table column
+490 Coluna, Label e Hide label
+491 Coluna, Hide on phone
+492 Coluna, Hide: oculta por padrão; mostrada por regra ou script
+493 Coluna, Lock: não pode ser removida
+494 Coluna, Read-only
+495 Coluna, Form field width: ocupa várias colunas da seção
+496 Coluna, Form field height: número de linhas
+497 Coluna, Use all available vertical space
+498 + Component: troca o controle da coluna, por Web, Mobile e Tablet
+499 Seção: 1 a 4 colunas; só em formulário principal e de exibição rápida
+500 Seção: Label, Name, Hide label, Hide on phone, Hide e Lock
+501 Seção, Component label position: Left ou Top
+502 Seção (clássico): linha no topo, largura do rótulo de 50 a 250 e alinhamento esquerda, centro ou direita
+503 Seção Reference panel: coluna única com abas verticais para subgrade, exibição rápida e base de conhecimento
+504 Guia: 1 a 3 colunas com largura de 1 a 100%
+505 Guia: Label, Name, Expand this tab by default, Hide e Hide on phone
+506 Excluir guia: precisa sobrar uma; bloqueada se houver coluna obrigatória ou travada
+507 Cabeçalho: até 4 valores visíveis, só leitura
+508 Cabeçalho expansível (header flyout): edita as colunas do cabeçalho; pode ser oculto
+509 Parâmetros do formulário por URL: nome e tipo declarados; desconhecidos são recusados
+510 Dependent columns: impede remover coluna usada por script
+511 Page Navigation: mostrar ou ocultar itens de navegação (clássico)
+## Formulários: componentes e controles
+512 Subgrade: tabela, exibição padrão, Label, Name, Hide label, Hide on phone e largura
+513 Subgrade, Show related records: só linhas ligadas à atual
+514 Subgrade, Allow users to change view, Show all views e Selected views
+515 Subgrade, Hide search box
+516 Subgrade, Show chart only, Default chart e Allow users to change chart
+517 Subgrade, Maximum number of rows: de 2 a 250
+518 Subgrade, Team template: na tabela de usuários com a exibição de equipe {R}
+519 Exibição rápida (quick view): escolhe lookup e um ou mais formulários; some se o lookup estiver vazio
+520 Lookup, Disable most recently used items
+521 Lookup, Use Main Form Dialog for Create e for Edit: abre em janela sobreposta
+522 Lookup, Default view, Allow users to change view, Show all views e Selected views
+523 Lookup, Filter by related rows: duas relações a combinar e opção de o usuário desligar o filtro
+524 Formulário incorporado (Form component control): edita linha relacionada no próprio formulário
+525 Calendário: atividades por dia, semana ou mês, com criar e excluir
+526 App de tela incorporado com dados do registro
+527 Site externo (iframe): URL, altura, borda, rolagem (conforme necessário, sempre, nunca), dependências e restrição de scripts {R}
+528 HTML ou imagem por recurso da Web
+529 Pesquisa de conhecimento {R}
+530 Caixa de seleção: Sim/Não
+531 Conjunto de opções: escolha
+532 Caneta (pen input): assinatura em texto de várias linhas; desenhar, apagar e selecionar; tamanho mínimo sugerido 15.000
+533 Timer: contagem até uma data, com condições de sucesso, aviso e cancelamento; só no corpo e no designer clássico
+## Formulários: mais controles
+534 Editor de texto rico: WYSIWYG com entrada e saída em HTML; aceita colagem formatada
+535 Alternador (toggle): Sim/Não
+536 Leitor de cartão de visita {R}
+537 Relatório do Power BI no formulário ou painel {R}
+538 Controles de colaboração: aprovações, arquivos, reuniões, notas e tarefas {R}
+539 Controle de notícias, só no clássico {R}
+540 Get more components: traz controles fora da lista padrão
+541 Lookup simples e lookup em gaveta: opção de tirar o link que abre a linha
+542 Lookup clássico: vínculo com tabela virtual (Related Virtual Entity e Lookup View Id)
+543 Lookup de várias tabelas no formulário: mostra só as tabelas incluídas no app
+544 Combinações aceitas em Filter by related rows: 1:N com 1:N, N:1 ou N:N; N:1 ou N:N com a própria tabela
+## Eventos e scripts de formulário
+545 Evento OnLoad do formulário
+546 Evento OnSave do formulário
+547 Evento TabStateChange da guia: ao expandir ou recolher
+548 Evento OnChange da coluna: ao mudar o valor e perder o foco
+549 Evento OnReadyStateComplete do iframe
+550 Manipulador de evento: biblioteca, função, Enabled, contexto de execução como 1º parâmetro e lista de parâmetros
+551 Limite: 50 manipuladores por elemento
+552 Add library: escolher ou criar recurso da Web JavaScript
+## Regras de negócio
+553 Criar regra pela tabela, solução ou designer de formulário
+554 Nome e descrição da regra
+555 Escopo Entity: formulários e servidor; único que vale em app de tela
+556 Escopo All Forms: todos os formulários principais e de criação rápida da tabela
+557 Escopo Specific form: um formulário
+558 Condição: origem, campo, operador, tipo e valor; gera expressão visível
+559 Várias cláusulas na condição: Rule Logic AND ou OR
+560 Condições encadeadas: ramo "sim" (visto) e ramo "não" (x)
+561 Ação Set Field Value: valor fixo, de outra coluna, fórmula simples ou limpar; todos os escopos
+562 Ação Set Default Value: só quando vazio; todos os escopos
+563 Ação Show Error Message: impede salvar e mostra mensagem; todos os escopos
+564 Ação Lock/Unlock: somente leitura ou editável; só app orientado a modelo
+565 Ação Set Visibility: mostra ou oculta coluna; só app orientado a modelo
+566 Ação Set Business Required: obrigatória com asterisco vermelho ou opcional; só app orientado a modelo
+567 Ação Recommendation: lâmpada com sugestão que aplica valores se aceita; permite várias ações em Details
+568 Arrastar componentes da aba Components para os sinais de +
+569 Validate: confere a regra
+570 Save
+571 Activate / Deactivate: na lista de regras; precisa desativar para editar
+572 Snapshot: imagem de toda a regra
+573 Minimapa: navegação em regras grandes
+574 Texto da regra só leitura no rodapé, gerado conforme se monta
+575 Show only active business rules: filtro no designer de formulário
+576 Traduzir mensagens de erro: exportar e importar rótulos
+577 Tipos não aceitos: Choices, File e Language; colunas compostas como Full Name também não
+578 Coluna fora do formulário: a regra não roda
+579 Limite recomendado: 150 regras por tabela
+580 Datas Date Only: tratadas em UTC
+581 Grade editável: nem todas as ações; sem recomendação; subgrade editável não aceita
+## Gráficos
+582 New chart: séries (vertical) e categoria (horizontal)
+583 Tipos citados na documentação: Column, Bar, Area, Pie e Doughnut
+584 Empilhar: Stacked e 100% Stacked em barra, coluna ou área
+585 Agregações numéricas: Count All, Count Non-empty, Average, Max, Min, Sum; não numéricas só contagens
+586 Nulos ficam fora de mínimo, máximo e média; zeros entram
+587 Add a series: várias séries com tipo próprio
+588 Add a category: comparação com até 2 categorias e 1 série
+589 Categoria de data: agrupar por período
+590 Top / Bottom: só os N maiores ou menores
+591 Export chart: baixa XML da configuração
+592 Import chart: carrega XML; tabela, colunas e exibições precisam existir
+593 Switch to Classic: designer antigo
+594 Dica ao passar o mouse sobre o gráfico
+595 Expand Chart: tela cheia
+596 View Records: gráfico junto das linhas
+597 Refresh: atualiza o gráfico
+598 Drill down: agrupa o trecho por outra coluna, troca o tipo e volta pela trilha
+599 Gráfico em formulário: subgrade com Show chart only
+600 Limite: cumulativa não vira gráfico; alguns ordenamentos por calculada dão erro
+## Painéis (dashboards)
+601 Painel do sistema: criado pelo criador; visto por todos após publicar
+602 Painel pessoal: criado pelo usuário no app
+603 Compartilhar painel pessoal {R}
+604 Set as default: painel padrão do usuário
+605 Layouts padrão: 2 colunas, 3 colunas, 3 de largura variada e 4 colunas
+606 Layout Power BI embedded {R}
+607 Componentes: gráfico ou lista, até 6 por painel
+608 Add Component: Record Type, View e Chart
+609 Propriedades do gráfico: Name, Label, mostrar rótulo, tabela, exibição e gráfico padrão, Show Chart Only, Display Chart Selection
+610 Propriedades da lista: Name, Label, mostrar rótulo, tabela, exibição padrão, caixa de busca e índice A a Z
+611 View Selector: Off, Show All Views ou Show Selected Views
+612 Painel interativo de vários fluxos: layouts em 2, 3 ou 4 colunas; cada fluxo com sua tabela, sem limite de fluxos
+613 Painel interativo de fluxo único: um fluxo à esquerda, filtros visuais e blocos à direita
+614 Painel de tabela específica: Filter Table já preenchida
+615 Fluxo baseado em View ou Queue; Queue só em tabela com fila
+616 Filtro visual: gráficos que filtram o painel ao clicar
+617 Filtro global: colunas marcadas para isso
+618 Filtro de período: Filter By e Time Frame
+619 Alternar visão padrão e visão em blocos
+620 Ordenar fluxo por colunas marcadas; padrão Modified On
+621 Cores por valor da coluna em gráficos e fluxos; não vale para rosca e etiquetas
+622 Editar ou excluir cada fluxo
+623 Enable security roles: painel só para funções escolhidas {R}
+## Edição de dados
+624 Editar linhas direto na grade do designer da tabela; New row acrescenta
+625 Criar linha pelo + da navegação: criação rápida com Save and Close ou Save & Create New
+626 + New na lista: formulário completo com Save e Save & Close
+627 Símbolos no campo: asterisco obrigatório, + recomendado, cadeado só leitura
+628 Aviso de mudanças não salvas ao sair da linha
+629 Editar várias linhas: selecionar duas ou mais e Edit; trocar formulário; exige privilégio Bulk Edit
+630 Lookup: sugestões ao digitar, pelo começo do texto
+631 Lookup: curinga com asterisco, como *ski*
+632 Lookup: últimas linhas usadas e favoritas
+633 Lookup: New Record, Change View, filtrar por tipo de tabela e lupa que mostra tudo
+634 Mesclar linhas: escolher a principal e os valores a manter; filhas vão junto
+## Excel, CSV e outras importações
+635 Portal, Import data from Excel: várias tabelas de uma vez, por arquivo Excel ou CSV
+636 Portal, Mapping status e Map status: ver colunas não mapeadas, com erro e obrigatórias
+637 Portal, atualizar ou inserir: usa chave primária ou alternativa; mostra total de inserções e atualizações
+638 Portal, Import from Excel (prévia): escolher planilha do arquivo
+639 Portal, Import from Excel (prévia): mapeamento sugerido {R}
+640 Portal, Import from Excel (prévia): chave para atualizar; "None" só insere
+641 Portal, avisos de importação: em andamento, sucesso e erro com registro para baixar
+642 Portal, Export data: CSV por tabela; limite de 12 minutos
+643 Modelo por exportação: exportar, alterar e reimportar o mesmo arquivo
+644 Tipos fora da importação e exportação: Timezone, Choices, Image e File
+645 Colunas de sistema fora: dono, criado e modificado por/em e semelhantes
+646 Edit data in Excel: abre a tabela no Excel com suplemento {R}
+647 Suplemento do Excel: Refresh, Publish, New, excluir linha e Design para escolher colunas {R}
+648 App, Download Template: modelo Excel com colunas da exibição
+649 App, Import from Excel, CSV ou XML: um arquivo por vez; até 8 MB, .zip até 32 MB
+650 App, CSV: escolher delimitador de dados e de campo
+651 App, chave alternativa: escolher para atualizar linhas em CSV e XML
+652 App, Allow Duplicates: aceitar ou barrar duplicadas
+653 App, Review Mapping: obrigatórias, opcionais e Ignore
+654 App, mapear valores de conjunto de opções
+655 App, estados: Submitted, Parsing, Transforming, Importing, Completed
+656 App, resultado: contagem de Success, Failures e Partial Failures
+657 App, Export Error Rows: arquivo só com as linhas que falharam
+658 App, desfazer: Delete import source file, Delete imported records ou Delete All
+659 Exportar para Excel com formatação e lista suspensa nas opções
+660 Exportar Static Worksheet: tudo ou Page only; até 100.000 linhas
+661 Exportar Dynamic Worksheet: colunas à escolha e atualização pelo Excel; até 100.000 linhas {R}
+662 Exportar Dynamic PivotTable: até 100.000 linhas {R}
+663 Open in Excel Online: editar e salvar de volta {R}
+## Fluxos de dados (dataflows)
+664 New dataflow: nome e destino Dataverse ou só análise (Data Lake) {R}
+665 Escolher fonte: arquivos, SQL, SharePoint, OData, Salesforce, JSON e outras {R}
+666 Editar consulta: editor Power Query com etapas visuais
+667 Editor avançado: ver e escrever o código da consulta
+668 Map to Standard: mapeia para tabela padrão do modelo comum; troca nome e tipo; faltantes ficam nulas
+669 Atualização manual {R}
+670 Atualização por frequência: passos de 30 minutos com início em UTC {R}
+671 Atualização em dias e horas: diária ou semanal, com fuso {R}
+672 Baixar histórico de atualização {R}
+## Pesquisa
+673 Pesquisa global: caixa no topo do app, em todas as tabelas indexadas
+674 Buscas recentes: até 3 por navegador
+675 Linhas recentes: até 7, por tipo de tabela
+676 Sugestões ao digitar: a partir de 3 caracteres, com trecho em negrito
+677 Busca aproximada: aceita um caractere errado, sinônimos e abreviações
+678 Frase exata: entre aspas duplas
+679 Aba Top results: 20 melhores, mais uma aba por tabela, por relevância
+680 Motivo do resultado: ícone mostra o texto que casou
+681 Facetas: até 4 por tabela, configuráveis nas opções pessoais
+682 Facetas globais: dono, alterado em e criado em
+683 Valores da faceta: 4 maiores, com contagem; Show more leva a 15
+684 Faceta de data: período De e Até
+685 Limitar a busca a uma tabela no seletor da caixa
+686 Colunas pesquisáveis: texto, várias linhas, Choice e Lookup; número e data não
+687 Conteúdo de arquivos: PDF, Office, HTML, XML, ZIP, EML, texto e JSON, notas e anexos; até 2 MB
+688 Pesquisa por categorias (sem Dataverse search): até 10 tabelas e 80 linhas por tabela; começo do texto ou curinga
+689 Filter with: restringe a uma tabela
+690 Localização avançada moderna: escolhe a tabela e abre a grade com Edit filters
+691 Localização avançada antiga: tabela, critérios, colunas, ordem e tabelas relacionadas
+692 Ligar ou desligar a pesquisa no ambiente: índice removido em 12 h {R}
+693 Colunas pesquisadas: definidas pela exibição Quick Find
+## Detecção de duplicidade
+694 Nova regra: nome, descrição, tabela base e tabela comparada (mesma ou outra)
+695 Critérios por coluna: Exact Match, Same First Characters e Same Last Characters com número de caracteres
+696 Exclude inactive matching records
+697 Case-sensitive
+698 Ignore Blank Values; com um só critério, vazios são sempre ignorados
+699 Current matchcode length: limite dos critérios
+700 Publish e Unpublish: até 5 regras publicadas por tabela base
+701 Regras prontas para conta e contato
+702 Aviso ao criar ou alterar: mostra as semelhantes e permite Ignore And Save
+703 Aviso ao importar
+704 Tarefa em massa: tabela, exibição, critérios, nome, início e repetição em dias
+705 Aviso por e-mail ao fim da tarefa {R}
+## Auditoria
+706 Ligar auditoria em três níveis: ambiente, tabela e coluna
+707 Auditoria por tabela: Audit changes to its data em Advanced options
+708 Auditoria por coluna: Enable auditing em Advanced options
+709 Auditar conjuntos de tabelas: comuns, vendas, marketing e atendimento
+710 Eventos registrados: criar, alterar, excluir, compartilhar, associar e desassociar N:N, mudar funções e apagar registros de auditoria
+711 Alteração só gera registro quando o valor muda de fato
+712 Audit History: aba Related da linha, com valor antigo e novo
+713 Filter on: filtra o histórico por coluna
+714 Audit Summary: lista geral de registros; só ordena por Changed Date
+715 Enable/Disable Filters no resumo: vários filtros juntos
+716 Valores grandes: cortados em 5 KB, cerca de 5.000 caracteres
+717 Rótulo original de Choice no registro: opção StoreLabelNameforPicklistAudits
+718 Retenção: Forever ou personalizada até 24.855 dias; vale para registros novos
+719 Apagar registros de auditoria: Delete Logs
+720 Apagar o histórico de uma linha: exige privilégio próprio
+721 Log access: registra entradas no sistema {R}
+722 Read logs: registra leituras {R}
+723 Single e Multiple record auditing por tabela: abertura de linha e de lista {R}
+## Segurança
+724 Criar função de segurança: nome, unidade de negócio, descrição e herança de privilégio de equipe {R}
+725 Copiar função de segurança {R}
+726 Funções cumulativas: a pessoa soma os acessos de todas {R}
+727 Incluir ou remover membros da função {R}
+728 Privilégios de tabela: Create, Read, Write, Delete, Append, Append To, Assign e Share {R}
+729 Níveis de acesso: None, User, Business Unit, Parent: Child Business Unit e Organization {R}
+730 Tabela da organização: privilégio só com Organization ou None {R}
+731 Privilégios diversos e de privacidade, como exportar e imprimir {R}
+732 Copy table permissions: replica de uma tabela para outras {R}
+733 Permission Settings: No Access, Full Access, Collaborate, Private, Reference e Custom {R}
+734 Filtrar tabelas da função: todas, com ou sem permissão; busca e visão compacta {R}
+735 Equipe Owner: dona de linhas, com funções próprias {R}
+736 Equipe Access: acesso por linha, sem posse {R}
+737 Equipe de grupo do Microsoft Entra {R}
+738 Dados da equipe: nome, descrição, unidade de negócio, administrador e tipo {R}
+739 Incluir ou remover usuário na subgrade Access Team Members {R}
+740 Segurança de coluna: Enable column security {R}
+741 Perfil de segurança de coluna: Read, Read unmasked, Update e Create, com equipes e usuários {R}
+742 Read unmasked: All Records, One record ou Not Allowed {R}
+743 Valor protegido aparece como asteriscos {R}
+744 Não protegíveis: coluna virtual, lookup, fórmula, nome primário e colunas de sistema {R}
+745 Regra de máscara: nome, expressão regular, caractere de máscara e teste em texto simples e rico {R}
+746 Atribuir linhas: a mim, a usuário ou a equipe; aceita várias {R}
+747 Compartilhar linhas: usuário ou equipe com permissões marcadas; rever e remover acesso {R}
+748 Check Access: mostra o acesso próprio ou de outra pessoa à linha {R}
+749 Origem do acesso: posse, função, compartilhamento ou hierarquia {R}
+750 Hierarquia por gerente: gerente altera dados dos diretos e lê os indiretos {R}
+751 Hierarquia por cargo: atravessa unidades de negócio {R}
+752 Profundidade da hierarquia: limita os níveis de leitura {R}
+## Soluções
+753 Nova solução: Display Name, Name, Publisher, Version, Configuration Page e Description
+754 Name da solução: só letras, números e sublinhado; fixo depois de salvar
+755 Soluções padrão: Common Data Service Default Solution e Default Solution (todos os componentes)
+756 Solução preferida: recebe componentes criados fora de uma solução
+757 Novo publicador: nome, nome único, descrição, prefixo e prefixo de valor de escolha
+758 Trocar o publicador: em Settings, só na não gerenciada
+759 Editar propriedades da solução
+760 Excluir solução: na não gerenciada os componentes ficam; some só o contêiner
+761 New: criar componente dentro da solução
+762 Add existing: trazer componente que já existe
+763 Remove from this solution: tira sem apagar do ambiente
+764 Delete from this environment: apaga de vez, com os dados
+765 Publish all customizations
+766 Páginas da solução: Overview, Objects, History, Pipelines e Source control
+767 Árvore de objetos com busca de objetos e subcomponentes
+768 Colunas da lista: Display name, Name, Type, Managed, Customized e Last modified
+769 Exportar: publicar tudo antes, número de versão automático ou digitado, e verificação opcional
+770 Exportar como Managed ou Unmanaged, em .zip; solução gerenciada não sai de novo
+771 Exportar no clássico: aviso de componentes faltantes e configurações do sistema
+772 Importar .zip ou .cab: até 95 MB
+773 Importar: escolher conexões e preencher variáveis de ambiente
+774 Importar: lista de dependências faltantes
+775 Importar: ligar ou não etapas de plug-in e fluxos
+776 Importar com falha: baixar registro em XML
+777 Atualizar com Upgrade: apaga o que saiu da nova versão (padrão)
+778 Atualizar com Stage for Upgrade: adia a exclusão até Apply Solution Upgrade
+779 Atualizar com Update: mantém o que saiu
+780 Propriedades gerenciadas: definem o que pode ser personalizado depois
+781 Camadas da solução: uma não gerenciada sobre as gerenciadas e a do sistema
+782 Ver camadas de um componente: propriedades alteradas e todas
+783 See history: operação, suboperação, início, fim, versão, publicador e resultado; 180 dias
+784 Show dependencies: abas Delete blocked by, Used by e Uses
+785 Object checker: verifica app orientado a modelo e mapa do site, com correção sugerida
+786 Solution checker: análise estática com lista de problemas {R}
+787 Pipelines: implantar em outros ambientes {R}
+788 Connect to Git: sincroniza objetos {R}
+789 Create a plan: documento gerado a partir da solução {R}
+790 Open AppSource: buscar soluções prontas {R}
+791 Switch to classic: explorador antigo
+## Referências de conexão
+792 Criar referência: Display name, descrição, Connector e Connection {R}
+793 Criação automática ao fazer conexão no fluxo ou no Studio {R}
+794 Trocar a conexão da referência sem mexer nos fluxos {R}
+795 Avisar fluxo que usa conexão direta e trocar por referência {R}
+## Variáveis de ambiente
+796 Criar variável: Display name, Name, tipo, Current Value e Default Value
+797 Tipos: Decimal number, Text, JSON, Two options, Data source e Secret
+798 Current Value vence o Default Value
+799 Remover o valor da solução: para não levar ao próximo ambiente
+800 Pedir valor na importação quando não existe
+801 Data source: conector, conexão e tipo de parâmetro {R}
+802 Secret: valor guardado fora {R}
+803 Criar variável automaticamente ao ligar fonte de dados no app
+804 Usar em apps, fluxos, plug-ins e painéis Power BI
+## Definições de configuração (settings)
+805 Criar definição: Display name, Name, descrição, tipo, valor padrão, nível de liberação e link de ajuda
+806 Tipos: Number, String e Yes/No; não muda depois de criar
+807 Onde o valor pode mudar: ambiente e app, só ambiente, só app ou nenhum
+808 Valor do ambiente vence o padrão; valor do app vence os dois
+809 Incluir definição existente na solução, com ou sem o valor do ambiente
+810 Editar ou remover definição
+## Fluxos de trabalho clássicos
+811 Criar: New > Automation > Process > Workflow; nome, tabela e segundo plano ou tempo real
+812 Fluxo em segundo plano: roda depois, sem a pessoa esperar
+813 Fluxo em tempo real: roda na hora e pode barrar a operação
+814 Converter entre segundo plano e tempo real; espera precisa sair antes
+815 Gatilhos: linha criada, mudança de status, atribuição, mudança de colunas e exclusão
+816 Momento no tempo real: criação só After; exclusão só Before; demais Before ou After
+817 Executar como: dono do fluxo ou quem fez a mudança; dono pode ser trocado
+818 Estágios: agrupam passos só para leitura
+819 Ação Create Row
+820 Ação Update Row: a própria linha, linhas N:1 ou criadas antes no fluxo
+821 Ação Assign Row {R}
+822 Ação Send Email: mensagem nova ou modelo {R}
+823 Ação Start Child Workflow
+824 Ação Change Status
+825 Ação Stop Workflow: Succeeded ou Canceled, com mensagem
+826 Custom Step: ação ou condição feita por desenvolvedor
+827 Definir valores: set, append, increment, decrement, multiply e clear
+828 Form Assistant: valores dinâmicos da linha e das ligadas em N:1, com alternativa e valor padrão
+829 Check Condition: Equals, Does Not Equal, Contains Data, Does Not Contain Data, Under e Not Under
+830 Conditional Branch: "senão, se"
+831 Default Action: "senão"
+832 Wait Condition: pausa até a condição valer; só em segundo plano
+833 Parallel Wait Branch: espera alternativa, como prazo limite
+834 Modelo de processo: criar fluxo a partir de um modelo salvo
+835 Proteção contra repetição sem fim: para após 16 execuções seguidas na mesma linha
+836 Ver erros: aba Process Session e opção de guardar registros de falha
+837 Estados: Ready, Suspended, Locked e Completed, com motivos como Waiting, In Progress, Succeeded, Failed e Canceled
+## Ações personalizadas
+838 Criar processo de categoria Action: nome, tabela ou None (global), do zero ou de modelo
+839 Nome único com prefixo do publicador
+840 Argumentos de entrada e saída: nome, tipo, obrigatório e descrição; ordem editável
+841 Tipos de argumento: Boolean, DateTime, Decimal, Table, entityCollection, entityReference, Float, Integer, Money, Picklist e String
+842 Enable rollback: desfaz tudo se um passo falhar
+843 Activate as: processo ou modelo
+844 Estágios e passos como nos fluxos em tempo real
+845 Desativar antes de editar
+846 Chamar a ação dentro de um fluxo de trabalho, sem código
+## Fluxos de processo de negócio
+847 Criar: New > Automation > Process > Business process flow; nome, nome lógico e tabela
+848 Descrição do processo: até 2.000 caracteres
+849 Componente Stage: nome, categoria, tabela e relação com o estágio anterior
+850 Categorias de estágio: escolha global editável
+851 Componente Step: rótulo, coluna e Required
+852 Passo obrigatório trava o avanço; Sim/Não obrigatório precisa ser Sim
+853 Componente Condition: ramos por regras do estágio anterior, só AND ou só OR
+854 Connector: junta ramos em um estágio
+855 Componente Workflow: na entrada ou saída do estágio
+856 Global Workflow: ao ativar, concluir ou abandonar o processo
+857 Action Step: botão Execute que roda ação ou fluxo
+858 Limites: 10 ativos por tabela, 30 estágios, 30 passos por estágio, 5 tabelas
+859 Reordenar blocos por arrastar e soltar
+860 Validate, Save, Snapshot e minimapa
+861 Activate: liberar para uso
+862 Order Process Flow: define o processo padrão das linhas novas
+863 Edit Security Roles: quem pode usar o processo {R}
+864 Barra do processo no topo do formulário, com estágio atual destacado
+865 Next Stage: avança e abre ou cria a linha da próxima tabela
+866 Voltar a estágio anterior: Set Active
+867 Fixar o estágio na lateral
+868 Switch Process: troca o processo; cada um guarda onde parou
+869 Concluir ou abandonar o processo
+870 Tabela personalizada: marcar opção de processos na definição; não desfaz
+## Funções e plug-ins com pouco código (prévia)
+871 Criar função: New > Automation > Function
+872 Propriedades da função: Display name, Name, descrição, solução e expressão Power Fx
+873 Entradas e saídas: Boolean, String, Float, Decimal, DateTime e Integer
+874 Tabelas referenciadas: até 5 por função
+875 Testar função com valores e Play
+876 Editar ou excluir função
+877 Plug-in automático: roda em Create, Update ou Delete de uma tabela
+878 Momento do plug-in: antes (Pre-operation) ou depois (Post operation) de gravar
+879 Plug-in instantâneo: acionado à mão, escopo global ou da tabela; substituído por funções
+880 Usar conector dentro do plug-in {R}
+## Linha do tempo: configuração
+881 Adicionar o componente Timeline ao formulário; aceita mais de um
+882 Nome do controle: sem espaços
+883 Records shown on page: 10 por padrão, até 50; depois, Load more
+884 Tipos exibidos: Activities, Notes e Posts
+885 Quick entry record type: nota (padrão) ou publicação
+886 Sort order default: decrescente por padrão
+887 Enable filter pane: ligado por padrão
+888 Expand filter pane: desligado por padrão
+889 Edit filter pane: filtros já aplicados ao abrir
+890 Enable search bar: ligada por padrão
+891 Expand all records: desligado por padrão
+892 Comandos de e-mail: Reply, Reply All e Forward, com ordem {R}
+893 What you've missed: resumo de novidades no topo, ligado por padrão
+894 Ligar cada tipo de atividade em separado; aviso acima de 10 tipos
+895 Etiqueta de status: Active, Overdue e Closed
+896 Create directly from timeline, por tipo de atividade
+897 Formulário para criar e abrir: padrão, criação rápida, principal ou diálogo principal
+898 Comandos por atividade: até 5, em ordem escolhida (prévia)
+899 Regarding records: linhas ligadas de conta, contato e outras
+900 Formulário de cartão por atividade: Header até 6 colunas (2 visíveis), Details até 4 (3 visíveis)
+901 Coluna de data de ordenação das atividades
+902 Agrupamento de atividades: Extended, Related ou None em conta e contato
+903 Notas: ordenar por criação ou alteração
+904 Notas: configurar cabeçalho, corpo e rodapé, com rótulo e quando mostrar
+905 Notas: Quick save com Ctrl+S
+906 Notas: configuração própria do editor rico por recurso da Web
+907 Publicações: do usuário e automáticas {R}
+908 Tabela personalizada na linha do tempo: precisa ser do tipo Activity
+909 Linha do tempo em painel: opções reduzidas, sem notas
+## Linha do tempo: uso
+910 Create a timeline record: compromisso, e-mail, telefonema, tarefa e nota
+911 Filtrar por tipo de linha
+912 Filtrar por tipo de atividade
+913 Filtrar por status e por motivo do status, com contagem
+914 Filtrar por vencimento: próximas 24 h, 7 ou 30 dias e o mesmo para trás
+915 Filtrar por data de alteração: 24 h, 7 ou 30 dias
+916 Clear all filters
+917 Remember my filters: guarda os filtros
+918 Buscar por título, assunto, corpo e descrição, com destaque
+919 Expandir ou recolher uma linha ou todas
+920 Refresh timeline
+921 Ordenar do novo para o antigo ou o contrário
+922 Display layout: Roomy (padrão) ou Cozy
+923 Reset to default
+924 E-mail aberto dentro da linha do tempo
+925 E-mails em conversa: 10 respostas mais recentes e Show more
+926 Nota com título, texto rico e imagem: até 100.000 caracteres
+927 Anexo em nota: um arquivo por nota
+928 Prévia de anexo: JPG, PNG e PDF; Ctrl + clique baixa direto
+929 Menção a pessoas com @ {R}
+930 Referência a conta ou contato com #
+931 Ações de tarefa e compromisso: Assign, Close Activity, Add to Queue, Open Row e Delete
+932 Ações de nota: Edit e Delete
+933 Ações de publicação: Like, Reply e Delete {R}
+## Calendário
+934 Trocar a grade da exibição por calendário: vale para todas as exibições da tabela
+935 Colunas do calendário: Start date, End date, Description e Duration
+936 Visões Day, Week e Month
+937 Primeiro dia da semana: padrão domingo, configurável
+938 Mostrar número da semana
+939 Show As: alternar Calendar e Read Only Grid
+940 Resumo ao clicar, com More Details e Delete
+941 Criar por duplo clique no dia ou por arrastar horários; duração padrão de 30 minutos
+942 Buscar pelo começo do título
+## Conexões, comentários de avaliação e estado da linha
+943 Conectar linhas sem relação formal: função, descrição, início e fim; exige Can have connections
+944 Criar função de conexão: nome, categoria e descrição
+945 Categorias: Business, Family, Social, Sales, Other, Stakeholder, Sales Team e Service; editáveis
+946 Tipos de linha permitidos na função de conexão
+947 Funções recíprocas: uma ou várias; pode apontar para si mesma
+948 Avaliação de linhas: Allow feedback na tabela; não desliga depois
+949 Campos da avaliação: título, origem, nota mínima, máxima, nota e comentários
+950 Nota normalizada: calculada de 0 a 1
+951 Desativar linha: vira só leitura, mantendo relações
+952 Ativar linha de novo
+## Tabelas virtuais
+953 Criar tabela virtual: New > Table > Virtual table, com assistente {R}
+954 Fontes: SQL Server, SharePoint, Fabric, Salesforce, Oracle, Snowflake, PostgreSQL e Azure Databricks {R}
+955 Excel no OneDrive: precisa de tabela e coluna GUID {R}
+956 Fonte OData v4: nome, URL e tempo limite {R}
+957 Provedor próprio por plug-in {R}
+958 Ler, criar, alterar e excluir na fonte sem copiar dados {R}
+959 Referência de conexão automática ou manual {R}
+960 Variável de ambiente ligada à tabela virtual {R}
+961 Relações N:1 e várias tabelas, com tabela local ou do mesmo provedor; virtual não fica no lado 1 {R}
+962 Exige um campo de texto e uma chave GUID ou inteira {R}
+963 Limites: 1.000 linhas por consulta e texto até 4.000 caracteres {R}
+964 Sem auditoria, cumulativas, calculadas, painéis, gráficos, File e Image {R}
+## Recursos de IA
+965 Resumo de linha: prompt com colunas escolhidas por Add ou / {R}
+966 Test prompt: prévia com a linha alterada por último {R}
+967 Aplicar o resumo a formulários principais e exibições da tabela {R}
+968 Show row summary: mostrar ou ocultar sem perder o prompt {R}
+969 Preenchimento assistido: sugestões no campo, com fonte ao passar o mouse {R}
+970 Aceitar ou limpar uma ou todas as sugestões {R}
+971 Smart paste: preenche a partir do texto ou imagem copiados {R}
+972 Preencher por arquivo: txt, docx, csv, pdf, png, jpg, jpeg e bmp {R}
+973 Filtrar grade por frase em linguagem natural {R}
+974 Visualize: gráfico gerado da exibição; editar tipo e colunas, salvar e filtrar a grade ao clicar {R}
+975 Pedir gráfico por frase {R}
+976 Conhecimento para o copiloto: sinônimos e definições {R}
+977 Business skills: instruções de processo para agentes {R}
+978 Servidor MCP do Dataverse {R}
+979 Coluna de prompt: até 5 por tabela; roda ao criar ou mudar entrada, com filtro de condição {R}
+980 Validação inteligente de e-mail (prévia): sintaxe, domínio descartável e endereço de teste; avisa sem impedir {R}
+## Retenção e exclusão em massa
+981 Enable long term retention na tabela: liga também as filhas {R}
+982 Nova política: tabela, nome, critério por exibição, início e frequência {R}
+983 Frequências: Once, Daily, Weekly, Monthly e Yearly {R}
+984 Histórico de execuções da política com total de linhas {R}
+985 Editar, desativar ou excluir política {R}
+986 Change to retained data em Edit filters: consulta só leitura dos dados retidos {R}
+987 Exclusão em massa: assistente com tabela, critérios, início e repetição
+988 Permanent deletion: sem guardar para restauração
+989 Restaurar linhas de uma exclusão em massa
+990 Acompanhar tarefa: status, consulta e falhas
+991 Pausar (a partir de 1.000 linhas), adiar, retomar ou cancelar
+992 Mudar a repetição da tarefa
+993 Aviso por e-mail ao terminar {R}
+## Traduções, mensagens, ícones e ajuda
+994 Export translations: .zip com CrmTranslations.xml para editar no Excel, uma coluna por idioma
+995 Import translations: textos de até 500 caracteres; republicar depois
+996 Editar mensagem de tabela do sistema: texto próprio e comentário (prévia)
+997 Ícone de tabela personalizada: SVG, GIF, PNG ou JPG, 16x16, até 10 KB
+998 Ícone para formulários da tabela: 32x32
+999 Ícones na lista por valor da coluna: função JavaScript com imagem e dica; não vale em exibição pessoal
+1000 Painel de ajuda próprio: por tabela, formulário, painel, idioma e app
+1001 Editor da ajuda: negrito, itálico, sublinhado, tachado, marcadores, numeração e desfazer
+1002 Seções recolhíveis na ajuda
+1003 Links na ajuda: mesma janela ou nova
+1004 Vídeo e imagem na ajuda por link {R}
+1005 Balões e marcas de destaque apontando partes da tela
+1006 Levar páginas de ajuda na solução
+## Modelos de documento
+1007 Modelo Word: escolher tabela e relações 1:N, N:1 e N:N; baixa .docx com os dados
+1008 Gerar documento Word preenchido a partir da linha
+1009 Limite: até 100 linhas relacionadas por relação
+1010 Modelo Word pessoal ou da organização
+1011 Modelo Excel: escolher tabela e exibição e baixar
+## Integração analítica
+1012 Synapse Link: ligar, escolher tabelas, acompanhar, desligar e religar {R}
+## Atalhos de teclado
+1013 Geral: F2 ativa avisos e janelas suspensas
+1014 Geral: Ctrl+F6 e Ctrl+Shift+F6 percorrem as regiões da página
+1015 Formulário: Ctrl+S salva
+1016 Formulário: Enter executa; Esc cancela ou fecha
+1017 Formulário: Tab e Shift+Tab mudam de coluna; setas mudam de opção; Ctrl+Home vai à região da página
+1018 Lookup: seta para baixo mostra recentes; Enter abre; Esc fecha; setas direita e esquerda mostram ou ocultam detalhes
+1019 E-mail: Alt+0 ajuda; Alt+1 editor; Alt+2 HTML; Alt+3 prévia; Alt+F10 barra; Alt+- recolhe a barra
+1020 E-mail: Ctrl+Z, Shift+Ctrl+Z, Ctrl+B, Ctrl+I e Ctrl+U
+1021 Grade editável: setas movem entre células; Enter desce
+1022 Grade editável: digitar substitui; espaço continua a edição; F2 seleciona o valor
+1023 Grade editável, data: F4 ou Alt+seta para baixo abre o calendário
+1024 Grade editável, lista: espaço abre; setas percorrem; Enter escolhe; Esc cancela
+1025 Grade editável, Sim/Não: espaço alterna; F4 ou Alt+seta para baixo abre a lista
+1026 Grade editável, cabeçalho: espaço abre ordenar e filtrar
+1027 Grade editável: Page Down e Page Up trocam de página
+1028 Painel interativo: Enter ou espaço ativa; Tab muda de elemento; setas mudam de item; Ctrl+Alt+A vai à barra global
+1029 Filtro global: Home e End na árvore; Delete remove o filtro
+1030 Fluxos do painel: Ctrl+F6 e Ctrl+Shift+F6 trocam de fluxo
+1031 Gráfico: setas percorrem os pontos; Enter ou espaço filtra
+1032 Data e hora: Enter, espaço ou seta para baixo abre; Home e End vão às pontas; Esc fecha
+1033 Resultados de busca: setas percorrem resultados e lista de exibições
+1034 Processo de negócio: seta para baixo entra nas colunas; Enter expande o estágio
+## Configurações pessoais
+1035 Appearance: densidade da tela
+1036 General: painel e aba iniciais
+1037 General: linhas por página, de 25 a 250
+1038 General: modo da localização avançada, simples ou detalhado
+1039 General: fuso horário
+1040 General: moeda padrão
+1041 General: alto contraste
+1042 General: prefixo telefônico do país
+1043 Activities: visão padrão do calendário e horário de trabalho
+1044 Formats: região e formatos de número, moeda, hora e data, com prévia
+1045 Email Templates: criar e editar modelos pessoais
+1046 Email Signatures: criar e editar assinaturas
+1047 Email: outros enviam por mim e rastreio de mensagens {R}
+1048 Synchronization: filtros e campos do Outlook e Exchange {R}
+1049 Privacy: envio de relatório de erro {R}
+## Configurações do sistema
+1050 Salvamento automático: 30 segundos após a mudança; ligado por padrão
+1051 Ordem do nome completo: padrão nome e sobrenome
+1052 Casas decimais de preço: padrão 2
+1053 Mostrar moeda por símbolo (padrão) ou código
+1054 Formatos da organização: número, moeda, hora e data, com prévia
+1055 Extensões de anexo bloqueadas
+1056 Limite da localização rápida: aviso acima de 10.000 linhas
+1057 Tabelas da pesquisa por categorias
+1058 Prefixo telefônico padrão do país
+1059 Endereço de ajuda próprio: global ou por tabela, com parâmetros
+1060 Modo aplicativo: sem menus do navegador; desligado por padrão
+1061 Tela de boas-vindas ao entrar
+1062 Mostrar botão Switch to classic
+1063 Compartilhar linha reatribuída com o dono antigo {R}
+1064 Canal de atualização: mensal ou semestral {R}
+1065 Duplicidade: ligar no ambiente e escolher ao criar ou alterar e ao voltar online

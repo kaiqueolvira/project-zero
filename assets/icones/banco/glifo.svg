@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<g data-color="#79233e" data-material="gloss"><path d="M30 174A98 34 0 0 1 226 174V214A98 34 0 0 1 30 214Z"/></g>
+<g data-color="#cf4570" data-material="gloss"><path d="M30 112A98 34 0 0 1 226 112V152A98 34 0 0 1 30 152Z"/></g>
+<g data-color="#ec7d9c" data-material="gloss"><path d="M30 50A98 34 0 0 1 226 50V90A98 34 0 0 1 30 90Z"/></g>
+<g data-color="#efe1e5" data-material="satin"><ellipse cx="128" cy="50" rx="76" ry="21"/></g>
+</svg>

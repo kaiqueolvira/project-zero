@@ -1,0 +1,114 @@
+minusculas|T||olá, (mundo) azul 42
+maiusculas|T||OLÁ, (MUNDO) AZUL 42
+capitalizar|T||Olá, (Mundo) Azul 42
+aparar|E||a  b
+limpar|C||ab
+prefixo|T|{"texto":"» "}|» Olá, (mundo) Azul 42
+prefixo|I|{"texto":"n"}|n7
+sufixo|T|{"texto":"!"}|Olá, (mundo) Azul 42!
+comprimento|T||20
+comprimento|I||1
+primeiros|T|{"n":3}|Olá
+ultimos|T|{"n":2}|42
+intervalo|T|{"de":6,"n":5}|mundo
+antes|T|{"d":" "}|Olá,
+antes|T|{"d":" ","pular":1}|Olá, (mundo)
+antes|T|{"d":" ","pular":0,"sentido":"fim"}|Olá, (mundo) Azul
+depois|T|{"d":" "}|(mundo) Azul 42
+depois|T|{"d":" ","sentido":"fim"}|42
+entre|T|{"d1":"(","d2":")"}|mundo
+manter_car|T|{"car":"0..9"}|42
+manter_car|T|{"car":"A..Za..z"}|OlmundoAzul
+remover_car|T|{"car":" ()"}|Olá,mundoAzul42
+json|J||Registro
+xml|X||Tabela
+somar|N|{"v":1.5}|14
+multiplicar|N|{"v":2}|25
+subtrair|N|{"v":0.5}|12
+dividir|N|{"v":5}|2.5
+div_inteira|N|{"v":5}|2
+resto|I|{"v":4}|3
+porcentagem|N|{"v":10}|1.25
+porcentagem_de|N|{"v":50}|0.25
+abs|G||4
+quadrado|I||49
+cubo|I||343
+potencia|I|{"v":4}|2401
+raiz|Q||9
+exponencial|Z||1
+log10|K||3
+ln|O||0
+fatorial|I||5040
+seno|Z||0
+cosseno|Z||1
+tangente|Z||0
+arco_seno|O||1.5707963267949
+arco_cosseno|O||0
+arco_tangente|O||0.785398163397448
+para_cima|N||13
+para_baixo|N||12
+arredondar|P|{"v":2}|3.14
+par|I||Falso
+impar|I||Verdadeiro
+sinal|G||-1
+faixa|N|{"v":10}|10 a 20
+so_data|DH||29/02/2024
+analisar_data|S||29/02/2024
+ano|D||2024
+inicio_ano|D||01/01/2024
+fim_ano|D||31/12/2024
+mes|D||2
+inicio_mes|D||01/02/2024
+fim_mes|D||29/02/2024
+dias_mes|D||29
+nome_mes|D||fevereiro
+trimestre|D||1
+inicio_trimestre|D||01/01/2024
+fim_trimestre|D||31/03/2024
+semana|D||9
+semana_mes|D||5
+inicio_semana|D||25/02/2024
+fim_semana|D||02/03/2024
+dia|D||29
+dia_semana|D||4
+dia_ano|D||60
+inicio_dia|DH||29/02/2024
+fim_dia|DH||29/02/2024 23:59:59
+nome_dia|D||quinta-feira
+deslocar|D|{"dias":1,"horas":2,"min":30,"seg":0}|01/03/2024 02:30:00
+so_hora|DH||13:45:30
+analisar_hora|HS||08:05:00
+hora|H||13
+inicio_hora|H||13:00:00
+fim_hora|H||13:59:59
+minuto|H||45
+segundo|H||30
+dur_dias|U||1
+dur_horas|U||12
+dur_min|U||30
+dur_seg|U||15
+tot_dias|U||1.52100694444444
+tot_horas|U||36.5041666666667
+tot_min|U||2190.25
+tot_seg|U||131415
+dur_mult|U|{"v":2}|3.01:00:30
+dur_div|U|{"v":3}|12:10:05
+dif_dias|D+D2||29
+dif_hora|H+H2||05:45:30
+juntar_dh|D+H||29/02/2024 13:45:30
+col_soma|N+I+G||15.5
+col_produto|N+I+G||-350
+col_subtrair|N+I||5.5
+col_dividir|N+I||1.78571428571429
+col_media|N+I+G||5.16666666666667
+col_min|N+I+G||-4
+col_max|N+I+G||12.5
+col_conta|N+I+V||2
+est_soma|I||17
+est_minimo|I||2
+est_maximo|I||8
+est_mediana|I||7
+est_media|I||5.66666666666667
+est_desvio|I||3.21455025366432
+est_contagem|I||3
+est_distintos|I||3

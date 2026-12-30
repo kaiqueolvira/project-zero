@@ -1,0 +1,7 @@
+// Só abre um app e mostra os erros de carregamento: node abre.mjs <app>
+import { spawn } from 'node:child_process'; import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join, dirname } from 'node:path'; import { fileURLToPath } from 'node:url'; import { createRequire } from 'node:module';
+import '../harness.mjs'; const { chromium } = createRequire(join(dirname(fileURLToPath(import.meta.url)), '../harness.mjs'))('playwright-core');
+const app = process.argv[2], exe = join(dirname(fileURLToPath(import.meta.url)), '../../target/office/debug/so-office.exe'), data = mkdtempSync(join(tmpdir(), 'so-')); const srv = spawn(exe, ['serve', '--data', data], { windowsHide: true, stdio: ['pipe', 'pipe', 'inherit'] });
+const url = await new Promise(ok => srv.stdout.once('data', d => ok(String(d).trim()))); const br = await chromium.launch({ channel: 'msedge', headless: true }), page = await br.newPage({ viewport: { width: 1280, height: 800 } }); let n = 0;
+page.on('pageerror', e => { n++; console.log('ERRO', e.name, e.message, (e.stack || '').slice(0, 700)); }); page.on('console', m => { if (m.type() === 'error') { n++; console.log('console: ' + m.text().slice(0, 400)); } }); page.on('response', r => { if (r.status() >= 400) console.log(r.status(), r.url()); });
+await page.goto(`${url}/${app}/`); await page.waitForTimeout(3500); console.log(n ? `${n} erro(s)` : 'abriu sem erro'); await br.close(); srv.kill(); await new Promise(r => setTimeout(r, 300)); try { rmSync(data, { recursive: true, force: true }); } catch {}

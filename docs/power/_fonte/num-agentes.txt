@@ -1,0 +1,1371 @@
+## Lacunas
+1 Zoom, minimapa e "ajustar à tela" no canvas de tópicos do motor padrão: nenhuma página a
+2 Mover nó: a documentação só descreve recortar/colar e arrastar o ponto de ancoragem para
+3 Configuração chamada "formato de resposta" do agente: não encontrada em nenhuma página; 
+4 Atalhos de teclado: não há página própria; só os citados em páginas de busca e comentári
+5 Áreas dos dois motores novos, workflows, aplicativos, administração e servidores MCP: pá
+6 Guias de boas práticas (guidance), perguntas frequentes, regiões de dados e licenças gov
+## Início e criação de agentes
+7 Criar por linguagem natural: caixa na Home ou na página Agents; descrição de até 1.024 c
+8 Geração automática na criação: IA preenche nome, descrição e instruções a partir da desc
+9 Sugestões pós-criação: IA propõe gatilhos, canais, fontes de conhecimento e ferramentas;
+10 Aceitar sugestão: botão Add ao lado de cada uma
+11 Dispensar sugestão: Dismiss, com feedback opcional (polegar para baixo, comentário, cons
+12 Criar agente em branco pela Home: opção Agent na seção "começar do zero"
+13 Criar agente em branco pela página Agents: Create blank agent, pede nome e aceita config
+14 Escolher idioma principal na criação: não pode ser trocado depois (só a região)
+15 Escolher solução na criação: define o prefixo do nome de esquema {R}
+16 Definir nome de esquema: só a parte após o prefixo é editável
+17 Trocar de ambiente: seletor antes de criar o agente {R}
+18 Abrir a experiência clássica: menu de três pontos no rodapé da barra lateral
+19 Criar a partir de modelo: seção "Start with an agent template" na página Agents
+20 Modelos disponíveis: Benefits, IT Helpdesk, Safe Travels, Sustainability Insights, Weath
+21 Configurar modelo antes de criar: nome, descrição, instruções, ícone, idioma principal e
+22 Confirmar conexão de dados do modelo: editar, confirmar ou autenticar cada conexão {R}
+23 Instalar agente gerenciado: catálogo "Install a managed agent" com página de requisitos {R}
+24 Acompanhar instalação do agente gerenciado: janela pode ser fechada; faixa avisa a concl {R}
+25 Personalizar agente gerenciado com add-ons: pacotes de conexões e capacidades, via Custo {R}
+26 Ver conteúdo de um add-on: lista fluxos, conhecimento e tópicos com filtro por tipo; som {R}
+27 Excluir agente: pede digitar o nome para confirmar; exclusão definitiva
+## Visão geral e identidade do agente
+28 Renomear agente: até 42 caracteres, sem < nem >
+29 Editar descrição do agente: até 1.024 caracteres
+30 Editar instruções do agente: até 8.000 caracteres
+31 Inserir referência nas instruções com "/": menu com ferramentas, tópicos, agentes, conhe
+32 Autocompletar nome de objeto nas instruções: sugestões enquanto se digita após a barra
+33 Trocar ícone: PNG, menos de 72 KB, até 192 x 192 px
+34 Página Overview: reúne detalhes, instruções, modelo, conhecimento, ferramentas, gatilhos
+35 Prompts sugeridos: até 10, cada um com título e texto; geração automática possível na cr
+36 Exibição dos prompts sugeridos: página de boas-vindas no Teams e no Copilot; não aparece {R}
+37 Buscar dentro do agente: painel com Ctrl+J (Command+J no Mac), mostra itens recentes ao 
+38 Abrir resultado da busca: leva direto ao tópico, nó ou ferramenta; setas e Enter funcion
+39 Alcance da busca: nome, descrição e texto de mensagens de nós
+40 Filtrar busca por tipo: Knowledge, Topics, Tools, Skills, Entities
+41 Resumo de status do agente (prévia): contagem de problemas por gravidade e selo de pront
+42 Gravidades do status: Blocking impede publicar; Warning e Info não bloqueiam
+43 Tabela de problemas: gravidade, mensagem, estado (rascunho/publicado/ambos), origem, cat
+44 Indicar itens bloqueados por política: cartões de ferramenta ou canal desativados com mo {R}
+45 Mensagem de orientação do administrador: texto simples até 400 caracteres, link HTTPS e  {R}
+## Modelo de IA e orquestração
+46 Escolher modelo principal: lista na seção Model da Overview, trocável a qualquer momento
+47 Categorias de modelo: Deep (raciocínio), Auto (roteia por turno), General (rápido e bara
+48 Etiquetas de lançamento no seletor: Experimental, Preview, GA, Default, Retired, Cross-g
+49 Modelo padrão com reserva: agente volta ao padrão se o escolhido for desligado ou ficar 
+50 Usar modelo externo: Anthropic, Mistral ou xAI, na mesma lista {R}
+51 Continuar com modelo aposentado: chave em Settings > Model, por até 30 dias após a troca {R}
+52 Modelo de resposta em prévia: Primary response model na seção Responses das configuraçõe
+53 Raciocínio profundo (prévia): chave Deep reasoning em Settings; exige orquestração gener
+54 Forçar raciocínio em um passo: palavra-chave "reason" nas instruções
+55 Ver raciocínio usado: nó expansível no mapa de atividade com passos, dados e resultado
+56 Ligar ou desligar orquestração generativa: Settings > Generative AI > Orchestration, Sim
+57 Orquestração generativa: escolhe e encadeia tópicos, ferramentas, agentes e conhecimento
+58 Atender pedidos com várias intenções: aciona vários itens em sequência no mesmo turno
+59 Perguntar automaticamente por entradas faltantes: gera a pergunta a partir de nome e des
+60 Preencher entradas pelo contexto: usa mensagem atual e histórico recente
+61 Resumir resposta final: combina retornos de tópicos, ferramentas, agentes e conhecimento
+62 Orquestração clássica: casa a mensagem com frases de gatilho; ferramentas só dentro de t
+63 Conhecimento como reserva no modo clássico: usado quando nenhum tópico casa
+64 Gerar descrições ao migrar do clássico: cria a descrição de cada tópico a partir das fra
+65 Cancelar plano em andamento: nó End all topics interrompe os passos restantes
+66 Interceptar resposta gerada: gatilho próprio com Response.FormattedText e ContinueRespon
+67 Limpar histórico usado pelo planejador: nó Clear variable values, opção de histórico da 
+## Tópicos: tipos, criação e gestão
+68 Criar tópico do zero: Add a topic > From blank, abre canvas só com o gatilho
+69 Criar tópico com Copilot: descrição em linguagem natural mais nome; gera frases de gatil
+70 Exemplos de descrição de tópico: lista clicável com opção de gerar mais
+71 Editar tópico com Copilot: painel descreve a mudança e aplica com Update
+72 Avaliar edição do Copilot: polegar para cima ou para baixo com comentário
+73 Limite da IA na criação: gera só nós de mensagem, pergunta e condição
+74 Tópicos personalizados predefinidos: saudação, encerramento e recomeço, editáveis e remo
+75 Detalhes do tópico: nome, nome de exibição (visto na desambiguação) e descrição interna
+76 Entradas do tópico: nome, tipo, descrição e entidade ("Identify as")
+77 Saídas do tópico: devolvem valores ao tópico chamador ou ao orquestrador
+78 Preenchimento dinâmico da entrada: pega do contexto ou pergunta ao usuário (padrão)
+79 Valor fixo da entrada: literal, variável ou fórmula Power Fx
+80 Should prompt user: define se tenta preencher a entrada antes de rodar o tópico
+81 Pergunta personalizada da entrada: texto próprio com variáveis ou Power Fx
+82 Repergunta da entrada: até 2 vezes (padrão), 1 vez ou nenhuma, com texto próprio
+83 Validação extra da entrada: fórmula booleana com mensagem de condição não atendida
+84 Falha ao obter a entrada: escalar, definir valor padrão ou deixar vazio, com mensagem pr
+85 Ativar/desativar tópico: chave na lista; desligado não dispara nem por redirecionamento
+86 Lista de tópicos: página com nome, estado e coluna de contagem de erros
+87 Copiar tópico: Make a copy, acrescenta "(Copy)" ao nome
+88 Renomear tópico: pela barra do canvas; evitar ponto no nome (quebra exportação)
+89 Verificador de tópico: painel com erros (impedem publicar) e avisos (não impedem)
+90 Ir ao nó com erro: clique no item do verificador
+91 Editor de código YAML: More > Open code editor; mostra e edita o tópico inteiro
+92 Reaproveitar tópico por YAML: copiar e colar entre agentes
+93 Limites: 1.000 tópicos por agente e 200 frases de gatilho por tópico
+## Tópicos de sistema
+94 Editar ou desligar tópico de sistema: não podem ser criados nem excluídos
+95 Acionar tópico de sistema por redirecionamento: a partir de qualquer tópico
+96 Conversation Start: saúda e apresenta o agente no início da conversa
+97 Conversational boosting: gera resposta de conhecimento quando nada casa (modo clássico)
+98 End of Conversation: confirma se a dúvida foi resolvida; chamado por redirecionamento
+99 Escalate: oferece atendimento humano; dispara por frase ou pelo evento de escalonamento
+100 Fallback: avisa que não entendeu e pede reformulação; após 2 tentativas vai para Escalat
+101 Personalizar Fallback: gatilho de intenção desconhecida, com o texto não reconhecido em 
+102 Multiple Topics Matched: "você quis dizer", lista tópicos parecidos para escolha
+103 On Error: mostra código do erro, ID da conversa e horário; no teste traz mensagem detalh
+104 Reset Conversation: limpa variáveis e força a última versão publicada; não limpa o histó
+105 Sign in: pede login no início ou ao chegar em nó com variável de autenticação {R}
+## Gatilhos de tópico
+106 The agent chooses: dispara pela descrição do tópico (orquestração generativa)
+107 User says a phrase: dispara por semelhança com frases (orquestração clássica)
+108 A message is received: qualquer atividade de mensagem
+109 A custom client event occurs: evento do cliente, filtrável por nome do evento
+110 An activity occurs: qualquer atividade, filtrável por tipo
+111 The conversation changes: atualização da conversa, como entrada de participante
+112 It's invoked: atividade invoke, típica do Teams {R}
+113 It's redirected to: chamado explicitamente por outro tópico
+114 The user is inactive for a while: dispara após duração de inatividade configurada
+115 A plan completes: fim de todos os passos planejados (generativa)
+116 An AI-generated response is about to be sent: antes do envio; permite alterar ou barrar 
+117 Trocar tipo de gatilho: ícone Change trigger ao passar sobre o nó
+118 Adicionar frases: uma a uma, várias por linha (Shift+Enter) ou coladas; recomendado 5 a 
+119 Enviar arquivo de frases: texto de até 3 MB, uma por linha, com Append ou Replace
+120 Baixar frases: gera arquivo de texto
+121 Condição do gatilho: construtor visual ou fórmula Power Fx
+122 Prioridade do gatilho: número que define a ordem quando vários disparam
+123 Ordem padrão de execução: atividade > mensagem/evento/conversa/invoke > intenção; empate
+## Canvas de autoria
+124 Adicionar nó: ícone "+" abaixo de um nó ou entre dois nós
+125 Excluir nó: menu de três pontos ou barra de ferramentas
+126 Recortar, copiar e colar nós: um nó ou vários adjacentes selecionados
+127 Colar após o nó selecionado: pelo botão Paste
+128 Colar em ponto exato: opção Paste no menu do "+"
+129 Desfazer: Undo volta a última mudança
+130 Desfazer até o último salvamento: Undo to last save
+131 Refazer: Redo
+132 Mudar o caminho entre nós: arrastar o ponto de ancoragem no topo do nó para outro lugar 
+133 Renomear nó: no próprio título ou pelo menu; até 500 caracteres; não vale para gatilho e
+134 Salvar tópico: botão Save na barra superior
+135 Painel de comentários: abre por Comments na barra; tópicos primeiro, depois nós em ordem
+136 Comentar no tópico: New no painel, enviar com Ctrl+Enter
+137 Comentar em um nó: New comment no menu do nó; ícone marca nós comentados
+138 Responder comentário: forma uma conversa encadeada; sem menção a pessoas
+139 Editar ou excluir comentário: só os próprios; exclusão definitiva
+140 Resolver e reabrir conversa: rótulo Resolved e ícone Reopen
+141 Navegar do comentário ao nó: seleciona e destaca no canvas
+142 Painel de variáveis: lista todas as variáveis disponíveis no tópico
+143 Aba Test do painel de variáveis: valores ao vivo durante o teste
+## Nó de mensagem
+144 Enviar texto: caixa com negrito, itálico, lista com marcadores e numerada
+145 Inserir variável: ícone {x} com abas por escopo e busca
+146 Variações de mensagem: agente sorteia uma a cada execução
+147 Remover variação: ícone no canto da variação
+148 Imagem: por URL, com título opcional {R}
+149 Vídeo: URL de MP4 público ou YouTube, com título, subtítulo, imagem, texto e botões {R}
+150 Cartão básico: texto, imagem e botões
+151 Cartão adaptável informativo: JSON ou designer, com prévia no nó
+152 Vários cartões em carrossel: padrão, um por vez
+153 Vários cartões em lista: pilha vertical
+154 Remover cartão: ícone no canto
+155 Respostas rápidas: botões de sugestão; somem após nova atividade, usuário ainda pode dig
+156 Resposta rápida "enviar mensagem": envia e mostra no histórico (padrão)
+157 Resposta rápida "abrir URL": exige https://
+158 Resposta rápida "ligar": formato PhoneNumber:número {R}
+159 Resposta rápida "mensagem oculta": envia ao agente sem mostrar no histórico
+160 Mensagem de fala separada: aba Speech com texto diferente do exibido
+161 Marcas SSML na fala: Audio, Break, Emphasis, Prosody pelo menu; outras digitadas à mão
+## Nó de pergunta
+162 Fazer pergunta: mesma riqueza do nó de mensagem (mídia, cartões, variações, respostas rá
+163 Identificar opções de múltipla escolha: padrão; cada opção vira botão e aceita digitação
+164 Identificar a resposta inteira do usuário: guarda o texto completo
+165 Identificar entidade predefinida: qualquer uma da lista de entidades
+166 Identificar entidade personalizada: lista fechada ou regex, ou criar nova na hora
+167 Mostrar itens da entidade como botões: escolher quais valores aparecem
+168 Identificar opções de uma variável de lista: valores definidos em execução (até 100)
+169 Identificar uma entre várias entidades: até 5, uma de cada tipo; vence a primeira da lis
+170 Salvar resposta em variável: criar, renomear ou escolher existente
+171 Pular pergunta: permitir pular se já houver valor, ou perguntar sempre
+172 Número de reperguntas: até 2 vezes (padrão), 1 vez ou nenhuma
+173 Texto da repergunta: personalizável
+174 Include metadata: variável vira registro com Value, Literal e ConfidenceScore (0 a 1)
+175 Permitir vários valores: retorna tabela com todos os valores reconhecidos na frase
+176 Validação adicional: fórmula Power Fx booleana
+177 Mensagem de validação não atendida: personalizável
+178 Sem entidade válida, escalar: vai ao tópico Escalate (padrão)
+179 Sem entidade válida, definir valor: usa valor padrão e segue
+180 Sem entidade válida, deixar vazio: segue com variável em branco
+181 Sem entidade válida, redirecionar: vai ao tópico escolhido
+182 Mensagem de entidade não encontrada: personalizável
+183 Permitir interrupção por outro tópico: troca quando a resposta casa com alta confiança
+184 Restringir interrupção: somente tópicos selecionados
+## Nó de cartão adaptável interativo
+185 Perguntar com cartão adaptável: exige ao menos um botão de envio
+186 Designer embutido: monta elementos e ajusta propriedades visualmente
+187 Editor de payload JSON: colar ou escrever o cartão
+188 Versões de esquema: até 1.6; Teams e chat ao vivo só até 1.5; 1.6 só renderiza no teste
+189 Variáveis de saída automáticas: uma por campo do cartão
+190 Ajustar esquema de saída: Edit Schema corrige nomes e tipos
+191 Cartão dinâmico em Power Fx: converte JSON em fórmula com variáveis; sem volta automátic
+192 Reperguntas do cartão: até 2 (padrão), 1 ou nenhuma; reenvia o cartão
+193 Mensagem de nova tentativa: personalizável
+194 Permitir troca de tópico durante o cartão: padrão ligado; reenvia o cartão ao voltar
+195 Identificador no envio: dado em Action.Submit para distinguir cartões consecutivos
+## Condições
+196 Adicionar condição: cria ramo verdadeiro e ramo "todas as outras condições"
+197 Comparar variável, operador e valor: operadores mudam com o tipo (igual, maior que, está
+198 Comparar com literal, variável ou fórmula: seletor no campo de valor
+199 Combinar critérios: New condition com E ou OU
+200 Ramos adicionais (senão se): quantos quiser, avaliados da esquerda para a direita
+201 Inserir condição no grupo: Insert new condition, à direita da atual
+202 Reordenar condições: Reorder condition troca posições no mesmo grupo
+203 Corrigir tipos incompatíveis: botão Fix type mismatch gera a fórmula de conversão
+204 Condição por fórmula: Change to formula, precisa retornar booleano
+205 Voltar ao editor simples: Reset node
+206 Grupo de condições: um nó que gerencia várias condições (Advanced > Add a condition grou
+207 Grupo em tabela: edição estruturada com reordenação por arrastar
+208 Grupo em grafo: visual ramificado
+209 Converter condição existente em tabela: acrescentar _tv ao ID no editor de código
+## Nós de variáveis, fluxo de tópicos e avançados
+210 Set a variable value: literal, outra variável ou fórmula; pode criar a variável ali
+211 Parse value: converte texto JSON ou objeto sem tipo em registro tipado
+212 Esquema por exemplo no Parse value: gera a partir de JSON de amostra
+213 Clear variable values: zera variáveis; opção extra limpa o histórico da conversa
+214 Go to another topic: redireciona e volta ao original no fim, passando entradas e saídas
+215 Go to step: salta para outro ponto do mesmo tópico (nó citado na documentação, não renom
+216 End current topic: encerra o tópico e volta ao chamador
+217 End all topics: encerra tudo; próxima mensagem começa nova conversa
+218 End conversation: sinaliza fim da conversa
+219 Transfer conversation: transferência a humano como gestão de tópico {R}
+220 Loop through a list: percorre itens de uma variável tabela
+221 Send HTTP request: GET, POST, PATCH, PUT e DELETE para uma URL {R}
+222 Cabeçalhos do HTTP: pares chave e valor {R}
+223 Corpo do HTTP: sem conteúdo, JSON (literal ou Power Fx) ou bruto com tipo definido {R}
+224 Tipo de resposta do HTTP: esquema gerado por JSON de exemplo, salvo em variável {R}
+225 Erro do HTTP: gerar erro (On Error) ou continuar guardando status e corpo {R}
+226 Tempo limite do HTTP: em milissegundos, padrão 30 s {R}
+227 Event activity: envia evento com nome e valor (literal, variável ou fórmula) ao cliente
+228 Invoke activity: envia outros tipos, com nome e valor opcionais
+229 Atividade typing: sinaliza "digitando" ao canal
+230 Invoke response: responde a invoke do Teams {R}
+231 Atividade handoff: transferência com valor controlado {R}
+232 Ferramentas do cliente: ação declarada em YAML que o cliente executa e devolve por event
+233 Ferramentas do cliente dinâmicas: definidas na variável System.ClientPluginActions
+234 Create search query: reescreve a pergunta usando o histórico e guarda em variável
+235 Custom search: busca nas fontes escolhidas e devolve resultados crus em variável
+236 Opções do Custom search: só fontes selecionadas, adicionar conhecimento, busca web, mode
+237 Nó de prompt, fluxo, conector e demais ferramentas: chamados por Add a tool, com mapeame
+## Nó de respostas generativas
+238 Adicionar respostas generativas a um tópico: Advanced > Generative answers
+239 Entrada do nó: normalmente Activity.Text, aceita outra variável
+240 Fontes próprias do nó: têm prioridade sobre as do agente
+241 Search only selected sources: limita às fontes marcadas, sem reserva nas demais
+242 Dados personalizados: tabela com Content (obrigatório), ContentLocation e Title; só os 3
+243 Responder só com dados de variável: fontes desmarcadas, web e conhecimento geral desliga
+244 Busca pública no nó: Bing em sites informados {R}
+245 Bing Custom Search no nó: por ID de configuração {R}
+246 Azure OpenAI sobre dados próprios: conexão com parâmetros do modelo {R}
+247 Conhecimento geral da IA no nó: ligar ou desligar
+248 Instruções personalizadas do nó: até 8.000 caracteres, com variáveis e Power Fx
+249 Moderação do nó: de Low a High; padrão High
+250 Guardar resposta em variável: sem enviar, desmarcando Send a message
+251 Mostrar resposta em cartão adaptável: fórmula usando a variável da resposta
+252 Formatos lidos: páginas modernas do SharePoint, DOCX, PPTX e PDF
+## Entidades e preenchimento de campos
+253 Listar entidades: Settings > Entities, com painel de explicação de cada uma
+254 Entidades predefinidas numéricas: Age, Integer, Money, Number, Ordinal, Percentage, Spee
+255 Entidades predefinidas de lugar: City, Continent, Country or region, Point of interest, 
+256 Entidades predefinidas de contato: Email, Organization, Person name, Phone number, URL
+257 Outras entidades predefinidas: Boolean, Color, Date and time, Duration, Event, Language
+258 Normalizar valor extraído: "1000 dollars" vira o número 1000
+259 Criar entidade de lista fechada: nome, descrição e itens
+260 Editar ou apagar item da lista: direto no painel
+261 Sinônimos por item: painel próprio, amplia o casamento
+262 Correspondência inteligente: corrige erros de digitação e casa por sentido
+263 Importar itens por arquivo: texto até 3 MB, um por linha, sinônimo após "|"; Append ou R
+264 Baixar itens: arquivo de texto no mesmo formato
+265 Criar entidade regex: sintaxe .NET (JavaScript no NLU+), diferencia maiúsculas salvo (?i
+266 Combinar padrões regex: alternância com "|"
+267 Entidade de lista aberta: tabela em execução com DisplayName e Synonyms, até 100 entrada
+268 Preenchimento de campo: valor extraído vai para a variável da pergunta
+269 Preenchimento proativo: várias informações na mesma frase pulam perguntas seguintes
+270 Desambiguar campo incerto: agente oferece opções quando o mapeamento é duvidoso
+271 Unir vários valores em texto: Power Fx Concat sobre a tabela
+## Variáveis
+272 Escopo de tópico: padrão, prefixo Topic.
+273 Escopo global: prefixo Global., visível em todos os tópicos na mesma sessão; nome único
+274 Escopo de sistema: prefixo System., criado automaticamente
+275 Escopo de ambiente: prefixo Environment., somente leitura {R}
+276 Variável de ambiente secreta: lida do Key Vault em execução, cache de 5 min {R}
+277 Tipos de variável: String, Boolean, Number, Table, Record, DateTime, Choice, Blank
+278 Tipo fixado na primeira atribuição: outro tipo depois gera erro
+279 Renomear variável: painel de propriedades
+280 Converter em global: sem volta para tópico
+281 Receber valor de outros tópicos: pula a pergunta se já vier preenchida
+282 Devolver valor ao tópico original: aparece como saída no nó de redirecionamento
+283 Ver todas as referências da variável global: lista de tópicos com salto ao nó
+284 Excluir variável global: aviso; referências viram Unknown
+285 Valor global definido por fonte externa: opção External sources can set values
+286 Espera por valor externo: tempo limite em ms e valor padrão "Get value from this node if
+287 Passar variável pela URL do agente: ?Nome=valor, sem prefixo e sem diferenciar maiúscula
+288 Passar variável pelo canvas web: evento pvaSetContext
+289 Variáveis de sistema da atividade: Activity.Attachments, Channel, ChannelData, ChannelId
+290 Variáveis de sistema do agente: Bot.EnvironmentId, Id, Name, SchemaName, TenantId
+291 Variáveis de sistema da conversa: Conversation.Id, InTestMode, LocalTimeZone, LocalTimeZ
+292 Variáveis de erro: Error.Code e Error.Message
+293 Contador de não entendimento: FallbackCount
+294 Variáveis de inatividade: InactivityTimer.Continue e InactivityTimer.Count
+295 Última mensagem: LastMessage.Id e LastMessage.Text
+296 Variáveis do reconhecedor: ExtractedEntities, IntentOptions, LastIntent.Name, LastIntent
+297 Idioma do usuário: User.Language, gravável por conversa
+298 Variáveis de voz: InputDTMFKeys, SpeechRecognition.Confidence, SpeechRecognition.Minimal {R}
+299 Variáveis de usuário autenticado: DisplayName, Email, FirstName, Id, IsLoggedIn, LastNam {R}
+300 Acessar variáveis de sistema ocultas: só por fórmula
+## Power Fx
+301 Editor de fórmulas: aba Formula com autocompletar
+302 Fórmula em Set variable: resultado define tipo e valor
+303 Fórmula em condição: retorna booleano
+304 Notação numérica: ponto decimal e vírgula entre parâmetros
+305 Funções de texto: Text, Concat, Concatenate, Len, Lower, Upper, Proper, IsMatch, Match, 
+306 Funções lógicas: Boolean, And, Or, Not, If, Switch
+307 Funções numéricas: Decimal, Float, Value, Int, Round, RoundDown, RoundUp, Trunc
+308 Funções de tabela e registro: Count, CountA, CountIf, CountRows, ForAll, First, FirstN, 
+309 Funções de data: Date, DateTime, Time, DateValue, TimeValue, DateTimeValue, Day, Month, 
+310 Funções de vazio e erro: Blank, Coalesce, IsBlank, IsEmpty, Error, IfError, IsError, IsB
+311 Literais aceitos: texto, booleano, número, registro, tabela, data e Blank(); Choice não
+## Painel de teste
+312 Abrir ou ocultar painel: botão Test em qualquer página
+313 Conversar com o rascunho: sem publicar; salvar o tópico já aplica a mudança
+314 Ir da resposta ao nó: clique na mensagem abre o tópico no nó que respondeu
+315 Marcar nós executados: visto e borda colorida no canvas
+316 Track between topics: segue a conversa automaticamente entre tópicos
+317 Show activity map: mostra ou esconde o plano em tempo real
+318 Reiniciar conversa: Start new test session
+319 Inspecionar variáveis no teste: aba Test do painel Variables
+320 Salvar instantâneo: botContent.zip com dialog.json (diagnóstico) e botContent.yml (conte
+321 Gerenciar conexões do teste: menu de três pontos {R}
+322 Reportar problema: Flag an issue envia o ID da conversa {R}
+323 Iniciar avaliação automática: ícone Evaluate no painel
+324 Limite do teste: gatilhos de inatividade e de segundo plano podem não disparar
+## Fontes de conhecimento
+325 Adicionar fonte no agente: pela página Overview ou Knowledge; vale para o agente todo
+326 Adicionar fonte no nó de respostas generativas: vale só para aquele nó
+327 Nome e descrição da fonte: a descrição orienta a escolha da fonte na orquestração genera
+328 Sugestões de fontes: até 10, tiradas de agentes anteriores ou compartilhados (arquivos,  {R}
+329 Site público: até 25 URLs (generativa) ou 4 (clássica), até 2 níveis de caminho, sem sit {R}
+330 URL dinâmica de site: aceita `{variavel}` no caminho ou como URL inteira (variável perso {R}
+331 Enviar arquivos: arrastar e soltar ou procurar; 512 MB por arquivo, 500 por agente
+332 Formatos de arquivo aceitos: doc/docx, xls/xlsx, ppt/pptx, pdf, txt/md/log, html/htm, cs
+333 Restrições de arquivo: sem imagem, áudio, vídeo, executável ou arquivo criptografado; im
+334 Reenvio com o mesmo nome: cria uma cópia, não substitui
+335 Baixar arquivo enviado: pela lista de conhecimento
+336 Excluir arquivo: remoção definitiva
+337 Excluir arquivos específicos de um nó: configurado pelo editor de código
+338 Grupo de arquivos: criar com arquivos novos ou já existentes; até 25 grupos por agente, 
+339 Instruções do grupo: texto rico com variáveis globais, além de nome e descrição
+340 Adicionar ou remover arquivos do grupo: mínimo de 1 arquivo
+341 Desagrupar ou excluir grupo: desagrupar só se o total continuar em até 500 arquivos
+342 Site do SharePoint: 25 URLs (generativa) ou 4 (clássica); Shift+Enter separa várias {R}
+343 Filtros do SharePoint: título, autor, modificado por e modificado em, com valor fixo ou  {R}
+344 Listas do SharePoint: até 15, consulta nas primeiras 2.048 linhas {R}
+345 Arquivos do SharePoint/OneDrive sincronizados: 1.000 arquivos, 50 pastas, 10 níveis, 512 {R}
+346 Tabelas do Dataverse: 15 tabelas por fonte {R}
+347 Sinônimos de coluna: nome até 100 e descrição até 1.000 caracteres {R}
+348 Glossário de termos: mesmos limites dos sinônimos {R}
+349 Busca em colunas de texto longo e de arquivo: prévia {R}
+350 Azure AI Search: um índice vetorial; login por chave, certificado, entidade de serviço o {R}
+351 Bing Custom Search: informa o ID da configuração e substitui sites públicos {R}
+352 Conectores em tempo real como conhecimento: consulta o sistema na hora, sem copiar dados {R}
+353 Conectores do Copilot (Microsoft Graph): usa conteúdo já indexado no locatário {R}
+354 Artigos de Salesforce, ServiceNow, Confluence e Zendesk: sincronizados a cada 4 a 6 h {R}
+355 Pré-seleção de fontes: acima de 25 fontes, o agente filtra pela descrição
+356 Limites totais: 500 fontes por agente e 5 tipos diferentes ao mesmo tempo
+357 Limites clássicos por nó: Azure OpenAI 5, Bing Custom 2, dados personalizados 3, SharePo
+358 Estado da fonte: Ready, In progress, Unknown ou Error
+359 Editar fonte: nome, descrição, URL ou tabelas conforme o tipo
+360 Desligar fonte: fica fora das respostas sem ser excluída
+361 Excluir fonte: pela lista de conhecimento
+362 Marcar fonte como oficial: só orquestração clássica; a resposta mostra a indicação
+363 Avaliar resposta gerada: polegar para cima ou para baixo
+## Configurações de conhecimento e intérprete de código
+364 Permitir respostas sem fundamento: desligado, bloqueia o turno sem fonte nem ferramenta 
+365 Busca na web: chave que libera informações da internet {R}
+366 Moderação de conteúdo: de Low a High, padrão High; agente, tópico ou prompt, com o tópic
+367 Fundamentação no grafo do locatário com busca semântica: chave no agente {R}
+368 Ligar o Work IQ: usa o contexto de trabalho do usuário {R}
+369 Envio de arquivos pelo usuário: chave nas configurações de IA generativa
+370 Intérprete de código: chave que habilita Python nas respostas
+371 Continuar com modelos aposentados: chave de permanência temporária {R}
+372 Citações nas respostas: no Teams, até 20 citações, título de cerca de 80 e trecho de cer
+373 Analisar CSV e Excel no chat: estatística, junções, previsão e gráficos; até 10 arquivos
+374 Baixar tabelas e gráficos gerados: botão na resposta
+375 Analisar planilhas de biblioteca do SharePoint: mesma análise sobre arquivos remotos {R}
+## Ferramentas do agente
+376 Adicionar ferramenta ao agente: página Tools > Add a tool
+377 Adicionar ferramenta a um tópico: abas de ferramentas básicas, conectores e ferramentas
+378 Tipos de ferramenta: conector pronto, conector personalizado, fluxo de agente, prompt, A
+379 Nome e descrição da ferramenta: usados pelo orquestrador para decidir a chamada
+380 Decisão dinâmica pelo agente: ligada por padrão; desligada, só roda quando citada ou em 
+381 Confirmar com o usuário antes de rodar: padrão No
+382 Credencial da ferramenta: do usuário final ou do criador {R}
+383 Entradas preenchidas por IA: opção Dynamically fill with AI
+384 Entradas com valor personalizado: literal, variável ou fórmula Power Fx
+385 Personalizar entrada: nome, descrição, tipo de entidade, novas tentativas e validação
+386 Ao terminar, não responder: opção padrão
+387 Ao terminar, escrever com IA generativa: resposta a partir das saídas
+388 Ao terminar, enviar resposta fixa: texto com variáveis
+389 Ao terminar, enviar cartão adaptável: com as saídas da ferramenta
+390 Escolher saídas disponíveis: seleção das variáveis que o agente enxerga
+391 Ligar ou desligar ferramenta: chave Enabled
+392 Excluir ferramenta: menu da linha
+393 Limite de ferramentas: 128 por agente, recomendado 25 a 30; cada agente filho tem limite
+394 Aviso de ferramenta bloqueada: ícone informativo quando a política impede o uso {R}
+395 Lista geral de ferramentas: nome, tipo, criador, estado e agentes; busca e filtro por ti
+396 Criar ferramenta sem agente: prompt, fluxo, uso do computador, MCP, conector personaliza
+397 Página de detalhes da ferramenta: editar, adicionar a um agente ou exportar em solução
+## Prompts
+398 Criar prompt como ferramenta: em Tools ou por nó de tópico (Add a tool > New prompt)
+399 Usar prompt em fluxo: ação Run a prompt, com prompt existente ou novo
+400 Renomear prompt: no editor
+401 Inserir conteúdo dinâmico: tecla "/" ou Add content
+402 Entrada de texto: nome e valor de exemplo
+403 Entrada de imagem ou documento: PNG, JPG, JPEG ou PDF; menos de 25 MB no total e de 50 p
+404 Fórmula Power Fx no prompt: referencia entradas como `Input.'nome'`
+405 Testar prompt: roda com os valores de exemplo antes de salvar
+406 Assistente de escrita do prompt: gera rascunho de uma descrição de 4 a 500 caracteres; K
+407 Biblioteca de modelos: busca e filtro por área de trabalho e por tarefa (analisar, class
+408 Copiar link do modelo: compartilha um modelo da biblioteca {R}
+409 Conhecimento do Dataverse no prompt: tabelas e colunas, relações até 2 níveis e filtro {R}
+410 Quantidade de registros recuperados: padrão 30, máximo 1.000 {R}
+411 Conhecimento de Salesforce, Oracle, SAP e Zendesk: por conector {R}
+412 Incluir links na resposta: chave que mostra a origem dos registros
+413 Saída em texto: formato padrão
+414 Saída em JSON: formato detectado no teste ou por exemplo personalizado; volta à detecção
+415 Saída em documento: modelo Word até 20 MB com `{{Campo}}` e `{{tabela.coluna}}` (prévia)
+416 Escolher modelo do prompt: categorias Mini, General e Deep
+417 Temperatura: 0 a 1, padrão 0
+418 Moderação do prompt: Low, Moderate (padrão) ou High
+419 Modelo próprio do Azure AI Foundry: conectado ao prompt {R}
+420 Intérprete de código no prompt: gera ou trata Excel, Word, PowerPoint, PDF e gráficos; u
+421 Compartilhar prompt: papéis usuário ou coproprietário, com opção de parar {R}
+422 Visões de prompts: meus, compartilhados comigo e todos {R}
+423 Central de testes em lote: abre pelo menu do prompt em Test hub (prévia)
+424 Casos de teste por CSV: envio com modelo de esquema para baixar
+425 Casos de teste gerados por IA: a partir do próprio prompt
+426 Casos de teste de atividade recente: aproveita execuções anteriores
+427 Casos de teste manuais: digitados um a um
+428 Critérios do teste: qualidade da resposta, correspondência ou JSON correto, com nota mín
+429 Rodar testes: todos ou só os selecionados
+430 Histórico de testes: nota de acerto por rodada, comparação e motivo de aprovação ou falh
+431 Revisão humana do resultado: etapa recomendada antes de usar a saída em automações
+## Conectores, fluxos como ferramenta e API REST
+432 Conectores prontos: padrão ou premium, com busca de serviço {R}
+433 Criar conexão: com credencial do usuário ou do criador {R}
+434 Compartilhar conexão: permissão de uso ou de uso e compartilhamento {R}
+435 Conector personalizado: incluído como ferramenta {R}
+436 Fluxo como ferramenta: gatilho When an agent calls the flow e ação Respond to the agent
+437 Parâmetros do fluxo: entradas no gatilho e saídas na resposta
+438 Limite de resposta do fluxo: 100 s, com resposta assíncrona desligada; passos após a res
+439 Adaptar fluxo existente: troca gatilho e resposta para uso pelo agente
+440 Verificador e publicação do fluxo: exigidos antes do uso
+441 API REST por OpenAPI: arquivo JSON v2 (v3 é convertido), descrição e solução (prévia)
+442 Autenticação da API: nenhuma, chave em cabeçalho ou consulta, ou OAuth 2.0
+443 Escolher operações da API: cada uma vira ferramenta, com nome, descrição e parâmetros ed
+444 Página de conexões do agente: lista nome, ferramentas e fontes que usam e estado {R}
+## Servidores MCP
+445 Adicionar servidor MCP por assistente: nome, descrição e URL
+446 Transporte MCP: só Streamable; SSE deixou de ser aceito em agosto de 2025
+447 Autenticação do servidor MCP: nenhuma, chave de API em cabeçalho ou consulta, ou OAuth 2
+448 MCP por conector personalizado: importa definição OpenAPI em YAML
+449 Usar ferramentas e recursos do servidor: prompts MCP não são aceitos
+450 Ver ferramentas e recursos: tabelas na página do servidor
+451 Permitir tudo: chave Allow all; desligada, ferramentas novas entram desligadas
+452 Ligar ou desligar cada ferramenta MCP: chave individual
+453 Atualização automática: mudanças do servidor aparecem no agente
+454 Requisito: orquestração generativa ligada
+## Uso do computador
+455 Adicionar uso do computador: nome, descrição, modelo e instruções, com modelos prontos
+456 Entradas da tarefa: valores passados pelo agente
+457 Navegador hospedado: máquina pronta da Microsoft {R}
+458 Grupo de Cloud PCs: máquinas gerenciadas {R}
+459 Máquina própria: computador Windows registrado
+460 Fila de execuções: aguarda máquina livre
+461 Credenciais guardadas: para site ou aplicativo de computador; armazenamento interno ou K
+462 Lista de acesso: sites permitidos (com curinga) e aplicativos permitidos
+463 Exigir HTTPS: chave na lista de sites
+464 Testar com acompanhamento: passos em registro e imagem ao vivo, com botão de parar
+465 Supervisão humana: revisores, prazo de resposta e pedido por e-mail ou na conversa {R}
+466 Reprodução da sessão: capturas, ações com coordenadas e horários
+467 Resumo da sessão: sites, aplicativos e credenciais usados
+468 Exportar registro da sessão: baixa os dados da execução
+469 Nível do registro: tudo, sem capturas ou mínimo
+470 Retenção do registro: 7 dias por padrão, até 33.554.432 minutos; 0 ou -1 guarda para sem
+471 Auditoria no Purview: eventos de uso {R}
+472 Desativar recurso: controle do administrador {R}
+473 Ferramenta independente: abas Overview, Designer e Activity, com parâmetros de entrada e
+474 Execuções da ferramenta independente: últimos 28 dias
+475 Rascunho e publicação da ferramenta: Save draft e Publish
+476 Usar em agente ou fluxo: cópia no agente ou nó Run a computer use tool no fluxo
+## Gatilhos de evento (agentes autônomos)
+477 Adicionar gatilho de evento: Overview > Triggers > Add trigger; exige orquestração gener
+478 Biblioteca de gatilhos: eventos de serviços Microsoft e de parceiros {R}
+479 Gatilho de recorrência: dispara em intervalo definido
+480 Parâmetros do evento: delimitam o que dispara, como a tabela observada
+481 Carga do gatilho: JSON ou texto, com conteúdo padrão ou instruções próprias
+482 Editar gatilho: parâmetros e carga no Power Automate
+483 Testar gatilho: escolhe uma ocorrência recente e envia ao painel de teste
+484 Reagir após publicar: antes da publicação, só responde a teste manual
+485 Aviso de credencial do autor: aparece ao publicar agente com gatilho {R}
+486 Acompanhar disparos: página Activity mostra gatilho e reação passo a passo
+487 Bloquear gatilhos: política do administrador {R}
+488 Limite prático de sequência: recomendado menos de 15 ações ou tópicos seguidos
+## Agentes filhos e conectados
+489 Página Agents: lista agentes filhos e conectados
+490 Criar agente filho: nome, descrição, instruções, conhecimento e ferramentas próprias
+491 Referência com "/" nas instruções: ferramentas, variáveis, Power Fx ou outros agentes
+492 Quando usar o filho, por descrição: opção padrão
+493 Quando usar o filho, por evento: mensagem, evento de cliente, qualquer atividade, mudanç
+494 Condição do agente filho: construtor visual ou fórmula Power Fx
+495 Prioridade do agente filho: número menor roda antes; empate segue a ordem de criação
+496 Entradas do agente filho: nome, descrição, tipo de dado e obrigatoriedade
+497 Coleta de entrada: perguntar ao usuário, texto da pergunta, até 2 repetições, texto da r
+498 Entrada não encontrada: escalar, definir valor ou deixar vazia, com mensagem própria
+499 Saídas do agente filho: nome, descrição e tipo de dado
+500 Comportamento após o filho: não responder (padrão), IA generativa, resposta fixa ou cart
+501 Conectar outro agente do estúdio: mesmo ambiente, publicado e com conexão permitida
+502 Passar histórico da conversa: caixa que pode ser desmarcada
+503 Descrição local do agente conectado: ajustada sem alterar o original
+504 Permitir que outros agentes usem este: chave nas configurações, ligada por padrão
+505 Conectar agente do Microsoft Foundry: URL do projeto e ID do agente (prévia) {R}
+506 Conectar agente de dados do Fabric: escolhido da lista; não aceita redirecionamento por  {R}
+507 Conectar agente do Microsoft 365 Agents SDK: agente externo (prévia) {R}
+508 Conectar agente por protocolo A2A: agente externo compatível {R}
+509 Redirecionar para agente no tópico: nó Add an agent, com entradas e saídas em variáveis;
+510 Ligar ou desligar agente: chave Enabled
+511 Excluir agente filho: menu da linha
+512 Desconectar agente: remove o vínculo e mantém o agente original
+513 Limite de composição: agente que já tem conectados não pode ser conectado a outro princi
+## Atividade e mapa de atividades
+514 Mapa em tempo real no teste: nós, entradas, saídas, erros e duração de cada passo
+515 Abrir mapa automaticamente: opção Show activity map when testing
+516 Acompanhar entre tópicos: mostra os nós do tópico conforme rodam
+517 Ver carga do gatilho no teste: aparece como mensagem só para o autor
+518 Painel de variáveis no teste: globais, de ambiente, de sistema e personalizadas
+519 Cadeia de raciocínio: mostra etapas do modelo no teste e no mapa, só em modelos selecion
+520 Lista de atividades: nome, canal, data, passos concluídos, último passo e estado
+521 Atividades automáticas: aparecem com usuário Automated
+522 Editar colunas: mostrar, ocultar e reordenar
+523 Ordenar atividades: clique no cabeçalho, com inversão
+524 Filtrar atividades: data, canal, estado e erros
+525 Filtros rápidos de estado: Failed, Blocked, In progress, Waiting for user e Completed
+526 Visão transcrição e mapa: padrão ao abrir uma atividade
+527 Visão só mapa: alternada em View
+528 Detalhe do nó de conhecimento: consulta feita, resposta, fontes citadas e fontes pesquis
+529 Detalhe do nó de ação: entradas e saídas, com atalho Edit para a configuração
+530 Justificativa da escolha: Show rationale gera explicação por IA em passos concluídos
+531 Fixar atividade: mantém no topo da lista e pode ser desfeita
+532 Estados da sessão: Submitted, In progress, Input required, Auth required, Complete, Canc
+533 Ver atividades de outros usuários: depende de liberação do administrador {R}
+534 Enviar comentário sobre a qualidade: ícone Feedback {R}
+## Entrada de arquivos e imagens do usuário
+535 Ligar envio de arquivos: Settings > Generative AI > File uploads
+536 Anexar no chat: ícone de clipe no painel de teste e nos canais compatíveis
+537 Formatos do usuário: DOCX, CSV, PDF, TXT, JPG, PNG, WebP e GIF sem animação; XLSX e PPTX
+538 Limite por arquivo: 15 MB; PDF até 40 páginas e cerca de 30 MB processados
+539 Limite de texto: 30.000 caracteres por arquivo e no total sem intérprete de código; sem 
+540 Leitura de Word: parágrafos e tabelas do corpo; caixas de texto, diagramas, cabeçalhos e
+541 Aviso de arquivo protegido: informa que está criptografado ou com senha
+542 Liberar arquivos acumulados: nó de limpar variáveis apaga o histórico da conversa
+543 Canal sem suporte: anexo é ignorado, como em voz e SharePoint {R}
+## Idiomas e localização
+544 Idioma principal: definido na criação e não alterável
+545 Região do idioma principal: alterável em Settings > Languages > Edit quando há mais de u
+546 Adicionar idiomas secundários: Settings > Languages > Add language
+547 Idioma da interface: segue o navegador, 41 idiomas, inclusive português do Brasil
+548 Idiomas nas respostas generativas: cerca de 46
+549 Baixar arquivo de localização: JSON ou ResX por idioma
+550 Enviar arquivo traduzido: Upload na lista de idiomas
+551 Textos novos sem tradução: aparecem no idioma principal
+552 Tradução automática de mensagens geradas: na orquestração generativa
+553 Detecção pelo navegador: escolhe um idioma configurado ou volta ao principal
+554 Trocar idioma durante a conversa: atribui valor a `User.Language`
+555 Troca dinâmica por mensagem: tópico em cada mensagem com prompt que detecta o idioma
+556 Limpar idioma gravado: comando `/debug clearstate`
+557 Localizar texto dinâmico de cartão: troca `SetVariable` por `SetTextVariable` no editor 
+558 Testar outro idioma: menu do painel de teste; edição de tópico bloqueada até voltar ao p
+559 Erro de sinônimo repetido: publicação falha com `SynonymsNotUnique`
+## Fuso horário e datas
+560 Definir fuso do usuário: variável `Conversation.LocalTimeZone` com identificador Noda Ti
+561 Ler diferença para UTC: variável `Conversation.LocalTimeZoneOffset`, só leitura
+562 Ordem de detecção do fuso: variável, depois canal, depois UTC
+563 Mostrar data local: `DateAdd` com a diferença guardada em variável, pois datas são grava
+## Cotas e limites
+564 Mensagens por agente: 8.000 por minuto {R}
+565 Mensagens generativas: de 50/min e 1.000/h a 100/min e 2.000/h conforme o plano; teste 1 {R}
+566 Tempo de transmissão da resposta do modelo: 5 minutos
+567 Tópicos por agente: 1.000 (250 no aplicativo do Teams)
+568 Frases de gatilho por tópico: 200
+569 Habilidades por agente: 100
+570 Fontes de conhecimento: 500
+571 Arquivos de conhecimento: 500, com 512 MB cada
+572 Carga de conector: 5 MB, ou 450 KB na nuvem governamental {R}
+573 Agentes por equipe do Teams: 50 {R}
+574 Sessões no plano do Teams: 10 por usuário a cada 24 h {R}
+575 Dados de canal para o Omnichannel: 28 KB {R}
+## Avaliação de agentes: conjuntos de teste
+576 Criar avaliação de respostas únicas: Evaluation > New evaluation > Single responses; até
+577 Criar avaliação de conversas: até 20 casos, com até 12 mensagens (6 pares) cada
+578 Conjunto rápido: 10 perguntas ou conversas geradas da descrição, instruções e capacidade
+579 Conjunto completo: gerado de conhecimento ou tópicos, com quantidade escolhida por contr
+580 Tamanho das conversas geradas: curtas ou longas
+581 Arquivos para geração: texto, Word, Excel e PDF até 5 MB; arquivo individual do SharePoi
+582 Aproveitar o chat de teste: usa as perguntas da última conversa
+583 Importar casos: CSV ou TXT com Question e Expected response; até 100 perguntas de 1.000 
+584 Baixar modelo de importação: CSV pronto
+585 Criar casos manualmente: escreve pergunta e resposta esperada
+586 Criar por tema: usa perguntas reais agrupadas na análise
+587 Idioma da avaliação: escolhido em agente com vários idiomas
+588 Renomear conjunto: campo Name
+589 Editar caso único: pergunta, resposta esperada, palavras-chave ou ferramentas esperadas
+590 Editar conversa: altera mensagens do usuário e respostas de referência, e acrescenta per
+591 Edição em massa: caixas de seleção em vários casos
+592 Adicionar casos a conjunto existente: gerados ou manuais
+593 Perfil e conexões do teste: usa a conta conectada, com reconexão ou execução sem perfil {R}
+594 Salvar sem rodar: botão Save
+595 Excluir conjunto ou resultado: menu do cartão ou do painel
+596 Requisito de autenticação: só agentes sem autenticação ou com conta Microsoft
+## Avaliação de agentes: métodos
+597 Adicionar vários métodos ao mesmo conjunto: Add test method, com nota mínima quando se a
+598 Qualidade da resposta: nota de 0 a 100% por relevância, fundamentação, completude e tent
+599 Segurança do conteúdo: ódio, sexual, violência ou autolesão, com limite de gravidade de 
+600 Correspondência de significado: compara intenção com a resposta esperada; nota mínima pa
+601 Uso de ferramenta: confere se ferramentas ou tópicos esperados foram usados
+602 Correspondência de palavras-chave: exige qualquer uma ou todas
+603 Correspondência de texto: semelhança de cosseno de 0 a 1 com nota mínima
+604 Correspondência exata: compara caractere por caractere
+605 Método personalizado: nome, instruções e pelo menos dois rótulos com aprovação ou falha
+606 Sugestão de método por IA: três propostas, com navegação e Keep it
+607 Resultado inválido: aparece quando falta o valor esperado do método
+## Avaliação de agentes: execução e resultados
+608 Rodar avaliação: Evaluate, uma por vez
+609 Rodar de novo: a partir de Recent results
+610 Progresso em tempo real: casos aparecem conforme terminam
+611 Parar execução: disponível durante a rodada
+612 Resultado do caso: Pass, Fail, Invalid ou Error
+613 Taxa de aprovação: por rodada na lista de resultados
+614 Filtrar casos: todos, aprovados ou reprovados
+615 Detalhe do caso: esperado, obtido, motivo, conhecimento, tópicos e ferramentas usados
+616 Mapa de atividades do caso: Show activity map
+617 Tempo de resposta: segundos por interação, sem afetar a nota
+618 Comparar rodadas: Compare with mostra casos que melhoraram ou pioraram
+619 Exportar resultados: CSV com pergunta, esperado, método, nota, resposta e análise
+620 Retenção de resultados: 89 dias
+621 Avaliar o avaliador: polegar com comentário {R}
+622 Aviso no painel Review: sem avaliação ou modelo trocado desde a última; não impede publi
+623 Compartilhar só as avaliações: papel Agent viewer {R}
+624 Avaliar por API REST: listar conjuntos, iniciar rodada e obter resultados {R}
+625 Avaliar por conector: ações para iniciar e consultar em fluxos, inclusive agendados
+## Análises: visão geral
+626 Página Monitor: dados de até 360 dias; detalhes de sessão de 28 dias; horários em UTC
+627 Escolher período: lista no topo da página
+628 Resumo por IA: destaques do período com View More
+629 Resumo de comentários dos clientes: agrupa opiniões por importância (prévia)
+630 Usuários ativos diários: média e variação do período; exige autenticação {R}
+631 Usuários ativos mensais: por mês do calendário; exige autenticação {R}
+632 Visão conversacional: métricas de sessões com usuário
+633 Visão autônoma: métricas de execuções por gatilho
+634 Visão híbrida: mostra as duas lado a lado quando existem ambas
+635 Compartilhar só análises: papel Analytics Viewer, apenas para pessoas {R}
+636 Análise do tópico: resultados, uso total, satisfação e tendência em More > Monitor; só n
+637 Frequência de atualização: gerais em até 2 h, IA diária, temas semanal e custo em alguma
+638 Tempo de encerramento: 30 min sem atividade; telefone encerra 3 min após fim da conversa
+639 Teste fora da conta: conversas do painel de teste não entram
+## Análises: eficácia da conversa
+640 Resultado das conversas: resolvida, escalada, abandonada e sem engajamento, em gráfico p
+641 Baixar resultados em CSV: respeita séries escondidas no gráfico
+642 Painel de detalhes dos resultados: pizza, motivos e tópicos que mais levaram a cada resu
+643 Resolvida confirmada: usuário confirma sucesso em End of Conversation
+644 Resolvida implícita: concluída pela lógica do agente, sem confirmação
+645 Escalada prevista: regra criada pelo autor
+646 Escalada não prevista: limite de falhas atingido
+647 Escalada a pedido: solicitação do usuário
+648 Abandonada: sessão engajada expira após 30 min sem resolver nem escalar
+649 Resultado definido por ferramenta: parâmetro `conversationOutcome` no código
+650 Reações: contagem de polegar para cima e para baixo, com tendência
+651 Ligar ou desligar coleta de reações: Settings > User feedback, com aviso editável ao usu
+652 Nota de satisfação: média de 1 a 5; 1 e 2 insatisfeito, 3 neutro, 4 e 5 satisfeito
+653 Satisfação por sessão: barra empilhada por categoria e tendência
+654 Sentimento: percentual de sessões negativas em amostra; ligado em Settings > Advanced (p
+655 Agentes filhos e conectados: volume, sucesso, estado e tipo; cinco primeiros e See all
+656 Taxa de resposta gerada: perguntas respondidas e não respondidas, com variação
+657 Qualidade das respostas: boa ou ruim em amostra, com motivo
+658 Uso de ferramentas: cinco mais usadas, tendência e taxa de sucesso; filtra principal ou 
+## Análises: agentes autônomos e fontes
+659 Resultado das execuções: gráfico por sessão, com exportação CSV
+660 Duração das execuções: média de sucesso e falha e evolução
+661 Uso de gatilhos: frequência, eventos mais comuns e eventos com mais falhas
+662 Uso de fontes de conhecimento: cinco principais, tipo, perguntas, qualidade e reações
+663 Tendência e erros das fontes: percentual por tipo, para agente principal ou filhos
+## Análises: temas
+664 Temas sugeridos: até 10 grupos, refeitos por semana; exige 50 perguntas de 50 sessões em
+665 Classificação diária: novas perguntas entram em um ou mais temas ou em Unclassified
+666 Lista de temas: perguntas, respondidas, qualidade e reações; cinco primeiros e See all
+667 Detalhar tema: até 100 perguntas dos últimos 30 dias com métricas do tema
+668 Métricas de fontes no tema: qualidade e reações por fonte
+669 Avaliar tema: cria conjunto de teste com até 100 perguntas
+670 Baixar perguntas do tema: CSV
+## Análises: perguntas, sessões e comentários
+671 Lista de perguntas: respondida, qualidade, reação, data e fonte
+672 Detalhe da pergunta: horário, texto, resposta, comentário, qualidade e motivo
+673 Lista de sessões: início, duração, mensagens, resultado, motivo, canal, satisfação e sen
+674 Abrir transcrição: a partir de pergunta, reação, comentário ou sessão
+675 Lista de comentários: só reações com texto
+676 Lista de reações: aberta pela fatia do gráfico
+677 Filtros combinados: período, estado, qualidade, reação, comentário, resultado, motivo, c
+678 Limpar filtros: mantém o período
+679 Avaliar itens listados: cria conjunto de teste com a lista filtrada
+680 Baixar lista: perguntas ou reações em CSV
+## Análises: métricas personalizadas
+681 Criar métrica em linguagem natural: até 3 por agente conversacional (prévia)
+682 Tipos de métrica: binária, várias classes (até 10 categorias) ou nota numérica com média
+683 Exemplos prontos: acompanhamento necessário, tipo de resultado e qualidade do lead
+684 Prévia da métrica: resultado, gráfico e sessões de amostra com justificativa
+685 Ver prompt de cálculo: só leitura
+686 Cálculo: 7 dias anteriores ao salvar e depois diário
+687 Editar métrica: apaga o histórico e recalcula
+688 Excluir métrica: com confirmação
+## Análises: consumo e economia
+689 Créditos consumidos: total no período e tendência {R}
+690 Distribuição de custo: créditos por tipo de atividade {R}
+691 Limite mensal de créditos: usado e restante {R}
+692 Sessões cobradas: só licenças antigas {R}
+693 Economia por execução: tempo ou dinheiro estimado frente a outro método
+694 Economia por ferramenta: tempo ou custo por ferramenta, com variação
+695 Moeda da economia: escolhida na calculadora
+696 Adicionar, editar ou remover painel de economia: menu da visão geral
+## Transcrições
+697 Baixar sessões: CSV por dia, até 50.000 sessões por linha, últimos 28 dias
+698 Colunas do CSV: ID, início, resultado, motivo, resolução implícita, turnos, conversa, pr
+699 Limite do texto baixado: 512 caracteres por resposta do agente
+700 Exportar tabela completa de transcrições: JSON das atividades via ConversationTranscript {R}
+701 Registro por inatividade: grava após 30 min; divide registros acima de 1 MB
+702 Transcrição detalhada: inclui nó, tipo, início, fim e tópico; Settings > Advanced > Enha
+703 Retenção no Dataverse: 30 dias por padrão, alterável por tarefa de exclusão {R}
+704 Controlar gravação e acesso a transcrições: definido pelo administrador {R}
+## Telemetria externa
+705 Application Insights por agente: cadeia de conexão em Settings > Advanced {R}
+706 Opções do registro: mensagens, detalhes da conversa, propriedades sensíveis e execução d {R}
+707 Painel pronto de monitoramento: conversas, latência, exceções, ferramentas e tópicos, ed {R}
+708 Telemetria por ambiente: rastros OpenTelemetry de agente, ferramenta e mensagem (prévia) {R}
+709 Análise no Viva Insights: relatórios de uso dos agentes na organização {R}
+## Publicação
+710 Publicar agente: botão Publish com confirmação; vale para todos os canais ligados
+711 Publicar de novo: mudanças só chegam ao usuário após nova publicação e em nova sessão
+712 Atualizar conversa em andamento: usuário escreve "start over" em canais contínuos
+713 Erros de publicação: página mostra estado, código e mensagem
+714 Página Channels: lista canais, com motivo quando um está bloqueado {R}
+715 Diferenças por canal: cartão, opções múltiplas (6 no Teams, 13 no Facebook), Markdown e 
+## Canal web e aplicativos
+716 Site de demonstração: página pronta para testes com link para copiar {R}
+717 Mensagem de boas-vindas da demonstração: texto editável
+718 Sugestões de conversa da demonstração: lista de frases de gatilho
+719 Incorporar em site próprio: código HTML com endereço de token {R}
+720 Copiar Token Endpoint: na configuração do canal {R}
+721 Aplicativo próprio por Direct Line: inicia conversa, envia e recebe atividades e renova  {R}
+722 Código web para aplicativo: copiado do cartão Mobile app {R}
+723 SDK para Android, iOS e Windows: texto e cartões, só sem autenticação {R}
+724 Publicar no Power Pages: pelo estúdio de design do site {R}
+725 Aparência do chat web: ícones, cor de fundo e nome por JavaScript e CSS
+726 Tela de chat própria: baseada no Bot Framework Web Chat, inclusive localização e envio d
+727 Saudação automática: página dispara o tópico Greeting ao abrir
+728 Desviar saudação: Greeting redireciona para outro tópico
+729 Janela de conexão no chat: trata `Action.OpenUrlDialog` com origem confiável {R}
+## Canais Teams e Microsoft Copilot
+730 Adicionar canal Teams e Copilot: com opção de incluir ou não o Microsoft Copilot {R}
+731 Aparência no Teams: ícone, cor, descrições curta e longa {R}
+732 Dados do desenvolvedor: nome, site, privacidade e termos de uso {R}
+733 Instalar para si: botão See agent in Teams {R}
+734 Copiar link de instalação: em Availability options {R}
+735 Mostrar a colegas e usuários compartilhados: na loja de agentes {R}
+736 Enviar ao catálogo da organização: aprovação do administrador com estado atualizável {R}
+737 Permitir em equipes: usuários adicionam a uma equipe e mencionam com @ {R}
+738 Permitir em grupos e reuniões: opção separada {R}
+739 Saudação privada a membros: só bots clássicos {R}
+740 Baixar manifesto: pacote .zip para instalação manual {R}
+741 Desconectar canal: Remove channel; pode ser religado {R}
+742 Sufixo no nome exibido: identifica o agente no canal {R}
+743 Mensagem proativa: agente envia mensagem sem o usuário iniciar, por fluxo {R}
+## Outros canais
+744 Facebook Messenger: ID e segredo do aplicativo, uma ou mais páginas com token e retorno  {R}
+745 SharePoint: implantar em um site, abrir e remover {R}
+746 WhatsApp: número via Azure Communication Services com QR code; sem novas conexões por es {R}
+747 Cartões no WhatsApp: até 3 botões, lista de até 10 opções ou abrir link {R}
+748 Autenticar pelo telefone no WhatsApp: consulta o número em uma API própria {R}
+749 Canais do Azure Bot Service: Slack, Telegram, Twilio, Line, Kik, GroupMe, Cortana, Direc {R}
+## Transferência para atendente
+750 Nó Transfer conversation: transfere e aceita mensagem privada ao atendente {R}
+751 Transferência implícita: pedido do usuário aciona o tópico Escalate
+752 Transferência explícita: nó colocado em qualquer tópico
+753 Escalar sem central: tópico mostra link, telefone ou instruções
+754 Contexto enviado: tópicos, últimas frases, ID, idioma, mensagem ao atendente e variáveis {R}
+755 Dynamics 365 Customer Service: conectar, atualizar, desativar ou desconectar {R}
+756 Encerrar por inatividade: tópico com duração por lista ou fórmula em segundos e nó End c
+757 Genesys: transferência com contexto {R}
+758 LivePerson: transferência com contexto {R}
+759 Salesforce: transferência com contexto {R}
+760 ServiceNow: transferência com contexto {R}
+761 Central genérica: adaptador próprio lê o evento `handoff.initiate` {R}
+## Voz básica (URA)
+762 Ligar voz: Settings > Voice > Enable voice, tipo Basic ou Real-time
+763 Voz como modo padrão de criação: chave que define Speech & DTMF nos nós
+764 Tópicos de voz do sistema: silêncio detectado, fala não reconhecida e tecla desconhecida
+765 Melhorar reconhecimento com dados do agente: usa frases de gatilho; ligado por padrão
+766 Aviso de voz gerada por IA: saudação configurável
+767 Permitir interrupção: por nó de mensagem ou pergunta, por fala ou tecla
+768 Tempo entre teclas: limite entre dígitos
+769 Tempo para tecla final: limite de espera da tecla de término
+770 Tempo de silêncio: por agente, com exceção por nó ou desligado
+771 Novas perguntas em silêncio: nenhuma, uma ou duas, com mensagem própria
+772 Ação após silêncio: desligar, escalar, definir valor, esvaziar ou ir a um tópico
+773 Fim da fala: tempo de pausa que encerra a fala
+774 Tempo de reconhecimento de fala: padrão de 12.000 ms
+775 Sensibilidade da fala: equilibra voz e ruído
+776 Mensagem de espera: texto ou áudio, com atraso e tempo mínimo
+777 Marcação SSML: áudio, pausa, ênfase, prosódia e idioma, por menu
+778 Encerrar ligação: nó End conversation
+779 Detectar secretária eletrônica: tópico de sistema que deixa recado {R}
+780 Transferir para número externo: PSTN ou roteamento direto, com cabeçalho UUI de até 256  {R}
+781 Variáveis de voz: número de origem e destino, tipo de entrada, tecla, confiança e texto 
+782 Só teclado: variável `System.Conversation.OnlyAllowDTMF`
+783 Respostas generativas por voz: avisos de IA, espera, desculpa e leitura das referências
+784 Testar voz por texto: Chat mode > Speech & DTMF
+785 Simular teclas no teste: comando `/DTMFkey 123`
+786 Simular dados da ligação: comando `/debug set` com nome e valor
+## Teclas, espera e chamadas
+787 Comando global por tecla: gatilho DTMF global command received
+788 Teclas em opções: manual em múltipla escolha; automática em lista e booleano
+789 Vários dígitos: mínimo, máximo e tecla final opcional
+790 Ler opções ao usuário: configuração em Entity recognition
+791 Memória de teclas: guarda teclas antecipadas para próximas perguntas
+792 Colocar em espera: automática ou quando o usuário pede, por agente ou por pergunta
+793 Palavras de pausa e retomada: listas editáveis
+794 Mensagens e música de espera: mensagem inicial, música por endereço, repetição, tempo e 
+795 Receber cabeçalhos SIP: até 5, nome de 64 e valor de 256 caracteres, lidos com Parse val {R}
+796 Enviar cabeçalhos SIP: até 5 em transferência externa {R}
+797 Ações após a chamada: gatilho de atividade End of conversation
+798 Motivo do fim: `CUSTOMER_HANGUP`, `BLIND_TRANSFER` ou `CCAAS_TRANSFER`
+799 Variação aleatória da repetição: sorteia ou toca em ordem as mensagens de nova pergunta
+800 Consentimento para gravar: tópico User Consent e chave na fila {R}
+801 Agente no Teams Phone: atende ligações do Teams {R}
+## Pronúncia e dados sensíveis
+802 Pronúncia personalizada: termo por idioma com IPA ou Sounds like; até 2.500 por idioma (
+803 Ouvir pronúncia: botão de reprodução ao lado do termo
+804 Treinar pronúncias: Train, exigido antes de publicar
+805 Importar pronúncias: CSV até 3 MB, acrescentando ou substituindo
+806 Léxico próprio: arquivo citado por SSML com endereço
+807 Variável sensível: chave Sensitive data remove o valor de transcrições e registros
+808 Herança de sensibilidade: variável que recebe valor sensível também fica protegida
+809 Entradas e saídas sensíveis do tópico: chave por parâmetro
+810 Registrar dado sensível na telemetria: opção desligada por padrão {R}
+## Voz em tempo real
+811 Escolher tipo em tempo real: decisão definitiva para o agente
+812 Modelo de voz: GPT-Realtime, GPT-Realtime-Mini ou GPT-5-Chat (prévia)
+813 Voz do agente: dez vozes no modelo em tempo real; catálogo maior no GPT-5-Chat
+814 Vozes por idioma secundário: só GPT-5-Chat
+815 Velocidade da fala: lenta, normal ou rápida, só GPT-5-Chat
+816 Tom da voz: baixo, médio ou alto, só GPT-5-Chat
+817 Fim de fala por silêncio: limiar 0,6, margem inicial 300 ms e silêncio 750 ms por padrão
+818 Fim de fala por sentido: rapidez baixa, média ou alta
+819 Teclado, silêncio e espera: configurações globais; silêncio desligado por padrão, com 7.
+820 Variáveis de contexto: canal, números, conversa, cabeçalhos, data e hora UTC
+821 Testar por microfone: silenciar, abrir teclado e esconder transcrição
+822 Trocar modo do teste: texto ou voz, com opção de baixar instantâneo
+823 Publicar em voz e mensagens: mesmo agente nos dois tipos de canal {R}
+824 Monitorar chamadas: ciclo da ligação, latência, tokens e ferramentas {R}
+## Autenticação do usuário
+825 Sem autenticação: qualquer pessoa com o link conversa
+826 Autenticar com Microsoft: padrão, usa Entra ID em Teams, SharePoint, Power Apps e Copilo {R}
+827 Autenticar manualmente: Entra ID com credencial federada, certificado ou segredo, ou OAu {R}
+828 Exigir entrada: chave que cria o tópico de sistema de login {R}
+829 Login dentro de tópico: nó Authenticate com caminhos de sucesso e falha {R}
+830 Variáveis do usuário: nome, e-mail, ID, situação de login, token e motivo {R}
+831 Testar variáveis de login: `/debug set bot.UserDisplayName "valor"`
+832 Credencial por ferramenta: autor ou usuário {R}
+833 Impedir credencial do autor: controle do administrador {R}
+834 Login único em site próprio: troca de token do Entra ID ou OAuth {R}
+835 Login único no Teams: registro do aplicativo e escopo {R}
+836 Conector em nome do usuário: autenticação OBO {R}
+## Segurança do agente
+837 Exigir acesso seguro ao canal web: cliente apresenta segredo ou token {R}
+838 Dois segredos trocáveis: copiar e gerar novamente {R}
+839 Modo de vários locatários: agente usado por outras organizações (prévia) {R}
+840 Verificação automática antes de publicar: alerta sobre falta de login, credencial do aut
+841 Estado de proteção do agente: resumo na lista de agentes {R}
+842 Painel de segurança: ameaças, autenticação, políticas e moderação em 7, 14 ou 30 dias {R}
+843 Proteção externa contra ameaças: provedor avalia cada chamada de ferramenta (prévia) {R}
+844 Auditoria no Purview e Sentinel: ações de criação e uso {R}
+## Coleções de componentes
+845 Criar coleção: pelas configurações do agente ou pela página Component collections
+846 Componentes aceitos: tópicos, conhecimento, ferramentas, agentes filhos, MCP, conectores
+847 Dependências automáticas: incluídas na seleção
+848 Conectar agentes à coleção: vários podem usar os mesmos componentes
+849 Adicionar componentes de um agente: com busca e categorias
+850 Agente principal: restringe a coleção e permite excluir dependências
+851 Compartilhar coleção: leitor ou editor {R}
+852 Exportar coleção: pacote .zip gerenciado
+853 Importar coleção: pelas configurações do agente
+## Soluções, exportação e importação
+854 Explorador de soluções: menu lateral ou opção View solution do agente
+855 Criar solução: nome, editor e versão
+856 Solução preferida: destino padrão de novos agentes
+857 Adicionar agente e objetos exigidos: Add existing e Add required objects
+858 Exportar solução: versão automática ou digitada, tipo gerenciado ou não gerenciado, em .
+859 Importar solução: com registro de erro para baixar
+860 Itens não exportados: comentários, ícone e detalhes de canal; autenticação precisa ser r
+861 Restrição de nome: tópico com ponto no nome impede exportar
+862 Variáveis de ambiente na solução: incluídas à parte
+863 Atualizar solução: por versão nova
+864 Remover camada não gerenciada: volta ao conteúdo do pacote
+865 Agente gerenciado só leitura: aparece com cadeado
+866 Pipelines entre ambientes: implantação automatizada {R}
+867 Exportar entre equipes do Teams: pelo aplicativo Power Apps {R}
+## Compartilhamento e colaboração
+868 Compartilhar para conversa com pessoas: usuários individuais {R}
+869 Compartilhar com grupo de segurança: grupos Microsoft 365 só com segurança habilitada {R}
+870 Compartilhar com toda a organização: papel User, ou None para retirar {R}
+871 Pré-requisito do compartilhamento: autenticação Entra ID com login exigido {R}
+872 Compartilhar para edição conjunta: papel Editor só para pessoas, não para grupos {R}
+873 Aviso por e-mail ao compartilhar: opcional no menu do painel {R}
+874 Papel Analytics viewer: vê só a página de análises; sem editar, testar ou publicar {R}
+875 Papel Agent viewer: vê e executa conjuntos de avaliação; renomeia, cancela e exclui aval {R}
+876 Conflito de edição simultânea: descartar mudanças e recarregar ou salvar uma cópia do tó {R}
+877 Parar de compartilhar: remover pessoa, grupo ou organização {R}
+878 Conceder papéis do ambiente ao compartilhar: Environment Maker e Bot Transcript Viewer {R}
+879 Compartilhar fluxo usado pelo agente: adicionar editor na página do fluxo {R}
+880 Regra de credenciais do criador embutidas: All sharing allowed (só avisa) ou Safe sharin {R}
+881 Bloqueio de publicação insegura: publicar pode ser barrado se uma conexão não puder ser  {R}
+882 Limites de compartilhamento: permitir ou não Editor e Viewer, só pessoas, número máximo  {R}
+## Extensão do VS Code
+883 Requisitos: VS Code 1.80 ou posterior, Windows x64 (10 1809+) ou macOS
+884 Instalar a extensão: pela aba de extensões ou pelo Marketplace {R}
+885 Entrar com conta Microsoft: lista ambientes e agentes acessíveis {R}
+886 Clonar agente para pasta local: pelo painel Agents, paleta de comandos ou URL copiada {R}
+887 Editar o agente em YAML: destaque de sintaxe
+888 Autocompletar: Ctrl+Espaço conforme o nível do nó
+889 Buscar em todo o agente: Ctrl+F
+890 Painel de problemas: Ctrl+Shift+M; erros e avisos com salto ao local
+891 Editar componentes em arquivos: conhecimento, ferramentas, tópicos, gatilhos e habilidad
+892 Convenção de nomes de arquivo: kebab-case com sufixo .topic.yaml, .tool.yaml, .trigger.y
+893 Preview: mostra mudanças remotas sem aplicar {R}
+894 Get: baixa e aplica mudanças remotas nos arquivos {R}
+895 Apply: envia as mudanças locais e altera o agente na hora {R}
+896 Resolver conflitos: quando o mesmo componente mudou dos dois lados
+897 Reattach Agent: religa a pasta a outro agente ou ambiente {R}
+898 Controle de versão com Git: histórico e revisão por pull request
+## Conversão de bot clássico
+899 Copiar e converter bot clássico: Overview > Copy this chatbot > Copy and convert this bo
+900 Renomear o agente resultante: nome padrão editável antes de criar
+901 O que é copiado: tópicos do canvas, entidades, sinônimos e ligações com fluxos
+902 O que precisa ser refeito: autenticação, canais, segurança e habilidades
+903 Restrição de idioma: a cópia fica no idioma do bot de origem
+## Habilidades do Azure Bot Service
+904 Registrar habilidade: Settings > Skills > Add a skill, informando a URL do manifesto {R}
+905 Validação do manifesto: exige HTTPS, JSON válido e até 500 KB, com mensagens de erro esp {R}
+906 Limites: 100 habilidades por agente, 100 ações por habilidade, 25 entradas e 25 saídas p
+907 Chamar habilidade em tópico: Add node > Add a tool, ligando entradas e saídas a variávei {R}
+908 Usar bot clássico como habilidade: baixar manifesto de teste ou publicado {R}
+909 Lista de chamadores permitidos: Security > Allowlist com ID do aplicativo e nome opciona {R}
+## Compreensão de linguagem (NLU, NLU+ e CLU)
+910 Escolher o motor na orquestração clássica: NLU padrão, NLU+ ou Azure CLU
+911 NLU padrão: modelo pronto, acionado por frases de gatilho
+912 NLU+: modelo treinado com os dados do agente; exige licença Dynamics 365 Contact Center {R}
+913 Anotar entidade em frase de gatilho: {Topic.Variavel/item} ou {Global.Variavel/item}
+914 Anotar amostras na entidade: {valor} ou {ENTIDADE/valor}; uma entidade por amostra
+915 Treinar o modelo NLU+: quantas vezes quiser, um treino por vez; vale o último concluído
+916 Limiar de confiança do agente: de 0 a 1, padrão 0,3, para troca de tópico
+917 Limiar por tópico: em Trigger > Advanced; prevalece sobre o do agente
+918 Variáveis da intenção reconhecida: System.Recognizer.LastIntent.Name e .ConfidenceScore
+919 Ligar o CLU: escolher conexão, nome do projeto e implantação {R}
+920 Cópia antes de trocar para CLU: baixa ZIP e depois apaga as frases de gatilho existentes
+921 Mapear intenção a tópico: campo Intent name no gatilho
+922 Registrar entidade externa: nome, descrição e tipo inferido de JSON de exemplo
+923 Mapear em lote: assistente lê o arquivo do modelo, liga tópicos, cria os que faltam e re
+## Administração e governança
+924 Inventário de agentes: nome, motor, dono, criação, ambiente e última publicação de todos {R}
+925 Identidade do agente: Entra Agent ID criado automaticamente; registros de aplicativo nos {R}
+926 Quarentena: consultar, colocar e retirar por API; quem cria ainda vê e testa o agente {R}
+927 Excluir agente por API: remoção definitiva junto com a identidade {R}
+928 Trocar dono de agente órfão: por API, com novo dono do mesmo locatário {R}
+929 Chave de criptografia do cliente: definição, versões publicadas, telemetria e conversas {R}
+930 Rede virtual: acesso privado a cofre de chaves, telemetria e conectores {R}
+931 Firewall de IP: restringe quem cria e quem usa, com modo só auditoria {R}
+932 Política de dados: conectores em Business, Non-business ou Blocked, aplicada em tempo re {R}
+933 Exigir login por política: impede publicar agente sem autenticação {R}
+934 Bloquear conectores como ferramentas: também barra servidores MCP que dependem deles {R}
+935 Bloquear requisições HTTP: por conector ou filtro de endereços {R}
+936 Bloquear habilidades, canais e gatilhos de evento: por política {R}
+937 Movimentação de dados entre regiões: administrador libera IA generativa fora da região {R}
+938 Criar ambiente: nome, região, recursos antecipados, tipo, finalidade, Dataverse e pagame {R}
+939 Bloquear autocadastro e compra individual: por PowerShell {R}
+940 Bloqueio de imagens e links nas respostas: bloquear tudo, só os não confiáveis ou permit {R}
+941 Link de política de privacidade: mostrado no início da conversa, texto fixo {R}
+942 Dispensar cartão de consentimento de conector: por agente, via PowerShell {R}
+943 Controles de transcrição: permitir que criadores vejam e permitir gravação {R}
+944 Pedidos de dados pessoais: descobrir, exportar e excluir {R}
+945 Controle de fontes de conhecimento: impedir envio local, SharePoint/OneDrive ou sites pú {R}
+## Licenças, créditos e estimativa
+946 Licença do locatário e licença por criador: usuários finais não precisam {R}
+947 Tarifa de resposta clássica: 1 crédito {R}
+948 Tarifa de resposta generativa: 2 créditos {R}
+949 Tarifa de ação do agente: 5 créditos {R}
+950 Tarifa de busca no grafo do locatário: 10 créditos {R}
+951 Tarifa de fluxo de agente: 13 créditos por 100 ações {R}
+952 Tarifa de ferramentas de IA: básica 1 e padrão 15 créditos por 10 respostas; premium 10  {R}
+953 Tarifa de processamento de conteúdo: 8 créditos por página {R}
+954 Estimador de uso: soma créditos mensais de vários agentes e detalha por atividade
+955 Exportar estimativa: relatório em PDF
+## Fluxos de agente: criação e designer
+956 Criar fluxo no designer: um gatilho e pelo menos uma ação
+957 Tipos de gatilho: manual, agendado, por evento e chamado por agente
+958 Categorias de ação: IA, humano no processo, ferramentas internas e conectores
+959 Ferramentas internas: repetição, condição, operações de dados, data e hora, fluxos filho
+960 Converter fluxo do Power Automate: troca o plano; sem volta {R}
+961 Expandir ou recolher grupos: todos de uma vez
+962 Zoom e ajuste à tela: ampliar, reduzir e Fit view
+963 Minimapa: ir a um trecho de fluxo grande
+964 Buscar operação dentro do fluxo: ícone de busca na barra
+965 Adicionar ação: "+" entre cartões, com busca
+966 Excluir ação: menu do cartão, com confirmação
+967 Editar parâmetros: painel de configuração do cartão
+968 Histórico de versões: lista por gravação e abre versão no designer
+969 Verificar erros: em vermelho, com lista geral; impedem publicar
+970 Publicar fluxo: só sem erros
+971 Testar fluxo: manual ou automático, com resultado por ação; não consome créditos
+972 Nó de agente: chama agente publicado ou cria um novo, com mensagem própria da execução
+973 Pedir ajuda humana em caso de dúvida: opção do nó de agente {R}
+974 Nó de prompt: uma chamada de IA com instrução, conteúdo dinâmico e escolha de modelo
+975 Saída do nó de prompt: texto, JSON ou documento Word por modelo
+## Fluxos de agente: aprovação, execução e controle
+976 Aprovação em várias etapas: ação Run a multistage approval {R}
+977 Etapa manual: tipo de aprovação, título, responsáveis e entradas {R}
+978 Etapa de IA: instruções, entradas com "/", escolha de modelo e teste com justificativa
+979 Encaminhamento da decisão de IA: próxima etapa definida para aprovado e rejeitado
+980 Condição entre etapas: regras sobre entradas; sem ela, rejeição encerra
+981 Pedir informação a pessoas: pausa o fluxo e envia formulário; vale a primeira resposta {R}
+982 Tipos de campo do pedido: texto, sim/não, e-mail, número e data
+983 Opções do campo: escolha única ou múltipla, obrigatório ou não, texto de exemplo
+984 Usar respostas adiante: cada campo vira parâmetro
+985 Regra de economia de tempo: minutos manuais por execução
+986 Regra de economia de dinheiro: por hora ou valor fixo; arredonda ao inteiro
+987 Acompanhar economia: até 1 h de atraso; testes não contam
+988 Aba Overview do fluxo: editar nome, descrição e conexões, ligar, desligar e excluir
+989 Aba Activity do fluxo: histórico com situação e duração, abrindo cada execução
+990 Reenviar ou cancelar execuções: várias por vez
+991 Aba Analytics do fluxo: execuções, taxa de falha e tendências; até 30 min de atraso
+992 Resposta assíncrona: chave em Respond to the agent para passar de 2 min
+993 Resposta imediata: retirar a ação de resposta do fluxo
+994 Modo expresso: até 2 min, cerca de 100 ações, variável de 1.024 caracteres e 64 KB por m
+995 Requisitos para virar ferramenta: gatilho por agente, resposta síncrona, publicado e até
+996 Adicionar fluxo ao agente ou a um só tópico
+## Workflows (motor Microsoft Copilot): designer
+997 Página Workflows: lista com créditos dos últimos 30 dias e coluna de ligado ou desligado
+998 Criar workflow: canvas com nó inicial para o gatilho
+999 Criar cópia: usa o último rascunho salvo; a cópia nasce desligada
+1000 Zoom e ajuste à tela: ampliar, reduzir e Fit view
+1001 Organizar automaticamente: Tidy up
+1002 Disposição vertical: alterna a orientação
+1003 Adicionar etapa: busca por ação ou conector
+1004 Excluir etapa: ícone no canto do cartão
+1005 Entradas do gatilho Power Apps: texto, sim/não, arquivo, e-mail, número ou data; descriç
+1006 Lista de erros: por ação e geral; bloqueiam a publicação
+1007 Testar um nó isolado: aba Test com entradas, saída e reinício
+1008 Simular entradas: valores digitados por campo, com tipo indicado
+1009 Carregar valores de execução anterior: entre as 10 mais recentes
+1010 Testar o workflow inteiro: salva e publica antes de executar
+1011 Formulário de entradas do gatilho manual: controle conforme o tipo, inclusive arquivo e 
+1012 Cancelar execução em andamento: botão na barra
+1013 Histórico no painel Activity: situações Running, Waiting, Succeeded, Failed e Canceled, 
+1014 Conta por conexão: conta de cada usuário ou conta compartilhada {R}
+1015 Pedir informação a revisor: mesmos cinco tipos de campo {R}
+1016 Usar workflow como ferramenta de agente: publicado, com gatilho por agente e resposta em
+## Workflows (motor Microsoft Copilot): nós de IA e código
+1017 Nó de agente embutido: instruções, modelo, ferramentas e conhecimento só daquele workflo
+1018 Nó de agente existente: chama agente publicado com mensagem própria
+1019 Work IQ no nó: usa e-mail, agenda e arquivos do usuário {R}
+1020 Saída do agente: texto, estrutura com campos ou esquema JSON próprio
+1021 Arquivos como saída do agente: DOCX, XLSX, PPTX, PDF ou CSV
+1022 Pedir ajuda humana em caso de dúvida: por e-mail ao dono da conexão {R}
+1023 Critérios de sucesso: lista de resultados esperados, verificada ao fim da execução
+1024 Resultado do critério: passou, falhou ou não mensurável, com motivo
+1025 Taxa de sucesso por agente: últimos 7, 14 ou 28 dias em Monitor
+1026 Nó Copilot: conversa, agente específico (Researcher, Analyst) ou tarefa Cowork nova ou r {R}
+1027 Nó Classificar: categorias descritas em linguagem natural, um ramo para cada
+1028 Categoria padrão: ramo Other criado automaticamente
+1029 Exemplos de classificação: entrada de amostra por categoria
+1030 Confiança da classificação: nota 0 a 1 e probabilidade por categoria, só no modelo Decis
+1031 Nó Extrair: valores e tabelas de documentos
+1032 Campos sugeridos por documento de amostra
+1033 Modelos prontos de extração: por tipo de documento
+1034 Campos manuais: nome, tipo, descrição e listas para itens repetidos
+1035 Testar extração: documento enviado, entrada manual ou execução anterior
+1036 Nó Código: Python 3.12 em main(inputs)
+1037 Gerar ou alterar código com IA: descrição em linguagem natural
+1038 Entradas do código: pares nome e valor; literais chegam como texto
+1039 Saída do código: resposta padrão, estrutura ou esquema JSON
+1040 Tempo limite do código: 1 a 300 s, padrão 60
+1041 Ambiente isolado do código: sem rede, instalação de pacotes, terminal nem estado; biblio
+## Criação por conversa e motores
+1042 Três motores: Microsoft Copilot, Customer Conversation e padrão, com recursos e cobrança
+1043 Descrever a solução na página inicial: gera workflow, agente ou os dois
+1044 Perguntas de esclarecimento: feitas durante a construção
+1045 Cartões dos artefatos gerados: abrir para ver ou ajustar
+1046 Excluir artefato pela conversa: menu do cartão, com confirmação
+1047 Retomar conversas anteriores: página Chat
+1048 Abrir a experiência clássica: vale só para a sessão atual
+1049 Atualizar agente do motor padrão: pedido na conversa; cria cópia e não leva Power Fx nem
+## Motor Microsoft Copilot: lista e montagem do agente
+1050 Lista de agentes: nome, situação, dono, última mudança, motor e créditos de 30 dias
+1051 Buscar agente por nome
+1052 Ordenar lista: clique no cabeçalho, com inversão
+1053 Excluir agente: definitivo, com confirmação
+1054 Abas do agente: montagem, teste, avaliação e monitoramento
+1055 Dados fixados antes do primeiro salvamento: nome de esquema, solução e idioma principal
+1056 Ícone: catálogo ou PNG de até 100 KB, com cor de fundo e de destaque
+1057 Instruções em linguagem natural: campo na aba Build
+1058 Importar instruções: um arquivo .md em UTF-8 de até 1 MB; substitui o texto atual
+1059 Nível de moderação: Minimum, Low, Medium, High ou Maximum
+1060 Permitir que outros agentes se conectem: chave em AI & behavior
+1061 Autenticação: nenhuma ou conta Microsoft {R}
+1062 Segurança do canal web: dois segredos, copiar e regenerar {R}
+1063 Avaliação pelo usuário: liga ou desliga polegar em cada resposta
+1064 Mensagem de saudação: editável; vazia volta ao texto padrão
+1065 Prompts sugeridos: adicionar na aba Greeting & prompts
+1066 Painel de revisão de problemas: ícone com contador; separa bloqueios e avisos
+## Motor Microsoft Copilot: modelo, conhecimento e ferramentas
+1067 Modelo automático: opção Auto escolhe o primeiro recomendado disponível
+1068 Escolher modelo específico: lista no painel de componentes
+1069 Arquivos como conhecimento: PDF, Word, Excel e PowerPoint
+1070 Sites públicos como conhecimento {R}
+1071 SharePoint e OneDrive como conhecimento {R}
+1072 ServiceNow, Confluence, Jira e Azure DevOps como conhecimento {R}
+1073 Bing Custom Search como conhecimento {R}
+1074 Dataverse e conectores Copilot como conhecimento {R}
+1075 Sugestões de fontes: exibidas no diálogo de conhecimento
+1076 Citações nas respostas: ligadas à fonte usada
+1077 Catálogo de plugins: abas All, Connectors, Workflows e Skills, com busca
+1078 Escolher ações de um conector: só as marcadas ficam disponíveis
+1079 Criar workflow como ferramenta: a partir do diálogo
+1080 Adicionar servidor MCP: existente ou novo {R}
+1081 Ligar ou desligar ferramentas de um servidor MCP: chave por item
+1082 Editar ferramenta: nome, descrição e entradas; saídas só leitura
+1083 Remover ferramenta: não apaga o conector ou servidor
+1084 Aplicativos MCP: interface interativa da ferramenta dentro da conversa, em linha ou tela
+1085 Cartão de conexão necessária: configurar, tentar de novo ou negar {R}
+1086 Página de conexões do usuário: situação Connected, Not connected, Expired ou Stale {R}
+1087 Work IQ: incluído por padrão, com escolha de cargas {R}
+1088 Foundry IQ: uma conexão por agente {R}
+1089 Fabric IQ: consulta a modelos de dados {R}
+1090 Uso do computador: chave por agente; navegador hospedado e sites liberados pelo administ {R}
+1091 Buscar em todos os sites: chave ligada por padrão; impede adicionar site específico {R}
+1092 Nome e descrição da fonte: obrigatórios em site; descrição gerada e editável
+1093 Listas do SharePoint: consultas analíticas, até 10 listas e 120.000 linhas {R}
+1094 Tabelas e visões do Azure SQL como conhecimento {R}
+1095 Tabelas do Dataverse: até 15 por fonte {R}
+1096 Situação da indexação: selo Indexing, Ready ou Partially indexed na fonte
+1097 Editar e remover fonte: remoção imediata, sem confirmação
+## Motor Microsoft Copilot: habilidades, memória e delegação
+1098 Habilidade: nome, descrição e instruções em Markdown, acionada pela descrição
+1099 Habilidades internas: leitura de CSV, DOCX, HTML, MD, PDF, PPTX e XLSX
+1100 Gerar habilidade com IA: perguntas, revisão, baixar ou adicionar
+1101 Criar habilidade do zero: nome só com minúsculas, números e hífens
+1102 Enviar habilidade: arquivo Markdown ou ZIP com SKILL.md
+1103 Baixar habilidade: arquivo Markdown
+1104 Substituir habilidade enviada: menu Replace
+1105 Editar e excluir habilidade: com confirmação na exclusão
+1106 Procurar habilidades compartilhadas: adiciona uma cópia ligada à original {R}
+1107 Compartilhar habilidade: só você, pessoas ou grupos {R}
+1108 Memória: chave que liga ou desliga; notas curtas separadas por usuário
+1109 O que a memória guarda: papel, preferências, correções, trabalho em andamento, referênci
+1110 Portal de memória: ver, buscar, excluir uma ou todas
+1111 Gerir memória pela conversa: perguntar, corrigir ou mandar esquecer
+1112 Retenção da memória: 28 dias sem uso
+1113 Orientar a memória nas instruções: o que lembrar, quando perguntar e quando atualizar
+1114 Agentes de tarefa: subtarefas com contexto próprio, em paralelo, guiadas pelas instruçõe
+1115 Modelo diferente por tarefa: pedido nas instruções; padrão é o do agente principal
+1116 Agentes conectados: Copilot Studio, Foundry, A2A ou Agents SDK; só um nível {R}
+1117 Editar ou remover agente conectado: nome e descrição
+## Motor Microsoft Copilot: gatilhos, ganchos e conta
+1118 Adicionar gatilho: conexão, instruções extras, opções e parâmetros avançados
+1119 Gatilho recorrente: por horário, sem conexão
+1120 Gatilho por evento de serviço: Outlook, SharePoint e outros {R}
+1121 Gatilho de conversa: Chat with the agent substitui a página de canais {R}
+1122 Execução em nova conversa ou na mesma sessão: opção Runs in
+1123 Permitir edição pelo usuário: chave por opção do gatilho {R}
+1124 Ganchos: executam um workflow a cada evento do agente
+1125 Gancho de início: devolve contexto adicional
+1126 Gancho de mensagem do usuário: pode reescrever a mensagem ou ocultar a saída
+1127 Gancho antes da ferramenta: pode negar, trocar parâmetros ou acrescentar contexto
+1128 Gancho depois da ferramenta: pode trocar o resultado
+1129 Gancho após falha de ferramenta: orienta o agente
+1130 Gancho de erro: repetir, pular ou abortar, com mensagem ao usuário
+1131 Limitar gancho a ferramentas específicas: campo Tools
+1132 Modo de falha do gancho: continuar (padrão) ou parar
+1133 Criar workflow inicial para o gancho: já com entradas e saídas certas
+1134 Editar e remover gancho: menu da lista
+1135 Conta própria do agente: caixa de e-mail e presença no Teams {R}
+1136 Página de gestão do agente compartilhado: ligar serviços, pausar gatilho e aplicar atual {R}
+## Motor Microsoft Copilot: arquivos, teste e limites
+1137 Anexar arquivo à mensagem: Office, PDF, imagem, texto, CSV, HTML e MD; até 16 MiB cada
+1138 Anexar por URL: baixada em até 30 s {R}
+1139 Criar arquivos na conversa: documento, planilha, apresentação, PDF, gráfico ou código, a
+1140 Cartão de arquivo criado: nome, tipo, prévia e baixar
+1141 Refazer arquivo criado: pedido na mensagem seguinte
+1142 Retenção de anexos e arquivos: 28 dias após a última atividade
+1143 Modo de depuração: alterna visão do criador e do usuário final
+1144 Rastro de atividade: conhecimento, ferramenta, conector, fluxo, habilidade, tarefa, erro
+1145 Detalhar passo: entrada, saída, tempo e erro
+1146 Ir do rastro ao componente: abre na aba Build
+1147 Editar durante o teste: vale já na próxima mensagem
+1148 Copiar resposta
+1149 Avaliar resposta no teste: polegar e comentário
+1150 Nova conversa de teste: a anterior vai ao histórico
+1151 Histórico de testes: data, nome, situação, canal, último passo e créditos
+1152 Filtrar histórico por situação e buscar por ID
+1153 Reabrir conversa só para leitura
+1154 Estimativa de créditos na conversa {R}
+1155 Limite de turno: 90 min e 200 chamadas de ferramenta
+1156 Tempo por chamada: ferramenta 120 s, workflow 300 s, agente conectado 600 s
+1157 Janela de conversa: 100 mensagens; as antigas saem
+1158 Código de erro na falha: aparece no teste, no histórico, no rastro e na avaliação
+## Motor Microsoft Copilot: avaliação e monitoramento
+1159 Criar avaliação por CSV: até 5 MB, com modelo para baixar
+1160 Gerar 10 conversas com IA: pela descrição e instruções
+1161 Escrever conversas à mão: resposta esperada opcional
+1162 Limites do conjunto: 20 conversas, 6 pares cada, 1.000 caracteres por pergunta ou respos
+1163 Métodos: qualidade geral, segurança de conteúdo, sentido, uso de recurso, palavra-chave,
+1164 Segurança de conteúdo: violência, ódio, autolesão ou sexual, severidade de 0 a 7, padrão
+1165 Resumo da avaliação: execuções, nota média, duração e créditos
+1166 Detalhe do caso: resposta completa e resultado de cada método
+1167 Comparar execuções: notas e datas lado a lado
+1168 Exportar resultados: CSV
+1169 Indicadores do Monitor: sessões, usuários, execuções autônomas, duração, sucesso e falha
+1170 Comparação com o período anterior: em percentual
+1171 Reações: totais, lista com filtro e conversa de origem
+1172 Uso de ferramentas: quais foram chamadas
+1173 Lista de sessões: 28 dias, com filtros e busca
+1174 Baixar sessões: até 29 dias
+1175 Executar de novo a avaliação: cada execução fica guardada em separado
+## Motor Microsoft Copilot: publicação e compartilhamento
+1176 Publicar: diálogo com pendências, canais e progresso {R}
+1177 Publicar mudanças: revisão antes de substituir a versão {R}
+1178 Tentar de novo após falha: botão Retry {R}
+1179 Ativar agente autônomo: só para si ou compartilhado {R}
+1180 Canais disponíveis: Copilot, Teams, site de demonstração e aplicativo web {R}
+1181 Expor agente como servidor MCP ou agente A2A {R}
+1182 Níveis de acesso: Can edit, Can use e Can view analytics {R}
+1183 Compartilhar com toda a organização {R}
+1184 Copilot Studio MCP: criar, testar, publicar e monitorar agentes a partir de outro client {R}
+1185 Ligar aplicativo próprio ao agente: cliente em .NET, JavaScript ou Python {R}
+## Motor Customer Conversation: agente e subagentes
+1186 Criar por descrição: gera nome, descrição e instruções do agente principal
+1187 Descrição do agente: até 1.024 caracteres
+1188 Instruções gerais, de voz e de chat: abas separadas no agente principal
+1189 Referenciar recursos nas instruções: digitar "/"
+1190 Subagente: nome até 42 caracteres, descrição até 1.024 e instruções até 20.000
+1191 Recursos próprios do subagente: habilidades, ferramentas e conhecimento
+1192 Variáveis de entrada e saída do subagente
+1193 Habilidade generativa: nome até 64 caracteres, descrição até 200
+1194 Habilidade de tópico: tópico existente ou novo no canvas
+1195 Eventos padrão: início, fim, erro, login no site, reinício e silêncio
+1196 Eventos biométricos: código por SMS, consentimento e coleta de fala {R}
+1197 Ligar ou desligar evento: não pode ser removido
+1198 Editar evento: abre como tópico
+1199 Modo do modelo: otimizado para custo ou para latência
+## Motor Customer Conversation: voz, ferramentas e memória
+1200 Voz da fala: escolha, velocidade, tom e prévia no modo de custo
+1201 Vozes do modo de latência: Alloy, Ash, Ballad, Coral, Echo, Sage, Shimmer, Verse, Marin 
+1202 Teclas do telefone: ligar, 3.000 ms entre teclas e # para terminar {R}
+1203 Sensibilidade da fala: controle deslizante no modo de custo
+1204 Detecção de fala pelo servidor: limiar, trecho anterior e duração do silêncio
+1205 Detecção semântica: rapidez Low, Medium ou High
+1206 Fim da fala: espera padrão de 700 ms no modo de custo
+1207 Tempo limite de silêncio: desligado por padrão; 7.000 ms quando ligado
+1208 Mensagem de espera: texto ou áudio, atraso 500 ms e mínimo 5.000 ms {R}
+1209 Escalar para Teams Phone: número, SIP ou fila {R}
+1210 Escalar por e-mail: um ou mais destinatários {R}
+1211 Escalar para atendimento ao cliente {R}
+1212 Escalonamento padrão: marcar uma ferramenta para agentes sem configuração
+1213 Autenticação por voz biométrica {R}
+1214 Tipos de ferramenta: sistema, prompt, MCP, conector, workflow e REST
+1215 Conhecimento por arquivos enviados
+1216 Conhecimento por sites, Dynamics 365, SharePoint, Dataverse, Salesforce e ServiceNow {R}
+1217 Memória do cliente: nome, pendências e resumo das conversas anteriores
+1218 Parâmetros próprios de memória: até 5, texto, número ou booleano, com até 10 valores per
+1219 Consolidação do parâmetro: manter só o mais novo ou acumular em lista
+1220 Continuidade entre canais: identificador de contato comum {R}
+1221 Importar API REST: OpenAPI em JSON ou YAML até 5 MB {R}
+## Motor Customer Conversation: teste, implantação e ajustes
+1222 Testar por texto ou por voz: Web Chat e Voice Call com transcrição ao vivo
+1223 Mapa de atividade ao lado do teste
+1224 Avaliação: resposta única ou conversa; 10 perguntas rápidas ou até 100
+1225 Avaliar rascunho ou versão publicada: escolha no conjunto
+1226 Site de demonstração: mensagem de boas-vindas e sugestões de início {R}
+1227 Chat em site próprio: personalizar marca e copiar script {R}
+1228 Teams Phone, Dynamics 365, Genesys ou outra central {R}
+1229 Monitoramento: sessões, engajamento, execuções com sucesso, reações e duração
+1230 Resumo por IA das análises
+1231 Resultados de conversa: abandonada, escalada, resolvida ou sem engajamento
+1232 Satisfação e sentimento: painéis próprios
+1233 Economia e métricas personalizadas: painéis próprios
+1234 Respostas sem fonte: chave para usar conhecimento geral do modelo
+1235 Uso de informação da web: chave {R}
+1236 Envio de arquivos: PDF, TXT, CSV, XLSX e imagens até 15 MB
+1237 Ícone do agente: gerar, procurar ou enviar
+1238 Idiomas principal e secundários
+1239 Exportar e importar traduções: JSON ou ResX
+1240 Motor de NLU dos tópicos: Copilot Studio ou Azure CLU
+1241 Variáveis compartilhadas: abas Custom e System, com busca e criação
+1242 Entidades compartilhadas: prontas, lista fechada e expressão regular
+1243 Coleções de componentes: instaladas, disponíveis, criar e importar
+1244 Transcrição detalhada, análise de sentimento e metadados: aba Advanced
+1245 Telemetria: Application Insights e OpenTelemetry {R}
+1246 Exportar e importar agente: por solução
+## Aplicativos
+1247 Criar aplicativo por descrição: perguntas e geração de um app funcional
+1248 Anexar arquivos como contexto: documento, planilha ou imagem
+1249 Prévia interativa durante a criação
+1250 Refinar por conversa: visual, campos, textos e ações
+1251 Mandar captura de tela como contexto
+1252 Anotar na tela do app: marcar a parte a mudar
+1253 Alternar entre prévia e código
+1254 Dados de exemplo gerados: podem reiniciar
+1255 Dados no navegador: só naquele perfil
+1256 Dados da organização: SharePoint, Dataverse e conexões {R}
+1257 Executar o app: botão de reprodução
+1258 Publicar versão estável: com validação {R}
+1259 Compartilhar app: pessoas, grupos ou link {R}
+## Modelos de agente
+1260 Criar a partir de modelo: nome, descrição, instruções, ícone, idioma, conexão e conhecim
+1261 Modelo Benefits: dúvidas sobre benefícios da empresa {R}
+1262 Modelo IT Helpdesk: suporte de TI com base de conhecimento
+1263 Modelo Safe Travels: orientações de viagem a funcionários
+1264 Modelo Sustainability Insights: metas e progresso de sustentabilidade, com tópicos pront
+1265 Modelo Weather: tempo atual, hoje e amanhã {R}
+1266 Modelo Website Q&A: respostas a partir do site informado {R}
+1267 Idioma dos modelos: só inglês
+1268 Tópicos de lição do bot clássico: quatro exemplos, do simples à entidade própria
+## Servidores MCP da Microsoft
+1269 User: perfil, gestor, subordinados e lista de pessoas {R}
+1270 Mail: criar, buscar, ler, responder, enviar, atualizar e excluir mensagens {R}
+1271 Calendar: criar, alterar, aceitar, recusar, cancelar eventos e achar horário {R}
+1272 Teams: conversas, mensagens, canais, equipes e membros {R}
+1273 Word: criar documento, ler, comentar e responder comentário {R}
+1274 OneDrive: ler, criar, renomear, mover, copiar, compartilhar e excluir {R}
+1275 SharePoint: sites, bibliotecas, arquivos, listas, itens e colunas {R}
+1276 Dataverse: listar e descrever tabelas, consultar, criar e atualizar registros {R}
+1277 Fabric IQ Ontology: listar entidades e consultar {R}
+1278 Windows 365: mouse, teclado, tela, janelas, comandos e navegador em PC na nuvem {R}
+1279 MCP Management: listar, detalhar e criar servidores MCP {R}
+1280 Copilot: enviar mensagem, continuar conversa e anexar arquivos como base {R}
+## Atalhos de teclado e acessibilidade
+1281 Ctrl+J ou Command+J: busca dentro do agente
+1282 Setas e Enter na busca: percorrer resultados e abrir
+1283 Ctrl+Enter: publicar comentário
+1284 Rótulo nos campos do cartão: propriedade label lida por leitores de tela
+1285 Mensagem de erro do campo do cartão: propriedade errorMessage
+1286 Título semântico no cartão: TextBlock com style heading
+1287 Dica do botão de mostrar ou ocultar: propriedade tooltip
+1288 Posição do rótulo em lista de escolha: ao lado ou acima (padrão)

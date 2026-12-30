@@ -1,0 +1,34 @@
+[
+{"id":"lacos","nome":"Contas com laços","desc":"Soma os números de 1 a 10 e guarda os maiores que 5 numa lista","grupo":"Noções básicas","acoes":[
+ {"tipo":"definir","params":{"para":"Soma","valor":0}},{"tipo":"lista_nova","saidas":{"Lista":"Maiores"}},
+ {"tipo":"laco","params":{"de":1,"ate":10,"passo":1}},{"tipo":"aumentar","params":{"para":"Soma","por":"%Indice%"}},
+ {"tipo":"se","params":{"a":"%Indice%","op":"maior","b":5}},{"tipo":"lista_add","params":{"lista":"Maiores","item":"%Indice%"}},{"tipo":"fim"},{"tipo":"fim"},
+ {"tipo":"registrar","params":{"mensagem":"Soma: %Soma%. Maiores que 5: %Maiores%"}}]},
+{"id":"textos","nome":"Textos e datas","desc":"Corta, troca e junta textos, e calcula uma data de entrega","grupo":"Noções básicas","acoes":[
+ {"tipo":"definir","params":{"para":"Pedido","valor":"Pedido 1204; Ana Lima; 3 caixas"}},
+ {"tipo":"tx_divide","params":{"texto":"%Pedido%","com":"custom","custom":"; "},"saidas":{"TextoDividido":"Partes"}},
+ {"tipo":"tx_caixa","params":{"texto":"%Partes[1]%","para":"maiusculas"},"saidas":{"TextoConvertido":"Cliente"}},
+ {"tipo":"data_agora","params":{"o_que":"data"},"saidas":{"DataAtual":"Hoje"}},
+ {"tipo":"data_soma","params":{"data":"%Hoje%","valor":5,"unidade":"dias"},"saidas":{"DataResultante":"Entrega"}},
+ {"tipo":"registrar","params":{"mensagem":"%Cliente% recebe %Partes[2]% até %Entrega%"}}]},
+{"id":"erros","nome":"Tratar um erro","desc":"Tenta ler um arquivo que não existe, segue em frente e registra o motivo","grupo":"Noções básicas","acoes":[
+ {"tipo":"arq_le","params":{"arquivo":"arquivo que nao existe.txt"},"erro":{"depois":"seguir","regras":[{"faz":"definir","var":"Falhou","valor":"sim"}]}},
+ {"tipo":"ultimo_erro","params":{"limpar":true}},
+ {"tipo":"se","params":{"a":"%Falhou%","op":"igual","b":"sim"}},{"tipo":"registrar","params":{"mensagem":"Não deu para ler: %UltimoErro.Message%","nivel":"aviso"}},{"tipo":"fim"}]},
+{"id":"arquivos","nome":"Organizar arquivos","desc":"Cria três arquivos de texto numa pasta e gera um índice com o nome de cada um","grupo":"Arquivos","acoes":[
+ {"tipo":"pasta_cria","params":{"onde":".","nome":"exemplo de arquivos"},"saidas":{"NovaPasta":"Pasta"}},
+ {"tipo":"laco","params":{"de":1,"ate":3,"passo":1}},{"tipo":"arq_grava","params":{"arquivo":"exemplo de arquivos/nota %Indice%.txt","texto":"Nota de número %Indice%"}},{"tipo":"fim"},
+ {"tipo":"pasta_arquivos","params":{"pasta":"exemplo de arquivos","filtro":"nota*.txt"}},
+ {"tipo":"definir","params":{"para":"Indices","valor":""}},
+ {"tipo":"para_cada","params":{"lista":"%Arquivos%"}},{"tipo":"tx_linha","params":{"texto":"%Indices%","linha":"%ItemAtual.Name%"},"saidas":{"Resultado":"Indices"}},{"tipo":"fim"},
+ {"tipo":"arq_grava","params":{"arquivo":"exemplo de arquivos/indice.txt","texto":"%Indices%"}}]},
+{"id":"excel","nome":"Planilha de vendas","desc":"Monta uma planilha do Excel com três vendas e soma o total","grupo":"Excel","acoes":[
+ {"tipo":"xl_inicia","params":{"modo":"branco"}},
+ {"tipo":"xl_grava","params":{"excel":"%Excel%","valor":"%['Produto', 'Valor']%","coluna":"A","linha":1}},
+ {"tipo":"definir","params":{"para":"Vendas","valor":"%{ ['Mesa', 450], ['Luminária', 120], ['Cadeira', 230] }%"}},
+ {"tipo":"xl_grava","params":{"excel":"%Excel%","valor":"%Vendas%","coluna":"A","linha":2}},
+ {"tipo":"definir","params":{"para":"Total","valor":0}},
+ {"tipo":"para_cada","params":{"lista":"%Vendas%"}},{"tipo":"aumentar","params":{"para":"Total","por":"%ItemAtual[1]%"}},{"tipo":"fim"},
+ {"tipo":"xl_grava","params":{"excel":"%Excel%","valor":"Total","coluna":"A","linha":6}},{"tipo":"xl_grava","params":{"excel":"%Excel%","valor":"%Total%","coluna":"B","linha":6}},
+ {"tipo":"xl_fecha","params":{"excel":"%Excel%","modo":"como","arquivo":"exemplo de vendas.xlsx"}}]}
+]
