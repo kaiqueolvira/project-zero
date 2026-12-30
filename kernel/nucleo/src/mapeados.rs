@@ -104,19 +104,21 @@ fn de(a: &Arq, no: u32, programa: bool) -> Option<Id> {
     MAPAS.com(|m| m.iter().find(|(_, v)| **v == (a.marca, no, programa)).map(|v| *v.0))
 }
 
-/// O mesmo, se ainda está em uso. Quem acabou de perder o último uso sai já, porque o pedido de
-/// soltar ainda vem na fila.
+/// O mesmo, se ainda está em uso, já com uma referência, que `abrir_secao` solta: outro processador
+/// pode fechar a última seção a qualquer momento. Quem acabou de perder o último uso sai já, porque o
+/// pedido de soltar ainda vem na fila.
 fn em_uso(a: &mut Arq, no: u32, programa: bool) -> Option<Id> {
     let d = de(a, no, programa)?;
-    if com(|x| x.estado.tipo(d).is_some()) {
+    if com(|x| x.estado.tipo(d).is_some().then(|| x.estado.segurar(d)).is_some()) {
         return Some(d);
     }
     soltar(a, d, no, programa);
     None
 }
 
-/// Cria a seção sobre um conteúdo. Se ele é novo, fica só a referência dela, e sem ela já sai.
-fn abrir_secao(id: u64, p: &Pedido, nome: &Option<String>, s: Secao, guarda: &Option<Descritor>, novo: bool) -> Result<u64, u32> {
+/// Cria a seção sobre um conteúdo e solta a referência de quem chama. Fica só a da seção; sem
+/// nenhuma, ele já sai.
+fn abrir_secao(id: u64, p: &Pedido, nome: &Option<String>, s: Secao, guarda: &Option<Descritor>) -> Result<u64, u32> {
     com(|x| {
         let r = if x.vivo(id) {
             x.criar_secao_de_arquivo(p.processo, nome.clone(), s, guarda.as_ref()).map_err(|e| match e {
@@ -127,10 +129,8 @@ fn abrir_secao(id: u64, p: &Pedido, nome: &Option<String>, s: Secao, guarda: &Op
         } else {
             Err(CANCELADO)
         };
-        if novo {
-            x.estado.soltar(s.dados);
-            x.recolher_secoes();
-        }
+        x.estado.soltar(s.dados);
+        x.recolher_secoes();
         r.map(|(h, existia)| u64::from(h) | u64::from(existia) << 32)
     })
 }
@@ -257,7 +257,6 @@ fn criar_de_programa(a: &mut Arq, id: u64, p: &Pedido, nome: &Option<String>, ta
     let codigo = Falha::codigo;
     let mut s = Secao::de_programa(protecao).map_err(|_| codigo(Falha::Parametro))?;
     let (no, total, com_gravador) = a.para_imagem(p.aberto, s.protecao).map_err(codigo)?;
-    let mut novo = None;
     let dados = match em_uso(a, no, true) {
         Some(d) => d,
         None => {
@@ -267,7 +266,6 @@ fn criar_de_programa(a: &mut Arq, id: u64, p: &Pedido, nome: &Option<String>, ta
             if imagem.assinada && s.imagem == Some(false) {
                 return Err(codigo(Falha::SemAssinatura));
             }
-            novo = Some(imagem.tamanho);
             if tamanho > imagem.tamanho {
                 return Err(codigo(Falha::PassaDaImagem));
             }
@@ -281,10 +279,14 @@ fn criar_de_programa(a: &mut Arq, id: u64, p: &Pedido, nome: &Option<String>, ta
     s.tamanho = if tamanho == 0 { ate - de } else { tamanho };
     if s.tamanho > ate - de {
         // Com o programa já na memória, o código é outro (medido).
+        com(|x| {
+            x.estado.soltar(dados);
+            x.recolher_secoes();
+        });
         return Err(FALTA_MEMORIA);
     }
     s.dados = dados;
-    abrir_secao(id, p, nome, s, guarda, novo.is_some())
+    abrir_secao(id, p, nome, s, guarda)
 }
 
 pub fn atender(a: &mut Arq, id: u64, p: &Pedido, op: &Op) -> Result<u64, u32> {
@@ -310,7 +312,7 @@ pub fn atender(a: &mut Arq, id: u64, p: &Pedido, op: &Op) -> Result<u64, u32> {
                 MAPAS.com(|m| m.insert(dados, (a.marca, no, false)));
             }
             s.dados = dados;
-            abrir_secao(id, p, nome, s, guarda, novo)
+            abrir_secao(id, p, nome, s, guarda)
         }
         (Op::Trazer { dados, de }, Some((_, no, _))) => trazer(a, id, *dados, no, *de),
         (Op::Guardar { dados, de, n }, Some((_, no, _))) => guardar(a, *dados, no, *de, *n).map(|_| 0).map_err(codigo),
