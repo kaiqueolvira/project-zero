@@ -24,6 +24,25 @@ pub trait Disco {
     /// O começo é em setores; o tamanho, múltiplo de um setor.
     fn ler(&mut self, setor: u64, b: &mut [u8]) -> Result<(), FalhaDeDisco>;
     fn gravar(&mut self, setor: u64, b: &[u8]) -> Result<(), FalhaDeDisco>;
+    /// Lê vários trechos: setor e bytes de cada um, seguidos em `b`. Em qualquer ordem, ou ao mesmo
+    /// tempo, se o disco souber.
+    fn ler_varios(&mut self, trechos: &[(u64, usize)], mut b: &mut [u8]) -> Result<(), FalhaDeDisco> {
+        for (setor, n) in trechos {
+            let (este, resto) = b.split_at_mut(*n);
+            self.ler(*setor, este)?;
+            b = resto;
+        }
+        Ok(())
+    }
+    /// O mesmo para gravar.
+    fn gravar_varios(&mut self, trechos: &[(u64, usize)], mut b: &[u8]) -> Result<(), FalhaDeDisco> {
+        for (setor, n) in trechos {
+            let (este, resto) = b.split_at(*n);
+            self.gravar(*setor, este)?;
+            b = resto;
+        }
+        Ok(())
+    }
     /// Só volta quando tudo o que já foi gravado sobrevive à falta de energia.
     fn barreira(&mut self) -> Result<(), FalhaDeDisco>;
     fn setores(&self) -> u64;
@@ -67,6 +86,18 @@ pub struct Cache<D> {
 }
 
 type Resultado<T> = Result<T, FalhaDeDisco>;
+
+/// Junta setores em trechos seguidos: o começo e os bytes de cada um.
+fn juntar(setores: &[u64]) -> Vec<(u64, usize)> {
+    let mut v: Vec<(u64, usize)> = Vec::new();
+    for s in setores {
+        match v.last_mut() {
+            Some((c, n)) if *c + (*n / SETOR) as u64 == *s => *n += SETOR,
+            _ => v.push((*s, SETOR)),
+        }
+    }
+    v
+}
 
 impl<D: Disco> Cache<D> {
     /// Guarda até cerca de `maximo` blocos de 4 KiB.
@@ -128,22 +159,14 @@ impl<D: Disco> Cache<D> {
     pub fn trazer(&mut self, setor: u64, n: u64) -> Resultado<()> {
         self.folga();
         let fim = setor.checked_add(n).filter(|f| *f <= self.setores()).ok_or(FalhaDeDisco)?;
-        let mut s = setor;
-        while s < fim {
-            if self.valido(s) {
-                s += 1;
-                continue;
-            }
-            let mut m = 1;
-            while m < MAXIMO_PEDIDO as u64 && s + m < fim && !self.valido(s + m) {
-                m += 1;
-            }
+        let faltam: Vec<u64> = (setor..fim).filter(|s| !self.valido(*s)).collect();
+        for parte in faltam.chunks(MAXIMO_PEDIDO) {
+            let trechos = juntar(parte);
             let mut troca = core::mem::take(&mut self.troca);
-            let r = self.disco.ler(s, &mut troca[..m as usize * SETOR]);
-            self.contas.leituras += 1;
+            let r = self.disco.ler_varios(&trechos, &mut troca[..parte.len() * SETOR]);
+            self.contas.leituras += trechos.len() as u64;
             if r.is_ok() {
-                for (i, dados) in troca[..m as usize * SETOR].chunks(SETOR).enumerate() {
-                    let x = s + i as u64;
+                for (x, dados) in parte.iter().zip(troca.chunks(SETOR)) {
                     let (b, j) = (self.bloco(x / POR_BLOCO as u64), (x % 8) as usize);
                     b.dados[j * SETOR..][..SETOR].copy_from_slice(dados);
                     b.validos |= 1 << j;
@@ -151,7 +174,6 @@ impl<D: Disco> Cache<D> {
             }
             self.troca = troca;
             r?;
-            s += m;
         }
         Ok(())
     }
@@ -241,27 +263,21 @@ impl<D: Disco> Cache<D> {
                 }
             }
         }
-        let mut i = 0;
-        while i < lista.len() {
-            let mut n = 1;
-            while n < MAXIMO_PEDIDO && i + n < lista.len() && lista[i + n] == lista[i] + n as u64 {
-                n += 1;
-            }
-            let mut troca = core::mem::take(&mut self.troca);
-            for (k, s) in lista[i..i + n].iter().enumerate() {
+        for parte in lista.chunks(MAXIMO_PEDIDO) {
+            let trechos = juntar(parte);
+            for (s, dados) in parte.iter().zip(self.troca.chunks_mut(SETOR)) {
                 let b = &self.blocos[&(s / POR_BLOCO as u64)];
-                troca[k * SETOR..][..SETOR].copy_from_slice(&b.dados[(s % 8) as usize * SETOR..][..SETOR]);
+                dados.copy_from_slice(&b.dados[(s % 8) as usize * SETOR..][..SETOR]);
             }
-            let r = self.disco.gravar(lista[i], &troca[..n * SETOR]);
-            self.contas.escritas += 1;
-            self.troca = troca;
+            let r = self.disco.gravar_varios(&trechos, &self.troca[..parte.len() * SETOR]);
+            self.contas.escritas += trechos.len() as u64;
+            // Se um deles falhou, todos continuam à espera: gravar de novo não estraga nada.
             r?;
-            for s in &lista[i..i + n] {
+            for s in parte {
                 let b = self.blocos.get_mut(&(s / POR_BLOCO as u64)).expect("está na lista");
                 b.sujos[(s % 8) as usize] = None;
             }
-            self.sujos -= n;
-            i += n;
+            self.sujos -= parte.len();
         }
         Ok(())
     }

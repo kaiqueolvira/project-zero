@@ -276,6 +276,7 @@ fn job_de_fora() -> Option<Limites> {
                 matar_ao_fechar: i.opcoes & 1 << 13 != 0,
                 pode_sair: i.opcoes & 1 << 11 != 0,
                 sempre_sai: i.opcoes & 1 << 12 != 0,
+                ..Default::default()
             }
         })
     }
@@ -640,7 +641,7 @@ fn sortear(semente: u64) -> Vec<Op> {
             4 => AbrirJob(1 + s.ate(2) as u8),
             5..=11 => Associar(b, a),
             12 => TerminarJob(b, s.ate(9) as u32),
-            13 | 14 => Limitar(b, Limites { ativos: s.moeda().then(|| s.ate(4) as u32), matar_ao_fechar: s.moeda(), pode_sair: s.moeda(), sempre_sai: s.ate(4) == 0 }),
+            13 | 14 => Limitar(b, Limites { ativos: s.moeda().then(|| s.ate(4) as u32), matar_ao_fechar: s.moeda(), pode_sair: s.moeda(), sempre_sai: s.ate(4) == 0, ..Default::default() }),
             15 => FecharJob(b),
             16 => Terminar(a, s.ate(9) as u32),
             17 => MudarClasse(a, Classe::TODAS[s.ate(5)]),

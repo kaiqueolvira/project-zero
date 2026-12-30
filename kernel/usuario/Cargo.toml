@@ -185,3 +185,18 @@ test = false
 name = "drivers"
 path = "src/bin/drivers.rs"
 test = false
+
+[[bin]]
+name = "jobs"
+path = "src/bin/jobs.rs"
+test = false
+
+[[bin]]
+name = "real"
+path = "src/bin/real.rs"
+test = false
+
+[[bin]]
+name = "varios"
+path = "src/bin/varios.rs"
+test = false

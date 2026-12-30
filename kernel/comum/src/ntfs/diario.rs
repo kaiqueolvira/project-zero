@@ -71,15 +71,40 @@ impl<D> Pendente<D> {
     pub fn novo(disco: D) -> Self {
         Pendente { disco, novos: Mudancas::new(), desta: None, direto: false }
     }
+
+    /// Põe por cima do que veio do disco o que ainda não foi para ele.
+    fn cobrir(&self, setor: u64, b: &mut [u8]) {
+        for novos in [Some(&self.novos), self.desta.as_ref()].into_iter().flatten() {
+            for (s, dados) in novos.range(setor..setor + (b.len() / SETOR) as u64) {
+                b[(s - setor) as usize * SETOR..][..SETOR].copy_from_slice(dados);
+            }
+        }
+    }
 }
 
 impl<D: Disco> Disco for Pendente<D> {
     fn ler(&mut self, setor: u64, b: &mut [u8]) -> Result<(), FalhaDeDisco> {
         self.disco.ler(setor, b)?;
-        for novos in [Some(&self.novos), self.desta.as_ref()].into_iter().flatten() {
-            for (s, dados) in novos.range(setor..setor + (b.len() / SETOR) as u64) {
-                b[(s - setor) as usize * SETOR..][..SETOR].copy_from_slice(dados);
-            }
+        self.cobrir(setor, b);
+        Ok(())
+    }
+    fn ler_varios(&mut self, trechos: &[(u64, usize)], mut b: &mut [u8]) -> Result<(), FalhaDeDisco> {
+        self.disco.ler_varios(trechos, b)?;
+        for (setor, n) in trechos {
+            let (este, resto) = b.split_at_mut(*n);
+            self.cobrir(*setor, este);
+            b = resto;
+        }
+        Ok(())
+    }
+    fn gravar_varios(&mut self, trechos: &[(u64, usize)], mut b: &[u8]) -> Result<(), FalhaDeDisco> {
+        if self.desta.is_none() || self.direto {
+            return self.disco.gravar_varios(trechos, b);
+        }
+        for (setor, n) in trechos {
+            let (este, resto) = b.split_at(*n);
+            self.gravar(*setor, este)?;
+            b = resto;
         }
         Ok(())
     }

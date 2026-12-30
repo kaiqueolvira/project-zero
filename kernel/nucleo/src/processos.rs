@@ -39,6 +39,8 @@ struct Contexto {
     topo: u64,
     /// Pilha do programa: base e topo.
     usuario: [u64; 2],
+    /// Endereço que o programa alcança pelo registrador GS.
+    bloco: u64,
 }
 
 const _: () = assert!(core::mem::offset_of!(Contexto, pilha) == 512);
@@ -142,11 +144,13 @@ pub fn respirar() {
     trocar_se_convem();
 }
 
-/// Avança a hora.
-pub fn avancar(pulsos: u64) {
-    if pulsos > 0 {
+/// Avança a hora. `no_programa` é quanto a thread atual passou no código do programa.
+pub fn avancar(pulsos: u64, no_programa: u64) {
+    if pulsos + no_programa > 0 {
         EXEC.com(|x| {
             if let Some(x) = x {
+                x.estado.no_processador(indice());
+                x.estado.gastar(no_programa);
                 x.estado.avancar(pulsos);
             }
         });
@@ -182,7 +186,7 @@ fn sse_inicial() -> [u8; 512] {
 }
 
 fn contexto_ocioso(raiz: u64, topo: u64) -> Box<Contexto> {
-    Box::new(Contexto { sse: sse_inicial(), pilha: 0, raiz, topo, usuario: [0; 2] })
+    Box::new(Contexto { sse: sse_inicial(), pilha: 0, raiz, topo, usuario: [0; 2], bloco: 0 })
 }
 
 pub fn iniciar(modulos: &'static [Modulo], teste: bool) {
@@ -301,6 +305,9 @@ impl Exec {
         if let Some(d) = dono {
             self.estado.herdar_job(id, d, o.sair_do_job)?;
             let dele = self.estado.objeto_do_processo(d).ok_or(Erro::NaoEncontrado)?;
+            if let Some(c) = o.classe {
+                self.estado.pode_a_classe(d, c)?;
+            }
             let classe = o.classe.unwrap_or(self.estado.classe(dele)?.do_filho());
             self.estado.mudar_classe(objeto, classe)?;
             if o.herdar_handles {
@@ -372,7 +379,7 @@ impl Exec {
         }
         self.contextos.insert(
             id,
-            Box::new(Contexto { sse: sse_inicial(), pilha: pilha - 56, raiz, topo, usuario: usuario.into() }),
+            Box::new(Contexto { sse: sse_inicial(), pilha: pilha - 56, raiz, topo, usuario: usuario.into(), bloco: 0 }),
         );
         Ok(id)
     }
@@ -394,7 +401,7 @@ impl Exec {
         // SAFETY: a pilha está mapeada e ninguém mais a usa.
         unsafe { ((topo - 16) as *mut u64).write(f as *const () as u64) };
         let raiz = memoria::com(|g| g.raiz);
-        self.contextos.insert(id, Box::new(Contexto { sse: sse_inicial(), pilha: topo - 64, raiz, topo, usuario: [0; 2] }));
+        self.contextos.insert(id, Box::new(Contexto { sse: sse_inicial(), pilha: topo - 64, raiz, topo, usuario: [0; 2], bloco: 0 }));
         Ok(())
     }
 
@@ -422,6 +429,18 @@ impl Exec {
     pub fn quem(&self) -> (Id, Id) {
         let t = self.estado.atual().expect("chamada sem thread");
         (t, self.estado.processo_da(t).expect("thread sem processo"))
+    }
+
+    /// Bloco de variáveis da thread atual.
+    pub fn bloco(&self) -> u64 {
+        let (t, _) = self.quem();
+        self.contextos[&t].bloco
+    }
+
+    pub fn mudar_bloco(&mut self, bloco: u64) {
+        let (t, _) = self.quem();
+        self.contextos.get_mut(&t).expect("thread atual").bloco = bloco;
+        apontar_bloco(bloco);
     }
 
     pub fn pilha_atual(&self) -> Option<(u64, u64)> {
@@ -461,10 +480,11 @@ pub fn agendar() {
         if rastro::quer(TROCA_DE_THREAD) {
             rastro::anotar(TROCA_DE_THREAD, 0, antes.unwrap_or(0).into(), novo.unwrap_or(0).into());
         }
-        Some((de, &raw const *para, para.raiz, para.topo))
+        Some((de, &raw const *para, para.raiz, para.topo, para.bloco))
     });
-    if let Some((de, para, raiz, topo)) = troca {
+    if let Some((de, para, raiz, topo, bloco)) = troca {
         interrupcoes::definir_pilha(topo);
+        apontar_bloco(bloco);
         RAIZES[indice()].store(raiz, SeqCst);
         // SAFETY: toda tabela tem o kernel e as pilhas mapeados. Os contextos ficam em lugar fixo
         // e só são liberados por `recolher`, que roda depois da troca, já em outra pilha.
@@ -474,6 +494,13 @@ pub fn agendar() {
         }
     }
     recolher();
+}
+
+/// Põe no registrador GS o bloco da thread. O kernel não usa esse registrador.
+fn apontar_bloco(bloco: u64) {
+    const BASE_DE_GS: u32 = 0xc000_0101;
+    // SAFETY: o registrador existe em todo x86-64, e o endereço é sempre do programa.
+    unsafe { cpu::gravar_msr(BASE_DE_GS, bloco) };
 }
 
 pub fn trocar_se_convem() {

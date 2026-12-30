@@ -1,4 +1,5 @@
-//! Discos de qualquer tipo, vistos do mesmo jeito (spec D03): um pedido por vez, com limite.
+//! Discos de qualquer tipo, vistos do mesmo jeito (spec D03), com limite de tempo. Os virtio aceitam
+//! vários pedidos ao mesmo tempo (spec D02); os outros, um por vez.
 //!
 //! Só recebe gravações um disco que comece com uma marca nossa ou que seja, inteiro, um volume
 //! FAT32 ou exFAT sem partições. Os outros são apenas lidos. Discos USB podem ter partições: a
@@ -15,11 +16,18 @@ pub use basculante_comum::discos::Pedido;
 use basculante_comum::estado::Id;
 use basculante_comum::usb::particao;
 use basculante_comum::PAGINA;
-use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use core::sync::atomic::{AtomicU32, AtomicUsize, Ordering::Relaxed};
 
 const SETOR: usize = 512;
 
 static INTERRUPCOES: AtomicU32 = AtomicU32::new(0);
+
+/// O maior número de pedidos que já esteve em um disco ao mesmo tempo.
+static MAIS_JUNTOS: AtomicUsize = AtomicUsize::new(0);
+
+pub fn mais_juntos() -> usize {
+    MAIS_JUNTOS.load(Relaxed)
+}
 
 pub fn interrupcao() {
     INTERRUPCOES.fetch_add(1, Relaxed);
@@ -138,6 +146,42 @@ impl Disco {
             processos::dormir(sinal, Some(relogio::PULSOS_POR_SEGUNDO));
         }
         self.colher()
+    }
+
+    /// Pedidos que o disco ainda aceita, com `fora` à espera de resposta.
+    fn vagas(&self, fora: usize) -> usize {
+        match &self.meio {
+            Meio::Virtio(d) => d.vagas(),
+            _ => 1 - fora.min(1),
+        }
+    }
+
+    /// Faz vários pedidos com a thread parada, quantos o disco aceitar ao mesmo tempo. Ele os
+    /// termina em qualquer ordem. Volta quando nenhum está em andamento; depois de um erro, os que
+    /// faltavam não são feitos.
+    pub fn varios_dormindo(&mut self, pedidos: impl IntoIterator<Item = Pedido>, sinal: Id) -> Resultado<()> {
+        let mut pedidos = pedidos.into_iter();
+        let (mut fora, mut r) = (0, Ok(()));
+        loop {
+            while r.is_ok() && self.vagas(fora) > 0 {
+                let Some(p) = pedidos.next() else { break };
+                r = self.oferecer(p);
+                fora += usize::from(r.is_ok());
+            }
+            if fora == 0 {
+                return r;
+            }
+            MAIS_JUNTOS.fetch_max(fora, Relaxed);
+            let fim = relogio::pulsos() + 60 * relogio::PULSOS_POR_SEGUNDO;
+            while !self.pronto() && relogio::pulsos() <= fim {
+                processos::dormir(sinal, Some(relogio::PULSOS_POR_SEGUNDO));
+            }
+            r = r.and(self.colher());
+            if self.perdido {
+                return r.and(Err("o disco não respondeu"));
+            }
+            fora -= 1;
+        }
     }
 
     /// Um setor, na memória própria.

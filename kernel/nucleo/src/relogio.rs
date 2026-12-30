@@ -123,6 +123,11 @@ pub fn pulso() -> u64 {
     anda
 }
 
+/// Intervalo com que o relógio deste processador está programado.
+pub fn programado() -> u64 {
+    PROGRAMADOS[indice()].load(Relaxed)
+}
+
 /// Muda o intervalo entre as interrupções deste processador, contando a partir de agora.
 fn programar(intervalo: u64) {
     PROGRAMADOS[indice()].store(intervalo, Relaxed);

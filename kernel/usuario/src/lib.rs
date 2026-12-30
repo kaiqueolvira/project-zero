@@ -3,9 +3,12 @@
 
 pub mod contas;
 
+use basculante_comum::variaveis::{Bloco, Lugares};
 use core::arch::asm;
+use core::cell::UnsafeCell;
 use core::fmt::{self, Write};
 use core::net::{IpAddr, SocketAddr};
+use core::sync::atomic::{AtomicBool, Ordering::{Acquire, Release}};
 
 pub const SEM_LIMITE: u64 = u64::MAX;
 pub const TEMPO_ESGOTADO: i64 = 0x102;
@@ -40,6 +43,11 @@ pub fn sair(codigo: u32) -> ! {
     unreachable!()
 }
 pub fn sair_da_thread(codigo: u32) -> ! {
+    let b = chamar(128, 0, 0, 0, 0);
+    if b > 0 {
+        chamar(128, 1, 0, 0, 0);
+        liberar(b as u64, 0, 0x8000);
+    }
     chamar(17, codigo.into(), 0, 0, 0);
     unreachable!()
 }
@@ -80,6 +88,9 @@ pub fn mudar_teclado(disposicao: u64) -> i64 {
 }
 fn com_nome(numero: u64, nome: &str, a: u64, b: u64) -> i64 {
     chamar(numero, nome.as_ptr() as u64, nome.len() as u64, a, b)
+}
+pub fn travas() -> i64 {
+    chamar(129, 0, 0, 0, 0)
 }
 pub fn criar_evento(nome: &str, manual: bool, ligado: bool) -> i64 {
     com_nome(5, nome, u64::from(manual) | u64::from(ligado) << 1, 0)
@@ -243,6 +254,115 @@ pub fn desmapear(e: u64) -> i64 {
     chamar(30, e, 0, 0, 0)
 }
 
+/// Aviso de uma porta de conclusão: a chave de quem a ligou, bytes ou mensagem do job, código de
+/// erro e endereço do pedido ou número do processo.
+#[repr(C)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Conclusao {
+    pub chave: u64,
+    pub bytes: u64,
+    pub erro: u64,
+    pub onde: u64,
+}
+/// `maximo` de threads trabalhando ao mesmo tempo; zero é uma por processador.
+pub fn criar_porta_de_conclusao(maximo: u32) -> i64 {
+    chamar(126, 0, maximo.into(), 0, 0)
+}
+pub fn postar(porta: i64, c: Conclusao) -> i64 {
+    chamar5(126, [1, porta as u64, c.chave, c.bytes | c.erro << 32, c.onde])
+}
+/// Quantos avisos vieram; zero se o tempo acabou.
+pub fn tirar_conclusoes(porta: i64, para: &mut [Conclusao], limite: u64) -> i64 {
+    chamar5(126, [2, porta as u64, para.as_mut_ptr() as u64, para.len() as u64, limite])
+}
+
+pub fn criar_job() -> i64 {
+    chamar(39, 0, 0, 0, 0)
+}
+pub fn associar(job: i64, processo: i64) -> i64 {
+    chamar(40, job as u64, processo as u64, 0, 0)
+}
+/// Marcas dos limites que valem.
+pub const MEMORIA_DO_PROCESSO: u64 = 1 << 36;
+pub const MEMORIA_DO_JOB: u64 = 1 << 37;
+pub const TEMPO_DO_PROCESSO: u64 = 1 << 38;
+pub const TEMPO_DO_JOB: u64 = 1 << 39;
+/// No fim do tempo do job, só avisar.
+pub const SO_AVISAR: u64 = 1 << 40;
+/// Memória de um processo e do job, em bytes; tempo de um processo e do job, em 100 ns.
+pub fn limitar_job(job: i64, marcas: u64, [mp, mj, tp, tj]: [u64; 4]) -> i64 {
+    let v = [marcas, mp, mj, tp, tj];
+    chamar(127, 0, job as u64, v.as_ptr() as u64, 0)
+}
+/// Processos, ativos, encerrados por limite, tempo gasto em 100 ns, maior memória de um processo e
+/// do job, em bytes.
+pub fn contas_do_job(job: i64) -> [u64; 6] {
+    let mut v = [0u64; 6];
+    assert_eq!(chamar(127, 1, job as u64, v.as_mut_ptr() as u64, 0), 0);
+    // SAFETY: vetor nosso, que o kernel acabou de preencher.
+    unsafe { (&raw const v).read_volatile() }
+}
+/// Os avisos do job passam a ir para a porta, com esta chave.
+pub fn ligar_porta(job: i64, porta: i64, chave: u64) -> i64 {
+    chamar(127, 2, job as u64, porta as u64, chave)
+}
+
+// --- variáveis por thread ---
+
+struct Variaveis {
+    ocupada: AtomicBool,
+    lugares: UnsafeCell<Lugares>,
+}
+// SAFETY: só quem liga `ocupada` toca nos lugares.
+unsafe impl Sync for Variaveis {}
+static VARIAVEIS: Variaveis = Variaveis { ocupada: AtomicBool::new(false), lugares: UnsafeCell::new(Lugares::novo()) };
+
+fn com_lugares<R>(f: impl FnOnce(&mut Lugares) -> R) -> R {
+    while VARIAVEIS.ocupada.swap(true, Acquire) {
+        ceder();
+    }
+    // SAFETY: a vez é nossa até desligar `ocupada`.
+    let r = f(unsafe { &mut *VARIAVEIS.lugares.get() });
+    VARIAVEIS.ocupada.store(false, Release);
+    r
+}
+
+/// Bloco desta thread, criado no primeiro uso.
+fn bloco() -> &'static mut Bloco {
+    let mut b = chamar(128, 0, 0, 0, 0);
+    if b == 0 {
+        b = alocar(size_of::<Bloco>() as u64);
+        assert!(b > 0, "sem memória para as variáveis da thread");
+        // SAFETY: memória nova, zerada e do tamanho do bloco.
+        unsafe { (*(b as *mut Bloco)).eu = b as u64 };
+        assert_eq!(chamar(128, 1, b as u64, 0, 0), 0);
+    }
+    // SAFETY: só esta thread recebe este endereço, e ele vale até ela sair.
+    unsafe { &mut *(b as *mut Bloco) }
+}
+pub fn pegar_lugar() -> Option<usize> {
+    let b = bloco();
+    com_lugares(|l| l.pegar().inspect(|n| b.zerar(*n)))
+}
+pub fn soltar_lugar(n: usize) -> bool {
+    com_lugares(|l| l.soltar(n))
+}
+pub fn ler_lugar(n: usize) -> Option<u64> {
+    let b = bloco();
+    com_lugares(|l| b.ler(l, n))
+}
+pub fn por_lugar(n: usize, v: u64) -> bool {
+    let b = bloco();
+    com_lugares(|l| b.por(l, n, v))
+}
+/// Endereço do bloco, lido pelo registrador GS. A thread já precisa ter usado uma variável.
+pub fn bloco_por_gs() -> u64 {
+    let r;
+    // SAFETY: o kernel mantém a base do registrador no bloco, que começa pelo próprio endereço.
+    unsafe { asm!("mov {}, gs:[0]", out(reg) r, options(nostack, readonly, preserves_flags)) };
+    r
+}
+
 pub fn agora() -> u64 {
     chamar(20, 0, 0, 0, 0) as u64
 }
@@ -270,7 +390,7 @@ pub fn ler_toque(limite: u64) -> Option<(u8, u8, u32, u32)> {
 }
 /// Números do kernel: 0 quadros livres, 1 páginas que ainda podem ser prometidas, 2 e 3 páginas
 /// que foram ao disco e voltaram, 4 lugares livres no disco, 5 processadores, 6 processador atual, 12 bytes que o kernel
-/// tem alocados, 13 processos vivos.
+/// tem alocados, 13 processos vivos, 17 o maior número de pedidos juntos em um disco.
 pub fn sistema(qual: u64) -> i64 {
     chamar(23, qual, 0, 0, 0)
 }

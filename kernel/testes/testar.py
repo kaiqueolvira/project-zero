@@ -370,6 +370,54 @@ def caso_pulso(pasta):
     print("   ", *re.findall(r"\[pulso\] (.*)", t), sep="\n    ")
 
 
+def caso_jobs(pasta):
+    """Portas de conclusão, avisos e limites de job por memória e tempo, e variáveis por thread."""
+    with Maquina(pasta, com_programas("jobs")) as m:
+        assert m.esperar_fim(120) == CERTO, m.texto()[-1500:]
+        t = m.texto()
+    tem(t, "[jobs] tudo certo")
+    print("   ", *re.findall(r"\[jobs\] (.*)", t), sep="\n    ")
+
+
+def caso_real(pasta):
+    """Quem está na classe de tempo real só divide o processador com iguais; sem privilégio, não entra."""
+    with Maquina(pasta, com_programas("real")) as m:
+        assert m.esperar_fim(120) == CERTO, m.texto()[-1500:]
+        t = m.texto()
+    tem(t, "[real] tudo certo")
+    print("   ", *re.findall(r"\[real\] (.*)", t), sep="\n    ")
+
+
+def caso_varios(pasta):
+    """O disco virtio atende vários pedidos juntos, e um que falha não estraga os outros."""
+    # Cada bloco de 4 KiB diz o próprio número.
+    grande = b"".join(struct.pack("<Q", i) * 512 for i in range(1024))
+    onde = Path(pasta) / "volume.img"
+    for tipo, ruim in (("virtio", False), ("virtio", True), ("nvme", False)):
+        volume.criar(onde, *FORMATOS[0], {"GRANDE.BIN": grande})
+        extras = disco_de_arquivos(tipo=tipo)
+        if ruim:
+            # O setor do meio do bloco 517 sempre falha na leitura; os vizinhos, não.
+            setor = onde.read_bytes().index(struct.pack("<Q", 517) * 512) // 512 + 3
+            (Path(pasta) / "falhas.txt").write_text(
+                f'[inject-error]\nevent = "read_aio"\nerrno = "5"\nsector = "{setor}"\nonce = "off"\n')
+            extras = ["-drive", "if=none,id=volume,format=raw,file=blkdebug:falhas.txt:volume.img", *ligar_disco(tipo, "volume")]
+        with Maquina(pasta, com_programas("varios"), extras) as m:
+            assert m.esperar_fim(120) == CERTO, m.texto()[-1500:]
+            t = m.texto()
+        visto, juntos, erros = re.search(r"\[varios\] (.*, (\d+) pedidos juntos, (\d+) com erro)", t).groups()
+        assert int(erros) == ruim, visto
+        # Os outros discos seguem com um por vez.
+        assert (int(juntos) >= 8) if tipo == "virtio" else (int(juntos) == 1), visto
+        achado = conferir_volume(onde)["GRANDE.BIN"]
+        certo = bytearray(grande)
+        if not ruim:
+            for i in range(0, 1024, 2):
+                certo[i * 4096 : i * 4096 + 4096] = struct.pack("<Q", i + 5000) * 512
+        assert achado == certo, "o arquivo ficou diferente"
+        print(f"    {tipo}: {visto}")
+
+
 def caso_eventos(pasta):
     """Os acontecimentos do kernel são lidos em ordem, só por quem pode."""
     with Maquina(pasta, com_programas("eventos")) as m:
@@ -495,9 +543,60 @@ def caso_duplas(pasta):
     print(f"    {trocas} trocas em 24 voltas; teclas lidas por {''.join(quem)}")
 
 
+class Luzes:
+    """Luzes do teclado, como o QEMU as mostra a quem vê a máquina de fora (protocolo VNC)."""
+
+    def __init__(self, porta):
+        self.acesas = None
+        self.s = socket.create_connection(("127.0.0.1", porta), 10)
+        self.ler(12)
+        self.s.sendall(b"RFB 003.008\n")
+        self.ler(self.ler(1)[0])
+        self.s.sendall(b"\x01")
+        assert self.ler(4) == bytes(4)
+        self.s.sendall(b"\x01")
+        nome = struct.unpack(">20xI", self.ler(24))[0]
+        self.ler(nome)
+        # Só interessa o aviso das luzes.
+        self.s.sendall(struct.pack(">BxHi", 2, 1, -261))
+        self.s.settimeout(None)
+        threading.Thread(target=self.ouvir, daemon=True).start()
+
+    def ler(self, n):
+        b = b""
+        while len(b) < n:
+            b += (parte := self.s.recv(n - len(b)))
+            if not parte:
+                raise ConnectionError("o QEMU fechou a conversa")
+        return b
+
+    def ouvir(self):
+        try:
+            while True:
+                tipo, itens = struct.unpack(">BxH", self.ler(4))
+                assert tipo == 0, tipo
+                for _ in range(itens):
+                    assert struct.unpack(">8xi", self.ler(12))[0] == -261
+                    self.acesas = self.ler(1)[0]
+        except OSError:
+            pass
+
+
 def caso_teclas(pasta):
-    """Teclado brasileiro: cedilha, acentos, AltGr e as teclas que só ele tem."""
-    with Maquina(pasta, com_programas("teclas")) as m:
+    """Teclado brasileiro, com acentos e AltGr; trava numérica e luzes, em teclado PS/2 e USB."""
+    with socket.create_server(("127.0.0.1", 0)) as s:
+        porta = s.getsockname()[1]
+    def conferir_travas(m, nome):
+        luzes = Luzes(porta)
+        m.tecla("kp_7")
+        for tecla, bits in (("num_lock", 2), ("caps_lock", 6), ("scroll_lock", 7), ("caps_lock", 3), ("scroll_lock", 2)):
+            m.tecla(tecla)
+            m.esperar_condicao(lambda t: re.findall(r"travas (\d+)", t)[-1:] == [str(bits)], f"travas em {bits}")
+            aguardar(lambda: luzes.acesas == bits, 5, f"as luzes deveriam ser {bits}", lambda: str(luzes.acesas))
+        m.tecla("kp_7")
+        m.esperar_texto(f"[{nome}] leu 7\n")
+        assert m.texto().count("leu 7") == 1, "sem a trava, o 7 do teclado numérico não é letra"
+    with Maquina(pasta, com_programas("teclas"), ["-vnc", f"127.0.0.1:{porta - 5900}"]) as m:
         m.esperar_texto("[teclas] digite")
         for t in (
             "a", "semicolon", "apostrophe", "a", "o", "ro", "shift ro", "bracket_left", "e", "bracket_left", "t",
@@ -507,8 +606,21 @@ def caso_teclas(pasta):
             time.sleep(0.15)
         m.esperar_texto("[teclas] agora a americana")
         m.tecla("semicolon")
+        m.esperar_texto("[teclas] agora as travas")
+        conferir_travas(m, "teclas")
+        m.tecla("ret")
         assert m.esperar_fim() == CERTO, m.texto()[-1500:]
         tem(m.texto(), "[teclas] leu <ação/?é´tÔ²₢.\\¨>")
+    # Sem o controlador antigo, as luzes são do teclado USB.
+    with Maquina(pasta, com_programas("teclas"), [*USB, "-vnc", f"127.0.0.1:{porta - 5900}"]) as m:
+        m.esperar_condicao(lambda t: "[teclas] digite" in t and "USB: teclado" in t, "teclado USB")
+        m.tecla("ret")
+        m.esperar_texto("[teclas] agora a americana")
+        m.tecla("semicolon")
+        m.esperar_texto("[teclas] agora as travas")
+        conferir_travas(m, "teclas")
+        m.tecla("ret")
+        assert m.esperar_fim() == CERTO, m.texto()[-1500:]
 
 
 def caso_toque(pasta):
@@ -1291,6 +1403,10 @@ def caso_dispositivos(pasta):
         "-device", "virtio-gpu-pci,id=placa",
         # Uma ponte com um dispositivo atrás, para provar a busca em outros barramentos.
         "-device", "pcie-root-port,id=ponte,chassis=1", "-device", "virtio-rng-pci,bus=ponte",
+        # Outra raiz, que começa no barramento 64, e uma placa que tem número de série depois do byte 256.
+        "-device", "pxb-pcie,bus_nr=64,id=outra", "-device", "pcie-root-port,bus=outra,id=longe,chassis=2",
+        "-device", "virtio-rng-pci,bus=longe",
+        "-netdev", "user,id=rede2,restrict=on", "-device", "e1000e,bus=pcie.0,netdev=rede2,mac=52:54:00:ab:cd:ef",
     ]
     with Maquina(pasta, disco(config(opcoes="")), extras) as m:
         m.esperar_texto("Pronto.")
@@ -1302,7 +1418,7 @@ def caso_dispositivos(pasta):
     assert "FALHOU" not in t, re.search(r".*FALHOU.*", t)[0]
     visto = sorted(x[:-2] for x in re.findall(r"^pci (.*)$", t, re.M))
     assert visto == esperado, f"\nkernel: {visto}\nQEMU:   {esperado}"
-    tem(t, "disco: 2048 setores", "leitura e gravação certas", "rede: placa 52:54:00")
+    tem(t, "disco: 2048 setores", "leitura e gravação certas", "rede: placa 52:54:00", "número de série 525400ffffabcdef")
     assert int(re.search(r"certas, (\d+) interrup", t)[1]) >= 5, "o disco não interrompeu"
     dados = (pasta / "dados.img").read_bytes()
     assert dados[:512] == marca and dados[512:1024] == segundo == dados[1024:1536]

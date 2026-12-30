@@ -328,7 +328,11 @@ extern "C" fn tratar(q: &mut Quadro) {
             };
             despejo::falhar(Some(codigo), q, acesso)
         }
-        VETOR_RELOGIO => processos::avancar(relogio::pulso()),
+        VETOR_RELOGIO => {
+            // O pulso inteiro é de quem ele interrompeu.
+            let gasto = if de_programa { relogio::programado() } else { 0 };
+            processos::avancar(relogio::pulso(), gasto);
+        }
         VETOR_TECLADO | VETOR_MOUSE => {
             entrada::atender();
             relogio::confirmar();

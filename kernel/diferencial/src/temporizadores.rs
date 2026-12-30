@@ -5,7 +5,7 @@ use crate::donos::resposta;
 use crate::operacoes::Sorte;
 use basculante_comum::acessos::{Operacao, TUDO};
 use basculante_comum::estado::{Erro, Estado, Id, Tipo};
-use basculante_comum::pulso::POR_SEGUNDO;
+use basculante_comum::pulso::{em_100_ns, POR_SEGUNDO};
 use basculante_comum::seguranca::DE_TEMPORIZADOR;
 use std::ffi::c_void;
 use std::ptr::{null, null_mut};
@@ -28,6 +28,8 @@ extern "system" {
     fn SignalObjectAndWait(a: H, b: H, ms: u32, alerta: i32) -> u32;
     fn DuplicateHandle(p: H, h: H, q: H, r: *mut H, acesso: u32, herda: i32, opcoes: u32) -> i32;
     fn GetCurrentProcess() -> H;
+    fn GetCurrentThread() -> H;
+    fn SetThreadPriority(t: H, nivel: i32) -> i32;
     fn GetSystemTimeAsFileTime(t: *mut i64);
     fn CloseHandle(h: H) -> i32;
     fn GetLastError() -> u32;
@@ -206,7 +208,7 @@ fn tentar(prefixo: String, ops: &[Op]) -> Result<(), Falha> {
     let (mut n, mut w) = (Nosso::novo(), Windows { h: Vec::new(), prefixo });
     let mut historia = String::new();
     let inicio = Instant::now();
-    let hora = |n: &Nosso| Duration::from_micros(n.e.agora() * 15_625);
+    let hora = |n: &Nosso| Duration::from_nanos(em_100_ns(n.e.agora()) * 100);
     for &op in ops {
         if inicio.elapsed() > hora(&n) + FOLGA {
             return Err(Falha::Atraso);
@@ -238,7 +240,8 @@ fn roteiros() -> Vec<(&'static str, Vec<Op>)> {
         ("automático", vec![c(false), Testar(0), Armar(0, Daqui(125), 0), Testar(0), Passar, Testar(0), Testar(0), Passar, Testar(0)]),
         ("manual", vec![c(true), Armar(0, Daqui(125), 0), Passar, Testar(0), Testar(0), Passar, Testar(0), Armar(0, Daqui(125), 0), Testar(0), Passar, Testar(0)]),
         ("periódico", vec![c(false), Armar(0, Daqui(125), 250), Testar(0), Passar, Testar(0), Testar(0), Passar, Passar, Testar(0), Testar(0), Passar, Testar(0), Cancelar(0), Passar, Testar(0)]),
-        ("período menor que o pulso", vec![c(false), Armar(0, Daqui(0), 1), Testar(0), Passar, Testar(0), Cancelar(0), Testar(0), Passar, Testar(0)]),
+        // Cancelado antes de ser testado: com um período tão curto, venceria de novo entre dois testes.
+        ("período menor que o pulso", vec![c(false), Armar(0, Daqui(0), 1), Testar(0), Passar, Cancelar(0), Testar(0), Testar(0), Passar, Testar(0)]),
         ("cancelar guarda o sinal", vec![c(true), Armar(0, Daqui(0), 0), Testar(0), Cancelar(0), Testar(0), Cancelar(0), Armar(0, Daqui(125), 0), Cancelar(0), Passar, Testar(0)]),
         ("horas", vec![c(false), Armar(0, Passado, 0), Testar(0), Testar(0), Armar(0, Hora(125), 0), Testar(0), Passar, Testar(0), Armar(0, Passado, 250), Testar(0), Testar(0), Passar, Passar, Testar(0)]),
         ("período ruim", vec![c(false), Armar(0, Daqui(125), -1), Armar(0, Daqui(125), i32::MIN), Passar, Testar(0), Fechar(0), Armar(0, Daqui(125), -1), Armar(0, Daqui(125), 0), Cancelar(0)]),
@@ -316,27 +319,33 @@ fn mapa() -> bool {
 pub fn rodar(total: u64, semente: u64) -> bool {
     let mut todas: Vec<(String, Vec<Op>)> = roteiros().into_iter().map(|(n, o)| (n.into(), o)).collect();
     todas.extend((0..total).map(|i| (format!("sorteio {i}"), sortear(semente * 1_000_003 + i))));
-    let (vez, repetidas, diferentes) = (AtomicU64::new(0), AtomicU64::new(0), Mutex::new(0));
+    let (vez, repetidas, atrasadas, diferentes) = (AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), Mutex::new(0));
     // Quase todo o tempo é espera; várias sequências correm juntas.
     std::thread::scope(|s| {
-        for _ in 0..12 {
+        for _ in 0..8 {
             s.spawn(|| {
+                // Prioridade 15, a maior fora do tempo real: outros programas atrasam menos o teste.
+                // SAFETY: muda só esta thread, que passa quase todo o tempo dormindo.
+                unsafe { SetThreadPriority(GetCurrentThread(), 15) };
                 while let Some((nome, ops)) = todas.get(vez.fetch_add(1, Relaxed) as usize) {
                     let prefixo = |v| format!("Local\\basculante-temporizador-{}-{nome}-{v}-", std::process::id());
                     let mut r = Err(Falha::Atraso);
-                    for v in 0..20 {
+                    for v in 0..40 {
                         r = tentar(prefixo(v), ops);
                         if !matches!(r, Err(Falha::Atraso)) {
                             break;
                         }
                         repetidas.fetch_add(1, Relaxed);
                     }
-                    if let Err(f) = r {
+                    if matches!(r, Err(Falha::Atraso)) {
+                        atrasadas.fetch_add(1, Relaxed);
+                        println!("SEM RESPOSTA, por atraso, em {nome}");
+                    }
+                    if let Err(Falha::Diferenca(h)) = r {
                         let mut d = diferentes.lock().unwrap();
                         *d += 1;
                         if *d <= 5 {
-                            println!("{} em {nome}\n{}", if matches!(f, Falha::Atraso) { "SEM RESPOSTA, por atraso," } else { "DIFERENÇA" },
-                                if let Falha::Diferenca(h) = f { h } else { String::new() });
+                            println!("DIFERENÇA em {nome}\n{h}");
                         }
                     }
                 }
@@ -344,6 +353,7 @@ pub fn rodar(total: u64, semente: u64) -> bool {
         }
     });
     let diferentes = diferentes.into_inner().unwrap();
-    println!("{} sequências, {diferentes} sem igualdade, {} repetidas por atraso do computador", todas.len(), repetidas.into_inner());
-    mapa() && diferentes == 0
+    let atrasadas = atrasadas.into_inner();
+    println!("{} sequências, {diferentes} diferentes, {atrasadas} sem resposta, {} repetidas por atraso do computador", todas.len(), repetidas.into_inner());
+    mapa() && diferentes == 0 && atrasadas == 0
 }

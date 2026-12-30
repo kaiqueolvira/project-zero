@@ -16,6 +16,7 @@ extern "system" {
 const SHIFT: u8 = 1;
 const TRAVA: u8 = 2;
 const ALTGR: u8 = 4;
+const NUMERICA: u8 = 8;
 
 /// O que aparece ao apertar uma tecla: letras, e se é um acento que ficou esperando.
 type Visto = (String, bool);
@@ -30,7 +31,12 @@ fn deles(d: H, codigo: u16, juntas: u8, opcoes: u32) -> Visto {
     let mut b = [0u16; 8];
     // SAFETY: vetores vivos, com os tamanhos informados, e uma disposição que o Windows listou.
     let n = unsafe {
-        let tecla = MapVirtualKeyExW(codigo.into(), 3, d);
+        // Com a trava numérica, o Windows troca a tecla antes de procurar a letra.
+        const NUMEROS: [u32; 13] = [0x67, 0x68, 0x69, 0x6d, 0x64, 0x65, 0x66, 0x6b, 0x61, 0x62, 0x63, 0x60, 0x6e];
+        let tecla = match codigo {
+            0x47..=0x53 if juntas & NUMERICA != 0 => NUMEROS[usize::from(codigo) - 0x47],
+            _ => MapVirtualKeyExW(codigo.into(), 3, d),
+        };
         ToUnicodeEx(tecla, (codigo & 0xff).into(), e.as_ptr(), b.as_mut_ptr(), 8, opcoes, d)
     };
     let t = String::from_utf16_lossy(&b[..if n < 0 { 1 } else { n as usize }]);
@@ -52,6 +58,7 @@ fn novo(d: Disposicao, juntas: u8) -> Teclado {
     let mut bytes = Vec::new();
     if juntas & SHIFT != 0 { bytes.push(0x2a) }
     if juntas & TRAVA != 0 { bytes.push(0x3a) }
+    if juntas & NUMERICA != 0 { bytes.push(0x45) }
     if juntas & ALTGR != 0 { bytes.extend([0xe0, 0x38]) }
     bytes.into_iter().for_each(|b| _ = t.byte(b));
     t
@@ -72,8 +79,7 @@ pub fn rodar() -> bool {
     let mut l = [std::ptr::null_mut(); 32];
     // SAFETY: vetor vivo, com o tamanho informado.
     let n = unsafe { GetKeyboardLayoutList(32, l.as_mut_ptr()) }.clamp(0, 32) as usize;
-    // Fora as de Control, que dão códigos de controle, e as do teclado numérico, que dependem da
-    // trava dele.
+    // Fora as de Control, que dão códigos de controle, e os números do teclado numérico, à parte.
     let codigos: Vec<u16> = (1..0x3a).filter(|c| ![0x1d, 0x2a, 0x36, 0x37, 0x38].contains(c))
         .chain([0x4a, 0x4e, 0x56, 0x73, 0x7e, 0xe01c, 0xe035]).collect();
     let mut diferentes = 0;
@@ -103,6 +109,14 @@ pub fn rodar() -> bool {
                     mortas.push((c, juntas));
                 }
                 conferir(format!("{nome}, tecla {c:#x} com {juntas}"), nossas(d, c, juntas), v);
+                teclas += 1;
+            }
+        }
+        // O teclado numérico, com a trava dele ligada e desligada. Com Shift, o Windows decide antes
+        // desta função, que por isso não serve para comparar.
+        for juntas in (0..16).filter(|j| j & SHIFT == 0 && (j & ALTGR == 0 || d == Disposicao::Brasileira)) {
+            for c in 0x47..=0x53 {
+                conferir(format!("{nome}, tecla {c:#x} com {juntas}"), nossas(d, c, juntas), deles(h, c, juntas, 4));
                 teclas += 1;
             }
         }

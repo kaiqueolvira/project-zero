@@ -426,6 +426,24 @@ impl DoVolume {
             FalhaDeDisco
         })
     }
+
+    /// Vários trechos de uma vez, seguidos na memória a partir de `onde`.
+    fn varios(&mut self, trechos: &[(u64, usize)], mut onde: u64, qual: fn(u64, u64, u32) -> AoDisco) -> Result<(), FalhaDeDisco> {
+        if let [(setor, n)] = *trechos {
+            return self.pedir(qual(setor, onde, n as u32));
+        }
+        let pedidos = trechos.iter().map(|(setor, n)| {
+            let p = qual(*setor, onde, *n as u32);
+            onde += *n as u64;
+            p
+        });
+        self.d.varios_dormindo(pedidos, self.sinal).map_err(|m| {
+            let grava = matches!(qual(0, 0, 0), AoDisco::Gravar { .. });
+            diga!("[kernel] arquivos: {m} em um de {} pedidos", trechos.len());
+            rastro::anotar(FALHA_DE_DISCO, 0, trechos[0].0, grava.into());
+            FalhaDeDisco
+        })
+    }
 }
 
 impl cache::Disco for DoVolume {
@@ -444,6 +462,21 @@ impl cache::Disco for DoVolume {
             return self.gravar(setor, &b.to_vec());
         }
         self.pedir(AoDisco::Gravar { setor, onde: memoria::fisico(b.as_ptr()), bytes: b.len() as u32 })
+    }
+    fn ler_varios(&mut self, trechos: &[(u64, usize)], b: &mut [u8]) -> Result<(), FalhaDeDisco> {
+        if !memoria::no_espelho(b.as_ptr()) {
+            let mut copia = alloc::vec![0; b.len()];
+            self.ler_varios(trechos, &mut copia)?;
+            b.copy_from_slice(&copia);
+            return Ok(());
+        }
+        self.varios(trechos, memoria::fisico(b.as_mut_ptr()), |setor, onde, bytes| AoDisco::Ler { setor, onde, bytes })
+    }
+    fn gravar_varios(&mut self, trechos: &[(u64, usize)], b: &[u8]) -> Result<(), FalhaDeDisco> {
+        if !memoria::no_espelho(b.as_ptr()) {
+            return self.gravar_varios(trechos, &b.to_vec());
+        }
+        self.varios(trechos, memoria::fisico(b.as_ptr()), |setor, onde, bytes| AoDisco::Gravar { setor, onde, bytes })
     }
     fn barreira(&mut self) -> Result<(), FalhaDeDisco> {
         // Sem este recurso, o que o disco confirma já está guardado.

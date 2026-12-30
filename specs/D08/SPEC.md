@@ -12,7 +12,7 @@
 Entregar teclas, movimentos do mouse e toques aos programas.
 
 ## Fora do escopo da K2
-USB (D04), gestos, luzes do teclado, letras do teclado numérico (dependem da trava dele), letras de Control e disposições além da americana e da brasileira (ABNT2).
+USB (D04), gestos, letras de Control e disposições além da americana e da brasileira (ABNT2).
 
 ## Fontes
 Documentação pública do controlador 8042 e dos protocolos PS/2 de teclado (conjunto 1) e mouse. ACPI 6.5, 5.2.12, para as linhas de interrupção. Virtual I/O Device (VIRTIO) 1.x, "Input Device", e o protocolo público de vários toques do Linux (tipo B, documentação do kernel) para a tela de toque. Microsoft Learn: `ToUnicodeEx`, usada para medir as duas disposições no Windows 11 (compilação 26300) com `kernel/diferencial`. **Escrita de conhecimento prévio; falta conferir na revisão.**
@@ -29,6 +29,8 @@ Documentação pública do controlador 8042 e dos protocolos PS/2 de teclado (co
 - **R9** Movimento ainda não lido do mesmo dedo é trocado pelo mais novo. Cabem 256 avisos; os últimos lugares são só para dedos que sobem. Sem lugar, um dedo novo se perde inteiro; quem viu um dedo baixar sempre o vê subir.
 - **R10** Na brasileira, um acento espera a próxima letra e se junta a ela. Se não combinam, saem os dois; com espaço, só o acento (medido). Soltar teclas não o perde.
 - **R11** Na brasileira, o Alt da direita (AltGr) dá os símbolos medidos, como ², ª e ₢. Na americana, ele não muda as letras.
+- **R13** As travas de maiúsculas, numérica e de rolagem mudam a cada aperto, e a repetição da tecla não conta. Com a numérica ligada, o teclado numérico dá números; com Shift ou sem ela, dá setas e afins.
+- **R14** As luzes de todos os teclados, PS/2 e USB, mostram as três travas. Teclado que não responde ao pedido de luz continua servindo.
 - **R12** A disposição vale para todos os teclados. Trocá-la esquece o acento à espera.
 
 ## Critérios de aceite
@@ -36,8 +38,9 @@ Documentação pública do controlador 8042 e dos protocolos PS/2 de teclado (co
 - [x] Digitação, ponteiro e roda no QEMU (caso `duplas`).
 - [x] Dois dedos ao mesmo tempo no QEMU, com tela virtio (caso `toque`). Nenhuma tela de verdade foi testada.
 - [x] R9 a R12 testados no computador comum.
-- [ ] As duas disposições iguais às do Windows (`diferencial`, modo `teclado`). Em 24/12/2026 a americana foi igual; a brasileira teve 8 diferenças em 1.062 apertos, todas de AltGr com Enter ou barra do teclado numérico. Já corrigidas; **falta repetir**.
+- [x] As duas disposições iguais às do Windows, com o teclado numérico (`diferencial`, modo `teclado`, 24/12/2026: 288 apertos na americana e 1.166 na brasileira).
 - [x] Teclado brasileiro no QEMU (casos `teclas` e `toque`, em 24/12/2026).
+- [ ] Travas e luzes do teclado no QEMU (caso `teclas`). Em 24/12/2026 a parte PS/2 passou; na USB, o teste digitou antes de o teclado estar pronto. Já corrigido. **Falta repetir**, e também o caso `toque`, porque a fila mudou.
 - [ ] Fontes conferidas e spec revisada por uma pessoa.
 
 ## Revisão

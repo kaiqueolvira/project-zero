@@ -4,16 +4,28 @@ use crate::diga;
 use crate::disco;
 use crate::nvme::Nvme;
 use crate::pci::{self, Funcao, Lugar, Portas};
+use basculante_comum::acpi::{Configuracao, MAXIMO_CONFIGURACOES};
 use crate::{ahci, e1000, rede, usb, virtio};
 
 /// Devolve se todos os dispositivos conhecidos funcionaram.
-pub fn iniciar(tela: (u32, u32)) -> bool {
+pub fn iniciar(tela: (u32, u32), configuracao: Option<[Option<Configuracao>; MAXIMO_CONFIGURACOES]>) -> bool {
     let mut achados = [None::<Funcao>; 64];
     let mut n = 0;
-    pci::enumerar(&mut Portas, |_, f| {
-        let Lugar { barramento: b, dispositivo: d, funcao: u } = f.lugar;
+    pci::visitar(configuracao, |f| {
+        let Lugar { segmento, barramento: b, dispositivo: d, funcao: u } = f.lugar;
         let [c, s, i] = f.classe;
+        // O segmento só aparece quando há mais de um.
+        if segmento != 0 {
+            diga!("pci segmento {segmento:04x}:");
+        }
         diga!("pci {b:02x}:{d:02x}.{u} {:04x}:{:04x} classe {c:02x}{s:02x}{i:02x}", f.fabricante, f.modelo);
+        let estendidas = pci::estendidas(&mut Portas, f.lugar).count();
+        if estendidas > 0 {
+            diga!("  {estendidas} capacidades estendidas");
+        }
+        if let Some(s) = pci::numero_de_serie(&mut Portas, f.lugar) {
+            diga!("  número de série {:016x}", u64::from_be_bytes(s));
+        }
         if n < achados.len() {
             achados[n] = Some(f);
             n += 1;

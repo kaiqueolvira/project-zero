@@ -57,6 +57,7 @@ pub mod regioes;
 pub mod registro;
 #[cfg(feature = "kernel")]
 pub mod usb;
+pub mod variaveis;
 #[cfg(feature = "kernel")]
 pub mod volume;
 

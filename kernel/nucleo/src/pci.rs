@@ -1,14 +1,46 @@
-//! Acesso ao barramento PCI pelas portas antigas (spec D01).
+//! Acesso ao barramento PCI (spec D01): pelas portas antigas no que elas alcançam, que são os
+//! primeiros 256 bytes do segmento 0, e pela memória no resto.
 
 use crate::cpu::{entrar32, sair32};
 use crate::memoria;
 use crate::relogio;
+use crate::celula::Celula;
+use basculante_comum::acpi::{Configuracao, MAXIMO_CONFIGURACOES};
 pub use basculante_comum::pci::*;
+
+/// Onde a configuração inteira aparece na memória, segundo a ACPI.
+static NA_MEMORIA: Celula<[Option<Configuracao>; MAXIMO_CONFIGURACOES]> = Celula::nova([None; MAXIMO_CONFIGURACOES]);
+
+/// Endereço de um registrador na memória, se a ACPI disse onde está o barramento dele.
+fn na_memoria(l: Lugar, p: u16) -> Option<*mut u32> {
+    let c = NA_MEMORIA.com(|v| {
+        v.iter().flatten().find(|c| c.segmento == l.segmento && (c.primeiro..=c.ultimo).contains(&l.barramento)).copied()
+    })?;
+    let e = c.base
+        + (u64::from(l.barramento) << 20 | u64::from(l.dispositivo) << 15 | u64::from(l.funcao) << 12)
+        + u64::from(p & 0xffc);
+    memoria::mapear_dispositivo(e, 4).ok().map(|e| e as *mut u32)
+}
+
+/// Visita as funções de todos os segmentos que a ACPI descreve ou, sem ela, só as do 0.
+pub fn visitar(na_memoria: Option<[Option<Configuracao>; MAXIMO_CONFIGURACOES]>, mut f: impl FnMut(Funcao)) {
+    let v = na_memoria.unwrap_or_default();
+    NA_MEMORIA.com(|x| *x = v);
+    enumerar(&mut Portas, 0, (0, 255), |_, x| f(x));
+    for c in v.iter().flatten().filter(|c| c.segmento != 0) {
+        enumerar(&mut Portas, c.segmento, (c.primeiro, c.ultimo), |_, x| f(x));
+    }
+}
 
 pub struct Portas;
 
 impl Portas {
-    fn escolher(l: Lugar, p: u8) {
+    /// As portas não alcançam a área estendida nem os outros segmentos.
+    fn alcanca(l: Lugar, p: u16) -> bool {
+        l.segmento == 0 && p < 256
+    }
+
+    fn escolher(l: Lugar, p: u16) {
         let e = 1 << 31
             | u32::from(l.barramento) << 16
             | u32::from(l.dispositivo) << 11
@@ -20,12 +52,23 @@ impl Portas {
 }
 
 impl Acesso for Portas {
-    fn ler(&mut self, l: Lugar, p: u8) -> u32 {
+    fn ler(&mut self, l: Lugar, p: u16) -> u32 {
+        if !Self::alcanca(l, p) {
+            // SAFETY: registrador de configuração, mapeado sem cache.
+            return na_memoria(l, p).map_or(u32::MAX, |e| unsafe { e.read_volatile() });
+        }
         Self::escolher(l, p);
         // SAFETY: leitura da posição escolhida.
         unsafe { entrar32(0xcfc) }
     }
-    fn gravar(&mut self, l: Lugar, p: u8, v: u32) {
+    fn gravar(&mut self, l: Lugar, p: u16, v: u32) {
+        if !Self::alcanca(l, p) {
+            if let Some(e) = na_memoria(l, p) {
+                // SAFETY: como na leitura; os chamadores só mudam capacidades conhecidas.
+                unsafe { e.write_volatile(v) }
+            }
+            return;
+        }
         Self::escolher(l, p);
         // SAFETY: os chamadores só mudam o registrador de comando e as capacidades conhecidas.
         unsafe { sair32(0xcfc, v) }

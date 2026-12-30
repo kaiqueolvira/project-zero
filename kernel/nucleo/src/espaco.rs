@@ -494,7 +494,7 @@ impl Exec {
                 };
                 let pagina = e / PAGINA * PAGINA;
                 let guardas = x.regioes.guardas(base);
-                let coube = self.cabe(guardas).is_ok()
+                let coube = self.cabe_nele(p, guardas).is_ok()
                     && self.mudar(p, |r| {
                         let coube = r.descer_pilha(base, pagina);
                         // Sem espaço, até as páginas acima podem ter deixado de ser guarda.
@@ -538,7 +538,11 @@ impl Exec {
         let x = self.espacos.get_mut(&p).ok_or(Erro::NaoEncontrado)?;
         let antes = x.regioes.total_cobradas();
         let (r, inicio, fim) = f(&mut x.regioes).map_err(erro)?;
-        self.paginas.efetivadas = self.paginas.efetivadas + x.regioes.total_cobradas() - antes;
+        let agora = x.regioes.total_cobradas();
+        self.paginas.efetivadas = self.paginas.efetivadas + agora - antes;
+        if agora != antes {
+            self.estado.efetivou(p, agora);
+        }
         let (raiz, regioes, donos) = (x.raiz, &x.regioes, &mut self.paginas.donos);
         let mut mudou = false;
         memoria::com(|g| {
@@ -573,6 +577,12 @@ impl Exec {
         Ok(())
     }
 
+    /// O mesmo, contando também os limites dos jobs do processo.
+    fn cabe_nele(&mut self, p: Id, paginas: u64) -> Result<(), Erro> {
+        self.cabe(paginas)?;
+        self.estado.pode_efetivar(p, paginas)
+    }
+
     pub fn alocar(&mut self, p: Id, e: Option<u64>, n: u64, tipo: u32, protecao: u32) -> Result<u64, Erro> {
         if tipo == EFETIVAR {
             if let Some((secao, de, ate)) = e.and_then(|e| self.espacos.get(&p)?.regioes.trecho_da_secao(e, n)) {
@@ -581,9 +591,8 @@ impl Exec {
         }
         let novas = self.espaco(p)?.regioes.novas(e, n, tipo);
         // Pedido errado tem o seu próprio erro, que vem antes da falta de memória.
-        let falta = self.cabe(novas);
-        if falta.is_err() && conferir(protecao).is_ok() {
-            falta?;
+        if conferir(protecao).is_ok() {
+            self.cabe_nele(p, novas)?;
         }
         self.mudar(p, |r| r.alocar(e, n, tipo, protecao).map(|(i, f)| (i, i, f)))
     }
@@ -626,7 +635,7 @@ impl Exec {
     }
 
     pub fn nova_pilha(&mut self, p: Id, tamanho: u64) -> Result<(u64, u64), Erro> {
-        self.cabe(5)?;
+        self.cabe_nele(p, 5)?;
         self.mudar(p, |r| r.nova_pilha(tamanho).map(|(b, t)| ((b, t), b, t)))
     }
 
@@ -634,7 +643,7 @@ impl Exec {
     pub fn garantir_pilha(&mut self, p: Id, atual: u64, pedido: u32) -> Result<u64, Erro> {
         let pilha = self.pilha_atual().ok_or(Erro::NaoEncontrado)?;
         if u64::from(pedido) < pilha.1 - pilha.0 {
-            self.cabe(u64::from(pedido).div_ceil(PAGINA) + 1)?;
+            self.cabe_nele(p, u64::from(pedido).div_ceil(PAGINA) + 1)?;
         }
         self.mudar(p, |r| r.garantir_pilha(pilha.0, atual, pedido.into()))
     }
@@ -669,7 +678,7 @@ impl Exec {
         let Some(&Tipo::Secao(s)) = self.estado.tipo(h.objeto) else { return Err(Erro::HandleInvalido) };
         let (protecao, n) = s.visao(h.acesso, acesso, de, n).map_err(erro)?;
         if s.imagem.is_some() || protecao & (COPIA | EXECUCAO_COPIA) != 0 {
-            self.cabe(n.div_ceil(PAGINA))?;
+            self.cabe_nele(p, n.div_ceil(PAGINA))?;
         }
         let v = Visao { secao: if s.dados != 0 { s.dados } else { h.objeto }, de };
         if let Some(so_dados) = s.imagem {

@@ -14,6 +14,11 @@ pub const fn em_100_ns(partes: u64) -> u64 {
     partes * (10_000_000 / 128) / (POR_SEGUNDO / 128)
 }
 
+/// Partes que cobrem este tempo, em unidades de 100 ns.
+pub fn de_100_ns(t: u64) -> u64 {
+    (u128::from(t) * u128::from(POR_SEGUNDO)).div_ceil(10_000_000) as u64
+}
+
 /// Valores diferentes que um programa pode manter pedidos.
 pub const MAXIMO_PEDIDOS: usize = 32;
 
