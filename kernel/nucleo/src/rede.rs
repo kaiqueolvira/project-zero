@@ -10,11 +10,12 @@ use crate::dispositivo::Resultado;
 use crate::e1000::Intel;
 use crate::processos::{self, handle, Exec};
 use crate::virtio::PlacaVirtio;
-use crate::{cpu, diga, relogio, trava};
+use crate::{cpu, diga, mapeados, relogio, trava};
 use alloc::vec::Vec;
 use basculante_comum::estado::{Erro, Estado, Id, Tipo};
 use basculante_comum::rede::formato::Mac;
 use basculante_comum::rede::{Especie, Falha, Rede, Resultado as DaRede};
+use basculante_comum::regioes::Acesso;
 use core::net::{IpAddr, SocketAddr};
 
 pub enum Aparelho {
@@ -358,6 +359,8 @@ pub fn atender_chamada(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Er
         // Aceitar: soquete, onde pôr quem ligou (ou zero) e limite.
         99 => insistir(c, |x, p, _| {
             let s = x.soquete(p, a)?;
+            // Um lugar ruim não custa a ligação de ninguém.
+            x.preparar(p, b, if b == 0 { 0 } else { BYTES_ENDERECO }, Acesso::Gravar)?;
             let (n, quem) = match x.rede.r.aceitar(s) {
                 Ok(r) => r,
                 Err(f) => return Ok(Err(f)),
@@ -375,7 +378,7 @@ pub fn atender_chamada(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Er
         100 => {
             let para = if d == 0 { None } else { Some(ler_endereco(d)?) };
             let mut foi = 0;
-            let r = insistir(e, |x, p, t| {
+            let mut mandar = || insistir(e, |x, p, t| {
                 let s = x.soquete(p, a)?;
                 loop {
                     let n = if para.is_some() { c } else { (c - foi).min(PEDACO) };
@@ -400,7 +403,14 @@ pub fn atender_chamada(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Er
                         return Ok(Ok(foi));
                     }
                 }
-            })?;
+            });
+            let r = loop {
+                let r = mandar();
+                // Continua de onde parou, sem mandar de novo o que já foi.
+                if r.is_ok() || !mapeados::supriu() {
+                    break r?;
+                }
+            };
             // Uma parte já foi: isso vale mais que a falha, que aparece na próxima vez.
             Ok(if (r as i64) < 0 && foi > 0 { foi } else { r })
         }

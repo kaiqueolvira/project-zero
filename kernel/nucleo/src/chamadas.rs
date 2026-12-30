@@ -28,18 +28,25 @@ const ESTA_THREAD: u64 = u64::MAX - 1;
 
 pub fn tratar(q: &mut Quadro) {
     rastro::chamada(q);
-    let r = if q.rax == 47 {
-        // Se der certo, todos os registradores mudaram, inclusive o do resultado.
-        match excecoes::continuar(q, q.rdi) {
-            Ok(()) => return,
-            Err(e) => Err(e),
+    let r = loop {
+        let r = if q.rax == 47 {
+            // Se der certo, todos os registradores mudaram, inclusive o do resultado.
+            match excecoes::continuar(q, q.rdi) {
+                Ok(()) => return,
+                Err(e) => Err(e),
+            }
+        } else if q.rax == 113 {
+            // Garantia de pilha: depende de onde o programa está nela agora.
+            let (pedido, atual) = (q.rdi, q.rsp);
+            aqui(|x, p| x.garantir_pilha(p, atual, curto(pedido)?))
+        } else {
+            atender(q.rax, [q.rdi, q.rsi, q.rdx, q.r10, q.r8])
+        };
+        // Nenhuma chamada muda algo antes de uma cópia que ainda pode falhar. Se só faltou uma
+        // página de arquivo, ela é trazida e a chamada recomeça.
+        if r.is_ok_and(|v| v as i64 >= 0) || !mapeados::supriu() {
+            break r;
         }
-    } else if q.rax == 113 {
-        // Garantia de pilha: depende de onde o programa está nela agora.
-        let (pedido, atual) = (q.rdi, q.rsp);
-        aqui(|x, p| x.garantir_pilha(p, atual, curto(pedido)?))
-    } else {
-        atender(q.rax, [q.rdi, q.rsi, q.rdx, q.r10, q.r8])
     };
     q.rax = match r {
         Ok(v) => v,
@@ -416,16 +423,8 @@ fn atender(numero: u64, [a, b, c, d, e]: [u64; 5]) -> Result<u64, Erro> {
             aqui(|x, p| x.estado.abrir_nome(p, &n, &especie, acesso, e & 1 != 0).map(u64::from))
         }
         // Pôr uma seção na memória: seção, acesso, posição, tamanho e endereço.
-        // As falhas do arquivo voltam com o código dele.
         29 => {
             let h = handle(a)?;
-            let falta = aqui(|x, p| x.falta_do_arquivo(p, h, curto(b)?, c, d))?;
-            if let Some((objeto, op)) = falta {
-                let r = arquivos::pedir(Pedido { objeto, ..Pedido::novo(OpArquivo::Mapa(op)) })?;
-                if r != 0 {
-                    return Ok(r);
-                }
-            }
             aqui(|x, p| x.mapear(p, h, curto(b)?, c, d, (e != 0).then_some(e)))
         }
         // Seção de um arquivo: arquivo, nome (o tamanho dele nos 32 bits altos da proteção),

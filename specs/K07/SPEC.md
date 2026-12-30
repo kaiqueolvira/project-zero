@@ -36,9 +36,9 @@ Uma queda pode perder o que não foi descarregado, no máximo cerca de 1 segundo
 - **R12** Com gravação direta (`FILE_FLAG_WRITE_THROUGH`), ou sem cache, uma gravação só responde depois de estar no disco.
 
 ### Arquivos na memória
-As regras e o código estão na K03 (R12 a R15). Medido aqui (`basculante-diferencial 1 1 mapas`) e ainda sem código:
+As demais regras estão na K03 (R12 a R15). Medido no Windows com `basculante-diferencial 1 1 mapas`:
 - **R13** Enquanto existe uma visão que grava, ou uma seção gravável com handle aberto, abrir o arquivo para ler, gravar ou excluir sem deixar que outros gravem é 32. Abrir só para atributos não disputa.
-- **R14** As páginas devem vir do disco quando o programa toca nelas, para caber um arquivo maior que a memória. Se o disco não as entrega, o programa recebe a exceção `EXCEPTION_IN_PAGE_ERROR` (0xC0000006).
+- **R14** As páginas vêm do disco quando o programa toca nelas; por isso cabe um arquivo maior que a memória. Se o disco não as entrega, o programa recebe a exceção `EXCEPTION_IN_PAGE_ERROR` (0xC0000006, documentada). Em uma chamada ao kernel que usa essa página, o erro é 999 (`ERROR_SWAPERROR`; escolha nossa, não medida).
 - **R15** Gravar pela memória não avisa tamanho nem gravação a quem acompanha a pasta: nem em 8 segundos, com a visão viva ou solta, nem ao fechar o arquivo (`basculante-diferencial 0 1 avisos`).
 
 ## Critérios de aceite
@@ -49,6 +49,8 @@ As regras e o código estão na K03 (R12 a R15). Medido aqui (`basculante-difere
 - [ ] Desligamento de um computador real no meio de gravações.
 - [x] O cache muda de tamanho com o volume em uso sem perder nada (`cargo test`, `cache_que_muda_de_tamanho`).
 - [x] Dentro do kernel, o cache encolhe quando um programa ocupa a memória e volta a crescer quando ela é liberada (caso `cancelar`).
+- [ ] Abrir com divisão que uma visão ou seção não permite, e pasta sem aviso do que se gravou pela memória (`cargo test` e caso `mapas`).
+- [ ] Páginas trazidas só quando usadas, e a exceção quando o disco falha (caso `demanda`).
 - [ ] Fontes conferidas e spec revisada por uma pessoa.
 
 ## Revisão

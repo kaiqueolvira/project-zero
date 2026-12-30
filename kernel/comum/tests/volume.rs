@@ -529,6 +529,14 @@ fn arquivo_mapeado() {
         a.segurar(no);
         assert_eq!((a.definir_tamanho(h, 4999), a.definir_tamanho(h, 9000)), (Err(Falha::Mapeado), Ok(())));
         assert_eq!(a.abrir("\\x", tudo, 7, Disposicao::CriarSempre, 0), Err(Falha::Mapeado));
+        // Gravar pela memória não avisa a pasta, nem ao fechar.
+        let (pasta, _) = a.abrir("\\", le, 7, Disposicao::AbrirExistente, 0x0200_0000).unwrap();
+        a.vigiar(pasta, 4096, 0x17f, true).unwrap();
+        let (outro, _) = a.abrir("\\x", tudo, 7, Disposicao::AbrirExistente, 0).unwrap();
+        a.v.gravar(no, 10, &[1, 2, 3]).unwrap();
+        a.fechar(outro).unwrap();
+        assert_eq!((a.avisos_prontos(pasta, 4096), a.colher_avisos(pasta, 4096)), (0, Ok(None)));
+        a.fechar(pasta).unwrap();
         // Some da pasta, mas continua servindo a quem o mapeou.
         a.excluir("\\x", false).unwrap();
         a.fechar(h).unwrap();
@@ -554,6 +562,16 @@ fn arquivo_mapeado() {
         a.fechar(n).unwrap();
         assert_eq!(a.mover("\\y", "\\x", true), Err(Falha::AcessoNegado));
         a.fechar(h).unwrap();
+        // Quem pode gravar pela memória conta como quem grava; só para atributos ninguém disputa.
+        a.pela_memoria.insert(no);
+        let mut abrir = |acesso, divide| {
+            let r = a.abrir("\\x", acesso, divide, Disposicao::AbrirExistente, 0);
+            r.map(|(h, _)| a.fechar(h).unwrap())
+        };
+        for acesso in [le, 0x4000_0000, tudo, 0x1_0000] {
+            assert_eq!((abrir(acesso, 5), abrir(acesso, 7)), (Err(Falha::EmUso), Ok(())), "{acesso:#x}");
+        }
+        assert_eq!(abrir(0x80, 0), Ok(()));
         a.mover("\\y", "\\x", true).unwrap();
         let mut b = [0; 5];
         assert_eq!((a.v.ler(no, 0, &mut b), &b), (Ok(5), b"velho"));

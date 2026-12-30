@@ -9,7 +9,9 @@
 use crate::celula::Celula;
 use crate::processos::{self, com, Exec};
 use crate::disco::{self, Disco, Pedido as AoDisco};
+use crate::espaco::Falta;
 use crate::{despejo, diga, energia, mapeados, memoria, rastro, relogio, trava, usb};
+use alloc::boxed::Box;
 use alloc::collections::{BTreeMap, VecDeque};
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -19,6 +21,7 @@ use basculante_comum::estado::{Erro, Id, Tipo, TEMPO_ESGOTADO};
 use basculante_comum::rastro::FALHA_DE_DISCO;
 use basculante_comum::registro::disco::Guarda;
 use basculante_comum::registro::Registro;
+use basculante_comum::regioes::Acesso;
 use basculante_comum::volume::{Falha, Formato, Volume};
 
 /// Leituras e gravações andam aos pedaços, para o cancelamento valer logo.
@@ -34,6 +37,8 @@ pub const NA_POSICAO: u64 = u64::MAX - 1;
 
 // Códigos de erro públicos do Windows.
 const SEM_ACESSO_A_MEMORIA: u32 = 998;
+/// `ERROR_SWAPERROR`: o disco não entregou uma página da memória do programa.
+const PAGINA_NAO_VEIO: u32 = 999;
 const CABE_POUCO: u32 = 122;
 pub const CANCELADO: u32 = 995;
 pub const PENDENTE: u32 = 997;
@@ -75,6 +80,8 @@ pub enum Op {
     Descarregar,
     /// Seções ligadas a arquivos.
     Mapa(mapeados::Op),
+    /// Entregar um resultado cujo lugar é uma página de arquivo que não está na memória.
+    Entregar(Box<Pedido>, u32, u64),
     /// Falta memória: o cache deve encolher.
     Aperto,
     /// Um disco USB ficou pronto, ou saiu o que tinha este número de série.
@@ -201,11 +208,30 @@ impl Exec {
 
     /// Entrega o resultado ao programa e esquece o pedido.
     fn entregar(&mut self, p: Pedido, codigo: u32, n: u64) {
+        if self.por_resultado(&p, codigo, n).is_some() {
+            // Só a dona dos volumes pode trazer o lugar dele.
+            self.mandar(Op::Entregar(Box::new(p), codigo, n), 0);
+        } else {
+            self.concluir(p);
+        }
+    }
+
+    /// Põe o resultado na memória do programa, ou diz o que falta para isso.
+    fn por_resultado(&mut self, p: &Pedido, codigo: u32, n: u64) -> Option<Falta> {
         // O programa pode ter acabado ou liberado a memória; nesse caso ninguém vai olhar.
         let mut b = [0; 16];
         b[..8].copy_from_slice(&u64::from(codigo).to_le_bytes());
         b[8..].copy_from_slice(&n.to_le_bytes());
-        let _ = self.copiar_ao_usuario(p.processo, p.sobreposto, &b);
+        // Pode correr no meio de uma chamada de outra thread: a falta dela fica como estava.
+        let dela = self.tirar_falta();
+        let r = self.copiar_ao_usuario(p.processo, p.sobreposto, &b).err().and_then(|_| self.tirar_falta());
+        if let (Some(f), Some(t)) = (dela, self.estado.atual()) {
+            self.faltas.insert(t, f);
+        }
+        r
+    }
+
+    fn concluir(&mut self, p: Pedido) {
         let _ = self.estado.mudar_evento(if p.evento != 0 { p.evento } else { p.objeto }, true);
         self.largar(p);
     }
@@ -436,6 +462,13 @@ struct Removivel {
 /// Marca os números de arquivos abertos que não são do volume do sistema.
 const DE_FORA: u32 = 1 << 31;
 
+/// O que a dona dos volumes usa enquanto atende um pedido.
+struct Trabalho {
+    buf: Vec<u8>,
+    /// Começo e quanto já foi de uma leitura ou gravação que parou para trazer uma página.
+    andamento: Option<(u64, u64)>,
+}
+
 struct Volumes {
     /// O C: e o registro, ou o erro de quem tentar usá-lo.
     sistema: Result<(Arq, Option<Guarda>), u32>,
@@ -499,6 +532,14 @@ impl Volumes {
 
     /// Um pedido sobre o conteúdo mapeado de um arquivo. O arquivo já pode estar fechado.
     fn no_mapa(&mut self, id: u64, p: &Pedido, op: &mapeados::Op) -> Result<u64, u32> {
+        if let mapeados::Op::Aliviar = op {
+            return mapeados::aliviar(|| {
+                if let Ok((a, _)) = &mut self.sistema {
+                    _ = mapeados::igualar_todos(a);
+                }
+                self.outros.values_mut().for_each(|o| _ = mapeados::igualar_todos(&mut o.a));
+            });
+        }
         let (marca, aberto) = if p.aberto & DE_FORA != 0 {
             *self.de_fora.get(&p.aberto).ok_or(DESLIGADO)?
         } else if p.aberto != 0 {
@@ -506,7 +547,7 @@ impl Volumes {
         } else {
             match mapeados::volume(op) {
                 Some(m) => (m, 0),
-                None => return Ok(0),
+                None => return mapeados::sem_conteudo(op),
             }
         };
         let a = match &mut self.sistema {
@@ -519,7 +560,41 @@ impl Volumes {
         }
     }
 
-    fn atender(&mut self, id: u64, p: &Pedido, buf: &mut [u8]) -> Result<u64, u32> {
+    /// Traz uma página que faltou à própria dona dos volumes.
+    fn buscar(&mut self, id: u64, f: Falta) -> Result<(), u32> {
+        self.no_mapa(id, &Pedido::novo(Op::Descarregar), &mapeados::para(f)).map(|_| ())
+    }
+
+    /// Entrega um resultado que esperava pelo lugar dele.
+    fn entregar(&mut self, p: Pedido, codigo: u32, n: u64) {
+        while let Some(f) = com(|x| x.por_resultado(&p, codigo, n)) {
+            if self.buscar(0, f).is_err() {
+                break;
+            }
+        }
+        com(|x| x.concluir(p));
+    }
+
+    /// A memória do programa pode ser uma visão com páginas por trazer: o pedido segue de onde parou.
+    fn atender(&mut self, id: u64, p: &Pedido, t: &mut Trabalho) -> Result<u64, u32> {
+        // Um pedaço cabe em bem menos voltas; mais que isso, as páginas saem tão rápido quanto vêm.
+        const VOLTAS: u32 = 64;
+        t.andamento = None;
+        let mut voltas = 0;
+        loop {
+            let antes = t.andamento;
+            let r = self.tentar(id, p, t);
+            let Some(f) = com(|x| x.tirar_falta()).filter(|_| r.is_err()) else { return r };
+            self.buscar(id, f).map_err(|e| if matches!(e, CANCELADO | mapeados::FALTA_COMPROMISSO) { e } else { PAGINA_NAO_VEIO })?;
+            voltas = if t.andamento == antes { voltas + 1 } else { 0 };
+            if voltas > VOLTAS {
+                return Err(mapeados::FALTA_COMPROMISSO);
+            }
+            processos::respirar();
+        }
+    }
+
+    fn tentar(&mut self, id: u64, p: &Pedido, t: &mut Trabalho) -> Result<u64, u32> {
         if let Op::Mapa(m) = &p.op {
             return self.no_mapa(id, p, m);
         }
@@ -542,7 +617,7 @@ impl Volumes {
             }
             let (serie, proximo, de_fora) = (o.serie, &mut self.proximo, &mut self.de_fora);
             let mut novo = None;
-            let r = atender(&mut o.a, &mut None, id, p, buf, &mut |n| {
+            let r = atender(&mut o.a, &mut None, id, p, t, &mut |n| {
                 *proximo = proximo.wrapping_add(1) | DE_FORA;
                 de_fora.insert(*proximo, (serie, n));
                 novo = Some(*proximo);
@@ -560,7 +635,7 @@ impl Volumes {
             }
             let o = self.outros.values_mut().find(|o| o.serie == serie).ok_or(DESLIGADO)?;
             let p = Pedido { op: p.op.copiar(), aberto, ..*p };
-            return atender(&mut o.a, &mut None, id, &p, buf, &mut |n| n);
+            return atender(&mut o.a, &mut None, id, &p, t, &mut |n| n);
         }
         match (&mut self.sistema, &p.op) {
             (_, Op::NoCaminho { qual: 7, .. }) => Err(EM_USO),
@@ -568,7 +643,7 @@ impl Volumes {
                 if let Op::Desligar(_) = op {
                     self.outros.values_mut().for_each(|o| _ = mapeados::igualar_todos(&mut o.a).and(o.a.v.descarregar()));
                 }
-                atender(a, g, id, p, buf, &mut |n| n)
+                atender(a, g, id, p, t, &mut |n| n)
             }
             (Err(_), Op::Desligar(c)) => {
                 let certo = self
@@ -620,7 +695,7 @@ extern "C" fn trabalhar() -> ! {
         proximo: 0,
     };
     volumes.anotar_letras();
-    let mut buf = alloc::vec![0; PEDACO];
+    let mut trabalho = Trabalho { buf: alloc::vec![0; PEDACO], andamento: None };
     let mut suja_desde = None;
     // Onde terminou a última leitura de cada arquivo.
     let mut leituras: BTreeMap<u32, u64> = BTreeMap::new();
@@ -657,6 +732,14 @@ extern "C" fn trabalhar() -> ! {
             Some((Pedido { op, ..*p }, id))
         });
         let Some((p, id)) = achado else { continue };
+        let p = match p {
+            Pedido { op: Op::Entregar(q, codigo, n), .. } => {
+                volumes.entregar(*q, codigo, n);
+                com(|x| x.terminar(id, Ok(0)));
+                continue;
+            }
+            p => p,
+        };
         let agora = relogio::hora();
         if let Ok((a, _)) = &mut volumes.sistema {
             a.v.agora = agora;
@@ -698,7 +781,7 @@ extern "C" fn trabalhar() -> ! {
                 volumes.outros.values_mut().for_each(|o| o.a.soltar_do_processo(quem));
                 Ok(0)
             }
-            _ => volumes.atender(id, &p, &mut buf),
+            _ => volumes.atender(id, &p, &mut trabalho),
         };
         if !matches!(p.op, Op::Aperto) {
             if let Ok((a, _)) = &mut volumes.sistema {
@@ -722,7 +805,7 @@ extern "C" fn trabalhar() -> ! {
                 if !com(|x| x.vivo(*id)) {
                     return false;
                 }
-                let r = volumes.atender(*id, p, &mut buf);
+                let r = volumes.atender(*id, p, &mut trabalho);
                 let continua = r == Err(ESPERAR);
                 if !continua {
                     com(|x| x.terminar(*id, r));
@@ -830,12 +913,13 @@ fn descarregar(a: &mut Arq, g: &mut Option<Guarda>) -> Result<(), Falha> {
 
 /// `numerar` dá ao arquivo aberto o número que o programa vai usar.
 fn atender(
-    a: &mut Arq, g: &mut Option<Guarda>, id: u64, p: &Pedido, buf: &mut [u8], numerar: &mut dyn FnMut(u32) -> u32,
+    a: &mut Arq, g: &mut Option<Guarda>, id: u64, p: &Pedido, t: &mut Trabalho, numerar: &mut dyn FnMut(u32) -> u32,
 ) -> Result<u64, u32> {
     let codigo = Falha::codigo;
     a.quem = p.processo;
     match &p.op {
         Op::Abrir { caminho, acesso, compartilha, disposicao, opcoes, herda } => {
+            mapeados::acertar_divisao(a);
             let (aberto, existia) = a.abrir(separar(caminho).1, *acesso, *compartilha, *disposicao, *opcoes).map_err(codigo)?;
             // Pode ser mais do que o pedido: excluir ao fechar já dá direito de excluir.
             let acesso = a.acesso(aberto).map_err(codigo)?;
@@ -859,8 +943,8 @@ fn atender(
                 }
             }
         }
-        Op::Ler => ler(a, id, p, buf),
-        Op::Gravar => gravar(a, id, p, buf),
+        Op::Ler => ler(a, id, p, t),
+        Op::Gravar => gravar(a, id, p, t),
         // Travar e responder são um passo só: um pedido cancelado não deixa trava para trás.
         Op::Travar { exclusiva, espera } => com(|x| {
             if !x.vivo(id) {
@@ -882,6 +966,9 @@ fn atender(
                 if !x.vivo(id) {
                     return Err(CANCELADO);
                 }
+                // Com o lugar já pronto, o que for colhido chega.
+                let n = a.avisos_prontos(p.aberto, p.n as usize);
+                x.preparar(p.processo, p.onde, n, Acesso::Gravar).map_err(|_| SEM_ACESSO_A_MEMORIA)?;
                 let b = a.colher_avisos(p.aberto, p.n as usize).map_err(codigo)?.ok_or(ESPERAR)?;
                 x.copiar_ao_usuario(p.processo, p.onde, &b).map_err(|_| SEM_ACESSO_A_MEMORIA)?;
                 x.terminar(id, Ok(b.len() as u64));
@@ -939,7 +1026,7 @@ fn atender(
         Op::Fechar => a.fechar(p.aberto).map(|_| 0).map_err(codigo),
         Op::Descarregar => descarregar(a, g).map(|_| 0).map_err(codigo),
         // Vai junto com o resto, daqui a pouco.
-        Op::Aperto | Op::Registro | Op::Chegou | Op::Saiu(_) | Op::Energia(_) | Op::FimDoProcesso(_) | Op::Mapa(_) => Ok(0),
+        Op::Entregar(..) | Op::Aperto | Op::Registro | Op::Chegou | Op::Saiu(_) | Op::Energia(_) | Op::FimDoProcesso(_) | Op::Mapa(_) => Ok(0),
         Op::Desligar(c) => {
             let certo = descarregar(a, g).is_ok();
             let n = a.v.contas();
@@ -949,14 +1036,18 @@ fn atender(
     }
 }
 
-fn ler(a: &mut Arq, id: u64, p: &Pedido, buf: &mut [u8]) -> Result<u64, u32> {
+fn ler(a: &mut Arq, id: u64, p: &Pedido, t: &mut Trabalho) -> Result<u64, u32> {
     let na_posicao = p.pos == NA_POSICAO;
-    let pos = if na_posicao { a.posicao(p.aberto).map_err(Falha::codigo)? } else { p.pos };
+    let (pos, mut feito) = match t.andamento {
+        Some(v) => v,
+        None => (if na_posicao { a.posicao(p.aberto).map_err(Falha::codigo)? } else { p.pos }, 0),
+    };
     a.alinhado(p.aberto, pos, p.n).map_err(Falha::codigo)?;
     a.conferir_partes(p.aberto, pos, p.n, false).map_err(Falha::codigo)?;
     mapeados::igualar(a, p.aberto, pos, p.n).map_err(Falha::codigo)?;
-    let mut feito = 0;
+    let buf = &mut t.buf;
     loop {
+        t.andamento = Some((pos, feito));
         let m = (p.n - feito).min(PEDACO as u64) as usize;
         let k = match a.ler(p.aberto, pos.saturating_add(feito), &mut buf[..m]) {
             Ok(k) => k,
@@ -980,16 +1071,22 @@ fn ler(a: &mut Arq, id: u64, p: &Pedido, buf: &mut [u8]) -> Result<u64, u32> {
     Ok(feito)
 }
 
-fn gravar(a: &mut Arq, id: u64, p: &Pedido, buf: &mut [u8]) -> Result<u64, u32> {
-    let pedida = if p.pos == NA_POSICAO { a.posicao(p.aberto).map_err(Falha::codigo)? } else { p.pos };
-    let pos = a.onde_gravar(p.aberto, pedida).map_err(Falha::codigo)?;
+fn gravar(a: &mut Arq, id: u64, p: &Pedido, t: &mut Trabalho) -> Result<u64, u32> {
+    let (pos, mut feito) = match t.andamento {
+        Some(v) => v,
+        None => {
+            let pedida = if p.pos == NA_POSICAO { a.posicao(p.aberto).map_err(Falha::codigo)? } else { p.pos };
+            (a.onde_gravar(p.aberto, pedida).map_err(Falha::codigo)?, 0)
+        }
+    };
     a.alinhado(p.aberto, pos, p.n).map_err(Falha::codigo)?;
     // Uma parte travada recusa a gravação inteira, não só o pedaço que ela toca.
     a.conferir_partes(p.aberto, pos, p.n, true).map_err(Falha::codigo)?;
     a.caber(p.aberto, pos.saturating_add(p.n)).map_err(Falha::codigo)?;
     mapeados::igualar(a, p.aberto, pos, p.n).map_err(Falha::codigo)?;
-    let mut feito = 0;
+    let buf = &mut t.buf;
     loop {
+        t.andamento = Some((pos, feito));
         let m = (p.n - feito).min(PEDACO as u64) as usize;
         com(|x| {
             if !x.vivo(id) {

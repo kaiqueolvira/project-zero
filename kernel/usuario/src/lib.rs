@@ -279,7 +279,8 @@ pub fn sistema(qual: u64) -> i64 {
 #[repr(C)]
 pub struct Falha {
     pub codigo: u32,
-    _reservado: u32,
+    /// Com a falta de uma página de arquivo, o erro do disco.
+    pub motivo: u32,
     pub instrucao: u64,
     /// 0 leitura, 1 gravação, 8 execução.
     pub acesso: u64,

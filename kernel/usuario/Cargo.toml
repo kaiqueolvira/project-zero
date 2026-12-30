@@ -26,6 +26,11 @@ path = "src/bin/mapas.rs"
 test = false
 
 [[bin]]
+name = "demanda"
+path = "src/bin/demanda.rs"
+test = false
+
+[[bin]]
 name = "duplas"
 path = "src/bin/duplas.rs"
 test = false

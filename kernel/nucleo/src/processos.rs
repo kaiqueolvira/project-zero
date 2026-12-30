@@ -3,7 +3,7 @@
 use crate::arquivos::Fila;
 use crate::registro::NoKernel;
 use crate::celula::Celula;
-use crate::espaco::{Espaco, Paginas};
+use crate::espaco::{Espaco, Falta, Paginas};
 use crate::interrupcoes::{self, indice, Quadro};
 use crate::memoria::{self, FIM_DO_USUARIO, INICIO_DO_USUARIO, PILHAS};
 use crate::{cpu, diga, rastro, relogio, trava};
@@ -67,6 +67,8 @@ pub struct Exec {
     pub toques: FilaDeToques,
     /// Só existe se há um disco com volume de arquivos.
     pub arquivos: Option<Fila>,
+    /// Por thread, a página de arquivo que faltou à última cópia dela.
+    pub faltas: BTreeMap<Id, Falta>,
     pub registro: NoKernel,
     pub rede: crate::rede::NoKernel,
 }
@@ -207,6 +209,7 @@ pub fn iniciar(modulos: &'static [Modulo], teste: bool) {
             sinal_toques,
             toques: FilaDeToques::default(),
             arquivos: None,
+            faltas: BTreeMap::new(),
             registro,
             rede,
         })
@@ -508,6 +511,7 @@ pub fn recolher() {
             rastro::anotar(ACABOU_THREAD, p, t.into(), 0);
             x.cancelar_da_thread(t);
             x.no_registro(|r| r.thread_acabou(t));
+            x.faltas.remove(&t);
             let c = x.contextos.remove(&t).expect("contexto de thread encerrada");
             x.vagas.push(c.topo);
             // Se o processo também acabou, a pilha vai junto com o resto.

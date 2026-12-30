@@ -88,6 +88,11 @@ impl Avisos {
         });
     }
 
+    /// Quantos bytes `colher` daria agora.
+    pub fn prontos(&self, aberto: u32, cabe: usize) -> usize {
+        self.0.get(&aberto).filter(|v| !v.acabou && !v.estourou).map_or(0, |v| v.itens.len()).min(cabe)
+    }
+
     /// O que juntou, se há algo a dizer. Vazio: mudou mais do que cabia. Erro: a pasta foi removida.
     pub fn colher(&mut self, aberto: u32, cabe: usize) -> Result<Option<Vec<u8>>, Removida> {
         let Some(v) = self.0.get_mut(&aberto) else { return Ok(None) };

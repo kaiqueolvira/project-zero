@@ -3,7 +3,9 @@
 use crate::cpu;
 use crate::interrupcoes::{Quadro, CODIGO_USUARIO, DADOS_USUARIO, VETOR_PARADA};
 use crate::memoria::FIM_DO_USUARIO;
-use crate::processos::{self, agendar, Exec};
+use crate::espaco::{Falta, Parada};
+use crate::mapeados::{self, FALTA_COMPROMISSO};
+use crate::processos::{self, agendar, com, Exec};
 use basculante_comum::estado::Erro;
 use basculante_comum::falhas::{self, da_excecao, Registradores};
 use basculante_comum::regioes::Acesso;
@@ -14,7 +16,8 @@ use basculante_comum::regioes::Acesso;
 #[derive(Clone, Copy)]
 pub struct Registro {
     codigo: u32,
-    _reservado: u32,
+    /// Com a falta de uma página de arquivo, o erro do disco (código do Windows); senão, zero.
+    motivo: u32,
     /// Instrução que falhou.
     instrucao: u64,
     /// Só para falhas de acesso: 0 leitura, 1 gravação, 8 execução; e o endereço.
@@ -31,26 +34,51 @@ pub fn tratar(q: &mut Quadro) {
     let vetor = q.vetor as u8;
     let endereco = if vetor == 14 { cpu::endereco_da_falha() } else { u64::MAX };
     let (sse, x87) = if matches!(vetor, 16 | 19) { cpu::erros_de_conta() } else { (0, 0) };
-    let sobrou = processos::com(|x| resolver(x, q, vetor, endereco, sse, x87));
-    if !sobrou {
-        agendar();
-        unreachable!("a thread encerrada voltou a rodar");
-    }
-}
-
-/// Falso se o processo foi encerrado.
-fn resolver(x: &mut Exec, q: &mut Quadro, vetor: u8, endereco: u64, sse: u32, x87: u32) -> bool {
-    let (_, p) = x.quem();
     let acesso = match q.erro {
         e if vetor == 14 && e & 16 != 0 => Acesso::Executar,
         e if vetor == 14 && e & 2 != 0 => Acesso::Gravar,
         _ => Acesso::Ler,
     };
-    let codigo = match vetor {
-        14 => match x.tocar(p, x.pilha_atual(), endereco, acesso) {
-            Ok(()) => return true,
-            Err(c) => c,
-        },
+    let falha = loop {
+        match com(|x| examinar(x, q, vetor, endereco, acesso, sse, x87)) {
+            Ok(()) => return,
+            Err(Parada::Codigo(c)) => break (c, 0),
+            Err(Parada::Falta(f)) => match mapeados::buscar(f) {
+                Ok(()) => {}
+                Err(e) if e == FALTA_COMPROMISSO || matches!(f, Falta::Lugar) => break (falhas::SEM_MEMORIA, 0),
+                Err(e) => break (falhas::PAGINA_NAO_VEIO, e),
+            },
+        }
+    };
+    // O aviso de parada aponta para a própria instrução, como no Windows.
+    if vetor == 3 {
+        q.rip -= 1;
+    }
+    let onde = if vetor == 14 { endereco } else { 0 };
+    let mut tentar = true;
+    loop {
+        match com(|x| responder(x, q, falha, acesso, endereco, onde, tentar)) {
+            Resposta::Seguir => return,
+            Resposta::Encerrado => break,
+            // A própria pilha do programa pode estar em uma visão.
+            Resposta::Falta(f) => tentar = mapeados::buscar(f).is_ok(),
+        }
+    }
+    agendar();
+    unreachable!("a thread encerrada voltou a rodar");
+}
+
+enum Resposta {
+    Seguir,
+    Encerrado,
+    Falta(Falta),
+}
+
+/// Resolve a falha em silêncio, ou diz qual é ou o que falta para resolvê-la.
+fn examinar(x: &mut Exec, q: &Quadro, vetor: u8, endereco: u64, acesso: Acesso, sse: u32, x87: u32) -> Result<(), Parada> {
+    let (_, p) = x.quem();
+    Err(Parada::Codigo(match vetor {
+        14 => return x.tocar(p, x.pilha_atual(), endereco, acesso),
         VETOR_PARADA => falhas::PARADA_PEDIDA,
         _ => {
             let mut b = [0; 15];
@@ -71,26 +99,32 @@ fn resolver(x: &mut Exec, q: &mut Quadro, vetor: u8, endereco: u64, sse: u32, x8
             };
             da_excecao(vetor, &b[..n.unwrap_or(0)], &r, ler, sse, x87)
         }
-    };
-    // O aviso de parada aponta para a própria instrução, como no Windows.
-    if vetor == 3 {
-        q.rip -= 1;
-    }
-    let tratador = x.espacos.get(&p).map_or(0, |e| e.tratador);
-    // Falta de memória e parada pedida não têm conversa.
-    let fatal = matches!(codigo, falhas::PARADA_PEDIDA | falhas::SEM_MEMORIA);
-    if fatal || tratador == 0 || entregar(x, q, tratador, codigo, acesso, endereco).is_err() {
-        x.encerrar_por_falha(codigo, q.rip, if vetor == 14 { endereco } else { 0 });
-        return false;
-    }
-    true
+    }))
 }
 
-fn entregar(x: &mut Exec, q: &mut Quadro, tratador: u64, codigo: u32, acesso: Acesso, endereco: u64) -> Result<(), Erro> {
+/// Entrega a falha ao programa, se ele quer e se dá (`tentar`), ou o encerra.
+fn responder(x: &mut Exec, q: &mut Quadro, falha: (u32, u32), acesso: Acesso, endereco: u64, onde: u64, tentar: bool) -> Resposta {
+    let (_, p) = x.quem();
+    let tratador = x.espacos.get(&p).map_or(0, |e| e.tratador);
+    // Falta de memória e parada pedida não têm conversa.
+    let fatal = matches!(falha.0, falhas::PARADA_PEDIDA | falhas::SEM_MEMORIA);
+    if !fatal && tratador != 0 && tentar {
+        if entregar(x, q, tratador, falha, acesso, endereco).is_ok() {
+            return Resposta::Seguir;
+        }
+        if let Some(f) = x.tirar_falta() {
+            return Resposta::Falta(f);
+        }
+    }
+    x.encerrar_por_falha(falha.0, q.rip, onde);
+    Resposta::Encerrado
+}
+
+fn entregar(x: &mut Exec, q: &mut Quadro, tratador: u64, (codigo, motivo): (u32, u32), acesso: Acesso, endereco: u64) -> Result<(), Erro> {
     let (_, p) = x.quem();
     let r = Registro {
         codigo,
-        _reservado: 0,
+        motivo,
         instrucao: q.rip,
         acesso: match acesso {
             Acesso::Ler => 0,
