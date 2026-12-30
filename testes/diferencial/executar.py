@@ -35,7 +35,7 @@ TODOS += ("paginas:maus", *(f"paginas:tudo:{v}" for v in range(4)), "paginas:sor
 TODOS += ("idiomas:maus", "idiomas:tela", "idiomas:listas", "idiomas:codigos", *(f"idiomas:nomes:{v}" for v in range(8)), "idiomas:nomes:3:409", *(f"idiomas:sorteio:{v}" for v in range(1, 7)), "idiomas:sorteio:7:409")
 TODOS += ("moldes:maus", "moldes:bytes", *(f"moldes:calendarios:{v}" for v in range(8)), *(f"moldes:{g}:{v}" for g in ("datas", "horas", "duracoes", "numeros", "listas") for v in range(1, 5)))
 TODOS += (*(f"lugares:{v}" for v in "maus tudo grupos versoes opcoes linguas".split()), *(f"lugares:sorteio:{v}" for v in range(1, 5)))
-TODOS += ("utilitarios", "utilitarios:pastas", "utilitarios:pares", "utilitarios:trocas", "computador:nomes", "computador:longos", "computador:volume", "atributos", "copia")
+TODOS += ("utilitarios", "utilitarios:pastas", "utilitarios:pares", "utilitarios:trocas", "utilitarios:mostras", "utilitarios:copias", "computador:nomes", "computador:longos", "computador:volume", "atributos", "copia")
 NO_TERMINAL = RAIZ / "testes/diferencial/terminal.py"
 ESCOLHIDOS = [t for p in PEDIDOS for t in ([t for t in TODOS if p in (t, t.split(":")[0])] or [p])] if PEDIDOS else TODOS
 ESCOLHIDOS = [t for t in ESCOLHIDOS if t != "registro_nosso"]  # não tem o que comparar no Windows
@@ -126,7 +126,7 @@ def main():
         for p, f in pedidos.items(): c, s, e = f.result(); print(f"=== {p}: código {c:#x}\n{s.decode(errors='replace')}{e.decode(errors='replace')}")
         return
     for _ in range(5):  # com pouca memória, a máquina virtual demora ou desiste de ligar
-        r = rodar(["wsl", "-d", DISTRO, "-u", "root", "--cd", "/", "-e", "sh", "-c", 'mkdir -p /root/system32 && install -m 755 "$0" "$1" && shift && install -m 644 -t /root/system32 "$@" && mv /root/system32/tree.exe /root/system32/tree.com', no_linux(binario), NOSSO, *dlls], 400)
+        r = rodar(["wsl", "-d", DISTRO, "-u", "root", "--cd", "/", "-e", "sh", "-c", 'mkdir -p /root/system32 && install -m 755 "$0" "$1" && shift && install -m 644 -t /root/system32 "$@" && for n in tree more; do mv /root/system32/$n.exe /root/system32/$n.com; done', no_linux(binario), NOSSO, *dlls], 400)
         if r[0] == 0: break
     else: sys.exit(f"não consegui preparar o Linux: {(r[1] + r[2]).decode(errors="replace")}")
     falhas = 0

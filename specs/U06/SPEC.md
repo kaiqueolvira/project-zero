@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | rascunho, cinco etapas implementadas (`find` e `sort`; `where` e `hostname`; `attrib` e `tree`; `comp` e `fc`; `replace` e `timeout`); código em `sistema/utilitarios/` |
+| Estado | rascunho, cinco etapas implementadas (`find` e `sort`; `where` e `hostname`; `attrib` e `tree`; `comp` e `fc`; `replace` e `timeout`) e uma sexta em andamento, ainda não provada (`more` e `xcopy`); código em `sistema/utilitarios/` |
 | Analista | sessão assistida por IA, 24/12/2026 |
 | Revisor | pendente |
 | Exceção da seção 4 usada? | não |
@@ -158,6 +158,33 @@ Dar os programas pequenos que os scripts chamam pelo nome, com a mesma saída e 
 - **R110** Se a entrada não é o teclado, recusa com código 1, mas só depois de conferir a linha de comando.
 - **R111** Mostra a contagem no mesmo lugar, alinhada à direita, pelo segundo do relógio: a espera de `N` segundos leva entre `N−1` e `N`. Uma tecla apertada, inclusive as que não têm letra, encerra com código 0; soltar uma tecla não conta, nem as que vieram antes. Com `/nobreak` nenhuma encerra. −1 espera uma tecla sem prazo.
 
+## more
+- **R112** As opções `/c /e /p /s` podem vir coladas numa só; `/tN` encerra a sua, e uma `/` em qualquer lugar fora de aspas começa outra. Só espaço e tabulação separam os nomes. `-s` é nome de arquivo. Aspas sem par dão código 1.
+- **R113** Uma opção desconhecida, repetida ou entre aspas é citada na saída comum, com código 0, antes de abrir qualquer arquivo e antes da ajuda. Da repetida só se cita a letra.
+- **R114** A variável `MORE` é lida antes, com as mesmas regras, mas só aceita opções e um `+N`. Repetir nela e na linha de comando não é erro; a linha de comando vence.
+- **R115** `+N` pula as `N` primeiras linhas do primeiro arquivo, antes de `/s`; um segundo `+N`, ou um número que não se entende, é nome de arquivo. Um `N` negativo pula tudo. No número só pode haver algarismos e sinais; vale o que há até o segundo sinal (`+2-3` é 2, `+-` é 0). O mesmo vale em `/tN`.
+- **R116** Uma linha acaba em LF ou em zero; um CR logo antes, ou no fim do texto, sai. A última linha sempre ganha CRLF. Um cano que acaba num fim de linha, ou vazio, mostra ainda uma linha vazia; um arquivo, mesmo desviado para a entrada, não.
+- **R117** O texto que começa por `FF FE`, ou que `IsTextUnicode` reconhece pela estatística ou pelos controles, é passado para a página do terminal; o resto vai byte a byte. Num arquivo vale o tamanho todo, e um byte sozinho no fim só abre uma linha. Num cano vale só a primeira leitura, de até 4.094 bytes: um zero entre as primeiras 256 letras impede o palpite e, com a marca, ela ganha no fim um zero (ou a metade que falta), que encerra ali a linha.
+- **R118** A tabulação vai até a próxima coluna múltipla de `N` (8 se não for dita, no máximo a largura menos um; com 0, some). A coluna conta bytes desde o começo da linha, mesmo os de controle. `/s` junta as linhas seguidas só de espaços e tabulações numa vazia.
+- **R119** Num terminal, a página tem uma linha a menos que a janela, e uma linha comprida vale quantas ocupar. O aviso só aparece se há mais a mostrar, com a porcentagem lida do arquivo, em bytes; da entrada padrão não há porcentagem. Fora de um terminal, a "tela" tem 65.535 colunas e 65.535 linhas.
+- **R120** Teclas: espaço mostra uma página, ENTER uma linha, `p` pede um número de linhas de tela, `f` passa ao próximo arquivo, `q` e CTRL+C saem com código 0, `=` mostra o número da linha do texto e `?` ou `h` lembra as teclas. Outra letra só repete o aviso; ESC e CTRL+ENTER, nem isso. O número pode ser corrigido; zero ou grande demais volta ao aviso. As teclas vêm do terminal mesmo com a entrada desviada.
+- **R121** Entre dois arquivos há sempre o aviso, com 100%, se o anterior mostrou algo; depois dele começa uma página inteira. Quem sai de um arquivo com `f` já não vê esse aviso. Só então o próximo arquivo é aberto: se falta, a queixa cita o caminho completo e o código é 1, sem ver os demais. Pastas e aparelhos são recusados.
+- **R122** `/c` limpa a tela no começo de cada página inteira. `/p` completa a página com linhas vazias a cada avanço de página (`0C`), e o que vem depois dele na linha, mesmo nada, ocupa uma linha nova; sem ela, ele sai como veio. `/e` não muda nada.
+
+## xcopy
+- **R123** As opções podem vir coladas numa só (`/se`), encostadas num nome (`o/s`) ou entre os nomes; só a última `/` da linha pertence ao nome. Uma opção repetida ou desconhecida dá código 4, menos `/y`, `/-y`, `/i` e `/-i` entre si: vale a última. Três nomes dão código 4 antes da ajuda, e nenhum, depois dela. `COPYCMD` só aceita `/y`.
+- **R124** `/d:m-d-a` aceita `-` e `/`, e o ano com dois algarismos: de 80 a 99 é 19xx. Vale a data de alteração na hora local. Sem data, só copia o que é mais novo que o do destino.
+- **R125** `/exclude:a+b` lê um texto por linha; fica de fora o caminho completo que contém um deles, sem contar maiúsculas. Uma lista que não abre dá código 4.
+- **R126** Copia os arquivos de uma pasta e depois as subpastas, pela ordem do sistema de arquivos. Ocultos e de sistema só com `/h`, inclusive as pastas. `/s` só cria as pastas em que algo entra; `/e`, todas; `/t` cria as que têm algum arquivo, seja qual for o modelo, e não copia nada.
+- **R127** Um destino que existe como pasta, ou acaba em `\`, é uma pasta. Se não existe, pergunta se é arquivo ou pasta; com `/i` e vários arquivos é pasta, e com `/-i` e um só é arquivo. Um nome que acaba em `/` sempre causa a pergunta. Se é um arquivo, todos vão para ele, um por cima do outro. Coringas no destino mudam os nomes como em R72, também nas subpastas.
+- **R128** Antes de trocar um arquivo pergunta sim, não ou todos, menos com `/y`. `/p` pergunta por arquivo, no lugar dessa. `/w` espera uma tecla. Cada resposta é uma letra só, repetida na saída com um fim de linha; outra letra repete a pergunta.
+- **R129** Quando um cano acaba, a última letra dada à mesma pergunta vale mais uma vez, em maiúscula; depois disso o programa sai com código 2, e em `/p` é um não. Num arquivo não há essa última vez. `/w` sem entrada sai com código 2 num cano, e segue num arquivo.
+- **R130** O arquivo copiado leva o conteúdo, a data e os atributos, mais o de arquivamento e menos o de só leitura, que `/k` mantém. As pastas recebem os atributos da de origem, mais o de arquivamento (menos com `/k`); a primeira, só se foi criada agora ou se a origem é uma pasta. Com `/u`, a pasta que já existia não muda. `/m` tira o arquivamento da origem.
+- **R131** Mostra o caminho de origem como foi escrito, com a unidade em maiúscula e as barras repetidas juntadas; com `/f`, os dois completos; com `/u`, o de origem completo. `/q` cala tudo isso. No fim diz quantos foram, ou, com `/l`, quantos seriam; `/t` não diz.
+- **R132** Um arquivo só de leitura no destino, sem `/r`, encerra tudo com código 4 e sem a contagem; com `/c`, segue. Origem e destino iguais, um destino dentro da origem com `/s` ou `/e`, e uma origem ausente dão código 4, depois da contagem. Um modelo com que nada combina é avisado no fim, com código 0, menos com `/e` ou `/l`.
+- **R133** Uma pasta de destino vazia para a qual nada foi, por recusa em `/p`, é apagada, mesmo que já existisse.
+- **R134** `/o` e `/x` pedem o privilégio de auditoria: sem ele, acesso negado e código 4, depois de `/w`.
+
 ## Experimentos
 - **E1** `find`: 164 linhas de comando fixas e, no último sorteio, 600 casos sorteados, metade deles só de aspas e opções embaralhadas. Zero diferenças de saída, código e nomes nas mensagens.
 - **E2** `sort`: 122 linhas fixas e 800 casos sorteados, com texto comum, UTF-16, acentos, zeros e bytes ao acaso. Zero diferenças, fora as de D4.
@@ -183,6 +210,8 @@ Dar os programas pequenos que os scripts chamam pelo nome, com a mesma saída e 
 - **D6** Nomes de arquivo com fluxo (`arquivo:fluxo`) são sempre dados como não achados nas consultas de atributos.
 - **D7** `tree ""` faz o do Windows cair com erro de acesso à memória; o nosso termina sem dizer nada.
 - **D8** O `fc` do Windows reserva de início a memória de todo o `/lbN` e, com um `N` enorme (perto de 77 milhões, ou menos com pouca memória livre), diz que ela falta. O nosso não reserva, e compara. Esses casos ficaram fora da lista.
+- **D9** (aberta) Com `/p`, no lugar do que vem depois do avanço de página na mesma linha, o `more` do Windows mostra lixo de memória: tantos caracteres quantos eram, mas outros a cada execução. O nosso mostra as letras certas. Caso: `more /p` com `abc<0C>def` e um espaço. Sem um valor fixo para copiar, fica para decidir o que comparar.
+- **D10** (aberta) O `xcopy` ainda difere em casos já medidos: `/n` nas pastas; `/w` antes da pergunta sobre o destino; `/t` com perguntas ou para dentro da origem; `/l` sobre o próprio arquivo; `/f` na pergunta sobre o destino; `/exclude` com `..` no caminho; quais pastas vazias são apagadas; e destinos inválidos, ou que já são um arquivo.
 
 ## Dúvidas abertas
 - `sort` com entrada maior que a memória pedida, em que o Windows usa arquivos temporários: a ordem dos iguais pode mudar. Medir com arquivos de centenas de megabytes.
@@ -195,6 +224,8 @@ Dar os programas pequenos que os scripts chamam pelo nome, com a mesma saída e 
 - [x] `where` e `hostname` com a mesma saída e o mesmo código, no Windows e no nosso carregador.
 - [x] `attrib` e `tree` com a mesma saída e o mesmo efeito, no Windows e no nosso carregador.
 - [x] `comp` e `fc` com a mesma saída e o mesmo código, no Windows e no nosso carregador.
+- [x] `replace` e `timeout`, com a mesma saída e o mesmo código, no Windows e no nosso carregador.
+- [ ] `more` e `xcopy`, com a mesma saída, o mesmo código e o mesmo efeito, no Windows e no nosso carregador.
 - [ ] Os demais utilitários da parte.
 
 ## Revisão

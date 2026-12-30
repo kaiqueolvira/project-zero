@@ -1,0 +1,335 @@
+more l
+more c
+more t
+more lf
+more cr
+more nul
+more ff
+more v
+more z
+more e
+more u
+more u2
+more u8
+more alto
+more ctl
+more longa
+more "um nome"
+more so_nl
+more sem
+more nada
+more nada.x l
+more 
+more /s e
+more /e /s e
+more /S e
+more /c l
+more /p l
+more /t4 t
+more /t1 t
+more /t0 t
+more /t t
+more /t9 t
+more /t100 t
+more /t-1 t
+more /t4x t
+more /tx t
+more /e /t4 t
+more -s e
+more -t4 t
+more +3 l
+more +0 l
+more +1 l
+more +7 l
+more +8 l
+more +99 l
+more +x l
+more + l
+more +3x l
+more +-2 l
+more /x l
+more /e l
+more /e
+more /e /x l
+more /s/t2 e
+more /s/e e
+more /es e
+more /se e
+more l /s
+more e /s
+more e +2
+more +2 +3 l
+more l +3
+more /?
+more /? l
+more l /?
+more -? 
+more /h
+more /
+more - l
+more /e /e l
+more l/s
+more e/s
+more *.zzz
+more ..
+more .
+more /e +2 /s e
+more /s +2 e
+more /s +3 e
+more /t4 /t2 t
+more con
+more l,c
+more l;c
+more l=c
+more //
+more /ee l
+more /cc l
+more /a
+more /n
+more /r
+more /1
+more "/s" e
+more "e" /s
+more sem +1
+more +2 c
+more +2 /s e
+more /s /s e
+more tab
+more impar
+more marca
+more marca1
+more nada_u
+more be
+more enorme
+more enche
+more unul
+more dois
+more a_n
+more a_r
+more grande
+more grande_u
+more meio_u
+more sp
+more /s sp
+more /xyz l
+more /x /?
+more /? /x
+more l /x
+more nada /x
+more nada /?
+more /hx
+more /help
+more /?x
+more /s? l
+more /t4/s e
+more /t4s e
+more /t 4 t
+more +2/s e
+more +2x /s e
+more /e+2 e
+more /s+2 e
+more /s +2 +2 e
+more /t99999999999 v
+more /t65536 t
+more /t70000 v
+more +99999999999 l
+more +65536 l
+more + 3 l
+more ++3 l
+more +3
+more nada nada2
+more nada l
+more pasta
+more pasta\
+more pasta\*
+more l.
+more L
+more "l
+more ""
+more "" l
+more /c/p/s/e e
+more /C /P /S /E e
+more /T4 t
+more /t04 t
+more /t+4 t
+more /t4. t
+more /t4,s t
+more /s,e
+more /s;e
+more l	/s
+more 'l'
+more ^l
+more %l
+more /s	e
+more <l
+more \\?\x
+more a<b
+more l|
+more /s=e
+more =l
+more ,l
+more ;l
+more /s,/e e
+more  ##  ## l
+more  ##  ## c
+more  ##  ## t
+more  ##  ## lf
+more  ##  ## cr
+more  ##  ## nul
+more  ##  ## ff
+more  ##  ## v
+more  ##  ## z
+more  ##  ## e
+more  ##  ## u
+more  ##  ## u2
+more  ##  ## u8
+more  ##  ## alto
+more  ##  ## ctl
+more  ##  ## longa
+more  ##  ## sem
+more  ##  ## tab
+more  ##  ## impar
+more  ##  ## marca
+more  ##  ## marca1
+more  ##  ## nada_u
+more  ##  ## be
+more  ##  ## enorme
+more  ##  ## enche
+more  ##  ## unul
+more  ##  ## dois
+more  ##  ## a_n
+more  ##  ## a_r
+more  ##  ## grande
+more  ##  ## grande_u
+more  ##  ## meio_u
+more  ##  ## sp
+more l ## /t2
+more l ## /s
+more l ## +3
+more l ## /x
+more l ## /t2 /s
+more l ## -t2
+more l ## t2
+more l ## l
+more l ## /t2 l
+more l ## /?
+more l ## /h
+more l ## /e /e
+more l ## /s,/e
+more l ##  
+more l ## +3 +2
+more t ## "/t2"
+more /? ## /x
+more /e l ## /e
+more +1 l ## +3
+more /x l ## /y
+more nada ## /x
+more /t4 t ## /s /t2
+more  ## /s ## e
+more /s ##  ## e
+more +3 ##  ## l
+more /t2 +2 /s ##  ## e
+more /x ##  ## l
+more +99 ##  ## l
+more /ex
+more /e/x
+more /x/e
+more l /s/
+more /s/ l
+more /t
+more /tt4
+more /st4 e
+more /t4e t
+more +2+3 l
+more "l"/s
+more l"" 
+more "" 
+more "a/b"
+more a"/"b
+more "l" "c
+more +"2" l
+more "+2" l
+more /"s" l
+more /s"" e
+more pasta l
+more v nada
+more v v
+more +2+x l
+more +2+ l
+more +2-3 l
+more +2+3+4 l
+more +x+2 l
+more /t4+2 t
+more l/
+more l/ /s
+more /s/
+more +2/ l
+more l+2
+more +2+3 e /s
+more ++2+3 l
+more /s ## +1+2 ## e
+more /T4/S e
+more  ##  ## <l
+more  ##  ## <c
+more  ##  ## <t
+more  ##  ## <lf
+more  ##  ## <cr
+more  ##  ## <nul
+more  ##  ## <ff
+more  ##  ## <v
+more  ##  ## <z
+more  ##  ## <e
+more  ##  ## <u
+more  ##  ## <u2
+more  ##  ## <u8
+more  ##  ## <alto
+more  ##  ## <ctl
+more  ##  ## <longa
+more  ##  ## <um nome
+more  ##  ## <sem
+more  ##  ## <tab
+more  ##  ## <impar
+more  ##  ## <marca
+more  ##  ## <marca1
+more  ##  ## <nada_u
+more  ##  ## <be
+more  ##  ## <enorme
+more  ##  ## <enche
+more  ##  ## <unul
+more  ##  ## <dois
+more  ##  ## <a_n
+more  ##  ## <a_r
+more  ##  ## <grande_u
+more  ##  ## <meio_u
+more  ##  ## <sp
+more  ##  ## <corte
+more  ##  ## <corte2
+more  ##  ## <corte3
+more  ##  ## <largo
+more  ##  ## <zero
+more  ##  ## corte
+more  ##  ## corte2
+more  ##  ## corte3
+more  ##  ## largo
+more  ##  ## zero
+more corte
+more corte2
+more corte3
+more largo
+more zero
+more +2- l
+more +2--3 l
+more +2x l
+more +2+3x l
+more +- l
+more ++ l
+more +2+-3 l
+more +2.3 l
+more /t4- t
+more /t4-2 t
+more /t-4 t
+more /t4+x t
+more /t+-4 t
+more /t- t
+more /t++4 t
+more /t4.2 t
