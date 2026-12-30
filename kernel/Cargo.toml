@@ -1,0 +1,18 @@
+[workspace]
+resolver = "2"
+members = ["comum", "boot", "nucleo", "usuario", "contas", "diferencial"]
+# Sem isto, `cargo build` puro tentaria gerar para o Windows o que só existe sem sistema.
+default-members = ["comum"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[profile.dev]
+panic = "abort"
+opt-level = 1
+
+[profile.release]
+panic = "abort"

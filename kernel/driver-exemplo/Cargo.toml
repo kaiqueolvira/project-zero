@@ -1,0 +1,22 @@
+[package]
+name = "eco"
+description = "Driver de exemplo no formato do Windows, para a prova da D09."
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# Fora da área de trabalho do kernel: é compilado para o Windows, com outras opções de ligação.
+[workspace]
+
+[[bin]]
+name = "eco"
+path = "src/main.rs"
+test = false
+bench = false
+
+[profile.release]
+panic = "abort"
+
+[profile.dev]
+panic = "abort"

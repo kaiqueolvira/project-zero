@@ -1,0 +1,10 @@
+# Um arquivo .sys é um PE nativo, com realocações e sem a biblioteca de C.
+[build]
+target = "x86_64-pc-windows-msvc"
+
+[target.x86_64-pc-windows-msvc]
+linker = "rust-lld"
+rustflags = [
+    "-C", "link-arg=/DRIVER", "-C", "link-arg=/SUBSYSTEM:NATIVE", "-C", "link-arg=/ENTRY:DriverEntry",
+    "-C", "link-arg=/NODEFAULTLIB", "-C", "link-arg=/DYNAMICBASE",
+]

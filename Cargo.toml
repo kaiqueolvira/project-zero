@@ -7,6 +7,8 @@ members = [
     "crates/dlls/kernel32",
     "crates/carregador",
 ]
+# A trilha K tem workspace próprio: usa alvos sem sistema operacional.
+exclude = ["kernel"]
 
 [workspace.package]
 version = "0.1.0"

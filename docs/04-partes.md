@@ -106,53 +106,53 @@ Uma linha por parte do [mapa](01-mapa-do-sistema.md). Quando a parte começa, as
 
 | ID | Parte | Depende de | Tarefas | Prova | Estado |
 |---|---|---|---|---|---|
-| B01 | Aplicativo de boot UEFI | — | Aplicativo UEFI; mapa de memória; carregar kernel | QEMU mostra texto do nosso kernel | a fazer |
-| B02 | Configuração de boot (formato próprio) | B01 | Formato de configuração; menu | Escolhe entre dois kernels | a fazer |
-| K01 | HAL e plataforma | B01 | Interrupções; relógio; ACPI; vários núcleos | Relógio estável por 1 h, em 4 núcleos | a fazer |
-| K03 | Memória virtual | K01 | Páginas; isolamento; mapeamento; paginação em disco | Processo inválido morre sem derrubar o sistema | a fazer |
+| B01 | Aplicativo de boot UEFI | — | Aplicativo UEFI; mapa de memória; carregar kernel | QEMU mostra texto do nosso kernel | parcial |
+| B02 | Configuração de boot (formato próprio) | B01 | Formato de configuração; menu | Escolhe entre dois kernels | parcial |
+| K01 | HAL e plataforma | B01 | Interrupções; relógio; ACPI; vários núcleos | Relógio estável por 1 h, em 4 núcleos | parcial |
+| K03 | Memória virtual | K01 | Páginas; isolamento; mapeamento; paginação em disco | Processo inválido morre sem derrubar o sistema | parcial |
 
 ## Fase K2 · Processos
 
 | ID | Parte | Depende de | Tarefas | Prova | Estado |
 |---|---|---|---|---|---|
-| K02 | Escalonador | K01, K03 | Troca de contexto; prioridades; espera | Teste de carga sem fome nem travamento | a fazer |
-| K04 | Gerenciador de objetos | K02 | Handles; nomes; eventos, mutex, semáforos | Testes de N05 passam no kernel próprio | a fazer |
-| K05 | Processos e threads | K02, K03, K04 | Criar e encerrar; modo usuário; jobs | Dois processos isolados alternando | a fazer |
-| D01 | PCI/PCIe | K01 | Enumerar; configurar; MSI | Lista igual à do QEMU | a fazer |
-| D02 | virtio (bloco, rede, vídeo) para máquina virtual | D01 | Bloco; rede; vídeo | Lê disco, envia pacote e desenha | a fazer |
-| D08 | Entrada: teclado, mouse, toque | K01 | Teclado; mouse; toque | Digitação e ponteiro no QEMU | a fazer |
+| K02 | Escalonador | K01, K03 | Troca de contexto; prioridades; espera | Teste de carga sem fome nem travamento | parcial |
+| K04 | Gerenciador de objetos | K02 | Handles; nomes; eventos, mutex, semáforos | Testes de N05 passam no kernel próprio | parcial |
+| K05 | Processos e threads | K02, K03, K04 | Criar e encerrar; modo usuário; jobs | Dois processos isolados alternando | parcial |
+| D01 | PCI/PCIe | K01 | Enumerar; configurar; MSI | Lista igual à do QEMU | parcial |
+| D02 | virtio (bloco, rede, vídeo) para máquina virtual | D01 | Bloco; rede; vídeo | Lê disco, envia pacote e desenha | parcial |
+| D08 | Entrada: teclado, mouse, toque | K01 | Teclado; mouse; toque | Digitação e ponteiro no QEMU | parcial |
 
 ## Fase K3 · Arquivos e registro
 
 | ID | Parte | Depende de | Tarefas | Prova | Estado |
 |---|---|---|---|---|---|
-| K06 | Gerenciador de E/S | K04, K05 | Requisições; assíncrono; cancelamento | Leitura assíncrona cancelada sem vazamento | a fazer |
-| K07 | Cache de arquivos | K03, K06 | Leitura antecipada; escrita adiada | Dados íntegros após desligamento forçado | a fazer |
-| K08 | Registro (motor) | F05, K04 | Chaves; notificação; transações | Testes de A05 passam no kernel próprio | a fazer |
-| K09 | Segurança do kernel | K04, S01 | Tokens; verificação de acesso; auditoria | Mesma decisão de acesso que o Windows | a fazer |
-| K10 | Comunicação local entre processos | K04 | Mensagens; memória compartilhada | C03 local funciona sobre ela | a fazer |
-| D05 | Sistema de arquivos FAT32/exFAT | D02, K06 | FAT32; exFAT; gravação | Disco gravado passa no `chkdsk` | a fazer |
+| K06 | Gerenciador de E/S | K04, K05 | Requisições; assíncrono; cancelamento | Leitura assíncrona cancelada sem vazamento | parcial |
+| K07 | Cache de arquivos | K03, K06 | Leitura antecipada; escrita adiada | Dados íntegros após desligamento forçado | parcial |
+| K08 | Registro (motor) | F05, K04 | Chaves; notificação; transações | Testes de A05 passam no kernel próprio | parcial |
+| K09 | Segurança do kernel | K04, S01 | Tokens; verificação de acesso; auditoria | Mesma decisão de acesso que o Windows | parcial |
+| K10 | Comunicação local entre processos | K04 | Mensagens; memória compartilhada | C03 local funciona sobre ela | parcial |
+| D05 | Sistema de arquivos FAT32/exFAT | D02, K06 | FAT32; exFAT; gravação | Disco gravado passa no `chkdsk` | parcial |
 
 ## Fase K4 · PC real
 
 | ID | Parte | Depende de | Tarefas | Prova | Estado |
 |---|---|---|---|---|---|
-| K11 | Plug and Play e energia | K01, K06, D01 | Enumeração; conectar e remover; suspensão | USB conectado a quente; suspende e volta | a fazer |
-| D03 | NVMe e AHCI | D01, K06 | NVMe; depois AHCI | Lê e grava disco virtual e real | a fazer |
-| D04 | USB (xHCI, HID, armazenamento) | D01, K11 | xHCI; HID; armazenamento | Teclado e pendrive reais | a fazer |
-| D06 | NTFS leitura | K06 | Metadados; arquivos; compressão | Mesmos arquivos e somas que o Windows | a fazer |
-| R01 | Pilha TCP/IP | D02, K06 | IPv4 e IPv6; TCP; UDP | Interopera com Linux sob perda de pacotes | a fazer |
-| R03 | DNS, DHCP e configuração | R01 | DHCP; DNS; interfaces | Navega após ligar o cabo, sem configurar | a fazer |
-| S05 | Contas locais e logon | K09, S02 | Contas; senhas; sessão | Dois usuários isolados | a fazer |
+| K11 | Plug and Play e energia | K01, K06, D01 | Enumeração; conectar e remover; suspensão | USB conectado a quente; suspende e volta | parcial |
+| D03 | NVMe e AHCI | D01, K06 | NVMe; depois AHCI | Lê e grava disco virtual e real | parcial |
+| D04 | USB (xHCI, HID, armazenamento) | D01, K11 | xHCI; HID; armazenamento | Teclado e pendrive reais | parcial |
+| D06 | NTFS leitura | K06 | Metadados; arquivos; compressão | Mesmos arquivos e somas que o Windows | parcial |
+| R01 | Pilha TCP/IP | D02, K06 | IPv4 e IPv6; TCP; UDP | Interopera com Linux sob perda de pacotes | parcial |
+| R03 | DNS, DHCP e configuração | R01 | DHCP; DNS; interfaces | Navega após ligar o cabo, sem configurar | parcial |
+| S05 | Contas locais e logon | K09, S02 | Contas; senhas; sessão | Dois usuários isolados | parcial |
 
 ## Fase K5 · Hardware e proteção
 
 | ID | Parte | Depende de | Tarefas | Prova | Estado |
 |---|---|---|---|---|---|
 | B03 | Boot seguro e assinatura | B01, S03 | Assinar; medir no TPM | Inicia com Secure Boot usando chave própria | a fazer |
-| K12 | Rastreamento e diagnóstico | K02 | Eventos; despejo de falha | Falha proposital gera despejo legível | a fazer |
+| K12 | Rastreamento e diagnóstico | K02 | Eventos; despejo de falha | Falha proposital gera despejo legível | parcial |
 | K13 | Virtualização e isolamento | K03 | Hipervisor básico; isolamento | Inicia uma máquina virtual mínima | a fazer |
-| D07 | NTFS escrita segura | D06, K07 | Diário; alocação; recuperação | `chkdsk` limpo após cortes de energia simulados | a fazer |
+| D07 | NTFS escrita segura | D06, K07 | Diário; alocação; recuperação | `chkdsk` limpo após cortes de energia simulados | parcial |
 | D09 | Compatibilidade com drivers binários (WDM/WDF) | K06, K11 | Interface de drivers; carregar binário | Um driver de exemplo público funciona | a fazer |
 | D10 | GPU real (WDDM) | D09, G05 | Memória de vídeo; filas; modos | Área de trabalho acelerada em uma GPU real | a fazer |
 | R07 | Wi-Fi e Bluetooth | D04, D09 | Um chip de Wi-Fi; Bluetooth HID | Conecta em WPA3 e pareia um teclado | a fazer |

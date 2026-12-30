@@ -1,0 +1,202 @@
+[package]
+name = "basculante-usuario"
+description = "Programas de teste do kernel, em modo usuário."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+autobins = false
+
+[dependencies]
+basculante-comum = { path = "../comum", default-features = false }
+basculante-contas = { path = "../contas" }
+
+[lib]
+test = false
+doctest = false
+
+[[bin]]
+name = "geral"
+path = "src/bin/geral.rs"
+test = false
+
+[[bin]]
+name = "imagem"
+path = "src/bin/imagem.rs"
+test = false
+
+[[bin]]
+name = "mapas"
+path = "src/bin/mapas.rs"
+test = false
+
+[[bin]]
+name = "demanda"
+path = "src/bin/demanda.rs"
+test = false
+
+[[bin]]
+name = "duplas"
+path = "src/bin/duplas.rs"
+test = false
+
+[[bin]]
+name = "alterna"
+path = "src/bin/alterna.rs"
+test = false
+
+[[bin]]
+name = "invalido"
+path = "src/bin/invalido.rs"
+test = false
+
+[[bin]]
+name = "rastro"
+path = "src/bin/rastro.rs"
+test = false
+
+[[bin]]
+name = "troca"
+path = "src/bin/troca.rs"
+test = false
+
+[[bin]]
+name = "objetos"
+path = "src/bin/objetos.rs"
+test = false
+
+[[bin]]
+name = "familia"
+path = "src/bin/familia.rs"
+test = false
+
+[[bin]]
+name = "relogio"
+path = "src/bin/relogio.rs"
+test = false
+
+[[bin]]
+name = "toque"
+path = "src/bin/toque.rs"
+test = false
+
+[[bin]]
+name = "arquivos"
+path = "src/bin/arquivos.rs"
+test = false
+
+[[bin]]
+name = "cancelar"
+path = "src/bin/cancelar.rs"
+test = false
+
+[[bin]]
+name = "guarda"
+path = "src/bin/guarda.rs"
+test = false
+
+[[bin]]
+name = "quem"
+path = "src/bin/quem.rs"
+test = false
+
+[[bin]]
+name = "conversa"
+path = "src/bin/conversa.rs"
+test = false
+
+[[bin]]
+name = "registro"
+path = "src/bin/registro.rs"
+test = false
+
+[[bin]]
+name = "passos"
+path = "src/bin/passos.rs"
+test = false
+
+[[bin]]
+name = "cair"
+path = "src/bin/cair.rs"
+test = false
+
+[[bin]]
+name = "eventos"
+path = "src/bin/eventos.rs"
+test = false
+
+[[bin]]
+name = "botao"
+path = "src/bin/botao.rs"
+test = false
+
+[[bin]]
+name = "horario"
+path = "src/bin/horario.rs"
+test = false
+
+[[bin]]
+name = "teclas"
+path = "src/bin/teclas.rs"
+test = false
+
+[[bin]]
+name = "ntfs"
+path = "src/bin/ntfs.rs"
+test = false
+
+[[bin]]
+name = "usb"
+path = "src/bin/usb.rs"
+test = false
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[[bin]]
+name = "rede"
+path = "src/bin/rede.rs"
+test = false
+
+[[bin]]
+name = "sessoes"
+path = "src/bin/sessoes.rs"
+test = false
+
+[[bin]]
+name = "pulso"
+path = "src/bin/pulso.rs"
+test = false
+
+[[bin]]
+name = "entrada"
+path = "src/bin/entrada.rs"
+test = false
+
+[[bin]]
+name = "virtuais"
+path = "src/bin/virtuais.rs"
+test = false
+
+[[bin]]
+name = "drivers"
+path = "src/bin/drivers.rs"
+test = false
+
+[[bin]]
+name = "jobs"
+path = "src/bin/jobs.rs"
+test = false
+
+[[bin]]
+name = "real"
+path = "src/bin/real.rs"
+test = false
+
+[[bin]]
+name = "varios"
+path = "src/bin/varios.rs"
+test = false
