@@ -26,6 +26,30 @@ const ORFAOS: usize = 116;
 fn soma(b: &[u8]) -> u64 {
     b.iter().fold(0xcbf2_9ce4_8422_2325, |s, x| (s ^ u64::from(*x)).wrapping_mul(0x100_0000_01b3))
 }
+/// Setores que cabem em um pedido ao disco.
+const JUNTOS: usize = 128;
+
+/// Divide a lista em partes de setores vizinhos, para cada uma ser um pedido só.
+fn vizinhos(s: &[u64]) -> impl Iterator<Item = core::ops::Range<usize>> + '_ {
+    let mut i = 0;
+    core::iter::from_fn(move || {
+        let a = i;
+        while i < s.len() && i - a < JUNTOS && (i == a || s[i] == s[i - 1] + 1) {
+            i += 1;
+        }
+        (i > a).then_some(a..i)
+    })
+}
+fn ler_setores(d: &mut impl Disco, s: &[u64]) -> Result<Vec<u8>, FalhaDeDisco> {
+    let mut b = vec![0; s.len() * SETOR];
+    for r in vizinhos(s) {
+        d.ler(s[r.start], &mut b[r.start * SETOR..r.end * SETOR])?;
+    }
+    Ok(b)
+}
+fn gravar_setores(d: &mut impl Disco, s: &[u64], b: &[u8]) -> Result<(), FalhaDeDisco> {
+    vizinhos(s).try_for_each(|r| d.gravar(s[r.start], &b[r.start * SETOR..r.end * SETOR]))
+}
 fn numero(b: &[u8], i: usize) -> u64 {
     b[i..].first_chunk().map_or(0, |b| u64::from_le_bytes(*b))
 }
@@ -138,20 +162,19 @@ impl Diario {
     /// Põe os setores no lugar definitivo.
     fn aplicar(&self, d: &mut impl Disco, v: &[(u64, &[u8])]) -> Result<(), FalhaDeDisco> {
         for depois in [false, true] {
-            for (s, b) in v.iter().filter(|x| self.copia.contains(&x.0) == depois) {
-                d.gravar(*s, b)?;
+            let (mut s, mut b) = (Vec::new(), Vec::new());
+            for x in v.iter().filter(|x| self.copia.contains(&x.0) == depois) {
+                s.push(x.0);
+                b.extend(x.1);
             }
+            gravar_setores(d, &s, &b)?;
             d.barreira()?;
         }
         self.aviso(d, 0, 0)
     }
 
     fn ler(&self, d: &mut impl Disco, de: usize, n: usize) -> Result<Vec<u8>, FalhaDeDisco> {
-        let mut b = vec![0; n * SETOR];
-        for (s, b) in self.setores[de..de + n].iter().zip(b.chunks_mut(SETOR)) {
-            d.ler(*s, b)?;
-        }
-        Ok(b)
+        ler_setores(d, &self.setores[de..de + n])
     }
 
     pub fn ver(&mut self, d: &mut impl Disco) -> Result<Achado, FalhaDeDisco> {
@@ -162,8 +185,8 @@ impl Diario {
             self.orfaos = b[40..40 + n * 4].as_chunks().0.iter().map(|x| u32::from_le_bytes(*x)).collect();
             return Ok(if numero(&b, 16) == 0 { Achado::Aberto } else { Achado::Cheio });
         }
-        for i in 0..self.setores.len() {
-            if self.ler(d, i, 1)?.iter().any(|x| *x != 0xff) {
+        for i in (0..self.setores.len()).step_by(JUNTOS) {
+            if self.ler(d, i, JUNTOS.min(self.setores.len() - i))?.iter().any(|x| *x != 0xff) {
                 return Ok(Achado::Alheio);
             }
         }
@@ -213,11 +236,10 @@ impl Diario {
     /// Grava a mudança inteira. Se falhar com `NaoCabe`, o volume continua como estava.
     pub fn efetivar(&mut self, d: &mut impl Disco, novos: &Mudancas) -> Result<(), Erro> {
         let mut v = Vec::new();
-        for (s, novo) in novos {
-            let mut antes = [0; SETOR];
-            d.ler(*s, &mut antes)?;
-            if antes != *novo {
-                v.push((*s, soma(&antes), *novo));
+        let onde: Vec<u64> = novos.keys().copied().collect();
+        for (antes, (s, novo)) in ler_setores(d, &onde)?.chunks(SETOR).zip(novos) {
+            if antes != novo {
+                v.push((*s, soma(antes), *novo));
             }
         }
         // O conteúdo dos arquivos, gravado antes, também precisa estar guardado.
@@ -237,9 +259,7 @@ impl Diario {
         }
         v.iter().for_each(|x| b.extend(x.2));
         self.usados = self.usados.max(1 + b.len() / SETOR);
-        for (s, b) in self.setores[1..].iter().zip(b.chunks(SETOR)) {
-            d.gravar(*s, b)?;
-        }
+        gravar_setores(d, &self.setores[1..][..b.len() / SETOR], &b)?;
         d.barreira()?;
         self.aviso(d, v.len(), soma(&b))?;
         let v: Vec<(u64, &[u8])> = v.iter().map(|x| (x.0, &x.2[..])).collect();
@@ -248,9 +268,8 @@ impl Diario {
 
     /// Deixa em branco tudo menos o aviso.
     pub fn limpar(&mut self, d: &mut impl Disco) -> Result<(), FalhaDeDisco> {
-        for s in &self.setores[1..self.usados.max(1)] {
-            d.gravar(*s, &[0xff; SETOR])?;
-        }
+        let s = &self.setores[1..self.usados.max(1)];
+        gravar_setores(d, s, &vec![0xff; s.len() * SETOR])?;
         d.barreira()
     }
 

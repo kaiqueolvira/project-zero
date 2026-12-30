@@ -231,7 +231,7 @@ fn mudar_ao_acaso(e: &mut V, m: &mut Arvore, s: &mut Sorte) -> String {
             let pos = s.ate(v.len() + folga);
             let n = 1 + [s.ate(200), s.ate(9000), s.ate(40000)][s.ate(3)];
             let b = if s.ate(5) == 0 { vec![0; n] } else { s.bytes(n) };
-            gravar(e, &alvo, pos as u64, &b).expect("gravar");
+            gravar(e, &alvo, pos as u64, &b).unwrap_or_else(|f| panic!("gravar {alvo} em {pos}, {n}: {f:?}"));
             v.resize(v.len().max(pos + b.len()), 0);
             v[pos..pos + b.len()].copy_from_slice(&b);
             format!("gravar {alvo} {pos} {}", b.len())
@@ -305,7 +305,8 @@ fn sorteio_igual_ao_modelo() {
         for _ in 0..12 {
             let mut e = abrir(v);
             for _ in 0..25 {
-                mudar_ao_acaso(&mut e, &mut m, &mut s);
+                // Só aparece se o teste falhar.
+                std::println!("{}", mudar_ao_acaso(&mut e, &mut m, &mut s));
             }
             v = fechar(e);
             assert!(conferir_volume(&v) == m);
@@ -508,7 +509,8 @@ fn arquivo_muito_dividido() {
         let mut a = Vec::new();
         let parte = if qual == 0 { 512 } else { 8192 };
         // Os grupos dos dois se alternam. Os buracos também dividem.
-        for i in 0..if qual == 0 { 1500 } else { 150 } {
+        // Um buraco preenchido reserva 64 KiB, e o disco tem 4 MiB.
+        for i in 0..[1500, 150, 40][(qual != 0) as usize + (qual == ESPARSO) as usize] {
             let b = s.bytes(parte);
             let pos = if qual == ESPARSO { i * 3 * 65536 } else { a.len() as u64 };
             a.resize(pos as usize, 0);
@@ -647,7 +649,7 @@ fn datas_e_nomes_como_no_windows() {
 /// Um nome longo ou uma permissão grande tiram o conteúdo de dentro do registro.
 #[test]
 fn registro_cheio_abre_espaco() {
-    use crate::seguranca::{Regra, Sid, PERMITE};
+    use crate::seguranca::{Descritor, Regra, Sid, PERMITE};
     let grande = Descritor {
         permissoes: Some((0..40).map(|i| Regra { tipo: PERMITE, sinais: 0, acesso: 1, quem: Sid::novo(5, &[21, i]) }).collect()),
         ..Default::default()
@@ -690,4 +692,38 @@ fn registro_cheio_abre_espaco() {
         }
         assert!(conferir_volume(&fechar(e)) == certo);
     }
+}
+
+/// Abrir arquivos não pode conferir o diário inteiro a cada vez.
+#[test]
+fn abrir_le_pouco() {
+    struct Contado(Vec<u8>, usize);
+    impl Disco for Contado {
+        fn ler(&mut self, setor: u64, b: &mut [u8]) -> Result<(), FalhaDeDisco> {
+            self.1 += b.len();
+            b.copy_from_slice(&self.0[setor as usize * 512..][..b.len()]);
+            Ok(())
+        }
+        fn gravar(&mut self, _: u64, _: &[u8]) -> Result<(), FalhaDeDisco> {
+            Err(FalhaDeDisco)
+        }
+        fn barreira(&mut self) -> Result<(), FalhaDeDisco> {
+            Ok(())
+        }
+        fn setores(&self) -> u64 {
+            self.0.len() as u64 / 512
+        }
+    }
+    let mut e = abrir(formatar_para_teste(4096, 1024));
+    criar(&mut e, "\\a", false).unwrap();
+    let v = Volume::montar(Contado(fechar(e), 0), 256).map_err(|e| e.0).unwrap();
+    let mut a = crate::arquivos::Arquivos::novo(v);
+    let mut uma = || {
+        let (h, _) = a.abrir("\\a", 0x8000_0000, 7, crate::arquivos::Disposicao::AbrirExistente, 0).unwrap();
+        a.fechar(h).unwrap();
+        a.v.so_leitura();
+        a.v.disco().1
+    };
+    let antes = uma();
+    assert_eq!((0..50).map(|_| uma()).last(), Some(antes));
 }

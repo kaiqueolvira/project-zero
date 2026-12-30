@@ -89,17 +89,18 @@ extern "C" {
     fn DbgPrint(modelo: *const u8, ...) -> u32;
     // O compilador as chama por conta própria; todo driver as tem do kernel.
     #[allow(dead_code)]
-    fn memcpy(para: *mut u8, de: *const u8, n: usize) -> *mut u8;
+    fn memcpy(para: *mut c_void, de: *const c_void, n: usize) -> *mut c_void;
     #[allow(dead_code)]
-    fn memmove(para: *mut u8, de: *const u8, n: usize) -> *mut u8;
+    fn memmove(para: *mut c_void, de: *const c_void, n: usize) -> *mut c_void;
     #[allow(dead_code)]
-    fn memset(para: *mut u8, v: i32, n: usize) -> *mut u8;
+    fn memset(para: *mut c_void, v: i32, n: usize) -> *mut c_void;
     fn KeBugCheckEx(codigo: u32, a: usize, b: usize, c: usize, d: usize) -> !;
 }
 
 const ETIQUETA: u32 = u32::from_le_bytes(*b"ocE ");
 const LUGAR: usize = 256;
 
+#[repr(C)]
 struct Extensao {
     guardado: *mut u8,
     tamanho: usize,

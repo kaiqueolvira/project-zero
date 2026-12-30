@@ -87,14 +87,12 @@ impl<D: Disco> Escrita<'_, D> {
                 e.so_conteudo_fora(&f)?;
             }
             // Fora do registro, um descritor ocupa bem menos do que isto.
-            let antes = f.b.len();
-            e.abrir_espaco(&mut f, 0x60)?;
-            if f.b.len() != antes {
+            if e.abrir_espaco(&mut f, 0x60)? {
                 e.espalhar(&f)?;
             }
             e.por_seguranca(&mut f, descritor)?;
             e.mexida(&mut f, false)?;
-            e.guardar_ficha(&f)
+            e.guardar_com_lista(&mut f)
         })
     }
 

@@ -360,9 +360,19 @@ impl DoVolume {
 
 impl cache::Disco for DoVolume {
     fn ler(&mut self, setor: u64, b: &mut [u8]) -> Result<(), FalhaDeDisco> {
+        // O disco só alcança o que está no espelho; uma pilha passa por uma cópia.
+        if !memoria::no_espelho(b.as_ptr()) {
+            let mut copia = alloc::vec![0; b.len()];
+            self.ler(setor, &mut copia)?;
+            b.copy_from_slice(&copia);
+            return Ok(());
+        }
         self.pedir(AoDisco::Ler { setor, onde: memoria::fisico(b.as_mut_ptr()), bytes: b.len() as u32 })
     }
     fn gravar(&mut self, setor: u64, b: &[u8]) -> Result<(), FalhaDeDisco> {
+        if !memoria::no_espelho(b.as_ptr()) {
+            return self.gravar(setor, &b.to_vec());
+        }
         self.pedir(AoDisco::Gravar { setor, onde: memoria::fisico(b.as_ptr()), bytes: b.len() as u32 })
     }
     fn barreira(&mut self) -> Result<(), FalhaDeDisco> {

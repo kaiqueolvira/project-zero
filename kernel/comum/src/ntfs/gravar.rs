@@ -341,6 +341,8 @@ struct Gravacao {
 pub struct Estado {
     pub n: Ntfs,
     g: Option<Gravacao>,
+    /// Já se viu que é seguro gravar. Conferir lê o diário inteiro.
+    aceito: bool,
     /// Já se viu que não é seguro gravar.
     recusado: bool,
     /// Ao montar, uma mudança interrompida foi terminada ou desfeita.
@@ -383,7 +385,7 @@ fn em_branco_tudo<D: Disco>(d: &mut D, setores: &[u64]) -> R<bool> {
 impl Estado {
     /// Se fomos nós que deixamos o volume pela metade, termina ou desfaz a última mudança.
     pub fn montar<D: Disco>(c: &mut Cache<Pendente<D>>, b: &[u8; 512]) -> R<Self> {
-        let mut e = Estado { n: Ntfs::montar(c, b)?, g: None, recusado: false, recuperado: false };
+        let mut e = Estado { n: Ntfs::montar(c, b)?, g: None, recusado: false, aceito: false, recuperado: false };
         // Sem diário que se entenda, só se lê.
         let Ok((antes, mut diario)) = separar_diario(c, &e.n) else {
             e.recusado = true;
@@ -436,11 +438,12 @@ impl Estado {
 
     /// Confere, na primeira vez, se é seguro gravar. Não muda nada no disco.
     pub fn aceita<D: Disco>(&mut self, c: &mut Cache<Pendente<D>>) -> R<bool> {
-        if self.g.is_none() && !self.recusado {
+        if self.g.is_none() && !self.recusado && !self.aceito {
             let (antes, mut diario) = separar_diario(c, &self.n)?;
             let branco = em_branco_tudo(&mut c.disco().disco, &antes)?
                 && diario.ver(&mut c.disco().disco)? == Achado::Branco;
             self.recusado = !branco || sujeira(c, &self.n).map_or(true, |s| s.1 & SUJO != 0);
+            self.aceito = !self.recusado;
         }
         Ok(!self.recusado)
     }
@@ -1326,7 +1329,7 @@ impl<D: Disco> Escrita<'_, D> {
         // O conteúdo pode ter saído do registro, e aí ocupa outro tanto.
         self.resumo(f, &mut chave)?;
         f.guardar_valor(NOME, &[], &chave)?;
-        self.guardar_ficha(f)?;
+        self.guardar_com_lista(f)?;
         self.por_nome(mae.numero, Linha::nova(Self::referencia(f)?, &chave))
     }
 
@@ -1617,7 +1620,12 @@ impl<D: Disco> Escrita<'_, D> {
     /// compressão, ou vira um buraco se for toda zero.
     fn mudar_por_partes(&mut self, d: &mut Dados, tamanho: u64, velho: Option<Vec<u8>>, novo: Option<(u64, &[u8])>) -> R<()> {
         let grupo = self.e.n.grupo;
-        let unidade = if d.unidade > 0 { d.unidade } else { (65536 / grupo).max(1) };
+        let unidade = match d.unidade {
+            // A compressão conta sempre de 16 em 16 grupos, de qualquer tamanho.
+            0 if d.sinais & COMPRIMIDO != 0 => 16,
+            0 => (65536 / grupo).max(1),
+            n => n,
+        };
         let passo = unidade * grupo;
         let grupos = tamanho.div_ceil(passo) * unidade;
         // Uma unidade cortada no meio continua inteira no disco; só o que passa dela sai.
@@ -1720,11 +1728,12 @@ impl<D: Disco> Escrita<'_, D> {
     }
 
     /// Deixa `folga` bytes livres no registro. Se faltar espaço, saem o conteúdo do arquivo ou os
-    /// nomes da pasta e, por último, as permissões. As pastas de cima ainda não sabem da mudança.
-    pub(super) fn abrir_espaco(&mut self, f: &mut Ficha, folga: usize) -> R<()> {
+    /// nomes da pasta e, por último, as permissões. Diz se mexeu; as pastas de cima
+    /// ainda não sabem da mudança.
+    pub(super) fn abrir_espaco(&mut self, f: &mut Ficha, folga: usize) -> R<bool> {
         let registro = self.e.n.registro;
         if f.b.len() + folga <= registro {
-            return Ok(());
+            return Ok(false);
         }
         if n16(&f.b, 0x16)? & 2 == 0 {
             self.tirar_conteudo(f, folga)?;
@@ -1739,7 +1748,18 @@ impl<D: Disco> Escrita<'_, D> {
                 self.seguranca_fora(f, &v)?;
             }
         }
-        Ok(())
+        Ok(true)
+    }
+
+    /// Guarda o registro depois de pôr ou tirar atributos. A lista, se houver, precisa dizer os que
+    /// estão nele.
+    pub(super) fn guardar_com_lista(&mut self, f: &mut Ficha) -> R<()> {
+        if f.tem(LISTA)? {
+            let d = self.dados(f, CONTEUDO, &[])?.ok_or(NAO_SEI)?;
+            *f = self.descrever(f.clone(), &d, 0)?;
+            return Ok(());
+        }
+        self.guardar_ficha(f)
     }
 
     fn tirar_conteudo(&mut self, f: &mut Ficha, folga: usize) -> R<()> {

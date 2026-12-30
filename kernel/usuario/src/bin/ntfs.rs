@@ -164,6 +164,7 @@ fn gravar(letra: u8, b: &mut [u8]) {
         b[..100_000].fill(i + 1);
         assert_eq!(gravar_arquivo(h & 0xffff_ffff, &b[..100_000], u64::from(i) * 100_000), 100_000);
     }
-    certo(descarregar(), c);
+    // Só este arquivo: `descarregar` é do C:, que pode nem existir.
+    certo(no_arquivo(h & 0xffff_ffff, 2, 0), c);
     fechar(h & 0xffff_ffff);
 }

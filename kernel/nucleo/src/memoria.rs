@@ -269,7 +269,13 @@ pub fn testar() -> Result<(), &'static str> {
     })
 }
 
+/// Se está no espelho, como tudo o que o monte entrega. Pilhas e constantes do kernel não estão.
+pub fn no_espelho<T>(p: *const T) -> bool {
+    (ESPELHO..PILHAS).contains(&(p as u64))
+}
+
 /// Endereço físico de algo que está no espelho.
 pub fn fisico<T>(p: *const T) -> u64 {
+    assert!(no_espelho(p), "endereço fora do espelho dado a um dispositivo");
     p as u64 - ESPELHO
 }

@@ -68,10 +68,12 @@ fn chave_fechada(nome: &str, g: &mut [u8], regras: &[usize]) -> i64 {
     h
 }
 
-/// Ficha de uma conta comum, sem nenhum privilégio, na sessão dada.
+/// Ficha de uma conta comum, na sessão dada. Como no Windows, o único privilégio ligado é o de
+/// atravessar pastas alheias para chegar ao que se pode abrir.
 fn ficha(n: u32, sessao: u32) -> i64 {
     let mut b = Bytes::novo();
-    [4 | sessao << 16, 0x2000, 0, 0, 0, 0, 3, 0].iter().for_each(|x| b.numero(*x));
+    const ATRAVESSAR: u32 = 1 << 23;
+    [4 | sessao << 16, 0x2000, ATRAVESSAR, 0, ATRAVESSAR, 0, 3, 0].iter().for_each(|x| b.numero(*x));
     b.sid(&conta(n));
     // Grupos ligados: todos, quem entrou com senha e os usuários comuns.
     b.numero(7);
@@ -182,18 +184,19 @@ fn conferir_c(caminho: &str, texto: &str) {
 
 /// Uma pasta para cada conta. A raiz só se lê.
 fn preparar_arquivos() {
-    let raiz = abrir_arquivo("\\", 0x4_0000, COMPARTILHA_TUDO, ABRIR_EXISTENTE, 0x0200_0000);
-    assert!(raiz > 0, "raiz: erro {}", erro_de_arquivo(raiz));
-    let mut g = Folha([0; 160]);
-    g.0[..52].copy_from_slice(&de_todos(0x12_00a9));
-    assert_eq!(mudar_guarda(raiz & 0xffff_ffff, 4, g.0.as_ptr()), 0);
-    fechar(raiz & 0xffff_ffff);
     for (pasta, n) in [("\\Casa1", 1001), ("\\Casa2", 1002)] {
         let g = casa_dela(n);
         let r = erro_de_arquivo(no_caminho(2, pasta, g.0.as_ptr() as u64));
         // Na segunda partida ela já está lá, com as permissões de antes.
         assert!([0, 183].contains(&r), "{pasta}: {r}");
     }
+    // Só depois: sem direito na raiz, nem o sistema criaria as pastas.
+    let raiz = abrir_arquivo("\\", 0x4_0000, COMPARTILHA_TUDO, ABRIR_EXISTENTE, 0x0200_0000);
+    assert!(raiz > 0, "raiz: erro {}", erro_de_arquivo(raiz));
+    let mut g = Folha([0; 160]);
+    g.0[..52].copy_from_slice(&de_todos(0x12_00a9));
+    assert_eq!(mudar_guarda(raiz & 0xffff_ffff, 4, g.0.as_ptr()), 0);
+    fechar(raiz & 0xffff_ffff);
 }
 
 fn arquivos_do_primeiro() {
