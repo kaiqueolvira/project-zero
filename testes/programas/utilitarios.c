@@ -1,6 +1,7 @@
 // Chama os utilitários pelo nome: no Windows são os dele; no Linux, os nossos (U06).
 // Do canal de erro só importa se houve mensagem, e a ajuda não aparece: os textos são nossos.
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <windows.h>
 static HANDLE abre(const wchar_t *n, DWORD acesso, DWORD modo) {
@@ -129,7 +130,53 @@ static void trocas(void) {
         L"timeout", L"timeout /?", L"timeout /t", L"timeout 5", L"timeout /t 5", L"timeout /t 5 /nobreak", L"timeout /t 100000", L"timeout /t -2", L"timeout x", L"timeout 1 2", L"timeout /x", L"timeout /nobreak"};
     ARQ(L"entrada.bin", "x\r\ns\r\nn\r\n"); for (int i = 0; i < sizeof l / sizeof *l; i++) roda_troca(l[i]);
 }
+// Percorre uma pasta: mostra tudo o que há nela, ou apaga.
+static void percorre(const wchar_t *pasta, BOOL apaga) {
+    wchar_t m[300], c[300]; WIN32_FIND_DATAW a; swprintf(m, 300, L"%ls\\*", pasta); HANDLE h = FindFirstFileW(m, &a); if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        if (!wcscmp(a.cFileName, L".") || !wcscmp(a.cFileName, L"..")) continue;
+        swprintf(c, 300, L"%ls\\%ls", pasta, a.cFileName); BOOL dentro = a.dwFileAttributes & 16; if (!apaga) { printf(" %ls %lx", c, a.dwFileAttributes & 0x27); if (!dentro) { le(c); printf(" %s", lido); } puts(""); }
+        if (dentro) percorre(c, apaga); else if (apaga) { SetFileAttributesW(c, 128); DeleteFileW(c); }
+    } while (FindNextFileW(h, &a));
+    FindClose(h); if (apaga) { SetFileAttributesW(pasta, 128); RemoveDirectoryW(pasta); }
+}
+static void arquivo(const wchar_t *n, const char *t, WORD ano, DWORD marcas) {
+    SYSTEMTIME d = {ano, 6, 0, 15, 12}; FILETIME f; SystemTimeToFileTime(&d, &f); grava(n, t, (DWORD)strlen(t)); HANDLE h = abre(n, GENERIC_WRITE, OPEN_EXISTING); SetFileTime(h, NULL, NULL, &f); CloseHandle(h); SetFileAttributesW(n, marcas);
+}
+// Do `xcopy` ficam o código, os caminhos de origem mostrados, a contagem e a árvore no fim.
+static void roda_xcopy(const wchar_t *linha, const char *respostas) {
+    static const wchar_t *p[] = {L"o", L"o\\s", L"o\\s\\t", L"o\\v", L"d", L"w"}; percorre(L"o", TRUE); percorre(L"d", TRUE); percorre(L"w", TRUE); percorre(L"n", TRUE); DeleteFileW(L"n"); for (int i = 0; i < 6; i++) CreateDirectoryW(p[i], NULL);
+    arquivo(L"o\\a.txt", "novo a", 2010, 32); arquivo(L"o\\b.txt", "novo b", 2010, 33); arquivo(L"o\\h.txt", "novo h", 2010, 34); arquivo(L"o\\l.log", "novo l", 2012, 128); arquivo(L"o\\s\\c.txt", "novo c", 2010, 32); arquivo(L"o\\s\\t\\d.log", "novo d", 2010, 32);
+    arquivo(L"d\\a.txt", "velho a", 2001, 32); arquivo(L"d\\b.txt", "velho b", 2020, 33); grava(L"entrada.bin", respostas, (DWORD)strlen(respostas));
+    HANDLE e = abre(L"entrada.bin", GENERIC_READ, OPEN_EXISTING), s = abre(L"saida.bin", GENERIC_WRITE, CREATE_ALWAYS), r = abre(L"erro.bin", GENERIC_WRITE, CREATE_ALWAYS); PROCESS_INFORMATION q; DWORD c = 0;
+    printf("> %ls < %s\n", linha, respostas); if (!cria(linha, e, s, r, &q)) { printf("nao criou %lu\n", GetLastError()); return; }
+    WaitForSingleObject(q.hProcess, INFINITE); GetExitCodeProcess(q.hProcess, &c); CloseHandle(q.hProcess); CloseHandle(q.hThread); CloseHandle(e); CloseHandle(s); CloseHandle(r);
+    DWORD falou = le(L"erro.bin"); sem_a_pasta(le(L"saida.bin")); printf("codigo %lu, erro %d\n", c, falou > 0); if (wcsstr(linha, L"/?")) return;
+    for (char *l = strtok(lido, "\r\n"); l; l = strtok(NULL, "\r\n")) if (!strncmp(l, "o\\", 2) || !strncmp(l, "@\\o", 3)) puts(l); else if (*l >= '0' && *l <= '9') printf("%d copiados\n", atoi(l));
+    percorre(L"d", FALSE); percorre(L"w", FALSE); percorre(L"n", FALSE); if (wcsstr(linha, L"/m")) percorre(L"o", FALSE);
+}
+// O `more` mostra cada linha assim que ela chega.
+static void more_aos_poucos(void) {
+    SECURITY_ATTRIBUTES a = {sizeof a, NULL, TRUE}; HANDLE le1, esc1, le2, esc2; DWORD k, t = 0; PROCESS_INFORMATION p; char b[200];
+    CreatePipe(&le1, &esc1, &a, 0); CreatePipe(&le2, &esc2, &a, 0); SetHandleInformation(esc1, HANDLE_FLAG_INHERIT, 0); SetHandleInformation(le2, HANDLE_FLAG_INHERIT, 0);
+    puts("more aos poucos"); if (!cria(L"more.com /T4", le1, esc2, esc2, &p)) { puts("nao criou"); return; }
+    CloseHandle(le1); CloseHandle(esc2); WriteFile(esc1, "um\tx\r\ndois\r\nnenh", 16, &k, NULL);
+    while (t < 13 && ReadFile(le2, b + t, 199 - t, &k, NULL)) t += k; b[t] = 0; printf("%lu:%s", t, b);
+    WriteFile(esc1, "um\n\ny\r\n", 7, &k, NULL); CloseHandle(esc1); t = 0; while (t < 199 && ReadFile(le2, b + t, 199 - t, &k, NULL)) t += k; b[t] = 0; printf("%lu:%s", t, b);
+    WaitForSingleObject(p.hProcess, INFINITE); GetExitCodeProcess(p.hProcess, &k); printf("codigo %lu\n", k);
+}
+static void copias(BOOL xis) {
+    static const wchar_t *m[] = {L"more.com l.txt", L"more.com +2 l.txt", L"more.com /s l.txt", L"more.com /s /T4 l.txt", L"more.com /T0 l.txt", L"more.com u16.txt", L"more.com nada", L"more.com /?", L"more.com .", L"more.com +2-1 /E l.txt", L"more.com vazio.txt", L"more.com /s +1", L"more.com z.txt", L"more.com nul", L"more.com /p z.txt"};
+    static const struct { const wchar_t *l; const char *r; } x[] = {{L"xcopy o w", ""}, {L"xcopy o w /s", ""}, {L"xcopy o w /e /h", ""}, {L"xcopy o w /s/k", ""}, {L"xcopy o\\*.txt d", "yn"}, {L"xcopy o\\*.txt d", "xt"}, {L"xcopy o\\*.txt d", "y"}, {L"xcopy o d /y", ""}, {L"xcopy o d /y /r /f", ""}, {L"xcopy o d /y /c /s", ""}, {L"xcopy o d /d /y", ""}, {L"xcopy o d /u /y /r", ""},
+        {L"xcopy o w /d:06-20-2010", ""}, {L"xcopy o w /d:20-06-2010", ""}, {L"xcopy o w /t", ""}, {L"xcopy o w /t /e", ""}, {L"xcopy o w /l /s", ""}, {L"xcopy o w /q", ""}, {L"xcopy o w /a /s", ""}, {L"xcopy o w /m /s", ""}, {L"xcopy o w /p", "ynyn"}, {L"xcopy o w /w", "k"}, {L"xcopy o w /w", ""}, {L"xcopy o n", "d"}, {L"xcopy o n", "xf"}, {L"xcopy o n /i /s", ""}, {L"xcopy o\\a.txt n /-i", ""}, {L"xcopy o\\a.txt n\\", ""}, {L"xcopy o\\a.txt n\\m\\k", "d"},
+        {L"xcopy o\\*.txt w\\*.bak /s", ""}, {L"xcopy o w /exclude:l.txt /s", ""}, {L"xcopy o w /exclude:nada", ""}, {L"xcopy o\\nada.txt w", ""}, {L"xcopy o\\*.zzz w", ""}, {L"xcopy o o", ""}, {L"xcopy o o\\s /s", ""}, {L"xcopy", ""}, {L"xcopy a b c", ""}, {L"xcopy o w /zz", ""}, {L"xcopy o w /s /s", ""}, {L"xcopy /?", ""}, {L"xcopy \"o w", ""}, {L"xcopy nul w", ""}, {L"xcopy o\\s/s w", ""}, {L"xcopy o\\\\s w /s", ""}};
+    ARQ(L"l.txt", ".log\r\n\t \r\n\r\nc.txt\tz\r\n\x0c" "fim"); ARQ(L"z.txt", "a\0b\r\r\nc\n"); ARQ(L"vazio.txt", ""); ARQ(L"entrada.bin", "um\r\n \r\n\r\ndois\r\n"); grava(L"u16.txt", L"\xfeffum\r\ndois\r\n", 20);
+    if (!xis) { for (int i = 0; i < sizeof m / sizeof *m; i++) roda(m[i]); more_aos_poucos(); return; }
+    for (int i = 0; i < sizeof x / sizeof *x; i++) roda_xcopy(x[i].l, x[i].r);
+}
 int main(int n, char **v) {
+    if (n > 1 && v[1][0] == 'c') { copias(TRUE); return 0; }
+    if (n > 1 && v[1][0] == 'm') { copias(FALSE); return 0; }
     if (n > 1 && v[1][0] == 't') { trocas(); return 0; }
     if (n > 1 && v[1][1] == 'a' && v[1][2] == 'r') { pares(); return 0; }
     if (n > 1) { ARQ(L"entrada.bin", ""); pastas(); return 0; }

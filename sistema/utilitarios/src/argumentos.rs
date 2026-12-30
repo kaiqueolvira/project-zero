@@ -116,3 +116,16 @@ pub fn letra_da_opcao(t: &[u16]) -> Option<u8> {
         _ => None,
     }
 }
+
+/// Corta antes da próxima `/` fora de aspas, que começa outra opção. A `/` logo depois da `/` de uma
+/// opção não conta: `//` é uma opção errada só.
+pub fn partir_nas_barras(t: &[u16], no_nome: bool) -> (&[u16], &[u16]) {
+    let mut aspas = false;
+    let n = t.iter().enumerate().position(|(i, &c)| {
+        aspas ^= c == 34;
+        // Observado no `xcopy`: a última `/` de um nome é parte dele.
+        let do_nome = t[0] != 47 && i + 1 == t.len() && no_nome;
+        c == 47 && !aspas && i > 0 && !(i == 1 && t[0] == 47) && !do_nome
+    });
+    t.split_at(n.unwrap_or(t.len()))
+}

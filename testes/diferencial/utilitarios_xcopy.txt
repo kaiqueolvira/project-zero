@@ -1,0 +1,446 @@
+o\a.txt v
+o\*.txt v
+o v
+o v /s
+o v /e
+o v /s /h
+o v /s /h /k
+o\a.txt d
+o\a.txt d /y
+o\a.txt d ## s~
+o\a.txt d ## n~
+o\a.txt d ## t~
+o\*.txt d ## s~n~s~
+o\*.txt d ## t~
+o\*.txt d /r /y
+o\*.txt d /c /y
+o\a.txt novo ## a~
+o\a.txt novo ## d~
+o\a.txt novo ## x~a~
+o\*.txt novo ## d~
+o\*.txt novo ## a~
+o\*.txt novo /i
+o\a.txt novo /i
+o\a.txt novo\
+o novo ## d~
+o novo\ /s
+o novo /i /t
+o novo /i /t /e
+o v /l
+o v /s /l
+o v /f
+o v /s /f
+o v /q
+o v /s /q /l
+o v /a
+o v /m
+o v /d
+o d /d /y
+o\*.txt d /d /y
+o\*.txt v /d:01-05-2020
+o\*.txt v /d:05-01-2020
+o\*.txt v /d:x
+o\*.txt v /p ## s~n~s~
+o\*.txt d /p /y ## s~n~s~
+o\*.txt v /w ## x~
+o v /s /exclude:ex.txt
+o v /s /exclude:ex.txt+ex2.txt
+o v /exclude:nada.txt
+o v /exclude:exv.txt
+o\*.txt d /u /y
+o v /k
+o v /n
+o v /v
+o v /z
+o v /j
+o v /b
+o\a.txt
+  
+nada v
+o\nada.txt v
+nada\x v
+o\a.txt o
+o o
+o o\sub /s
+o v /x
+o v x
+/?
+o\a.txt v\b.txt ## a~
+o\a.txt v\b.txt ## d~
+o\a.txt v\*.bak
+o\*.txt v\*.bak ## a~
+o\hid.txt v
+o\hid.txt v /h
+o\ro.txt v
+o\ro.txt v /k
+o\ro.txt d /y
+o\ro.txt d /y /r
+o\sis.txt v /h /k
+o\a.txt d ## S
+o\a.txt d ## y
+o\a.txt d ## Y
+o\a.txt d ## T
+o\a.txt d ## N
+o\a.txt d ## a
+o\a.txt novo ## f
+o\a.txt novo ## F
+o\a.txt novo ## D
+o\*.txt novo ## f
+o novo ## f
+o\*.txt v /p ## yny
+o\*.txt v /p ## SNS
+o\*.txt v /p ## nnn
+o\*.txt v /p ## t
+o\*.txt v /p ## s
+o\*.txt v /p ## q
+o\*.txt v /w
+o\a.txt novo ## 
+o\a.txt novo ## x
+o\a.txt novo ## d
+o\*.txt d ## nnn
+o\*.txt d ## nt
+o\*.txt d ## nyn
+o\*.txt d /-y ## nnn
+o\*.txt d /y /-y ## nnn
+o\*.txt d /-y /y /c
+o\*.txt d /c %% /y
+o\*.txt d /-y ## nnn %% /y
+o\*.txt d ## nnn %% /x
+o\*.txt v %% /q
+o\*.txt v %% /q /y
+o v /a /m
+o v /t
+o v /t /e
+o v /e /l
+o v /s /e
+o v /s /t /l
+o\*.txt v /t
+o\sub v /t
+o\sub v /s
+o\sub\ v /s
+o\sub\* v /s
+o\sub\*.log v /s
+o\*.log v /s
+o\*.log v /e
+o\* v
+o\*.* v /s /q
+o v /s /p ## nnnnnnnn
+o\a.txt v /f
+o\a.txt d /f /y
+o\a.txt v /l /f
+o\nada v /l
+o\nada v /q
+nada v /q
+o v\novo2\n3 /i
+o v\novo2\n3\
+o\*.txt v\novo2\
+o\a.txt v\w\ /l
+o\a.txt novo /l
+o\a.txt novo /l ## f
+o\a.txt d /l
+o\*.txt d /l /y
+o\a.txt o\a.txt
+o\a.txt o\a.txt /y
+o\a.txt o\b.txt /y
+o\a.txt o\c.txt ## f
+o\a.txt o\* /y
+o\a.txt solto.txt /y
+o solto.txt /y
+o solto.txt ## d
+o solto.txt ## f
+o\*.txt solto.txt /y
+solto.txt v
+.\solto.txt v
+@\o\a.txt @\v
+@\o @\v /s
+@\o v /s /f
+o\. v
+o\.. v
+. v
+* v
+*.txt v
+.\* v
+o\sub\.. v
+"o\a.txt" "v"
+"o\com esp" v
+"o\com esp\i j.txt" v
+o\com* v /s
+o\s* v /s
+o\s* v
+o\su?\* v
+o v /S /E
+o v/s
+o/s v
+o/s/e/h v
+o v /se
+o v /s/e
+o v -s
+o v /s:
+o v /sx
+o v /
+o v //
+o v /?
+/? o v
+/x /?
+/zz o v
+o v /zz
+o v /s /s
+o v /y /y
+o v /q /f
+o v /c /c
+o v /-s
+o v /-i
+o v /i /-i
+o\a.txt novo /-i
+o\*.txt novo /-i
+o novo /-i
+o v /-Y
+o v /-c
+o v /g
+o v /o
+o v /compress
+o v /sparse
+o v /-sparse
+o v /noclone
+o v /nocl
+o v /comp
+o v /exclude
+o v /exclude:
+o v /exclude:ex.txt /s /exclude:ex2.txt
+o v /s /exclude:ex.txt+nada.txt
+o v /s /exclude:ex.txt+
+o v /s /exclude:+ex.txt
+o v /s /EXCLUDE:EX.TXT /l
+o v /s /exclude:"ex.txt"
+o v /s "/exclude:ex.txt"
+"/s" o v
+o v "/s"
+o "" 
+"" v
+o " "
+"o v
+o "v
+o v " "
+o,v
+o;v
+o v,
+o=v
+o\*.txt v /d:01/05/2020
+o\*.txt v /d:1-5-2020
+o\*.txt v /d:01-05-20
+o\*.txt v /d:01-05
+o\*.txt v /d:11-01-2020
+o\*.txt v /d:12-01-2020
+o\*.txt v /d:
+o\*.txt v /d:32-01-2020
+o\*.txt v /d:00-01-2020
+o\*.txt v /d:01-13-2020
+o\*.txt v /d:29-02-2019
+o\*.txt v /d:29-02-2020
+o\*.txt v /d:01-01-1979
+o\*.txt v /d:01-01-1980
+o\*.txt v /d:01-01-99
+o\*.txt v /d:01-01-79
+o\*.txt v /d:01.05.2020
+o\*.txt v /d:01-05-2020x
+o\*.txt v /d:01-05/2020
+o\*.txt v /d:1-1-1
+o\*.txt v /d:01-01-3000
+o\*.txt v /d:"01-05-2020"
+o\*.txt v /d /d:01-05-2020
+o\*.txt v /d:01-05-2020 /d
+o\*.txt d /d:01-01-2019 /y
+o\*.txt d /m /y /r
+o d /u /s /y /r
+o d /u /d /y /r
+o d /u /l
+nul v
+o\nul v
+con v
+o\a.txt nul
+o\a.txt con
+o\a.txt v\nul
+o\a.txt \\.\x
+c:nada v
+o\a.txt zz:\x
+o\a.txt nada\nada2\n3 ## f
+o\a.txt nada\nada2\n3 ## d
+o\a.txt v\
+o\a.txt v\.
+o\a.txt d\a.txt /y
+o\a.txt d\a.txt\ /y
+o\a.txt d\*.txt /y
+o\a.txt d\b* /y
+o\a.txt d\?z.txt /y
+o\*.txt d\*z ## f
+o\sub d\*.b /s
+o\sub v\w\*.b /s
+o\sub\* v\*.b /s
+o\*.txt d ## y
+o\*.txt v /p ## y
+o\*.txt v /w ## y
+o\*.txt d /p ## yyyyyy
+o\*.txt d /p /r ## yyyyyy
+o\*.txt d /p ## ynyyn
+o\*.txt v /s /p ## nnnnnnnn
+o v /e /p ## nnnnnnnnn
+o v /p ## nnnn
+o novo /i /p ## nnnn
+o novo /i /s /p ## nnnnnnnnn
+o\*.txt novo /i /p ## nnnn
+o novo /i /exclude:ex2.txt /a /d:01-01-2021
+o\*.zzz v
+o\*.zzz novo /i
+o\*.zzz v /s
+o\z.log v
+o\z.log v /s
+o\x.txt v /s
+o\*.log v /t
+o\*.log novo /i /t
+o v /t /h
+o v /t /h /k
+o v /e /k
+o v /e /k /h /r
+o\sub novo /s ## f
+o novo /s /y ## f
+o\sub solto.txt /s /y
+o o /s
+o o /e /y
+o o\novo /i
+o o\novo /i /s
+o\*.txt o /s
+o\*.txt o\sub /s
+o\sub o /s
+o\sub o\sub2 /s /i
+o o2 /s /i
+o\hid.txt d
+o v /h
+o d /h /y /r
+v novo
+v novo /i
+v novo /i /e
+v d
+v d /e
+o\vazia v
+o\vazia v /e
+o\vazia novo\ /s
+o\vazia2 v /s
+o\vazia2 v /e
+o\*.txt v /exclude:ex.txt
+o v /s /exclude:ex.txt/h
+o v /exclude:ex2.txt/s
+o v /d:01-05-2020/s
+o v /sd
+o v /sd:01-05-2020
+o v /s/d:01-05-2020
+o v /d/s
+o v /cy
+o v /yc
+o v /-y/s
+o v /s-y
+o v /iy
+o v /?s
+o v /s?
+o v /zz /?
+o v /? /zz
+o v /@
+o v /1
+o v /exclude:nada.txt /o
+o v /o /w ## x
+o v /x /k
+nada v /o
+o v x /o
+o v x /?
+o v x y
+o v /exclude:nada.txt /w ## x
+o\a.txt d\ro.txt /y
+o\a.txt d\ro.txt /y /r
+o\ro.txt o\novo.txt /-i
+o\ro.txt o\novo.txt /-i /k
+o\a.txt v\x\y.txt /-i
+o\a.txt v\x\y.txt /-i /l
+o v\x\y /l /i
+o\a.txt o\sub /f
+o\* d /f /y /c /r
+o d /f /p /y /r ## nyny
+o d /f /q /y
+o\a.txt o\ /y
+o\*.txt o /y
+o\*.txt o /y /c
+o\*.txt o\*.bak
+o\*.txt o\*.txt /y
+o\?.txt v
+o\b* v
+o\*b* v /s
+o v/
+o\a.txt v /m
+o\ro.txt v /m /k
+o\hid.txt v /m /h
+@\O\A.TXT V
+O V /S
+o\\a.txt v
+o\\ v
+o/a.txt v
+o\a.txt v\\
+o\a.txt v\sub\..\w.txt ## f
+o v.
+"o" "v\"
+"o\" v
+o\a.txt "v\w.txt" ## f
+..\t\o\a.txt v
+c:o\a.txt v
+@:o v
+nul
+v
+o\a.txt .
+o\a.txt ..\t\v
+o/d:01-05-2020/s v
+o /d:01-05-2020 v
+o\x* v /s
+o\x* novo /s /i
+o\y* v /s
+o\y* v /e
+o\*.zzz v /e
+o\*.zzz v /t
+o\*.zzz novo /t /e /i
+o\*.zzz novo ## d
+o\*.zzz v /l
+o\*.zzz v /w ## x
+o\*.zzz v /q
+o\hid* v
+o\hid* v /s
+o\vaz* v
+o\su* v
+o\su* v /s
+nada\*.txt v
+o\vazia\* v
+o\vazia v
+o\vazia\*.txt v
+o\a.txt v/ ## d
+o\a.txt d/ ## d
+o\a.txt d/ /i ## d
+o d/ /i /y /r
+o\*.txt "d/" ## d
+o\x* v\x ## f
+o\*.zzz d\a.txt
+o\*.zzz o
+o v /w ## <
+o v /w ## <k
+o v /w ## <~
+o d ## <y
+o d ## <
+o d /p ## <
+o d /p ## <y
+o d /p ## <n
+o novo ## <
+o novo ## <x
+o novo ## <d
+o novo ## <f
+o novo ## <xf
+o novo ## <fyy
+o d ## <t
+o d ## <xt
+o d ## <n
+o d ## <yn
+o d ## <y~y~
+o v /p /w ## <

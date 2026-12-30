@@ -25,6 +25,9 @@ test = false
 name = "hostname"
 test = false
 [[bin]]
+name = "more"
+test = false
+[[bin]]
 name = "replace"
 test = false
 [[bin]]
@@ -38,6 +41,9 @@ name = "tree"
 test = false
 [[bin]]
 name = "where"
+test = false
+[[bin]]
+name = "xcopy"
 test = false
 
 [lints]
