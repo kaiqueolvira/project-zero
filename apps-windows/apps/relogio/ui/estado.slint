@@ -1,0 +1,154 @@
+// Dados compartilhados entre o Rust e as telas.
+export struct TimerRow { name: string, total: string, remaining: string, progress: float, running: bool, finished: bool }
+export struct AlarmRow { time: string, name: string, days: string, enabled: bool, next: string }
+export struct LapRow { index: int, lap: string, total: string, tag: int } // tag: 1 melhor, 2 pior
+export struct CityRow { name: string, time: string, date: string, offset: string, sol: string, dia: bool }
+export struct Ponto { x: float, y: float, nome: string, hora: string, dia: bool, rotulo: bool, esquerda: bool }
+export struct Celula { texto: string, dia: bool, vira: bool }
+export struct FaixaRow { nome: string, hora: string, data: string, dif: string, celulas: [Celula] }
+export struct TarefaRow { texto: string, feita: bool, atual: bool }
+export struct DiaRow { nome: string, minutos: string, fracao: float, cumprida: bool, hoje: bool }
+
+export global Geral {
+    in-out property <int> page: 1; // 0 foco, 1 temporizador, 2 alarme, 3 cronômetro, 4 mundo, 5 tema, 6 ajustes
+    in property <int> alarms-active;
+    in property <bool> any-running;
+    in property <string> agora;
+    in-out property <bool> autoinicio;
+    callback mudar-autoinicio(bool);
+    in property <string> aviso;
+    in-out property <bool> avisando;
+
+    // Destaque: 0 nenhum, 1 miniatura sempre à frente, 2 tela cheia. Alvo: 0 foco, 1 temporizador, 3 cronômetro.
+    in property <int> destaque;
+    in property <int> alvo;
+    callback destacar(int, int, int); // modo, alvo, índice do temporizador
+    callback voltar();
+
+    in property <[string]> sons;
+    in property <[string]> sons-ou-nenhum;
+    in property <int> ouvindo: -1;
+    callback ouvir(int);
+
+    // Toque
+    in property <bool> ringing;
+    in property <string> ring-title;
+    in property <string> ring-detail;
+    in property <int> ring-soneca;
+    callback ring-dismiss();
+    callback ring-snooze();
+}
+
+export global Foco {
+    in property <string> restante;
+    in property <float> progresso;
+    in property <bool> ativa;       // há sessão (rodando ou pausada)
+    in property <bool> rodando;
+    in property <bool> intervalo;
+    in property <string> fase;
+    in property <string> seguir;    // "Depois: intervalo de 5 min"
+    in property <string> plano;     // "1 intervalo"
+    in property <string> tarefa;
+    // Escolhas gravadas: mudou() avisa o Rust.
+    in-out property <int> total: 30;
+    in-out property <bool> pular;
+    in-out property <int> periodo: 25;
+    in-out property <int> pausa: 5;
+    in-out property <int> meta: 60;
+    in-out property <bool> fins-de-semana;
+    in-out property <int> som-fim;       // 0 = nenhum
+    in-out property <int> som-intervalo;
+    callback mudou();
+    callback iniciar();
+    callback alternar();
+    callback parar();
+    callback pular-intervalo();
+
+    in property <string> ontem;
+    in property <string> hoje;
+    in property <string> meta-texto;
+    in property <float> meta-fracao;
+    in property <int> sequencia;
+    in property <int> sessoes;
+    in property <[DiaRow]> semana;
+
+    in property <[TarefaRow]> tarefas;
+    callback tarefa-nova(string);
+    callback tarefa-feita(int);
+    callback tarefa-escolher(int);
+    callback tarefa-remover(int);
+}
+
+export global Temp {
+    in property <[TimerRow]> lista;
+    in property <TimerRow> destaque;
+    in-out property <bool> editando;
+    callback alternar(int);
+    callback zerar(int);
+    callback remover(int);
+    callback alternar-destaque();
+    callback zerar-destaque();
+    in-out property <bool> dialogo;
+    in-out property <int> indice: -1;
+    in-out property <string> nome;
+    in-out property <int> h;
+    in-out property <int> m;
+    in-out property <int> s;
+    callback abrir(int);
+    callback salvar();
+}
+
+export global Alarmes {
+    in property <[AlarmRow]> lista;
+    in-out property <bool> editando;
+    callback ligar(int, bool);
+    callback remover(int);
+    in-out property <bool> dialogo;
+    in-out property <int> indice: -1;
+    in-out property <int> h;
+    in-out property <int> m;
+    in-out property <string> nome;
+    in-out property <[bool]> dias;
+    in-out property <int> som;
+    in-out property <int> soneca;
+    out property <[string]> sonecas: ["Desligada", "5 minutos", "10 minutos", "20 minutos", "30 minutos", "1 hora"];
+    callback abrir(int);
+    callback salvar();
+}
+
+export global Cron {
+    in property <string> tempo: "00:00:00";
+    in property <string> cents: ",00";
+    in property <bool> rodando;
+    in property <[LapRow]> voltas;
+    callback alternar();
+    callback volta();
+    callback zerar();
+    callback copiar();
+}
+
+export global Mundo {
+    in property <[CityRow]> cidades;
+    in property <image> mapa;
+    in property <[Ponto]> pontos;
+    callback mapa-largura(float);
+    in-out property <bool> editando;
+    callback remover(int);
+
+    in-out property <bool> comparar;
+    in property <string> data;
+    in-out property <float> minuto;
+    in property <string> hora;
+    in property <[FaixaRow]> faixas;
+    callback mudar-dia(int);    // 0 = agora
+    callback mudou-minuto();
+    callback mudou-comparar();
+
+    in-out property <bool> dialogo;
+    in-out property <string> busca;
+    in property <[string]> achadas;
+    in-out property <int> escolhida;
+    callback abrir();
+    callback buscar(string);
+    callback adicionar();
+}

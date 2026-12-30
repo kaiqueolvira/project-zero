@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="Relógio">
+<defs><linearGradient id="rim" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0" stop-color="#6EE0F3"/><stop offset="1" stop-color="#3978DC"/></linearGradient><linearGradient id="dial" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0" stop-color="#FAFDFF"/><stop offset="1" stop-color="#DAEDFF"/></linearGradient></defs>
+<circle cx="128" cy="128" r="100" fill="url(#rim)"/><circle cx="128" cy="128" r="83" fill="url(#dial)"/><path d="M128 75V128L162 149" fill="none" stroke="#2354B4" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><circle cx="128" cy="128" r="8" fill="#2354B4"/>
+</svg>

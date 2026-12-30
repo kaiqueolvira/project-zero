@@ -1,0 +1,451 @@
+import { Mk, MkPaleta, MkTom, MkOpcao, MkSolido, MkBotao, MkSegmento, MkAbas, MkSelecao, MkSwitch, MkCheck, MkCampo, MkEtiqueta, MkNota, MkMono, MkLegenda, MkToast, MkDialogo, MkTema, MkFundo, MkIcone, MkRolagem, MkAnel, G2, Ph } from "mk.slint";
+import { Casca, Pagina, Linha, Secao, Forma } from "casca.slint";
+import { Folha } from "folha.slint";
+import { EdRegra, PNome, PAcao, PGeral, PPrograma, PPortas, PEscopo, PPerfis, PAvancado, PUsuarios } from "regra.slint";
+export { Mk, MkPaleta, MkTom, EdRegra }
+
+export struct ItemRegra { nome: string, detalhe: string, perfil: string, ligada: bool, permitir: bool, segura: bool, marcada: bool }
+export struct EdPerfil {
+    id: int, nome: string, em-uso: bool, ligado: bool, entrada: int, saida: int, avisar: bool, unicast: bool,
+    arquivo: string, limite: string, descartados: bool, aceitos: bool,
+}
+export struct Placa { nome: string, protegida: bool }
+export struct ItemConsec { nome: string, detalhe: string, ligada: bool }
+export struct EdConsec {
+    tipo: int, nome: string, descricao: string, ponto1: string, ponto2: string, acao: int, autenticacao: int,
+    dominio: bool, particular: bool, publico: bool, tunel-local: string, tunel-remoto: string,
+}
+export struct ItemAssoc { titulo: string, detalhe: string }
+
+component RegraNaLista inherits Rectangle {
+    in property <ItemRegra> r;
+    in property <bool> foco;
+    callback abrir();
+    callback marcar(bool);
+    height: 56px;
+    accessible-role: list-item;
+    accessible-label: r.nome + ", " + (r.permitir ? "permite" : "bloqueia") + ", " + (r.ligada ? "ativada" : "desativada") + ", " + r.detalhe;
+    accessible-action-default => { root.abrir(); }
+    MkAnel { ligado: root.foco; cor: Mk.ink; raio: Mk.r-s; }
+    G2 { raio: Mk.r-s; fill: root.r.marcada ? Mk.accent.with-alpha(0.18) : t.has-hover ? Mk.ink.with-alpha(0.07) : transparent; }
+    t := TouchArea { clicked => { root.abrir(); } }
+    HorizontalLayout {
+        padding-left: 12px; padding-right: 16px;
+        spacing: 10px;
+        VerticalLayout { alignment: center; horizontal-stretch: 0; MkCheck { width: 24px; marcado: root.r.marcada; mudou(v) => { root.marcar(v); } } }
+        MkIcone {
+            nome: !root.r.permitir ? Ph.prohibit : root.r.segura ? Ph.lock-simple : Ph.check-circle;
+            peso: root.r.ligada ? 2 : 0;
+            color: !root.r.ligada ? Mk.mute : root.r.permitir ? Mk.ok : Mk.err;
+            font-size: 22px; width: 22px; horizontal-stretch: 0;
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            min-width: 60px;
+            Text { text: root.r.nome; font-family: Mk.sans; font-size: 15px; color: root.r.ligada ? Mk.ink : Mk.mute; overflow: elide; }
+            Text { text: root.r.detalhe; font-family: Mk.sans; font-size: 13px; color: Mk.mute; overflow: elide; }
+        }
+        if root.width > 560px: Text { width: 150px; text: root.r.perfil; font-family: Mk.sans; font-size: 13px; color: Mk.mute; vertical-alignment: center; overflow: elide; }
+        if root.width > 440px: HorizontalLayout { width: 92px; alignment: end; if !root.r.ligada: VerticalLayout { alignment: center; MkEtiqueta { texto: "desligada"; } } }
+    }
+}
+
+export component App inherits Window {
+    property <int> volta-foco;
+    title: "Firewall";
+    icon: @image-url("../../../assets/icons/firewall.png");
+    preferred-width: 1040px;
+    preferred-height: 720px;
+    min-width: 380px;
+    min-height: 420px;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: Mk.base;
+
+    in-out property <int> pagina: 0;
+    in property <bool> teste;
+    in property <bool> carregando;
+    in property <bool> ocupado;
+    in property <string> erro-leitura;
+    in-out property <[EdPerfil]> perfis;
+
+    // Lista de regras
+    in property <[ItemRegra]> regras;
+    in property <int> total;
+    in property <int> marcadas;
+    in property <int> ativas-entrada;
+    in property <int> ativas-saida;
+    in-out property <string> busca;
+    in-out property <bool> filtros;
+    in-out property <int> f-perfil;
+    in-out property <int> f-estado;
+    in-out property <int> f-acao;
+    in-out property <int> f-grupo;
+    in property <[string]> grupos;
+    in-out property <int> foco: -1;
+    callback filtrar();
+    callback abrir-regra(int);
+    callback marcar(int, bool);
+    callback marcar-todas(bool);
+    callback ligar(bool);
+    callback duplicar();
+    callback excluir();
+    callback nova-regra();
+    callback salvar-lista();
+    callback atualizar();
+
+    // Folha aberta: 0 nenhuma, 1 regra, 2 assistente, 3 perfil, 4 conexão
+    in-out property <int> folha;
+    in-out property <string> erro;
+    in-out property <EdRegra> r;
+    in-out property <int> aba;
+    in property <[string]> protocolos;
+    in-out property <int> passo; // 0 tipo, 1 programa, 2 portas, 3 escopo, 4 ação, 5 usuários, 6 perfis, 7 nome, 8 predefinida
+    in property <string> passo-texto;
+    in property <bool> ultimo;
+    in-out property <int> tipo;
+    in property <[string]> predefinidos;
+    in-out property <int> predefinido;
+    in property <int> predefinido-regras;
+    callback procurar-programa();
+    callback trocar-predefinido();
+    callback confirmar();
+    callback voltar();
+
+    in-out property <EdPerfil> p;
+    in-out property <[Placa]> placas;
+    callback abrir-perfil(int);
+    callback perfil-ligar(int, bool);
+    callback ver-registro();
+
+    // Segurança de conexão
+    in property <int> consec-lido; // 0 não, 1 sim
+    in property <[ItemConsec]> consec;
+    in property <[ItemAssoc]> assoc;
+    in-out property <EdConsec> c;
+    callback ler-reservado();
+    in property <bool> c-editando;
+    callback nova-consec();
+    callback consec-abrir(int);
+    callback consec-ligar(int, bool);
+    callback consec-excluir(int);
+
+    callback exportar();
+    callback importar();
+    callback restaurar();
+
+    in property <bool> aviso-visivel;
+    in property <bool> aviso-erro;
+    in property <string> aviso-titulo;
+    in property <string> aviso-texto;
+    in-out property <bool> pergunta;
+    in property <string> pergunta-titulo;
+    in property <string> pergunta-texto;
+    in property <string> pergunta-botao;
+    callback respondido(bool);
+
+    changed pagina => { root.foco = -1; root.filtrar(); }
+
+    Casca {
+        app: "Firewall";
+        itens: [
+            { icone: Ph.shield-check, texto: "Visão geral" },
+            { icone: Ph.arrow-square-in, texto: "Regras de entrada" },
+            { icone: Ph.arrow-square-out, texto: "Regras de saída" },
+            { icone: Ph.link, texto: "Segurança de conexão" },
+            { icone: Ph.pulse, texto: "Monitoramento" },
+            { icone: Ph.palette, texto: "Tema" },
+        ];
+        pagina <=> root.pagina;
+        modo: root.ocupado ? "ADMIN" : root.carregando ? "LENDO" : "NORMAL";
+        contexto: root.width > 520px ? "firewall do Windows" : "";
+        estado: root.teste ? "teste: nada muda" : root.erro-leitura != "" ? "sem leitura" : "pronto";
+        estado-tipo: root.teste ? "warn" : root.erro-leitura != "" ? "err" : "ok";
+        fim: root.pagina == 1 || root.pagina == 2 ? root.regras.length + " de " + root.total : "";
+
+        if root.pagina == 0: Pagina {
+            titulo: "Visão geral";
+            if root.erro-leitura != "": MkNota { tipo: "err"; titulo: "O Windows não respondeu"; texto: root.erro-leitura; }
+            for x[i] in root.perfis: Linha {
+                icone: x.ligado ? Ph.shield-check : Ph.shield-slash;
+                titulo: x.nome + (x.em-uso ? " (em uso agora)" : "");
+                descricao: !x.ligado ? "Desligado: nada é filtrado nesta rede" :
+                    (x.entrada == 1 ? "Entrada: bloqueia tudo" : x.entrada == 0 ? "Entrada: bloqueia o que não tem regra" : "Entrada: permite o que não tem regra") +
+                    (x.saida == 0 ? ". Saída: permite o que não tem regra" : ". Saída: bloqueia o que não tem regra");
+                HorizontalLayout {
+                    spacing: 8px;
+                    MkBotao { tipo: "gh"; icone: Ph.sliders-horizontal; dica: "Propriedades do perfil"; clicked => { root.abrir-perfil(i); } }
+                    VerticalLayout { alignment: center; MkSwitch { ligado: x.ligado; mudou(v) => { root.perfil-ligar(i, v); } } }
+                }
+            }
+            Secao { text: "Política"; }
+            Linha {
+                icone: Ph.export; titulo: "Exportar política"; descricao: "Guarda todas as regras e opções em um arquivo .wfw";
+                MkBotao { tipo: "sec"; texto: "Exportar"; clicked => { root.exportar(); } }
+            }
+            Linha {
+                icone: Ph.download-simple; titulo: "Importar política"; descricao: "Troca toda a política atual pela do arquivo";
+                MkBotao { tipo: "sec"; texto: "Importar"; clicked => { root.importar(); } }
+            }
+            Linha {
+                icone: Ph.arrow-counter-clockwise; titulo: "Restaurar política padrão"; descricao: "Apaga as mudanças feitas desde a instalação do Windows";
+                MkBotao { tipo: "dng"; texto: "Restaurar"; clicked => { root.restaurar(); } }
+            }
+        }
+
+        if root.pagina == 1 || root.pagina == 2: VerticalLayout {
+            padding: root.width < 680px ? 12px : 20px;
+            spacing: 10px;
+            HorizontalLayout {
+                spacing: 8px;
+                if Forma.larga: Text { text: root.pagina == 1 ? "Regras de entrada" : "Regras de saída"; font-family: Mk.sans; font-size: 28px; font-weight: 700; letter-spacing: -0.28px; color: Mk.ink; horizontal-stretch: 1; vertical-alignment: center; overflow: elide; }
+                if !Forma.larga: Rectangle { horizontal-stretch: 1; }
+                MkBotao { tipo: "gh"; icone: Ph.arrows-clockwise; dica: "Atualizar"; carregando: root.carregando; clicked => { root.atualizar(); } }
+                MkBotao { tipo: "gh"; icone: Ph.file-text; dica: "Salvar a lista em texto"; clicked => { root.salvar-lista(); } }
+                MkBotao { tipo: "pri"; icone: Ph.plus; texto: "Nova regra"; clicked => { root.nova-regra(); } }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                MkCampo { icone: Ph.magnifying-glass; dica-vazio: "Nome, programa ou porta"; texto <=> root.busca; editado => { root.filtrar(); } }
+                VerticalLayout { alignment: center; MkBotao { tipo: "sec"; icone: Ph.funnel; dica: "Filtros"; ligado: root.filtros || root.f-perfil + root.f-estado + root.f-acao + root.f-grupo > 0; clicked => { root.filtros = !root.filtros; } } }
+            }
+            if root.filtros: HorizontalLayout {
+                spacing: 8px;
+                MkSelecao { rotulo: "Perfil"; opcoes: ["Todos", "Domínio", "Particular", "Público"]; atual <=> root.f-perfil; escolhido => { root.filtrar(); } }
+                MkSelecao { rotulo: "Estado"; opcoes: ["Todos", "Ativadas", "Desativadas"]; atual <=> root.f-estado; escolhido => { root.filtrar(); } }
+                if Forma.larga: MkSelecao { rotulo: "Ação"; opcoes: ["Todas", "Permitir", "Bloquear"]; atual <=> root.f-acao; escolhido => { root.filtrar(); } }
+                if Forma.larga: MkSelecao { rotulo: "Grupo"; opcoes: root.grupos; atual <=> root.f-grupo; escolhido => { root.filtrar(); } }
+            }
+            if root.filtros && !Forma.larga: HorizontalLayout {
+                spacing: 8px;
+                MkSelecao { rotulo: "Ação"; opcoes: ["Todas", "Permitir", "Bloquear"]; atual <=> root.f-acao; escolhido => { root.filtrar(); } }
+                MkSelecao { rotulo: "Grupo"; opcoes: root.grupos; atual <=> root.f-grupo; escolhido => { root.filtrar(); } }
+            }
+            if root.marcadas > 0: HorizontalLayout {
+                spacing: 4px;
+                Text { text: root.marcadas + (root.marcadas == 1 ? " marcada" : " marcadas"); font-family: Mk.sans; font-size: 14px; color: Mk.mute; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                MkBotao { tipo: "gh"; icone: Ph.play; dica: "Ativar"; enabled: !root.ocupado; clicked => { root.ligar(true); } }
+                MkBotao { tipo: "gh"; icone: Ph.pause; dica: "Desativar"; enabled: !root.ocupado; clicked => { root.ligar(false); } }
+                if root.marcadas == 1: MkBotao { tipo: "gh"; icone: Ph.copy; dica: "Duplicar"; clicked => { root.duplicar(); } }
+                MkBotao { tipo: "gh"; icone: Ph.trash; dica: "Excluir"; enabled: !root.ocupado; clicked => { root.excluir(); } }
+                MkBotao { tipo: "gh"; icone: Ph.x; dica: "Desmarcar"; clicked => { root.marcar-todas(false); } }
+            }
+            // Só as linhas à vista são desenhadas: o Windows costuma ter centenas de regras.
+            teclas := FocusScope {
+                property <int> volta: root.volta-foco;
+                changed volta => { self.focus(); }
+                vertical-stretch: 1;
+                accessible-role: list;
+                accessible-label: "Regras";
+                function mostrar() {
+                    if root.foco * 56px + lista.viewport-y < 0 { lista.viewport-y = -root.foco * 56px; }
+                    if (root.foco + 1) * 56px + lista.viewport-y > lista.visible-height { lista.viewport-y = lista.visible-height - (root.foco + 1) * 56px; }
+                }
+                function mover(n: int) {
+                    if root.regras.length > 0 {
+                        root.foco = clamp(root.foco + n, 0, root.regras.length - 1);
+                        self.mostrar();
+                    }
+                }
+                key-pressed(e) => {
+                    if e.text == Key.DownArrow { self.mover(1); return accept; }
+                    if e.text == Key.UpArrow { self.mover(-1); return accept; }
+                    if e.text == Key.PageDown { self.mover(floor(lista.visible-height / 56px)); return accept; }
+                    if e.text == Key.PageUp { self.mover(-floor(lista.visible-height / 56px)); return accept; }
+                    if e.text == Key.Home { self.mover(-root.regras.length); return accept; }
+                    if e.text == Key.End { self.mover(root.regras.length); return accept; }
+                    if e.modifiers.control && e.text == "a" { root.marcar-todas(true); return accept; }
+                    if e.text == Key.Delete && root.marcadas > 0 { root.excluir(); return accept; }
+                    if e.text == Key.F5 { root.atualizar(); return accept; }
+                    if root.foco >= 0 && root.foco < root.regras.length {
+                        if e.text == " " { root.marcar(root.foco, !root.regras[root.foco].marcada); return accept; }
+                        if e.text == Key.Return { root.abrir-regra(root.foco); return accept; }
+                    }
+                    reject
+                }
+                lista := MkRolagem {
+                    clip: true;
+                    viewport-height: max(self.visible-height, root.regras.length * 56px);
+                    property <int> primeira: max(0, floor(-self.viewport-y / 56px));
+                    property <int> cabem: ceil(self.visible-height / 56px) + 1;
+                    for k in max(0, min(lista.cabem, root.regras.length - lista.primeira)): RegraNaLista {
+                        property <int> i: lista.primeira + k;
+                        x: 2px;
+                        y: self.i * 56px;
+                        width: lista.width - 12px;
+                        r: root.regras[self.i];
+                        foco: teclas.has-focus && root.foco == self.i;
+                        abrir => { root.foco = self.i; teclas.focus(); root.abrir-regra(self.i); }
+                        marcar(v) => { root.foco = self.i; root.marcar(self.i, v); }
+                    }
+                }
+                if root.regras.length == 0: Text {
+                    text: root.carregando ? "Lendo as regras…" : root.erro-leitura != "" ? root.erro-leitura : "Nenhuma regra combina com a busca";
+                    font-family: Mk.sans; font-size: 15px; color: Mk.mute; wrap: word-wrap; width: parent.width - 32px; horizontal-alignment: center;
+                }
+            }
+        }
+
+        if root.pagina == 3: Pagina {
+            titulo: "Segurança de conexão";
+            descricao: "Regras IPsec: quem precisa provar quem é antes de conversar com este computador.";
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                MkBotao { tipo: "pri"; icone: Ph.plus; texto: "Nova regra"; clicked => { root.nova-consec(); } }
+                MkBotao { tipo: "sec"; icone: Ph.shield; texto: root.consec-lido == 1 ? "Ler de novo" : "Ler como administrador"; carregando: root.ocupado; clicked => { root.ler-reservado(); } }
+            }
+            if root.consec-lido == 0: MkNota { tipo: "warn"; titulo: "Ainda não lidas"; texto: "O Windows só mostra estas regras a administradores."; }
+            if root.consec-lido == 1 && root.consec.length == 0: MkNota { tipo: "ok"; titulo: "Nenhuma regra de conexão neste computador"; }
+            for x[i] in root.consec: Linha {
+                icone: Ph.link; titulo: x.nome; descricao: x.detalhe;
+                HorizontalLayout {
+                    spacing: 8px;
+                    VerticalLayout { alignment: center; MkSwitch { ligado: x.ligada; mudou(v) => { root.consec-ligar(i, v); } } }
+                    MkBotao { tipo: "gh"; icone: Ph.pencil-simple; dica: "Editar"; clicked => { root.consec-abrir(i); } }
+                    MkBotao { tipo: "gh"; icone: Ph.trash; dica: "Excluir"; clicked => { root.consec-excluir(i); } }
+                }
+            }
+        }
+
+        if root.pagina == 4: Pagina {
+            titulo: "Monitoramento";
+            for x in root.perfis: Linha {
+                icone: x.ligado ? Ph.shield-check : Ph.shield-slash;
+                titulo: x.nome;
+                descricao: (x.avisar ? "Avisa ao bloquear" : "Não avisa ao bloquear") + (x.unicast ? ". Responde a difusão" : ". Não responde a difusão") +
+                    ". Registro: " + (x.descartados && x.aceitos ? "tudo" : x.descartados ? "descartados" : x.aceitos ? "aceitos" : "nada");
+                MkEtiqueta { tipo: x.em-uso ? "acc" : ""; texto: x.em-uso ? "em uso" : x.ligado ? "ligado" : "desligado"; }
+            }
+            Secao { text: "Regras que valem agora"; }
+            Linha {
+                icone: Ph.arrow-square-in; titulo: root.ativas-entrada + " de entrada"; descricao: "Ativadas para a rede em uso";
+                MkBotao { tipo: "sec"; texto: "Ver"; clicked => { root.f-estado = 1; root.pagina = 1; } }
+            }
+            Linha {
+                icone: Ph.arrow-square-out; titulo: root.ativas-saida + " de saída"; descricao: "Ativadas para a rede em uso";
+                MkBotao { tipo: "sec"; texto: "Ver"; clicked => { root.f-estado = 1; root.pagina = 2; } }
+            }
+            Linha {
+                icone: Ph.file-text; titulo: "Arquivo de registro"; descricao: root.perfis.length > 0 ? root.perfis[0].arquivo : "";
+                MkBotao { tipo: "sec"; texto: "Abrir pasta"; clicked => { root.ver-registro(); } }
+            }
+            Secao { text: "Associações de segurança"; }
+            if root.consec-lido == 0: Linha {
+                icone: Ph.shield; titulo: "Ainda não lidas"; descricao: "O Windows só as mostra a administradores";
+                MkBotao { tipo: "sec"; texto: "Ler"; carregando: root.ocupado; clicked => { root.ler-reservado(); } }
+            }
+            if root.consec-lido == 1 && root.assoc.length == 0: MkNota { tipo: "ok"; titulo: "Nenhuma conexão IPsec aberta agora"; }
+            for x in root.assoc: Linha { icone: Ph.link; titulo: x.titulo; descricao: x.detalhe; }
+        }
+
+        if root.pagina == 5: MkTema { }
+    }
+
+    if root.folha == 1: Folha {
+        titulo: root.r.nome;
+        subtitulo: root.r.entrada ? "Regra de entrada" : "Regra de saída";
+        erro: root.erro;
+        ocupado: root.ocupado;
+        confirmado => { root.confirmar(); }
+        fechado => { root.folha = 0; }
+        if self.width >= 640px: MkAbas { opcoes: [{ texto: "Geral" }, { texto: "Programa" }, { texto: "Portas" }, { texto: "Escopo" }, { texto: "Avançado" }, { texto: "Usuários" }]; atual <=> root.aba; }
+        if self.width < 640px: MkSelecao { opcoes: ["Geral", "Programa", "Portas", "Escopo", "Avançado", "Usuários"]; atual <=> root.aba; }
+        if root.aba == 0: PGeral { r <=> root.r; }
+        if root.aba == 1: PPrograma { r <=> root.r; procurar => { root.procurar-programa(); } }
+        if root.aba == 2: PPortas { r <=> root.r; protocolos: root.protocolos; }
+        if root.aba == 3: PEscopo { r <=> root.r; }
+        if root.aba == 4: PAvancado { r <=> root.r; }
+        if root.aba == 5: PUsuarios { r <=> root.r; }
+    }
+
+    if root.folha == 2: Folha {
+        titulo: root.r.entrada ? "Nova regra de entrada" : "Nova regra de saída";
+        subtitulo: root.passo-texto;
+        erro: root.erro;
+        ocupado: root.ocupado;
+        icone: root.ultimo ? Ph.shield : Ph.caret-right;
+        confirmar: root.ultimo ? "Criar" : "Avançar";
+        voltar-visivel: root.passo != 0;
+        voltou => { root.voltar(); }
+        confirmado => { root.confirmar(); }
+        fechado => { root.folha = 0; }
+        if root.passo == 0: VerticalLayout {
+            spacing: 12px;
+            Secao { text: "O que a regra controla"; }
+            MkCheck { radio: true; texto: "Programa"; marcado: root.tipo == 0; mudou => { root.tipo = 0; } }
+            MkCheck { radio: true; texto: "Porta"; marcado: root.tipo == 1; mudou => { root.tipo = 1; } }
+            MkCheck { radio: true; texto: "Predefinida: um recurso do Windows"; marcado: root.tipo == 2; mudou => { root.tipo = 2; } }
+            MkCheck { radio: true; texto: "Personalizada: tudo à mão"; marcado: root.tipo == 3; mudou => { root.tipo = 3; } }
+        }
+        if root.passo == 1: PPrograma { r <=> root.r; simples: root.tipo == 0; procurar => { root.procurar-programa(); } }
+        if root.passo == 2: PPortas { r <=> root.r; protocolos: root.protocolos; so-portas: root.tipo == 1; }
+        if root.passo == 3: PEscopo { r <=> root.r; }
+        if root.passo == 4: PAcao { r <=> root.r; }
+        if root.passo == 5: PUsuarios { r <=> root.r; }
+        if root.passo == 6: PPerfis { r <=> root.r; }
+        if root.passo == 7: PNome { r <=> root.r; }
+        if root.passo == 8: VerticalLayout {
+            spacing: 12px;
+            MkSelecao { rotulo: "Recurso do Windows"; opcoes: root.predefinidos; atual <=> root.predefinido; escolhido => { root.trocar-predefinido(); } }
+            MkNota { titulo: root.predefinido-regras + (root.predefinido-regras == 1 ? " regra deste recurso será ativada" : " regras deste recurso serão ativadas"); }
+        }
+    }
+
+    if root.folha == 3: Folha {
+        titulo: "Perfil " + root.p.nome;
+        subtitulo: root.p.em-uso ? "Em uso agora" : "";
+        erro: root.erro;
+        ocupado: root.ocupado;
+        confirmado => { root.confirmar(); }
+        fechado => { root.folha = 0; }
+        Linha { icone: Ph.power; titulo: "Firewall ligado"; MkSwitch { ligado <=> root.p.ligado; } }
+        MkSelecao { rotulo: "Conexões de entrada"; opcoes: ["Bloquear (padrão)", "Bloquear todas", "Permitir"]; atual <=> root.p.entrada; }
+        MkSelecao { rotulo: "Conexões de saída"; opcoes: ["Permitir (padrão)", "Bloquear"]; atual <=> root.p.saida; }
+        Linha { icone: Ph.bell; titulo: "Avisar quando um programa é bloqueado"; MkSwitch { ligado <=> root.p.avisar; } }
+        Linha { icone: Ph.broadcast; titulo: "Responder a tráfego de difusão"; MkSwitch { ligado <=> root.p.unicast; } }
+        if root.placas.length > 0: Secao { text: "Placas de rede protegidas"; }
+        for x[i] in root.placas: MkCheck { texto: x.nome; marcado: x.protegida; mudou(v) => { root.placas[i].protegida = v; } }
+        Secao { text: "Registro"; }
+        MkCampo { rotulo: "Arquivo"; texto <=> root.p.arquivo; }
+        MkCampo { rotulo: "Tamanho máximo (KB)"; texto <=> root.p.limite; }
+        MkCheck { texto: "Registrar pacotes descartados"; marcado <=> root.p.descartados; }
+        MkCheck { texto: "Registrar conexões aceitas"; marcado <=> root.p.aceitos; }
+    }
+
+    if root.folha == 4: Folha {
+        titulo: root.c-editando ? "Editar regra de conexão" : "Nova regra de conexão";
+        erro: root.erro;
+        ocupado: root.ocupado;
+        confirmar: root.c-editando ? "Salvar" : "Criar";
+        confirmado => { root.confirmar(); }
+        fechado => { root.folha = 0; }
+        if !root.c-editando: MkSelecao { rotulo: "Tipo"; opcoes: ["Isolamento", "Isenção de autenticação", "Servidor a servidor", "Túnel"]; atual <=> root.c.tipo; }
+        MkCampo { rotulo: "Nome"; texto <=> root.c.nome; }
+        MkCampo { rotulo: "Descrição"; dica-vazio: "Opcional"; texto <=> root.c.descricao; }
+        if root.c.tipo >= 2: MkCampo { rotulo: "Endereços do ponto 1"; dica-vazio: "Qualquer endereço"; texto <=> root.c.ponto1; }
+        if root.c.tipo >= 1: MkCampo { rotulo: root.c.tipo == 1 ? "Computadores isentos" : "Endereços do ponto 2"; dica-vazio: root.c.tipo == 1 ? "192.168.0.10, 192.168.0.0/24" : "Qualquer endereço"; texto <=> root.c.ponto2; }
+        if root.c.tipo == 3: MkCampo { rotulo: "Ponta local do túnel"; dica-vazio: "Endereço IP"; texto <=> root.c.tunel-local; }
+        if root.c.tipo == 3: MkCampo { rotulo: "Ponta remota do túnel"; dica-vazio: "Endereço IP"; texto <=> root.c.tunel-remoto; }
+        if root.c.tipo != 1: MkSelecao { rotulo: "Exigência"; opcoes: root.c-editando ? ["Pedir na entrada e na saída", "Exigir na entrada, pedir na saída", "Exigir na entrada e na saída", "Exigir na entrada, saída livre", "Manter a atual"] : ["Pedir na entrada e na saída", "Exigir na entrada, pedir na saída", "Exigir na entrada e na saída", "Exigir na entrada, saída livre"]; atual <=> root.c.acao; }
+        if root.c.tipo != 1: MkSelecao { rotulo: "Autenticação"; opcoes: root.c-editando ? ["Computador, Kerberos", "Computador, NTLM", "Anônima", "Manter a atual"] : ["Computador, Kerberos", "Computador, NTLM", "Anônima"]; atual <=> root.c.autenticacao; }
+        if root.c-editando && root.c.autenticacao != 3 && root.c.tipo != 1: MkNota { tipo: "warn"; titulo: "Troca a autenticação"; texto: "Certificados e outros métodos que a regra tenha na primeira autenticação são substituídos."; }
+        Secao { text: "Quando a regra vale"; }
+        MkCheck { texto: "Domínio"; marcado <=> root.c.dominio; }
+        MkCheck { texto: "Particular"; marcado <=> root.c.particular; }
+        MkCheck { texto: "Público"; marcado <=> root.c.publico; }
+    }
+
+    MkDialogo {
+        width: 100%; height: 100%;
+        aberto: root.pergunta;
+        titulo: root.pergunta-titulo;
+        texto: root.pergunta-texto;
+        confirmar: root.pergunta-botao;
+        perigo: true;
+        confirmado => { root.pergunta = false; root.respondido(true); }
+        cancelado => { root.pergunta = false; root.respondido(false); }
+        fechou => { root.volta-foco += 1; }
+    }
+    MkToast { x: root.width - self.width - 16px; y: root.height - self.height - 48px; visivel: root.aviso-visivel; icone: root.aviso-erro ? Ph.warning-circle : Ph.check-circle; titulo: root.aviso-titulo; texto: root.aviso-texto; }
+}

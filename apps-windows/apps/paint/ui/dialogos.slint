@@ -1,0 +1,236 @@
+// Diálogos do Paint, todos dentro da janela.
+import { Mk, Ph, G2, MkAnel, MkVidro, MkSolido, MkIcone, MkDialogo, MkNota, MkRolagem, MkSelecao, MkLegenda } from "mk.slint";
+import { Est } from "est.slint";
+import { Botao, Campo, Marca, Segmento, Item, Ajuste } from "pecas.slint";
+
+component Par inherits HorizontalLayout {
+    in property <string> nome;
+    in property <string> valor;
+    Text { text: root.nome; font-family: Mk.sans; font-size: 14px; color: Mk.mute; horizontal-stretch: 1; }
+    Text { text: root.valor; font-family: Mk.mono; font-size: 14px; color: Mk.ink; horizontal-alignment: right; overflow: elide; }
+}
+
+component Salvar inherits MkDialogo {
+    aberto: true;
+    titulo: "Salvar as alterações?";
+    texto: "“" + Est.nome + "” tem mudanças que ainda não foram salvas.";
+    confirmar: "Salvar";
+    confirmado => { Est.comando("sim-salvar"); }
+    init => { self.focar(); }
+    cancelado => { Est.comando("fechar-dialogo"); }
+    HorizontalLayout { alignment: start; padding-top: 4px; Botao { tipo: "dng"; icone: Ph.trash; texto: "Não salvar"; clicked => { Est.comando("nao-salvar"); } } }
+}
+
+component Redim inherits MkDialogo {
+    aberto: true;
+    titulo: "Redimensionar e inclinar";
+    texto: Est.r-alvo;
+    confirmado => { Est.redim-ok(w.texto, h.texto, ih.texto, iv.texto, g.texto, suave.marcado); }
+    cancelado => { Est.comando("fechar-dialogo"); }
+    Segmento { opcoes: [{ icone: Ph.percent, texto: "Porcentagem" }, { icone: Ph.grid-four, texto: "Pixels" }]; atual: Est.r-pct ? 0 : 1; escolhido(i) => { Est.redim-modo(i == 0); } }
+    HorizontalLayout { spacing: 12px;
+        w := Campo { valor: Est.r-w; rotulo: "Horizontal"; editado(t) => { Est.redim("w", t, h.texto); } aceito => { root.confirmado(); } init => { self.focar(); } }
+        h := Campo { valor: Est.r-h; rotulo: "Vertical"; editado(t) => { Est.redim("h", w.texto, t); } aceito => { root.confirmado(); } }
+    }
+    Marca { texto: "Manter a proporção"; marcado: Est.r-prop; mudou(v) => { Est.redim-prop(v); } }
+    suave := Marca { texto: "Suavizar"; marcado: true; }
+    HorizontalLayout { spacing: 12px;
+        ih := Campo { rotulo: "Inclinar H (°)"; valor: "0"; aceito => { root.confirmado(); } }
+        iv := Campo { rotulo: "Inclinar V (°)"; valor: "0"; aceito => { root.confirmado(); } }
+        g := Campo { rotulo: "Girar (°)"; valor: "0"; aceito => { root.confirmado(); } }
+    }
+    if Est.d-erro != "": MkNota { tipo: "err"; titulo: Est.d-erro; }
+}
+
+component Props inherits MkDialogo {
+    aberto: true;
+    titulo: "Propriedades da imagem";
+    confirmado => { Est.props-ok(w.texto, h.texto, d.texto, pb.marcado); }
+    cancelado => { Est.comando("fechar-dialogo"); }
+    Par { nome: "Último salvamento"; valor: Est.p-salvo; }
+    Par { nome: "Tamanho em disco"; valor: Est.p-disco; }
+    Segmento { opcoes: [{ icone: "", texto: "Polegadas" }, { icone: "", texto: "Centímetros" }, { icone: "", texto: "Pixels" }]; atual: Est.p-un; escolhido(i) => { Est.props-un(i); } }
+    HorizontalLayout { spacing: 12px;
+        w := Campo { valor: Est.p-w; rotulo: "Largura"; aceito => { root.confirmado(); } init => { self.focar(); } }
+        h := Campo { valor: Est.p-h; rotulo: "Altura"; aceito => { root.confirmado(); } }
+        d := Campo { rotulo: "Resolução (DPI)"; valor: Est.p-dpi; aceito => { root.confirmado(); } }
+    }
+    pb := Marca { texto: "Converter para preto e branco"; }
+    if Est.d-erro != "": MkNota { tipo: "err"; titulo: Est.d-erro; }
+}
+
+component Cores inherits MkDialogo {
+    aberto: true;
+    titulo: "Editar cores";
+    confirmar: "Usar esta cor";
+    confirmado => { Est.comando("cor-ok"); }
+    cancelado => { Est.comando("fechar-dialogo"); }
+    HorizontalLayout { spacing: 12px; height: 190px;
+        // Saturação na horizontal, valor na vertical.
+        quadro := Rectangle {
+            horizontal-stretch: 1;
+            accessible-role: slider;
+            accessible-label: "Saturação e brilho";
+            accessible-value: round(Est.h-s * 100) + "%, " + round(Est.h-v * 100) + "%";
+            MkAnel { ligado: fq.has-focus; cor: Mk.accent; raio: Mk.r-m; }
+            Rectangle {
+                border-radius: Mk.r-m; clip: true;
+                Rectangle { background: @linear-gradient(90deg, white 0%, Est.h-pura 100%); } // mk-ok: a conta do HSV é em sRGB
+                Rectangle { background: @linear-gradient(0deg, black 0%, transparent 100%); } // mk-ok: a conta do HSV é em sRGB
+            }
+            Rectangle { x: Est.h-s * parent.width - 8px; y: (1 - Est.h-v) * parent.height - 8px; width: 16px; height: 16px; border-radius: 8px; border-width: 3px; border-color: white; drop-shadow-blur: 4px; drop-shadow-color: black; background: Est.h-cor; } // mk-ok: puxador sobre qualquer cor
+            tq := TouchArea {
+                mouse-cursor: crosshair;
+                function pega() { Est.cor-hsv(Est.h-m, clamp(self.mouse-x / self.width, 0, 1), 1 - clamp(self.mouse-y / self.height, 0, 1)); }
+                pointer-event(e) => { if e.kind == PointerEventKind.down { self.pega(); } }
+                moved => { if self.pressed { self.pega(); } }
+            }
+            fq := FocusScope { focus-on-click: false; key-pressed(e) => {
+                if e.text == Key.LeftArrow { Est.cor-hsv(Est.h-m, max(0, Est.h-s - 0.02), Est.h-v); return accept; }
+                if e.text == Key.RightArrow { Est.cor-hsv(Est.h-m, min(1, Est.h-s + 0.02), Est.h-v); return accept; }
+                if e.text == Key.UpArrow { Est.cor-hsv(Est.h-m, Est.h-s, min(1, Est.h-v + 0.02)); return accept; }
+                if e.text == Key.DownArrow { Est.cor-hsv(Est.h-m, Est.h-s, max(0, Est.h-v - 0.02)); return accept; }
+                reject
+            } }
+        }
+        matiz := Rectangle {
+            width: 28px;
+            accessible-role: slider;
+            accessible-label: "Matiz";
+            accessible-value: round(Est.h-m) + "°";
+            MkAnel { ligado: fm.has-focus; cor: Mk.accent; raio: Mk.r-m; }
+            Rectangle { border-radius: Mk.r-m; background: @linear-gradient(180deg, #ff0000 0%, #ffff00 16.67%, #00ff00 33.33%, #00ffff 50%, #0000ff 66.67%, #ff00ff 83.33%, #ff0000 100%); } // mk-ok: roda de matiz
+            Rectangle { x: -3px; width: parent.width + 6px; height: 6px; y: Est.h-m / 360 * parent.height - 3px; border-radius: 3px; border-width: 2px; border-color: white; drop-shadow-blur: 3px; drop-shadow-color: black; background: Est.h-pura; } // mk-ok: puxador sobre qualquer cor
+            tm := TouchArea {
+                mouse-cursor: pointer;
+                function pega() { Est.cor-hsv(clamp(self.mouse-y / self.height, 0, 1) * 359.9, Est.h-s, Est.h-v); }
+                pointer-event(e) => { if e.kind == PointerEventKind.down { self.pega(); } }
+                moved => { if self.pressed { self.pega(); } }
+            }
+            fm := FocusScope { focus-on-click: false; key-pressed(e) => {
+                if e.text == Key.UpArrow { Est.cor-hsv(max(0, Est.h-m - 3), Est.h-s, Est.h-v); return accept; }
+                if e.text == Key.DownArrow { Est.cor-hsv(min(359.9, Est.h-m + 3), Est.h-s, Est.h-v); return accept; }
+                reject
+            } }
+        }
+        Rectangle { width: 48px;
+            G2 { raio: Mk.r-m; fill: Est.h-cor; }
+            G2 { raio: Mk.r-m; traco: 1px; fill: transparent; stroke: Mk.line; }
+        }
+    }
+    HorizontalLayout { spacing: 8px;
+        hx := Campo { horizontal-stretch: 2; solto: true; valor: Est.h-hex; rotulo: "Hex"; editado(t) => { Est.cor-hex(t); } }
+        r := Campo { horizontal-stretch: 1; solto: true; valor: Est.h-r; rotulo: "Vermelho"; editado(t) => { Est.cor-rgb(t, g.texto, b.texto); } }
+        g := Campo { horizontal-stretch: 1; solto: true; valor: Est.h-g; rotulo: "Verde"; editado(t) => { Est.cor-rgb(r.texto, t, b.texto); } }
+        b := Campo { horizontal-stretch: 1; solto: true; valor: Est.h-b; rotulo: "Azul"; editado(t) => { Est.cor-rgb(r.texto, g.texto, t); } }
+    }
+    HorizontalLayout { alignment: start; Botao { icone: Ph.plus; texto: "Guardar nas personalizadas"; clicked => { Est.comando("cor-guardar"); } } }
+}
+
+component Impr inherits MkDialogo {
+    aberto: true;
+    titulo: "Imprimir";
+    confirmar: "Escolher impressora…";
+    confirmado => { Est.comando("imprimir-ok"); }
+    cancelado => { Est.comando("fechar-dialogo"); }
+    HorizontalLayout { spacing: 16px; height: 230px;
+        Rectangle { width: 170px;
+            G2 { raio: Mk.r-tag; fill: Mk.ink.with-alpha(0.07); }
+            Image { x: 8px; y: 8px; width: parent.width - 16px; height: parent.height - 16px; source: Est.i-previa; image-fit: contain; accessible-label: "Prévia da página"; accessible-role: image; }
+        }
+        VerticalLayout { spacing: 8px; alignment: start; horizontal-stretch: 1;
+            Segmento { opcoes: [{ icone: Ph.file, texto: "Retrato" }, { icone: "", texto: "Paisagem" }]; atual: Est.i-paisagem ? 1 : 0; escolhido(i) => { Est.impr("paisagem", i == 1 ? "1" : "0"); } }
+            Marca { texto: "Ajustar a uma página"; marcado: Est.i-ajusta; mudou(v) => { Est.impr("ajusta", v ? "1" : "0"); } }
+            Marca { texto: "Centralizar na horizontal"; marcado: Est.i-ch; mudou(v) => { Est.impr("ch", v ? "1" : "0"); } }
+            Marca { texto: "Centralizar na vertical"; marcado: Est.i-cv; mudou(v) => { Est.impr("cv", v ? "1" : "0"); } }
+        }
+    }
+    MkLegenda { text: Est.i-info; wrap: word-wrap; }
+    HorizontalLayout { spacing: 12px;
+        Campo { rotulo: "Escala (%)"; valor: Est.i-escala; enabled: !Est.i-ajusta; editado(t) => { Est.impr("escala", t); } }
+        Campo { rotulo: "Margem lateral (mm)"; valor: Est.i-mh; editado(t) => { Est.impr("mh", t); } }
+        Campo { rotulo: "Em cima e embaixo"; valor: Est.i-mv; editado(t) => { Est.impr("mv", t); } }
+    }
+    if Est.d-erro != "": MkNota { tipo: "err"; titulo: Est.d-erro; }
+}
+
+component Recentes inherits MkDialogo {
+    aberto: true;
+    titulo: "Abrir recente";
+    confirmar: "Escolher outro arquivo…";
+    cancelar: "Fechar";
+    confirmado => { Est.comando("abrir"); }
+    cancelado => { Est.comando("fechar-dialogo"); }
+    Rectangle { height: min(320px, Est.recentes.length * 54px);
+        MkRolagem { VerticalLayout { width: parent.width; alignment: start; spacing: 2px;
+            for r[i] in Est.recentes: Item { icone: Ph.image; texto: r.nome; subtitulo: r.pasta; clicked => { Est.abrir-recente(i); } }
+        } }
+    }
+}
+
+component Formatos inherits MkDialogo {
+    aberto: true;
+    titulo: "Salvar como";
+    texto: "Escolha o tipo do arquivo. Só o projeto guarda as camadas separadas.";
+    confirmar: "Continuar";
+    property <int> n: 0;
+    confirmado => { Est.salvar-formato(root.n); }
+    cancelado => { Est.comando("fechar-dialogo"); }
+    Rectangle { height: 9 * 40px;
+        // Setas escolhem e Enter continua; o Esc sobe para o diálogo.
+        teclas := FocusScope {
+            init => { self.focus(); }
+            key-pressed(e) => {
+                if e.text == Key.Return { root.confirmado(); return accept; }
+                if e.text == Key.UpArrow { root.n = max(0, root.n - 1); return accept; }
+                if e.text == Key.DownArrow { root.n = min(Est.formatos.length - 1, root.n + 1); return accept; }
+                reject
+            }
+            VerticalLayout { alignment: start;
+                for f[i] in Est.formatos: Item { icone: i == 8 ? Ph.stack : Ph.file-image; texto: f; selecionado: i == root.n; clicked => { root.n = i; teclas.focus(); } }
+            }
+        }
+    }
+}
+
+component Parede inherits MkDialogo {
+    aberto: true;
+    titulo: "Definir como papel de parede";
+    texto: "Troca o papel de parede deste computador pela imagem como está agora.";
+    confirmar: "Definir";
+    confirmado => { Est.parede(m.atual); }
+    cancelado => { Est.comando("fechar-dialogo"); }
+    m := Segmento { opcoes: [{ icone: "", texto: "Preencher" }, { icone: "", texto: "Lado a lado" }, { icone: "", texto: "Centralizar" }]; }
+    if Est.d-erro != "": MkNota { tipo: "err"; titulo: Est.d-erro; }
+}
+
+component Fundo inherits MkDialogo {
+    aberto: true;
+    titulo: "Remover fundo por cor";
+    texto: "Apaga o que se parece com a cor mais comum da borda. Não usa IA: funciona melhor com fundo liso.";
+    confirmar: "Remover";
+    init => { self.focar(); }
+    confirmado => { Est.fundo-ok(Est.f-tol, Est.f-ligada, Est.f-suave); }
+    cancelado => { Est.comando("fechar-dialogo"); }
+    Rectangle { height: 220px;
+        G2 { raio: Mk.r-tag; fill: Mk.ink.with-alpha(0.07); }
+        Image { width: 100%; height: 100%; source: Est.f-previa; image-fit: contain; accessible-role: image; accessible-label: "Prévia sem o fundo"; }
+    }
+    HorizontalLayout { alignment: start; Ajuste { nome: "Tolerância"; unidade: "%"; minimo: 0; maximo: 60; trilho: 200px; valor: Est.f-tol; mudou(v) => { Est.fundo-mudou(v, Est.f-ligada, Est.f-suave); } } }
+    Marca { texto: "Só o que está ligado à borda"; marcado: Est.f-ligada; mudou(v) => { Est.fundo-mudou(Est.f-tol, v, Est.f-suave); } }
+    Marca { texto: "Suavizar o contorno"; marcado: Est.f-suave; mudou(v) => { Est.fundo-mudou(Est.f-tol, Est.f-ligada, v); } }
+    if Est.d-erro != "": MkNota { tipo: "err"; titulo: Est.d-erro; }
+}
+
+export component Dialogos inherits Rectangle {
+    visible: Est.dialogo != "";
+    if Est.dialogo == "salvar": Salvar { }
+    if Est.dialogo == "redim": Redim { }
+    if Est.dialogo == "fundo": Fundo { }
+    if Est.dialogo == "props": Props { }
+    if Est.dialogo == "cores": Cores { }
+    if Est.dialogo == "impr": Impr { }
+    if Est.dialogo == "recentes": Recentes { }
+    if Est.dialogo == "formato": Formatos { }
+    if Est.dialogo == "parede": Parede { }
+}

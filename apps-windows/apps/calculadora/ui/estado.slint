@@ -1,0 +1,209 @@
+// Estado de cada modo, preenchido pelo Rust (globals exportados em app.slint).
+
+export struct HistoryItem {
+    expression: string,
+    result: string,
+}
+
+export struct NavEntry {
+    label: string,
+    glyph: string,
+}
+
+export struct DateParts {
+    day: int,
+    month: string,
+    year: int,
+}
+
+export global Nav {
+    // 0 Padrão, 1 Científica, 2 Programador, 3 Cálculo de data, 4 Gráfico, 10+n Conversor n
+    in-out property <int> mode: 0;
+    in-out property <bool> open: false;
+    in property <string> title: "Padrão";
+    in property <[NavEntry]> converters;
+    // Painel de histórico/memória fixo do lado (janela larga).
+    in-out property <bool> lado: false;
+    callback select(int);
+}
+
+export global Hist {
+    in property <[HistoryItem]> items;
+    callback recall(int);
+    callback remove(int);
+    callback clear();
+}
+
+export global Std {
+    in property <string> display: "0";
+    in property <string> expression;
+    in property <bool> error;
+    in property <bool> has-memory;
+    callback key(string);
+}
+
+export global Sci {
+    in property <string> display: "0";
+    in property <string> expression;
+    in property <bool> error;
+    in property <bool> has-memory;
+    in property <string> angle: "DEG";
+    in property <bool> second;
+    in property <bool> trig-second;
+    in property <bool> hyp;
+    in property <bool> fe;
+    in property <int> parens;
+    callback key(string);
+}
+
+export global Prog {
+    in property <string> display: "0";
+    in property <string> expression;
+    in property <bool> error;
+    in property <bool> has-memory;
+    in property <string> hex: "0";
+    in property <string> dec: "0";
+    in property <string> oct: "0";
+    in property <string> bin: "0";
+    in property <int> base: 1;
+    in property <string> width: "QWORD";
+    in property <int> width-bits: 64;
+    in property <int> shift-mode: 0;
+    in property <[bool]> bits;
+    in property <int> parens;
+    in-out property <bool> bit-pad: false;
+    callback key(string);
+    callback set-base(int);
+    callback cycle-width();
+    callback set-shift(int);
+    callback toggle-bit(int);
+}
+
+export global DateCalc {
+    in-out property <int> mode: 0;
+    in property <DateParts> from;
+    in property <DateParts> to;
+    in property <DateParts> start;
+    in property <int> years;
+    in property <int> months;
+    in property <int> days;
+    in property <bool> subtract;
+    in property <string> diff-text;
+    in property <string> total-text;
+    in property <string> result-text;
+    // which: 0 = De, 1 = Até, 2 = data inicial (somar); part: 0 dia, 1 mês, 2 ano
+    callback step(int, int, int);
+    callback today(int);
+    callback set-mode(int);
+    callback set-subtract(bool);
+    // which: 0 anos, 1 meses, 2 dias
+    callback step-amount(int, int);
+}
+
+export global Conv {
+    in property <[string]> units;
+    in-out property <int> unit-a;
+    in-out property <int> unit-b;
+    in property <string> value-a: "0";
+    in property <string> value-b: "0";
+    in property <int> active: 0;
+    in property <bool> negative;
+    in property <string> formula;
+    // "Aproximadamente igual a": outras unidades e coisas do dia a dia.
+    in property <[string]> parecidos;
+    callback key(string);
+    callback set-unit(int, int);
+    callback activate(int);
+    callback swap();
+}
+
+// Lista da memória do modo atual (o mais novo primeiro).
+export global Mem {
+    in property <[string]> items;
+    // Painel aberto (janela estreita).
+    in-out property <bool> open: false;
+    callback recall(int);
+    callback clear(int);
+    callback add(int);
+    callback sub(int);
+    callback clear-all();
+}
+
+// Conversor de moeda: a cotação é a que a pessoa digitou.
+export global Moeda {
+    in property <bool> ligada;          // a categoria aberta é Moeda
+    in property <bool> tem-cotacao;
+    in property <bool> direta;          // guardada para este par (dá para apagar)
+    in property <string> data;          // "Cotação digitada por você em 23/12/2026 às 14:05"
+    in property <string> rotulo;        // "1 USD em BRL"
+    in-out property <string> digitada;
+    in-out property <string> erro;
+    callback guardar(string);
+    callback apagar();
+}
+
+export struct EqRow { texto: string, cor: color, cor-n: int, estilo: int, visivel: bool, erro: string, funcao: bool }
+export struct VarRow { nome: string, valor: float, minimo: float, maximo: float, texto: string, t-min: string, t-max: string, t-passo: string }
+export struct AnaliseRow { titulo: string, texto: string }
+export struct Edicao { texto: string, cursor: int }
+
+export global Graf {
+    in property <image> imagem;
+    in property <[EqRow]> eqs;
+    in property <[VarRow]> vars;
+    in property <[color]> cores;
+    in-out property <int> ativa: 0;
+    // O teclado da tela escreve por aqui: põe o texto e soma 1 no pulso.
+    in-out property <string> inserir;
+    in-out property <int> pulso;
+
+    in-out property <int> unidade;      // 0 rad, 1 grau, 2 grado
+    in-out property <int> espessura: 1;
+    in-out property <bool> grade: true;
+    in-out property <bool> eixos: true;
+    in-out property <bool> opcoes;
+    in-out property <string> t-x0;
+    in-out property <string> t-x1;
+    in-out property <string> t-y0;
+    in-out property <string> t-y1;
+    in-out property <string> erro-janela;
+
+    in-out property <bool> rastrear;
+    in-out property <bool> rastro;
+    in-out property <float> rastro-x;
+    in-out property <float> rastro-y;
+    in property <string> rastro-texto;
+    in property <color> rastro-cor;
+
+    in-out property <bool> analise-aberta;
+    in property <bool> analisando;
+    in-out property <string> analise-titulo;
+    in property <[AnaliseRow]> analise;
+
+    in property <string> aviso;
+    in property <bool> aviso-ok;
+    in property <bool> avisando;
+
+    callback redimensionar(float, float);
+    callback arrastar(float, float);
+    callback zoom(float, float, float);     // fator, x, y (x < 0 = centro)
+    callback ajustar();
+    callback vista-padrao();
+    callback ponteiro(float, float, bool);
+    callback mudar-rastreio();
+    callback mudar-texto(int, string);
+    callback nova();
+    callback remover(int);
+    callback mudar-visivel(int);
+    callback mudar-cor(int, int);
+    callback mudar-estilo(int, int);
+    callback var-valor(int, float);
+    callback var-faixa(int, string, string, string);
+    callback mudar-ajustes();
+    callback abrir-janela();
+    callback mudar-janela(string, string, string, string);
+    callback analisar(int);
+    callback copiar-imagem();
+    callback salvar-imagem();
+    pure callback editar(string, int, int, string) -> Edicao;
+}

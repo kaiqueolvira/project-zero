@@ -1,0 +1,558 @@
+import { Mk, G2, MkAnel, MkSolido, MkIcone, MkLegenda, MkBotao, MkRolagem, MkCampo, MkSwitch, MkCheck, MkSlider, MkEtiqueta, Ph } from "mk.slint";
+import { Aro, Numero, Pagina, PageHeader, TituloCard, EscolhaSom, TimerCard, AlarmCard } from "pecas.slint";
+import { Geral, Foco, Temp, Alarmes, Cron, Mundo, TarefaRow, CityRow, FaixaRow } from "estado.slint";
+
+component Cartao inherits MkSolido {
+    in property <string> icone;
+    in property <string> titulo;
+    in property <bool> botoes;
+    callback mini();
+    callback cheia();
+    raio: Mk.r-m;
+    nivel2: true;
+    height: corpo.preferred-height;
+    corpo := VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+        alignment: start;
+        HorizontalLayout {
+            height: 30px;
+            spacing: 2px;
+            TituloCard { icone: root.icone; texto: root.titulo; }
+            if root.botoes: MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.picture-in-picture; dica: "Manter à frente"; clicked => { root.mini(); } }
+            if root.botoes: MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.corners-out; dica: "Tela cheia"; clicked => { root.cheia(); } }
+        }
+        @children
+    }
+}
+
+// ---------------------------------------------------------------- foco
+
+component CartaoSessao inherits Cartao {
+    icone: Ph.target;
+    titulo: Foco.ativa ? Foco.fase : "Prepare-se para focar";
+    botoes: Foco.ativa;
+    mini => { Geral.destacar(1, 0, -1); }
+    cheia => { Geral.destacar(2, 0, -1); }
+    if !Foco.ativa: VerticalLayout {
+        spacing: 12px;
+        Numero { rotulo: "Tempo total (minutos)"; minimum: 5; maximum: 480; step-size: 5; value <=> Foco.total; mudou => { Foco.mudou(); } }
+        MkLegenda { text: Foco.plano; wrap: word-wrap; }
+        MkCheck { texto: "Pular intervalos"; marcado <=> Foco.pular; mudou => { Foco.mudou(); } }
+        if Foco.tarefa != "": MkLegenda { text: "Tarefa: " + Foco.tarefa; overflow: elide; }
+        HorizontalLayout {
+            alignment: start;
+            MkBotao { tipo: "pri"; tamanho: "g"; icone: Ph.play; texto: "Iniciar sessão de foco"; clicked => { Foco.iniciar(); } }
+        }
+    }
+    if Foco.ativa: VerticalLayout {
+        spacing: 12px;
+        HorizontalLayout {
+            alignment: center;
+            Aro {
+                width: 210px;
+                height: 210px;
+                thickness: 8px;
+                progress: Foco.progresso;
+                ring-color: Foco.intervalo ? Mk.ok : Mk.accent;
+                Text { text: Foco.restante; font-family: Mk.mono; font-size: Foco.restante.character-count > 5 ? 34px : 44px; color: Mk.ink; }
+            }
+        }
+        if Foco.tarefa != "": Text { text: Foco.tarefa; font-family: Mk.sans; font-size: 15px; font-weight: 500; color: Mk.ink; horizontal-alignment: center; overflow: elide; }
+        MkLegenda { text: Foco.seguir; horizontal-alignment: center; }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+            MkBotao { tipo: "pri"; icone: Foco.rodando ? Ph.pause : Ph.play; texto: Foco.rodando ? "Pausar" : "Continuar"; clicked => { Foco.alternar(); } }
+            if Foco.intervalo: MkBotao { tipo: "sec"; icone: Ph.skip-forward; dica: "Pular intervalo"; clicked => { Foco.pular-intervalo(); } }
+            MkBotao { tipo: "sec"; icone: Ph.stop; dica: "Encerrar sessão"; clicked => { Foco.parar(); } }
+        }
+    }
+}
+
+component Numerao inherits VerticalLayout {
+    in property <string> rotulo;
+    in property <string> valor;
+    in property <string> embaixo;
+    spacing: 2px;
+    horizontal-stretch: 1;
+    MkLegenda { text: root.rotulo; horizontal-alignment: center; }
+    Text { text: root.valor; font-family: Mk.mono; font-size: 24px; font-weight: 700; color: Mk.accent-texto; horizontal-alignment: center; }
+    MkLegenda { text: root.embaixo; horizontal-alignment: center; }
+}
+
+component CartaoDia inherits Cartao {
+    icone: Ph.chart-bar;
+    titulo: "Progresso diário";
+    HorizontalLayout {
+        spacing: 8px;
+        VerticalLayout { alignment: center; horizontal-stretch: 1; Numerao { rotulo: "Ontem"; valor: Foco.ontem; } }
+        VerticalLayout {
+            alignment: center;
+            Aro {
+                width: 118px;
+                height: 118px;
+                thickness: 7px;
+                progress: Foco.meta-fracao;
+                ring-color: Foco.meta-fracao >= 1 ? Mk.ok : Mk.accent;
+                VerticalLayout {
+                    alignment: center;
+                    MkLegenda { text: "Hoje"; horizontal-alignment: center; }
+                    Text { text: Foco.hoje; font-family: Mk.mono; font-size: 17px; font-weight: 700; color: Mk.ink; horizontal-alignment: center; }
+                    MkLegenda { text: "de " + Foco.meta-texto; horizontal-alignment: center; }
+                }
+            }
+        }
+        VerticalLayout { alignment: center; horizontal-stretch: 1; Numerao { rotulo: "Sequência"; valor: Foco.sequencia; embaixo: Foco.sequencia == 1 ? "dia" : "dias"; } }
+    }
+    MkLegenda { text: Foco.sessoes == 0 ? "Nenhuma sessão concluída hoje" : Foco.sessoes == 1 ? "1 sessão concluída hoje" : Foco.sessoes + " sessões concluídas hoje"; }
+    HorizontalLayout {
+        height: 116px;
+        spacing: 6px;
+        for d in Foco.semana: VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+            accessible-role: text;
+            accessible-label: d.nome + ": " + d.minutos;
+            Rectangle {
+                vertical-stretch: 1;
+                Rectangle { y: 0; width: min(28px, parent.width); height: 100%; border-radius: Mk.r-s; background: Mk.ink.with-alpha(0.06); }
+                Rectangle {
+                    width: min(28px, parent.width);
+                    height: d.fracao > 0 ? max(4px, parent.height * d.fracao) : 0px;
+                    y: parent.height - self.height;
+                    border-radius: min(Mk.r-s, self.height / 2);
+                    background: d.cumprida ? Mk.ok : Mk.accent;
+                }
+                dica := TouchArea { }
+            }
+            Text { text: dica.has-hover ? d.minutos : d.nome; font-family: Mk.sans; font-size: 13px; font-weight: d.hoje ? 700 : 400; color: d.hoje ? Mk.ink : Mk.mute; horizontal-alignment: center; }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.gear; texto: "Meta, períodos e sons"; clicked => { Geral.page = 6; } }
+    }
+}
+
+component LinhaTarefa inherits Rectangle {
+    in property <TarefaRow> d;
+    in property <int> i;
+    height: 40px;
+    G2 { raio: Mk.r-s; fill: root.d.atual ? Mk.accent.with-alpha(0.14) : transparent; }
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 4px;
+        spacing: 4px;
+        VerticalLayout {
+            alignment: center;
+            MkBotao { tipo: "gh"; tamanho: "p"; icone: root.d.feita ? Ph.check-circle : Ph.circle; ligado: root.d.feita; dica: root.d.feita ? "Reabrir" : "Concluir"; clicked => { Foco.tarefa-feita(root.i); } }
+        }
+        Text { text: root.d.texto; font-family: Mk.sans; font-size: 15px; color: root.d.feita ? Mk.mute : Mk.ink; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+        if !root.d.feita: VerticalLayout {
+            alignment: center;
+            MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.target; ligado: root.d.atual; dica: root.d.atual ? "Tirar da sessão" : "Usar na sessão"; clicked => { Foco.tarefa-escolher(root.i); } }
+        }
+        VerticalLayout {
+            alignment: center;
+            MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.trash; dica: "Excluir"; clicked => { Foco.tarefa-remover(root.i); } }
+        }
+    }
+}
+
+component CartaoTarefas inherits Cartao {
+    icone: Ph.list-checks;
+    titulo: "Tarefas";
+    HorizontalLayout {
+        spacing: 6px;
+        nova := MkCampo { horizontal-stretch: 1; dica-vazio: "Nova tarefa"; aceito(t) => { Foco.tarefa-nova(t); nova.texto = ""; } }
+        MkBotao { tipo: "sec"; tamanho: "g"; icone: Ph.plus; dica: "Adicionar"; enabled: nova.texto != ""; clicked => { Foco.tarefa-nova(nova.texto); nova.texto = ""; } }
+    }
+    if Foco.tarefas.length == 0: MkLegenda { text: "As tarefas ficam só neste computador."; }
+    VerticalLayout {
+        spacing: 2px;
+        for t[i] in Foco.tarefas: LinhaTarefa { d: t; i: i; }
+    }
+}
+
+export component PaginaFoco inherits Pagina {
+    MkRolagem {
+        VerticalLayout {
+            width: parent.width;
+            padding: 24px;
+            padding-top: 8px;
+            spacing: 8px;
+            alignment: start;
+            PageHeader { title: "Sessões de foco"; can-add: false; }
+            if root.width >= 680px: HorizontalLayout {
+                spacing: 16px;
+                VerticalLayout { horizontal-stretch: 1; preferred-width: 0px; alignment: start; spacing: 16px; CartaoSessao { } CartaoTarefas { } }
+                VerticalLayout { horizontal-stretch: 1; preferred-width: 0px; alignment: start; CartaoDia { } }
+            }
+            if root.width < 680px: VerticalLayout {
+                spacing: 16px;
+                CartaoSessao { }
+                CartaoDia { }
+                CartaoTarefas { }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- temporizador e alarme
+
+component Topo inherits HorizontalLayout {
+    in property <string> titulo;
+    in property <string> dica;
+    in-out property <bool> editando;
+    callback add();
+    padding-right: 12px;
+    spacing: 8px;
+    PageHeader { title: root.titulo; add => { root.add(); } }
+    VerticalLayout {
+        alignment: center;
+        MkBotao { tipo: "sec"; icone: root.editando ? Ph.check : Ph.pencil-simple; dica: root.editando ? "Concluir" : root.dica; ligado: root.editando; clicked => { root.editando = !root.editando; } }
+    }
+}
+
+export component PaginaTemporizador inherits Pagina {
+    VerticalLayout {
+        padding: 24px;
+        padding-top: 8px;
+        padding-right: 12px;
+        spacing: 8px;
+        Topo { titulo: "Temporizador"; dica: "Editar temporizadores"; editando <=> Temp.editando; add => { Temp.abrir(-1); } }
+        if Temp.lista.length == 0: MkLegenda { text: "Nenhum temporizador. Clique em + para criar um."; }
+        grade := MkRolagem {
+            vertical-stretch: 1;
+            property <int> cols: max(1, floor((self.width - 8px + 12px) / 312px));
+            viewport-height: ceil(Temp.lista.length / self.cols) * 342px + 8px;
+            for t[i] in Temp.lista: TimerCard {
+                x: 4px + mod(i, grade.cols) * 312px;
+                y: 4px + floor(i / grade.cols) * 342px;
+                data: t;
+                editing: Temp.editando;
+                toggle => { Temp.alternar(i); }
+                reset => { Temp.zerar(i); }
+                remove => { Temp.remover(i); }
+                edit => { Temp.abrir(i); }
+                mini => { Geral.destacar(1, 1, i); }
+                expand => { Geral.destacar(2, 1, i); }
+            }
+        }
+    }
+}
+
+export component PaginaAlarme inherits Pagina {
+    VerticalLayout {
+        padding: 24px;
+        padding-top: 8px;
+        padding-right: 12px;
+        spacing: 8px;
+        Topo { titulo: "Alarme"; dica: "Editar alarmes"; editando <=> Alarmes.editando; add => { Alarmes.abrir(-1); } }
+        if Alarmes.lista.length == 0: MkLegenda { text: "Nenhum alarme. Clique em + para criar um."; }
+        grade := MkRolagem {
+            vertical-stretch: 1;
+            property <int> cols: max(1, floor((self.width - 8px + 12px) / 312px));
+            viewport-height: ceil(Alarmes.lista.length / self.cols) * 192px + 8px;
+            for a[i] in Alarmes.lista: AlarmCard {
+                x: 4px + mod(i, grade.cols) * 312px;
+                y: 4px + floor(i / grade.cols) * 192px;
+                data: a;
+                editing: Alarmes.editando;
+                edit => { if !Alarmes.editando { Alarmes.abrir(i); } }
+                set-enabled(v) => { Alarmes.ligar(i, v); }
+                remove => { Alarmes.remover(i); }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- cronômetro
+
+export component PaginaCronometro inherits Pagina {
+    property <bool> estreita: root.width < 640px;
+    VerticalLayout {
+        padding: 24px;
+        padding-top: 8px;
+        spacing: 16px;
+        HorizontalLayout {
+            spacing: 2px;
+            PageHeader { title: "Cronômetro"; can-add: false; horizontal-stretch: 1; }
+            VerticalLayout { alignment: center; MkBotao { tipo: "gh"; icone: Ph.picture-in-picture; dica: "Manter à frente (Alt+↑)"; clicked => { Geral.destacar(1, 3, -1); } } }
+            VerticalLayout { alignment: center; MkBotao { tipo: "gh"; icone: Ph.corners-out; dica: "Tela cheia (F11)"; clicked => { Geral.destacar(2, 3, -1); } } }
+        }
+        HorizontalLayout {
+            alignment: center;
+            Text { text: Cron.tempo; font-family: Mk.mono; font-size: root.estreita ? 48px : 64px; color: Mk.ink; vertical-alignment: bottom; }
+            Text { text: Cron.cents; font-family: Mk.mono; font-size: root.estreita ? 28px : 36px; color: Mk.mute; vertical-alignment: bottom; }
+        }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 16px;
+            MkBotao { tipo: "pri"; tamanho: "g"; icone: Cron.rodando ? Ph.pause : Ph.play; dica: Cron.rodando ? "Pausar (Espaço)" : "Iniciar (Espaço)"; clicked => { Cron.alternar(); } }
+            MkBotao { tipo: "sec"; tamanho: "g"; icone: Ph.flag; dica: "Volta (L)"; enabled: Cron.rodando; clicked => { Cron.volta(); } }
+            MkBotao { tipo: "sec"; tamanho: "g"; icone: Ph.arrow-counter-clockwise; dica: "Redefinir (Ctrl+R)"; clicked => { Cron.zerar(); } }
+            MkBotao { tipo: "sec"; tamanho: "g"; icone: Ph.copy; dica: "Copiar voltas (Ctrl+C)"; enabled: Cron.voltas.length > 0; clicked => { Cron.copiar(); } }
+        }
+    if Cron.voltas.length > 0: MkSolido {
+        raio: Mk.r-l;
+        vertical-stretch: 1;
+        VerticalLayout {
+            padding: 6px;
+            spacing: 2px;
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                height: 36px;
+                Text { text: "Voltas"; font-family: Mk.sans; font-size: 13px; font-weight: 500; color: Mk.mute; vertical-alignment: center; horizontal-stretch: 1; }
+                Text { text: "Tempo"; font-family: Mk.sans; font-size: 13px; font-weight: 500; color: Mk.mute; vertical-alignment: center; width: 140px; horizontal-alignment: right; }
+                Text { text: "Total"; font-family: Mk.sans; font-size: 13px; font-weight: 500; color: Mk.mute; vertical-alignment: center; width: 140px; horizontal-alignment: right; }
+            }
+            Rectangle { height: 1px; background: Mk.line; }
+            MkRolagem {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    width: parent.width;
+                    alignment: start;
+                    spacing: 2px;
+                    for l in Cron.voltas: Rectangle {
+                        height: 44px;
+                        G2 { raio: Mk.r-s; fill: mod(l.index, 2) == 0 ? Mk.ink.with-alpha(0.03) : transparent; }
+                        HorizontalLayout {
+                            padding-left: 14px;
+                            padding-right: 14px;
+                            HorizontalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 8px;
+                                Text { text: l.index; font-family: Mk.mono; font-size: 15px; color: Mk.ink; width: 32px; vertical-alignment: center; }
+                                if l.tag == 1: VerticalLayout { alignment: center; MkEtiqueta { tipo: "ok"; texto: "Mais rápida"; } }
+                                if l.tag == 2: VerticalLayout { alignment: center; MkEtiqueta { tipo: "err"; texto: "Mais lenta"; } }
+                                Rectangle { horizontal-stretch: 1; }
+                            }
+                            Text { text: l.lap; font-family: Mk.mono; font-size: 15px; color: Mk.ink; width: 140px; horizontal-alignment: right; vertical-alignment: center; }
+                            Text { text: l.total; font-family: Mk.mono; font-size: 15px; color: Mk.mute; width: 140px; horizontal-alignment: right; vertical-alignment: center; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+        if Cron.voltas.length == 0: Rectangle { vertical-stretch: 1; }
+    }
+}
+
+// ---------------------------------------------------------------- relógio mundial
+
+component Mapa inherits Rectangle {
+    height: self.width * 0.4;
+    border-radius: Mk.r-m;
+    clip: true;
+    background: Mk.surf2;
+    accessible-role: image;
+    accessible-label: "Mapa-múndi com as cidades e a parte do mundo em que é noite";
+    property <bool> medido;
+    Timer { interval: 16ms; running: !root.medido; triggered => { root.medido = true; Mundo.mapa-largura(root.width / 1px); } }
+    changed width => { Mundo.mapa-largura(self.width / 1px); }
+    Image { source: Mundo.mapa; width: 100%; height: 100%; image-fit: fill; image-rendering: smooth; }
+    for p in Mundo.pontos: Rectangle {
+        x: parent.width * p.x - 5px;
+        y: parent.height * p.y - 5px;
+        width: 10px;
+        height: 10px;
+        border-radius: 5px;
+        background: Mk.accent;
+        border-width: 2px;
+        border-color: Mk.surf;
+        toque := TouchArea { x: -6px; y: -6px; width: 22px; height: 22px; }
+        if p.rotulo || toque.has-hover: Rectangle {
+            width: rl.preferred-width + 12px;
+            height: 36px;
+            x: p.esquerda ? -self.width - 4px : 14px;
+            y: -13px;
+            G2 { raio: Mk.r-s; fill: Mk.surf.with-alpha(0.88); }
+            rl := VerticalLayout {
+                alignment: center;
+                Text { text: p.nome; font-family: Mk.sans; font-size: 12px; color: Mk.ink; }
+                Text { text: p.hora; font-family: Mk.mono; font-size: 13px; font-weight: 700; color: Mk.ink; }
+            }
+        }
+    }
+}
+
+component Faixa inherits VerticalLayout {
+    in property <FaixaRow> d;
+    property <length> cel: faixa.width / 24;
+    property <bool> folga: root.cel >= 34px;
+    spacing: 4px;
+    HorizontalLayout {
+        spacing: 8px;
+        Text { text: root.d.nome; font-family: Mk.sans; font-size: 15px; font-weight: 500; color: Mk.ink; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
+        MkLegenda { text: root.d.data; vertical-alignment: center; }
+        Text { text: root.d.hora; font-family: Mk.mono; font-size: 20px; color: Mk.ink; vertical-alignment: center; }
+    }
+    faixa := Rectangle {
+        height: 32px;
+        border-radius: Mk.r-s;
+        clip: true;
+        accessible-role: text;
+        accessible-label: root.d.nome + ": " + root.d.hora + ", " + root.d.data;
+        for c[i] in root.d.celulas: Rectangle {
+            x: root.cel * i;
+            width: root.cel + 1px;
+            background: c.dia ? Mk.warn.with-alpha(0.28) : Mk.ink.with-alpha(0.10);
+            if c.vira: Rectangle { x: 0; width: 2px; background: Mk.mute; }
+            if root.folga || mod(i, 3) == 0: Text {
+                x: 5px;
+                width: root.cel * (root.folga ? 1 : 3) - 5px;
+                height: 100%;
+                text: c.texto;
+                font-family: Mk.mono;
+                font-size: 13px;
+                color: Mk.ink;
+                vertical-alignment: center;
+            }
+        }
+        Rectangle { x: clamp(parent.width * Mundo.minuto / 1440 - 1.5px, 0px, parent.width - 3px); width: 3px; border-radius: 1.5px; background: Mk.accent; }
+        TouchArea {
+            mouse-cursor: ew-resize;
+            function ir() { Mundo.minuto = clamp(round(self.mouse-x / self.width * 96) * 15, 0, 1425); Mundo.mudou-minuto(); }
+            pointer-event(e) => { if e.kind == PointerEventKind.down { self.ir(); } }
+            moved => { if self.pressed { self.ir(); } }
+        }
+    }
+    MkLegenda { text: root.d.dif; }
+}
+
+export component PaginaMundo inherits Pagina {
+    VerticalLayout {
+        padding: 24px;
+        padding-top: 8px;
+        padding-right: 12px;
+        spacing: 8px;
+        HorizontalLayout {
+            padding-right: 12px;
+            spacing: 8px;
+            PageHeader { title: "Relógio mundial"; add => { Mundo.abrir(); } }
+            VerticalLayout { alignment: center; MkBotao { tipo: "sec"; icone: Ph.arrows-left-right; dica: "Comparar horários"; ligado: Mundo.comparar; clicked => { Mundo.comparar = !Mundo.comparar; Mundo.mudou-comparar(); } } }
+            VerticalLayout { alignment: center; MkBotao { tipo: "sec"; icone: Mundo.editando ? Ph.check : Ph.pencil-simple; dica: Mundo.editando ? "Concluir" : "Editar cidades"; ligado: Mundo.editando; clicked => { Mundo.editando = !Mundo.editando; } } }
+        }
+        MkRolagem {
+            vertical-stretch: 1;
+            VerticalLayout {
+                width: parent.width;
+                padding-right: 12px;
+                spacing: 12px;
+                alignment: start;
+                Mapa { }
+                if Mundo.comparar: VerticalLayout {
+                    spacing: 14px;
+                    HorizontalLayout {
+                        spacing: 4px;
+                        MkBotao { tipo: "gh"; icone: Ph.caret-left; dica: "Dia anterior"; clicked => { Mundo.mudar-dia(-1); } }
+                        Text { text: Mundo.data; font-family: Mk.sans; font-size: 15px; font-weight: 500; color: Mk.ink; vertical-alignment: center; }
+                        MkBotao { tipo: "gh"; icone: Ph.caret-right; dica: "Próximo dia"; clicked => { Mundo.mudar-dia(1); } }
+                        Rectangle { horizontal-stretch: 1; }
+                        MkBotao { tipo: "sec"; icone: Ph.clock; texto: "Agora"; clicked => { Mundo.mudar-dia(0); } }
+                    }
+                    MkSlider { nome: "Sua hora"; valor-texto: Mundo.hora; minimo: 0; maximo: 1425; valor <=> Mundo.minuto; mudou => { Mundo.mudou-minuto(); } }
+                    for f in Mundo.faixas: Faixa { d: f; }
+                }
+                if !Mundo.comparar: Rectangle {
+                    height: lista-c.preferred-height;
+                    MkSolido { raio: Mk.r-l; }
+                    lista-c := VerticalLayout {
+                        padding: 6px;
+                        spacing: 2px;
+                        for c[i] in Mundo.cidades: Rectangle {
+                            height: 72px;
+                            if i > 0: Rectangle { x: 10px; y: -2px; width: parent.width - 20px; height: 1px; background: Mk.line; }
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                spacing: 12px;
+                                VerticalLayout { alignment: center; MkIcone { nome: c.dia ? Ph.sun : Ph.moon; font-size: 20px; width: 20px; color: c.dia ? Mk.warn-ink : Mk.mute; } }
+                                VerticalLayout {
+                                    alignment: center;
+                                    horizontal-stretch: 1;
+                                    Text { text: c.name; font-family: Mk.sans; font-size: 15px; color: Mk.ink; overflow: elide; }
+                                    MkLegenda { text: c.offset; overflow: elide; }
+                                    if c.sol != "": MkLegenda { text: c.sol; overflow: elide; }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    Text {
+                                        text: c.time;
+                                        font-family: Mk.mono;
+                                        font-size: 28px;
+                                        color: Mk.ink;
+                                        horizontal-alignment: right;
+                                    }
+                                    MkLegenda { text: c.date; horizontal-alignment: right; }
+                                }
+                                if Mundo.editando && i > 0: VerticalLayout {
+                                    alignment: center;
+                                    MkBotao { tipo: "dng"; tamanho: "p"; icone: Ph.trash; dica: "Remover"; clicked => { Mundo.remover(i); } }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- ajustes
+
+component Atalho inherits HorizontalLayout {
+    in property <string> tecla;
+    in property <string> faz;
+    spacing: 12px;
+    Text { text: root.tecla; width: 116px; font-family: Mk.mono; font-size: 14px; color: Mk.ink; vertical-alignment: center; }
+    Text { text: root.faz; font-family: Mk.sans; font-size: 14px; color: Mk.mute; wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center; }
+}
+
+export component PaginaAjustes inherits Pagina {
+    MkRolagem {
+        VerticalLayout {
+            width: parent.width;
+            padding: 24px;
+            padding-top: 8px;
+            spacing: 16px;
+            alignment: start;
+            PageHeader { title: "Ajustes"; can-add: false; }
+            Cartao {
+                icone: Ph.power;
+                titulo: "Geral";
+                MkSwitch { texto: "Iniciar com o Windows"; ligado <=> Geral.autoinicio; mudou(v) => { Geral.mudar-autoinicio(v); } }
+                MkLegenda { text: "Começa só com o ícone na bandeja, para os alarmes tocarem. Com o app encerrado, nenhum alarme toca."; wrap: word-wrap; }
+            }
+            Cartao {
+                icone: Ph.target;
+                titulo: "Sessões de foco";
+                HorizontalLayout {
+                    spacing: 8px;
+                    Numero { rotulo: "Foco (min)"; minimum: 5; maximum: 240; step-size: 5; value <=> Foco.periodo; enabled: !Foco.ativa; mudou => { Foco.mudou(); } }
+                    Numero { rotulo: "Intervalo (min)"; minimum: 0; maximum: 60; value <=> Foco.pausa; enabled: !Foco.ativa; mudou => { Foco.mudou(); } }
+                }
+                Numero { rotulo: "Meta diária (min)"; minimum: 15; maximum: 1440; step-size: 15; value <=> Foco.meta; mudou => { Foco.mudou(); } }
+                MkSwitch { texto: "Contar fins de semana na sequência"; ligado <=> Foco.fins-de-semana; mudou => { Foco.mudou(); } }
+                EscolhaSom { rotulo: "Som no fim da sessão"; opcoes: Geral.sons-ou-nenhum; desloca: 1; atual <=> Foco.som-fim; mudou => { Foco.mudou(); } }
+                EscolhaSom { rotulo: "Som no fim do intervalo"; opcoes: Geral.sons-ou-nenhum; desloca: 1; atual <=> Foco.som-intervalo; mudou => { Foco.mudou(); } }
+            }
+            Cartao {
+                icone: Ph.keyboard;
+                titulo: "Atalhos";
+                Atalho { tecla: "Ctrl+1 a 5"; faz: "Foco, temporizador, alarme, cronômetro e relógio mundial"; }
+                Atalho { tecla: "Ctrl+N"; faz: "Novo temporizador, alarme ou cidade"; }
+                Atalho { tecla: "Espaço"; faz: "Iniciar ou pausar o cronômetro ou o foco"; }
+                Atalho { tecla: "L"; faz: "Marcar volta"; }
+                Atalho { tecla: "Ctrl+R"; faz: "Redefinir"; }
+                Atalho { tecla: "Ctrl+C"; faz: "Copiar as voltas"; }
+                Atalho { tecla: "Alt+↑ e Alt+↓"; faz: "Manter à frente e voltar"; }
+                Atalho { tecla: "F11 e Esc"; faz: "Tela cheia e voltar"; }
+            }
+        }
+    }
+}

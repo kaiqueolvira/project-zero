@@ -1,0 +1,486 @@
+import { Mk, G2, MkAnel, MkVidro, MkSolido, MkBotao, MkIcone, MkCampo, MkCheck, MkSwitch, MkSegmento, MkSlider, MkRolagem, MkLegenda, MkCarregando, MkDialogo, MkToast, Ph } from "mk.slint";
+import { CalcButton } from "comum.slint";
+import { Graf, EqRow, VarRow, Edicao } from "estado.slint";
+
+// Área do gráfico: arrastar move, roda aproxima, clique duplo volta à vista padrão.
+component Plano inherits Rectangle {
+    background: Mk.surf;
+    clip: true;
+    border-radius: Mk.r-m;
+    accessible-role: image;
+    accessible-label: "Gráfico" + (Graf.rastro ? ", ponto " + Graf.rastro-texto : "");
+    function tamanho() { Graf.redimensionar(self.width / 1px, self.height / 1px); }
+    init => { self.tamanho(); }
+    changed width => { self.tamanho(); }
+    changed height => { self.tamanho(); }
+
+    Image { source: Graf.imagem; width: 100%; height: 100%; image-fit: fill; }
+    toque := TouchArea {
+        property <length> ux;
+        property <length> uy;
+        mouse-cursor: self.pressed ? grabbing : Graf.rastrear ? crosshair : grab;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down { self.ux = self.mouse-x; self.uy = self.mouse-y; }
+        }
+        moved => {
+            if self.pressed {
+                Graf.arrastar((self.mouse-x - self.ux) / 1px, (self.mouse-y - self.uy) / 1px);
+                self.ux = self.mouse-x;
+                self.uy = self.mouse-y;
+            }
+            Graf.ponteiro(self.mouse-x / 1px, self.mouse-y / 1px, true);
+        }
+        changed has-hover => { if !self.has-hover { Graf.ponteiro(0, 0, false); } }
+        changed mouse-x => { if self.has-hover && !self.pressed { Graf.ponteiro(self.mouse-x / 1px, self.mouse-y / 1px, true); } }
+        changed mouse-y => { if self.has-hover && !self.pressed { Graf.ponteiro(self.mouse-x / 1px, self.mouse-y / 1px, true); } }
+        scroll-event(e) => {
+            if e.delta-y != 0 { Graf.zoom(e.delta-y > 0px ? 0.85 : 1.18, self.mouse-x / 1px, self.mouse-y / 1px); }
+            accept
+        }
+        double-clicked => { Graf.vista-padrao(); }
+    }
+    if Graf.rastro: Rectangle {
+        x: Graf.rastro-x * 1px - 6px;
+        y: Graf.rastro-y * 1px - 6px;
+        width: 12px;
+        height: 12px;
+        border-radius: 6px;
+        background: Graf.rastro-cor;
+        border-width: 2px;
+        border-color: Mk.surf;
+    }
+    if Graf.rastro: Rectangle {
+        width: rt.preferred-width + 16px;
+        height: 26px;
+        x: clamp(Graf.rastro-x * 1px + 12px, 4px, max(4px, parent.width - self.width - 4px));
+        y: clamp(Graf.rastro-y * 1px - 36px, 4px, max(4px, parent.height - 30px));
+        G2 { raio: Mk.r-s; fill: Mk.ink; }
+        rt := Text { text: Graf.rastro-texto; font-family: Mk.mono; font-size: 13px; color: Mk.bg; vertical-alignment: center; horizontal-alignment: center; }
+    }
+}
+
+component Cor inherits Rectangle {
+    in property <color> cor;
+    in property <bool> escolhida;
+    in property <string> nome;
+    callback clicked();
+    width: 28px;
+    height: 28px;
+    accessible-role: button;
+    accessible-label: root.nome;
+    accessible-checked: root.escolhida;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: f;
+    MkAnel { ligado: t.has-hover || f.has-focus || root.escolhida; cor: Mk.ink; raio: 14px; }
+    Rectangle { width: 22px; height: 22px; border-radius: 11px; background: root.cor; }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => { if e.text == Key.Return || e.text == " " { root.clicked(); return accept; } reject }
+    }
+}
+
+component Funcao inherits VerticalLayout {
+    in property <EqRow> d;
+    in property <int> i;
+    property <bool> opcoes;
+    property <int> pulso: Graf.pulso;
+    spacing: 4px;
+    function aplicar() {
+        if Graf.ativa == root.i {
+            entrada.focus();
+            root.edicao = Graf.editar(entrada.text, entrada.anchor-position-byte-offset, entrada.cursor-position-byte-offset, Graf.inserir);
+            entrada.text = root.edicao.texto;
+            entrada.set-selection-offsets(root.edicao.cursor, root.edicao.cursor);
+            Graf.mudar-texto(root.i, entrada.text);
+        }
+    }
+    property <Edicao> edicao;
+    changed pulso => { root.aplicar(); }
+    init => { if Graf.ativa == root.i && Graf.eqs.length > 1 { entrada.focus(); } }
+
+    caixa := Rectangle {
+        height: 48px;
+        MkAnel { ligado: entrada.has-focus || tq.has-hover; cor: root.d.erro != "" ? Mk.err : Mk.accent; raio: Mk.r-m; }
+        G2 { raio: Mk.r-m; fill: Mk.surf2; }
+        G2 { raio: Mk.r-m; traco: 1px; fill: transparent; stroke: root.d.erro != "" ? Mk.err : Mk.line; fit: preserve; }
+        tq := TouchArea { mouse-cursor: text; clicked => { entrada.focus(); } }
+        HorizontalLayout {
+            padding-left: 6px;
+            padding-right: 6px;
+            spacing: 4px;
+            VerticalLayout {
+                alignment: center;
+                Cor {
+                    cor: root.d.visivel ? root.d.cor : Mk.ink.with-alpha(0.2);
+                    nome: root.d.visivel ? "Esconder função " + (root.i + 1) : "Mostrar função " + (root.i + 1);
+                    clicked => { Graf.mudar-visivel(root.i); }
+                }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                clip: true;
+                if entrada.text == "": Text {
+                    x: 0; width: parent.width; height: parent.height;
+                    text: "Digite uma função";
+                    font-family: Mk.mono; font-size: 15px; color: Mk.mute;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                entrada := TextInput {
+                    x: 0; width: parent.width; height: parent.height;
+                    text: root.d.texto;
+                    font-family: Mk.mono;
+                    font-size: 16px;
+                    color: Mk.ink;
+                    vertical-alignment: center;
+                    single-line: true;
+                    text-cursor-width: 2px;
+                    selection-background-color: Mk.accent.with-alpha(0.35);
+                    selection-foreground-color: Mk.ink;
+                    accessible-label: "Função " + (root.i + 1);
+                    accepted => { if root.i == Graf.eqs.length - 1 && self.text != "" { Graf.nova(); } }
+                    edited => { Graf.mudar-texto(root.i, self.text); }
+                    changed has-focus => { if self.has-focus { Graf.ativa = root.i; } }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.sliders-horizontal; dica: "Cor, linha e análise"; ligado: root.opcoes; clicked => { root.opcoes = !root.opcoes; } }
+            }
+            VerticalLayout {
+                alignment: center;
+                MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.x; dica: "Remover"; clicked => { Graf.remover(root.i); } }
+            }
+        }
+    }
+    if root.d.erro != "": Text { text: root.d.erro; font-family: Mk.sans; font-size: 13px; color: Mk.err-ink; wrap: word-wrap; }
+    if root.opcoes: MkSolido {
+        raio: Mk.r-m;
+        height: ol.preferred-height;
+        ol := VerticalLayout {
+            padding: 10px;
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 4px;
+                alignment: space-between;
+                for c[k] in Graf.cores: Cor { cor: c; nome: "Cor " + (k + 1); escolhida: root.d.cor-n == k; clicked => { Graf.mudar-cor(root.i, k); } }
+            }
+            MkSegmento {
+                opcoes: [{ texto: "Cheia" }, { texto: "Tracejada" }, { texto: "Pontos" }];
+                atual: root.d.estilo;
+                escolhido(k) => { Graf.mudar-estilo(root.i, k); }
+            }
+            MkBotao {
+                tipo: "sec";
+                icone: Ph.chart-line;
+                texto: "Analisar função";
+                enabled: root.d.funcao;
+                clicked => { Graf.analisar(root.i); }
+            }
+        }
+    }
+}
+
+component Variavel inherits VerticalLayout {
+    in property <VarRow> d;
+    in property <int> i;
+    property <bool> faixa;
+    spacing: 4px;
+    HorizontalLayout {
+        spacing: 6px;
+        MkSlider {
+            horizontal-stretch: 1;
+            nome: root.d.nome;
+            valor-texto: root.d.texto;
+            minimo: root.d.minimo;
+            maximo: root.d.maximo;
+            valor: root.d.valor;
+            mudou(v) => { Graf.var-valor(root.i, v); }
+        }
+        VerticalLayout {
+            alignment: end;
+            MkBotao { tipo: "gh"; icone: Ph.gear; dica: "Mínimo, máximo e passo"; ligado: root.faixa; clicked => { root.faixa = !root.faixa; } }
+        }
+    }
+    if root.faixa: HorizontalLayout {
+        spacing: 6px;
+        a := MkCampo { rotulo: "Mínimo"; texto: root.d.t-min; aceito => { aplicar.clicked(); } }
+        b := MkCampo { rotulo: "Máximo"; texto: root.d.t-max; aceito => { aplicar.clicked(); } }
+        p := MkCampo { rotulo: "Passo"; texto: root.d.t-passo; aceito => { aplicar.clicked(); } }
+        VerticalLayout {
+            alignment: end;
+            aplicar := MkBotao { tipo: "sec"; tamanho: "g"; icone: Ph.check; dica: "Aplicar"; clicked => { Graf.var-faixa(root.i, a.texto, b.texto, p.texto); } }
+        }
+    }
+}
+
+// Tecla que escreve na função ativa.
+component T inherits CalcButton {
+    in property <string> escreve: self.label;
+    kind: 1;
+    font-size: 15px;
+    clicked => { Graf.inserir = self.escreve; Graf.pulso += 1; }
+}
+
+component Teclado inherits VerticalLayout {
+    property <bool> s;
+    property <bool> inv;
+    property <bool> hyp;
+    property <string> h: root.hyp ? "h" : "";
+    spacing: 4px;
+    menus := HorizontalLayout {
+        spacing: 2px;
+        height: 32px;
+        alignment: start;
+        MkBotao { tipo: "gh"; tamanho: "p"; texto: "Trigonometria"; clicked => { trig.show(); } }
+        bi := MkBotao { tipo: "gh"; tamanho: "p"; texto: "Inequações"; clicked => { ineq.show(); } }
+        bf := MkBotao { tipo: "gh"; tamanho: "p"; texto: "Função"; clicked => { fun.show(); } }
+    }
+    trig := PopupWindow {
+        x: 0; y: menus.y - self.height;
+        width: min(root.width, 300px); height: 116px;
+        close-policy: close-on-click-outside;
+        MkVidro {
+            espessura: 2;
+            GridLayout {
+                padding: 12px; spacing: 4px;
+                Row {
+                    CalcButton { label: "2ⁿᵈ"; name: "Funções inversas"; kind: root.inv ? 3 : 1; clicked => { root.inv = !root.inv; } }
+                    for f in ["sin", "cos", "tan"]: T { label: f + root.h + (root.inv ? "⁻¹" : ""); escreve: (root.inv ? "a" : "") + f + root.h + "("; }
+                }
+                Row {
+                    CalcButton { label: "hyp"; name: "Hiperbólicas"; kind: root.hyp ? 3 : 1; clicked => { root.hyp = !root.hyp; } }
+                    for f in ["sec", "csc", "cot"]: T { label: f + root.h + (root.inv ? "⁻¹" : ""); escreve: (root.inv ? "a" : "") + f + root.h + "("; }
+                }
+            }
+        }
+    }
+    ineq := PopupWindow {
+        x: bi.x; y: menus.y - self.height;
+        width: min(root.width, 240px); height: 68px;
+        MkVidro {
+            espessura: 2;
+            HorizontalLayout {
+                padding: 12px; spacing: 4px;
+                for f in ["<", "≤", "=", "≥", ">"]: T { label: f; }
+            }
+        }
+    }
+    fun := PopupWindow {
+        x: max(0px, min(bf.x, root.width - self.width)); y: menus.y - self.height;
+        width: min(root.width, 240px); height: 116px;
+        MkVidro {
+            espessura: 2;
+            GridLayout {
+                padding: 12px; spacing: 4px;
+                Row {
+                    T { label: "|x|"; name: "Valor absoluto"; escreve: "abs("; }
+                    T { label: "⌊x⌋"; name: "Arredondar para baixo"; escreve: "floor("; }
+                    T { label: "⌈x⌉"; name: "Arredondar para cima"; escreve: "ceil("; }
+                }
+                Row {
+                    T { label: "min"; name: "Menor de dois"; escreve: "min("; }
+                    T { label: "max"; name: "Maior de dois"; escreve: "max("; }
+                    T { label: "mod"; name: "Resto da divisão"; escreve: "mod("; }
+                }
+            }
+        }
+    }
+    GridLayout {
+        spacing: 3px;
+        Row {
+            CalcButton { label: "2ⁿᵈ"; name: "Segunda função"; kind: root.s ? 3 : 1; font-size: 15px; clicked => { root.s = !root.s; } }
+            T { label: "π"; name: "Pi"; }
+            T { label: "e"; name: "Número de Euler"; }
+            T { label: ";"; name: "Separar argumentos"; escreve: "; "; }
+            T { name: "Apagar"; glyph: Ph.backspace; escreve: "⌫"; }
+        }
+        Row {
+            T { label: root.s ? "x³" : "x²"; name: root.s ? "Cubo" : "Quadrado"; escreve: root.s ? "³" : "²"; }
+            T { label: "¹/x"; name: "Recíproco"; escreve: "1/"; }
+            T { label: "x"; }
+            T { label: "y"; }
+            T { label: "a"; name: "Variável a"; }
+        }
+        Row {
+            T { label: root.s ? "³√x" : "²√x"; name: root.s ? "Raiz cúbica" : "Raiz quadrada"; escreve: root.s ? "cbrt(" : "√("; }
+            T { label: "("; name: "Abrir parêntese"; }
+            T { label: ")"; name: "Fechar parêntese"; }
+            T { label: "="; name: "Igual"; }
+            T { label: "÷"; name: "Dividir"; font-size: 20px; }
+        }
+        Row {
+            T { label: root.s ? "ʸ√x" : "xʸ"; name: root.s ? "Raiz y de x" : "Elevado a"; escreve: root.s ? "root(" : "^"; }
+            T { label: "7"; kind: 0; } T { label: "8"; kind: 0; } T { label: "9"; kind: 0; }
+            T { label: "×"; name: "Multiplicar"; font-size: 20px; }
+        }
+        Row {
+            T { label: root.s ? "2ˣ" : "10ˣ"; name: root.s ? "Dois elevado a" : "Dez elevado a"; escreve: root.s ? "2^" : "10^"; }
+            T { label: "4"; kind: 0; } T { label: "5"; kind: 0; } T { label: "6"; kind: 0; }
+            T { label: "−"; name: "Subtrair"; font-size: 20px; }
+        }
+        Row {
+            T { label: root.s ? "logᵧx" : "log"; name: root.s ? "Logaritmo na base y: log(x; base)" : "Logaritmo"; escreve: root.s ? "log(x; " : "log("; }
+            T { label: "1"; kind: 0; } T { label: "2"; kind: 0; } T { label: "3"; kind: 0; }
+            T { label: "+"; name: "Somar"; font-size: 20px; }
+        }
+        Row {
+            T { label: root.s ? "eˣ" : "ln"; name: root.s ? "e elevado a" : "Logaritmo natural"; escreve: root.s ? "e^" : "ln("; }
+            T { label: "b"; name: "Variável b"; }
+            T { label: "0"; kind: 0; }
+            T { label: ","; name: "Vírgula decimal"; kind: 0; }
+            CalcButton { name: "Nova função"; glyph: Ph.arrow-elbow-down-left; kind: 2; clicked => { Graf.nova(); } }
+        }
+    }
+}
+
+component Editor inherits Rectangle {
+    property <bool> teclado: true;
+    VerticalLayout {
+        spacing: 8px;
+        MkRolagem {
+            vertical-stretch: 1;
+            min-height: 100px;
+            VerticalLayout {
+                width: parent.width;
+                padding: 4px;
+                padding-right: 10px;
+                spacing: 8px;
+                alignment: start;
+                for e[i] in Graf.eqs: Funcao { d: e; i: i; }
+                HorizontalLayout {
+                    alignment: start;
+                    MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.plus; texto: "Nova função"; clicked => { Graf.nova(); } }
+                }
+                for v[i] in Graf.vars: Variavel { d: v; i: i; }
+            }
+        }
+        HorizontalLayout {
+            alignment: end;
+            height: 30px;
+            MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.keyboard; texto: root.teclado ? "Esconder teclado" : "Mostrar teclado"; clicked => { root.teclado = !root.teclado; } }
+        }
+        if root.teclado: Teclado { height: 288px; }
+    }
+    if Graf.analise-aberta: Rectangle {
+        background: Mk.surf;
+        TouchArea { scroll-event => { accept } }
+        VerticalLayout {
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 6px;
+                height: 36px;
+                MkBotao { tipo: "gh"; icone: Ph.arrow-left; dica: "Voltar às funções"; clicked => { Graf.analise-aberta = false; } }
+                Text { text: Graf.analise-titulo; font-family: Mk.mono; font-size: 16px; font-weight: 600; color: Mk.ink; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+            }
+            MkLegenda { text: "Valores aproximados: contas numéricas, sem prova algébrica."; wrap: word-wrap; }
+            if Graf.analisando: HorizontalLayout { alignment: center; MkCarregando { } }
+            MkRolagem {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    width: parent.width;
+                    padding-right: 10px;
+                    spacing: 10px;
+                    alignment: start;
+                    for a in Graf.analise: VerticalLayout {
+                        spacing: 2px;
+                        Text { text: a.titulo; font-family: Mk.sans; font-size: 14px; font-weight: 600; color: Mk.ink; wrap: word-wrap; }
+                        Text { text: a.texto; font-family: Mk.mono; font-size: 14px; color: Mk.mute; wrap: word-wrap; }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component GraphPage inherits Rectangle {
+    property <bool> larga: root.width >= 620px;
+    property <bool> funcoes;
+    property <bool> mostra-editor: root.larga || root.funcoes;
+    property <bool> mostra-plano: root.larga || !root.funcoes;
+    HorizontalLayout {
+        padding: 12px;
+        spacing: 12px;
+        if root.mostra-plano: VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 6px;
+            HorizontalLayout {
+                height: 36px;
+                spacing: 2px;
+                MkBotao { tipo: "gh"; icone: Ph.magnifying-glass-minus; dica: "Afastar (Ctrl −)"; clicked => { Graf.zoom(1.25, -1, 0); } }
+                MkBotao { tipo: "gh"; icone: Ph.magnifying-glass-plus; dica: "Aproximar (Ctrl +)"; clicked => { Graf.zoom(0.8, -1, 0); } }
+                MkBotao { tipo: "gh"; icone: Ph.arrows-out; dica: "Ajustar à tela"; clicked => { Graf.ajustar(); } }
+                MkBotao { tipo: "gh"; icone: Ph.house; dica: "Vista padrão (Ctrl 0)"; clicked => { Graf.vista-padrao(); } }
+                MkBotao { tipo: Graf.rastrear ? "sec" : "gh"; icone: Ph.crosshair; dica: "Rastrear (setas)"; ligado: Graf.rastrear; clicked => { Graf.rastrear = !Graf.rastrear; Graf.mudar-rastreio(); } }
+                Rectangle { horizontal-stretch: 1; }
+                MkBotao { tipo: "gh"; icone: Ph.copy; dica: "Copiar imagem"; clicked => { Graf.copiar-imagem(); } }
+                MkBotao { tipo: "gh"; icone: Ph.floppy-disk; dica: "Salvar imagem"; clicked => { Graf.salvar-imagem(); } }
+                MkBotao { tipo: "gh"; icone: Ph.gear; dica: "Opções"; clicked => { Graf.abrir-janela(); Graf.opcoes = true; } }
+                if !root.larga: MkBotao { tipo: "sec"; icone: Ph.function; dica: "Funções"; clicked => { root.funcoes = true; } }
+            }
+            Plano { vertical-stretch: 1; }
+        }
+        if root.mostra-editor: VerticalLayout {
+            width: root.larga ? 320px : root.width - 24px;
+            spacing: 6px;
+            if !root.larga: HorizontalLayout {
+                height: 36px;
+                alignment: end;
+                MkBotao { tipo: "sec"; icone: Ph.chart-line; texto: "Ver gráfico"; clicked => { root.funcoes = false; } }
+            }
+            Editor { vertical-stretch: 1; }
+        }
+    }
+    MkToast {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - 20px;
+        visivel: Graf.avisando;
+        icone: Graf.aviso-ok ? Ph.check-circle : Ph.warning;
+        titulo: Graf.aviso;
+    }
+}
+
+// Opções do gráfico: fica por cima da janela inteira.
+export component GraphOptions inherits MkDialogo {
+    titulo: "Opções do gráfico";
+    confirmar: "Aplicar";
+    cancelar: "Fechar";
+    aberto: Graf.opcoes;
+    focar-ao-abrir: true;
+    confirmado => {
+        Graf.mudar-janela(x0.texto, x1.texto, y0.texto, y1.texto);
+        if Graf.erro-janela == "" { Graf.opcoes = false; }
+    }
+    cancelado => { Graf.opcoes = false; }
+    VerticalLayout {
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 8px;
+            x0 := MkCampo { rotulo: "x mínimo"; texto <=> Graf.t-x0; aceito => { root.confirmado(); } }
+            x1 := MkCampo { rotulo: "x máximo"; texto <=> Graf.t-x1; aceito => { root.confirmado(); } }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            y0 := MkCampo { rotulo: "y mínimo"; texto <=> Graf.t-y0; aceito => { root.confirmado(); } }
+            y1 := MkCampo { rotulo: "y máximo"; texto <=> Graf.t-y1; aceito => { root.confirmado(); } }
+        }
+        if Graf.erro-janela != "": Text { text: Graf.erro-janela; font-family: Mk.sans; font-size: 13px; color: Mk.err-ink; }
+        MkSegmento {
+            opcoes: [{ texto: "Radianos" }, { texto: "Graus" }, { texto: "Grados" }];
+            atual <=> Graf.unidade;
+            escolhido => { Graf.mudar-ajustes(); }
+        }
+        MkSegmento {
+            opcoes: [{ texto: "Fina" }, { texto: "Média" }, { texto: "Grossa" }, { texto: "Extra" }];
+            atual <=> Graf.espessura;
+            escolhido => { Graf.mudar-ajustes(); }
+        }
+        HorizontalLayout {
+            spacing: 24px;
+            alignment: start;
+            MkCheck { texto: "Grade"; marcado <=> Graf.grade; mudou => { Graf.mudar-ajustes(); } }
+            MkCheck { texto: "Eixos e números"; marcado <=> Graf.eixos; mudou => { Graf.mudar-ajustes(); } }
+        }
+    }
+}

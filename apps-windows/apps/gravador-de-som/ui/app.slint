@@ -1,0 +1,502 @@
+import { Mk, MkPaleta, MkTom, MkTema, MkJanela, MkPainel, MkVidro, MkSolido, MkBotao, MkCampo, MkSelecao, MkSegmento, MkRolagem, MkBarraStatus, MkNota, MkProgresso, MkToast, MkDialogo, MkItemLista, MkIcone, MkEtiqueta, G2, Ph } from "mk.slint";
+import { S, Gravada, Marca } from "estado.slint";
+import { Linha, Barra, Medidor, ItemGravada, Onda, OndaViva } from "pecas.slint";
+export { Mk, MkPaleta, MkTom, S, Gravada, Marca }
+
+component Suave inherits Text { font-family: Mk.sans; font-size: 13px; color: Mk.mute; vertical-alignment: center; }
+
+component BotaoGravar inherits Rectangle {
+    property <bool> gravando: S.modo == "gravar";
+    height: 48px;
+    accessible-role: button;
+    accessible-label: gravando ? "Parar e salvar" : "Gravar";
+    accessible-action-default => { S.faz("gravar"); }
+    G2 { raio: Mk.r-m; fill: Mk.err.with-alpha(t.pressed ? 0.38 : t.has-hover || f.has-focus ? 0.30 : 0.20); }
+    G2 { raio: Mk.r-m; traco: f.has-focus ? 2px : 1px; fill: transparent; stroke: Mk.err.with-alpha(0.7); }
+    HorizontalLayout {
+        alignment: center;
+        spacing: 10px;
+        MkIcone { nome: root.gravando ? Ph.stop : Ph.record; peso: 2; font-size: 24px; color: Mk.err; }
+        Text { text: root.gravando ? "Parar e salvar" : "Gravar"; font-family: Mk.sans; font-size: 17px; font-weight: 700; color: Mk.ink; vertical-alignment: center; }
+        Text { text: "Ctrl+R"; font-family: Mk.mono; font-size: 12px; color: Mk.mute; vertical-alignment: center; }
+    }
+    t := TouchArea { mouse-cursor: pointer; clicked => { S.faz("gravar"); } }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") && !e.repeat { S.faz("gravar"); return accept; }
+            reject
+        }
+    }
+}
+
+component Pulo inherits Rectangle {
+    in property <string> icone;
+    in property <string> n;
+    in property <string> dica;
+    callback clicked();
+    width: 44px; height: 44px;
+    MkBotao { tipo: "gh"; tamanho: "g"; icone: root.icone; dica: root.dica; clicked => { root.clicked(); } }
+    Text { x: parent.width - self.width - 1px; y: parent.height - self.height; text: root.n; font-family: Mk.mono; font-size: 11px; font-weight: 700; color: Mk.accent-texto; accessible-role: none; }
+}
+
+// ---------------------------------------------------------------- lista
+
+component Lista inherits VerticalLayout {
+    in property <bool> larga;
+    callback abrir-menu(length, length);
+    spacing: 6px;
+    HorizontalLayout {
+        height: 36px;
+        padding-left: 6px;
+        spacing: 2px;
+        Text { text: "Gravações"; font-family: Mk.sans; font-size: 18px; font-weight: 700; color: Mk.ink; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+        MkBotao { tipo: "gh"; icone: Ph.download-simple; dica: "Importar (Ctrl+O)"; clicked => { S.faz("importar"); } }
+        MkBotao { tipo: "gh"; icone: Ph.folder-open; dica: "Abrir a pasta"; clicked => { S.faz("abrir-pasta"); } }
+        MkBotao { tipo: "gh"; icone: Ph.gear; dica: "Ajustes"; clicked => { S.faz("ajustes"); } }
+    }
+    HorizontalLayout {
+        padding-left: 4px; padding-right: 4px; padding-top: 2px; padding-bottom: 2px;
+        campo := MkCampo {
+            icone: Ph.magnifying-glass;
+            dica-vazio: "Buscar gravação";
+            texto <=> S.busca;
+            editado => { S.buscar(); }
+            aceito => { S.faz("focar"); }
+            property <int> pedido: S.focar-busca;
+            changed pedido => { self.focar(); self.selecionar-tudo(); }
+        }
+    }
+    MkPainel {
+        vertical-stretch: 1;
+        min-height: 80px;
+        clip: true;
+        rolo := MkRolagem {
+            x: 4px; y: 4px; width: parent.width - 8px; height: parent.height - 8px;
+            property <length> alt: 60px;
+            property <int> prim: max(0, floor(-self.viewport-y / alt));
+            viewport-height: max(self.height, S.lista.length * alt);
+            // Só existem as linhas que aparecem: a lista pode ter milhares.
+            for k in min(S.lista.length, ceil(rolo.height / rolo.alt) + 1): ItemGravada {
+                property <int> i: rolo.prim + k;
+                visible: i < S.lista.length;
+                y: i * rolo.alt;
+                width: rolo.width;
+                height: rolo.alt;
+                g: S.lista[i];
+                enabled: S.modo != "gravar" && i < S.lista.length;
+                clicked => { S.escolher(i); }
+                menu(x, y) => { S.menu(i); root.abrir-menu(self.absolute-position.x + x, self.absolute-position.y + y); }
+            }
+            property <int> escolhida: S.escolhida;
+            changed escolhida => {
+                if self.escolhida >= 0 {
+                    if self.escolhida * self.alt < -self.viewport-y { self.viewport-y = -(self.escolhida * self.alt); }
+                    if (self.escolhida + 1) * self.alt > self.height - self.viewport-y { self.viewport-y = min(0px, self.height - (self.escolhida + 1) * self.alt); }
+                }
+            }
+        }
+        if S.lista.length == 0: VerticalLayout {
+            alignment: center;
+            padding: 20px;
+            spacing: 8px;
+            MkIcone { nome: S.total == 0 ? Ph.microphone : Ph.magnifying-glass; font-size: 32px; color: Mk.mute; }
+            Text {
+                text: S.total == 0 ? "Nenhuma gravação ainda. Clique em Gravar para começar." : "Nada encontrado para essa busca.";
+                font-family: Mk.sans; font-size: 14px; color: Mk.mute; wrap: word-wrap; horizontal-alignment: center;
+            }
+        }
+    }
+    MkSolido {
+        raio: Mk.r-l - 6px;
+        VerticalLayout {
+            padding: 10px;
+            spacing: 10px;
+            MkSelecao { rotulo: "Microfone"; opcoes: S.mics; atual <=> S.mic; enabled: S.modo != "gravar"; escolhido => { S.ajustou(); S.faz("focar"); } }
+            BotaoGravar { }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- gravando
+
+component Gravando inherits MkRolagem {
+    viewport-height: l.height;
+    l := VerticalLayout {
+        width: root.width;
+        height: max(root.height, self.preferred-height);
+        padding: 16px;
+        spacing: 12px;
+        HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+            MkEtiqueta { tipo: S.pausado || S.abrindo ? "warn" : "err"; icone: S.pausado ? Ph.pause : Ph.record; texto: S.abrindo ? "Abrindo" : S.pausado ? "Em pausa" : "Gravando"; }
+            if S.quantas-marcas > 0: MkEtiqueta { tipo: "warn"; icone: Ph.flag; texto: S.quantas-marcas; }
+        }
+        Text {
+            text: S.tempo;
+            font-family: Mk.mono; font-size: root.height < 420px ? 40px : 56px; font-weight: 600; color: Mk.ink;
+            horizontal-alignment: center;
+            accessible-role: text;
+            accessible-label: "Tempo gravado: " + S.tempo-falado;
+        }
+        Text { text: S.gravando-em; font-family: Mk.sans; font-size: 14px; color: Mk.mute; horizontal-alignment: center; overflow: elide; }
+        OndaViva { vertical-stretch: 1; min-height: 90px; }
+        Medidor { nivel: S.nivel; }
+        if S.silencio != "": MkNota { tipo: "warn"; texto: S.silencio; }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 10px;
+            MkBotao { tamanho: "g"; icone: S.pausado ? Ph.record : Ph.pause; texto: S.pausado ? "Continuar" : "Pausar"; enabled: !S.abrindo; clicked => { S.faz("pausar"); } }
+            MkBotao { tamanho: "g"; icone: Ph.flag; texto: "Marcar"; enabled: !S.abrindo; clicked => { S.faz("marcar"); } }
+            if root.width < 460px: MkBotao { tipo: "dng"; tamanho: "g"; icone: Ph.stop; dica: "Parar e salvar"; clicked => { S.faz("gravar"); } }
+            if root.width >= 460px: MkBotao { tipo: "dng"; tamanho: "g"; icone: Ph.stop; texto: "Parar"; clicked => { S.faz("gravar"); } }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- ouvindo
+
+component Ouvindo inherits MkRolagem {
+    in property <bool> volta;
+    viewport-height: l.height;
+    l := VerticalLayout {
+        width: root.width;
+        height: max(root.height, self.preferred-height);
+        padding: 14px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 8px;
+            if root.volta: MkBotao { tipo: "gh"; icone: Ph.arrow-left; dica: "Voltar para a lista"; clicked => { S.faz("voltar"); } }
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                Text { text: S.nome; font-family: Mk.sans; font-size: 20px; font-weight: 700; color: Mk.ink; overflow: elide; }
+                Suave { text: S.meta; overflow: elide; }
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 6px;
+            MkBotao { icone: Ph.scissors; dica: "Cortar (Ctrl+T)"; ligado: S.cortando; clicked => { S.faz("cortar"); } }
+            MkBotao { icone: Ph.pencil-simple; dica: "Renomear (F2)"; clicked => { S.faz("renomear"); } }
+            MkBotao { icone: Ph.export; dica: "Exportar (Ctrl+E)"; clicked => { S.faz("exportar"); } }
+            MkBotao { icone: Ph.copy; dica: "Copiar o arquivo (Ctrl+C)"; clicked => { S.faz("copiar"); } }
+            MkBotao { icone: Ph.folder-open; dica: "Mostrar na pasta"; clicked => { S.faz("mostrar"); } }
+            MkBotao { tipo: "dng"; icone: Ph.trash; dica: "Apagar (Delete)"; clicked => { S.faz("apagar"); } }
+        }
+        Onda { vertical-stretch: 1; min-height: 110px; }
+        Barra { valor: S.pos; rotulo: "Posição"; falado: S.pos-texto + " de " + S.dur-texto; vista-a: S.vista-a; vista-b: S.vista-b; mudou(v) => { S.ir(v); } }
+        HorizontalLayout {
+            height: 30px;
+            spacing: 4px;
+            Text { text: S.pos-texto; font-family: Mk.mono; font-size: 15px; font-weight: 600; color: Mk.ink; vertical-alignment: center; }
+            Text { text: "/ " + S.dur-texto; font-family: Mk.mono; font-size: 13px; color: Mk.mute; vertical-alignment: center; }
+            Rectangle { }
+            MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.magnifying-glass-minus; dica: "Diminuir o zoom"; enabled: S.pode-menos; clicked => { S.faz("menos-zoom"); } }
+            Text { text: S.zoom; font-family: Mk.mono; font-size: 13px; color: Mk.mute; vertical-alignment: center; horizontal-alignment: center; min-width: 34px; }
+            MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.magnifying-glass-plus; dica: "Aumentar o zoom"; enabled: S.pode-mais; clicked => { S.faz("mais-zoom"); } }
+        }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+            Pulo { icone: Ph.clock-counter-clockwise; n: "10"; dica: "Voltar 10 segundos"; clicked => { S.faz("menos10"); } }
+            MkBotao { tipo: "pri"; tamanho: "g"; icone: S.tocando ? Ph.pause : Ph.play; texto: S.tocando ? "Pausar" : "Ouvir"; clicked => { S.faz("tocar"); } }
+            Pulo { icone: Ph.clock-clockwise; n: "30"; dica: "Avançar 30 segundos"; clicked => { S.faz("mais30"); } }
+            MkBotao { tipo: "gh"; tamanho: "g"; icone: Ph.flag; dica: "Marcar aqui (Ctrl+M)"; clicked => { S.faz("marcar"); } }
+        }
+        if !S.cortando: HorizontalLayout {
+            spacing: 8px;
+            MkBotao { tipo: "gh"; icone: S.volume <= 0 ? Ph.speaker-x : S.volume < 0.5 ? Ph.speaker-low : Ph.speaker-high; dica: S.volume <= 0 ? "Ligar o som" : "Sem som"; y: 4px; clicked => { S.faz("mudo"); } }
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                max-width: 220px;
+                Barra { valor: S.volume; rotulo: "Volume"; falado: round(S.volume * 100) + "%"; mudou(v) => { S.volume = v; S.mudou-volume(v); } soltou => { S.guardou-volume(); } }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            MkSelecao { width: 104px; opcoes: S.velocidades; atual <=> S.velocidade; escolhido => { S.mudou-velocidade(); S.faz("focar"); } }
+            MkBotao { tamanho: "g"; icone: Ph.repeat; dica: "Repetir"; ligado: S.repetir; clicked => { S.repetir = !S.repetir; S.mudou-repetir(); } }
+        }
+        if S.cortando: MkSolido {
+            vertical-stretch: 0;
+            nivel2: true;
+            raio: Mk.r-m;
+            VerticalLayout {
+                padding: 12px;
+                spacing: 10px;
+                MkSegmento { opcoes: [{ texto: "Manter o trecho" }, { texto: "Remover o trecho" }]; atual <=> S.corte-modo; escolhido => { S.corte-mudou(); } }
+                Text { text: "De " + S.corte-ini + " a " + S.corte-fim + ". " + S.corte-sobra; font-family: Mk.sans; font-size: 14px; color: Mk.ink; wrap: root.width < 420px ? word-wrap : no-wrap; vertical-stretch: 0; }
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: 6px;
+                    MkBotao { tamanho: "p"; texto: "Início aqui"; clicked => { S.faz("corte-inicio"); } }
+                    MkBotao { tamanho: "p"; texto: "Fim aqui"; clicked => { S.faz("corte-fim"); } }
+                    MkBotao { tamanho: "p"; icone: Ph.play; texto: "Ouvir trecho"; clicked => { S.faz("corte-ouvir"); } }
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: 6px;
+                    MkBotao { tipo: "pri"; texto: "Salvar cópia"; enabled: S.corte-vale; clicked => { S.faz("corte-copia"); } }
+                    MkBotao { texto: root.width < 420px ? "Substituir" : "Substituir original"; enabled: S.corte-vale; clicked => { S.faz("corte-trocar"); } }
+                    MkBotao { tipo: "gh"; texto: "Cancelar"; clicked => { S.faz("cortar"); } }
+                }
+            }
+        }
+        if S.marcas.length > 0 && !S.cortando: Flickable {
+            height: 32px;
+            content-width: chips.preferred-width;
+            chips := HorizontalLayout {
+                spacing: 6px;
+                for m[i] in S.marcas: HorizontalLayout {
+                    MkBotao { tamanho: "p"; icone: Ph.flag; texto: m.texto; clicked => { S.ir-marca(i); } }
+                    MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.x; dica: "Tirar a marca " + m.texto; clicked => { S.tirar-marca(i); } }
+                }
+            }
+        }
+    }
+}
+
+component Vazio inherits VerticalLayout {
+    alignment: center;
+    padding: 24px;
+    spacing: 10px;
+    MkIcone { nome: Ph.microphone; font-size: 56px; color: Mk.accent; }
+    Text { text: "Pronto para gravar"; font-family: Mk.sans; font-size: 22px; font-weight: 700; color: Mk.ink; horizontal-alignment: center; }
+    Text { text: "O microfone só liga quando você clica em Gravar ou aperta Ctrl+R. Para ouvir uma gravação, escolha na lista."; font-family: Mk.sans; font-size: 14px; color: Mk.mute; wrap: word-wrap; horizontal-alignment: center; }
+}
+
+// ---------------------------------------------------------------- ajustes
+
+component Ajustes inherits MkPainel {
+    property <int> aba: 0;
+    // Vem da janela: medir a si mesmo daria uma volta sem fim no layout.
+    in property <bool> apertado;
+    property <length> campo-w: apertado ? 170px : 250px;
+    clip: true;
+    VerticalLayout {
+        padding: 10px;
+        spacing: 8px;
+        HorizontalLayout {
+            height: 36px;
+            spacing: 10px;
+            MkBotao { tipo: "gh"; icone: Ph.arrow-left; dica: "Voltar (Esc)"; clicked => { S.faz("voltar"); } }
+            if !root.apertado: Text { text: "Ajustes"; font-family: Mk.sans; font-size: 20px; font-weight: 700; color: Mk.ink; vertical-alignment: center; }
+            Rectangle { }
+            MkSegmento { width: 220px; opcoes: [{ texto: "Gravação" }, { texto: "Tema" }]; atual <=> root.aba; }
+        }
+        if root.aba == 1: MkTema { vertical-stretch: 1; }
+        if root.aba == 0: MkRolagem {
+            vertical-stretch: 1;
+            VerticalLayout {
+                width: parent.width;
+                padding: 6px;
+                padding-right: 14px;
+                spacing: 8px;
+                alignment: start;
+                Linha {
+                    com-icone: !root.apertado; icone: Ph.microphone; titulo: "Microfone"; descricao: "Usado na próxima gravação.";
+                    MkSelecao { width: root.campo-w; opcoes: S.mics; atual <=> S.mic; enabled: S.modo != "gravar"; escolhido => { S.ajustou(); } }
+                }
+                Linha {
+                    com-icone: !root.apertado; icone: Ph.waveform; titulo: "Formato"; descricao: "Só aparecem os que este Windows sabe gravar.";
+                    MkSelecao { width: root.campo-w; opcoes: S.formatos; atual <=> S.formato; escolhido => { S.ajustou(); } }
+                }
+                Linha {
+                    com-icone: !root.apertado; icone: Ph.gauge; titulo: "Qualidade"; descricao: S.tem-qualidade ? "Quanto maior, maior o arquivo." : "Este formato guarda o som inteiro.";
+                    MkSelecao { width: root.campo-w; opcoes: S.qualidades; atual <=> S.qualidade; enabled: S.tem-qualidade; escolhido => { S.ajustou(); } }
+                }
+                Linha {
+                    com-icone: !root.apertado; icone: Ph.speaker-hifi; titulo: "Canais"; descricao: "Mono ocupa menos e basta para voz.";
+                    MkSegmento { width: root.campo-w; opcoes: [{ texto: "Mono" }, { texto: "Estéreo" }]; atual <=> S.canais; enabled: S.modo != "gravar"; escolhido => { S.ajustou(); } }
+                }
+                Linha {
+                    com-icone: !root.apertado; icone: Ph.folder; titulo: "Pasta das gravações"; descricao: S.pasta;
+                    HorizontalLayout {
+                        spacing: 6px;
+                        if !S.pasta-padrao: MkBotao { icone: Ph.arrow-counter-clockwise; dica: "Voltar para a pasta padrão"; enabled: S.modo != "gravar"; clicked => { S.faz("pasta-padrao"); } }
+                        MkBotao { texto: "Mudar"; enabled: S.modo != "gravar"; clicked => { S.faz("mudar-pasta"); } }
+                    }
+                }
+                Linha {
+                    com-icone: !root.apertado; icone: Ph.lock-simple; titulo: "Privacidade do microfone"; descricao: "Abre a página do Windows que libera ou bloqueia o microfone.";
+                    MkBotao { texto: "Abrir"; clicked => { S.faz("privacidade"); } }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- janela
+
+export component App inherits Window {
+    title: "Gravador de Som";
+    icon: @image-url("../../../assets/icons/gravador-de-som.png");
+    preferred-width: 960px;
+    preferred-height: 700px;
+    min-width: 380px;
+    min-height: 420px;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: Mk.base;
+    forward-focus: teclas;
+
+    in property <string> modo: "NORMAL";
+    in property <string> contexto;
+    in property <string> estado;
+    in property <string> estado-tipo: "ok";
+    in property <string> fim;
+    public function focar() { teclas.focus(); }
+
+    property <bool> larga: self.width >= 760px;
+    property <bool> menu: false;
+    property <length> menu-x;
+    property <length> menu-y;
+
+    function atalho(t: string, ctrl: bool, shift: bool) -> bool {
+        if ctrl {
+            if t == "r" || t == "R" { return S.faz("gravar"); }
+            if t == "m" || t == "M" { return S.faz("marcar"); }
+            if t == "p" || t == "P" { return S.faz("pausar"); }
+            if t == "o" || t == "O" { return S.faz("importar"); }
+            if t == "e" || t == "E" { return S.faz("exportar"); }
+            if t == "t" || t == "T" { return S.faz("cortar"); }
+            if t == "c" || t == "C" { return S.faz("copiar"); }
+            if t == "f" || t == "F" { return S.faz("buscar"); }
+            if t == "+" || t == "=" { return S.faz("mais-zoom"); }
+            if t == "-" { return S.faz("menos-zoom"); }
+            return false;
+        }
+        if t == " " { return S.faz("espaco"); }
+        if t == Key.F2 { return S.faz("renomear"); }
+        if t == Key.Delete { return S.faz("apagar"); }
+        if t == Key.Backspace { return S.faz("voltar"); }
+        if t == Key.Escape { return S.faz("esc"); }
+        if t == Key.LeftArrow { return S.faz(shift ? "menos10" : "menos5"); }
+        if t == Key.RightArrow { return S.faz(shift ? "mais30" : "mais5"); }
+        if t == Key.Home { return S.faz("comeco"); }
+        if t == Key.End { return S.faz("final"); }
+        if t == Key.UpArrow { return S.faz("cima"); }
+        if t == Key.DownArrow { return S.faz("baixo"); }
+        return false;
+    }
+
+    teclas := FocusScope {
+        key-pressed(e) => {
+            if root.menu && e.text == Key.Escape { root.menu = false; return accept; }
+            // Tecla segurada não liga e desliga a gravação sem parar.
+            if e.repeat && (e.modifiers.control || e.text == " " || e.text == Key.Delete) { return accept; }
+            if e.modifiers.alt { return reject; }
+            root.atalho(e.text, e.modifiers.control, e.modifiers.shift) ? accept : reject
+        }
+        MkJanela {
+            VerticalLayout {
+                VerticalLayout {
+                    padding: 6px;
+                    spacing: 6px;
+                    vertical-stretch: 1;
+                    if S.nota-titulo != "": VerticalLayout {
+                        vertical-stretch: 0;
+                        spacing: 6px;
+                        MkNota { tipo: S.nota-tipo; titulo: S.nota-titulo; texto: S.nota-texto; fechar: true; fechado => { S.faz("fechar-nota"); } }
+                        if S.nota-botao != "": HorizontalLayout { alignment: end; MkBotao { texto: S.nota-botao; clicked => { S.faz("nota-botao"); } } }
+                    }
+                    if S.recuperar != "" && S.modo != "gravar": VerticalLayout {
+                        vertical-stretch: 0;
+                        spacing: 6px;
+                        MkNota { tipo: "warn"; titulo: "Gravação interrompida"; texto: S.recuperar; }
+                        HorizontalLayout {
+                            alignment: end;
+                            spacing: 6px;
+                            MkBotao { texto: "Descartar"; clicked => { S.faz("desistir"); } }
+                            MkBotao { tipo: "pri"; texto: "Recuperar"; clicked => { S.faz("recuperar"); } }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        vertical-stretch: 1;
+                        if S.pagina == 0 && (root.larga || S.modo == ""): Lista {
+                            larga: root.larga;
+                            width: root.larga ? 300px : root.width - 28px;
+                            abrir-menu(x, y) => { root.menu-x = x; root.menu-y = y; root.menu = true; }
+                        }
+                        if S.pagina == 0 && (root.larga || S.modo != ""): MkPainel {
+                            clip: true;
+                            horizontal-stretch: 1;
+                            if S.modo == "gravar": Gravando { }
+                            if S.modo == "ouvir": Ouvindo { volta: !root.larga; }
+                            if S.modo == "": Vazio { }
+                        }
+                        if S.pagina == 1: Ajustes { horizontal-stretch: 1; apertado: root.width < 560px; }
+                    }
+                    if S.tarefa != "": HorizontalLayout {
+                        vertical-stretch: 0;
+                        spacing: 10px;
+                        padding-left: 6px; padding-right: 6px;
+                        MkProgresso { nome: S.tarefa; valor: S.tarefa-parte; horizontal-stretch: 1; }
+                        if S.tarefa-cancela: MkBotao { tamanho: "p"; texto: "Cancelar"; clicked => { S.faz("cancelar-tarefa"); } }
+                    }
+                }
+                MkBarraStatus { modo: root.modo; contexto: root.contexto; estado: root.estado; estado-tipo: root.estado-tipo; fim: root.fim; }
+            }
+        }
+    }
+
+    if root.menu: TouchArea {
+        clicked => { root.menu = false; }
+        pointer-event(e) => { if e.button == PointerEventButton.right && e.kind == PointerEventKind.down { root.menu = false; } }
+    }
+    if root.menu: MkVidro {
+        x: clamp(root.menu-x, 4px, root.width - self.width - 4px);
+        y: clamp(root.menu-y, 4px, root.height - self.height - 4px);
+        width: 220px;
+        height: itens.preferred-height + 12px;
+        TouchArea { }
+        itens := VerticalLayout {
+            x: 6px; y: 6px; width: parent.width - 12px;
+            for a in [
+                { icone: Ph.play, texto: "Ouvir", id: "tocar" },
+                { icone: Ph.scissors, texto: "Cortar", id: "cortar" },
+                { icone: Ph.pencil-simple, texto: "Renomear", id: "renomear" },
+                { icone: Ph.export, texto: "Exportar", id: "exportar" },
+                { icone: Ph.copy, texto: "Copiar o arquivo", id: "copiar" },
+                { icone: Ph.folder-open, texto: "Mostrar na pasta", id: "mostrar" },
+                { icone: Ph.trash, texto: "Apagar", id: "apagar" },
+            ]: MkItemLista { icone: a.icone; texto: a.texto; height: 38px; clicked => { root.menu = false; S.faz(a.id); } }
+        }
+    }
+
+    MkToast {
+        x: (root.width - self.width) / 2;
+        y: root.height - self.height - 46px;
+        visivel: S.toast;
+        titulo: S.toast-titulo;
+        texto: S.toast-texto;
+    }
+
+    MkDialogo {
+        width: 100%; height: 100%;
+        aberto: S.dialogo != "";
+        titulo: S.dialogo-titulo;
+        texto: S.dialogo-texto;
+        confirmar: S.dialogo-sim;
+        cancelar: S.dialogo-nao;
+        perigo: S.dialogo == "apagar" || S.dialogo == "trocar" || S.dialogo == "desistir";
+        focar-ao-abrir: S.dialogo != "renomear";
+        confirmado => { S.confirmou(); }
+        cancelado => { S.cancelou(); }
+        fechou => { teclas.focus(); }
+        if S.dialogo == "renomear": MkCampo {
+            rotulo: "Nome";
+            texto <=> S.dialogo-nome;
+            erro: S.dialogo-erro;
+            init => { self.focar(); self.selecionar-tudo(); }
+            aceito => { S.confirmou(); }
+        }
+        if S.dialogo == "exportar": VerticalLayout {
+            spacing: 10px;
+            MkSelecao { rotulo: "Formato"; opcoes: S.formatos; atual <=> S.exp-formato; escolhido => { S.exp-mudou(); } }
+            MkSelecao { rotulo: "Qualidade"; opcoes: S.qualidades; atual <=> S.exp-qualidade; enabled: S.exp-tem-qualidade; }
+            MkSegmento { opcoes: [{ texto: "Como está" }, { texto: "Mono" }, { texto: "Estéreo" }]; atual <=> S.exp-canais; }
+        }
+    }
+}

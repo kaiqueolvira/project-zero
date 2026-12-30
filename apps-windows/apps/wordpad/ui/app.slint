@@ -1,0 +1,390 @@
+import {
+    Mk, MkPaleta, MkTom, Ph, MkJanela, MkSolido, MkVidro, MkBotao, MkAbas, MkOpcao, MkBarraStatus, MkToast, MkTema, MkCarregando
+} from "mk.slint";
+import { Item, Lista, Folha, Regua, Traco } from "pecas.slint";
+import { F, Faixa, Localizar } from "faixa.slint";
+import { Pergunta, Paragrafo, Tabs, Data, Figura, Papel } from "dialogos.slint";
+export { Mk, MkPaleta, MkTom, Ph, F, Item, Traco }
+
+export component App inherits Window {
+    title: root.titulo;
+    icon: @image-url("../../../assets/icons/wordpad.png");
+    preferred-width: 1080px;
+    preferred-height: 780px;
+    min-width: 420px;
+    min-height: 420px;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: Mk.base;
+    forward-focus: folha;
+
+    in property <string> titulo: "WordPad";
+    in property <string> nome: "Documento";
+    in property <string> formato;
+    in property <string> salvo;
+    in property <string> salvo-tipo;
+    in property <string> contagem;
+    in property <bool> ocupado;
+    in-out property <int> aba;
+    in-out property <string> tela; // "" | "tema" | "paginas"
+    in-out property <string> dialogo;
+
+    // a folha
+    in property <image> figura;
+    in property <length> papel-x;
+    in property <length> papel-w;
+    in property <color> papel-cor: #ffffff; // mk-ok: papel
+    in property <color> cursor-cor: #000000; // mk-ok: tinta
+    in property <length> img-x;
+    in property <length> img-y;
+    in property <length> img-w;
+    in property <length> img-h;
+    in property <length> cur-x;
+    in property <length> cur-y;
+    in property <length> cur-h: 16px;
+    in property <bool> cursor;
+    in property <bool> no-texto: true;
+    in property <length> total;
+    in property <length> pos;
+    in property <length> total-x;
+    in property <length> pos-x;
+    in property <bool> pode-desfazer;
+    in property <bool> pode-refazer;
+
+    // régua
+    in property <[Traco]> tracos;
+    in property <length> util;
+    in property <length> r-primeira;
+    in property <length> r-esq;
+    in property <length> r-dir;
+    in property <[length]> r-tabs;
+
+    in property <[Item]> m-arquivo;
+    in property <[Item]> recentes;
+    in property <[Item]> m-contexto;
+    in property <string> unidade;
+
+    // localizar
+    in-out property <bool> buscando;
+    in-out property <string> busca;
+    in-out property <string> troca;
+    in-out property <bool> trocar;
+    in-out property <bool> caso;
+    in-out property <bool> inteira;
+    in property <string> recado-busca;
+
+    // diálogos
+    in property <string> p-titulo;
+    in property <string> p-texto;
+    in property <string> p-sim;
+    in property <string> p-meio;
+    in property <string> p-nao: "Cancelar";
+    in property <bool> p-perigo;
+    in property <string> d-erro;
+    in-out property <string> d-esq;
+    in-out property <string> d-dir;
+    in-out property <string> d-primeira;
+    in-out property <string> d-antes;
+    in-out property <string> d-depois;
+    in-out property <string> d-linha;
+    in-out property <int> d-alinha;
+    in property <[string]> d-tabs;
+    in-out property <string> d-tab;
+    in property <[string]> datas;
+    in-out property <int> data-i;
+    in-out property <string> f-largura;
+    in-out property <string> f-altura;
+    in-out property <bool> f-travar: true;
+    in property <[string]> papeis;
+    in-out property <int> g-papel;
+    in-out property <int> g-orienta;
+    in-out property <string> g-esq;
+    in-out property <string> g-dir;
+    in-out property <string> g-cima;
+    in-out property <string> g-baixo;
+    in-out property <bool> g-numerar;
+
+    // páginas
+    in property <image> pagina;
+    callback cabe-pagina(length, length);
+    in property <int> pagina-n: 1;
+    in property <int> paginas: 1;
+
+    in property <string> aviso;
+    in property <string> aviso-detalhe;
+    in property <bool> aviso-erro;
+    in property <bool> aviso-visivel;
+
+    callback abrir-recente(string);
+    callback tecla(string, bool, bool, bool) -> bool;
+    callback digitou(string);
+    callback ponteiro(int, int, length, length, bool, bool);
+    callback roda(length, length, bool);
+    callback rolou(length);
+    callback rolou-x(length);
+    callback area(length, length);
+    callback foco(bool);
+    callback regua-arrasta(int, length);
+    callback regua-soltou();
+    callback regua-nova(length);
+    callback regua-tira(int);
+    callback resposta(int);
+    callback d-ok(string);
+    callback tab-por(string);
+    callback tab-tirar(int);
+    callback figura-lado(bool, string);
+
+    public function focar() { folha.focar(); }
+    public function focar-busca() { loc.focar(); }
+    public function contexto(px: length, py: length) {
+        root.ctx-x = max(0px, min(folha.absolute-position.x + px, root.width - 290px));
+        root.ctx-y = max(0px, min(folha.absolute-position.y + py, root.height - 330px));
+        ctx.show();
+    }
+    property <length> ctx-x;
+    property <length> ctx-y;
+    property <bool> livre: root.dialogo == "" && root.tela == "";
+    out property <length> folha-w: folha.width;
+    out property <length> folha-h: folha.height;
+
+    teclas := FocusScope {
+        focus-on-click: false;
+        capture-key-pressed(e) => {
+            if root.dialogo != "" { return reject; }
+            if e.text == Key.Escape && root.tela == "" && root.buscando { F.cmd("fecha-busca"); return accept; }
+            if e.text == Key.Escape && root.tela != "" { root.tela = ""; folha.focar(); return accept; }
+            if root.tela == "paginas" {
+                if e.text == Key.PageDown || e.text == Key.RightArrow { F.cmd("pagina-depois"); return accept; }
+                if e.text == Key.PageUp || e.text == Key.LeftArrow { F.cmd("pagina-antes"); return accept; }
+            }
+            reject
+        }
+        MkJanela {
+            VerticalLayout {
+                spacing: 8px;
+                HorizontalLayout {
+                    height: 40px;
+                    padding-left: 4px;
+                    padding-right: 4px;
+                    spacing: 6px;
+                    VerticalLayout { alignment: center; MkBotao { icone: Ph.file-text; texto: root.width > 560px ? "Arquivo" : ""; dica: root.width > 560px ? "" : "Arquivo"; clicked => { arq.show(); } } }
+                    MkAbas { width: 200px; opcoes: [{ icone: Ph.text-aa, texto: "Início" }, { icone: Ph.eye, texto: "Exibir" }]; atual <=> root.aba; }
+                    Text { text: root.nome; font-size: 15px; font-weight: 500; color: Mk.mute; vertical-alignment: center; horizontal-alignment: center; overflow: elide; horizontal-stretch: 1; min-width: 0px; }
+                    if root.ocupado: VerticalLayout { alignment: center; MkCarregando { } }
+                    VerticalLayout { alignment: center; MkBotao { tipo: "gh"; icone: Ph.floppy-disk; dica: "Salvar (Ctrl+S)"; clicked => { F.cmd("salvar"); } } }
+                    VerticalLayout { alignment: center; MkBotao { tipo: "gh"; icone: Ph.arrow-u-up-left; dica: "Desfazer (Ctrl+Z)"; enabled: root.pode-desfazer; clicked => { F.cmd("desfazer"); } } }
+                    VerticalLayout { alignment: center; MkBotao { tipo: "gh"; icone: Ph.arrow-u-up-right; dica: "Refazer (Ctrl+Y)"; enabled: root.pode-refazer; clicked => { F.cmd("refazer"); } } }
+                }
+                MkSolido {
+                    height: root.aba == 0 ? 82px : 60px;
+                    clip: true;
+                    Faixa { width: parent.width; height: parent.height; aba: root.aba; janela: root.width; }
+                }
+                MkSolido {
+                    vertical-stretch: 1;
+                    clip: true;
+                    VerticalLayout {
+                        if F.ver-regua: Regua {
+                            origem: root.img-x;
+                            util: root.util;
+                            tracos: root.tracos;
+                            primeira: root.r-primeira;
+                            esquerda: root.r-esq;
+                            direita: root.r-dir;
+                            tabs: root.r-tabs;
+                            arrasta(q, x) => { root.regua-arrasta(q, x); }
+                            soltou => { root.regua-soltou(); }
+                            nova-tab(x) => { root.regua-nova(x); }
+                            tira-tab(i) => { root.regua-tira(i); }
+                        }
+                        folha := Folha {
+                            vertical-stretch: 1;
+                            ativo: root.livre;
+                            figura: root.figura;
+                            papel-x: root.papel-x;
+                            papel-w: root.papel-w;
+                            papel-cor: root.papel-cor;
+                            img-x: root.img-x;
+                            img-y: root.img-y;
+                            img-w: root.img-w;
+                            img-h: root.img-h;
+                            cur-x: root.cur-x;
+                            cur-y: root.cur-y;
+                            cur-h: root.cur-h;
+                            cursor: root.cursor;
+                            cursor-cor: root.cursor-cor;
+                            no-texto: root.no-texto;
+                            total: root.total;
+                            pos: root.pos;
+                            total-x: root.total-x;
+                            pos-x: root.pos-x;
+                            tecla(t, c, s, a) => { root.tecla(t, c, s, a) }
+                            digitou(t) => { root.digitou(t); }
+                            ponteiro(t, b, x, y, s, c) => { root.ponteiro(t, b, x, y, s, c); }
+                            roda(x, y, c) => { root.roda(x, y, c); }
+                            rolou(p) => { root.rolou(p); }
+                            rolou-x(p) => { root.rolou-x(p); }
+                            area(w, h) => { root.area(w, h); }
+                            foco(f) => { root.foco(f); }
+                        }
+                    }
+                }
+                if F.ver-barra: HorizontalLayout {
+                    height: 30px;
+                    spacing: 4px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        MkBarraStatus { modo: root.formato; contexto: root.width > 760px ? root.nome : ""; estado: root.salvo; estado-tipo: root.salvo-tipo; extras: root.width > 620px ? [root.contagem] : []; }
+                    }
+                    MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.minus; dica: "Diminuir zoom"; clicked => { F.cmd("zoom-"); } }
+                    Text { width: 46px; text: round(F.zoom) + "%"; font-family: Mk.mono; font-size: 13px; color: Mk.mute; horizontal-alignment: center; vertical-alignment: center; }
+                    MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.plus; dica: "Aumentar zoom"; clicked => { F.cmd("zoom+"); } }
+                }
+            }
+        }
+
+        loc := Localizar {
+            visible: root.buscando && root.tela == "";
+            x: max(12px, root.width - self.width - 28px);
+            y: 190px;
+            width: min(470px, root.width - 24px);
+            busca <=> root.busca;
+            troca <=> root.troca;
+            trocar: root.trocar;
+            caso <=> root.caso;
+            inteira <=> root.inteira;
+            recado: root.recado-busca;
+        }
+
+        if root.tela == "tema": Rectangle {
+            background: Mk.base;
+            TouchArea { }
+            VerticalLayout {
+                padding: 8px;
+                HorizontalLayout { alignment: start; MkBotao { tipo: "gh"; icone: Ph.arrow-left; texto: "Voltar"; clicked => { root.tela = ""; folha.focar(); } } }
+                MkTema { vertical-stretch: 1; }
+            }
+        }
+        if root.tela == "paginas": Rectangle {
+            background: Mk.base;
+            TouchArea { scroll-event(e) => { F.cmd(e.delta-y < 0px ? "pagina-depois" : "pagina-antes"); accept } }
+            fp := FocusScope { init => { self.focus(); } }
+            VerticalLayout {
+                padding: 8px;
+                spacing: 8px;
+                HorizontalLayout {
+                    spacing: 6px;
+                    MkBotao { tipo: "gh"; icone: Ph.arrow-left; texto: root.width > 560px ? "Voltar" : ""; dica: root.width > 560px ? "" : "Voltar"; clicked => { root.tela = ""; folha.focar(); } }
+                    Rectangle { horizontal-stretch: 1; }
+                    MkBotao { icone: Ph.caret-left; dica: "Página anterior"; enabled: root.pagina-n > 1; clicked => { F.cmd("pagina-antes"); } }
+                    Text { text: root.pagina-n + " de " + root.paginas; font-size: 15px; color: Mk.ink; vertical-alignment: center; min-width: 70px; horizontal-alignment: center; }
+                    MkBotao { icone: Ph.caret-right; dica: "Próxima página"; enabled: root.pagina-n < root.paginas; clicked => { F.cmd("pagina-depois"); } }
+                    Rectangle { horizontal-stretch: 1; }
+                    MkBotao { icone: Ph.gear; dica: "Configurar página"; clicked => { F.cmd("papel"); } }
+                    MkBotao { tipo: "pri"; icone: Ph.printer; texto: "Imprimir"; clicked => { F.cmd("imprimir"); } }
+                }
+                area-pag := Rectangle {
+                    vertical-stretch: 1;
+                    init => { root.cabe-pagina(self.width, self.height); }
+                    changed width => { root.cabe-pagina(self.width, self.height); }
+                    changed height => { root.cabe-pagina(self.width, self.height); }
+                    // A imagem já vem do tamanho certo: um ponto dela é um ponto da tela.
+                    Image { source: root.pagina; width: self.source.width * 1phx; height: self.source.height * 1phx; accessible-role: image; accessible-label: "Página " + root.pagina-n; }
+                }
+            }
+        }
+
+        Pergunta { aberto: root.dialogo == "pergunta"; titulo: root.p-titulo; texto: root.p-texto; confirmar: root.p-sim; cancelar: root.p-nao; meio: root.p-meio; perigo: root.p-perigo; resposta(r) => { root.resposta(r); } fechou => { folha.focar(); } }
+        Paragrafo {
+            aberto: root.dialogo == "paragrafo";
+            esq <=> root.d-esq;
+            dir <=> root.d-dir;
+            primeira <=> root.d-primeira;
+            antes <=> root.d-antes;
+            depois <=> root.d-depois;
+            linha <=> root.d-linha;
+            alinha <=> root.d-alinha;
+            erro: root.d-erro;
+            unidade: root.unidade;
+            confirmado => { root.d-ok("paragrafo"); }
+            cancelado => { root.dialogo = ""; }
+            fechou => { folha.focar(); }
+        }
+        Tabs {
+            aberto: root.dialogo == "tabs";
+            lista: root.d-tabs;
+            nova <=> root.d-tab;
+            unidade: root.unidade;
+            erro: root.d-erro;
+            por(t) => { root.tab-por(t); }
+            tirar(i) => { root.tab-tirar(i); }
+            limpar => { root.tab-tirar(-1); }
+            confirmado => { root.dialogo = ""; }
+            cancelado => { root.dialogo = ""; }
+            fechou => { folha.focar(); }
+        }
+        Data { aberto: root.dialogo == "data"; lista: root.datas; atual <=> root.data-i; confirmado => { root.d-ok("data"); } cancelado => { root.dialogo = ""; } fechou => { folha.focar(); } }
+        Figura {
+            aberto: root.dialogo == "figura";
+            largura <=> root.f-largura;
+            altura <=> root.f-altura;
+            travar <=> root.f-travar;
+            unidade: root.unidade;
+            erro: root.d-erro;
+            mudou-largura(t) => { root.figura-lado(true, t); }
+            mudou-altura(t) => { root.figura-lado(false, t); }
+            confirmado => { root.d-ok("figura"); }
+            cancelado => { root.dialogo = ""; }
+            fechou => { folha.focar(); }
+        }
+        Papel {
+            aberto: root.dialogo == "papel";
+            tamanhos: root.papeis;
+            tamanho <=> root.g-papel;
+            orientacao <=> root.g-orienta;
+            esq <=> root.g-esq;
+            dir <=> root.g-dir;
+            cima <=> root.g-cima;
+            baixo <=> root.g-baixo;
+            numerar <=> root.g-numerar;
+            unidade: root.unidade;
+            erro: root.d-erro;
+            confirmado => { root.d-ok("papel"); }
+            cancelado => { root.dialogo = ""; }
+            fechou => { folha.focar(); }
+        }
+        MkToast {
+            visivel: root.aviso-visivel;
+            x: (root.width - self.width) / 2;
+            y: root.height - self.height - 48px;
+            icone: root.aviso-erro ? Ph.warning-circle : Ph.check-circle;
+            titulo: root.aviso;
+            texto: root.aviso-detalhe;
+        }
+    }
+
+    arq := PopupWindow {
+        x: 12px;
+        y: 54px;
+        width: min(root.recentes.length > 0 ? 620px : 290px, root.width - 24px);
+        height: max(la.preferred-height, root.recentes.length * 34px + 50px);
+        close-policy: close-on-click-outside;
+        MkVidro { espessura: 2; raio: Mk.r-l; }
+        HorizontalLayout {
+            VerticalLayout { width: min(290px, parent.width); alignment: start; la := Lista { itens: root.m-arquivo; escolhido(c) => { arq.close(); F.cmd(c); } } }
+            if root.recentes.length > 0 && root.width > 640px: VerticalLayout {
+                alignment: start;
+                Text { text: "  Recentes"; font-size: 14px; color: Mk.mute; height: 34px; vertical-alignment: center; }
+                Lista { itens: root.recentes; escolhido(c) => { arq.close(); root.abrir-recente(c); } }
+            }
+        }
+    }
+    ctx := PopupWindow {
+        x: root.ctx-x;
+        y: root.ctx-y;
+        width: 280px;
+        height: lc.preferred-height;
+        close-policy: close-on-click-outside;
+        lc := Lista { itens: root.m-contexto; escolhido(c) => { ctx.close(); F.cmd(c); } }
+    }
+}

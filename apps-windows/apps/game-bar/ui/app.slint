@@ -1,0 +1,225 @@
+import { Mk, MkPaleta, MkTom, MkTema, Ph, MkBotao, MkIcone, MkVidro, MkSolido, MkNota, MkAnel, MkDialogo, MkRolagem, MkMono, MkSlider, G2 } from "mk.slint";
+import { Casca, Pagina, Linha } from "casca.slint";
+import { Dados, Faz, AppSom, Programa, Medida, Item } from "dados.slint";
+import { Captura, Som, Desempenho, Recursos, Galeria, Ajustes } from "widgets.slint";
+export { Mk, MkPaleta, MkTom, Dados, Faz, AppSom, Programa, Medida, Item }
+
+// ============================================================ a janela do Menu Iniciar
+
+export component App inherits Window {
+    title: "Game Bar";
+    icon: @image-url("../../../assets/icons/game-bar.png");
+    preferred-width: 960px;
+    preferred-height: 700px;
+    min-width: 380px;
+    min-height: 420px;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: Mk.base;
+    casca := Casca {
+        app: "Game Bar";
+        itens: [{ icone: Ph.game-controller, texto: "Início" }, { icone: Ph.gear, texto: "Ajustes" }, { icone: Ph.palette, texto: "Tema" }];
+        modo: Dados.gravando ? "GRAVANDO" : "NORMAL";
+        contexto: Dados.gravando ? Dados.tempo : "";
+        estado: Dados.win-g ? "Win+G ligado" : "Win+G desligado";
+        estado-tipo: Dados.win-g ? "ok" : "";
+        if casca.pagina == 0: Pagina {
+            titulo: "Game Bar";
+            descricao: "Uma barra por cima do jogo: foto, gravação, som, desempenho e programas.";
+            HorizontalLayout {
+                alignment: start; spacing: 8px;
+                MkBotao { tipo: "pri"; tamanho: "g"; icone: Ph.game-controller; texto: "Abrir a barra"; clicked => { Dados.faz(Faz.abrir-barra, 0); } }
+                MkBotao { tipo: "sec"; tamanho: "g"; icone: Ph.folder-open; texto: "Pasta das capturas"; clicked => { Dados.faz(Faz.abrir-pasta, 0); } }
+            }
+            Linha { icone: Ph.keyboard; titulo: Dados.win-g ? "Win+G abre a barra" : "O Win+G ainda é o do Windows"; descricao: Dados.win-g ? "Fechar esta janela não desliga o atalho." : "Para abrir a barra no meio do jogo, ligue o atalho nos Ajustes."; }
+            Linha { icone: Ph.push-pin; titulo: "Widgets"; descricao: "Arraste pelo título. O alfinete deixa o widget na tela com a barra fechada; aí dá para clarear e deixar o clique passar para o jogo."; }
+            Linha { icone: Ph.monitor; titulo: "Jogo em janela ou em tela cheia sem bordas"; descricao: "Em tela cheia exclusiva a barra não aparece: ela é uma janela comum."; }
+            MkNota { texto: "Nada entra no jogo: sem injetar código, sem ler a memória dele. Mesmo assim, regras de jogos on-line variam; confira as do seu."; }
+            if Dados.win-g || Dados.atalhos: HorizontalLayout {
+                alignment: start;
+                MkBotao { tipo: "gh"; icone: Ph.power; texto: "Encerrar a Game Bar até eu abrir de novo"; clicked => { Dados.faz(Faz.sair, 0); } }
+            }
+        }
+        if casca.pagina == 1: Pagina { titulo: "Ajustes"; Ajustes { } }
+        if casca.pagina == 2: MkTema { }
+    }
+}
+
+// ============================================================ a barra
+
+component BotaoBarra inherits Rectangle {
+    in property <string> icone;
+    in property <string> texto;
+    in property <bool> ligado;
+    in property <bool> curto;
+    callback clicked();
+    width: curto ? 46px : 82px;
+    accessible-role: button;
+    accessible-label: texto;
+    accessible-checked: ligado;
+    accessible-action-default => { root.clicked(); }
+    MkAnel { ligado: f.has-focus; cor: Mk.accent; raio: Mk.r-s; }
+    G2 { raio: Mk.r-s; fill: root.ligado ? Mk.accent.mix(Mk.surf, 0.18) : t.has-hover ? Mk.ink.mix(Mk.surf, 0.1) : transparent; }
+    VerticalLayout {
+        alignment: center; spacing: 2px;
+        MkIcone { nome: root.icone; font-size: 22px; peso: root.ligado ? 2 : 0; color: root.ligado ? Mk.accent-texto : Mk.ink; }
+        if !root.curto: Text { text: root.texto; font-family: Mk.sans; font-size: 12px; font-weight: root.ligado ? 700 : 400; color: Mk.ink; horizontal-alignment: center; }
+    }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => { if e.text == Key.Return || e.text == " " { root.clicked(); return accept; } reject }
+    }
+}
+
+export component Barra inherits Window {
+    in property <bool> curta;
+    title: "Barra";
+    icon: @image-url("../../../assets/icons/game-bar.png");
+    no-frame: true;
+    always-on-top: true;
+    width: curta ? 470px : 760px;
+    height: 66px;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: Mk.bg;
+    forward-focus: teclas;
+    teclas := FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Escape { Dados.faz(Faz.fechar-barra, 0); return accept; }
+            reject
+        }
+        MkVidro {
+            brilho: false; espessura: 2;
+            HorizontalLayout {
+                padding: 7px; padding-left: 14px; spacing: 4px;
+                VerticalLayout {
+                    alignment: center; width: root.curta ? 62px : 112px;
+                    Text { text: Dados.hora; font-family: Mk.mono; font-size: 20px; font-weight: 600; color: Mk.ink; accessible-role: text; accessible-label: "Agora são " + Dados.hora; }
+                    if !root.curta: Text { text: Dados.gravando ? "● " + (Dados.tempo == "" ? "preparando" : Dados.tempo) : Dados.data; font-family: Mk.sans; font-size: 12px; color: Dados.gravando ? Mk.err-ink : Mk.mute; }
+                }
+                Rectangle { width: 1px; background: Mk.line; }
+                BotaoBarra { curto: root.curta; icone: Ph.camera; texto: "Captura"; ligado: Dados.abertos[0]; clicked => { Dados.faz(Faz.widget, 0); } }
+                BotaoBarra { curto: root.curta; icone: Ph.speaker-high; texto: "Som"; ligado: Dados.abertos[1]; clicked => { Dados.faz(Faz.widget, 1); } }
+                BotaoBarra { curto: root.curta; icone: Ph.gauge; texto: "Desempenho"; ligado: Dados.abertos[2]; clicked => { Dados.faz(Faz.widget, 2); } }
+                BotaoBarra { curto: root.curta; icone: Ph.chart-bar; texto: "Recursos"; ligado: Dados.abertos[3]; clicked => { Dados.faz(Faz.widget, 3); } }
+                BotaoBarra { curto: root.curta; icone: Ph.images; texto: "Galeria"; ligado: Dados.abertos[4]; clicked => { Dados.faz(Faz.widget, 4); } }
+                Rectangle { horizontal-stretch: 1; }
+                BotaoBarra { curto: root.curta; icone: Ph.gear; texto: "Ajustes"; ligado: Dados.abertos[5]; clicked => { Dados.faz(Faz.widget, 5); } }
+                BotaoBarra { width: 46px; curto: true; icone: Ph.x; texto: "Fechar a barra"; clicked => { Dados.faz(Faz.fechar-barra, 0); } }
+            }
+        }
+    }
+}
+
+// ============================================================ um widget
+
+export component Widget inherits Window {
+    in property <int> tipo;
+    in property <length> larg: 400px;
+    in property <length> alt: 300px;
+    in property <bool> barra-aberta: true;
+    in property <bool> fixo;
+    in property <bool> passa;
+    in-out property <float> opaco: 100;
+    in-out property <bool> regulando;
+    property <[string]> nomes: ["Captura", "Som", "Desempenho", "Recursos", "Galeria", "Ajustes"];
+    property <[string]> icones: [Ph.camera, Ph.speaker-high, Ph.gauge, Ph.chart-bar, Ph.images, Ph.gear];
+    callback arrastar(length, length);
+    callback soltou();
+    callback clarear(float);
+    title: nomes[tipo];
+    icon: @image-url("../../../assets/icons/game-bar.png");
+    no-frame: true;
+    always-on-top: true;
+    width: larg;
+    height: alt;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: Mk.bg;
+    forward-focus: teclas;
+    teclas := FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Escape { Dados.faz(Faz.fechar-barra, 0); return accept; }
+            reject
+        }
+        MkVidro { brilho: false; espessura: 2; }
+        Rectangle {
+            y: 44px; height: root.height - 44px;
+            if root.tipo == 0: Captura { width: parent.width; height: parent.height; }
+            if root.tipo == 1: Som { width: parent.width; height: parent.height; }
+            if root.tipo == 2: Desempenho { width: parent.width; height: parent.height; }
+            if root.tipo == 3: Recursos { width: parent.width; height: parent.height; }
+            if root.tipo == 4: Galeria { width: parent.width; height: parent.height; }
+            if root.tipo == 5: MkRolagem {
+                VerticalLayout { width: parent.width; padding: 12px; padding-top: 4px; padding-right: 18px; Ajustes { } }
+            }
+        }
+        // O título vem por último para as dicas ficarem por cima do miolo.
+        Rectangle {
+            y: 0; height: 44px;
+            TouchArea {
+                mouse-cursor: move;
+                moved => { if self.pressed { root.arrastar(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y); } }
+                pointer-event(e) => { if e.kind == PointerEventKind.up { root.soltou(); } }
+            }
+            HorizontalLayout {
+                padding-left: 14px; padding-right: 7px; padding-top: 7px; padding-bottom: 7px; spacing: 4px;
+                MkIcone { nome: root.icones[root.tipo]; width: 20px; color: Mk.accent; horizontal-stretch: 0; }
+                Text { text: root.nomes[root.tipo]; font-family: Mk.sans; font-size: 15px; font-weight: 700; color: Mk.ink; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                if root.fixo && root.barra-aberta: MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.drop-half; ligado: root.regulando || root.opaco < 100; dica: "Transparência"; clicked => { root.regulando = !root.regulando; } }
+                if root.fixo && root.barra-aberta: MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.cursor-click; ligado: root.passa; dica: "Deixar o clique passar"; clicked => { Dados.faz(Faz.passar, root.tipo); } }
+                MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.push-pin; ligado: root.fixo; dica: root.fixo ? "Soltar" : "Fixar"; clicked => { Dados.faz(Faz.fixar, root.tipo); } }
+                MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.x; accessible-label: "Fechar " + root.nomes[root.tipo]; clicked => { Dados.faz(Faz.fechar-widget, root.tipo); } }
+            }
+        }
+        if root.regulando && root.fixo: MkSolido {
+            x: 12px; y: 46px; width: parent.width - 24px; height: 84px;
+            TouchArea { }
+            VerticalLayout {
+                padding: 10px;
+                MkSlider { nome: "Opacidade com a barra fechada"; valor-texto: round(root.opaco) + "%"; minimo: 30; maximo: 100; valor <=> root.opaco; soltou(v) => { root.clarear(v); } }
+            }
+        }
+        MkDialogo {
+            width: root.width; height: root.height;
+            aberto: (root.tipo == 3 && Dados.encerrar-nome != "") || (root.tipo == 4 && Dados.apagar-nome != "");
+            perigo: true;
+            titulo: root.tipo == 3 ? "Encerrar " + Dados.encerrar-nome + "?" : "Apagar a captura?";
+            texto: root.tipo == 3 ? Dados.encerrar-texto : Dados.apagar-nome + " vai para a Lixeira.";
+            confirmar: root.tipo == 3 ? "Encerrar" : "Apagar";
+            confirmado => { Dados.faz(root.tipo == 3 ? Faz.encerrar-sim : Faz.apagar-sim, 0); }
+            cancelado => { Dados.faz(root.tipo == 3 ? Faz.encerrar-nao : Faz.apagar-nao, 0); }
+            fechou => { teclas.focus(); }
+        }
+    }
+}
+
+// ============================================================ indicador: sempre na tela enquanto grava
+
+export component Indicador inherits Window {
+    title: "Indicador";
+    icon: @image-url("../../../assets/icons/game-bar.png");
+    no-frame: true;
+    always-on-top: true;
+    width: 300px;
+    height: 48px;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: Mk.bg;
+    MkVidro {
+        brilho: false; espessura: 2;
+        HorizontalLayout {
+            padding: 9px; padding-left: 14px; spacing: 8px;
+            if Dados.gravando || Dados.reserva: Rectangle {
+                width: 12px;
+                Rectangle { width: 12px; height: 12px; border-radius: 6px; background: Dados.gravando ? Mk.err : Mk.warn; }
+            }
+            if Dados.gravando && Dados.tempo != "": MkMono { text: Dados.tempo; font-size: 16px; font-weight: 600; accessible-role: text; accessible-label: "Gravando há " + Dados.tempo; }
+            Text {
+                horizontal-stretch: 1; overflow: elide; vertical-alignment: center; font-family: Mk.sans; font-size: 14px;
+                color: Dados.aviso-tipo == "err" && Dados.aviso != "" ? Mk.err-ink : Mk.ink;
+                text: Dados.aviso != "" ? Dados.aviso : Dados.gravando ? (Dados.tempo == "" ? "Preparando a gravação" : "Gravando") : Dados.reserva ? "Guardando os últimos 30 s" : "";
+            }
+            if Dados.gravando || Dados.reserva: MkBotao { tipo: "gh"; tamanho: "p"; icone: Dados.mic ? Ph.microphone : Ph.microphone-slash; ligado: Dados.mic; accessible-label: Dados.mic ? "Desligar o microfone" : "Ligar o microfone"; clicked => { Dados.faz(Faz.microfone, 0); } }
+            if Dados.gravando: MkBotao { tipo: "dng"; tamanho: "p"; icone: Ph.stop; accessible-label: "Parar a gravação"; clicked => { Dados.faz(Faz.gravar, 0); } }
+            if !Dados.gravando && Dados.reserva: MkBotao { tipo: "sec"; tamanho: "p"; icone: Ph.floppy-disk; accessible-label: "Salvar os últimos 30 segundos"; clicked => { Dados.faz(Faz.guardar, 0); } }
+        }
+    }
+}

@@ -1,0 +1,451 @@
+// Barra de menus, barra de opções da ferramenta, trilho de ferramentas, cores e camadas.
+import { Mk, Ph, G2, MkAnel, MkVidro, MkSolido, MkPainel, MkIcone, MkRolagem, MkSlider, MkDica, MkKbd, MkLegenda } from "mk.slint";
+import { Est, CamadaUi } from "est.slint";
+import { Menu, Ajuste, Amostra, BotaoForma, Escolha, Botao, Quadrado, Campo, Marca, Item } from "pecas.slint";
+
+export component BarraMenus inherits Rectangle {
+    height: 44px;
+    HorizontalLayout {
+        padding-left: 4px; padding-right: 4px; padding-top: 4px; padding-bottom: 4px;
+        spacing: 2px;
+        Menu {
+            texto: "Arquivo";
+            altura-itens: 13 * 36px + 3 * 9px;
+            itens: [
+                { id: "novo", icone: Ph.file-plus, texto: "Novo", atalho: "Ctrl+N", ativo: true },
+                { id: "abrir", icone: Ph.folder-open, texto: "Abrir…", atalho: "Ctrl+O", ativo: true },
+                { id: "recentes", icone: Ph.clock-counter-clockwise, texto: "Abrir recente…", ativo: Est.recentes.length > 0 },
+                { id: "colar-de", icone: Ph.image-square, texto: "Importar de um arquivo…", ativo: true },
+                { id: "scanner", icone: Ph.scan, texto: "Importar de scanner ou câmera…", ativo: true },
+                { id: "salvar", icone: Ph.floppy-disk, texto: "Salvar", atalho: "Ctrl+S", ativo: true, linha: true },
+                { id: "salvar-como", icone: Ph.floppy-disk-back, texto: "Salvar como…", atalho: "F12", ativo: true },
+                { id: "salvar-projeto", icone: Ph.stack, texto: "Salvar como projeto…", ativo: true },
+                { id: "imprimir", icone: Ph.printer, texto: "Imprimir…", atalho: "Ctrl+P", ativo: true, linha: true },
+                { id: "compartilhar", icone: Ph.share-network, texto: "Compartilhar…", ativo: true },
+                { id: "parede", icone: Ph.monitor, texto: "Definir como papel de parede…", ativo: true },
+                { id: "props", icone: Ph.info, texto: "Propriedades da imagem…", atalho: "Ctrl+E", ativo: true },
+                { id: "sair", icone: Ph.x, texto: "Sair", atalho: "Alt+F4", ativo: true, linha: true },
+            ];
+            largura: 330px;
+        }
+        Menu {
+            texto: "Editar";
+            altura-itens: 10 * 36px + 2 * 9px;
+            itens: [
+                { id: "desfazer", icone: Ph.arrow-counter-clockwise, texto: "Desfazer", atalho: "Ctrl+Z", ativo: Est.pode-desfazer },
+                { id: "refazer", icone: Ph.arrow-clockwise, texto: "Refazer", atalho: "Ctrl+Y", ativo: Est.pode-refazer },
+                { id: "recortar", icone: Ph.scissors, texto: "Recortar", atalho: "Ctrl+X", ativo: Est.tem-sel, linha: true },
+                { id: "copiar", icone: Ph.copy, texto: "Copiar", atalho: "Ctrl+C", ativo: Est.tem-sel },
+                { id: "colar", icone: Ph.clipboard, texto: "Colar", atalho: "Ctrl+V", ativo: true },
+                { id: "colar-de", icone: Ph.image-square, texto: "Colar de…", ativo: true },
+                { id: "tudo", icone: Ph.selection-all, texto: "Selecionar tudo", atalho: "Ctrl+A", ativo: true, linha: true },
+                { id: "inverter-sel", icone: Ph.selection-inverse, texto: "Inverter seleção", ativo: true },
+                { id: "excluir", icone: Ph.trash, texto: "Excluir seleção", atalho: "Del", ativo: Est.tem-sel },
+                { id: "sel-transparente", icone: Ph.selection-background, texto: "Seleção transparente", ativo: true, marcado: Est.sel-transparente },
+            ];
+        }
+        Menu {
+            texto: "Imagem";
+            altura-itens: 11 * 36px + 2 * 9px;
+            itens: [
+                { id: "cortar", icone: Ph.crop, texto: "Cortar na seleção", atalho: "Ctrl+Shift+X", ativo: Est.tem-sel },
+                { id: "redim", icone: Ph.resize, texto: "Redimensionar e inclinar…", atalho: "Ctrl+W", ativo: true },
+                { id: "girar-d", icone: Ph.arrow-clockwise, texto: "Girar 90° à direita", ativo: true, linha: true },
+                { id: "girar-e", icone: Ph.arrow-counter-clockwise, texto: "Girar 90° à esquerda", ativo: true },
+                { id: "girar-180", icone: Ph.arrows-clockwise, texto: "Girar 180°", ativo: true },
+                { id: "espelhar-h", icone: Ph.flip-horizontal, texto: "Inverter na horizontal", ativo: true },
+                { id: "espelhar-v", icone: Ph.flip-vertical, texto: "Inverter na vertical", ativo: true },
+                { id: "inverter-cores", icone: Ph.circle-half, texto: "Inverter cores", atalho: "Ctrl+Shift+I", ativo: true, linha: true },
+                { id: "fundo", icone: Ph.magic-wand, texto: "Remover fundo por cor…", ativo: true },
+                { id: "limpar", icone: Ph.eraser, texto: "Limpar camada", ativo: true },
+                { id: "props", icone: Ph.info, texto: "Propriedades…", atalho: "Ctrl+E", ativo: true },
+            ];
+            largura: 340px;
+        }
+        Menu {
+            texto: "Exibir";
+            altura-itens: 11 * 36px + 2 * 9px;
+            itens: [
+                { id: "zoom+", icone: Ph.magnifying-glass-plus, texto: "Ampliar", atalho: "Ctrl+PgUp", ativo: true },
+                { id: "zoom-", icone: Ph.magnifying-glass-minus, texto: "Reduzir", atalho: "Ctrl+PgDn", ativo: true },
+                { id: "zoom100", icone: Ph.magnifying-glass, texto: "100%", atalho: "Ctrl+0", ativo: true },
+                { id: "ajustar", icone: Ph.arrows-out-simple, texto: "Ajustar à janela", ativo: true },
+                { id: "reguas", icone: Ph.ruler, texto: "Réguas", atalho: "Ctrl+R", ativo: true, marcado: Est.ver-reguas, linha: true },
+                { id: "grade", icone: Ph.grid-four, texto: "Linhas de grade", atalho: "Ctrl+G", ativo: true, marcado: Est.ver-grade },
+                { id: "miniatura", icone: Ph.picture-in-picture, texto: "Miniatura", ativo: true, marcado: Est.ver-mini },
+                { id: "status", icone: Ph.info, texto: "Barra de status", ativo: true, marcado: Est.ver-status },
+                { id: "camadas", icone: Ph.stack, texto: "Camadas", ativo: true, marcado: Est.ver-camadas },
+                { id: "cheia", icone: Ph.corners-out, texto: "Tela cheia", atalho: "F11", ativo: true, linha: true },
+                { id: "tema", icone: Ph.palette, texto: "Tema…", ativo: true, marcado: Est.ver-tema },
+            ];
+        }
+        Rectangle { width: 1px; y: 6px; height: 24px; background: Mk.line; }
+        Botao { tipo: "gh"; icone: Ph.floppy-disk; dica: "Salvar (Ctrl+S)"; clicked => { Est.comando("salvar"); } }
+        Botao { tipo: "gh"; icone: Ph.arrow-counter-clockwise; dica: "Desfazer (Ctrl+Z)"; enabled: Est.pode-desfazer; clicked => { Est.comando("desfazer"); } }
+        Botao { tipo: "gh"; icone: Ph.arrow-clockwise; dica: "Refazer (Ctrl+Y)"; enabled: Est.pode-refazer; clicked => { Est.comando("refazer"); } }
+        Text {
+            horizontal-stretch: 1;
+            min-width: 40px;
+            text: Est.nome + (Est.mudou ? " •" : "");
+            font-family: Mk.sans; font-size: 16px; font-weight: 700; color: Mk.ink;
+            horizontal-alignment: center; vertical-alignment: center; overflow: elide;
+        }
+        Botao { tipo: "gh"; icone: Ph.palette; dica: "Tema"; ligado: Est.ver-tema; clicked => { Est.comando("tema"); } }
+        Botao { tipo: "gh"; icone: Ph.stack; texto: "Camadas"; ligado: Est.ver-camadas; clicked => { Est.comando("camadas"); } }
+    }
+}
+
+component BotaoFerr inherits Quadrado {
+    in property <int> n;
+    in property <string> nome;
+    in property <string> letra;
+    tipo: "sec";
+    dica: nome + (letra != "" ? " (" + letra + ")" : "");
+    ligado: Est.ferr == n;
+    clicked => { Est.ferramenta(n); }
+}
+
+// Trilho de ferramentas, em duas colunas, na borda da janela.
+export component Ferramentas inherits Rectangle {
+    width: 92px;
+    VerticalLayout {
+        padding: 4px;
+        spacing: 4px;
+        alignment: start;
+        HorizontalLayout { spacing: 4px;
+            BotaoFerr { n: 0; icone: Ph.selection; nome: "Seleção retangular"; letra: "S"; }
+            BotaoFerr { n: 1; icone: Ph.lasso; nome: "Seleção de forma livre"; letra: "L"; }
+        }
+        HorizontalLayout { spacing: 4px;
+            BotaoFerr { n: 2; icone: Ph.pencil-simple; nome: "Lápis"; letra: "P"; }
+            BotaoFerr { n: 8; icone: Ph.paint-brush; nome: "Pincel"; letra: "B"; }
+        }
+        HorizontalLayout { spacing: 4px;
+            BotaoFerr { n: 3; icone: Ph.paint-bucket; nome: "Preencher"; letra: "F"; }
+            BotaoFerr { n: 4; icone: Ph.text-t; nome: "Texto"; letra: "T"; }
+        }
+        HorizontalLayout { spacing: 4px;
+            BotaoFerr { n: 5; icone: Ph.eraser; nome: "Borracha"; letra: "E"; }
+            BotaoFerr { n: 6; icone: Ph.eyedropper; nome: "Conta-gotas"; letra: "I"; }
+        }
+        HorizontalLayout { spacing: 4px;
+            BotaoFerr { n: 9; icone: Ph.shapes; nome: "Formas"; letra: "U"; }
+            BotaoFerr { n: 7; icone: Ph.magnifying-glass; nome: "Lupa"; letra: "Z"; }
+        }
+        Rectangle { height: 1px; background: Mk.line; }
+        HorizontalLayout { spacing: 4px;
+            Quadrado { icone: Ph.crop; dica: "Cortar na seleção"; enabled: Est.tem-sel; clicked => { Est.comando("cortar"); } }
+            Quadrado { icone: Ph.resize; dica: "Redimensionar"; clicked => { Est.comando("redim"); } }
+        }
+        HorizontalLayout { spacing: 4px;
+            Quadrado { icone: Ph.arrow-clockwise; dica: "Girar 90°"; clicked => { Est.comando("girar-d"); } }
+            Quadrado { icone: Ph.flip-horizontal; dica: "Inverter na horizontal"; clicked => { Est.comando("espelhar-h"); } }
+        }
+        HorizontalLayout { spacing: 4px; alignment: start;
+            Quadrado { icone: Ph.magic-wand; dica: "Remover fundo por cor"; clicked => { Est.comando("fundo"); } }
+        }
+    }
+}
+
+component Tamanho inherits Ajuste {
+    nome: "Tamanho"; unidade: " px"; minimo: 1; maximo: 200; curva: true;
+    valor: Est.tam;
+    mudou(v) => { Est.opcao("tam", v); }
+}
+component Opacidade inherits Ajuste {
+    nome: "Opacidade"; unidade: "%"; minimo: 1; maximo: 100;
+    valor: Est.opacidade;
+    mudou(v) => { Est.opcao("opacidade", v); }
+}
+
+component EscolhePincel inherits Rectangle {
+    width: 210px; height: 44px;
+    Escolha { y: 4px; largura: 210px; rotulo: "Tipo de pincel"; icone: Ph.paint-brush; texto: Est.pinceis[Est.pincel].nome; clicado => { p.show(); } }
+    p := PopupWindow {
+        x: 0; y: 46px; width: 300px; height: 9 * 44px + 12px;
+        G2 { raio: Mk.r-l; fill: Mk.base; }
+        MkVidro { espessura: 1; raio: Mk.r-l;
+            VerticalLayout { padding: 6px;
+                for x[i] in Est.pinceis: Item {
+                    height: 44px;
+                    texto: x.nome;
+                    selecionado: i == Est.pincel;
+                    clicked => { p.close(); Est.opcao("pincel", i); }
+                    Image { x: parent.width - 98px; y: 8px; width: 90px; height: 28px; source: x.amostra; colorize: Mk.ink; }
+                }
+            }
+        }
+    }
+}
+
+component EscolheForma inherits Rectangle {
+    width: 190px; height: 44px;
+    Escolha { y: 4px; largura: 190px; rotulo: "Forma"; caminho: Est.forma-caminhos[Est.forma]; texto: Est.forma-nomes[Est.forma]; clicado => { p.show(); } }
+    p := PopupWindow {
+        x: 0; y: 46px; width: 6 * 42px + 14px; height: 4 * 42px + 14px;
+        G2 { raio: Mk.r-l; fill: Mk.base; }
+        MkVidro { espessura: 1; raio: Mk.r-l;
+            for c[i] in Est.forma-caminhos: BotaoForma {
+                x: 8px + mod(i, 6) * 42px; y: 8px + floor(i / 6) * 42px;
+                caminho: c; nome: Est.forma-nomes[i]; escolhida: i == Est.forma;
+                clicado => { p.close(); Est.opcao("forma", i); }
+            }
+        }
+    }
+}
+
+component EscolheEstilo inherits Rectangle {
+    in property <string> rotulo;
+    in property <string> icone;
+    in property <int> atual;
+    callback escolheu(int);
+    width: 156px; height: 44px;
+    Escolha { y: 4px; largura: 156px; rotulo: root.rotulo; icone: root.icone; texto: Est.estilos[root.atual]; clicado => { p.show(); } }
+    p := PopupWindow {
+        x: 0; y: 46px; width: 200px; height: 7 * 38px + 12px;
+        G2 { raio: Mk.r-l; fill: Mk.base; }
+        MkVidro { espessura: 1; raio: Mk.r-l;
+            VerticalLayout { padding: 6px;
+                for x[i] in Est.estilos: Item { texto: x; selecionado: i == root.atual; clicked => { root.escolheu(i); p.close(); } }
+            }
+        }
+    }
+}
+
+// Lista de fontes: mostra 9 por vez (são centenas) e filtra enquanto digita.
+component EscolheFonte inherits Rectangle {
+    width: 200px; height: 44px;
+    Escolha { y: 4px; largura: 200px; rotulo: "Fonte"; icone: Ph.text-aa; texto: Est.fonte; clicado => { Est.fonte-busca(""); p.show(); } }
+    p := PopupWindow {
+        x: 0; y: 46px; width: 300px; height: 9 * 38px + 64px;
+        close-policy: close-on-click-outside;
+        property <int> ini: 0;
+        property <int> ult: max(0, Est.n-fontes - 9);
+        G2 { raio: Mk.r-l; fill: Mk.base; }
+        // O campo de busca fica com o foco e devolve o Esc: quem fecha a lista é este escopo.
+        MkVidro { espessura: 1; raio: Mk.r-l; FocusScope {
+            key-pressed(e) => { if e.text == Key.Escape { p.close(); return accept; } reject }
+            VerticalLayout { padding: 6px; spacing: 2px;
+                Campo { icone: Ph.magnifying-glass; dica-vazio: "Buscar fonte"; editado(t) => { p.ini = 0; Est.fonte-busca(t); } aceito(t) => { if Est.n-fontes > 0 { Est.fonte-nome(Est.fontes[0]); p.close(); } } init => { self.focar(); } }
+                Rectangle {
+                    TouchArea { scroll-event(e) => { p.ini = clamp(p.ini + (e.delta-y < 0 ? 3 : -3), 0, p.ult); accept } }
+                    VerticalLayout { alignment: start;
+                        for k in min(9, Est.n-fontes): Item {
+                            height: 38px;
+                            texto: Est.fontes[p.ini + k];
+                            selecionado: self.texto == Est.fonte;
+                            clicked => { Est.fonte-nome(Est.fontes[p.ini + k]); p.close(); }
+                        }
+                    }
+                    if Est.n-fontes > 9: Rectangle {
+                        x: parent.width - 6px; width: 6px; border-radius: 3px;
+                        height: max(24px, parent.height * 9 / Est.n-fontes);
+                        y: (parent.height - self.height) * p.ini / max(1, p.ult);
+                        background: Mk.ink.with-alpha(0.28);
+                    }
+                }
+            }
+        } }
+    }
+}
+
+// Opções da ferramenta escolhida.
+export component BarraOpcoes inherits Rectangle {
+    height: 52px;
+    property <bool> estreita: self.width < 1010px;
+    if Est.ferr <= 1: HorizontalLayout {
+        padding: 4px; spacing: 6px; alignment: start;
+        VerticalLayout { alignment: center; Botao { icone: Ph.selection-all; texto: "Tudo"; clicked => { Est.comando("tudo"); } } }
+        VerticalLayout { alignment: center; Botao { icone: Ph.selection-inverse; texto: "Inverter"; clicked => { Est.comando("inverter-sel"); } } }
+        VerticalLayout { alignment: center; Botao { icone: Ph.crop; texto: "Cortar"; enabled: Est.tem-sel; clicked => { Est.comando("cortar"); } } }
+        VerticalLayout { alignment: center; Botao { icone: Ph.trash; texto: "Excluir"; enabled: Est.tem-sel; clicked => { Est.comando("excluir"); } } }
+        Rectangle { width: 8px; }
+        VerticalLayout { alignment: center; Botao { icone: Ph.selection-background; texto: "Transparente"; ligado: Est.sel-transparente; clicked => { Est.comando("sel-transparente"); } } }
+        if !root.estreita: MkLegenda { text: "A cor 2 vira transparente"; }
+    }
+    if Est.ferr == 2: HorizontalLayout { padding: 4px; spacing: 16px; alignment: start; Tamanho { } Opacidade { } }
+    if Est.ferr == 8: HorizontalLayout { padding: 4px; spacing: 16px; alignment: start; EscolhePincel { } Tamanho { } Opacidade { } }
+    if Est.ferr == 3: HorizontalLayout {
+        padding: 4px; spacing: 16px; alignment: start;
+        Ajuste { nome: "Tolerância"; unidade: "%"; minimo: 0; maximo: 100; valor: Est.tolerancia; mudou(v) => { Est.opcao("tolerancia", v); } }
+        Opacidade { }
+    }
+    if Est.ferr == 5: HorizontalLayout {
+        padding: 4px; spacing: 16px; alignment: start;
+        Tamanho { }
+        VerticalLayout { alignment: center; Marca { texto: "Pintar com a cor 2"; marcado: Est.borracha-cor2; mudou(v) => { Est.opcao("borracha-cor2", v ? 1 : 0); } } }
+        if !root.estreita: MkLegenda { text: "Botão direito: só troca a cor 1 pela cor 2"; }
+    }
+    if Est.ferr == 6: HorizontalLayout { padding-left: 12px; MkLegenda { font-size: 14px; text: "Clique na imagem para pegar a cor 1; botão direito pega a cor 2."; } }
+    if Est.ferr == 7: HorizontalLayout {
+        padding: 4px; spacing: 6px; alignment: start;
+        VerticalLayout { alignment: center; Botao { icone: Ph.magnifying-glass-minus; texto: "Reduzir"; clicked => { Est.comando("zoom-"); } } }
+        VerticalLayout { alignment: center; Botao { icone: Ph.magnifying-glass; texto: "100%"; clicked => { Est.comando("zoom100"); } } }
+        VerticalLayout { alignment: center; Botao { icone: Ph.magnifying-glass-plus; texto: "Ampliar"; clicked => { Est.comando("zoom+"); } } }
+        Campo { width: 84px; valor: Est.s-zoom; aceito(t) => { Est.zoom-txt(t); } }
+        VerticalLayout { alignment: center; Botao { icone: Ph.arrows-out-simple; texto: "Ajustar à janela"; clicked => { Est.comando("ajustar"); } } }
+        if !root.estreita: MkLegenda { text: "Clique amplia; botão direito reduz"; }
+    }
+    if Est.ferr == 9: HorizontalLayout {
+        padding: 4px; spacing: root.estreita ? 6px : 12px; alignment: start;
+        EscolheForma { width: root.estreita ? 150px : 190px; }
+        EscolheEstilo { rotulo: "Contorno"; icone: Ph.square; atual: Est.contorno; escolheu(i) => { Est.opcao("contorno", i); } }
+        EscolheEstilo { rotulo: "Preenchimento"; icone: Ph.paint-bucket; atual: Est.interior; escolheu(i) => { Est.opcao("interior", i); } }
+        Tamanho { nome: root.estreita ? "" : "Tamanho"; trilho: root.estreita ? 74px : 90px; }
+        Opacidade { nome: root.estreita ? "" : "Opacidade"; trilho: root.estreita ? 74px : 90px; }
+    }
+    if Est.ferr == 4: HorizontalLayout {
+        padding: 4px; spacing: 4px; alignment: start;
+        EscolheFonte { }
+        VerticalLayout { alignment: center; Botao { tipo: "gh"; icone: Ph.minus; dica: "Diminuir a letra"; clicked => { Est.opcao("pt", -1); } } }
+        Campo { width: 68px; valor: Est.pt; aceito(t) => { Est.fonte-pt(t); } }
+        VerticalLayout { alignment: center; Botao { tipo: "gh"; icone: Ph.plus; dica: "Aumentar a letra"; clicked => { Est.opcao("pt", 1); } } }
+        VerticalLayout { alignment: center; Botao { icone: Ph.text-b; dica: "Negrito (Ctrl+B)"; ligado: Est.negrito; clicked => { Est.comando("negrito"); } } }
+        VerticalLayout { alignment: center; Botao { icone: Ph.text-italic; dica: "Itálico (Ctrl+I)"; ligado: Est.italico; clicked => { Est.comando("italico"); } } }
+        VerticalLayout { alignment: center; Botao { icone: Ph.text-underline; dica: "Sublinhado (Ctrl+U)"; ligado: Est.sublinhado; clicked => { Est.comando("sublinhado"); } } }
+        VerticalLayout { alignment: center; Botao { icone: Ph.text-strikethrough; dica: "Tachado"; ligado: Est.tachado; clicked => { Est.comando("tachado"); } } }
+        Rectangle { width: 4px; }
+        VerticalLayout { alignment: center; Botao { icone: Ph.text-align-left; dica: "À esquerda"; ligado: Est.alinha == 0; clicked => { Est.opcao("alinha", 0); } } }
+        VerticalLayout { alignment: center; Botao { icone: Ph.text-align-center; dica: "Centralizado"; ligado: Est.alinha == 1; clicked => { Est.opcao("alinha", 1); } } }
+        VerticalLayout { alignment: center; Botao { icone: Ph.text-align-right; dica: "À direita"; ligado: Est.alinha == 2; clicked => { Est.opcao("alinha", 2); } } }
+        Rectangle { width: 4px; }
+        VerticalLayout { alignment: center; Botao { icone: Ph.paint-bucket; texto: root.estreita ? "" : "Fundo opaco"; dica: root.estreita ? "Fundo opaco (cor 2)" : ""; ligado: Est.texto-opaco; clicked => { Est.comando("texto-opaco"); } } }
+    }
+}
+
+component CorGrande inherits Rectangle {
+    in property <int> n;
+    in property <color> cor;
+    width: 44px; height: 52px;
+    Amostra { x: 6px; y: 2px; width: 32px; height: 32px; cor: root.cor; nome: "Cor " + root.n; raio: 8px; escolhida: Est.cor-ativa == root.n; clicado => { Est.opcao("cor-ativa", root.n); } direito => { Est.opcao("cor-ativa", root.n); } }
+    Text { y: 37px; width: 100%; horizontal-alignment: center; text: "Cor " + root.n; font-family: Mk.sans; font-size: 12px; font-weight: Est.cor-ativa == root.n ? 700 : 500; color: Mk.ink; }
+}
+
+// Cores e zoom, embaixo da tela.
+export component BarraCores inherits Rectangle {
+    height: 60px;
+    HorizontalLayout {
+        padding: 4px; padding-left: 8px;
+        spacing: 8px;
+        CorGrande { n: 1; cor: Est.cor1; }
+        CorGrande { n: 2; cor: Est.cor2; }
+        VerticalLayout { alignment: center; Botao { tipo: "gh"; icone: Ph.swap; dica: "Trocar as cores (X)"; clicked => { Est.comando("trocar-cores"); } } }
+        Rectangle {
+            width: 10 * 26px;
+            for c[i] in Est.basicas: Amostra {
+                x: mod(i, 10) * 26px + 2px; y: floor(i / 10) * 26px + 2px; width: 21px; height: 21px;
+                raio: 4px; cor: c; nome: "Cor da paleta " + (i + 1);
+                clicado => { Est.cor(c, 0); }
+                direito => { Est.cor(c, 2); }
+            }
+        }
+        Rectangle {
+            width: 5 * 26px;
+            for i in 10: Amostra {
+                x: mod(i, 5) * 26px + 2px; y: floor(i / 5) * 26px + 2px; width: 21px; height: 21px;
+                raio: 4px; vazia: i >= Est.n-proprias; cor: i < Est.n-proprias ? Est.proprias[i] : transparent; nome: "Cor personalizada " + (i + 1);
+                clicado => { Est.cor(Est.proprias[i], 0); }
+                direito => { Est.cor(Est.proprias[i], 2); }
+            }
+        }
+        VerticalLayout { alignment: center; Botao { tipo: "sec"; icone: Ph.palette; dica: "Editar cores"; clicked => { Est.comando("cores"); } } }
+        Rectangle { horizontal-stretch: 1; }
+        VerticalLayout { alignment: center; Botao { tipo: "gh"; icone: Ph.arrows-out-simple; dica: "Ajustar à janela"; clicked => { Est.comando("ajustar"); } } }
+        VerticalLayout { alignment: center; Botao { tipo: "gh"; icone: Ph.minus; dica: "Reduzir"; clicked => { Est.comando("zoom-"); } } }
+        if root.width > 900px: MkSlider {
+            property <float> fora: Est.zoom-pos;
+            changed fora => { self.valor = self.fora; }
+            width: 116px;
+            valor: Est.zoom-pos;
+            valor-texto: Est.s-zoom;
+            mudou(v) => { Est.zoom-pos-mudou(v); }
+        }
+        VerticalLayout { alignment: center; Botao { tipo: "gh"; icone: Ph.plus; dica: "Ampliar"; clicked => { Est.comando("zoom+"); } } }
+    }
+}
+
+component LinhaCamada inherits Rectangle {
+    in property <CamadaUi> c;
+    in property <int> i;
+    height: 56px;
+    accessible-role: list-item;
+    accessible-label: c.nome;
+    accessible-checked: c.ativa;
+    accessible-action-default => { Est.camada("ativa", root.i); }
+    property <length> dy: t.pressed && abs((t.mouse-y - t.pressed-y) / 1px) > 8 ? t.mouse-y - t.pressed-y : 0px;
+    z: dy != 0 ? 5 : 0;
+    MkAnel { ligado: f.has-focus; cor: Mk.ink; raio: Mk.r-s; }
+    Rectangle {
+        y: root.dy;
+        height: 56px;
+        G2 { raio: Mk.r-s; fill: root.c.ativa ? Mk.accent.with-alpha(0.18) : t.has-hover ? Mk.ink.with-alpha(0.07) : transparent; }
+        t := TouchArea {
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.up && root.dy != 0 { Est.camada-mover(root.i, root.i + round(root.dy / 56px)); }
+            }
+            clicked => { if abs((self.mouse-y - self.pressed-y) / 1px) <= 8 { Est.camada("ativa", root.i); } }
+        }
+        f := FocusScope {
+            focus-on-click: false;
+            key-pressed(e) => {
+                if e.text == Key.Return || e.text == " " { Est.camada("ativa", root.i); return accept; }
+                if e.text == Key.UpArrow && e.modifiers.alt { Est.camada-mover(root.i, root.i - 1); return accept; }
+                if e.text == Key.DownArrow && e.modifiers.alt { Est.camada-mover(root.i, root.i + 1); return accept; }
+                reject
+            }
+        }
+        Rectangle {
+            x: 8px; y: 8px; width: 52px; height: 40px;
+            G2 { raio: Mk.r-tag; fill: Mk.ink.with-alpha(0.12); }
+            G2 { x: 2px; y: 2px; width: 48px; height: 36px; raio: 3px; fill: Est.fundo-visivel ? Est.fundo-cor : transparent; }
+            Image { x: 2px; y: 2px; width: 48px; height: 36px; source: root.c.mini; image-fit: contain; opacity: root.c.visivel ? 1 : 0.35; }
+        }
+        Text { x: 70px; width: parent.width - 112px; height: 100%; text: root.c.nome; font-family: Mk.sans; font-size: 15px; font-weight: root.c.ativa ? 700 : 400; color: Mk.ink; vertical-alignment: center; overflow: elide; }
+        Botao { x: parent.width - 40px; y: 10px; tipo: "gh"; icone: root.c.visivel ? Ph.eye : Ph.eye-slash; dica: root.c.visivel ? "Esconder" : "Mostrar"; clicked => { Est.camada("visivel", root.i); } }
+    }
+}
+
+export component PainelCamadas inherits MkPainel {
+    width: 232px;
+    VerticalLayout {
+        padding: 8px; spacing: 6px;
+        HorizontalLayout {
+            height: 36px;
+            Text { text: "Camadas"; font-family: Mk.sans; font-size: 16px; font-weight: 700; color: Mk.ink; vertical-alignment: center; horizontal-stretch: 1; }
+            Botao { tipo: "gh"; icone: Ph.plus; dica: "Nova camada"; clicked => { Est.camada("nova", 0); } }
+        }
+        HorizontalLayout {
+            spacing: 2px; alignment: space-between;
+            Botao { tipo: "gh"; icone: Ph.copy; dica: "Duplicar"; clicked => { Est.camada("duplicar", 0); } }
+            Botao { tipo: "gh"; icone: Ph.arrows-merge; dica: "Mesclar para baixo"; enabled: Est.ativa < Est.n-camadas - 1; clicked => { Est.camada("mesclar", 0); } }
+            Botao { tipo: "gh"; icone: Ph.arrow-up; dica: "Subir"; enabled: Est.ativa > 0; clicked => { Est.camada-mover(Est.ativa, Est.ativa - 1); } }
+            Botao { tipo: "gh"; icone: Ph.arrow-down; dica: "Descer"; enabled: Est.ativa < Est.n-camadas - 1; clicked => { Est.camada-mover(Est.ativa, Est.ativa + 1); } }
+            Botao { tipo: "gh"; icone: Ph.trash; dica: "Apagar camada"; enabled: Est.n-camadas > 1; clicked => { Est.camada("apagar", 0); } }
+        }
+        MkRolagem {
+            vertical-stretch: 1;
+            VerticalLayout {
+                width: parent.width;
+                alignment: start; spacing: 2px;
+                for c[i] in Est.camadas: LinhaCamada { c: c; i: i; }
+            }
+        }
+        Rectangle { height: 1px; background: Mk.line; }
+        HorizontalLayout {
+            height: 40px; spacing: 10px; padding-left: 8px;
+            VerticalLayout { alignment: center; Amostra { width: 28px; height: 28px; cor: Est.fundo-cor; nome: "Cor de fundo: usar a cor 2"; clicado => { Est.camada("fundo-cor", 0); } } }
+            Text { text: "Fundo"; font-family: Mk.sans; font-size: 15px; color: Mk.ink; vertical-alignment: center; horizontal-stretch: 1; }
+            VerticalLayout { alignment: center; Botao { tipo: "gh"; icone: Est.fundo-visivel ? Ph.eye : Ph.eye-slash; dica: Est.fundo-visivel ? "Esconder o fundo" : "Mostrar o fundo"; clicked => { Est.camada("fundo-visivel", 0); } } }
+        }
+        MkSlider {
+            height: 72px;
+            property <int> fora: Est.camada-op;
+            changed fora => { self.valor = self.fora; }
+            nome: "Opacidade";
+            valor: Est.camada-op;
+            valor-texto: Est.camada-op + "%";
+            mudou(v) => { Est.camada-opacidade(round(v), false); }
+            soltou(v) => { Est.camada-opacidade(round(v), true); }
+        }
+    }
+}

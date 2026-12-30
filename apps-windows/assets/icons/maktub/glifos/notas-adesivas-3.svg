@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<g data-color="yellow" data-material="gloss"><path fill-rule="evenodd" d="M37 67.6L204.4 53L219 220.4L51.6 235Z"/></g>
+<g data-color="#B07A1E" data-material="flat"><path fill-rule="evenodd" d="M69.2 137.1L184.7 127L185.9 139.9L70.3 150.1ZM72 169L155.6 161.7L156.8 174.6L73.1 181.9Z"/></g>
+<g data-color="silver" data-material="chrome"><path fill-rule="evenodd" d="M124 70L124 104A4 4 0 0 0 132 104L132 70A4 4 0 0 0 124 70Z"/></g>
+<g data-color="red" data-material="gloss"><path fill-rule="evenodd" d="M100 52a28 28 0 1 0 56 0a28 28 0 1 0 -56 0Z"/></g>
+</svg>

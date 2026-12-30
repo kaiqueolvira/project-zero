@@ -1,0 +1,54 @@
+// O aparelho e o que ele deixa escolher.
+import { Mk, Ph, MkRolagem, MkNota, MkCarregando, MkIcone } from "mk.slint";
+import { Est } from "est.slint";
+import { Botao, Selecao, Chave, Deslize } from "pecas.slint";
+
+export component Ajustes inherits MkRolagem {
+    property <bool> livre: Est.ocupado == 0;
+    VerticalLayout {
+        width: root.width;
+        padding: 10px;
+        padding-right: 14px;
+        spacing: 14px;
+        alignment: start;
+
+        if Est.aparelhos.length > 0: HorizontalLayout {
+            spacing: 6px;
+            Selecao { horizontal-stretch: 1; rotulo: "Scanner"; opcoes: Est.aparelhos; atual: Est.aparelho; enabled: root.livre; escolhido(i) => { Est.escolher("aparelho", i); } }
+            VerticalLayout {
+                alignment: end;
+                padding-bottom: 4px;
+                horizontal-stretch: 0;
+                Botao { icone: Ph.arrows-clockwise; dica: "Procurar de novo (F5)"; enabled: root.livre; clicked => { Est.comando("procurar"); } }
+            }
+        }
+        if Est.fase == 0 || Est.fase == 4: HorizontalLayout {
+            spacing: 10px;
+            alignment: start;
+            MkCarregando { }
+            Text { text: Est.fase == 0 ? "Procurando scanners…" : "Falando com o scanner…"; font-family: Mk.sans; font-size: 15px; color: Mk.mute; vertical-alignment: center; }
+        }
+        if Est.fase == 1 || Est.fase == 2: VerticalLayout {
+            spacing: 10px;
+            MkNota { tipo: Est.fase == 1 ? "warn" : "err"; titulo: Est.f-titulo; texto: Est.f-texto; }
+            HorizontalLayout { alignment: start; Botao { tipo: "sec"; icone: Ph.arrows-clockwise; texto: "Procurar de novo"; clicked => { Est.comando("procurar"); } } }
+        }
+        if Est.fase == 3 && Est.origens.length > 1: Selecao { rotulo: "Origem"; opcoes: Est.origens; atual: Est.origem; enabled: root.livre; escolhido(i) => { Est.escolher("origem", i); } }
+        if Est.fase == 3 && Est.origens.length == 1: HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            MkIcone { nome: Est.mesa ? Ph.scan : Ph.stack; color: Mk.mute; }
+            Text { text: "Origem: " + Est.origens[0]; font-family: Mk.sans; font-size: 14px; color: Mk.mute; vertical-alignment: center; }
+        }
+        if Est.fase == 3 && Est.papeis.length > 0: Selecao { rotulo: "Tamanho do papel"; opcoes: Est.papeis; atual: Est.papel; enabled: root.livre; escolhido(i) => { Est.escolher("papel", i); } }
+        if Est.fase == 3 && Est.tem-duplex: Chave { texto: "Frente e verso"; ligado: Est.duplex; enabled: root.livre; mudou(v) => { Est.pede-duplex(v); } }
+        if Est.fase == 3 && Est.modos.length > 0: Selecao { rotulo: "Cor"; opcoes: Est.modos; atual: Est.modo; enabled: root.livre && Est.modos.length > 1; escolhido(i) => { Est.escolher("modo", i); } }
+        if Est.fase == 3 && Est.dpis.length > 0: Selecao { rotulo: "Resolução"; opcoes: Est.dpis; atual: Est.dpi; enabled: root.livre && Est.dpis.length > 1; escolhido(i) => { Est.escolher("dpi", i); } }
+        if Est.fase == 3 && Est.tem-brilho: Deslize { nome: "Brilho"; minimo: Est.b-min; maximo: Est.b-max; passo: Est.b-passo; padrao: Est.b-padrao; valor: Est.brilho; enabled: root.livre; mudou(v, fim) => { Est.ajustar("brilho", v, fim); } }
+        if Est.fase == 3 && Est.tem-contraste: Deslize { nome: "Contraste"; minimo: Est.c-min; maximo: Est.c-max; passo: Est.c-passo; padrao: Est.c-padrao; valor: Est.contraste; enabled: root.livre; mudou(v, fim) => { Est.ajustar("contraste", v, fim); } }
+        if Est.fase == 3 && (Est.tem-brilho || Est.tem-contraste) && (Est.brilho != Est.b-padrao || Est.contraste != Est.c-padrao): HorizontalLayout {
+            alignment: start;
+            Botao { tamanho: "p"; icone: Ph.arrow-counter-clockwise; texto: "Voltar ao normal"; enabled: root.livre; clicked => { Est.comando("normal"); } }
+        }
+    }
+}

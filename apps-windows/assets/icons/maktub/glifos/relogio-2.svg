@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<g data-color="mauve" data-material="gloss"><path fill-rule="evenodd" d="M38 146a90 90 0 1 0 180 0a90 90 0 1 0 -180 0ZM62 146a66 66 0 1 0 132 0a66 66 0 1 0 -132 0ZM116 26H140A8 8 0 0 1 148 34V40A8 8 0 0 1 140 48H116A8 8 0 0 1 108 40V34A8 8 0 0 1 116 26ZM122 44H134A4 4 0 0 1 138 48V56A4 4 0 0 1 134 60H122A4 4 0 0 1 118 56V48A4 4 0 0 1 122 44ZM193.1 77.1L207.1 63.1A10 10 0 0 0 192.9 48.9L178.9 62.9A10 10 0 0 0 193.1 77.1Z"/></g>
+<g data-color="peach" data-material="gloss"><path fill-rule="nonzero" d="M137 146L137 98A9 9 0 0 0 119 98L119 146A9 9 0 0 0 137 146ZM115 146a13 13 0 1 0 26 0a13 13 0 1 0 -26 0Z"/></g>
+</svg>

@@ -1,0 +1,120 @@
+// Tela inicial: gravar, com as opções; durante a gravação, os mesmos comandos do aviso.
+import { Mk, MkBotao, MkRolagem, MkSegmento, MkNota, MkSwitch, MkIcone, MkCarregando, MkTitulo, MkKbd, Ph } from "mk.slint";
+import { Est } from "est.slint";
+import { Sinal, Rotulo, Frase } from "pecas.slint";
+
+component Gravando inherits VerticalLayout {
+    in property <bool> larga;
+    spacing: 16px;
+    alignment: start;
+    HorizontalLayout {
+        spacing: 12px;
+        VerticalLayout { alignment: center; if Est.estado == 1 || Est.estado == 2 || Est.estado == 4: Sinal { gravando: Est.estado == 1; tamanho: 18px; } if Est.estado == 3: MkCarregando { } }
+        MkTitulo {
+            horizontal-stretch: 1;
+            text: Est.estado == 1 ? "Gravando passos" : Est.estado == 2 ? "Pausado" : Est.estado == 4 ? "Limite de passos" : "Terminando…";
+            wrap: word-wrap;
+        }
+    }
+    Text { text: Est.tempo + " · " + Est.contagem; font-family: Mk.mono; font-size: 18px; color: Mk.ink; }
+    Frase {
+        text: Est.estado == 1 ? "Cada clique do mouse vira um passo. O que você digita não é registrado."
+            : Est.estado == 2 ? "Nada está sendo gravado."
+            : Est.estado == 4 ? "A gravação parou de acompanhar os cliques. " + (Est.pode-mais ? "Pare para revisar, ou continue com um limite maior." : "Pare para revisar.")
+            : "Guardando os últimos passos.";
+        color: Mk.mute;
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        if Est.estado == 1 || Est.estado == 2: MkBotao {
+            tipo: Est.estado == 2 ? "pri" : "sec";
+            icone: Est.estado == 2 ? Ph.play : Ph.pause;
+            texto: Est.estado == 2 ? "Continuar" : "Pausar";
+            clicked => { Est.pausar(); }
+        }
+        if Est.estado == 4 && Est.pode-mais: MkBotao { tipo: "sec"; icone: Ph.plus; texto: "Aumentar"; clicked => { Est.mais(); } }
+        if Est.estado != 3: MkBotao { tipo: "pri"; icone: Ph.stop; texto: "Parar"; clicked => { Est.parar(); } }
+        if Est.estado == 1 || Est.estado == 2: MkBotao { tipo: "sec"; icone: Ph.chat-text; texto: root.larga ? "Comentário" : ""; dica: root.larga ? "" : "Comentário"; clicked => { Est.comentar(); } }
+    }
+}
+
+component Atalho inherits HorizontalLayout {
+    in property <string> teclas;
+    in property <string> texto;
+    spacing: 8px;
+    alignment: start;
+    MkKbd { texto: root.teclas; }
+    Rotulo { text: root.texto; vertical-alignment: center; }
+}
+
+export component Inicio inherits MkRolagem {
+    property <bool> larga: root.width >= 460px;
+    VerticalLayout {
+        width: root.width;
+        padding: root.larga ? 24px : 16px;
+        spacing: 18px;
+        alignment: start;
+        if Est.estado != 0: Gravando { larga: root.larga; }
+        if Est.estado == 0: VerticalLayout {
+            spacing: 18px;
+            MkTitulo { text: "Gravador de Passos"; wrap: word-wrap; }
+            Frase { text: "Clique em Iniciar e faça o que quer mostrar. Cada clique do mouse vira uma imagem com a descrição do que foi clicado."; color: Mk.mute; }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                MkBotao { tipo: "pri"; tamanho: "g"; icone: Ph.record; texto: "Iniciar"; clicked => { Est.iniciar(); } }
+                if Est.passos.length > 0: MkBotao { tipo: "sec"; tamanho: "g"; icone: Ph.list-numbers; texto: root.larga ? "Voltar à revisão" : "Revisão"; clicked => { Est.ir(1); } }
+            }
+            VerticalLayout {
+                spacing: 6px;
+                Rotulo { text: "O que aparece em cada imagem"; }
+                MkSegmento {
+                    enabled: Est.imagens;
+                    max-width: 480px;
+                    opcoes: [{ icone: root.larga ? Ph.monitor : "", texto: "Um monitor" }, { icone: root.larga ? Ph.app-window : "", texto: "Só a janela" }, { icone: root.larga ? Ph.desktop : "", texto: "Todos" }];
+                    atual <=> Est.area;
+                    escolhido(i) => { Est.opcao(0, i); }
+                }
+                Rotulo {
+                    text: Est.area == 0 ? "O monitor em que você clicou. Mostra onde a janela está sem expor os outros."
+                        : Est.area == 1 ? "A janela clicada, com o que estiver por cima dela. É o mais discreto."
+                        : "Tudo o que estiver em qualquer monitor, inclusive o que não tem a ver com os passos.";
+                }
+            }
+            VerticalLayout {
+                spacing: 6px;
+                Rotulo { text: "Limite de passos por gravação"; }
+                MkSegmento {
+                    max-width: 360px;
+                    opcoes: [{ icone: "", texto: "25" }, { icone: "", texto: "50" }, { icone: "", texto: "100" }, { icone: "", texto: "200" }];
+                    atual <=> Est.limite;
+                    escolhido(i) => { Est.opcao(1, i); }
+                }
+            }
+            HorizontalLayout {
+                spacing: 12px;
+                VerticalLayout { alignment: center; horizontal-stretch: 0; sw := MkSwitch { width: 50px; accessible-label: "Guardar imagens da tela"; ligado <=> Est.imagens; mudou(v) => { Est.opcao(2, v ? 1 : 0); } } }
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    Frase { text: "Guardar imagens da tela"; }
+                    Rotulo { text: "Desligado, ficam só as descrições."; }
+                }
+            }
+            MkNota {
+                titulo: "O que não é registrado";
+                texto: "O teclado e o conteúdo dos campos. Se houver um campo de senha na janela, ou se não der para conferir, o passo fica sem imagem. Outras janelas à vista podem aparecer: feche o que for particular.";
+            }
+            VerticalLayout {
+                spacing: 6px;
+                alignment: start;
+                Rotulo { text: "Atalhos, com esta janela ativa"; }
+                Atalho { teclas: "Alt+A"; texto: "Iniciar"; }
+                Atalho { teclas: "Alt+U"; texto: "Pausar ou continuar"; }
+                Atalho { teclas: "Alt+O"; texto: "Parar"; }
+                Atalho { teclas: "Alt+C"; texto: "Comentário"; }
+            }
+        }
+    }
+}

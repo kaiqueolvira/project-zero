@@ -1,0 +1,1738 @@
+// Media Player no Maktub: janela de vidro grosso sobre o fundo vivo, barra lateral dentro do
+// vidro, conteúdo em painel sólido, barra de transporte e barra de status (vim) embaixo.
+// Movimento reduzido (prefers-reduced-motion do sistema): Mk.mola e Mk.fluido viram 150 ms.
+import { Mk, MkPaleta, MkTom, MkJanela, MkPainel, MkSolido, MkVidro, MkAnel, G2, MkIcone, MkTitulo, MkMono, MkKbd, MkBotao, MkDica,
+    MkAbas, MkItemLista, MkGrupo, MkRolagem, MkCampo, MkSlider, MkEtiqueta, MkBarraStatus, MkTema, MkSelecao, MkSwitch, MkToast, MkDialogo, Ph } from "mk.slint";
+import { Rep, VideoTela, PainelOpcoes, MiniPlayer } from "painel.slint";
+import { Item, ItemMenu, Prop, FaixaDisco, DialogoEditar, DialogoPropriedades, DialogoNome, PaginaCd } from "dialogos.slint";
+export { Mk, MkPaleta, MkTom, Ph, Rep, Item, ItemMenu, Prop, FaixaDisco }
+
+export struct SongRow {
+    title: string,
+    artist: string,
+    album: string,
+    genre: string,
+    duration: string,
+    playing: bool,
+    video: bool,
+}
+
+export struct Tile {
+    title: string,
+    subtitle: string,
+    cover: image,
+    has-cover: bool,
+    video: bool,
+    badge: string,
+}
+
+// ---------------------------------------------------------------- componentes
+
+// Capa (ou espaço reservado com ícone quando não há imagem). A imagem é recortada com
+// border-radius (o Slint não recorta por um Path); o resto do desenho é G2.
+component Capa inherits Rectangle {
+    in property <image> source;
+    in property <bool> has-image;
+    in property <string> icone: Ph.music-notes;
+    in property <length> raio: Mk.r-s;
+    if !root.has-image: G2 { raio: root.raio; fill: Mk.ink.with-alpha(0.08); }
+    if !root.has-image: MkIcone {
+        nome: root.icone;
+        font-size: min(root.width, root.height) * 0.36;
+        color: Mk.mute;
+    }
+    if root.has-image: Rectangle {
+        border-radius: root.raio;
+        clip: true;
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: root.source;
+            image-fit: cover;
+        }
+    }
+    G2 { raio: root.raio; traco: 1px; fill: transparent; stroke: Mk.line; }
+}
+
+// Avatar do artista: squircle em destaque 2, iniciais 40% do tamanho, brilho branco por dentro.
+component Avatar inherits Rectangle {
+    in property <string> letra;
+    G2 { raio: root.width / 2; fill: Mk.acc2; }
+    Rectangle {
+        border-radius: root.width / 2;
+        clip: true;
+        Rectangle { y: 0; height: 1px; background: #ffffff59; } // mk-ok: brilho de dentro a 35%
+    }
+    Text {
+        text: root.letra;
+        font-size: root.height >= 120px ? 48px : root.height >= 56px ? 20px : 15px;
+        font-weight: 500;
+        color: #1a1625; // mk-ok: iniciais do avatar (medida do componente)
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// Item da barra lateral: o item de lista do Maktub (ícone 20) ou, recolhida, só o ícone num
+// quadrado de 44 com a dica do nome.
+component ItemNav inherits Rectangle {
+    in property <string> icone;
+    in property <string> texto;
+    in property <bool> selecionado;
+    in property <bool> compacto;
+    in property <bool> apertado; // janela baixa: linhas um pouco menores
+    callback clicked();
+    height: root.apertado ? 40px : 44px;
+    if !root.compacto: MkItemLista {
+        icone: root.icone;
+        texto: root.texto;
+        selecionado: root.selecionado;
+        clicked => { root.clicked(); }
+    }
+    if root.compacto: Rectangle {
+        width: 44px;
+        x: 0;
+        accessible-role: list-item;
+        accessible-label: root.texto;
+        accessible-checked: root.selecionado;
+        accessible-action-default => { root.clicked(); }
+        MkAnel { ligado: f.has-focus; cor: Mk.ink; raio: Mk.r-s; }
+        G2 {
+            raio: Mk.r-s;
+            fill: root.selecionado ? Mk.accent.with-alpha(0.18) : t.has-hover ? Mk.ink.with-alpha(0.07) : transparent;
+            animate fill { duration: Mk.rapido; }
+        }
+        MkIcone { nome: root.icone; peso: root.selecionado ? 2 : 0; font-size: 20px; }
+        t := TouchArea { clicked => { root.clicked(); } }
+        f := FocusScope {
+            focus-on-click: false;
+            key-pressed(e) => {
+                if e.text == Key.Return || e.text == " " { root.clicked(); return accept; }
+                reject
+            }
+        }
+        if t.has-hover: MkDica { texto: root.texto; }
+    }
+}
+
+// Linha da tabela de faixas: 44 de altura, células 15, duração em Mono à direita.
+// Tocando: fundo na principal a 12%, ícone cheio e título em negrito.
+component SongItem inherits Rectangle {
+    in property <SongRow> song;
+    in property <bool> removable;
+    in property <bool> arrastavel;
+    in property <bool> show-album: true;
+    in property <bool> show-genre;
+    callback play();
+    callback enqueue();
+    callback add-to(length, length);
+    callback menu(length, length);
+    callback mover(int);
+    callback remove();
+
+    height: 44px;
+    accessible-role: list-item;
+    accessible-label: song.title;
+    accessible-checked: song.playing;
+    accessible-action-default => { root.play(); }
+    forward-focus: f;
+
+    Rectangle {
+        x: 1px;
+        width: parent.width - 2px;
+        background: root.song.playing ? Mk.accent.with-alpha(0.12) : ta.has-hover ? Mk.ink.with-alpha(0.07) : transparent;
+        animate background { duration: Mk.rapido; }
+    }
+    MkAnel { ligado: f.has-focus; cor: Mk.ink; raio: Mk.r-s; }
+
+    ta := TouchArea {
+        double-clicked => { root.play(); }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.up && e.button == PointerEventButton.right {
+                root.menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+        if root.arrastavel: MkIcone { x: 5px; width: 18px; nome: Ph.dots-six-vertical; font-size: 16px; color: Mk.mute; }
+        HorizontalLayout {
+            padding-left: root.arrastavel ? 24px : 8px;
+            padding-right: 8px;
+            spacing: 12px;
+            Rectangle {
+                width: 36px;
+                if ta.has-hover: MkBotao {
+                    x: 3px;
+                    y: 7px;
+                    tipo: "gh";
+                    tamanho: "p";
+                    icone: Ph.play;
+                    dica: "Reproduzir";
+                    clicked => { root.play(); }
+                }
+                if !ta.has-hover && root.song.playing: MkIcone { nome: Ph.speaker-high; peso: 2; font-size: 18px; }
+                if !ta.has-hover && !root.song.playing && root.song.video: MkIcone { nome: Ph.film-strip; font-size: 18px; }
+            }
+            Text {
+                horizontal-stretch: 3; min-width: 0px; preferred-width: 0px;
+                text: root.song.title;
+                color: Mk.ink;
+                font-size: 15px;
+                font-weight: root.song.playing ? 700 : 400;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            Text {
+                horizontal-stretch: 2; min-width: 0px; preferred-width: 0px;
+                text: root.song.artist;
+                color: Mk.mute;
+                font-size: 15px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            if root.show-album: Text {
+                horizontal-stretch: 2; min-width: 0px; preferred-width: 0px;
+                text: root.song.album;
+                color: Mk.mute;
+                font-size: 15px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            if root.show-genre: Text {
+                horizontal-stretch: 1; min-width: 0px; preferred-width: 0px;
+                text: root.song.genre;
+                color: Mk.mute;
+                font-size: 15px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            MkMono {
+                width: 56px;
+                text: root.song.duration;
+                color: Mk.mute;
+                font-size: 14px;
+                vertical-alignment: center;
+                horizontal-alignment: right;
+            }
+            HorizontalLayout {
+                width: root.removable ? 132px : 98px;
+                alignment: end;
+                spacing: 4px;
+                if ta.has-hover: MkBotao {
+                    y: 7px;
+                    tipo: "gh";
+                    tamanho: "p";
+                    icone: Ph.list-plus;
+                    dica: "Adicionar à fila";
+                    clicked => { root.enqueue(); }
+                }
+                if ta.has-hover: MkBotao {
+                    y: 7px;
+                    tipo: "gh";
+                    tamanho: "p";
+                    icone: Ph.playlist;
+                    dica: "Adicionar a uma playlist";
+                    clicked => { root.add-to(self.absolute-position.x, self.absolute-position.y + self.height); }
+                }
+                if ta.has-hover && root.removable: MkBotao {
+                    y: 7px;
+                    tipo: "gh";
+                    tamanho: "p";
+                    icone: Ph.x;
+                    dica: "Remover";
+                    clicked => { root.remove(); }
+                }
+                if ta.has-hover: MkBotao {
+                    y: 7px;
+                    tipo: "gh";
+                    tamanho: "p";
+                    icone: Ph.dots-three;
+                    dica: "Mais opções";
+                    clicked => { root.menu(self.absolute-position.x + self.width, self.absolute-position.y + self.height); }
+                }
+            }
+        }
+    }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.play(); return accept; }
+            if e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift) { root.menu(root.absolute-position.x + 80px, root.absolute-position.y + 36px); return accept; }
+            if e.text == Key.Delete && root.removable { root.remove(); return accept; }
+            if root.arrastavel && e.modifiers.alt && e.text == Key.UpArrow { root.mover(-1); return accept; }
+            if root.arrastavel && e.modifiers.alt && e.text == Key.DownArrow { root.mover(1); return accept; }
+            reject
+        }
+    }
+}
+
+// Tabela de faixas: superfície 2, linha, canto 8; cabeçalho texto a 3%, 13 Medium suave.
+// Só as linhas visíveis são criadas (a biblioteca pode ter milhares de faixas).
+component SongList inherits Rectangle {
+    in property <[SongRow]> rows;
+    in property <bool> removable;
+    in property <bool> arrastavel; // a ordem pode ser mudada (fila e playlists)
+    in property <bool> show-album: true;
+    property <bool> show-genre: root.width > 900px;
+    in property <string> empty-text: "Nada aqui ainda";
+    callback play(int);
+    callback enqueue(int);
+    callback add-to(int, length, length);
+    callback menu(int, length, length);
+    callback mover(int, int);
+    callback remove(int);
+
+    if root.rows.length == 0: Text {
+        y: 16px;
+        height: 24px;
+        text: root.empty-text;
+        font-size: 15px;
+        color: Mk.mute;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+    if root.rows.length > 0: MkSolido {
+        raio: Mk.r-m;
+        nivel2: true;
+        Rectangle {
+            x: 1px; y: 1px;
+            width: parent.width - 2px;
+            height: 36px;
+            Rectangle { background: Mk.ink.with-alpha(0.03); }
+            Rectangle { y: parent.height - 1px; height: 1px; background: Mk.line; }
+            HorizontalLayout {
+                padding-left: root.arrastavel ? 24px : 8px;
+                padding-right: 8px;
+                spacing: 12px;
+                Rectangle { width: 36px; }
+                Text { text: "Título"; font-size: 13px; font-weight: 500; color: Mk.mute; horizontal-stretch: 3; min-width: 0px; preferred-width: 0px; vertical-alignment: center; }
+                Text { text: "Artista"; font-size: 13px; font-weight: 500; color: Mk.mute; horizontal-stretch: 2; min-width: 0px; preferred-width: 0px; vertical-alignment: center; }
+                if root.show-album: Text { text: "Álbum"; font-size: 13px; font-weight: 500; color: Mk.mute; horizontal-stretch: 2; min-width: 0px; preferred-width: 0px; vertical-alignment: center; }
+                if root.show-genre: Text { text: "Gênero"; font-size: 13px; font-weight: 500; color: Mk.mute; horizontal-stretch: 1; min-width: 0px; preferred-width: 0px; vertical-alignment: center; }
+                Text { text: "Duração"; font-size: 13px; font-weight: 500; color: Mk.mute; width: 56px; vertical-alignment: center; horizontal-alignment: right; }
+                Rectangle { width: root.removable ? 132px : 98px; }
+            }
+        }
+        rol := MkRolagem {
+            x: 1px;
+            y: 37px;
+            width: parent.width - 2px;
+            height: parent.height - 38px;
+            clip: true;
+            Rectangle {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                height: root.rows.length * 44px + 4px;
+                for r[i] in root.rows: Rectangle {
+                    y: i * 44px;
+                    height: 44px;
+                    if i * 44px + 88px >= -rol.viewport-y && i * 44px <= -rol.viewport-y + rol.visible-height + 44px: SongItem {
+                        song: r;
+                        removable: root.removable;
+                        show-album: root.show-album;
+                        show-genre: root.show-genre;
+                        arrastavel: root.arrastavel;
+                        play => { root.play(i); }
+                        enqueue => { root.enqueue(i); }
+                        add-to(x, y) => { root.add-to(i, x, y); }
+                        menu(x, y) => { root.menu(i, x, y); }
+                        mover(d) => { if i + d >= 0 && i + d < root.rows.length { root.mover(i, i + d); } }
+                        remove => { root.remove(i); }
+                    }
+                }
+            }
+        }
+        // Arrastar pela alça: fica por cima da lista para o arraste não virar rolagem.
+        if root.arrastavel: Rectangle {
+            x: 1px;
+            y: 37px;
+            width: parent.width - 2px;
+            height: parent.height - 38px;
+            clip: true;
+            property <int> de: -1;
+            property <int> para: -1; // posição da linha de encaixe (0..n)
+            pega := TouchArea {
+                x: 0;
+                width: 24px;
+                mouse-cursor: self.pressed ? grabbing : grab;
+                pointer-event(e) => {
+                    if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                        parent.de = Math.floor((self.mouse-y - rol.viewport-y) / 44px);
+                        if parent.de >= root.rows.length { parent.de = -1; }
+                        parent.para = -1;
+                    }
+                    if e.kind == PointerEventKind.up {
+                        if parent.de >= 0 && parent.para >= 0 && parent.para != parent.de && parent.para != parent.de + 1 {
+                            root.mover(parent.de, parent.para > parent.de ? parent.para - 1 : parent.para);
+                        }
+                        parent.de = -1;
+                        parent.para = -1;
+                    }
+                    if e.kind == PointerEventKind.cancel { parent.de = -1; parent.para = -1; }
+                }
+                moved => {
+                    if parent.de >= 0 && self.pressed {
+                        if self.mouse-y < 20px { rol.viewport-y = min(0px, rol.viewport-y + 14px); }
+                        if self.mouse-y > self.height - 20px { rol.viewport-y = max(min(0px, rol.visible-height - rol.viewport-height), rol.viewport-y - 14px); }
+                        parent.para = clamp(Math.round((self.mouse-y - rol.viewport-y) / 44px), 0, root.rows.length);
+                    }
+                }
+            }
+            if self.para >= 0: Rectangle {
+                x: 4px;
+                width: parent.width - 8px;
+                y: parent.para * 44px + rol.viewport-y - 1px;
+                height: 3px;
+                border-radius: 1.5px;
+                background: Mk.accent;
+            }
+        }
+    }
+}
+
+// Bloco da grade (álbum, artista, vídeo, playlist): fundo no hover em texto a 7%, canto 12;
+// capa com canto 6 (12 − 6 de vão); título 15 Medium e subtítulo 13 suave.
+component TileView inherits Rectangle {
+    in property <Tile> tile;
+    in property <bool> round;
+    in property <length> img-w;
+    in property <length> img-h;
+    in property <string> icone;
+    in property <bool> sub-mono;
+    in property <bool> tem-menu;
+    callback activate();
+    callback play();
+    callback menu(length, length);
+
+    accessible-role: button;
+    accessible-label: tile.title;
+    accessible-action-default => { root.activate(); }
+    forward-focus: f;
+
+    MkAnel { ligado: f.has-focus; cor: Mk.ink; raio: Mk.r-l; }
+    G2 {
+        raio: Mk.r-l;
+        fill: ta.has-hover ? Mk.ink.with-alpha(0.07) : transparent;
+        animate fill { duration: Mk.rapido; }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.activate(); }
+        pointer-event(e) => {
+            if root.tem-menu && e.kind == PointerEventKind.up && e.button == PointerEventButton.right {
+                root.menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+        VerticalLayout {
+            padding: 6px;
+            spacing: 2px;
+            alignment: start;
+            Rectangle {
+                width: root.img-w;
+                height: root.img-h;
+                if root.round && !root.tile.has-cover: Avatar { letra: root.tile.badge; }
+                if !root.round || root.tile.has-cover: Capa {
+                    source: root.tile.cover;
+                    has-image: root.tile.has-cover;
+                    icone: root.icone;
+                    raio: root.round ? self.width / 2 : Mk.r-s;
+                }
+                if ta.has-hover && !root.round: MkBotao {
+                    x: 10px;
+                    y: parent.height - self.height - 10px;
+                    tipo: "pri";
+                    icone: Ph.play;
+                    dica: "Reproduzir";
+                    clicked => { root.play(); }
+                }
+                if ta.has-hover && root.tem-menu: MkBotao {
+                    x: parent.width - self.width - 10px;
+                    y: parent.height - self.height - 13px;
+                    tamanho: "p";
+                    icone: Ph.dots-three;
+                    dica: "Mais opções";
+                    clicked => { root.menu(self.absolute-position.x + self.width, self.absolute-position.y + self.height); }
+                }
+            }
+            Rectangle { height: 6px; }
+            Text {
+                text: root.tile.title;
+                font-size: 15px;
+                font-weight: 500;
+                color: Mk.ink;
+                overflow: elide;
+                width: root.img-w;
+                horizontal-alignment: root.round ? center : left;
+            }
+            if !root.sub-mono: Text {
+                text: root.tile.subtitle;
+                font-size: 13px;
+                color: Mk.mute;
+                overflow: elide;
+                width: root.img-w;
+                horizontal-alignment: root.round ? center : left;
+            }
+            if root.sub-mono: MkMono {
+                text: root.tile.subtitle;
+                font-size: 13px;
+                color: Mk.mute;
+                overflow: elide;
+                width: root.img-w;
+            }
+        }
+    }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.activate(); return accept; }
+            if root.tem-menu && (e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift)) { root.menu(root.absolute-position.x + 80px, root.absolute-position.y + 80px); return accept; }
+            reject
+        }
+    }
+}
+
+component TileGrid inherits Rectangle {
+    in property <[Tile]> tiles;
+    in property <length> img-w: 160px;
+    in property <length> img-h: 160px;
+    in property <bool> round;
+    in property <string> icone: Ph.music-notes;
+    in property <string> empty-text: "Nada aqui ainda";
+    in property <bool> sub-mono;
+    in property <bool> tem-menu;
+    callback activate(int);
+    callback play(int);
+    callback menu(int, length, length);
+
+    property <length> cell-w: img-w + 12px + 8px;
+    property <length> cell-h: img-h + 12px + 6px + 44px + 8px;
+    property <int> cols: max(1, Math.floor((root.width - 8px) / cell-w));
+
+    if root.tiles.length == 0: Text {
+        y: 16px;
+        height: 24px;
+        text: root.empty-text;
+        font-size: 15px;
+        color: Mk.mute;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+    sv := MkRolagem {
+        Rectangle {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: Math.ceil(root.tiles.length / root.cols) * root.cell-h + 16px;
+            for t[i] in root.tiles: Rectangle {
+                x: Math.mod(i, root.cols) * root.cell-w;
+                y: Math.floor(i / root.cols) * root.cell-h;
+                width: root.cell-w - 8px;
+                height: root.cell-h - 8px;
+                if Math.floor(i / root.cols) * root.cell-h + root.cell-h >= -sv.viewport-y && Math.floor(i / root.cols) * root.cell-h <= -sv.viewport-y + sv.visible-height: TileView {
+                    tile: t;
+                    round: root.round;
+                    img-w: root.img-w;
+                    img-h: root.img-h;
+                    icone: root.icone;
+                    sub-mono: root.sub-mono;
+                    tem-menu: root.tem-menu;
+                    activate => { root.activate(i); }
+                    play => { root.play(i); }
+                    menu(x, y) => { root.menu(i, x, y); }
+                }
+            }
+        }
+    }
+}
+
+// Card de configuração: superfície 2, linha, canto 8, padding 16, vão 10; ícone 22 na linha do
+// título 18 Medium; descrição 14 suave; ações à direita.
+component CartaoConfig inherits MkSolido {
+    in property <string> icone;
+    in property <string> titulo;
+    in property <string> descricao;
+    raio: Mk.r-m;
+    nivel2: true;
+    min-height: l.preferred-height;
+    l := HorizontalLayout {
+        padding: 16px;
+        spacing: 16px;
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 10px;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                MkIcone { nome: root.icone; font-size: 22px; width: 22px; }
+                Text { text: root.titulo; font-size: 18px; font-weight: 500; color: Mk.ink; vertical-alignment: center; overflow: elide; }
+            }
+            if root.descricao != "": Text { text: root.descricao; font-size: 14px; color: Mk.mute; wrap: word-wrap; }
+        }
+        @children
+    }
+}
+
+// Lista de pastas (lista sólida: padding 6, canto 12, vão 2, linha).
+component ListaPastas inherits MkSolido {
+    in property <[string]> pastas;
+    callback remover(int);
+    raio: Mk.r-l;
+    height: l.preferred-height;
+    l := VerticalLayout {
+        padding: 6px;
+        spacing: 2px;
+        for p[i] in root.pastas: Rectangle {
+            height: 44px;
+            G2 { raio: Mk.r-s; fill: t.has-hover ? Mk.ink.with-alpha(0.07) : transparent; animate fill { duration: Mk.rapido; } }
+            t := TouchArea { }
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 7px;
+                spacing: 12px;
+                MkIcone { nome: Ph.folder; font-size: 20px; width: 20px; }
+                MkMono { text: p; font-size: 14px; color: Mk.ink; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                MkBotao { y: 7px; tipo: "gh"; tamanho: "p"; icone: Ph.x; dica: "Remover pasta"; clicked => { root.remover(i); } }
+            }
+        }
+    }
+}
+
+component Secao inherits Text {
+    font-size: 16px;
+    font-weight: 500;
+    color: Mk.ink;
+    height: 40px;
+    vertical-alignment: bottom;
+}
+
+// Barra de transporte: posição (slider em blocos) em cima; faixa atual, controles (reproduzir
+// em gel, os outros fantasma) e volume embaixo. Sem fundo próprio: fica no vidro da janela.
+component TransportBar inherits Rectangle {
+    in property <bool> has-media;
+    in property <bool> playing;
+    in property <bool> is-video;
+    in property <string> now-title;
+    in property <string> now-artist;
+    in property <image> now-cover;
+    in property <bool> now-has-cover;
+    in-out property <float> position;
+    in property <float> duration;
+    in property <string> pos-text;
+    in property <string> dur-text;
+    in property <bool> shuffle;
+    in property <int> repeat;
+    in-out property <float> volume;
+    in property <bool> muted;
+    in property <bool> fullscreen;
+    in-out property <bool> seeking;
+    callback seek(float);
+    callback toggle-play();
+    callback next();
+    callback prev();
+    callback toggle-shuffle();
+    callback cycle-repeat();
+    callback volume-changed(float);
+    callback toggle-mute();
+    callback toggle-fullscreen();
+    callback show-now-playing();
+    height: 112px;
+    property <length> direita: max(300px, (root.width - 24px - 324px) / 2);
+    VerticalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        padding-top: 4px;
+        padding-bottom: 8px;
+        spacing: 4px;
+        HorizontalLayout {
+            height: 44px;
+            spacing: 12px;
+            MkMono { text: root.pos-text; width: 48px; font-size: 13px; font-weight: 500; color: Mk.mute; horizontal-alignment: right; vertical-alignment: center; }
+            MkSlider {
+                nome: "";
+                valor-texto: root.pos-text;
+                minimo: 0;
+                maximo: Math.max(root.duration, 0.1);
+                enabled: root.has-media && root.duration > 0;
+                valor <=> root.position;
+                mudou(v) => { root.seeking = true; }
+                soltou(v) => { root.seeking = false; root.seek(v); }
+            }
+            MkMono { text: root.dur-text; width: 48px; font-size: 13px; font-weight: 500; color: Mk.mute; vertical-alignment: center; }
+        }
+        HorizontalLayout {
+            height: 48px;
+            // Faixa atual
+            HorizontalLayout {
+                width: root.width - 24px - 324px - root.direita;
+                spacing: 12px;
+                alignment: start;
+                Capa {
+                    width: 48px;
+                    height: 48px;
+                    source: root.now-cover;
+                    has-image: root.now-has-cover;
+                    icone: root.is-video ? Ph.film-strip : Ph.music-notes;
+                    TouchArea { enabled: root.has-media; mouse-cursor: root.has-media ? pointer : default; clicked => { root.show-now-playing(); } }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Text {
+                        text: root.has-media ? root.now-title : "";
+                        font-size: 15px;
+                        font-weight: 700;
+                        color: Mk.ink;
+                        overflow: elide;
+                    }
+                    Text { text: root.now-artist; font-size: 13px; font-weight: 500; color: Mk.mute; overflow: elide; }
+                }
+            }
+            HorizontalLayout {
+                width: 324px;
+                alignment: center;
+                spacing: 8px;
+                MkBotao {
+                    y: 6px;
+                    tipo: root.shuffle ? "sec" : "gh";
+                    icone: Ph.shuffle;
+                    ligado: root.shuffle;
+                    dica: root.shuffle ? "Ordem aleatória: ativada (Ctrl+H)" : "Ordem aleatória: desativada (Ctrl+H)";
+                    clicked => { root.toggle-shuffle(); }
+                }
+                MkBotao {
+                    y: 6px;
+                    tipo: "gh";
+                    icone: Ph.skip-back;
+                    dica: "Anterior (Ctrl+B)";
+                    enabled: root.has-media;
+                    clicked => { root.prev(); }
+                }
+                MkBotao {
+                    y: 6px;
+                    tipo: "gh";
+                    icone: Ph.rewind;
+                    dica: "Voltar 10 segundos (←)";
+                    enabled: root.has-media;
+                    clicked => { Rep.pular(-10); }
+                }
+                MkBotao {
+                    y: 2px;
+                    tipo: "pri";
+                    tamanho: "g";
+                    icone: root.playing ? Ph.pause : Ph.play;
+                    dica: root.playing ? "Pausar (Ctrl+P)" : "Reproduzir (Ctrl+P)";
+                    clicked => { root.toggle-play(); }
+                }
+                MkBotao {
+                    y: 6px;
+                    tipo: "gh";
+                    icone: Ph.fast-forward;
+                    dica: "Avançar 30 segundos (→)";
+                    enabled: root.has-media;
+                    clicked => { Rep.pular(30); }
+                }
+                MkBotao {
+                    y: 6px;
+                    tipo: "gh";
+                    icone: Ph.skip-forward;
+                    dica: "Próxima (Ctrl+F)";
+                    enabled: root.has-media;
+                    clicked => { root.next(); }
+                }
+                MkBotao {
+                    y: 6px;
+                    tipo: root.repeat != 0 ? "sec" : "gh";
+                    icone: root.repeat == 2 ? Ph.repeat-once : Ph.repeat;
+                    ligado: root.repeat != 0;
+                    dica: (root.repeat == 0 ? "Repetir: desativado" : root.repeat == 1 ? "Repetir tudo" : "Repetir uma") + " (Ctrl+T)";
+                    clicked => { root.cycle-repeat(); }
+                }
+            }
+            HorizontalLayout {
+                width: root.direita;
+                spacing: 6px;
+                alignment: end;
+                MkBotao {
+                    y: 6px;
+                    tipo: "gh";
+                    icone: root.muted || root.volume == 0 ? Ph.speaker-x : root.volume < 34 ? Ph.speaker-none : root.volume < 67 ? Ph.speaker-low : Ph.speaker-high;
+                    dica: root.muted ? "Ativar som (M)" : "Sem áudio (M)";
+                    clicked => { root.toggle-mute(); }
+                }
+                MkSlider {
+                    width: 110px;
+                    nome: "";
+                    valor-texto: Math.round(root.volume) + "%";
+                    minimo: 0;
+                    maximo: 100;
+                    valor <=> root.volume;
+                    mudou(v) => { root.volume-changed(v); }
+                }
+                MkBotao {
+                    y: 6px;
+                    tipo: Rep.painel ? "sec" : "gh";
+                    icone: Ph.sliders-horizontal;
+                    ligado: Rep.painel;
+                    dica: "Velocidade, equalizador, legendas (Ctrl+E)";
+                    clicked => { Rep.painel = !Rep.painel; }
+                }
+                MkBotao {
+                    y: 6px;
+                    tipo: "gh";
+                    icone: Ph.picture-in-picture;
+                    dica: "Miniplayer (Ctrl+Shift+M)";
+                    clicked => { Rep.alternar-mini(); }
+                }
+                MkBotao {
+                    y: 6px;
+                    tipo: "gh";
+                    icone: root.fullscreen ? Ph.corners-in : Ph.corners-out;
+                    dica: root.fullscreen ? "Sair da tela inteira (Esc)" : "Tela inteira (F11)";
+                    clicked => { root.toggle-fullscreen(); }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- janela
+
+export component App inherits Window {
+    icon: @image-url("../../../assets/icons/media-player.png");
+    in property <string> window-title: "Media Player";
+    title: window-title;
+    preferred-width: 1200px;
+    preferred-height: 780px;
+    min-width: Rep.mini ? 300px : 800px;
+    min-height: Rep.mini ? 130px : 600px;
+    always-on-top: Rep.mini;
+    background: Mk.base;
+    default-font-family: Mk.sans;
+
+    // Navegação: 0 início, 1 música, 2 vídeos, 3 fila, 4 playlists, 5 configurações,
+    // 6 detalhe (álbum/artista/playlist), 7 reproduzindo agora, 8 tema, 9 CD de áudio.
+    in-out property <int> page: 0;
+    in-out property <int> music-tab: 0;
+    in-out property <string> search;
+    in-out property <bool> nav-collapsed;
+    in property <bool> scanning;
+    in property <string> status-text;
+    in property <int> total-musicas;
+    in property <int> total-videos;
+
+    in property <[SongRow]> songs;
+    in property <[Tile]> albums;
+    in property <[Tile]> artists;
+    in property <[Tile]> videos;
+    in property <[Tile]> playlists;
+    in property <[Tile]> recent;
+    in property <[SongRow]> queue;
+    in property <[string]> playlist-names;
+    // Ordem e filtro das bibliotecas.
+    in-out property <int> ordem;
+    in-out property <bool> ordem-inversa;
+    in-out property <int> ordem-albuns;
+    in-out property <int> ordem-videos;
+    in property <[string]> generos;
+    in-out property <int> genero;
+    callback reordenar();
+    in property <int> ocultos;
+    callback restaurar-ocultos();
+    in-out property <bool> continuar-videos;
+    callback continuar-mudou(bool);
+    callback importar-playlist();
+    callback exportar-playlist(int);
+    callback adicionar-arquivos();
+    in property <[string]> music-folders;
+    in property <[string]> video-folders;
+
+    // Detalhe: 0 álbum, 1 artista, 2 playlist
+    in property <int> detail-kind;
+    in property <string> detail-title;
+    in property <string> detail-subtitle;
+    in property <image> detail-cover;
+    in property <bool> detail-has-cover;
+    in property <[SongRow]> detail-songs;
+
+    // Reprodução
+    in property <bool> has-media;
+    in property <bool> playing;
+    in property <bool> is-video;
+    in property <string> now-title;
+    in property <string> now-artist;
+    in property <image> now-cover;
+    in property <bool> now-has-cover;
+    in property <image> video-frame;
+    in property <bool> video-has-frame;
+    in-out property <float> position;
+    in property <float> duration;
+    in property <string> pos-text: "0:00";
+    in property <string> dur-text: "0:00";
+    in property <bool> shuffle;
+    in property <int> repeat;
+    in-out property <float> volume: 80;
+    in property <bool> muted;
+    in-out property <bool> fullscreen;
+    in-out property <bool> seeking;
+    // Tela inteira: controles escondidos por inatividade do mouse.
+    in property <bool> controls-hidden;
+
+    callback navigate(int);
+    callback search-edited(string);
+    callback play-song(int, int); // (lista: 0 músicas, 1 detalhe, 2 fila), índice
+    callback enqueue-song(int, int);
+    callback add-song-to(int, int, int); // lista, índice, playlist (-1 = nova)
+    callback remove-song(int, int);
+    callback play-all(int, bool);
+    callback open-album(int);
+    callback play-album(int);
+    callback open-artist(int);
+    callback play-artist(int);
+    callback open-playlist(int);
+    callback play-playlist(int);
+    callback play-video(int);
+    callback play-recent(int);
+    callback open-files();
+    callback open-folder();
+    callback add-music-folder();
+    callback remove-music-folder(int);
+    callback add-video-folder();
+    callback remove-video-folder(int);
+    callback rescan();
+    callback create-playlist(string);
+    callback clear-queue();
+    callback toggle-play();
+    callback next();
+    callback prev();
+    callback toggle-shuffle();
+    callback cycle-repeat();
+    callback seek(float);
+    callback volume-changed(float);
+    callback toggle-mute();
+    callback toggle-fullscreen();
+    callback show-now-playing();
+    callback volume-step(float);
+
+    property <bool> compact: nav-collapsed || root.width < 960px;
+    property <bool> immersive: fullscreen && page == 7 && !Rep.mini;
+    property <bool> dialogo: Item.editar || Item.ver-propriedades || Item.renomear || Item.excluir;
+    property <int> ctx-list;
+    property <int> ctx-index;
+    property <length> ctx-x;
+    property <length> ctx-y;
+    function abrir-ctx(lista: int, i: int, x: length, y: length) {
+        root.ctx-list = lista;
+        root.ctx-index = i;
+        // Quantos itens: o menu abre para cima se não couber embaixo.
+        root.ctx-h = Item.abrir-menu(lista, i) * 40px + 12px;
+        root.ctx-x = clamp(x, 8px, root.width - 256px);
+        root.ctx-y = y + root.ctx-h > root.height - 8px ? max(8px, y - root.ctx-h) : y;
+        ctx.show();
+    }
+    property <length> ctx-h;
+    public function abrir-adicionar() { root.menu-list = root.ctx-list; root.menu-index = root.ctx-index; root.menu-x = root.ctx-x + 196px; root.menu-y = min(root.ctx-y, max(8px, root.height - 8px - root.playlist-names.length * 42px - 91px)); menu.show(); }
+    public function focar() { keys.focus(); }
+    property <int> menu-list;
+    property <int> menu-index;
+    property <length> menu-x;
+    property <length> menu-y;
+    property <bool> new-playlist-open;
+    property <string> biblioteca: root.total-musicas + (root.total-musicas == 1 ? " música · " : " músicas · ") + root.total-videos + (root.total-videos == 1 ? " vídeo" : " vídeos");
+    // Troca de tela: o conteúdo novo entra subindo com a mola.
+    property <bool> trocando;
+    changed page => { root.trocando = true; }
+
+    forward-focus: keys;
+    keys := FocusScope {
+        key-pressed(event) => {
+            // Atalhos do Media Player do Windows.
+            if (root.dialogo) { return reject; }
+            if (event.text == Key.Escape) {
+                if (Rep.painel) { Rep.painel = false; return accept; }
+                if (root.fullscreen) { root.toggle-fullscreen(); return accept; }
+                if (Rep.mini) { Rep.alternar-mini(); return accept; }
+                return reject;
+            }
+            if (event.text == Key.F11 || (event.modifiers.alt && event.text == Key.Return)) { root.toggle-fullscreen(); return accept; }
+            if (event.modifiers.control && event.modifiers.shift) {
+                if (event.text == "," || event.text == "<") { Rep.mudar-velocidade(max(0.25, Rep.velocidade - 0.25)); return accept; }
+                if (event.text == "." || event.text == ">") { Rep.mudar-velocidade(min(2, Rep.velocidade + 0.25)); return accept; }
+                if (event.text == "n" || event.text == "N") { Rep.mudar-velocidade(1); return accept; }
+                if (event.text == "m" || event.text == "M") { Rep.alternar-mini(); return accept; }
+                if (event.text == "c" || event.text == "C") { Rep.leg-ligada = !Rep.leg-ligada; Rep.leg-ligar(Rep.leg-ligada); return accept; }
+                if (event.text == "j" || event.text == "J") { Rep.leg-atrasar(-0.5); return accept; }
+                if (event.text == "k" || event.text == "K") { Rep.leg-atrasar(0.5); return accept; }
+                return reject;
+            }
+            if (event.modifiers.control) {
+                if (event.text == "p" || event.text == "P") { root.toggle-play(); return accept; }
+                if (event.text == "f" || event.text == "F") { root.next(); return accept; }
+                if (event.text == "b" || event.text == "B") { root.prev(); return accept; }
+                if (event.text == "m" || event.text == "M") { root.toggle-mute(); return accept; }
+                if (event.text == "h" || event.text == "H") { root.toggle-shuffle(); return accept; }
+                if (event.text == "t" || event.text == "T") { root.cycle-repeat(); return accept; }
+                if (event.text == "o" || event.text == "O") { root.open-files(); return accept; }
+                if (event.text == "e" || event.text == "E") { Rep.painel = !Rep.painel; return accept; }
+                if (event.text == "r" || event.text == "R") { Rep.girar(); return accept; }
+                if (event.text == "s" || event.text == "S") { Rep.salvar-quadro(); return accept; }
+                if (event.text == Key.RightArrow) { Rep.pular(30); return accept; }
+                if (event.text == Key.LeftArrow) { Rep.pular(-10); return accept; }
+                if (event.text == Key.UpArrow) { root.volume-step(5); return accept; }
+                if (event.text == Key.DownArrow) { root.volume-step(-5); return accept; }
+                return reject;
+            }
+            if (event.modifiers.alt) { return reject; }
+            if (event.text == " ") { root.toggle-play(); return accept; }
+            if (event.text == "m" || event.text == "M" || event.text == Key.F8) { root.toggle-mute(); return accept; }
+            if (event.text == Key.RightArrow) { Rep.pular(30); return accept; }
+            if (event.text == Key.LeftArrow) { Rep.pular(-10); return accept; }
+            if (event.text == Key.UpArrow || event.text == Key.F10) { root.volume-step(5); return accept; }
+            if (event.text == Key.DownArrow || event.text == Key.F9) { root.volume-step(-5); return accept; }
+            reject
+        }
+
+        Timer { interval: 30ms; running: root.trocando; triggered => { root.trocando = false; } }
+
+        if Rep.mini: MiniPlayer {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+            is-video: root.is-video;
+            has-media: root.has-media;
+            playing: root.playing;
+            quadro: root.video-frame;
+            tem-quadro: root.video-has-frame;
+            capa: root.now-cover;
+            tem-capa: root.now-has-cover;
+            titulo: root.now-title;
+            artista: root.now-artist;
+            fracao: root.duration > 0 ? root.position / root.duration : 0;
+            tocar => { root.toggle-play(); }
+            proxima => { root.next(); }
+            anterior => { root.prev(); }
+        }
+        if !root.immersive && !Rep.mini: MkJanela {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+            VerticalLayout {
+                HorizontalLayout {
+                    vertical-stretch: 1;
+                    padding: 6px;
+                    padding-bottom: 0px;
+                    spacing: 6px;
+
+                    // ------------------------------------------------ barra lateral (no vidro)
+                    VerticalLayout {
+                        width: root.compact ? 56px : 248px;
+                        padding: 6px;
+                        spacing: 2px;
+                        HorizontalLayout {
+                            height: 44px;
+                            spacing: 6px;
+                            MkBotao {
+                                y: 4px;
+                                tipo: "gh";
+                                icone: Ph.list;
+                                dica: "Navegação";
+                                clicked => { root.nav-collapsed = !root.nav-collapsed; }
+                            }
+                            if !root.compact: Text {
+                                text: "Media Player";
+                                font-size: 16px;
+                                font-weight: 700;
+                                color: Mk.ink;
+                                vertical-alignment: center;
+                            }
+                        }
+                        if !root.compact: MkCampo {
+                            icone: Ph.magnifying-glass;
+                            dica-vazio: "Pesquisar";
+                            texto <=> root.search;
+                            editado(t) => { root.search-edited(t); }
+                        }
+                        if !root.compact: Rectangle { height: 6px; }
+                        if root.compact: ItemNav {
+                            compacto: true;
+                            icone: Ph.magnifying-glass;
+                            texto: "Pesquisar";
+                            clicked => { root.nav-collapsed = false; }
+                        }
+                        ItemNav { compacto: root.compact; apertado: root.height < 640px; icone: Ph.house; texto: "Início"; selecionado: root.page == 0; clicked => { root.navigate(0); } }
+                        ItemNav { compacto: root.compact; apertado: root.height < 640px; icone: Ph.music-notes; texto: "Biblioteca de música"; selecionado: root.page == 1 || (root.page == 6 && root.detail-kind < 2); clicked => { root.navigate(1); } }
+                        ItemNav { compacto: root.compact; apertado: root.height < 640px; icone: Ph.film-strip; texto: "Biblioteca de vídeos"; selecionado: root.page == 2; clicked => { root.navigate(2); } }
+                        Rectangle { height: 8px; Rectangle { y: 4px; height: 1px; background: Mk.line; } }
+                        ItemNav { compacto: root.compact; apertado: root.height < 640px; icone: Ph.queue; texto: "Fila de reprodução"; selecionado: root.page == 3; clicked => { root.navigate(3); } }
+                        ItemNav { compacto: root.compact; apertado: root.height < 640px; icone: Ph.playlist; texto: "Playlists"; selecionado: root.page == 4 || (root.page == 6 && root.detail-kind == 2); clicked => { root.navigate(4); } }
+                        if Item.tem-leitor: ItemNav { compacto: root.compact; apertado: root.height < 640px; icone: Ph.disc; texto: "CD de áudio"; selecionado: root.page == 9; clicked => { root.navigate(9); } }
+                        Rectangle { vertical-stretch: 1; }
+                        ItemNav { compacto: root.compact; apertado: root.height < 640px; icone: Ph.palette; texto: "Tema"; selecionado: root.page == 8; clicked => { root.navigate(8); } }
+                        ItemNav { compacto: root.compact; apertado: root.height < 640px; icone: Ph.gear; texto: "Configurações"; selecionado: root.page == 5; clicked => { root.navigate(5); } }
+                    }
+
+                    // ------------------------------------------------ conteúdo (painel sólido)
+                    MkPainel {
+                        horizontal-stretch: 1;
+                        paginas := Rectangle {
+                            clip: true;
+                            states [
+                                entrando when root.trocando: {
+                                    paginas.y: Mk.sem-movimento ? 0px : 16px;
+                                    paginas.opacity: 0;
+                                    out {
+                                        animate paginas.y { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+                                        animate paginas.opacity { duration: Mk.fluido; }
+                                    }
+                                }
+                            ]
+
+                            // Início
+                            if root.page == 0: VerticalLayout {
+                                padding: 32px;
+                                padding-top: 24px;
+                                padding-bottom: 8px;
+                                spacing: 16px;
+                                MkTitulo { text: "Início"; }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    alignment: start;
+                                    MkBotao { tipo: "pri"; texto: "Abrir arquivo(s)"; icone: Ph.file-plus; clicked => { root.open-files(); } }
+                                    VerticalLayout { alignment: center; MkKbd { texto: "Ctrl+O"; } }
+                                    MkBotao { tipo: "sec"; texto: "Abrir pasta"; icone: Ph.folder-open; clicked => { root.open-folder(); } }
+                                }
+                                Rectangle { height: 8px; }
+                                Text { text: "Mídia recente"; font-size: 18px; font-weight: 500; color: Mk.ink; }
+                                TileGrid {
+                                    vertical-stretch: 1;
+                                    tiles: root.recent;
+                                    empty-text: "As músicas e vídeos que você reproduzir aparecerão aqui.";
+                                    tem-menu: true;
+                                    menu(i, x, y) => { root.abrir-ctx(5, i, x, y); }
+                                    activate(i) => { root.play-recent(i); }
+                                    play(i) => { root.play-recent(i); }
+                                }
+                            }
+
+                            // Biblioteca de música
+                            if root.page == 1: VerticalLayout {
+                                padding: 32px;
+                                padding-top: 24px;
+                                padding-bottom: 16px;
+                                spacing: 12px;
+                                MkTitulo { text: "Biblioteca de música"; }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    MkAbas {
+                                        width: 360px;
+                                        opcoes: [{ icone: Ph.music-note, texto: "Músicas" }, { icone: Ph.vinyl-record, texto: "Álbuns" }, { icone: Ph.user, texto: "Artistas" }];
+                                        atual <=> root.music-tab;
+                                    }
+                                    Text {
+                                        horizontal-stretch: 1; min-width: 0px; preferred-width: 0px;
+                                        text: root.scanning ? "Atualizando a biblioteca…" : root.search != "" ? "Resultados para \"" + root.search + "\"" : "";
+                                        font-size: 14px; color: Mk.mute; vertical-alignment: center; horizontal-alignment: right; overflow: elide;
+                                    }
+                                }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    height: 44px;
+                                    MkBotao {
+                                        y: 4px;
+                                        tipo: "pri";
+                                        texto: "Embaralhar e reproduzir";
+                                        icone: Ph.shuffle;
+                                        enabled: root.songs.length > 0;
+                                        clicked => { root.play-all(0, true); }
+                                    }
+                                    MkBotao { y: 4px; tipo: "sec"; icone: Ph.folder-plus; dica: "Adicionar pasta à biblioteca"; clicked => { root.add-music-folder(); } }
+                                    Rectangle { horizontal-stretch: 1; }
+                                    if root.music-tab == 0 && root.generos.length > 1: MkSelecao { width: 150px; opcoes: root.generos; atual <=> root.genero; escolhido(i, t) => { root.reordenar(); } }
+                                    if root.music-tab == 0: MkSelecao { width: 170px; opcoes: ["Por título", "Por artista", "Por álbum", "Por data de adição", "Por gênero", "Por duração"]; atual <=> root.ordem; escolhido(i, t) => { root.reordenar(); } }
+                                    if root.music-tab == 1: MkSelecao { width: 170px; opcoes: ["Por título", "Por artista", "Por ano", "Por data de adição"]; atual <=> root.ordem-albuns; escolhido(i, t) => { root.reordenar(); } }
+                                    if root.music-tab != 2: MkBotao { y: 4px; tipo: "gh"; icone: root.ordem-inversa ? Ph.sort-descending : Ph.sort-ascending; dica: root.ordem-inversa ? "Ordem inversa" : "Ordem normal"; clicked => { root.ordem-inversa = !root.ordem-inversa; root.reordenar(); } }
+                                }
+                                Rectangle { height: 4px; }
+                                if root.music-tab == 0: SongList {
+                                    vertical-stretch: 1;
+                                    rows: root.songs;
+                                    empty-text: root.scanning ? "Procurando músicas…" : "Nenhuma música encontrada. Adicione uma pasta em Configurações.";
+                                    play(i) => { root.play-song(0, i); }
+                                    enqueue(i) => { root.enqueue-song(0, i); }
+                                    menu(i, x, y) => { root.abrir-ctx(0, i, x, y); }
+                                    add-to(i, x, y) => { root.menu-list = 0; root.menu-index = i; root.menu-x = x; root.menu-y = y; menu.show(); }
+                                }
+                                if root.music-tab == 1: TileGrid {
+                                    vertical-stretch: 1;
+                                    tiles: root.albums;
+                                    icone: Ph.vinyl-record;
+                                    empty-text: "Nenhum álbum encontrado.";
+                                    activate(i) => { root.open-album(i); }
+                                    play(i) => { root.play-album(i); }
+                                }
+                                if root.music-tab == 2: TileGrid {
+                                    vertical-stretch: 1;
+                                    tiles: root.artists;
+                                    round: true;
+                                    icone: Ph.user;
+                                    img-w: 140px;
+                                    img-h: 140px;
+                                    empty-text: "Nenhum artista encontrado.";
+                                    activate(i) => { root.open-artist(i); }
+                                    play(i) => { root.play-artist(i); }
+                                }
+                            }
+
+                            // Biblioteca de vídeos
+                            if root.page == 2: VerticalLayout {
+                                padding: 32px;
+                                padding-top: 24px;
+                                padding-bottom: 8px;
+                                spacing: 12px;
+                                MkTitulo { text: "Biblioteca de vídeos"; }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    height: 44px;
+                                    MkBotao { y: 4px; tipo: "sec"; texto: "Adicionar pasta"; icone: Ph.folder-plus; clicked => { root.add-video-folder(); } }
+                                    Text { text: root.scanning ? "Atualizando a biblioteca…" : ""; font-size: 14px; color: Mk.mute; vertical-alignment: center; horizontal-stretch: 1; }
+                                    MkSelecao { width: 190px; opcoes: ["Por nome", "Por data de adição", "Por duração"]; atual <=> root.ordem-videos; escolhido(i, t) => { root.reordenar(); } }
+                                    MkBotao { y: 4px; tipo: "gh"; icone: root.ordem-inversa ? Ph.sort-descending : Ph.sort-ascending; dica: root.ordem-inversa ? "Ordem inversa" : "Ordem normal"; clicked => { root.ordem-inversa = !root.ordem-inversa; root.reordenar(); } }
+                                }
+                                TileGrid {
+                                    vertical-stretch: 1;
+                                    tiles: root.videos;
+                                    img-w: 256px;
+                                    img-h: 144px;
+                                    icone: Ph.film-strip;
+                                    sub-mono: true;
+                                    empty-text: root.scanning ? "Procurando vídeos…" : "Nenhum vídeo encontrado na pasta Vídeos.";
+                                    tem-menu: true;
+                                    menu(i, x, y) => { root.abrir-ctx(3, i, x, y); }
+                                    activate(i) => { root.play-video(i); }
+                                    play(i) => { root.play-video(i); }
+                                }
+                            }
+
+                            // Fila de reprodução
+                            if root.page == 3: VerticalLayout {
+                                padding: 32px;
+                                padding-top: 24px;
+                                padding-bottom: 16px;
+                                spacing: 12px;
+                                MkTitulo { text: "Fila de reprodução"; }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    alignment: start;
+                                    MkBotao { tipo: "sec"; texto: "Adicionar arquivos"; icone: Ph.plus; clicked => { root.adicionar-arquivos(); } }
+                                    MkBotao { tipo: "sec"; texto: "Limpar"; icone: Ph.trash; enabled: root.queue.length > 0; clicked => { root.clear-queue(); } }
+                                }
+                                SongList {
+                                    vertical-stretch: 1;
+                                    rows: root.queue;
+                                    removable: true;
+                                    arrastavel: true;
+                                    menu(i, x, y) => { root.abrir-ctx(2, i, x, y); }
+                                    mover(de, para) => { Item.mover(2, de, para); }
+                                    empty-text: "A fila está vazia. Reproduza algo da sua biblioteca.";
+                                    play(i) => { root.play-song(2, i); }
+                                    enqueue(i) => { root.enqueue-song(2, i); }
+                                    add-to(i, x, y) => { root.menu-list = 2; root.menu-index = i; root.menu-x = x; root.menu-y = y; menu.show(); }
+                                    remove(i) => { root.remove-song(2, i); }
+                                }
+                            }
+
+                            // Playlists
+                            if root.page == 4: VerticalLayout {
+                                padding: 32px;
+                                padding-top: 24px;
+                                padding-bottom: 8px;
+                                spacing: 12px;
+                                MkTitulo { text: "Playlists"; }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    alignment: start;
+                                    height: 44px;
+                                    if !root.new-playlist-open: MkBotao {
+                                        y: 4px;
+                                        tipo: "pri";
+                                        texto: "Nova playlist";
+                                        icone: Ph.plus;
+                                        clicked => { root.new-playlist-open = true; }
+                                    }
+                                    if !root.new-playlist-open: MkBotao {
+                                        y: 4px;
+                                        tipo: "sec";
+                                        texto: "Importar";
+                                        icone: Ph.file-arrow-down;
+                                        dica: "M3U, M3U8, WPL ou ZPL";
+                                        clicked => { root.importar-playlist(); }
+                                    }
+                                    if root.new-playlist-open: MkCampo {
+                                        width: 280px;
+                                        icone: Ph.playlist;
+                                        dica-vazio: "Nome da playlist";
+                                        aceito(t) => {
+                                            if (t != "") { root.create-playlist(t); }
+                                            root.new-playlist-open = false;
+                                        }
+                                        init => { self.focar(); }
+                                    }
+                                    if root.new-playlist-open: MkBotao {
+                                        y: 4px;
+                                        tipo: "sec";
+                                        texto: "Cancelar";
+                                        clicked => { root.new-playlist-open = false; }
+                                    }
+                                }
+                                TileGrid {
+                                    vertical-stretch: 1;
+                                    tiles: root.playlists;
+                                    icone: Ph.playlist;
+                                    empty-text: "Crie uma playlist e adicione músicas pelo botão \"Adicionar a\" em cada faixa.";
+                                    tem-menu: true;
+                                    menu(i, x, y) => { root.abrir-ctx(4, i, x, y); }
+                                    activate(i) => { root.open-playlist(i); }
+                                    play(i) => { root.play-playlist(i); }
+                                }
+                            }
+
+                            // Configurações
+                            if root.page == 5: MkRolagem {
+                                VerticalLayout {
+                                    width: parent.width;
+                                    padding: 32px;
+                                    padding-top: 24px;
+                                    spacing: 8px;
+                                    alignment: start;
+                                    MkTitulo { text: "Configurações"; }
+                                    Secao { text: "Bibliotecas"; }
+                                    CartaoConfig {
+                                        icone: Ph.music-notes;
+                                        titulo: "Locais da biblioteca de música";
+                                        descricao: "Pastas examinadas em busca de músicas (MP3, FLAC, WAV, M4A, AAC, WMA, Opus, OGG).";
+                                        VerticalLayout { alignment: center; MkBotao { tipo: "sec"; texto: "Adicionar pasta"; icone: Ph.folder-plus; clicked => { root.add-music-folder(); } } }
+                                    }
+                                    if root.music-folders.length > 0: ListaPastas { pastas: root.music-folders; remover(i) => { root.remove-music-folder(i); } }
+                                    Rectangle { height: 8px; }
+                                    CartaoConfig {
+                                        icone: Ph.film-strip;
+                                        titulo: "Locais da biblioteca de vídeos";
+                                        descricao: "Pastas examinadas em busca de vídeos (MP4, MKV, AVI, WMV, MOV).";
+                                        VerticalLayout { alignment: center; MkBotao { tipo: "sec"; texto: "Adicionar pasta"; icone: Ph.folder-plus; clicked => { root.add-video-folder(); } } }
+                                    }
+                                    if root.video-folders.length > 0: ListaPastas { pastas: root.video-folders; remover(i) => { root.remove-video-folder(i); } }
+                                    Rectangle { height: 8px; }
+                                    CartaoConfig {
+                                        icone: Ph.arrows-clockwise;
+                                        titulo: "Atualizar bibliotecas";
+                                        descricao: root.scanning ? "Examinando as pastas…" : root.status-text;
+                                        VerticalLayout { alignment: center; MkBotao { tipo: "sec"; texto: "Examinar agora"; carregando: root.scanning; enabled: !root.scanning; clicked => { root.rescan(); } } }
+                                    }
+                                    if root.ocultos > 0: Rectangle { height: 8px; }
+                                    if root.ocultos > 0: CartaoConfig {
+                                        icone: Ph.eye-slash;
+                                        titulo: "Itens tirados da biblioteca";
+                                        descricao: root.ocultos == 1 ? "1 arquivo está fora da biblioteca. Ele continua no disco." : root.ocultos + " arquivos estão fora da biblioteca. Eles continuam no disco.";
+                                        VerticalLayout { alignment: center; MkBotao { tipo: "sec"; texto: "Trazer de volta"; clicked => { root.restaurar-ocultos(); } } }
+                                    }
+                                    Secao { text: "Reprodução"; }
+                                    CartaoConfig {
+                                        icone: Ph.speaker-high;
+                                        titulo: "Saída de som";
+                                        descricao: "Onde músicas e vídeos tocam.";
+                                        VerticalLayout { alignment: center; MkSelecao { width: 280px; opcoes: Rep.saidas; atual <=> Rep.saida-atual; escolhido(i, t) => { Rep.saida-escolhida(i); } } }
+                                    }
+                                    Rectangle { height: 8px; }
+                                    CartaoConfig {
+                                        icone: Ph.clock-counter-clockwise;
+                                        titulo: "Continuar vídeos de onde parou";
+                                        descricao: "Ao abrir um vídeo já começado, ele volta ao ponto em que você saiu.";
+                                        VerticalLayout { alignment: center; MkSwitch { ligado <=> root.continuar-videos; mudou(v) => { root.continuar-mudou(v); } } }
+                                    }
+                                    Rectangle { height: 8px; }
+                                    CartaoConfig {
+                                        icone: Ph.sliders-horizontal;
+                                        titulo: "Equalizador e legendas";
+                                        descricao: "Também ficam no botão de opções da barra de reprodução.";
+                                        VerticalLayout { alignment: center; MkBotao { tipo: "sec"; texto: "Abrir"; clicked => { Rep.painel = true; } } }
+                                    }
+                                    Secao { text: "Aparência"; }
+                                    CartaoConfig {
+                                        icone: Ph.palette;
+                                        titulo: "Tema";
+                                        descricao: "Paleta, cor principal e fundo vivo, iguais em todos os Apps Limpos.";
+                                        VerticalLayout { alignment: center; MkBotao { tipo: "sec"; texto: "Abrir Tema"; icone: Ph.palette; clicked => { root.navigate(8); } } }
+                                    }
+                                    Secao { text: "Privacidade"; }
+                                    CartaoConfig {
+                                        icone: Ph.shield-check;
+                                        titulo: "Tudo fica no seu computador";
+                                        descricao: "Sem telemetria, sem conexão com a internet e sem recursos de IA. Capas e informações vêm apenas dos próprios arquivos. A única função que fala com a rede da sua casa é \"Transmitir para aparelho\", e só quando você clica nela.";
+                                    }
+                                    Secao { text: "Sobre"; }
+                                    CartaoConfig {
+                                        icone: Ph.info;
+                                        titulo: "Media Player";
+                                        descricao: "Versão 0.1.0 · Som decodificado em Rust (symphonia); vídeo e formatos extras pelo Media Foundation do Windows.";
+                                    }
+                                }
+                            }
+
+                            // Detalhe de álbum / artista / playlist
+                            if root.page == 6: VerticalLayout {
+                                padding: 32px;
+                                padding-top: 16px;
+                                padding-bottom: 16px;
+                                spacing: 16px;
+                                HorizontalLayout {
+                                    alignment: start;
+                                    MkBotao {
+                                        tipo: "sec";
+                                        texto: "Voltar";
+                                        icone: Ph.arrow-left;
+                                        clicked => { root.navigate(root.detail-kind == 2 ? 4 : 1); }
+                                    }
+                                }
+                                HorizontalLayout {
+                                    spacing: 24px;
+                                    height: 180px;
+                                    Capa {
+                                        width: 180px;
+                                        source: root.detail-cover;
+                                        has-image: root.detail-has-cover;
+                                        icone: root.detail-kind == 1 ? Ph.user : root.detail-kind == 2 ? Ph.playlist : Ph.vinyl-record;
+                                        raio: root.detail-kind == 1 ? 90px : Mk.r-m;
+                                    }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        spacing: 8px;
+                                        MkEtiqueta {
+                                            tipo: "acc";
+                                            icone: root.detail-kind == 0 ? Ph.vinyl-record : root.detail-kind == 1 ? Ph.user : Ph.playlist;
+                                            texto: root.detail-kind == 0 ? "Álbum" : root.detail-kind == 1 ? "Artista" : "Playlist";
+                                        }
+                                        MkTitulo { text: root.detail-title; overflow: elide; }
+                                        Text { text: root.detail-subtitle; font-size: 15px; color: Mk.mute; }
+                                        Rectangle { height: 8px; }
+                                        HorizontalLayout {
+                                            spacing: 8px;
+                                            alignment: start;
+                                            MkBotao { tipo: "pri"; texto: "Reproduzir tudo"; icone: Ph.play; enabled: root.detail-songs.length > 0; clicked => { root.play-all(1, false); } }
+                                            MkBotao { tipo: "sec"; texto: "Embaralhar"; icone: Ph.shuffle; enabled: root.detail-songs.length > 0; clicked => { root.play-all(1, true); } }
+                                            if root.detail-kind == 2: MkBotao { tipo: "sec"; icone: Ph.pencil-simple; dica: "Renomear"; clicked => { Item.da-playlist(12); } }
+                                            if root.detail-kind == 2: MkBotao { tipo: "sec"; icone: Ph.export; dica: "Exportar (M3U8 ou M3U)"; enabled: root.detail-songs.length > 0; clicked => { root.exportar-playlist(-1); } }
+                                            if root.detail-kind == 2: MkBotao { tipo: "dng"; icone: Ph.trash; dica: "Excluir playlist"; clicked => { Item.da-playlist(14); } }
+                                        }
+                                    }
+                                }
+                                SongList {
+                                    vertical-stretch: 1;
+                                    rows: root.detail-songs;
+                                    removable: root.detail-kind == 2;
+                                    arrastavel: root.detail-kind == 2;
+                                    menu(i, x, y) => { root.abrir-ctx(1, i, x, y); }
+                                    mover(de, para) => { Item.mover(1, de, para); }
+                                    show-album: root.detail-kind != 0;
+                                    empty-text: root.detail-kind == 2 ? "Esta playlist está vazia." : "Nada aqui.";
+                                    play(i) => { root.play-song(1, i); }
+                                    enqueue(i) => { root.enqueue-song(1, i); }
+                                    add-to(i, x, y) => { root.menu-list = 1; root.menu-index = i; root.menu-x = x; root.menu-y = y; menu.show(); }
+                                    remove(i) => { root.remove-song(1, i); }
+                                }
+                            }
+
+                            // Reproduzindo agora: vídeo (conteúdo, ocupa o painel) ou capa grande
+                            if root.page == 7 && root.is-video: Rectangle {
+                                border-radius: Mk.r-l - 6px - 1px;
+                                clip: true;
+                                VideoTela {
+                                    quadro: root.video-frame;
+                                    tem: root.video-has-frame;
+                                    clicou => { root.toggle-play(); }
+                                    duplo => { root.toggle-fullscreen(); }
+                                }
+                            }
+                            if root.page == 7 && !root.is-video: Rectangle {
+                                // Fundo com a própria capa, bem apagada (conteúdo)
+                                if root.now-has-cover: Image {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    source: root.now-cover;
+                                    image-fit: cover;
+                                    opacity: 0.12;
+                                }
+                                HorizontalLayout {
+                                    padding: 48px;
+                                    spacing: 40px;
+                                    alignment: center;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Capa {
+                                            width: min(360px, root.height * 0.42);
+                                            height: self.width;
+                                            source: root.now-cover;
+                                            has-image: root.now-has-cover;
+                                            icone: Ph.music-notes;
+                                            raio: Mk.r-m;
+                                        }
+                                    }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        spacing: 8px;
+                                        width: min(480px, max(240px, root.width * 0.3));
+                                        if root.has-media: MkEtiqueta {
+                                            tipo: root.playing ? "acc" : "";
+                                            icone: root.playing ? Ph.speaker-high : Ph.pause;
+                                            texto: root.playing ? "Tocando" : "Pausado";
+                                        }
+                                        Text {
+                                            text: root.has-media ? root.now-title : "Nada em reprodução";
+                                            font-size: 36px;
+                                            font-weight: 700;
+                                            letter-spacing: -0.36px;
+                                            color: Mk.ink;
+                                            wrap: word-wrap;
+                                        }
+                                        Text { text: root.now-artist; font-size: 18px; color: Mk.mute; wrap: word-wrap; }
+                                    }
+                                }
+                            }
+
+                            // Tema
+                            if root.page == 8: MkTema { }
+
+                            // CD de áudio
+                            if root.page == 9: PaginaCd { }
+                        }
+                    }
+                }
+
+                // ------------------------------------------------ barra de transporte
+                TransportBar {
+                    has-media: root.has-media;
+                    playing: root.playing;
+                    is-video: root.is-video;
+                    now-title: root.now-title;
+                    now-artist: root.now-artist;
+                    now-cover: root.now-cover;
+                    now-has-cover: root.now-has-cover;
+                    position <=> root.position;
+                    duration: root.duration;
+                    pos-text: root.pos-text;
+                    dur-text: root.dur-text;
+                    shuffle: root.shuffle;
+                    repeat: root.repeat;
+                    volume <=> root.volume;
+                    muted: root.muted;
+                    fullscreen: root.fullscreen;
+                    seeking <=> root.seeking;
+                    seek(v) => { root.seek(v); }
+                    toggle-play => { root.toggle-play(); }
+                    next => { root.next(); }
+                    prev => { root.prev(); }
+                    toggle-shuffle => { root.toggle-shuffle(); }
+                    cycle-repeat => { root.cycle-repeat(); }
+                    volume-changed(v) => { root.volume-changed(v); }
+                    toggle-mute => { root.toggle-mute(); }
+                    toggle-fullscreen => { root.toggle-fullscreen(); }
+                    show-now-playing => { root.show-now-playing(); }
+                }
+
+                // ------------------------------------------------ barra de status (vim)
+                MkBarraStatus {
+                    modo: root.has-media && root.playing ? "TOCANDO" : "PAUSADO";
+                    contexto: root.has-media ? (root.now-artist != "" ? root.now-title + " · " + root.now-artist : root.now-title) : "nada em reprodução";
+                    estado: root.scanning ? "examinando a biblioteca" : "";
+                    estado-tipo: "warn";
+                    extras: root.has-media ? [root.pos-text + " / " + root.dur-text, "│", root.biblioteca] : [root.biblioteca];
+                    fim: root.muted ? "VOL MUDO" : "VOL " + Math.round(root.volume) + "%";
+                }
+            }
+        }
+
+        // ------------------------------------------------ tela inteira (vídeo é o conteúdo)
+        // O vídeo ocupa tudo, sem fundo vivo atrás; os controles flutuam em vidro fino e somem
+        // (com o cursor) depois de 3 s sem mexer o mouse.
+        if root.immersive: Rectangle {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+            background: Mk.bg;
+            if root.is-video: VideoTela {
+                quadro: root.video-frame;
+                tem: root.video-has-frame;
+                folga-baixo: root.controls-hidden ? 0px : 116px;
+                clicou => { root.toggle-play(); }
+                duplo => { root.toggle-fullscreen(); }
+            }
+            // Música em tela inteira: a capa e o nome.
+            if !root.is-video: TouchArea { double-clicked => { root.toggle-fullscreen(); } }
+            if !root.is-video && root.now-has-cover: Image { width: parent.width; height: parent.height; source: root.now-cover; image-fit: cover; opacity: 0.12; }
+            if !root.is-video: VerticalLayout {
+                alignment: center;
+                spacing: 16px;
+                padding-bottom: 100px;
+                HorizontalLayout { alignment: center; Capa { width: min(420px, root.height * 0.45); height: self.width; source: root.now-cover; has-image: root.now-has-cover; icone: Ph.music-notes; raio: Mk.r-m; } }
+                Text { text: root.has-media ? root.now-title : "Nada em reprodução"; font-size: 36px; font-weight: 700; color: Mk.ink; horizontal-alignment: center; overflow: elide; }
+                Text { text: root.now-artist; font-size: 18px; color: Mk.mute; horizontal-alignment: center; overflow: elide; }
+            }
+        }
+        if root.immersive && !root.controls-hidden: MkVidro {
+            x: 12px;
+            y: 12px;
+            width: parent.width - 24px;
+            height: 52px;
+            espessura: 0;
+            raio: Mk.r-l;
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 8px;
+                spacing: 8px;
+                MkIcone { nome: root.is-video ? Ph.film-strip : Ph.music-notes; peso: 1; font-size: 18px; width: 18px; }
+                Text {
+                    text: root.now-title;
+                    color: Mk.ink;
+                    font-size: 16px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+                MkBotao {
+                    y: 8px;
+                    tipo: "gh";
+                    icone: Ph.corners-in;
+                    dica: "Sair da tela inteira (Esc)";
+                    clicked => { root.toggle-fullscreen(); }
+                }
+            }
+        }
+        if root.immersive && !root.controls-hidden: MkVidro {
+            x: 12px;
+            y: parent.height - self.height - 12px;
+            width: parent.width - 24px;
+            height: 112px;
+            espessura: 0;
+            raio: Mk.r-l;
+            TransportBar {
+                has-media: root.has-media;
+                playing: root.playing;
+                is-video: root.is-video;
+                now-title: root.now-title;
+                now-artist: root.now-artist;
+                now-cover: root.now-cover;
+                now-has-cover: root.now-has-cover;
+                position <=> root.position;
+                duration: root.duration;
+                pos-text: root.pos-text;
+                dur-text: root.dur-text;
+                shuffle: root.shuffle;
+                repeat: root.repeat;
+                volume <=> root.volume;
+                muted: root.muted;
+                fullscreen: root.fullscreen;
+                seeking <=> root.seeking;
+                seek(v) => { root.seek(v); }
+                toggle-play => { root.toggle-play(); }
+                next => { root.next(); }
+                prev => { root.prev(); }
+                toggle-shuffle => { root.toggle-shuffle(); }
+                cycle-repeat => { root.cycle-repeat(); }
+                volume-changed(v) => { root.volume-changed(v); }
+                toggle-mute => { root.toggle-mute(); }
+                toggle-fullscreen => { root.toggle-fullscreen(); }
+                show-now-playing => { root.show-now-playing(); }
+            }
+        }
+
+        // ------------------------------------------------ painel de opções
+        if Rep.painel && !Rep.mini: PainelOpcoes {
+            x: parent.width - self.width - 18px;
+            y: root.immersive ? 72px : 18px;
+            height: min(620px, parent.height - self.y - (root.immersive ? 132px : 158px));
+            is-video: root.is-video;
+            has-media: root.has-media;
+            fechou => { Rep.painel = false; keys.focus(); }
+        }
+
+        MkToast {
+            x: (parent.width - self.width) / 2;
+            // No vídeo fica em cima, para não tapar a legenda.
+            y: root.page == 7 && !Rep.mini ? (root.immersive ? 84px : 24px) : parent.height - self.height - (Rep.mini ? 108px : 160px);
+            visivel: Rep.aviso-visivel;
+            icone: Rep.aviso-icone;
+            titulo: Rep.aviso;
+            texto: Rep.aviso-texto;
+        }
+
+        // Menu do item (botão direito ou "Mais opções").
+        ctx := PopupWindow {
+            x: root.ctx-x;
+            y: root.ctx-y;
+            width: 248px;
+            height: root.ctx-h;
+            close-policy: close-on-click;
+            MkVidro {
+                espessura: 1;
+                raio: Mk.r-l;
+                VerticalLayout {
+                    padding: 6px;
+                    alignment: start;
+                    for m in Item.menu: MkItemLista {
+                        height: 40px;
+                        icone: m.icone;
+                        texto: m.texto;
+                        clicked => { ctx.close(); if m.id == 3 { root.abrir-adicionar(); } else { Item.escolher(m.id); } }
+                    }
+                }
+            }
+        }
+
+        // Menu "Adicionar a" em vidro regular.
+        menu := PopupWindow {
+            x: root.menu-x - 196px;
+            y: root.menu-y + 4px;
+            width: 236px;
+            height: root.playlist-names.length * 42px + 42px + 33px + 12px;
+            close-policy: close-on-click;
+            MkVidro {
+                espessura: 1;
+                raio: Mk.r-l;
+                VerticalLayout {
+                    padding: 6px;
+                    spacing: 2px;
+                    MkGrupo { texto: "Adicionar a"; }
+                    for name[p] in root.playlist-names: MkItemLista {
+                        height: 40px;
+                        icone: Ph.playlist;
+                        texto: name;
+                        clicked => { root.add-song-to(root.menu-list, root.menu-index, p); menu.close(); }
+                    }
+                    MkItemLista {
+                        height: 40px;
+                        icone: Ph.plus;
+                        texto: "Nova playlist";
+                        clicked => { root.add-song-to(root.menu-list, root.menu-index, -1); menu.close(); }
+                    }
+                }
+            }
+        }
+
+        DialogoEditar { width: 100%; height: 100%; fechou => { keys.focus(); } }
+        DialogoPropriedades { width: 100%; height: 100%; fechou => { keys.focus(); } }
+        DialogoNome { width: 100%; height: 100%; fechou => { keys.focus(); } }
+        MkDialogo {
+            width: 100%; height: 100%;
+            aberto: Item.excluir;
+            perigo: true;
+            titulo: "Excluir a playlist \"" + Item.nome + "\"?";
+            texto: "Só a lista é excluída. As músicas e os vídeos continuam no disco.";
+            confirmar: "Excluir";
+            confirmado => { Item.excluir = false; Item.excluida(); }
+            cancelado => { Item.excluir = false; }
+            fechou => { keys.focus(); }
+        }
+    }
+}

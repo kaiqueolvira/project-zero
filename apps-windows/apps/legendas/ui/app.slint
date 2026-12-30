@@ -1,0 +1,420 @@
+import { Mk, MkPaleta, MkTom, G2, MkJanela, MkPainel, MkSolido, MkVidro, MkIcone, MkTitulo, MkSubtitulo, MkLegenda,
+    MkBotao, MkItemLista, MkRolagem, MkCampo, MkSelecao, MkSwitch, MkSlider, MkSegmento, MkNota, MkEtiqueta,
+    MkBarraStatus, MkTema, MkAnel, MkCarregando, Ph } from "mk.slint";
+export { Mk, MkPaleta, MkTom }
+
+// Estado compartilhado pelas duas janelas (o Rust escreve nas duas).
+export struct Estilo {
+    tamanho: length,
+    opacidade: float,
+    texto: color,
+    parcial: color,
+    fundo: color,
+    letra: string,   // vazia: a do tema
+    efeito: int,     // 0 nenhum, 1 contorno, 2 sombra
+}
+
+// O texto da legenda com a fonte e o efeito escolhidos.
+component Texto inherits Rectangle {
+    in property <string> text;
+    in property <Estilo> e;
+    in property <color> cor;
+    in property <int> peso: 500;
+    preferred-height: t.preferred-height;
+    min-height: t.min-height;
+    // O contorno e a sombra são do lado oposto da cor do texto, para separar do que estiver atrás.
+    property <color> oposta: 0.3 * root.cor.red + 0.59 * root.cor.green + 0.11 * root.cor.blue > 128 ? #000000 : #ffffff; // mk-ok: contorno de legenda, como no Windows
+    if root.e.efeito == 2: Text {
+        x: 2px; y: 2px; width: root.width; height: root.height;
+        text: root.text; wrap: word-wrap; font-family: root.e.letra == "" ? Mk.sans : root.e.letra; font-size: root.e.tamanho; font-weight: root.peso; color: root.oposta;
+        accessible-role: none;
+    }
+    if root.e.efeito == 1: Text {
+        width: root.width; height: root.height;
+        text: root.text; wrap: word-wrap; font-family: root.e.letra == "" ? Mk.sans : root.e.letra; font-size: root.e.tamanho; font-weight: root.peso; color: root.oposta;
+        stroke: root.oposta; stroke-width: 3px; stroke-style: center;
+        accessible-role: none;
+    }
+    t := Text {
+        width: root.width;
+        text: root.text; wrap: word-wrap; font-family: root.e.letra == "" ? Mk.sans : root.e.letra; font-size: root.e.tamanho; font-weight: root.peso; color: root.cor;
+    }
+}
+
+// A faixa das legendas.
+export component App inherits Window {
+    title: "Legendas ao Vivo";
+    icon: @image-url("../../../assets/icons/legendas.png");
+    no-frame: true;
+    always-on-top: true;
+    preferred-width: 900px;
+    preferred-height: 132px;
+    min-width: 320px;
+    min-height: 92px;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: transparent;
+
+    in property <string> prontas;
+    in property <string> parcial;
+    in property <string> aviso;          // no lugar do texto: preparando, sem som, erro...
+    in property <bool> aviso-erro;
+    in property <bool> ocupado;
+    in property <bool> pausado;
+    in property <bool> microfone;
+    in property <bool> microfone-abrindo;
+    in property <bool> solta;            // encaixada não se move nem muda de tamanho
+    in property <float> nivel;
+    in property <Estilo> estilo: { tamanho: 22px, opacidade: 0.92, texto: Mk.ink, parcial: Mk.mute, fundo: Mk.surf, letra: "", efeito: 0 };
+    callback pausar();
+    callback alternar-microfone();
+    callback abrir-ajustes();
+    callback fechar();
+    callback arrastar();
+    callback redimensionar();
+
+    fundo := Rectangle {
+        G2 { raio: root.solta ? Mk.r-l : 0px; fill: root.estilo.fundo.with-alpha(root.estilo.opacidade); }
+        if root.solta: G2 { raio: Mk.r-l; traco: 1px; fill: transparent; stroke: Mk.accent.with-alpha(0.5); }
+        if !root.solta: Rectangle { y: parent.height - 1px; height: 1px; background: Mk.accent.with-alpha(0.5); }
+    }
+    if root.solta: TouchArea {
+        mouse-cursor: move;
+        pointer-event(e) => { if e.kind == PointerEventKind.down && e.button == PointerEventButton.left { root.arrastar(); } }
+    }
+    FocusScope {
+        key-pressed(e) => {
+            if e.text == " " { root.pausar(); return accept; }
+            if e.text == Key.Escape { root.fechar(); return accept; }
+            reject
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: 20px; padding-right: 8px; padding-top: 8px; padding-bottom: 8px;
+        spacing: 12px;
+        janela := Rectangle {
+            horizontal-stretch: 1;
+            clip: true;
+            accessible-role: text;
+            accessible-label: root.aviso != "" ? root.aviso : root.prontas + " " + root.parcial;
+            // O texto cresce para baixo e a faixa mostra sempre o fim.
+            if root.aviso == "": Rectangle {
+                property <length> total: textos.preferred-height;
+                y: total <= janela.height ? (janela.height - total) / 2 : janela.height - total;
+                height: total;
+                animate y { duration: Mk.fluido; easing: ease-out; }
+                textos := VerticalLayout {
+                    width: janela.width;
+                    if root.prontas != "": Texto { text: root.prontas; e: root.estilo; cor: root.estilo.texto; }
+                    if root.parcial != "": Texto { text: root.parcial; e: root.estilo; cor: root.estilo.parcial; peso: 400; }
+                }
+            }
+            if root.aviso != "": HorizontalLayout {
+                spacing: 10px;
+                if root.ocupado: MkCarregando { }
+                if !root.ocupado: MkIcone { nome: root.aviso-erro ? Ph.warning : root.pausado ? Ph.pause : Ph.closed-captioning; font-size: 22px; width: 22px; color: root.estilo.texto; }
+                Text { text: root.aviso; wrap: word-wrap; font-size: 16px; color: root.estilo.texto; vertical-alignment: center; horizontal-stretch: 1; }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: space-between;
+            Rectangle {
+                height: 38px;
+                width: botoes.preferred-width + 8px;
+                G2 { raio: Mk.r-m; fill: Mk.surf2; }
+                G2 { raio: Mk.r-m; traco: 1px; fill: transparent; stroke: Mk.line; }
+                botoes := HorizontalLayout {
+                    x: 4px; y: 4px;
+                    height: 30px;
+                    spacing: 4px;
+                    MkBotao { tipo: "gh"; tamanho: "p"; icone: root.pausado ? Ph.play : Ph.pause; dica: root.pausado ? "Continuar" : "Pausar"; ligado: root.pausado; clicked => { root.pausar(); } }
+                    MkBotao { tipo: "gh"; tamanho: "p"; icone: root.microfone ? Ph.microphone : Ph.microphone-slash; dica: root.microfone ? "Desligar o microfone" : "Incluir o microfone"; ligado: root.microfone; carregando: root.microfone-abrindo; clicked => { root.alternar-microfone(); } }
+                    MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.gear; dica: "Ajustes"; clicked => { root.abrir-ajustes(); } }
+                    MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.x; dica: "Fechar"; clicked => { root.fechar(); } }
+                }
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: end;
+                // Volume do que está sendo ouvido, em blocos.
+                VerticalLayout {
+                    alignment: end;
+                    padding-bottom: 6px;
+                    HorizontalLayout {
+                        height: 8px;
+                        spacing: 2px;
+                        for b in 10: Rectangle { width: 6px; border-radius: 2px; background: root.nivel * 10 > b + 0.5 && !root.pausado ? Mk.accent : root.estilo.texto.with-alpha(0.18); }
+                    }
+                }
+                if root.solta: Rectangle {
+                    width: 24px; height: 24px;
+                    accessible-role: button;
+                    accessible-label: "Mudar o tamanho";
+                    MkIcone { nome: Ph.notches; font-size: 18px; color: root.estilo.texto; }
+                    TouchArea {
+                        mouse-cursor: nwse-resize;
+                        pointer-event(e) => { if e.kind == PointerEventKind.down { root.redimensionar(); } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component Secao inherits VerticalLayout {
+    in property <string> icone;
+    in property <string> titulo;
+    spacing: 12px;
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        MkIcone { nome: root.icone; font-size: 22px; }
+        Text { text: root.titulo; font-size: 18px; font-weight: 500; color: Mk.ink; vertical-alignment: center; }
+    }
+    @children
+}
+
+component Bolinha inherits Rectangle {
+    in property <color> cor;
+    in property <color> marca;
+    in property <string> nome;
+    in property <bool> escolhida;
+    callback clicked();
+    width: 44px; height: 44px;
+    accessible-role: button;
+    accessible-label: nome;
+    accessible-checked: escolhida;
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        width: 32px; height: 32px;
+        MkAnel { ligado: root.escolhida || t.has-hover || f.has-focus; cor: Mk.accent; raio: 16px; }
+        G2 { raio: 16px; fill: root.cor; }
+        G2 { raio: 16px; traco: 1px; fill: transparent; stroke: Mk.line; }
+        if root.escolhida: MkIcone { nome: Ph.check; peso: 1; font-size: 16px; color: root.marca; }
+    }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => { if e.text == Key.Return || e.text == " " { root.clicked(); return accept; } reject }
+    }
+}
+
+export struct Tinta { nome: string, cor: color, marca: color }
+
+export component Ajustes inherits Window {
+    title: "Ajustes das legendas";
+    icon: @image-url("../../../assets/icons/legendas.png");
+    preferred-width: 820px;
+    preferred-height: 640px;
+    min-width: 520px;
+    min-height: 420px;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: Mk.base;
+
+    in-out property <int> pagina: 0;
+    in-out property <int> lugar: 0;               // 0 topo, 1 embaixo, 2 solta
+    in-out property <bool> computador: true;
+    in-out property <bool> microfone;
+    in property <[string]> idiomas;
+    in-out property <int> idioma: 0;
+    in property <string> motor;
+    in property <string> motor-aviso;             // por que faltam idiomas
+    in-out property <bool> local;                 // português pelo modelo local
+    in property <string> local-falta;             // por que o modelo não está disponível
+    in-out property <bool> filtro: true;
+    in-out property <float> tamanho: 22;
+    in-out property <float> opacidade: 92;
+    in-out property <float> opacidade-texto: 100;
+    in property <[string]> letras;
+    in-out property <int> letra;
+    in-out property <int> efeito;
+    in property <bool> tem-texto;
+    in property <string> salvo;
+    in property <bool> salvo-ok;
+    callback pronto(int);
+    callback salvar-texto();
+    in property <[Tinta]> tintas-texto;
+    in property <[Tinta]> tintas-fundo;
+    in-out property <int> tinta-texto: 0;
+    in-out property <int> tinta-fundo: 0;
+    in-out property <bool> atalho-ligado;
+    in-out property <string> atalho: "Ctrl+Alt+L";
+    in property <string> atalho-erro;
+    in property <string> estado: "ouvindo";
+    in property <string> estado-tipo: "ok";
+    in property <Estilo> estilo: { tamanho: 22px, opacidade: 0.92, texto: Mk.ink, parcial: Mk.mute, fundo: Mk.surf, letra: "", efeito: 0 };
+    callback mudou();
+    callback mudou-idioma();
+    callback mudou-local(bool);
+    callback mudou-atalho(string);
+    callback limpar();
+
+    MkJanela {
+        VerticalLayout {
+            padding: 6px;
+            spacing: 6px;
+            HorizontalLayout {
+                spacing: 6px;
+                VerticalLayout {
+                    width: root.width < 640px ? 56px : 190px;
+                    padding-top: 6px;
+                    spacing: 2px;
+                    alignment: start;
+                    for i[n] in [{ icone: Ph.closed-captioning, texto: "Legendas" }, { icone: Ph.text-aa, texto: "Aparência" }, { icone: Ph.shield-check, texto: "Privacidade" }, { icone: Ph.palette, texto: "Tema" }]: MkItemLista {
+                        icone: i.icone;
+                        texto: root.width < 640px ? "" : i.texto;
+                        accessible-label: i.texto;
+                        selecionado: root.pagina == n;
+                        clicked => { root.pagina = n; }
+                    }
+                }
+                MkPainel {
+                    clip: true;
+                    if root.pagina == 0: MkRolagem {
+                        VerticalLayout {
+                            width: parent.width;
+                            padding: 24px;
+                            spacing: 28px;
+                            alignment: start;
+                            MkTitulo { text: "Legendas"; }
+                            Secao {
+                                icone: Ph.speaker-high;
+                                titulo: "O que ouvir";
+                                MkSwitch { texto: "Som do computador"; ligado <=> root.computador; mudou => { root.mudou(); } }
+                                MkSwitch { texto: "Microfone"; ligado <=> root.microfone; mudou => { root.mudou(); } }
+                            }
+                            Secao {
+                                icone: Ph.globe;
+                                titulo: "Idioma falado";
+                                MkSwitch { texto: "Português (modelo local)"; ligado <=> root.local; enabled: root.local-falta == "" || root.local; mudou(v) => { root.mudou-local(v); } }
+                                if root.local-falta != "": MkNota { tipo: "warn"; titulo: "Modelo indisponível"; texto: root.local-falta; }
+                                if root.local-falta == "": Text { text: "Um modelo de IA (Whisper) que roda só neste computador: sem rede, e sem gravar som nem texto. A legenda chega uns 3 segundos depois da fala, e bem mais com o computador ocupado. Ligado, usa uns 400 MB de memória e bastante processador. Pode errar palavras, principalmente com barulho."; font-size: 13px; color: Mk.mute; wrap: word-wrap; }
+                                if root.idiomas.length > 0 && !root.local: Text { text: "Reconhecedor do Windows"; font-size: 15px; color: Mk.ink; }
+                                if root.idiomas.length > 0 && !root.local: MkSelecao { max-width: 420px; opcoes: root.idiomas; atual <=> root.idioma; escolhido => { root.mudou-idioma(); } }
+                                if root.motor != "" && !root.local: Text { text: root.motor; font-size: 13px; color: Mk.mute; wrap: word-wrap; }
+                                if root.motor-aviso != "" && !root.local: MkNota { tipo: "warn"; titulo: "Idiomas que faltam"; texto: root.motor-aviso; }
+                            }
+                            Secao {
+                                icone: Ph.app-window;
+                                titulo: "Lugar na tela";
+                                MkSegmento {
+                                    max-width: 420px;
+                                    opcoes: [{ icone: Ph.arrow-line-up, texto: "Em cima" }, { icone: Ph.arrow-line-down, texto: "Embaixo" }, { icone: Ph.app-window, texto: "Solta" }];
+                                    atual <=> root.lugar;
+                                    escolhido => { root.mudou(); }
+                                }
+                                Text { text: root.lugar == 2 ? "Arraste a faixa para mover e o canto para mudar o tamanho." : "As outras janelas se ajeitam para não ficar atrás da faixa."; font-size: 13px; color: Mk.mute; wrap: word-wrap; }
+                            }
+                            Secao {
+                                icone: Ph.eye-slash;
+                                titulo: "Conteúdo";
+                                MkSwitch { texto: "Esconder palavrões"; ligado <=> root.filtro; mudou => { root.mudou(); } }
+                                HorizontalLayout {
+                                    alignment: start; spacing: 8px;
+                                    MkBotao { tipo: "sec"; icone: Ph.eraser; texto: "Limpar a faixa"; clicked => { root.limpar(); } }
+                                    MkBotao { tipo: "sec"; icone: Ph.floppy-disk; texto: "Salvar o texto…"; enabled: root.tem-texto; clicked => { root.salvar-texto(); } }
+                                }
+                                if root.salvo != "": MkNota { tipo: root.salvo-ok ? "ok" : "err"; texto: root.salvo; }
+                                Text { text: "O texto só vai para um arquivo quando você clica em salvar."; font-size: 13px; color: Mk.mute; wrap: word-wrap; }
+                            }
+                            Secao {
+                                icone: Ph.keyboard;
+                                titulo: "Atalho";
+                                MkSwitch { texto: "Mostrar e esconder com um atalho"; ligado <=> root.atalho-ligado; mudou => { root.mudou-atalho(campo-atalho.texto); } }
+                                campo-atalho := MkCampo {
+                                    max-width: 260px;
+                                    enabled: root.atalho-ligado;
+                                    terminal: true;
+                                    rotulo: "Atalho (Enter para usar)";
+                                    texto: root.atalho;
+                                    erro: root.atalho-erro;
+                                    aceito(t) => { root.mudou-atalho(t); }
+                                }
+                            }
+                        }
+                    }
+                    if root.pagina == 1: MkRolagem {
+                        VerticalLayout {
+                            width: parent.width;
+                            padding: 24px;
+                            spacing: 28px;
+                            alignment: start;
+                            MkTitulo { text: "Aparência"; }
+                            Rectangle {
+                                height: max(96px, amostra.preferred-height + 32px);
+                                clip: true;
+                                G2 { raio: Mk.r-m; fill: Mk.surf2; }
+                                Rectangle { x: 0; width: parent.width / 2; background: Mk.accent.with-alpha(0.35); border-top-left-radius: Mk.r-m; border-bottom-left-radius: Mk.r-m; }
+                                G2 { raio: Mk.r-m; fill: root.estilo.fundo.with-alpha(root.estilo.opacidade); }
+                                G2 { raio: Mk.r-m; traco: 1px; fill: transparent; stroke: Mk.line; }
+                                amostra := VerticalLayout {
+                                    padding: 16px;
+                                    alignment: center;
+                                    Texto { text: "Este é um exemplo da legenda."; e: root.estilo; cor: root.estilo.texto; }
+                                    Texto { text: "e o que ainda está sendo ouvido"; e: root.estilo; cor: root.estilo.parcial; peso: 400; }
+                                }
+                            }
+                            Secao {
+                                icone: Ph.swatches;
+                                titulo: "Estilos prontos";
+                                Rectangle {
+                                    height: ceil(5 / self.cabem) * 40px;
+                                    property <int> cabem: max(1, floor(self.width / 158px));
+                                    for n[i] in ["Do tema", "Branco no preto", "Preto no branco", "Amarelo no azul", "Letra grande"]: MkBotao {
+                                        x: mod(i, parent.cabem) * 158px; y: floor(i / parent.cabem) * 40px;
+                                        tipo: "sec"; texto: n; clicked => { root.pronto(i); }
+                                    }
+                                }
+                            }
+                            MkSelecao { max-width: 420px; rotulo: "Fonte"; opcoes: root.letras; atual <=> root.letra; escolhido => { root.mudou(); } }
+                            MkSlider { nome: "Tamanho do texto"; minimo: 14; maximo: 64; valor <=> root.tamanho; valor-texto: round(root.tamanho) + " px"; mudou => { root.mudou(); } }
+                            Secao {
+                                icone: Ph.text-aa;
+                                titulo: "Cor do texto";
+                                HorizontalLayout { spacing: 0px; alignment: start; for t[i] in root.tintas-texto: Bolinha { nome: t.nome; cor: t.cor; marca: t.marca; escolhida: root.tinta-texto == i; clicked => { root.tinta-texto = i; root.mudou(); } } }
+                            }
+                            MkSlider { nome: "Opacidade do texto"; minimo: 40; maximo: 100; valor <=> root.opacidade-texto; valor-texto: round(root.opacidade-texto) + "%"; mudou => { root.mudou(); } }
+                            Secao {
+                                icone: Ph.text-t;
+                                titulo: "Efeito do texto";
+                                MkSegmento {
+                                    max-width: 420px;
+                                    opcoes: [{ icone: "", texto: "Nenhum" }, { icone: "", texto: "Contorno" }, { icone: "", texto: "Sombra" }];
+                                    atual <=> root.efeito;
+                                    escolhido => { root.mudou(); }
+                                }
+                            }
+                            Secao {
+                                icone: Ph.paint-bucket;
+                                titulo: "Cor do fundo";
+                                HorizontalLayout { spacing: 0px; alignment: start; for t[i] in root.tintas-fundo: Bolinha { nome: t.nome; cor: t.cor; marca: t.marca; escolhida: root.tinta-fundo == i; clicked => { root.tinta-fundo = i; root.mudou(); } } }
+                            }
+                            MkSlider { nome: "Opacidade do fundo"; minimo: 20; maximo: 100; valor <=> root.opacidade; valor-texto: round(root.opacidade) + "%"; mudou => { root.mudou(); } }
+                        }
+                    }
+                    if root.pagina == 2: MkRolagem {
+                        VerticalLayout {
+                            width: parent.width;
+                            padding: 24px;
+                            spacing: 20px;
+                            alignment: start;
+                            MkTitulo { text: "Privacidade"; }
+                            MkNota { tipo: "ok"; titulo: "Nada do que é ouvido vai sozinho para o disco"; texto: "O som e o texto passam só pela memória e somem ao fechar. O app guarda apenas estes ajustes. O texto só vira arquivo se você clicar em salvar."; }
+                            MkNota { texto: "O reconhecimento roda neste computador, com o reconhecedor que já vem no Windows ou, se você ligar, com o modelo de IA local para português. Não há rede, nuvem nem tradução, e o app nunca baixa nada."; }
+                            MkNota { texto: "O aprendizado do reconhecedor fica desligado: ele não guarda nada do que ouve. Na primeira vez, o Windows cria no registro um perfil de fala vazio."; }
+                            MkNota { texto: "O microfone só abre quando você liga. Ao pausar, o som deixa de ser ouvido."; }
+                        }
+                    }
+                    if root.pagina == 3: MkTema { }
+                }
+            }
+            MkBarraStatus {
+                modo: root.pagina == 0 ? "LEGENDAS" : root.pagina == 1 ? "APARÊNCIA" : root.pagina == 2 ? "PRIVACIDADE" : "TEMA";
+                contexto: "texto só na memória";
+                estado: root.estado;
+                estado-tipo: root.estado-tipo;
+            }
+        }
+    }
+}

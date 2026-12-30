@@ -1,0 +1,508 @@
+import { Mk, MkPaleta, MkTom, MkJanela, MkPainel, MkIcone, MkLegenda, MkSubtitulo, MkBotao, MkRolagem, MkSwitch, MkSlider, MkSegmento, MkSelecao, MkNota, MkAbas, MkBarraStatus, MkTema, MkAnel, G2, Ph } from "mk.slint";
+export { Mk, MkPaleta, MkTom }
+
+export struct TeclaUi {
+    x: float,      // em teclas
+    y: float,      // em linhas
+    w: float,
+    h: float,
+    texto: string,
+    cima: string,  // com Shift
+    altgr: string,
+    icone: int,    // ver `icone-de`
+    papel: int,    // 0 escreve, 1 especial, 2 ação do teclado
+    rotulo: string, // para leitor de tela
+    ligada: bool,  // modificador preso, trava ligada, modo ativo
+    apertada: bool,
+    morta: bool,
+    mira: bool,    // varredura
+}
+
+export struct EmojiUi { figura: image, nome: string }
+
+// Botão pequeno da faixa de cima; também se escolhe parando o mouse.
+component BotaoFaixa inherits Rectangle {
+    in property <string> icone;
+    in property <string> nome;
+    in property <bool> ligado;
+    in property <bool> mira;
+    in property <float> progresso;
+    callback escolhido();
+    callback pairou(bool);
+    width: 30px; height: 30px;
+    b := MkBotao {
+        tipo: root.ligado || root.mira ? "sec" : "gh"; tamanho: "p"; icone: root.icone; ligado: root.ligado || root.mira;
+        accessible-label: root.nome; dica: root.nome;
+        clicked => { root.escolhido(); }
+        changed has-hover => { root.pairou(self.has-hover); }
+    }
+    if root.mira: G2 { raio: Mk.r-s; traco: 2px; fill: transparent; stroke: Mk.accent; }
+    if root.progresso > 0: Rectangle { x: 3px; y: parent.height - 4px; height: 3px; width: (parent.width - 6px) * root.progresso; border-radius: 1.5px; background: Mk.accent; }
+}
+
+component EmojiVisual inherits Rectangle {
+    in property <EmojiUi> e;
+    in property <bool> mira;
+    in property <float> progresso;
+    callback escolhido();
+    callback pairou(bool);
+    accessible-role: button;
+    accessible-label: e.nome;
+    accessible-action-default => { root.escolhido(); }
+    if t.has-hover || root.mira: G2 { raio: Mk.r-s; fill: root.mira ? Mk.accent.with-alpha(0.34) : Mk.ink.with-alpha(0.12); }
+    Image { source: root.e.figura; width: min(parent.width, parent.height) - 10px; height: self.width; image-fit: contain; }
+    if root.progresso > 0: Rectangle { x: 3px; y: parent.height - 4px; height: 3px; width: (parent.width - 6px) * root.progresso; border-radius: 1.5px; background: Mk.accent; }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.escolhido(); } changed has-hover => { root.pairou(self.has-hover); } }
+}
+
+component TeclaVisual inherits Rectangle {
+    in property <TeclaUi> t;
+    in property <float> progresso; // espera do modo passar o mouse, 0 a 1
+    callback desceu();
+    callback subiu();
+    callback pairou(bool);
+    property <bool> baixa: t.apertada || toque.pressed;
+    property <length> raio: min(Mk.r-m, self.height / 5);
+    property <length> letra: clamp(min(self.height * 0.40, self.width * 0.42), 12px, 30px);
+    property <length> nome: clamp(min(self.height * 0.30, self.width * 0.27), 9px, 17px);
+    property <color> frente: t.ligada && t.papel != 0 ? Mk.accent-texto : Mk.ink;
+    accessible-role: button;
+    accessible-label: t.rotulo;
+    accessible-checked: t.ligada;
+    accessible-action-default => { root.desceu(); root.subiu(); }
+
+    corpo := Rectangle {
+        x: (root.width - self.width) / 2; y: (root.height - self.height) / 2;
+        width: root.baixa ? root.width * 0.96 : root.width;
+        height: root.baixa ? root.height * 0.96 : root.height;
+        G2 {
+            raio: root.raio;
+            fill: root.t.mira ? Mk.accent.with-alpha(0.34)
+                : root.baixa ? Mk.accent.with-alpha(0.30)
+                : root.t.ligada ? Mk.accent.with-alpha(0.18)
+                : toque.has-hover ? Mk.ink.with-alpha(0.16)
+                : root.t.papel == 0 ? Mk.ink.with-alpha(0.09)
+                : Mk.ink.with-alpha(0.05);
+        }
+        G2 {
+            raio: root.raio; traco: root.t.mira ? 2px : 1px; fill: transparent;
+            stroke: root.t.mira || root.t.ligada ? Mk.accent : Mk.line;
+        }
+        if root.progresso > 0: Rectangle {
+            x: root.raio / 2; y: parent.height - 5px;
+            width: (parent.width - root.raio) * root.progresso; height: 3px;
+            border-radius: 1.5px;
+            background: Mk.accent;
+        }
+        if root.t.icone > 0: MkIcone {
+            nome: root.t.icone == 1 ? Ph.backspace : root.t.icone == 2 ? Ph.arrow-elbow-down-left : root.t.icone == 3 ? Ph.arrow-fat-up
+                : root.t.icone == 4 ? Ph.windows-logo : root.t.icone == 5 ? Ph.list : root.t.icone == 6 ? Ph.arrow-up
+                : root.t.icone == 7 ? Ph.arrow-down : root.t.icone == 8 ? Ph.arrow-left : root.t.icone == 9 ? Ph.arrow-right
+                : root.t.icone == 10 ? Ph.compass : root.t.icone == 11 ? Ph.arrow-line-up : root.t.icone == 12 ? Ph.arrow-line-down
+                : root.t.icone == 13 ? Ph.square-half-bottom : root.t.icone == 14 ? Ph.eye-slash : root.t.icone == 15 ? Ph.numpad
+                : root.t.icone == 16 ? Ph.gear : Ph.keyboard;
+            peso: root.t.ligada ? 2 : 0;
+            font-size: clamp(min(root.height * 0.42, root.width * 0.46), 14px, 28px);
+            color: root.frente;
+        }
+        if root.t.icone == 0 && root.t.papel == 0: Text {
+            // Com o sinal do Shift em cima, a letra desce um pouco.
+            y: root.t.cima != "" ? root.height * 0.14 : 0px;
+            x: root.t.altgr != "" ? -root.width * 0.08 : 0px;
+            width: parent.width; height: parent.height;
+            text: root.t.texto;
+            font-family: Mk.sans;
+            font-size: root.t.cima != "" ? root.letra * 0.86 : root.letra;
+            font-weight: root.t.ligada ? 700 : 500;
+            color: root.t.morta ? Mk.accent-texto : root.frente;
+            horizontal-alignment: center; vertical-alignment: center;
+        }
+        if root.t.cima != "": Text {
+            y: root.height * 0.07; width: parent.width;
+            x: root.t.altgr != "" ? -root.width * 0.08 : 0px;
+            text: root.t.cima;
+            font-family: Mk.sans; font-size: max(10px, root.letra * 0.62); font-weight: 500;
+            color: root.t.morta ? Mk.accent-texto : Mk.mute;
+            horizontal-alignment: center;
+        }
+        if root.t.altgr != "": Text {
+            x: parent.width - self.width - max(3px, root.width * 0.09); y: parent.height - self.height - root.height * 0.08;
+            text: root.t.altgr;
+            font-family: Mk.sans; font-size: max(10px, root.letra * 0.55); font-weight: 500;
+            color: Mk.acc-ink;
+        }
+        if root.t.icone == 0 && root.t.papel != 0: Text {
+            width: parent.width; height: parent.height;
+            text: root.t.texto;
+            font-family: Mk.sans; font-size: root.t.texto.character-count == 1 ? root.letra : root.nome;
+            font-weight: root.t.ligada ? 700 : 500;
+            color: root.frente;
+            horizontal-alignment: center; vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    toque := TouchArea {
+        mouse-cursor: pointer;
+        pointer-event(e) => {
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.down { root.desceu(); }
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.up) || e.kind == PointerEventKind.cancel { root.subiu(); }
+        }
+        changed has-hover => { root.pairou(self.has-hover); }
+    }
+}
+
+export component App inherits Window {
+    title: "Teclado Virtual";
+    icon: @image-url("../../../assets/icons/teclado-virtual.png");
+    preferred-width: 1060px;
+    preferred-height: 360px;
+    in property <bool> estreito; // teclado de uma mão
+    min-width: root.estreito ? 320px : 520px;
+    min-height: 210px;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: Mk.base;
+
+    in property <[TeclaUi]> teclas;
+    in property <float> largura: 18.75; // em teclas
+    in property <int> linhas: 5;
+    in property <bool> prever: true;
+    in property <[string]> sugestoes;
+    in property <int> mira-sugestao: -1;
+    in property <string> recado;       // na faixa das sugestões, quando não há nenhuma
+    in property <int> pairada: -1;     // 1000+ são as sugestões
+    in property <float> progresso;
+    in property <bool> clique-dispara; // varredura: clicar em qualquer lugar escolhe
+    in property <string> modo: "NORMAL";
+    in property <string> layout;
+    in property <string> estado;
+    in property <string> estado-tipo;
+    in property <[string]> travas;
+    in property <string> fim;
+
+    callback desceu(int);
+    callback subiu();
+    callback pairou(int, bool);
+    callback sugestao(int);
+    in property <bool> troca-layout;
+    in property <int> painel; // 0 fechado, 1 grade de emojis, 2 busca
+    in property <int> grupo;
+    in property <string> busca;
+    in property <[EmojiUi]> emojis;
+    out property <int> cabem: floor((root.width - 190px) / 36px);
+    callback botao(int);
+    callback emoji(int);
+    callback disparo();
+    callback tecla-fisica(string) -> bool;
+
+    MkJanela {
+        margem: 4px;
+        VerticalLayout {
+            padding: 6px;
+            spacing: 4px;
+            HorizontalLayout {
+                height: 34px;
+                spacing: 4px;
+                if root.painel == 1: HorizontalLayout {
+                    horizontal-stretch: 1; alignment: start; padding-top: 2px; spacing: 2px;
+                    for g[i] in [{ i: Ph.clock, n: "Usados há pouco" }, { i: Ph.smiley, n: "Rostos" }, { i: Ph.hand-waving, n: "Gente" }, { i: Ph.leaf, n: "Natureza" }, { i: Ph.hamburger, n: "Comida" }, { i: Ph.airplane-tilt, n: "Lugares" }, { i: Ph.lightbulb, n: "Coisas" }, { i: Ph.heart, n: "Símbolos" }]: BotaoFaixa {
+                        icone: g.i; nome: g.n; ligado: root.grupo == i;
+                        progresso: root.pairada == 3001 + i ? root.progresso : 0;
+                        escolhido => { root.botao(3001 + i); }
+                        pairou(v) => { root.pairou(3001 + i, v); }
+                    }
+                }
+                if root.painel == 2: HorizontalLayout {
+                    horizontal-stretch: 1; alignment: start; spacing: 2px;
+                    Text {
+                        width: 132px;
+                        text: root.busca == "" ? "› buscar emoji" : "› " + root.busca + "▏";
+                        font-family: Mk.mono; font-size: 13px; color: root.busca == "" ? Mk.mute : Mk.ink;
+                        vertical-alignment: center; overflow: elide;
+                        accessible-role: text; accessible-label: "Busca de emoji: " + root.busca;
+                    }
+                    if root.emojis.length == 0: Text { text: "nenhum"; font-family: Mk.mono; font-size: 13px; color: Mk.mute; vertical-alignment: center; }
+                    for e[i] in root.emojis: EmojiVisual {
+                        width: 34px; e: e;
+                        mira: root.mira-sugestao == i || root.mira-sugestao == 1000;
+                        progresso: root.pairada == 2000 + i ? root.progresso : 0;
+                        escolhido => { root.emoji(i); }
+                        pairou(v) => { root.pairou(2000 + i, v); }
+                    }
+                }
+                if root.painel == 0 && root.sugestoes.length == 0: Text {
+                    horizontal-stretch: 1;
+                    text: "› " + root.recado;
+                    font-family: Mk.mono; font-size: 13px; color: Mk.mute;
+                    vertical-alignment: center; overflow: elide;
+                }
+                for s[i] in root.painel == 0 ? root.sugestoes : []: Rectangle {
+                    horizontal-stretch: 1;
+                    preferred-width: 0px;
+                    accessible-role: button;
+                    accessible-label: s;
+                    accessible-action-default => { root.sugestao(i); }
+                    property <bool> mira: root.mira-sugestao == i || root.mira-sugestao == 1000;
+                    G2 { raio: Mk.r-s; fill: parent.mira ? Mk.accent.with-alpha(0.34) : ts.has-hover ? Mk.ink.with-alpha(0.16) : Mk.ink.with-alpha(0.09); }
+                    G2 { raio: Mk.r-s; traco: 1px; fill: transparent; stroke: parent.mira ? Mk.accent : Mk.line; }
+                    Text { text: s; font-family: Mk.sans; font-size: 15px; font-weight: 500; color: Mk.ink; horizontal-alignment: center; vertical-alignment: center; overflow: elide; width: parent.width - 12px; }
+                    if root.pairada == 1000 + i: Rectangle { x: 4px; y: parent.height - 5px; height: 3px; width: (parent.width - 8px) * root.progresso; border-radius: 1.5px; background: Mk.accent; }
+                    ts := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.sugestao(i); }
+                        changed has-hover => { root.pairou(1000 + i, self.has-hover); }
+                    }
+                }
+                HorizontalLayout {
+                    padding-top: 2px; spacing: 2px;
+                    horizontal-stretch: 0;
+                    for b in [
+                        { n: 3103, i: Ph.globe, t: "Trocar o layout do teclado", v: root.troca-layout && root.painel == 0 },
+                        { n: 3100, i: Ph.magnifying-glass, t: "Buscar emoji", v: root.painel == 1 },
+                        { n: 3101, i: Ph.backspace, t: "Apagar", v: root.painel == 1 },
+                        { n: 3000, i: root.painel == 0 ? Ph.smiley : Ph.keyboard, t: root.painel == 0 ? "Emojis" : "Voltar às teclas", v: true },
+                        { n: 3102, i: Ph.gear, t: "Opções", v: root.painel == 0 },
+                    ]: Rectangle {
+                        width: b.v ? 30px : 0px; height: 30px;
+                        if b.v: BotaoFaixa {
+                            icone: b.i; nome: b.t;
+                            mira: b.n == 3000 && (root.mira-sugestao == 1000 || root.mira-sugestao == (root.painel == 2 ? root.emojis.length : root.sugestoes.length));
+                            progresso: root.pairada == b.n ? root.progresso : 0;
+                            escolhido => { root.botao(b.n); }
+                            pairou(v) => { root.pairou(b.n, v); }
+                        }
+                    }
+                }
+            }
+            if root.painel == 1: MkPainel {
+                vertical-stretch: 1;
+                if root.emojis.length == 0: Text { text: "Os emojis que você usar aparecem aqui."; font-family: Mk.sans; font-size: 14px; color: Mk.mute; wrap: word-wrap; horizontal-alignment: center; vertical-alignment: center; }
+                MkRolagem {
+                    grade := Rectangle {
+                        property <int> colunas: max(1, floor(self.width / 46px));
+                        property <length> passo: self.width / self.colunas;
+                        width: parent.width;
+                        height: ceil(root.emojis.length / self.colunas) * 46px + 8px;
+                        for e[i] in root.emojis: EmojiVisual {
+                            x: mod(i, grade.colunas) * grade.passo + 1px; y: floor(i / grade.colunas) * 46px + 4px;
+                            width: grade.passo - 2px; height: 44px;
+                            e: e;
+                            progresso: root.pairada == 2000 + i ? root.progresso : 0;
+                            escolhido => { root.emoji(i); }
+                            pairou(v) => { root.pairou(2000 + i, v); }
+                        }
+                    }
+                }
+            }
+            if root.painel != 1: MkPainel {
+                vertical-stretch: 1;
+                campo := Rectangle {
+                    x: 5px; y: 5px; width: parent.width - 10px; height: parent.height - 10px;
+                    property <length> un: self.width / root.largura;
+                    property <length> al: self.height / root.linhas;
+                    for t[i] in root.teclas: TeclaVisual {
+                        x: t.x * campo.un + 1.5px;
+                        y: t.y * campo.al + 1.5px;
+                        width: t.w * campo.un - 3px;
+                        height: t.h * campo.al - 3px;
+                        t: t;
+                        progresso: root.pairada == i ? root.progresso : 0;
+                        desceu => { root.desceu(i); }
+                        subiu => { root.subiu(); }
+                        pairou(v) => { root.pairou(i, v); }
+                    }
+                    if root.clique-dispara: TouchArea { mouse-cursor: pointer; clicked => { root.disparo(); } }
+                }
+            }
+            if root.height > 250px: MkBarraStatus {
+                modo: root.modo;
+                contexto: root.layout;
+                estado: root.estado;
+                estado-tipo: root.estado-tipo;
+                extras: root.travas;
+                fim: root.fim;
+            }
+        }
+        // Só recebe teclas quando a própria janela tem foco (o que não acontece no uso normal).
+        FocusScope {
+            width: 0px; height: 0px;
+            init => { self.focus(); }
+            key-pressed(e) => { if root.tecla-fisica(e.text) { return accept; } reject }
+        }
+    }
+}
+
+component Bloco inherits VerticalLayout {
+    in property <string> icone;
+    in property <string> titulo;
+    spacing: 10px;
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        MkIcone { nome: root.icone; font-size: 22px; }
+        MkSubtitulo { text: root.titulo; vertical-alignment: center; }
+    }
+    @children
+}
+
+export component Opcoes inherits Window {
+    title: "Opções do Teclado Virtual";
+    icon: @image-url("../../../assets/icons/teclado-virtual.png");
+    preferred-width: 560px;
+    preferred-height: 640px;
+    min-width: 400px;
+    min-height: 380px;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: Mk.base;
+
+    in-out property <int> aba;
+    in-out property <bool> som;
+    in-out property <bool> numerico;
+    in-out property <int> modo;
+    in-out property <float> pausa: 1;
+    in-out property <float> varrer: 1;
+    in property <[string]> gatilhos;
+    in-out property <int> gatilho;
+    in-out property <bool> gatilho-clique;
+    in property <[string]> controles;
+    in-out property <int> controle;
+    in-out property <int> desenho;
+    in-out property <float> tamanho: 100;
+    in-out property <bool> prever;
+    in-out property <bool> espaco;
+    in-out property <bool> aprender;
+    in-out property <bool> iniciar;
+    in property <bool> admin;
+    in property <int> palavras;
+    in property <string> aviso;
+    in property <string> aviso-tipo;
+    callback mudou();
+    callback mudar-iniciar(bool);
+    callback apagar-palavras();
+    callback reabrir-admin();
+    callback fechar();
+
+    MkJanela {
+        VerticalLayout {
+            padding: 6px;
+            spacing: 6px;
+            MkAbas {
+                opcoes: [{ icone: Ph.keyboard, texto: "Teclado" }, { icone: Ph.text-aa, texto: "Previsão" }, { icone: Ph.palette, texto: "Tema" }];
+                atual <=> root.aba;
+            }
+            MkPainel {
+                vertical-stretch: 1;
+                if root.aba == 0: MkRolagem {
+                    VerticalLayout {
+                        width: parent.width;
+                        padding: 20px;
+                        spacing: 20px;
+                        alignment: start;
+                        Bloco {
+                            icone: Ph.keyboard;
+                            titulo: "Teclas";
+                            MkSelecao {
+                                rotulo: "Desenho";
+                                opcoes: ["Completo", "Toque", "Uma mão, à esquerda", "Uma mão, à direita", "Dividido"];
+                                atual <=> root.desenho;
+                                escolhido => { root.mudou(); }
+                            }
+                            MkSlider {
+                                nome: "Tamanho"; valor-texto: round(root.tamanho) + "%";
+                                minimo: 70; maximo: 140; valor <=> root.tamanho;
+                                soltou => { root.mudou(); }
+                            }
+                            MkSwitch { texto: "Som ao clicar"; ligado <=> root.som; mudou => { root.mudou(); } }
+                            MkSwitch { texto: "Mostrar o teclado numérico"; enabled: root.desenho == 0; ligado <=> root.numerico; mudou => { root.mudou(); } }
+                        }
+                        Bloco {
+                            icone: Ph.cursor-click;
+                            titulo: "Como usar";
+                            MkSegmento {
+                                opcoes: [{ icone: "", texto: "Clicar" }, { icone: "", texto: "Passar o mouse" }, { icone: "", texto: "Varrer" }];
+                                atual <=> root.modo;
+                                escolhido => { root.mudou(); }
+                            }
+                            if root.modo == 0: MkLegenda { text: "Clique nas teclas. Segurar repete."; wrap: word-wrap; }
+                            if root.modo == 1: MkLegenda { text: "Pare o mouse em cima da tecla até a barra encher."; wrap: word-wrap; }
+                            if root.modo == 1: MkSlider {
+                                nome: "Espera"; valor-texto: round(root.pausa * 10) / 10 + " s";
+                                minimo: 0.5; maximo: 3; valor <=> root.pausa;
+                                soltou => { root.mudou(); }
+                            }
+                            if root.modo == 2: MkLegenda { text: "O destaque passa pelas linhas; dispare para escolher a linha e, de novo, para escolher a tecla."; wrap: word-wrap; }
+                            if root.modo == 2: MkSlider {
+                                nome: "Velocidade"; valor-texto: round(root.varrer * 10) / 10 + " s";
+                                minimo: 0.5; maximo: 3; valor <=> root.varrer;
+                                soltou => { root.mudou(); }
+                            }
+                            if root.modo == 2: MkSelecao {
+                                rotulo: "Tecla que dispara";
+                                opcoes: root.gatilhos;
+                                atual <=> root.gatilho;
+                                escolhido => { root.mudou(); }
+                            }
+                            if root.modo == 2: MkSelecao {
+                                rotulo: "Botão do controle de jogo que dispara";
+                                opcoes: root.controles;
+                                atual <=> root.controle;
+                                escolhido => { root.mudou(); }
+                            }
+                            if root.modo == 2: MkLegenda { text: "Vale para controles do tipo Xbox (XInput)."; wrap: word-wrap; }
+                            if root.modo == 2: MkSwitch { texto: "Clicar nas teclas também dispara"; ligado <=> root.gatilho-clique; mudou => { root.mudou(); } }
+                        }
+                        Bloco {
+                            icone: Ph.windows-logo;
+                            titulo: "Windows";
+                            MkSwitch { texto: "Abrir quando eu entrar no Windows"; ligado <=> root.iniciar; mudou(v) => { root.mudar-iniciar(v); } }
+                            if !root.admin: MkLegenda {
+                                text: "O Windows não deixa um programa comum teclar em janelas abertas como administrador. Para isso, reabra o teclado como administrador.";
+                                wrap: word-wrap;
+                            }
+                            if !root.admin: HorizontalLayout {
+                                alignment: start;
+                                MkBotao { tipo: "sec"; icone: Ph.shield-check; texto: "Reabrir como administrador"; clicked => { root.reabrir-admin(); } }
+                            }
+                        }
+                        if root.aviso != "": MkNota { tipo: root.aviso-tipo; titulo: root.aviso; }
+                    }
+                }
+                if root.aba == 1: MkRolagem {
+                    VerticalLayout {
+                        width: parent.width;
+                        padding: 20px;
+                        spacing: 20px;
+                        alignment: start;
+                        Bloco {
+                            icone: Ph.text-aa;
+                            titulo: "Previsão de texto";
+                            MkSwitch { texto: "Sugerir palavras"; ligado <=> root.prever; mudou => { root.mudou(); } }
+                            MkSwitch { texto: "Pôr espaço depois da palavra escolhida"; enabled: root.prever; ligado <=> root.espaco; mudou => { root.mudou(); } }
+                        }
+                        Bloco {
+                            icone: Ph.brain;
+                            titulo: "Minhas palavras";
+                            MkSwitch { texto: "Aprender o que eu escrevo neste teclado"; enabled: root.prever; ligado <=> root.aprender; mudou => { root.mudou(); } }
+                            MkLegenda {
+                                text: "Só palavras inteiras, sem números, e só quando o Windows confirma que o campo não é de senha. Terminais e campos que não dizem o que são ficam de fora. Tudo fica neste computador.";
+                                wrap: word-wrap;
+                            }
+                            HorizontalLayout {
+                                spacing: 12px;
+                                alignment: start;
+                                MkBotao { tipo: "dng"; icone: Ph.trash; texto: "Apagar"; enabled: root.palavras > 0; clicked => { root.apagar-palavras(); } }
+                                MkLegenda { text: root.palavras == 1 ? "1 palavra guardada" : root.palavras + " palavras guardadas"; }
+                            }
+                        }
+                        if root.aviso != "": MkNota { tipo: root.aviso-tipo; titulo: root.aviso; }
+                    }
+                }
+                if root.aba == 2: MkTema { }
+            }
+            MkBarraStatus {
+                modo: "OPÇÕES";
+                contexto: root.aba == 0 ? "teclado" : root.aba == 1 ? "previsão" : "tema";
+                estado: "salvo";
+            }
+        }
+    }
+}

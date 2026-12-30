@@ -1,0 +1,506 @@
+import { Mk, MkPaleta, MkTom, G2, MkJanela, MkPainel, MkSolido, MkVidro, MkIcone, MkTitulo, MkLegenda, MkMono, MkBotao,
+    MkItemLista, MkRolagem, MkCampo, MkSelecao, MkSwitch, MkSlider, MkSegmento, MkNota, MkEtiqueta, MkBarraStatus,
+    MkTema, MkAnel, MkCarregando, MkKbd, MkDialogo, MkToast, Ph } from "mk.slint";
+export { Mk, MkPaleta, MkTom }
+
+export struct Comando { grupo: string, frase: string, faz: string, cabecalho: bool }
+export struct Meu { frase: string, resumo: string, ativo: bool }
+export struct TrocaUi { ouvir: string, escrever: string }
+export struct PassoUi { tipo: int, valor: string, erro: string }
+
+// ============================================================ barra do topo
+
+export component Barra inherits Window {
+    title: "Barra do Acesso de Voz";
+    icon: @image-url("../../../assets/icons/acesso-voz.png");
+    no-frame: true;
+    always-on-top: true;
+    preferred-width: 1280px;
+    preferred-height: 56px;
+    min-width: 420px;
+    min-height: 56px;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: Mk.surf;
+
+    in property <int> mic: 0;       // 0 desligado, 1 abrindo, 2 dormindo, 3 ouvindo
+    in-out property <int> modo: 0;  // 0 padrão, 1 comando, 2 ditado
+    in property <string> ouvindo;   // parcial
+    in property <string> resposta;
+    in property <int> tipo: 0;      // 0 neutro, 1 certo, 2 atenção, 3 erro
+    in property <float> nivel;
+    in property <bool> ditado-livre;
+    callback microfone();
+    callback desligar();
+    callback mudou-modo(int);
+    callback abrir(int);            // página da janela
+    callback fechar();
+
+    property <string> estado: mic == 0 ? "Microfone desligado" : mic == 1 ? "Preparando" : mic == 2 ? "Dormindo" : "Ouvindo";
+    property <string> convite: mic == 0 ? "Clique no microfone para começar." : mic == 2 ? "Diga \"acordar\" para continuar." : mic == 3 && modo == 2 ? (ditado-livre ? "Fale o texto, com uma pausa no fim de cada frase." : "Diga letras, números e pontuação. O ditado livre fica nos Ajustes.") : mic == 3 ? "Diga um comando, ou \"o que posso dizer\"." : "";
+
+    Rectangle { y: parent.height - 1px; height: 1px; background: Mk.accent.with-alpha(0.5); }
+    HorizontalLayout {
+        x: 0px; y: 0px; width: root.width; height: root.height;
+        padding-left: 8px; padding-right: 8px; padding-top: 6px; padding-bottom: 6px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            MkBotao {
+                tamanho: "g";
+                tipo: root.mic == 3 ? "pri" : "sec";
+                icone: root.mic == 0 ? Ph.microphone-slash : root.mic == 2 ? Ph.moon : Ph.microphone;
+                ligado: root.mic == 3;
+                carregando: root.mic == 1;
+                dica: root.mic == 0 ? "Ligar o microfone" : root.mic == 2 ? "Acordar" : "Dormir";
+                clicked => { root.microfone(); }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 5px;
+            width: 132px;
+            Text { text: root.estado; font-size: 14px; font-weight: 700; color: Mk.ink; overflow: elide; }
+            HorizontalLayout {
+                height: 6px;
+                spacing: 2px;
+                alignment: start;
+                for b in 14: Rectangle { width: 6px; border-radius: 2px; background: root.mic >= 2 && root.nivel * 14 > b + 0.5 ? Mk.accent : Mk.ink.with-alpha(0.14); }
+            }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            min-width: 60px;
+            accessible-role: text;
+            accessible-label: root.ouvindo != "" ? root.ouvindo : root.resposta != "" ? root.resposta : root.convite;
+            HorizontalLayout {
+                spacing: 8px;
+                if root.ouvindo == "" && root.resposta != "" && root.tipo > 0: MkIcone {
+                    nome: root.tipo == 1 ? Ph.check-circle : root.tipo == 2 ? Ph.warning : Ph.x-circle;
+                    font-size: 20px; width: 20px;
+                    color: root.tipo == 1 ? Mk.ok-ink : root.tipo == 2 ? Mk.warn-ink : Mk.err-ink;
+                }
+                Text {
+                    text: root.ouvindo != "" ? root.ouvindo + "…" : root.resposta != "" ? root.resposta : root.convite;
+                    font-size: 16px;
+                    color: root.ouvindo != "" ? Mk.ink : root.resposta == "" ? Mk.mute : root.tipo == 1 ? Mk.ok-ink : root.tipo == 2 ? Mk.warn-ink : root.tipo == 3 ? Mk.err-ink : Mk.ink;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+        if root.width > 860px: VerticalLayout {
+            alignment: center;
+            MkSegmento {
+                width: 288px;
+                opcoes: [{ icone: "", texto: "Padrão" }, { icone: "", texto: "Comando" }, { icone: "", texto: "Ditado" }];
+                atual <=> root.modo;
+                escolhido(i) => { root.mudou-modo(i); }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: 4px;
+                if root.mic != 0: MkBotao { tipo: "gh"; icone: Ph.power; dica: "Desligar o microfone"; clicked => { root.desligar(); } }
+                MkBotao { tipo: "gh"; icone: Ph.question; dica: "Comandos"; clicked => { root.abrir(1); } }
+                MkBotao { tipo: "gh"; icone: Ph.gear; dica: "Ajustes"; clicked => { root.abrir(3); } }
+                MkBotao { tipo: "gh"; icone: Ph.x; dica: "Fechar"; clicked => { root.fechar(); } }
+            }
+        }
+    }
+}
+
+// ============================================================ janela do app
+
+component Pagina inherits Rectangle {
+    in property <string> titulo;
+    in property <string> sub;
+    MkRolagem {
+        VerticalLayout {
+            width: parent.width;
+            padding: 24px;
+            spacing: 20px;
+            alignment: start;
+            VerticalLayout {
+                spacing: 4px;
+                MkTitulo { text: root.titulo; wrap: word-wrap; }
+                if root.sub != "": Text { text: root.sub; font-size: 15px; color: Mk.mute; wrap: word-wrap; }
+            }
+            @children
+        }
+    }
+}
+
+component Secao inherits VerticalLayout {
+    in property <string> icone;
+    in property <string> titulo;
+    spacing: 12px;
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        MkIcone { nome: root.icone; font-size: 22px; }
+        Text { text: root.titulo; font-size: 18px; font-weight: 500; color: Mk.ink; vertical-alignment: center; }
+    }
+    @children
+}
+
+component Linha inherits Rectangle {
+    in property <string> texto;
+    callback apagar();
+    height: 44px;
+    Rectangle { y: parent.height - 1px; height: 1px; background: Mk.line; }
+    HorizontalLayout {
+        spacing: 8px;
+        Text { text: root.texto; horizontal-stretch: 1; font-size: 15px; color: Mk.ink; vertical-alignment: center; overflow: elide; }
+        VerticalLayout { alignment: center; MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.trash; dica: "Apagar " + root.texto; clicked => { root.apagar(); } } }
+    }
+}
+
+component PassoGuia inherits MkSolido {
+    in property <string> numero;
+    in property <string> titulo;
+    in property <string> texto;
+    raio: Mk.r-m;
+    nivel2: true;
+    min-height: c.preferred-height;
+    c := HorizontalLayout {
+        padding: 16px;
+        spacing: 14px;
+        VerticalLayout {
+            alignment: start;
+            horizontal-stretch: 0;
+            Text { text: root.numero; width: 28px; font-family: Mk.mono; font-size: 22px; font-weight: 700; color: Mk.accent; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+            Text { text: root.titulo; font-size: 18px; font-weight: 500; color: Mk.ink; wrap: word-wrap; }
+            Text { text: root.texto; font-size: 15px; color: Mk.mute; wrap: word-wrap; }
+            @children
+        }
+    }
+}
+
+export component App inherits Window {
+    title: "Acesso de Voz";
+    icon: @image-url("../../../assets/icons/acesso-voz.png");
+    preferred-width: 900px;
+    preferred-height: 660px;
+    min-width: 520px;
+    min-height: 420px;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: Mk.base;
+
+    in-out property <int> pagina: 0;
+    in property <int> mic: 0;
+    in property <string> modo-nome: "padrão";
+    in property <[Comando]> comandos;
+    in-out property <string> busca;
+    in property <string> frase-leitura;    // o que a frase digitada faria
+    in property <bool> frase-boa;
+    in property <[Meu]> meus;
+    in-out property <float> certeza: 0;    // -20 a 20
+    in property <string> motor;
+    in property <bool> motor-ok: true;
+    in-out property <bool> ditado-livre;
+    in property <string> ditado-falta;     // por que o modelo não está disponível
+    in property <string> aviso;            // erro ao salvar etc.
+    // vocabulário do ditado, do mais novo para o mais velho
+    in property <[string]> palavras;
+    in property <int> cabem;               // quantas palavras o modelo recebe
+    in property <[TrocaUi]> trocas;
+    property <string> erro-palavra;
+    property <string> erro-troca;
+    property <string> teste-troca;
+    callback palavra-nova(string) -> string;
+    callback palavra-apagar(int);
+    callback troca-nova(string, string) -> string;
+    callback troca-apagar(int);
+    callback testar-trocas(string) -> string;
+
+    // editor de comando
+    in-out property <bool> editor;
+    in-out property <int> editando: -1;
+    in-out property <string> ed-frase;
+    in property <string> ed-erro;
+    in property <[PassoUi]> ed-passos;
+    in-out property <bool> apagar-aberto;
+    in-out property <int> apagar-qual;
+
+    callback microfone();
+    callback buscou(string);
+    callback leu-frase(string);
+    callback novo();
+    callback editar(int);
+    callback apagar(int);
+    callback ligou(int, bool);
+    callback passo-novo();
+    callback passo-tipo(int, int);
+    callback passo-valor(int, string);
+    callback passo-apagar(int);
+    callback salvar();
+    callback mudou-certeza(float);
+    callback mudou-ditado(bool);
+
+    property <bool> estreita: root.width < 700px;
+
+    MkJanela {
+        VerticalLayout {
+            padding: 6px;
+            spacing: 6px;
+            HorizontalLayout {
+                spacing: 6px;
+                VerticalLayout {
+                    width: root.estreita ? 56px : 200px;
+                    padding-top: 6px;
+                    spacing: 2px;
+                    alignment: start;
+                    for i in [{ icone: Ph.graduation-cap, texto: "Começar", p: 0 }, { icone: Ph.list-bullets, texto: "Comandos", p: 1 }, { icone: Ph.lightning, texto: "Meus comandos", p: 2 }, { icone: Ph.book-open, texto: "Vocabulário", p: 5 }, { icone: Ph.gear, texto: "Ajustes", p: 3 }, { icone: Ph.palette, texto: "Tema", p: 4 }]: MkItemLista {
+                        icone: i.icone;
+                        texto: root.estreita ? "" : i.texto;
+                        accessible-label: i.texto;
+                        selecionado: root.pagina == i.p;
+                        clicked => { root.pagina = i.p; }
+                    }
+                }
+                MkPainel {
+                    clip: true;
+                    if root.pagina == 0: Pagina {
+                        titulo: "Começar";
+                        sub: "Use o computador falando. A barra no alto da tela mostra o que o app ouviu e fez.";
+                        PassoGuia {
+                            numero: "1";
+                            titulo: "Ligue o microfone";
+                            texto: "Ele só abre quando você liga, aqui ou na barra. Nada do que você diz é gravado nem sai do computador.";
+                            HorizontalLayout {
+                                padding-top: 8px;
+                                alignment: start;
+                                MkBotao { tipo: root.mic == 0 ? "pri" : "sec"; icone: root.mic == 0 ? Ph.microphone : root.mic == 2 ? Ph.moon : Ph.check; carregando: root.mic == 1; texto: root.mic == 0 ? "Ligar o microfone" : root.mic == 2 ? "Acordar" : root.mic == 1 ? "Preparando" : "Ligado: colocar para dormir"; clicked => { root.microfone(); } }
+                            }
+                        }
+                        PassoGuia { numero: "2"; titulo: "Diga \"dormir\" e depois \"acordar\""; texto: "Dormindo, o app só atende a \"acordar\". Use quando for conversar."; }
+                        PassoGuia { numero: "3"; titulo: "Abra e troque de janela"; texto: "\"Abrir calculadora\", \"mudar para calculadora\", \"minimizar\", \"fechar janela\"."; }
+                        PassoGuia { numero: "4"; titulo: "Clique pelo nome ou pelo número"; texto: "\"Clicar em salvar\". Se não souber o nome, diga \"mostrar números\" e depois só o número."; }
+                        PassoGuia { numero: "5"; titulo: "Chegue em qualquer ponto"; texto: "\"Mostrar grade\" divide a tela em nove. Diga números até chegar e então \"clicar\"."; }
+                        PassoGuia {
+                            numero: "6";
+                            titulo: "Teste uma frase sem executar";
+                            texto: "Digite o que diria e veja como o app entende.";
+                            VerticalLayout {
+                                padding-top: 8px;
+                                spacing: 8px;
+                                MkCampo { terminal: true; dica-vazio: "rolar para baixo três vezes"; editado(t) => { root.leu-frase(t); } }
+                                if root.frase-leitura != "": HorizontalLayout {
+                                    spacing: 8px;
+                                    alignment: start;
+                                    MkIcone { nome: root.frase-boa ? Ph.check-circle : Ph.warning; font-size: 18px; color: root.frase-boa ? Mk.ok-ink : Mk.warn-ink; }
+                                    Text { text: root.frase-leitura; font-size: 15px; color: root.frase-boa ? Mk.ok-ink : Mk.warn-ink; vertical-alignment: center; }
+                                }
+                            }
+                        }
+                    }
+                    if root.pagina == 1: VerticalLayout {
+                        padding: 24px;
+                        padding-right: 12px;
+                        spacing: 16px;
+                        MkTitulo { text: "Comandos"; }
+                        VerticalLayout {
+                            padding-right: 12px;
+                            MkCampo { icone: Ph.magnifying-glass; dica-vazio: "Procurar comando"; texto <=> root.busca; editado(t) => { root.buscou(t); } }
+                        }
+                        if root.comandos.length == 0: MkNota { texto: "Nenhum comando com essas palavras."; }
+                        MkRolagem {
+                            vertical-stretch: 1;
+                            VerticalLayout {
+                                width: parent.width;
+                                padding-right: 12px;
+                                alignment: start;
+                                for c in root.comandos: VerticalLayout {
+                                    if c.cabecalho: Text { height: 40px; text: c.grupo; font-size: 18px; font-weight: 500; color: Mk.ink; vertical-alignment: center; }
+                                    Rectangle {
+                                        height: 48px;
+                                        accessible-role: list-item;
+                                        accessible-label: c.frase + ": " + c.faz;
+                                        Rectangle { y: parent.height - 1px; height: 1px; background: Mk.line; }
+                                        HorizontalLayout {
+                                            spacing: 16px;
+                                            Text { text: c.frase; width: parent.width * 0.44; font-size: 15px; font-weight: 500; color: Mk.ink; vertical-alignment: center; overflow: elide; }
+                                            Text { text: c.faz; horizontal-stretch: 1; font-size: 14px; color: Mk.mute; vertical-alignment: center; wrap: word-wrap; }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if root.pagina == 2: Pagina {
+                        titulo: "Meus comandos";
+                        sub: "Uma frase sua que escreve um texto, aperta teclas, abre algo ou faz tudo isso em sequência.";
+                        HorizontalLayout { alignment: start; MkBotao { tipo: "pri"; icone: Ph.plus; texto: "Novo comando"; clicked => { root.novo(); } } }
+                        if root.meus.length == 0: MkNota { texto: "Você ainda não criou nenhum."; }
+                        if root.meus.length > 0: MkSolido {
+                            height: lm.preferred-height;
+                            lm := VerticalLayout {
+                                padding: 6px;
+                                for m[i] in root.meus: HorizontalLayout {
+                                    height: 60px;
+                                    padding-left: 10px; padding-right: 10px;
+                                    spacing: 8px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        horizontal-stretch: 1;
+                                        Text { text: m.frase; font-size: 15px; font-weight: 500; color: Mk.ink; overflow: elide; }
+                                        MkLegenda { text: m.resumo; overflow: elide; }
+                                    }
+                                    VerticalLayout { alignment: center; MkSwitch { ligado: m.ativo; accessible-label: "Usar " + m.frase; mudou(v) => { root.ligou(i, v); } } }
+                                    VerticalLayout { alignment: center; MkBotao { tipo: "gh"; icone: Ph.pencil-simple; dica: "Editar"; clicked => { root.editar(i); } } }
+                                    VerticalLayout { alignment: center; MkBotao { tipo: "dng"; icone: Ph.trash; dica: "Apagar"; clicked => { root.apagar-qual = i; root.apagar-aberto = true; } } }
+                                }
+                            }
+                        }
+                    }
+                    if root.pagina == 3: Pagina {
+                        titulo: "Ajustes";
+                        Secao {
+                            icone: Ph.sliders-horizontal;
+                            titulo: "Quanta certeza pedir";
+                            MkSlider { nome: "Certeza"; minimo: -20; maximo: 20; valor <=> root.certeza; valor-texto: root.certeza < -3 ? "obedece mais" : root.certeza > 3 ? "erra menos" : "equilibrado"; soltou(v) => { root.mudou-certeza(v); } }
+                            Text { text: "Comandos que fecham ou apagam sempre pedem mais certeza que os outros, em qualquer posição."; font-size: 14px; color: Mk.mute; wrap: word-wrap; }
+                        }
+                        Secao {
+                            icone: Ph.microphone;
+                            titulo: "Reconhecedor";
+                            MkNota { tipo: root.motor-ok ? "ok" : "err"; titulo: root.motor-ok ? "Local, em português" : "Falta o reconhecedor"; texto: root.motor; }
+                        }
+                        Secao {
+                            icone: Ph.text-aa;
+                            titulo: "Ditado livre";
+                            MkSwitch { texto: "Português (modelo local)"; ligado <=> root.ditado-livre; enabled: root.ditado-falta == "" || root.ditado-livre; mudou(v) => { root.mudou-ditado(v); } }
+                            if root.ditado-falta != "": MkNota { tipo: "warn"; titulo: "Modelo indisponível"; texto: root.ditado-falta; }
+                            Text { text: "O reconhecedor do Windows em português só entende listas de frases. Para escrever fala livre no modo ditado, ligue este modelo de IA (Whisper). Ele roda só neste computador: sem rede, e sem gravar som nem texto."; font-size: 14px; color: Mk.mute; wrap: word-wrap; }
+                            Text { text: "O texto sai uns 3 segundos depois da fala, e bem mais com o computador ocupado. No modo ditado com o microfone ligado, usa uns 400 MB de memória; fora dele, sai da memória. Pode errar palavras."; font-size: 14px; color: Mk.mute; wrap: word-wrap; }
+                            MkNota { texto: "Um comando, como \"dormir\" ou \"vírgula\", só vale dito sozinho; o resto é escrito como texto e nunca é executado. Nada é escrito em campo de senha, em janela de comandos nem onde não dá para confirmar que é um campo de texto."; }
+                        }
+                        Secao {
+                            icone: Ph.shield-check;
+                            titulo: "Privacidade";
+                            MkNota { texto: "Sem rede e sem gravação: o som passa só pela memória. O microfone começa sempre desligado."; }
+                        }
+                    }
+                    if root.pagina == 4: MkTema { }
+                    if root.pagina == 5: Pagina {
+                        titulo: "Vocabulário";
+                        sub: "Vale no ditado livre. Fica só neste computador.";
+                        if !root.ditado-livre: MkNota { tipo: "warn"; texto: "O ditado livre está desligado. Ligue em Ajustes para usar o vocabulário."; }
+                        Secao {
+                            icone: Ph.book-open;
+                            titulo: "Palavras minhas";
+                            Text { text: "Nomes e termos que o modelo costuma errar. Ele recebe a lista como dica: acerta mais, mas não sempre."; font-size: 14px; color: Mk.mute; wrap: word-wrap; }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                palavra := MkCampo {
+                                    horizontal-stretch: 1;
+                                    dica-vazio: "Maktub";
+                                    erro: root.erro-palavra;
+                                    aceito(t) => { root.erro-palavra = root.palavra-nova(t); if root.erro-palavra == "" { self.texto = ""; } }
+                                }
+                                VerticalLayout { alignment: start; MkBotao { tipo: "pri"; icone: Ph.plus; texto: root.estreita ? "" : "Adicionar"; dica: "Adicionar palavra"; clicked => { palavra.aceito(palavra.texto); } } }
+                            }
+                            if root.cabem < root.palavras.length: MkNota { tipo: "warn"; texto: "O modelo recebe só as " + root.cabem + " mais novas: mais que isso não cabe."; }
+                            for p[i] in root.palavras: Linha { texto: p; apagar => { root.palavra-apagar(i); } }
+                        }
+                        Secao {
+                            icone: Ph.swap;
+                            titulo: "Trocas";
+                            Text { text: "Quando o modelo escrever uma coisa, sai outra. Vale para palavras inteiras, sem ligar para acento nem maiúscula."; font-size: 14px; color: Mk.mute; wrap: word-wrap; }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                ouvir := MkCampo { horizontal-stretch: 1; rotulo: "Quando ouvir"; dica-vazio: "mac tube"; erro: root.erro-troca; }
+                                escrever := MkCampo {
+                                    horizontal-stretch: 1;
+                                    rotulo: "Escreva";
+                                    dica-vazio: "Maktub";
+                                    aceito(t) => { root.erro-troca = root.troca-nova(ouvir.texto, t); if root.erro-troca == "" { ouvir.texto = ""; self.texto = ""; } }
+                                }
+                                VerticalLayout { alignment: start; padding-top: 24px; MkBotao { tipo: "pri"; icone: Ph.plus; texto: root.estreita ? "" : "Adicionar"; dica: "Adicionar troca"; clicked => { escrever.aceito(escrever.texto); } } }
+                            }
+                            for t[i] in root.trocas: Linha { texto: t.ouvir + " → " + t.escrever; apagar => { root.troca-apagar(i); } }
+                            if root.trocas.length > 0: MkCampo { rotulo: "Testar"; dica-vazio: "Escreva uma frase"; editado(t) => { root.teste-troca = root.testar-trocas(t); } }
+                            if root.trocas.length > 0 && root.teste-troca != "": Text { text: "› " + root.teste-troca; font-family: Mk.mono; font-size: 14px; color: Mk.ink; wrap: word-wrap; }
+                        }
+                    }
+                }
+            }
+            if root.aviso != "": MkNota { tipo: "err"; titulo: "Não deu certo"; texto: root.aviso; }
+            MkBarraStatus {
+                modo: root.mic == 0 ? "DESLIGADO" : root.mic == 1 ? "PREPARANDO" : root.mic == 2 ? "DORMINDO" : "OUVINDO";
+                contexto: "modo " + root.modo-nome + ", sem rede";
+                estado: root.mic == 0 ? "microfone fechado" : "microfone aberto";
+                estado-tipo: root.mic == 0 ? "" : "ok";
+            }
+        }
+    }
+
+    // ---- editor de comando
+    if root.editor: Rectangle {
+        background: #00000080; // mk-ok: véu de trás do diálogo
+        TouchArea { }
+        FocusScope { key-pressed(e) => { if e.text == Key.Escape { root.editor = false; return accept; } reject } }
+        MkVidro {
+            width: min(560px, root.width - 32px);
+            height: min(root.height - 32px, 520px);
+            espessura: 1;
+            accessible-role: groupbox;
+            accessible-label: "Editar comando";
+            // Fundo cheio: o texto da página não pode vazar por trás do formulário.
+            G2 { raio: Mk.r-l; fill: Mk.surf; }
+            VerticalLayout {
+                padding: 20px;
+                spacing: 16px;
+                Text { text: root.editando < 0 ? "Novo comando" : "Editar comando"; font-size: 20px; font-weight: 600; color: Mk.ink; }
+                VerticalLayout {
+                    alignment: start;
+                    vertical-stretch: 0;
+                    MkCampo { rotulo: "Quando eu disser"; dica-vazio: "minha assinatura"; texto <=> root.ed-frase; erro: root.ed-erro; }
+                }
+                MkRolagem {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        width: parent.width;
+                        padding-right: 12px;
+                        spacing: 12px;
+                        alignment: start;
+                        for p[i] in root.ed-passos: HorizontalLayout {
+                            spacing: 8px;
+                            MkSelecao { width: 150px; opcoes: ["Escrever", "Teclas", "Abrir", "Esperar (ms)"]; atual: p.tipo; escolhido(t) => { root.passo-tipo(i, t); } }
+                            MkCampo {
+                                horizontal-stretch: 1;
+                                terminal: p.tipo == 1 || p.tipo == 2;
+                                dica-vazio: p.tipo == 0 ? "Texto" : p.tipo == 1 ? "ctrl+shift+t" : p.tipo == 2 ? "https://… ou C:\\…" : "500";
+                                texto: p.valor;
+                                erro: p.erro;
+                                editado(t) => { root.passo-valor(i, t); }
+                            }
+                            VerticalLayout { alignment: start; padding-top: 4px; MkBotao { tipo: "gh"; icone: Ph.trash; dica: "Tirar passo"; enabled: root.ed-passos.length > 1; clicked => { root.passo-apagar(i); } } }
+                        }
+                        HorizontalLayout { alignment: start; MkBotao { tipo: "gh"; icone: Ph.plus; texto: "Outro passo"; clicked => { root.passo-novo(); } } }
+                    }
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    MkBotao { tipo: "sec"; texto: "Cancelar"; clicked => { root.editor = false; } }
+                    MkBotao { tipo: "pri"; texto: "Salvar"; clicked => { root.salvar(); } }
+                }
+            }
+        }
+    }
+    MkDialogo {
+        aberto: root.apagar-aberto;
+        titulo: "Apagar este comando?";
+        texto: "Ele sai da lista e a frase deixa de funcionar.";
+        confirmar: "Apagar";
+        perigo: true;
+        confirmado => { root.apagar-aberto = false; root.apagar(root.apagar-qual); }
+        cancelado => { root.apagar-aberto = false; }
+    }
+}

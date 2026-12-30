@@ -1,0 +1,83 @@
+// Diálogos, todos dentro da janela.
+import { Mk, Ph, MkDialogo, MkNota } from "mk.slint";
+import { Est } from "est.slint";
+import { Botao, Campo, Marca, Segmento, Deslize } from "pecas.slint";
+
+component Salvar inherits MkDialogo {
+    aberto: true;
+    titulo: Est.s-conflito ? "Já existe um arquivo com esse nome" : "Salvar";
+    texto: Est.s-conflito ? Est.s-resumo : "";
+    confirmar: Est.s-conflito ? "Substituir" : "Salvar";
+    cancelar: Est.s-conflito ? "Voltar" : "Cancelar";
+    perigo: Est.s-conflito;
+    property <string> nome: Est.s-nome;
+    confirmado => { Est.salvar(Est.s-conflito ? "troca" : root.nome); }
+    cancelado => { Est.comando(Est.s-conflito ? "sem-conflito" : "fechar-dialogo"); }
+    property <bool> conflito: Est.s-conflito;
+    changed conflito => { if self.conflito { self.focar(); } }
+
+    if !Est.s-conflito: VerticalLayout {
+        spacing: 10px;
+        Segmento {
+            opcoes: [{ icone: "", texto: "PDF" }, { icone: "", texto: "TIFF" }, { icone: "", texto: "PNG" }, { icone: "", texto: "JPEG" }];
+            atual: Est.s-formato;
+            escolhido(i) => { Est.salvar-muda("formato", i); }
+        }
+        Text { text: Est.s-resumo; font-family: Mk.sans; font-size: 14px; color: Mk.mute; wrap: word-wrap; }
+        c := Campo {
+            rotulo: "Nome";
+            valor: Est.s-nome;
+            erro: Est.s-erro;
+            aceito => { root.confirmado(); }
+            property <string> agora: self.texto;
+            changed agora => { root.nome = self.agora; }
+            init => { self.focar(); }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: Est.s-pasta; font-family: Mk.sans; font-size: 14px; color: Mk.ink; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; accessible-label: "Pasta: " + Est.s-pasta; }
+            Botao { tipo: "sec"; tamanho: "p"; icone: Ph.folder-open; texto: "Mudar"; clicked => { Est.comando("pasta"); } }
+        }
+        if Est.s-formato == 0 || Est.s-formato == 3: Deslize { nome: Est.s-formato == 0 && Est.s-qualidade >= 100 ? "Qualidade das imagens (sem perda)" : "Qualidade das imagens"; minimo: 10; maximo: 100; zero: 10; passo: 5; padrao: 85; valor: Est.s-qualidade; mudou(v, fim) => { Est.salvar-muda("qualidade", v); } }
+        Marca { texto: "Mostrar na pasta depois de salvar"; marcado: Est.s-abrir; mudou(v) => { Est.salvar-muda("abrir", v ? 1 : 0); } }
+    }
+    if Est.s-conflito: HorizontalLayout {
+        alignment: start;
+        Botao { tipo: "sec"; icone: Ph.file-plus; texto: "Salvar com outro nome"; clicked => { Est.salvar("outro"); } }
+    }
+    if Est.s-conflito: Text { text: "O outro nome: " + Est.s-outro; font-family: Mk.sans; font-size: 14px; color: Mk.mute; wrap: word-wrap; }
+}
+
+component Fechar inherits MkDialogo {
+    aberto: true;
+    titulo: Est.d-titulo;
+    texto: Est.d-texto;
+    confirmar: "Salvar…";
+    cancelar: "Voltar";
+    init => { self.focar(); }
+    confirmado => { Est.comando("salvar-e-fechar"); }
+    cancelado => { Est.comando("fechar-dialogo"); }
+    VerticalLayout {
+        padding-top: 8px;
+        spacing: 8px;
+        HorizontalLayout { alignment: start; Botao { tipo: "sec"; icone: Ph.archive; texto: "Fechar e guardar para depois"; clicked => { Est.comando("guardar-e-fechar"); } } }
+        HorizontalLayout { alignment: start; Botao { tipo: "dng"; icone: Ph.trash; texto: "Fechar e descartar"; clicked => { Est.comando("descartar-e-fechar"); } } }
+    }
+}
+
+component Descartar inherits MkDialogo {
+    aberto: true;
+    titulo: Est.d-titulo;
+    texto: Est.d-texto;
+    confirmar: "Descartar";
+    perigo: true;
+    init => { self.focar(); }
+    confirmado => { Est.comando("descarta"); }
+    cancelado => { Est.comando("fechar-dialogo"); }
+}
+
+export component Dialogos inherits Rectangle {
+    if Est.dialogo == 1: Salvar { }
+    if Est.dialogo == 2: Fechar { }
+    if Est.dialogo == 3: Descartar { }
+}

@@ -1,0 +1,16 @@
+[package]
+name = "fluent"
+description = "Base visual compartilhada (Maktub) e utilitarios de janela para os apps."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+slint.workspace = true
+windows = { workspace = true, features = ["Win32_System_Pipes", "Win32_System_IO", "Win32_Storage_FileSystem", "Win32_Security", "Win32_System_Power", "Win32_UI_Accessibility"] }
+raw-window-handle = "0.6"
+serde.workspace = true
+serde_json.workspace = true
+
+[build-dependencies]

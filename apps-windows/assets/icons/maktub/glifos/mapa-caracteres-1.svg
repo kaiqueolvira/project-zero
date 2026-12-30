@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<g data-color="mauve" data-material="gloss"><path fill-rule="evenodd" d="M30 14H68A16 16 0 0 1 84 30V68A16 16 0 0 1 68 84H30A16 16 0 0 1 14 68V30A16 16 0 0 1 30 14Z"/></g>
+<g data-color="teal" data-material="gloss"><path fill-rule="evenodd" d="M109 14H147A16 16 0 0 1 163 30V68A16 16 0 0 1 147 84H109A16 16 0 0 1 93 68V30A16 16 0 0 1 109 14Z"/></g>
+<g data-color="peach" data-material="gloss"><path fill-rule="evenodd" d="M188 14H226A16 16 0 0 1 242 30V68A16 16 0 0 1 226 84H188A16 16 0 0 1 172 68V30A16 16 0 0 1 188 14Z"/></g>
+<g data-color="sapphire" data-material="gloss"><path fill-rule="evenodd" d="M30 93H68A16 16 0 0 1 84 109V147A16 16 0 0 1 68 163H30A16 16 0 0 1 14 147V109A16 16 0 0 1 30 93Z"/></g>
+<g data-color="green" data-material="gloss"><path fill-rule="evenodd" d="M30 172H68A16 16 0 0 1 84 188V226A16 16 0 0 1 68 242H30A16 16 0 0 1 14 226V188A16 16 0 0 1 30 172Z"/></g>
+<g data-color="#F4F6FB" data-material="gloss"><path fill-rule="evenodd" d="M110 80H214A30 30 0 0 1 244 110V214A30 30 0 0 1 214 244H110A30 30 0 0 1 80 214V110A30 30 0 0 1 110 80Z"/></g>
+<g data-color="graphite" data-material="gloss"><path fill-rule="evenodd" d="M178.4 178.3A31 31 0 1 0 145.6 178.3V218.1H110V197.1H134.4L134.4 196.1A52 52 0 1 1 189.6 196.1V197.1H214V218.1H178.4Z"/></g>
+</svg>

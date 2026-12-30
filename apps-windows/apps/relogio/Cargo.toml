@@ -1,0 +1,20 @@
+[package]
+name = "relogio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+fluent.workspace = true
+slint.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+arboard.workspace = true
+chrono = { workspace = true, features = ["serde"] }
+chrono-tz = "0.10"
+windows = { workspace = true, features = ["Win32_Media_Audio", "Win32_System_Registry", "Win32_UI_Shell", "UI_Notifications", "Data_Xml_Dom", "Foundation"] }
+tray-icon = { version = "0.23", default-features = false }
+
+[build-dependencies]
+build-support.workspace = true

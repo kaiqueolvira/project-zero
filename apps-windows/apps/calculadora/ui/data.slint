@@ -1,0 +1,165 @@
+import { Mk, G2, MkAnel, MkIcone, MkBotao, MkCheck, MkSelecao, Ph } from "mk.slint";
+import { DateCalc, DateParts } from "estado.slint";
+
+// Rótulo de campo: 14 suave.
+component Rotulo inherits Text {
+    font-family: Mk.sans;
+    font-size: 14px;
+    color: Mk.mute;
+}
+
+// Seta do campo numérico (para cima ou para baixo).
+component Seta inherits Rectangle {
+    in property <string> icone;
+    callback clicked();
+    G2 { raio: 4px; fill: t.has-hover ? Mk.ink.with-alpha(0.09) : transparent; animate fill { duration: Mk.rapido; } }
+    MkIcone { nome: root.icone; peso: 1; font-size: 11px; color: Mk.mute; }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// Campo com valor e setas para cima/baixo (caixa de 44 em superfície 2, como o campo do Maktub).
+// Setas do teclado e a roda do mouse também ajustam.
+component Spin inherits Rectangle {
+    in property <string> value;
+    in property <string> name;
+    in property <bool> mono: true;
+    callback step(int);
+    height: 44px;
+    accessible-role: spinbox;
+    accessible-label: root.name;
+    accessible-value: root.value;
+    accessible-action-increment => { root.step(1); }
+    accessible-action-decrement => { root.step(-1); }
+    forward-focus: f;
+    MkAnel { ligado: f.has-focus || roda.has-hover; cor: Mk.accent; raio: Mk.r-m; }
+    G2 { raio: Mk.r-m; fill: Mk.surf2; }
+    Rectangle { border-radius: Mk.r-m; clip: true; Rectangle { y: 0; height: 2px; background: #0000001a; } } // mk-ok: sombra de dentro
+    G2 { raio: Mk.r-m; traco: 1px; fill: transparent; stroke: Mk.line; }
+    roda := TouchArea {
+        clicked => { f.focus(); }
+        scroll-event(event) => {
+            if (event.delta-y > 0) { root.step(1); return accept; }
+            if (event.delta-y < 0) { root.step(-1); return accept; }
+            reject
+        }
+    }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 4px;
+        padding-top: 4px;
+        padding-bottom: 4px;
+        spacing: 4px;
+        Text {
+            text: root.value;
+            font-family: root.mono ? Mk.mono : Mk.sans;
+            font-size: 16px;
+            color: Mk.ink;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        VerticalLayout {
+            width: 18px;
+            spacing: 0px;
+            Seta { icone: Ph.caret-up; clicked => { root.step(1); } }
+            Seta { icone: Ph.caret-down; clicked => { root.step(-1); } }
+        }
+    }
+    f := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.UpArrow) { root.step(1); return accept; }
+            if (event.text == Key.DownArrow) { root.step(-1); return accept; }
+            reject
+        }
+    }
+}
+
+// Seletor de data: dia / mês / ano, cada um com setas, e botão "Hoje".
+component DatePicker inherits VerticalLayout {
+    in property <string> label;
+    in property <DateParts> date;
+    in property <int> which;
+    spacing: 6px;
+    Rotulo { text: root.label; }
+    HorizontalLayout {
+        spacing: 4px;
+        Spin { width: 56px; value: root.date.day; name: root.label + " — dia"; step(d) => { DateCalc.step(root.which, 0, d); } }
+        Spin { horizontal-stretch: 1; min-width: 96px; mono: false; value: root.date.month; name: root.label + " — mês"; step(d) => { DateCalc.step(root.which, 1, d); } }
+        Spin { width: 76px; value: root.date.year; name: root.label + " — ano"; step(d) => { DateCalc.step(root.which, 2, d); } }
+        MkBotao { tipo: "sec"; tamanho: "g"; icone: Ph.calendar-check; dica: "Hoje"; clicked => { DateCalc.today(root.which); } }
+    }
+}
+
+component Amount inherits VerticalLayout {
+    in property <string> label;
+    in property <int> value;
+    in property <int> which;
+    spacing: 6px;
+    horizontal-stretch: 1;
+    Rotulo { text: root.label; }
+    Spin { value: root.value; name: root.label; step(d) => { DateCalc.step-amount(root.which, d); } }
+}
+
+// Resultado: rótulo e valor (18 Medium), com uma linha suave opcional.
+component Resultado inherits VerticalLayout {
+    in property <string> label;
+    in property <string> value;
+    in property <string> extra;
+    spacing: 4px;
+    Rotulo { text: root.label; }
+    Text {
+        text: root.value;
+        font-family: Mk.sans;
+        font-size: 22px;
+        font-weight: 500;
+        color: Mk.ink;
+        wrap: word-wrap;
+        accessible-role: text;
+        accessible-label: root.label + ": " + root.value;
+    }
+    if root.extra != "": Text {
+        text: root.extra;
+        font-family: Mk.sans;
+        font-size: 14px;
+        color: Mk.mute;
+        wrap: word-wrap;
+    }
+}
+
+export component DatePage inherits VerticalLayout {
+    padding: 16px;
+    spacing: 20px;
+    alignment: start;
+
+    MkSelecao {
+        opcoes: ["Diferença entre datas", "Adicionar ou subtrair dias"];
+        atual <=> DateCalc.mode;
+        escolhido(i, t) => { DateCalc.set-mode(i); }
+    }
+
+    if DateCalc.mode == 0: VerticalLayout {
+        spacing: 20px;
+        DatePicker { label: "De"; date: DateCalc.from; which: 0; }
+        DatePicker { label: "Até"; date: DateCalc.to; which: 1; }
+        Resultado { label: "Diferença"; value: DateCalc.diff-text; extra: DateCalc.total-text; }
+    }
+
+    if DateCalc.mode == 1: VerticalLayout {
+        spacing: 20px;
+        DatePicker { label: "De"; date: DateCalc.start; which: 2; }
+        HorizontalLayout {
+            spacing: 24px;
+            alignment: start;
+            // O MkCheck marca a si mesmo no clique (e perde o vínculo): a outra opção é desmarcada aqui.
+            soma := MkCheck { radio: true; texto: "Adicionar"; marcado: !DateCalc.subtract; mudou => { DateCalc.set-subtract(false); menos.marcado = false; } }
+            menos := MkCheck { radio: true; texto: "Subtrair"; marcado: DateCalc.subtract; mudou => { DateCalc.set-subtract(true); soma.marcado = false; } }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Amount { label: "Anos"; value: DateCalc.years; which: 0; }
+            Amount { label: "Meses"; value: DateCalc.months; which: 1; }
+            Amount { label: "Dias"; value: DateCalc.days; which: 2; }
+        }
+        Resultado { label: "Data"; value: DateCalc.result-text; }
+    }
+}

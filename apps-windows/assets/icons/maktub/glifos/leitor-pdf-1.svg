@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<g data-color="red" data-material="gloss"><path fill-rule="evenodd" d="M42 12H150L212 74V218A26 26 0 0 1 186 244H42A26 26 0 0 1 16 218V38A26 26 0 0 1 42 12Z"/></g>
+<g data-color="#F4F6FB" data-material="gloss"><path fill-rule="evenodd" d="M150 12L212 74H168A18 18 0 0 1 150 56Z"/></g>
+<g data-color="#F4F6FB" data-material="gloss"><path fill-rule="evenodd" d="M50.5 62H117.5A8.5 8.5 0 0 1 126 70.5V70.5A8.5 8.5 0 0 1 117.5 79H50.5A8.5 8.5 0 0 1 42 70.5V70.5A8.5 8.5 0 0 1 50.5 62ZM50.5 94H151.5A8.5 8.5 0 0 1 160 102.5V102.5A8.5 8.5 0 0 1 151.5 111H50.5A8.5 8.5 0 0 1 42 102.5V102.5A8.5 8.5 0 0 1 50.5 94ZM50.5 126H99.5A8.5 8.5 0 0 1 108 134.5V134.5A8.5 8.5 0 0 1 99.5 143H50.5A8.5 8.5 0 0 1 42 134.5V134.5A8.5 8.5 0 0 1 50.5 126ZM50.5 158H87.5A8.5 8.5 0 0 1 96 166.5V166.5A8.5 8.5 0 0 1 87.5 175H50.5A8.5 8.5 0 0 1 42 166.5V166.5A8.5 8.5 0 0 1 50.5 158Z"/></g>
+<g data-color="graphite" data-material="gloss"><path fill-rule="evenodd" d="M205.9 190.1L243.9 228.1L224.1 247.9L186.1 209.9Z"/></g>
+<g data-color="silver" data-material="chrome"><path fill-rule="evenodd" d="M102 166a56 56 0 1 0 112 0a56 56 0 1 0 -112 0Z"/></g>
+<g data-color="sky" data-material="gloss"><path fill-rule="evenodd" d="M118 166a40 40 0 1 0 80 0a40 40 0 1 0 -80 0Z"/></g>
+</svg>

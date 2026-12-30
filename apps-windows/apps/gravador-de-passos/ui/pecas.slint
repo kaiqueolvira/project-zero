@@ -1,0 +1,79 @@
+// Peças usadas em mais de uma tela.
+import { Mk, MkSolido, MkIcone, MkAnel, G2, Ph } from "mk.slint";
+
+// Texto de várias linhas, com rolagem.
+export component CampoLongo inherits Rectangle {
+    in property <string> rotulo;
+    in property <string> dica-vazio;
+    in-out property <string> texto <=> entrada.text;
+    callback editado(string);
+    callback cancelou();
+    callback confirmou();
+    public function focar() { entrada.focus(); }
+    MkAnel { ligado: entrada.has-focus; cor: Mk.accent; raio: Mk.r-m; }
+    G2 { raio: Mk.r-m; fill: Mk.surf2; }
+    G2 { raio: Mk.r-m; traco: 1px; fill: transparent; stroke: Mk.line; }
+    if root.texto == "": Text {
+        x: 12px; y: 10px; width: root.width - 24px;
+        text: root.dica-vazio;
+        font-family: Mk.sans; font-size: 15px; color: Mk.mute; overflow: elide;
+    }
+    f := Flickable {
+        x: 12px; y: 8px; width: root.width - 24px; height: root.height - 16px;
+        interactive: false;
+        content-width: self.width;
+        content-height: max(self.height, entrada.preferred-height + 8px);
+        entrada := TextInput {
+            width: f.width;
+            height: max(f.height, self.preferred-height);
+            single-line: false;
+            wrap: word-wrap;
+            font-family: Mk.sans; font-size: 15px; color: Mk.ink;
+            text-cursor-width: 2px;
+            selection-background-color: Mk.accent.with-alpha(0.35);
+            selection-foreground-color: Mk.ink;
+            accessible-label: root.rotulo;
+            edited => { root.editado(self.text); }
+            cursor-position-changed(p) => {
+                if p.y + f.content-y < 0px { f.content-y = -p.y; }
+                if p.y + 24px + f.content-y > f.height { f.content-y = f.height - p.y - 24px; }
+            }
+            key-pressed(e) => {
+                if e.text == Key.Escape { root.cancelou(); return accept; }
+                if e.text == Key.Return && e.modifiers.control { root.confirmou(); return accept; }
+                reject
+            }
+        }
+    }
+}
+
+// Sinal de gravação: ponto vermelho que pulsa, ou pausa em amarelo. Nunca some por inteiro.
+export component Sinal inherits Rectangle {
+    in property <bool> gravando;
+    in property <length> tamanho: 14px;
+    property <bool> aceso: true;
+    width: tamanho; height: tamanho;
+    Timer { interval: 700ms; running: root.gravando && !Mk.sem-movimento; triggered => { root.aceso = !root.aceso; } }
+    if root.gravando: Rectangle {
+        border-radius: self.width / 2;
+        background: #e5202b; // mk-ok: o vermelho de "gravando" é o mesmo em qualquer paleta
+        opacity: root.aceso || Mk.sem-movimento ? 1 : 0.55;
+        animate opacity { duration: 500ms; }
+    }
+    if !root.gravando: MkIcone { nome: Ph.pause; peso: 2; font-size: root.tamanho + 4px; color: Mk.warn; }
+}
+
+// Rótulo de um campo ou grupo de opções.
+export component Rotulo inherits Text {
+    font-family: Mk.sans;
+    font-size: 14px;
+    color: Mk.mute;
+    wrap: word-wrap;
+}
+
+export component Frase inherits Text {
+    font-family: Mk.sans;
+    font-size: 15px;
+    color: Mk.ink;
+    wrap: word-wrap;
+}

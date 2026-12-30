@@ -1,0 +1,107 @@
+// Diálogos do leitor, todos dentro da janela.
+import { Mk, Ph, MkDialogo, MkCampo, MkCheck, MkSegmento, MkSolido, MkRolagem } from "mk.slint";
+import { Est } from "est.slint";
+
+component Senha inherits MkDialogo {
+    aberto: true;
+    titulo: "Documento com senha";
+    texto: "Digite a senha de “" + Est.nome + "”. Ela não é guardada.";
+    confirmar: "Abrir";
+    focar-ao-abrir: false;
+    confirmado => { Est.d-ok(c.texto); }
+    cancelado => { Est.comando("fechar-dialogo"); }
+    property <string> e: Est.d-erro;
+    changed e => { if self.e != "" { c.focar(); c.selecionar-tudo(); } }
+    init => { c.focar(); }
+    c := MkCampo { rotulo: "Senha"; icone: Ph.lock-key; senha: true; erro: Est.d-erro; aceito(t) => { Est.d-ok(t); } }
+}
+
+component Endereco inherits MkDialogo {
+    aberto: true;
+    titulo: "Abrir este endereço?";
+    texto: "O documento quer abrir, fora deste app:";
+    confirmar: "Abrir";
+    perigo: true;
+    init => { self.focar(); }
+    confirmado => { Est.d-ok(""); }
+    cancelado => { Est.comando("fechar-dialogo"); }
+    MkSolido {
+        nivel2: true;
+        raio: Mk.r-m;
+        height: min(170px, u.preferred-height + 20px);
+        MkRolagem {
+            x: 10px; y: 10px; width: parent.width - 20px; height: parent.height - 20px;
+            viewport-height: u.preferred-height;
+            u := Text { x: 0; y: 0; width: parent.width; text: Est.d-texto; font-family: Mk.mono; font-size: 14px; color: Mk.ink; wrap: char-wrap; }
+        }
+    }
+}
+
+component Limpar inherits MkDialogo {
+    aberto: true;
+    titulo: "Limpar os recentes?";
+    texto: "A lista e a página onde cada documento parou somem. Os documentos continuam no lugar.";
+    confirmar: "Limpar";
+    perigo: true;
+    init => { self.focar(); }
+    confirmado => { Est.d-ok(""); }
+    cancelado => { Est.comando("fechar-dialogo"); }
+}
+
+component Props inherits MkDialogo {
+    aberto: true;
+    titulo: "Propriedades";
+    confirmar: "Fechar";
+    cancelar: "";
+    init => { self.focar(); }
+    confirmado => { Est.comando("fechar-dialogo"); }
+    cancelado => { Est.comando("fechar-dialogo"); }
+    Rectangle {
+        height: min(l.preferred-height, max(120px, root.height - 200px));
+        MkRolagem {
+            viewport-height: l.preferred-height;
+            l := VerticalLayout {
+                x: 0; y: 0;
+                width: parent.width;
+                height: self.preferred-height;
+                padding-right: 12px;
+                spacing: 10px;
+                for p in Est.props: VerticalLayout {
+                    accessible-role: text;
+                    accessible-label: p.nome + ": " + p.valor;
+                    Text { text: p.nome; font-family: Mk.sans; font-size: 13px; color: Mk.mute; }
+                    Text { text: p.valor; font-family: Mk.sans; font-size: 15px; color: Mk.ink; wrap: word-wrap; }
+                }
+            }
+        }
+    }
+}
+
+component Imprimir inherits MkDialogo {
+    aberto: true;
+    titulo: "Imprimir";
+    texto: "Depois o Windows pergunta a impressora e quantas cópias.";
+    confirmar: "Continuar";
+    property <int> quais: 0;
+    init => { self.focar(); }
+    confirmado => { Est.imprimir(root.quais, c.texto, a.marcado); }
+    cancelado => { Est.comando("fechar-dialogo"); }
+    VerticalLayout {
+        spacing: 14px;
+        MkSegmento {
+            opcoes: [{ icone: "", texto: "Todas" }, { icone: "", texto: "Atual" }, { icone: "", texto: "Algumas" }];
+            atual: root.quais;
+            escolhido(i) => { root.quais = i; if i == 2 { c.focar(); } }
+        }
+        c := MkCampo { enabled: root.quais == 2; rotulo: "Páginas"; dica-vazio: "1-3, 7, 10-12"; erro: Est.d-erro; aceito(t) => { Est.imprimir(root.quais, t, a.marcado); } }
+        a := MkCheck { texto: "Ajustar ao papel"; marcado: true; }
+    }
+}
+
+export component Dialogos inherits Rectangle {
+    if Est.dialogo == "senha": Senha { width: root.width; height: root.height; }
+    if Est.dialogo == "endereco": Endereco { width: root.width; height: root.height; }
+    if Est.dialogo == "limpar": Limpar { width: root.width; height: root.height; }
+    if Est.dialogo == "props": Props { width: root.width; height: root.height; }
+    if Est.dialogo == "imprimir": Imprimir { width: root.width; height: root.height; }
+}

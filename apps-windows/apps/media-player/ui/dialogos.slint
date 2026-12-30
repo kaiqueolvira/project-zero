@@ -1,0 +1,210 @@
+// Menus de item, edição de informações, propriedades, renomear e a página do CD de áudio.
+import { Mk, MkIcone, MkVidro, MkSolido, MkAnel, G2, MkBotao, MkSelecao, MkCampo, MkRolagem, MkMono, MkDialogo, MkItemLista, MkTitulo, MkProgresso, MkCheck, MkNota, Ph } from "mk.slint";
+
+export struct Prop { nome: string, valor: string }
+export struct ItemMenu { id: int, icone: string, texto: string }
+export struct FaixaDisco { numero: int, titulo: string, duracao: string, marcada: bool, tocando: bool }
+
+// Conversa com o Rust sobre itens da biblioteca e do CD.
+export global Item {
+    // Menu de contexto: o Rust diz o que cabe para o item e recebe a escolha.
+    callback abrir-menu(int, int) -> int; // lista (0 músicas, 1 detalhe, 2 fila, 3 vídeos, 4 playlists, 5 recentes), índice; devolve quantos
+    in property <[ItemMenu]> menu;
+    callback escolher(int);
+    callback mover(int, int, int); // lista, de, para
+
+    // Editar informações
+    in-out property <bool> editar;
+    in-out property <string> titulo;
+    in-out property <string> artista;
+    in-out property <string> artista-album;
+    in-out property <string> album;
+    in-out property <string> genero;
+    in-out property <string> ano;
+    in-out property <string> faixa;
+    in property <image> capa;
+    in property <bool> tem-capa;
+    in property <string> erro;
+    in property <string> arquivo;
+    callback salvar();
+    callback trocar-capa();
+    callback tirar-capa();
+
+    // Propriedades
+    in-out property <bool> ver-propriedades;
+    in property <[Prop]> propriedades;
+
+    // Nome da playlist
+    in-out property <bool> renomear;
+    in-out property <string> nome;
+    callback renomeada();
+    // Confirmação para excluir playlist
+    in-out property <bool> excluir;
+    callback excluida();
+    callback da-playlist(int); // 12 renomear, 14 excluir a playlist aberta no detalhe
+
+    // CD de áudio
+    in property <bool> tem-leitor;
+    in property <[string]> leitores;
+    in-out property <int> leitor;
+    callback trocar-leitor();
+    in property <bool> cd-lendo;
+    in property <string> cd-aviso;
+    in property <[FaixaDisco]> cd;
+    in property <int> cd-marcadas;
+    in-out property <string> cd-album;
+    in-out property <string> cd-artista;
+    in-out property <int> cd-formato;
+    callback cd-tocar(int);
+    callback cd-marcar(int);
+    callback cd-atualizar();
+    callback cd-copiar();
+    callback cd-cancelar();
+    in property <bool> cd-copiando;
+    in property <float> cd-progresso;
+    in property <string> cd-situacao;
+    in property <string> cd-pasta;
+}
+
+export component DialogoEditar inherits MkDialogo {
+    aberto: Item.editar;
+    titulo: "Editar informações";
+    confirmar: "Salvar";
+    focar-ao-abrir: false;
+    confirmado => { Item.salvar(); }
+    cancelado => { Item.editar = false; }
+    changed aberto => { if self.aberto { primeiro.focar(); primeiro.selecionar-tudo(); } else { self.fechou(); } }
+    VerticalLayout {
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 12px;
+            height: 84px;
+            Rectangle {
+                width: 84px;
+                G2 { raio: Mk.r-s; fill: Mk.ink.with-alpha(0.08); }
+                if !Item.tem-capa: MkIcone { nome: Ph.music-notes; font-size: 30px; color: Mk.mute; }
+                if Item.tem-capa: Rectangle { border-radius: Mk.r-s; clip: true; Image { width: parent.width; height: parent.height; source: Item.capa; image-fit: cover; } }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 6px;
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+                    MkBotao { tamanho: "p"; texto: "Trocar capa"; icone: Ph.image; clicked => { Item.trocar-capa(); } }
+                    MkBotao { tamanho: "p"; texto: "Tirar"; icone: Ph.x; enabled: Item.tem-capa; clicked => { Item.tirar-capa(); } }
+                }
+                Text { text: Item.arquivo; font-size: 13px; color: Mk.mute; overflow: elide; }
+            }
+        }
+        primeiro := MkCampo { rotulo: "Título"; texto <=> Item.titulo; aceito(t) => { Item.salvar(); } }
+        HorizontalLayout {
+            spacing: 8px;
+            MkCampo { horizontal-stretch: 1; rotulo: "Artista"; texto <=> Item.artista; aceito(t) => { Item.salvar(); } }
+            MkCampo { horizontal-stretch: 1; rotulo: "Artista do álbum"; texto <=> Item.artista-album; aceito(t) => { Item.salvar(); } }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            MkCampo { horizontal-stretch: 1; rotulo: "Álbum"; texto <=> Item.album; aceito(t) => { Item.salvar(); } }
+            MkCampo { horizontal-stretch: 1; rotulo: "Gênero"; texto <=> Item.genero; aceito(t) => { Item.salvar(); } }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            MkCampo { horizontal-stretch: 1; rotulo: "Ano"; texto <=> Item.ano; aceito(t) => { Item.salvar(); } }
+            MkCampo { horizontal-stretch: 1; rotulo: "Faixa"; dica-vazio: "3 ou 3/12"; texto <=> Item.faixa; aceito(t) => { Item.salvar(); } }
+        }
+        if Item.erro != "": Text { text: Item.erro; font-size: 14px; color: Mk.err-ink; wrap: word-wrap; }
+    }
+}
+
+export component DialogoPropriedades inherits MkDialogo {
+    aberto: Item.ver-propriedades;
+    titulo: "Propriedades";
+    confirmar: "Fechar";
+    cancelar: "";
+    confirmado => { Item.ver-propriedades = false; }
+    cancelado => { Item.ver-propriedades = false; }
+    VerticalLayout {
+        spacing: 6px;
+        for p in Item.propriedades: HorizontalLayout {
+            spacing: 12px;
+            Text { width: 140px; text: p.nome; font-size: 14px; color: Mk.mute; }
+            Text { text: p.valor; font-size: 14px; color: Mk.ink; wrap: char-wrap; horizontal-stretch: 1; min-width: 0px; preferred-width: 0px; accessible-role: text; accessible-label: p.nome + ": " + p.valor; }
+        }
+    }
+}
+
+export component DialogoNome inherits MkDialogo {
+    aberto: Item.renomear;
+    titulo: "Renomear playlist";
+    confirmar: "Renomear";
+    focar-ao-abrir: false;
+    confirmado => { Item.renomeada(); }
+    cancelado => { Item.renomear = false; }
+    changed aberto => { if self.aberto { c.focar(); c.selecionar-tudo(); } else { self.fechou(); } }
+    c := MkCampo { rotulo: "Nome"; texto <=> Item.nome; aceito(t) => { Item.renomeada(); } }
+}
+
+component LinhaDisco inherits Rectangle {
+    in property <FaixaDisco> f;
+    callback tocar();
+    callback marcar();
+    height: 44px;
+    accessible-role: list-item;
+    accessible-label: f.titulo;
+    accessible-checked: f.tocando;
+    accessible-action-default => { root.tocar(); }
+    Rectangle { background: root.f.tocando ? Mk.accent.with-alpha(0.12) : t.has-hover ? Mk.ink.with-alpha(0.07) : transparent; }
+    t := TouchArea { double-clicked => { root.tocar(); } }
+    HorizontalLayout {
+        padding-left: 12px; padding-right: 12px; spacing: 12px;
+        VerticalLayout { width: 28px; alignment: center; MkCheck { texto: ""; marcado: root.f.marcada; mudou(v) => { root.marcar(); } } }
+        MkMono { width: 28px; text: root.f.numero; font-size: 14px; color: Mk.mute; vertical-alignment: center; horizontal-alignment: right; }
+        Text { text: root.f.titulo; font-size: 15px; font-weight: root.f.tocando ? 700 : 400; color: Mk.ink; vertical-alignment: center; horizontal-stretch: 1; }
+        MkMono { text: root.f.duracao; font-size: 14px; color: Mk.mute; vertical-alignment: center; }
+        MkBotao { y: 7px; tipo: "gh"; tamanho: "p"; icone: Ph.play; dica: "Reproduzir " + root.f.titulo; clicked => { root.tocar(); } }
+    }
+}
+
+export component PaginaCd inherits Rectangle {
+    VerticalLayout {
+        padding: 32px;
+        padding-top: 24px;
+        padding-bottom: 16px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 8px;
+            MkTitulo { text: "CD de áudio"; horizontal-stretch: 1; }
+            if Item.leitores.length > 1: MkSelecao { width: 160px; opcoes: Item.leitores; atual <=> Item.leitor; escolhido(i, t) => { Item.trocar-leitor(); } }
+            MkBotao { y: 4px; tipo: "sec"; texto: "Ler o disco"; icone: Ph.arrows-clockwise; carregando: Item.cd-lendo; enabled: !Item.cd-lendo && !Item.cd-copiando; clicked => { Item.cd-atualizar(); } }
+        }
+        if Item.cd.length == 0: Text { text: Item.cd-lendo ? "Lendo o disco…" : Item.cd-aviso; font-size: 15px; color: Mk.mute; wrap: word-wrap; }
+        if Item.cd.length > 0: HorizontalLayout {
+            spacing: 8px;
+            MkCampo { horizontal-stretch: 1; rotulo: "Álbum"; texto <=> Item.cd-album; enabled: !Item.cd-copiando; }
+            MkCampo { horizontal-stretch: 1; rotulo: "Artista"; texto <=> Item.cd-artista; enabled: !Item.cd-copiando; }
+            MkSelecao { width: 190px; rotulo: "Copiar como"; opcoes: ["AAC (M4A)", "FLAC", "ALAC (M4A)", "WMA", "WAV"]; atual <=> Item.cd-formato; enabled: !Item.cd-copiando; }
+        }
+        if Item.cd.length > 0: HorizontalLayout {
+            spacing: 8px;
+            MkBotao { tipo: "pri"; texto: "Reproduzir tudo"; icone: Ph.play; clicked => { Item.cd-tocar(0); } }
+            if !Item.cd-copiando: MkBotao { texto: Item.cd-marcadas == 1 ? "Copiar 1 faixa" : "Copiar " + Item.cd-marcadas + " faixas"; icone: Ph.download-simple; enabled: Item.cd-marcadas > 0; clicked => { Item.cd-copiar(); } }
+            if Item.cd-copiando: MkBotao { texto: "Cancelar"; icone: Ph.x; clicked => { Item.cd-cancelar(); } }
+            Text { text: Item.cd-copiando || Item.cd-situacao != "" ? Item.cd-situacao : "Vai para " + Item.cd-pasta; font-size: 14px; color: Mk.mute; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; min-width: 0px; }
+        }
+        if Item.cd-copiando: MkProgresso { nome: "Copiando"; valor: Item.cd-progresso; }
+        if Item.cd.length > 0: MkSolido {
+            vertical-stretch: 1;
+            raio: Mk.r-m;
+            nivel2: true;
+            MkRolagem {
+                x: 1px; y: 4px; width: parent.width - 2px; height: parent.height - 8px;
+                VerticalLayout {
+                    alignment: start;
+                    for f[i] in Item.cd: LinhaDisco { f: f; tocar => { Item.cd-tocar(i); } marcar => { Item.cd-marcar(i); } }
+                }
+            }
+        }
+        if Item.cd.length == 0: Rectangle { vertical-stretch: 1; }
+    }
+}

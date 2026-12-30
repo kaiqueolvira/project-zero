@@ -1,0 +1,282 @@
+import { Mk, MkPaleta, MkTom, MkOpcao, MkVidro, MkBotao, MkSegmento, MkSelecao, MkSwitch, MkSlider, MkEtiqueta, MkKbd, MkNota, MkMono, MkToast, MkTema, MkFundo, MkIcone, Ph } from "mk.slint";
+import { Casca, Pagina, Linha, Secao, Forma } from "casca.slint";
+export { Mk, MkPaleta, MkTom }
+
+export struct Atalho { teclas: [string], texto: string }
+
+export component App inherits Window {
+    title: "Lupa";
+    icon: @image-url("../../../assets/icons/lupa.png");
+    preferred-width: 900px;
+    preferred-height: 680px;
+    min-width: 380px;
+    min-height: 420px;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: Mk.base;
+
+    in-out property <int> pagina: 0;
+    in-out property <bool> ligada;
+    in-out property <int> zoom: 200;
+    in-out property <int> passo: 4;
+    in-out property <int> modo: 0;
+    in-out property <bool> inverter;
+    in-out property <bool> suavizar: true;
+    in-out property <bool> seguir-mouse: true;
+    in-out property <bool> seguir-foco: true;
+    in-out property <bool> seguir-cursor: true;
+    in-out property <bool> seguir-narrador: true;
+    in-out property <int> mouse-centrado: 0;
+    in-out property <int> cursor-centrado: 0;
+    in-out property <float> lente-larg: 30;
+    in-out property <float> lente-alt: 30;
+    in-out property <int> borda: 0;
+    in-out property <float> faixa: 25;
+    in-out property <int> modificador: 0;
+    in property <[string]> vozes;
+    in-out property <int> voz: 0;
+    in-out property <float> velocidade: 0;
+    in-out property <bool> realcar: true;
+    in-out property <bool> ligar-ao-abrir: true;
+    in-out property <bool> com-windows;
+    in-out property <bool> barra: true;
+    in property <int> leitura: 0; // 0 parada, 1 lendo, 2 pausada
+    in property <string> frase;
+    in property <[Atalho]> atalhos;
+    in property <bool> teste;
+    in property <bool> aviso-visivel;
+    in property <string> aviso-titulo;
+    in property <string> aviso-texto;
+
+    callback mudou();
+    callback ligar(bool);
+    callback ampliar(bool);
+    callback ler();
+    callback frase-anterior();
+    callback frase-proxima();
+    callback parar();
+    callback iniciar-com-windows(bool);
+
+    Casca {
+        app: "Lupa";
+        itens: [
+            { icone: Ph.magnifying-glass-plus, texto: "Ampliação" },
+            { icone: Ph.crosshair, texto: "Acompanhar" },
+            { icone: Ph.speaker-high, texto: "Leitura" },
+            { icone: Ph.keyboard, texto: "Atalhos" },
+            { icone: Ph.palette, texto: "Tema" },
+        ];
+        pagina <=> root.pagina;
+        modo: root.leitura == 1 ? "LENDO" : root.ligada ? "LUPA" : "PARADA";
+        contexto: root.modo == 0 ? "tela cheia" : root.modo == 1 ? "lente" : "encaixada";
+        estado: root.teste ? "teste: a tela não muda" : root.ligada ? "ampliando" : "desligada";
+        estado-tipo: root.teste ? "warn" : root.ligada ? "ok" : "";
+        fim: root.zoom + "%";
+
+        if root.pagina == 0: Pagina {
+            titulo: "Ampliação";
+            Linha {
+                icone: Ph.magnifying-glass;
+                titulo: "Lupa";
+                descricao: "Win + liga, Win Esc desliga";
+                MkSwitch { ligado: root.ligada; texto: ""; mudou(v) => { root.ligar(v); } }
+            }
+            Linha {
+                icone: Ph.magnifying-glass-plus;
+                titulo: "Nível de zoom";
+                HorizontalLayout {
+                    spacing: 8px;
+                    MkBotao { icone: Ph.minus; dica: "Reduzir"; enabled: root.zoom > 100; clicked => { root.ampliar(false); } }
+                    MkMono { text: root.zoom + "%"; width: 60px; horizontal-alignment: center; font-size: 16px; }
+                    MkBotao { icone: Ph.plus; dica: "Ampliar"; enabled: root.zoom < 1600; clicked => { root.ampliar(true); } }
+                }
+            }
+            Linha {
+                icone: Ph.plus-minus;
+                titulo: "Quanto muda por vez";
+                MkSelecao { width: 130px; opcoes: ["5%", "10%", "25%", "50%", "100%", "150%", "200%", "400%"]; atual <=> root.passo; escolhido => { root.mudou(); } }
+            }
+            Secao { text: "Vista"; }
+            MkSegmento {
+                opcoes: [{ icone: Forma.larga ? Ph.arrows-out : "", texto: "Tela cheia" }, { icone: Forma.larga ? Ph.selection : "", texto: "Lente" }, { icone: Forma.larga ? Ph.square-half-bottom : "", texto: "Encaixada" }];
+                atual <=> root.modo;
+                escolhido => { root.mudou(); }
+            }
+            if root.modo == 1: MkSlider { nome: "Largura da lente"; minimo: 10; maximo: 100; valor <=> root.lente-larg; valor-texto: round(root.lente-larg) + "%"; soltou => { root.mudou(); } }
+            if root.modo == 1: MkSlider { nome: "Altura da lente"; minimo: 10; maximo: 100; valor <=> root.lente-alt; valor-texto: round(root.lente-alt) + "%"; soltou => { root.mudou(); } }
+            if root.modo == 2: Linha {
+                icone: Ph.square-half-bottom;
+                titulo: "Borda da tela";
+                MkSelecao { width: 150px; opcoes: ["Em cima", "Embaixo", "Esquerda", "Direita"]; atual <=> root.borda; escolhido => { root.mudou(); } }
+            }
+            if root.modo == 2: MkSlider { nome: "Tamanho da faixa"; minimo: 10; maximo: 50; valor <=> root.faixa; valor-texto: round(root.faixa) + "%"; soltou => { root.mudou(); } }
+            Secao { text: "Aparência"; }
+            Linha {
+                icone: Ph.circle-half; titulo: "Inverter as cores"; descricao: "Ctrl Alt I";
+                MkSwitch { ligado <=> root.inverter; mudou => { root.mudou(); } }
+            }
+            Linha {
+                icone: Ph.wave-sine; titulo: "Suavizar bordas de imagens e texto";
+                MkSwitch { ligado <=> root.suavizar; mudou => { root.mudou(); } }
+            }
+            Linha {
+                icone: Ph.toolbox; titulo: "Mostrar a barra da Lupa"; descricao: "Zoom, vistas e leitura sempre à mão";
+                MkSwitch { ligado <=> root.barra; mudou => { root.mudou(); } }
+            }
+            Secao { text: "Começar"; }
+            Linha {
+                icone: Ph.play; titulo: "Ampliar assim que abrir";
+                MkSwitch { ligado <=> root.ligar-ao-abrir; mudou => { root.mudou(); } }
+            }
+            Linha {
+                icone: Ph.windows-logo; titulo: "Abrir depois de entrar no Windows";
+                MkSwitch { ligado <=> root.com-windows; mudou(v) => { root.iniciar-com-windows(v); } }
+            }
+        }
+
+        if root.pagina == 1: Pagina {
+            titulo: "Acompanhar";
+            descricao: "O que a parte ampliada segue.";
+            Linha {
+                icone: Ph.cursor; titulo: "Ponteiro do mouse";
+                MkSwitch { ligado <=> root.seguir-mouse; mudou => { root.mudou(); } }
+            }
+            Linha {
+                icone: Ph.textbox; titulo: "Foco do teclado";
+                MkSwitch { ligado <=> root.seguir-foco; mudou => { root.mudou(); } }
+            }
+            Linha {
+                icone: Ph.cursor-text; titulo: "Cursor de texto";
+                MkSwitch { ligado <=> root.seguir-cursor; mudou => { root.mudou(); } }
+            }
+            Linha {
+                icone: Ph.user-sound; titulo: "Cursor do Narrador"; descricao: "Funciona com o Narrador destes apps";
+                MkSwitch { ligado <=> root.seguir-narrador; mudou => { root.mudou(); } }
+            }
+            Secao { text: "Manter o ponteiro do mouse"; }
+            MkSegmento {
+                opcoes: [{ icone: "", texto: "Dentro das bordas" }, { icone: "", texto: "No centro da tela" }];
+                atual <=> root.mouse-centrado;
+                enabled: root.seguir-mouse;
+                escolhido => { root.mudou(); }
+            }
+            Secao { text: "Manter o cursor de texto"; }
+            MkSegmento {
+                opcoes: [{ icone: "", texto: "Dentro das bordas" }, { icone: "", texto: "No centro da tela" }];
+                atual <=> root.cursor-centrado;
+                enabled: root.seguir-cursor;
+                escolhido => { root.mudou(); }
+            }
+        }
+
+        if root.pagina == 2: Pagina {
+            titulo: "Leitura";
+            descricao: "Lê em voz alta com as vozes do Windows, sem internet.";
+            Linha {
+                icone: Ph.speaker-high;
+                titulo: root.leitura == 0 ? "Parada" : root.leitura == 1 ? "Lendo" : "Pausada";
+                descricao: root.leitura == 0 ? "Começa do cursor de texto ou do ponteiro" : root.frase;
+                HorizontalLayout {
+                    spacing: 8px;
+                    MkBotao { icone: Ph.skip-back; dica: "Frase anterior"; enabled: root.leitura != 0; clicked => { root.frase-anterior(); } }
+                    MkBotao { tipo: "pri"; icone: root.leitura == 1 ? Ph.pause : Ph.play; dica: root.leitura == 1 ? "Pausar" : "Ler"; clicked => { root.ler(); } }
+                    MkBotao { icone: Ph.skip-forward; dica: "Próxima frase"; enabled: root.leitura != 0; clicked => { root.frase-proxima(); } }
+                    MkBotao { icone: Ph.stop; dica: "Parar"; enabled: root.leitura != 0; clicked => { root.parar(); } }
+                }
+            }
+            if root.vozes.length == 0: MkNota { tipo: "warn"; titulo: "Sem vozes"; texto: "Nenhuma voz está instalada no Windows. Instale em Configurações, Hora e idioma, Fala."; }
+            if root.vozes.length > 0: MkSelecao { rotulo: "Voz"; opcoes: root.vozes; atual <=> root.voz; escolhido => { root.mudou(); } }
+            MkSlider { nome: "Velocidade"; minimo: -10; maximo: 10; valor <=> root.velocidade; valor-texto: round(root.velocidade) > 0 ? "+" + round(root.velocidade) : round(root.velocidade); soltou => { root.mudou(); } }
+            Linha {
+                icone: Ph.highlighter; titulo: "Contornar a palavra lida";
+                MkSwitch { ligado <=> root.realcar; mudou => { root.mudou(); } }
+            }
+            Linha {
+                icone: Ph.keyboard; titulo: "Tecla da leitura"; descricao: "Use com Enter, H, K ou clique";
+                MkSelecao { width: 160px; opcoes: ["Ctrl+Alt", "Caps Lock", "Insert"]; atual <=> root.modificador; escolhido => { root.mudou(); } }
+            }
+        }
+
+        if root.pagina == 3: Pagina {
+            titulo: "Atalhos";
+            descricao: "Valem em qualquer programa enquanto a Lupa está aberta.";
+            VerticalLayout {
+                spacing: 2px;
+                for a in root.atalhos: Rectangle {
+                    height: 44px;
+                    Rectangle { y: parent.height - 1px; height: 1px; background: Mk.line; }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        Text { text: a.texto; font-family: Mk.sans; font-size: 15px; color: Mk.ink; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                        HorizontalLayout {
+                            spacing: 4px;
+                            horizontal-stretch: 0;
+                            for t in a.teclas: VerticalLayout { alignment: center; MkKbd { texto: t; } }
+                        }
+                    }
+                }
+            }
+            MkNota { texto: "Em janelas abertas como administrador, o Windows não deixa outros programas ouvirem o teclado: ali os atalhos não funcionam."; }
+        }
+        if root.pagina == 4: MkTema { }
+    }
+
+    MkToast {
+        x: (root.width - self.width) / 2;
+        y: root.height - self.height - 48px;
+        visivel: root.aviso-visivel;
+        icone: Ph.warning-circle;
+        titulo: root.aviso-titulo;
+        texto: root.aviso-texto;
+    }
+}
+
+// Barra flutuante: fica por cima de tudo sem tirar o foco do programa em uso.
+export component Barra inherits Window {
+    title: "Barra da Lupa";
+    icon: @image-url("../../../assets/icons/lupa.png");
+    no-frame: true;
+    always-on-top: true;
+    width: 540px;
+    height: 56px;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: Mk.base;
+    in property <int> zoom;
+    in property <int> modo;
+    in property <int> leitura;
+    callback ampliar(bool);
+    callback vista(int);
+    callback ler();
+    callback frase-anterior();
+    callback frase-proxima();
+    callback ajustes();
+    callback desligar();
+    callback arrastar();
+    MkFundo { }
+    MkVidro {
+        espessura: 0;
+        raio: Mk.r-l;
+        HorizontalLayout {
+            padding: 10px;
+            spacing: 6px;
+            Rectangle {
+                width: 20px;
+                MkIcone { nome: Ph.dots-six-vertical; color: Mk.mute; }
+                TouchArea { mouse-cursor: move; pointer-event(e) => { if e.kind == PointerEventKind.down { root.arrastar(); } } }
+            }
+            MkBotao { tipo: "gh"; icone: Ph.minus; dica: "Reduzir"; enabled: root.zoom > 100; clicked => { root.ampliar(false); } }
+            MkMono { text: root.zoom + "%"; width: 52px; horizontal-alignment: center; }
+            MkBotao { tipo: "gh"; icone: Ph.plus; dica: "Ampliar"; enabled: root.zoom < 1600; clicked => { root.ampliar(true); } }
+            Rectangle { width: 1px; background: Mk.line; }
+            MkBotao { tipo: "gh"; icone: Ph.arrows-out; dica: "Tela cheia"; ligado: root.modo == 0; clicked => { root.vista(0); } }
+            MkBotao { tipo: "gh"; icone: Ph.selection; dica: "Lente"; ligado: root.modo == 1; clicked => { root.vista(1); } }
+            MkBotao { tipo: "gh"; icone: Ph.square-half-bottom; dica: "Encaixada"; ligado: root.modo == 2; clicked => { root.vista(2); } }
+            Rectangle { width: 1px; background: Mk.line; }
+            MkBotao { tipo: "gh"; icone: Ph.skip-back; dica: "Frase anterior"; clicked => { root.frase-anterior(); } }
+            MkBotao { tipo: "gh"; icone: root.leitura == 1 ? Ph.pause : Ph.play; dica: "Ler"; ligado: root.leitura == 1; clicked => { root.ler(); } }
+            MkBotao { tipo: "gh"; icone: Ph.skip-forward; dica: "Próxima frase"; clicked => { root.frase-proxima(); } }
+            Rectangle { width: 1px; background: Mk.line; }
+            MkBotao { tipo: "gh"; icone: Ph.gear; dica: "Ajustes"; clicked => { root.ajustes(); } }
+            MkBotao { tipo: "gh"; icone: Ph.x; dica: "Desligar a Lupa"; clicked => { root.desligar(); } }
+        }
+    }
+}
