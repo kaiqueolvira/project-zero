@@ -1,6 +1,6 @@
 //! Testes da spec F02, com um executável mínimo montado aqui.
 
-use basculante_formatos::pe::{Destino, Executavel, Relocacao, Simbolo};
+use basculante_formatos::pe::{Destino, Executavel, Relocacao, Simbolo, Trecho};
 
 const INICIO: usize = 0x40;
 const SECAO: usize = 0x200;
@@ -162,6 +162,178 @@ fn r5_r11_relocacoes_e_enderecos_invalidos() {
 }
 
 #[test]
+fn r8_lista_e_fim_da_tabela() {
+    let quantas = |campo: usize, valor: u32| {
+        let mut d = montar(true);
+        por(&mut d, SECAO + 0x100 + campo, &[valor]);
+        let lista = Executavel::ler(&d).unwrap().importacoes().unwrap();
+        lista.iter().map(|i| i.simbolos.len()).sum::<usize>()
+    };
+    // Lista zerada ou fora da imagem: vale a tabela de endereços.
+    assert_eq!((quantas(0, 0), quantas(0, 0x9000)), (2, 2));
+    // Descritor sem DLL ou sem tabela de endereços encerra.
+    assert_eq!((quantas(12, 0), quantas(16, 0)), (0, 0));
+}
+
+#[test]
+fn r10_tardias_com_endereco_absoluto() {
+    // Bit 0 desligado: tudo soma a base. Só existe em 32 bits.
+    let mut d = montar(false);
+    let base = 0x1000_0000 + ENDERECO;
+    let descritor = [0, base + 0x180, 0, base + 0x170, base + 0x150];
+    por(&mut d, SECAO + 0x280, &descritor);
+    let lista = Executavel::ler(&d).unwrap().importacoes_tardias().unwrap();
+    assert_eq!(lista.len(), 1);
+    assert_eq!(lista[0].dll, b"b.dll");
+    assert_eq!(lista[0].enderecos, ENDERECO + 0x170);
+    assert_eq!(lista[0].simbolos[1], Simbolo::Ordinal(9));
+}
+
+#[test]
+fn r12_limites() {
+    let motivo = |d: &[u8]| {
+        let e = Executavel::ler(d).unwrap();
+        (e.exportacoes().unwrap_err().motivo, e.importacoes())
+    };
+    // Um a mais que o limite é recusado; no limite, o erro já é a tabela que não cabe.
+    for (posicao, limite) in [(20, 0x1_0000), (24, 0x10_0000)] {
+        let mut d = montar(true);
+        por(&mut d, SECAO + posicao, &[limite + 1]);
+        assert_eq!(motivo(&d).0, "exportações demais");
+        por(&mut d, SECAO + posicao, &[limite]);
+        assert_ne!(motivo(&d).0, "exportações demais");
+    }
+
+    // Texto de 4095 letras serve; de 4096, não. Aqui ele é o nome da DLL.
+    let mut d = montar(true);
+    let s = INICIO + 24 + 240;
+    por(&mut d, s + 8, &[0x3000, ENDERECO, 0x3000]);
+    d.resize(SECAO + 0x3000, 0);
+    por(&mut d, SECAO + 0x100 + 12, &[ENDERECO + 0x1000]);
+    d[SECAO + 0x1000..][..4095].fill(b'x');
+    let ler = |d: &[u8]| Executavel::ler(d).unwrap().importacoes();
+    assert_eq!(ler(&d).unwrap()[0].dll.len(), 4095);
+    d[SECAO + 0x1000 + 4095] = b'x';
+    assert_eq!(ler(&d).unwrap_err().motivo, "texto sem fim");
+}
+
+#[test]
+fn r12_importacoes_demais() {
+    // 1.048.576 ordinais em 32 bits, e depois um a mais.
+    let total = 0x10_0000;
+    let mut d = montar(false);
+    let tamanho = 0x2000 + total as usize * 4;
+    let s = INICIO + 24 + 224;
+    por(&mut d, s + 8, &[tamanho as u32, ENDERECO, tamanho as u32]);
+    por(&mut d, INICIO + 24 + 56, &[ENDERECO + tamanho as u32]);
+    d.resize(SECAO + tamanho, 0);
+    por(&mut d, SECAO + 0x100, &[ENDERECO + 0x1000]);
+    d[SECAO + 0x1000..][..total as usize * 4].fill(0x80);
+    let ler = |d: &[u8]| Executavel::ler(d).unwrap().importacoes();
+    assert_eq!(ler(&d).unwrap()[0].simbolos.len(), total as usize);
+    por(&mut d, SECAO + 0x1000 + total as usize * 4, &[0x8000_0001]);
+    assert_eq!(ler(&d).unwrap_err().motivo, "importações demais");
+}
+
+/// Posições dos campos no cabeçalho de `montar`.
+const OPCIONAL: usize = INICIO + 24;
+
+#[test]
+fn r13_o_que_vai_para_a_memoria() {
+    let trecho = |endereco, posicao, tamanho| Trecho {
+        endereco,
+        posicao,
+        tamanho,
+    };
+    let cabecalhos = trecho(0, 0, SECAO as u32);
+    let mapa = |secao: [u32; 4], arquivo| {
+        let mut d = montar(true);
+        d.resize(0x2000, 0);
+        por(&mut d, OPCIONAL + 36, &[arquivo]);
+        por(&mut d, OPCIONAL + 240 + 8, &secao);
+        let e = Executavel::ler(&d).unwrap();
+        e.mapa().map(|t| t[1..].to_vec())
+    };
+    let d = montar(true);
+    let e = Executavel::ler(&d).unwrap();
+    assert_eq!(
+        e.mapa().unwrap(),
+        [cabecalhos, trecho(0x1000, 0x200, 0x400)]
+    );
+    // Começo arredondado para baixo e fim para cima.
+    assert_eq!(
+        mapa([9, 0x1000, 0x201, 0x3FF], 0x200).unwrap(),
+        [trecho(0x1000, 0x200, 0x400)]
+    );
+    assert_eq!(
+        mapa([9, 0x1000, 0x100, 0x200], 0x1000).unwrap(),
+        [trecho(0x1000, 0x200, 0xE00)]
+    );
+    // Só até a última página da seção; tamanho zero na memória quer dizer o do arquivo.
+    assert_eq!(
+        mapa([9, 0x1000, 0x1200, 0x200], 0x200).unwrap(),
+        [trecho(0x1000, 0x200, 0x1000)]
+    );
+    assert_eq!(
+        mapa([0, 0x1000, 0x200, 0x200], 0x200).unwrap(),
+        [trecho(0x1000, 0x200, 0x200)]
+    );
+    // Sem posição ou sem tamanho no arquivo, tudo é zero.
+    assert_eq!(mapa([9, 0x1000, 0x200, 0], 0x200).unwrap(), []);
+    assert_eq!(mapa([9, 0x1000, 0, 0x9000], 0x200).unwrap(), []);
+    assert_eq!(mapa([9, 0x1000, 0, u32::MAX], 0x200).unwrap(), []);
+}
+
+#[test]
+fn r14_alinhamento_pequeno() {
+    let mut d = montar(true);
+    por(&mut d, OPCIONAL + 32, &[0x20, 0x20]);
+    por(&mut d, OPCIONAL + 56, &[0x500]);
+    assert!(Executavel::ler(&d).unwrap().mapa().is_err());
+    por(&mut d, OPCIONAL + 240 + 8, &[0x400, 0x200, 0x400, 0x200]);
+    let mapa = Executavel::ler(&d).unwrap().mapa().unwrap();
+    assert_eq!((mapa.len(), mapa[0].tamanho), (1, 0x600));
+    d[INICIO + 4..][..2].copy_from_slice(&[0x64, 0xAA]);
+    assert!(Executavel::ler(&d).unwrap().mapa().is_err());
+}
+
+#[test]
+fn r15_recusados_pelo_windows() {
+    let secao = OPCIONAL + 240;
+    let casos = [
+        ("máquina", INICIO + 4, 0x0001_014C),
+        ("não executável", INICIO + 20, 0x2020_00F0),
+        ("base", OPCIONAL + 24, 0x1000_1000),
+        ("alinhamento na memória", OPCIONAL + 32, 0x1001),
+        ("alinhamento no arquivo", OPCIONAL + 36, 0x100),
+        ("alinhamento no arquivo maior", OPCIONAL + 36, 0x2000),
+        ("imagem", OPCIONAL + 56, 0x1000),
+        ("cabeçalhos", OPCIONAL + 60, 0),
+        ("cabeçalhos maiores", OPCIONAL + 60, 0x2000),
+        ("seção maior que a imagem", secao + 8, 0x1001),
+        ("buraco", secao + 12, 0x2000),
+        ("fim do arquivo", secao + 16, 0x401),
+    ];
+    for (nome, posicao, valor) in casos {
+        let mut d = montar(true);
+        por(&mut d, posicao, &[valor]);
+        assert!(Executavel::ler(&d).unwrap().mapa().is_err(), "{nome}");
+    }
+}
+
+#[test]
+fn r3_cabecalho_opcional_curto() {
+    // As seções começam onde o tamanho declarado manda; os campos continuam no lugar.
+    let mut d = montar(true);
+    let secao = d[OPCIONAL + 240..][..40].to_vec();
+    d[OPCIONAL + 208..][..40].copy_from_slice(&secao);
+    d[INICIO + 20] = 208;
+    let e = Executavel::ler(&d).unwrap();
+    assert_eq!(e.secoes[0].endereco, ENDERECO);
+    assert!(e.mapa().is_ok());
+}
+
+#[test]
 fn entrada_corrompida_nao_causa_panico() {
     let bases = [montar(false), montar(true)];
     let mut x = 0x9E37_79B9_7F4A_7C15u64;
@@ -192,6 +364,7 @@ fn entrada_corrompida_nao_causa_panico() {
                 e.importacoes(),
                 e.importacoes_tardias(),
                 e.relocacoes(),
+                e.mapa(),
             );
         }
     }

@@ -30,13 +30,13 @@ Ordem: **F01** → **F04** → **F02** → **F03** → **F06**
 
 | Parte | Estado | Comparação com o Windows |
 |---|---|---|
-| F01 `.lnk` | Leitor pronto, sem destino de rede | 169 atalhos, 0 divergências |
-| F04 `.reg` | Leitor pronto | 20.000 casos hostis e 5.246 itens reais, 0 divergências |
-| F02 `.exe`/`.dll` | Leitor pronto | 432.957 buscas de função, 0 divergências |
-| F03 recursos | Leitor pronto, sem ícones, diálogos e menus | 3.989 arquivos e 45.097 recursos, 0 divergências |
-| F06 composto OLE | Leitor pronto | 180 arquivos e 7.084 itens, 0 divergências |
+| F01 `.lnk` | Leitor pronto, com destino de rede e lista de IDs | 211 atalhos reais e 4.400 montados, 0 divergências |
+| F04 `.reg` | Leitura e gravação prontas | Leitura: 37.000 casos hostis e 5.246 itens reais. Gravação: 38.156 itens iguais byte a byte. 0 divergências |
+| F02 `.exe`/`.dll` | Leitor pronto, com o mapa da memória | 432.957 buscas de função, 30,7 milhões de relocações, 7.329 arquivos aceitos ou recusados igual, 0 divergências |
+| F03 recursos | Leitor pronto, com ícones, menus, diálogos e teclas | 45.097 recursos, 28.184 imagens, 5.096 diálogos e 524 menus, 0 divergências |
+| F06 composto OLE | Leitura e gravação prontas | Leitura: 7.084 itens. Gravação: 12.488 itens reais. 0 divergências. Arquivos estragados: 15.771 comparados, 0 diferenças; duas exceções explicadas na spec |
 
-As cinco specs ainda aguardam revisão humana e fuzzing longo.
+As cinco specs ainda aguardam revisão humana e a prova de 24 h. O [executor de fuzzing](05-fuzzing.md) está pronto; a rodada de teste fez 1,9 milhão de casos em 18 minutos, sem falha.
 
 **Prova:** uma ferramenta de linha de comando lê `.lnk`, `.reg`, `.exe` e arquivos compostos reais, sem travar em 24 h de fuzzing.
 
@@ -89,9 +89,9 @@ As cinco specs ainda aguardam revisão humana e fuzzing longo.
 |---|---|---|
 | 1 | Revisão humana das specs [F01](../specs/F01/SPEC.md), [F04](../specs/F04/SPEC.md), [F02](../specs/F02/SPEC.md), [F03](../specs/F03/SPEC.md), [F06](../specs/F06/SPEC.md), [N01](../specs/N01/SPEC.md), [N02](../specs/N02/SPEC.md), [N03](../specs/N03/SPEC.md), [N04](../specs/N04/SPEC.md), [A01](../specs/A01/SPEC.md), [A02](../specs/A02/SPEC.md), [A03](../specs/A03/SPEC.md), [A04](../specs/A04/SPEC.md), [A07](../specs/A07/SPEC.md), [A08](../specs/A08/SPEC.md), [N05](../specs/N05/SPEC.md), [F05](../specs/F05/SPEC.md), [A05](../specs/A05/SPEC.md), [F10](../specs/F10/SPEC.md), [A06](../specs/A06/SPEC.md) e [U06](../specs/U06/SPEC.md) | Estado "aprovada" |
 | 2 | Integração contínua | Testes passam no Windows e no Linux |
-| 3 | F03: ícones, diálogos e menus | Critérios de aceite passam |
+| 3 | Fase 1: prova de 24 h de [fuzzing](05-fuzzing.md) | Nenhuma falha nos cinco formatos |
 | 4 | Fase 2: U06, sétima etapa (`tasklist` e `taskkill`) | Mesmas respostas do Windows |
-| 5 | F01: destino de rede | Caminho de rede lido e testado |
+| 5 | F06: arquivos estragados que só um dos dois aceita | Feito: as 139 corrigidas |
 
 ## O que esperar
 

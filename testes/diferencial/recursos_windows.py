@@ -87,4 +87,5 @@ def main(pasta):
     print(dict(n), f"| {len(arqs)} disponíveis | {len(difs)} divergências")
     for d in difs[:15]: print("  ", *d)
     sys.exit(bool(difs))
-with tempfile.TemporaryDirectory() as d: main(d)
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as d: main(d)

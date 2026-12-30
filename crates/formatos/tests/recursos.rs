@@ -149,3 +149,28 @@ fn entrada_corrompida_nao_causa_panico() {
     });
     apoio::corromper(&bloco_versao(), 0, |d| _ = versao(d));
 }
+
+#[test]
+fn r8_teto_de_trabalho() {
+    // Um diretório de nomes cheio de entradas para o mesmo galho, e cada galho cheio de idiomas para a
+    // mesma folha: 60 KB de arquivo que valeriam mais de 9 milhões de recursos.
+    let n = 3000usize;
+    let mut d = executavel();
+    d.resize(AREA + 0x20 + 2 * (16 + n * 8) + 16, 0);
+    let tamanho = (d.len() - AREA) as u32;
+    por(&mut d, 0x58 + 240 + 8, &[tamanho, 0x1000, tamanho]);
+    let a = &mut d[AREA..];
+    let sub = 1 << 31;
+    let (nomes, idiomas) = (0x20, 0x20 + 16 + n * 8);
+    let folha = idiomas + 16 + n * 8;
+    por(a, 0, &[0, 0, 0, 0x0001_0000, 9, sub | nomes as u32]);
+    por(a, nomes, &[0, 0, 0, (n as u32) << 16]);
+    por(a, idiomas, &[0, 0, 0, (n as u32) << 16]);
+    for i in 0..n {
+        por(a, nomes + 16 + i * 8, &[i as u32, sub | idiomas as u32]);
+        por(a, idiomas + 16 + i * 8, &[i as u32, folha as u32]);
+    }
+    por(a, folha, &[0x1000, 0]);
+    let erro = listar(&Executavel::ler(&d).unwrap()).unwrap_err();
+    assert_eq!(erro.motivo, "recursos demais");
+}

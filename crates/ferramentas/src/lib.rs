@@ -15,26 +15,6 @@ pub fn cp1252(bytes: &[u8]) -> String {
     bytes.iter().map(letra).collect()
 }
 
-/// A mesma página 1252, com leitura e gravação.
-pub struct Cp1252;
-
-impl basculante_formatos::reg::PaginaCodigo for Cp1252 {
-    fn ler(&self, bytes: &[u8]) -> String {
-        cp1252(bytes)
-    }
-
-    fn gravar(&self, texto: &[u16]) -> Vec<u8> {
-        let byte = |u: &u16| match u {
-            0..=0x7F | 0xA0..=0xFF => *u as u8,
-            _ => ALTOS
-                .iter()
-                .position(|a| a == u)
-                .map_or(b'?', |i| 0x80 + i as u8),
-        };
-        texto.iter().map(byte).collect()
-    }
-}
-
 /// CRC-32 comum (o mesmo do ZIP), para comparar conteúdos sem imprimi-los.
 pub fn crc32(dados: &[u8]) -> u32 {
     !dados.iter().fold(!0, |mut c, b| {

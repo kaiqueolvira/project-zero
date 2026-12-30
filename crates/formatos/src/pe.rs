@@ -9,6 +9,9 @@ const MAXIMO_NOMES: u32 = 0x10_0000;
 const MAXIMO_IMPORTACOES: usize = 0x10_0000;
 const MAXIMO_TEXTO: usize = 0x1000;
 
+const PAGINA: u32 = 0x1000;
+const SETOR: u32 = 0x200;
+
 pub const DIRETORIO_EXPORTACOES: usize = 0;
 pub const DIRETORIO_IMPORTACOES: usize = 1;
 pub const DIRETORIO_RECURSOS: usize = 2;
@@ -66,10 +69,20 @@ pub struct Relocacao {
     pub tipo: u8,
 }
 
+/// Pedaço do arquivo que aparece na memória. O que não vem do arquivo é zero.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Trecho {
+    pub endereco: u32,
+    pub posicao: u32,
+    pub tamanho: u32,
+}
+
 /// Cabeçalhos já conferidos de um arquivo PE. As tabelas são lidas sob demanda.
 #[derive(Debug, Clone)]
 pub struct Executavel<'a> {
     dados: &'a [u8],
+    /// Onde o cabeçalho opcional começa e o tamanho que ele declara.
+    opcional: (usize, usize),
     pub maquina: u16,
     pub caracteristicas: u16,
     /// PE32+, com endereços de 64 bits.
@@ -86,6 +99,38 @@ pub struct Executavel<'a> {
     pub opcoes_dll: u16,
     pub diretorios: Vec<Diretorio>,
     pub secoes: Vec<Secao>,
+}
+
+impl Secao {
+    /// Tamanho na memória; zero quer dizer o mesmo do arquivo.
+    fn na_memoria(&self) -> u32 {
+        match self.tamanho_memoria {
+            0 => self.tamanho_arquivo,
+            t => t,
+        }
+    }
+
+    fn fim_no_arquivo(&self) -> u64 {
+        u64::from(self.posicao_arquivo) + u64::from(self.tamanho_arquivo)
+    }
+
+    /// O arquivo é lido em setores inteiros, e só até a última página da seção.
+    fn trecho(&self, alinhamento: u32) -> Option<Trecho> {
+        if self.posicao_arquivo == 0 || self.tamanho_arquivo == 0 {
+            return None;
+        }
+        let posicao = self.posicao_arquivo & !(SETOR - 1);
+        let lido = self
+            .fim_no_arquivo()
+            .next_multiple_of(alinhamento.max(SETOR).into())
+            - u64::from(posicao);
+        let cabe = u64::from(self.na_memoria()).next_multiple_of(PAGINA.into());
+        Some(Trecho {
+            endereco: self.endereco,
+            posicao,
+            tamanho: lido.min(cabe).try_into().unwrap_or(u32::MAX),
+        })
+    }
 }
 
 impl<'a> Executavel<'a> {
@@ -112,8 +157,9 @@ impl<'a> Executavel<'a> {
         let caracteristicas = l.u16()?;
 
         let inicio_opcional = l.posicao();
-        let opcional = l.bytes(tamanho_opcional)?;
-        let campo = |posicao| Leitor::em(opcional, posicao);
+        // O tamanho declarado só diz onde começam as seções; pode ser menor que os campos.
+        l.bytes(tamanho_opcional)?;
+        let campo = |posicao| Leitor::em(dados, inicio_opcional + posicao);
         let largo = match campo(0).u16()? {
             0x10B => false,
             0x20B => true,
@@ -162,6 +208,7 @@ impl<'a> Executavel<'a> {
 
         Ok(Self {
             dados,
+            opcional: (inicio_opcional, tamanho_opcional),
             maquina,
             caracteristicas,
             largo,
@@ -190,27 +237,141 @@ impl<'a> Executavel<'a> {
             .filter(|d| d.endereco != 0)
     }
 
+    /// Como o Windows põe o arquivo na memória, ou por que ele o recusa.
+    pub fn mapa(&self) -> Result<Vec<Trecho>, Erro> {
+        let exigir = |certo: bool, motivo| {
+            if certo {
+                Ok(())
+            } else {
+                Err(Erro { posicao: 0, motivo })
+            }
+        };
+        let par = matches!(
+            (self.maquina, self.largo),
+            (0x14C | 0x1C4, false) | (0x8664 | 0xAA64, true)
+        );
+        exigir(par, "máquina não combina com o tipo de executável")?;
+        exigir(
+            self.caracteristicas & 2 != 0,
+            "arquivo não marcado como executável",
+        )?;
+        exigir(
+            self.base.is_multiple_of(0x1_0000),
+            "base fora do alinhamento de 64 KB",
+        )?;
+        let (inicio, tamanho) = self.opcional;
+        exigir(
+            inicio.is_multiple_of(4) && tamanho >= 64 && tamanho.is_multiple_of(8),
+            "cabeçalho opcional desalinhado ou curto",
+        )?;
+        let (memoria, arquivo) = (self.alinhamento_memoria, self.alinhamento_arquivo);
+        exigir(
+            memoria.is_power_of_two()
+                && arquivo.is_power_of_two()
+                && arquivo <= memoria
+                && (arquivo >= SETOR || arquivo == memoria && memoria < PAGINA),
+            "alinhamentos inválidos",
+        )?;
+        exigir(
+            self.tamanho_cabecalhos < self.tamanho_imagem,
+            "tamanho dos cabeçalhos inválido",
+        )?;
+        exigir(self.secoes.len() <= 96, "seções demais")?;
+        let trechos = if self.alinhamento_baixo() {
+            let arm = matches!(self.maquina, 0x1C4 | 0xAA64);
+            exigir(!arm, "alinhamento pequeno em executável ARM")?;
+            for s in &self.secoes {
+                exigir(
+                    s.posicao_arquivo == s.endereco && s.tamanho_memoria <= s.tamanho_arquivo,
+                    "seção em outro lugar com alinhamento pequeno",
+                )?;
+                exigir(s.fim_no_arquivo() < 1 << 32, "seção passa de 4 GB")?;
+            }
+            vec![self.trecho_dos_cabecalhos()]
+        } else {
+            exigir(
+                self.tamanho_cabecalhos > 0,
+                "tamanho dos cabeçalhos inválido",
+            )?;
+            let imagem = u64::from(self.tamanho_imagem).next_multiple_of(PAGINA.into());
+            let arredondar = |v: u64| v.next_multiple_of(memoria.into());
+            let mut esperado = arredondar(self.tamanho_cabecalhos.into());
+            for s in &self.secoes {
+                exigir(
+                    u64::from(s.endereco) == esperado && s.na_memoria() > 0,
+                    "seções fora de ordem ou com buracos",
+                )?;
+                let fim = s.fim_no_arquivo().next_multiple_of(arquivo.into());
+                exigir(
+                    s.tamanho_arquivo == 0 || fim < 1 << 32,
+                    "seção passa de 4 GB",
+                )?;
+                esperado = arredondar(esperado + u64::from(s.na_memoria()));
+                exigir(esperado <= imagem, "seção passa do fim da imagem")?;
+            }
+            // O Windows só olha a última; nas outras, o que falta no arquivo vira zero.
+            let ultima = self.secoes.last().ok_or(Erro {
+                posicao: 0,
+                motivo: "executável sem seções",
+            })?;
+            exigir(
+                ultima.tamanho_arquivo == 0 || ultima.fim_no_arquivo() <= self.dados.len() as u64,
+                "última seção passa do fim do arquivo",
+            )?;
+            std::iter::once(self.trecho_dos_cabecalhos())
+                .chain(self.secoes.iter().filter_map(|s| s.trecho(arquivo)))
+                .collect()
+        };
+        let no_arquivo = |mut t: Trecho| {
+            let resto = self.dados.len().saturating_sub(t.posicao as usize);
+            t.tamanho = t.tamanho.min(resto.try_into().unwrap_or(u32::MAX));
+            t
+        };
+        Ok(trechos.into_iter().map(no_arquivo).collect())
+    }
+
+    /// Com seções menores que uma página, a memória é uma cópia direta do arquivo.
+    fn alinhamento_baixo(&self) -> bool {
+        self.alinhamento_memoria < PAGINA
+    }
+
+    fn trecho_dos_cabecalhos(&self) -> Trecho {
+        Trecho {
+            endereco: 0,
+            posicao: 0,
+            tamanho: if self.alinhamento_baixo() {
+                self.tamanho_imagem.max(PAGINA)
+            } else {
+                self.tamanho_cabecalhos
+            },
+        }
+    }
+
     /// Bytes do arquivo que ficam a partir de um endereço relativo à base.
     pub(crate) fn a_partir_de(&self, endereco: u32) -> Result<&'a [u8], Erro> {
         let fora = Erro {
             posicao: endereco as usize,
             motivo: "endereço sem dados no arquivo",
         };
-        let (posicao, limite) = if endereco < self.tamanho_cabecalhos {
-            (endereco as usize, self.tamanho_cabecalhos as usize)
-        } else {
-            let dentro = |s: &&Secao| {
-                endereco
-                    .checked_sub(s.endereco)
-                    .is_some_and(|d| d < s.tamanho_arquivo)
-            };
-            let s = self.secoes.iter().find(dentro).ok_or(fora.clone())?;
-            let inicio = s.posicao_arquivo as usize;
-            let fim = inicio.saturating_add(s.tamanho_arquivo as usize);
-            (inicio.saturating_add((endereco - s.endereco) as usize), fim)
+        let contem = |t: &Trecho| {
+            endereco
+                .checked_sub(t.endereco)
+                .is_some_and(|d| d < t.tamanho)
         };
+        let trecho = Some(self.trecho_dos_cabecalhos())
+            .filter(contem)
+            .or_else(|| {
+                let trechos = self
+                    .secoes
+                    .iter()
+                    .filter_map(|s| s.trecho(self.alinhamento_arquivo));
+                trechos.into_iter().find(contem)
+            })
+            .ok_or(fora.clone())?;
+        let inicio = trecho.posicao as usize;
+        let fim = inicio.saturating_add(trecho.tamanho as usize);
         self.dados
-            .get(posicao..limite.min(self.dados.len()))
+            .get(inicio + (endereco - trecho.endereco) as usize..fim.min(self.dados.len()))
             .ok_or(fora)
     }
 
@@ -303,7 +464,14 @@ impl<'a> Executavel<'a> {
             l.bytes(8)?;
             let dll = l.u32()?;
             let enderecos = l.u32()?;
-            Ok((dll, if nomes != 0 { nomes } else { enderecos }, enderecos))
+            // Sem uma lista utilizável, a tabela de endereços ainda traz os mesmos itens.
+            let lista = if nomes == 0 || nomes > self.tamanho_imagem {
+                enderecos
+            } else {
+                nomes
+            };
+            // O Windows encerra no descritor sem tabela de endereços, mesmo com lista.
+            Ok((dll, if enderecos == 0 { 0 } else { lista }, enderecos))
         })
     }
 

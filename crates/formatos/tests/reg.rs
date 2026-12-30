@@ -1,6 +1,6 @@
 //! Testes da spec F04. Os resultados esperados foram observados no `reg import`.
 
-use basculante_formatos::reg::{ler, Operacao, PaginaCodigo};
+use basculante_formatos::reg::{gravar, ler, Operacao, PaginaCodigo, PaginaWindows};
 
 struct Latin1;
 impl PaginaCodigo for Latin1 {
@@ -171,6 +171,155 @@ fn r17_formato_antigo() {
     assert_eq!(antigo("\"a\"=hex(1):41,42"), ["a:1:41420000"]);
     assert_eq!(antigo("\"あ\"=hex(7):41"), ["?:7:41000000"]);
     assert_eq!(antigo("\"あ\"=hex:41"), ["あ:3:41"]);
+}
+
+#[test]
+fn r17_outras_paginas() {
+    let ver = |pagina, corpo: &str| {
+        let t = format!("REGEDIT4\r\n[HKEY_USERS\\T]\r\n{corpo}");
+        let mut ops = ler(&utf16(&t), &PaginaWindows::nova(pagina).unwrap()).unwrap();
+        match ops.pop() {
+            Some(Operacao::Gravar { nome, dados, .. }) => {
+                let dados: Vec<u16> = dados
+                    .as_chunks()
+                    .0
+                    .iter()
+                    .map(|b| u16::from_le_bytes(*b))
+                    .collect();
+                (
+                    String::from_utf16_lossy(&nome),
+                    String::from_utf16_lossy(&dados),
+                )
+            }
+            outra => panic!("{outra:?}"),
+        }
+    };
+    let par = |a: &str, b: &str| (a.to_string(), b.to_string());
+    // Letra que a página não tem vira a mais parecida, se houver.
+    assert_eq!(ver(1252, "\"Āあ\"=hex(2):80"), par("A?", "€\0"));
+    // Sequência dupla, e uma cortada pelo zero.
+    assert_eq!(
+        ver(932, "\"あé\"=hex(2):82,a0,41,82,00"),
+        par("あe", "あA・\0")
+    );
+    assert_eq!(ver(1251, "\"é\"=hex(7):c6"), par("e", "Ж\0"));
+    assert!(PaginaWindows::nova(12345).is_none() && PaginaWindows::nova(65001).is_none());
+    // O arquivo sem marca também é lido pela página.
+    let ops = ler(
+        b"REGEDIT4\n[HKEY_USERS\\\x82\xa0]",
+        &PaginaWindows::nova(932).unwrap(),
+    );
+    let chave = "HKEY_USERS\\あ".encode_utf16().collect();
+    assert_eq!(ops.unwrap(), [Operacao::AbrirChave(chave)]);
+}
+
+fn u(t: &str) -> Vec<u16> {
+    t.encode_utf16().collect()
+}
+
+fn valor(nome: &str, tipo: u32, dados: &[u8]) -> Operacao {
+    Operacao::Gravar {
+        nome: u(nome),
+        tipo,
+        dados: dados.to_vec(),
+    }
+}
+
+fn largo(t: &str) -> Vec<u8> {
+    t.encode_utf16().flat_map(u16::to_le_bytes).collect()
+}
+
+/// O texto gravado, sem o cabeçalho.
+fn gravado(ops: &[Operacao]) -> String {
+    let b = gravar(ops);
+    let t: Vec<u16> = b
+        .as_chunks()
+        .0
+        .iter()
+        .map(|b| u16::from_le_bytes(*b))
+        .collect();
+    let t = String::from_utf16_lossy(&t);
+    t.strip_prefix(&format!("\u{FEFF}{V5}\r\n"))
+        .unwrap()
+        .to_string()
+}
+
+/// Saída observada no `reg export`.
+#[test]
+fn r18_r19_estrutura_e_valores() {
+    let ops = [
+        Operacao::AbrirChave(u("HKEY_USERS\\a")),
+        valor("", 1, &largo("x\0")),
+        valor("q\"\\", 1, &largo("a\nb\0c")),
+        valor("i", 1, b"a\0b"),
+        valor("d", 4, &[0x2A, 0, 0, 0]),
+        valor("d2", 4, &[0x2A, 0]),
+        valor("b", 3, &[]),
+        valor("t", 0xFFFF_0001, &[1, 2]),
+        Operacao::ApagarValor(u("v")),
+        Operacao::AbrirChave(u("HKEY_USERS\\b")),
+        Operacao::ApagarChave(u("HKEY_USERS\\c")),
+    ];
+    let esperado = [
+        "",
+        "[HKEY_USERS\\a]",
+        "@=\"x\"",
+        r#""q\"\\"="a"#,
+        "b\"",
+        "\"i\"=\"ab\"",
+        "\"d\"=dword:0000002a",
+        "\"d2\"=hex(4):2a,00",
+        "\"b\"=hex:",
+        "\"t\"=hex(ffff0001):01,02",
+        "\"v\"=-",
+        "",
+        "[HKEY_USERS\\b]",
+        "",
+        "[-HKEY_USERS\\c]",
+        "",
+        "",
+    ];
+    assert_eq!(gravado(&ops), esperado.join("\r\n"));
+}
+
+#[test]
+fn r20_quebra_de_linha() {
+    let bytes_na_primeira = |nome: &str| {
+        let t = gravado(&[valor(nome, 3, &[0; 60])]);
+        let (linha, resto) = t.split_once("\\\r\n").unwrap();
+        // Nas seguintes cabem sempre 25.
+        assert_eq!(
+            resto.split("\\\r\n").next().unwrap(),
+            format!("  {}", "00,".repeat(25))
+        );
+        linha.matches("00,").count()
+    };
+    for (nome, n) in [
+        ("x".to_string(), 23),
+        ("x".repeat(10), 20),
+        ("x".repeat(60), 4),
+        ("x".repeat(90), 1),
+        ("\"".repeat(20), 10),
+        ("\n".repeat(20), 24),
+    ] {
+        assert_eq!(bytes_na_primeira(&nome), n, "{nome:?}");
+    }
+    // O último byte nunca deixa a barra sobrando.
+    assert!(!gravado(&[valor("x", 3, &[0; 23])]).contains("\\"));
+}
+
+#[test]
+fn r21_ler_o_que_gravou() {
+    let ops = vec![
+        Operacao::AbrirChave(u("HKEY_USERS\\a]b")),
+        valor("q\"\\日", 1, &largo("é\"\\;\0")),
+        valor("", 7, &largo("a\0b\0\0")),
+        valor("n", 3, &[7; 200]),
+        valor("d", 4, &[1, 2, 3, 4]),
+        Operacao::ApagarValor(u("v")),
+        Operacao::ApagarChave(u("HKEY_USERS\\c")),
+    ];
+    assert_eq!(ler(&gravar(&ops), &Latin1).unwrap(), ops);
 }
 
 #[test]

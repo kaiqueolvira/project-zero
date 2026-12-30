@@ -1,9 +1,9 @@
-//! F04: leitura de arquivos `.reg`. Requisitos em `specs/F04/SPEC.md`.
+//! F04: leitura e gravação de arquivos `.reg`. Requisitos em `specs/F04/SPEC.md`.
 //!
 //! Textos ficam em unidades UTF-16, porque o registro aceita sequências que não
 //! são Unicode válido. Linha malformada é ignorada, como faz o Windows.
 
-use crate::Erro;
+use crate::{nls, Erro};
 
 pub const TIPO_TEXTO: u32 = 1;
 pub const TIPO_TEXTO_EXPANSIVEL: u32 = 2;
@@ -14,8 +14,48 @@ pub const TIPO_LISTA_TEXTOS: u32 = 7;
 /// Página de código do sistema, que o arquivo não informa.
 pub trait PaginaCodigo {
     fn ler(&self, bytes: &[u8]) -> String;
-    /// Caractere sem equivalente vira `?`.
     fn gravar(&self, texto: &[u16]) -> Vec<u8>;
+}
+
+/// Uma página de um ou dois bytes, com as mesmas conversões do Windows.
+pub struct PaginaWindows(&'static nls::Pagina);
+
+impl PaginaWindows {
+    /// `None` se não houver tabela para este número. A UTF-8 e as páginas com estado não têm.
+    pub fn nova(numero: u32) -> Option<Self> {
+        nls::paginas().pagina(numero).map(Self)
+    }
+}
+
+impl PaginaCodigo for PaginaWindows {
+    fn ler(&self, bytes: &[u8]) -> String {
+        let mut saida = Vec::with_capacity(bytes.len());
+        let mut resto = bytes;
+        while let Some((&b, depois)) = resto.split_first() {
+            resto = depois;
+            match depois.split_first() {
+                Some((&segundo, fim)) if self.0.guia(b) && segundo != 0 => {
+                    saida.push(self.0.dupla(b, segundo));
+                    resto = fim;
+                }
+                _ => saida.push(self.0.letra(b)),
+            }
+        }
+        String::from_utf16_lossy(&saida)
+    }
+
+    /// Letra que a página não tem vira a mais parecida; sem parecida, a letra padrão.
+    fn gravar(&self, texto: &[u16]) -> Vec<u8> {
+        let mut saida = Vec::with_capacity(texto.len());
+        for letra in texto {
+            match self.0.volta(*letra).or_else(|| self.0.parecida(*letra)) {
+                Some(b) if b < 0x100 => saida.push(b as u8),
+                Some(b) => saida.extend(b.to_be_bytes()),
+                None => saida.push(self.0.padrao[0]),
+            }
+        }
+        saida
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -109,6 +149,109 @@ pub fn ler(dados: &[u8], pagina: &impl PaginaCodigo) -> Result<Vec<Operacao>, Er
         }
     }
     Ok(operacoes)
+}
+
+/// Última coluna em que ainda cabe mais um byte na linha.
+const COLUNA_MAXIMA: usize = 76;
+
+/// Escreve as operações no formato 5, em UTF-16, com os mesmos bytes que o `reg export` escreve
+/// para as mesmas chaves e valores.
+///
+/// Como nele, o valor de tipo 1 vai só até o primeiro nulo, e LF vira CR LF.
+pub fn gravar(operacoes: &[Operacao]) -> Vec<u8> {
+    let mut texto = Vec::new();
+    let por = |t: &mut Vec<u16>, s: &str| t.extend(s.encode_utf16());
+    por(
+        &mut texto,
+        "\u{FEFF}Windows Registry Editor Version 5.00\r\n",
+    );
+    for op in operacoes {
+        match op {
+            Operacao::AbrirChave(caminho) | Operacao::ApagarChave(caminho) => {
+                let apagar = matches!(op, Operacao::ApagarChave(_));
+                por(&mut texto, if apagar { "\r\n[-" } else { "\r\n[" });
+                caminho.iter().for_each(|c| gravar_letra(&mut texto, *c));
+                por(&mut texto, "]\r\n");
+            }
+            Operacao::ApagarValor(nome) => {
+                gravar_nome(&mut texto, nome);
+                por(&mut texto, "-\r\n");
+            }
+            Operacao::Gravar { nome, tipo, dados } => {
+                gravar_nome(&mut texto, nome);
+                match (*tipo, dados.first_chunk()) {
+                    (TIPO_TEXTO, _) => {
+                        let mut largos: Vec<u16> = dados
+                            .chunks(2)
+                            .map(|b| u16::from_le_bytes([b[0], b.get(1).copied().unwrap_or(0)]))
+                            .collect();
+                        largos.truncate(ate_nulo(&largos).len());
+                        gravar_entre_aspas(&mut texto, &largos);
+                    }
+                    (TIPO_DWORD, Some(b)) if dados.len() == 4 => {
+                        por(&mut texto, &format!("dword:{:08x}", u32::from_le_bytes(*b)));
+                    }
+                    _ => {
+                        por(
+                            &mut texto,
+                            &match *tipo {
+                                TIPO_BINARIO => "hex:".to_string(),
+                                _ => format!("hex({tipo:x}):"),
+                            },
+                        );
+                        gravar_bytes(&mut texto, dados);
+                    }
+                }
+                por(&mut texto, "\r\n");
+            }
+        }
+    }
+    por(&mut texto, "\r\n");
+    texto.iter().flat_map(|u| u.to_le_bytes()).collect()
+}
+
+fn gravar_nome(texto: &mut Vec<u16>, nome: &[u16]) {
+    if nome.is_empty() {
+        texto.push(u16::from(b'@'));
+    } else {
+        gravar_entre_aspas(texto, nome);
+    }
+    texto.push(u16::from(b'='));
+}
+
+fn gravar_entre_aspas(texto: &mut Vec<u16>, conteudo: &[u16]) {
+    texto.push(0x22);
+    for c in conteudo {
+        if matches!(c, 0x22 | 0x5C) {
+            texto.push(0x5C);
+        }
+        gravar_letra(texto, *c);
+    }
+    texto.push(0x22);
+}
+
+fn gravar_letra(texto: &mut Vec<u16>, letra: u16) {
+    if letra == 0x0A {
+        texto.push(0x0D);
+    }
+    texto.push(letra);
+}
+
+fn gravar_bytes(texto: &mut Vec<u16>, dados: &[u8]) {
+    // A coluna conta desde o último LF, mesmo que ele esteja dentro do nome.
+    let mut inicio = texto.iter().rposition(|c| *c == 0x0A).map_or(0, |i| i + 1);
+    for (i, b) in dados.iter().enumerate() {
+        texto.extend(format!("{b:02x}").encode_utf16());
+        if i + 1 == dados.len() {
+            break;
+        }
+        texto.push(u16::from(b','));
+        if texto.len() - inicio > COLUNA_MAXIMA {
+            texto.extend("\\\r\n".encode_utf16());
+            inicio = texto.len();
+            texto.extend("  ".encode_utf16());
+        }
+    }
 }
 
 fn fim_de_linha(c: u16) -> bool {

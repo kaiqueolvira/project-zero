@@ -10,11 +10,11 @@ Uma linha por parte do [mapa](01-mapa-do-sistema.md). Quando a parte começa, as
 
 | ID | Parte | Depende de | Tarefas | Prova | Estado |
 |---|---|---|---|---|---|
-| F01 | Atalho `.lnk` | — | Destino de rede; destino pela lista de IDs | Mesmo destino que o Windows em atalhos locais e de rede | parcial |
-| F02 | Executável PE/COFF | — | Conferir relocações e encaminhadas; tolerâncias | Mesmas tabelas que o carregador real | parcial |
-| F03 | Recursos (ícones, diálogos, versão, strings) | F02 | Árvore; textos; versão; ícones; diálogos e menus | Mesmos bytes que a API de recursos | parcial |
-| F04 | Texto do registro `.reg` | — | Outras páginas de código; gravação | Importar dá o mesmo registro | parcial |
-| F06 | Composto OLE (CFB) | — | Leitura; depois gravação | Mesma árvore e bytes que a API de armazenamento | parcial |
+| F01 | Atalho `.lnk` | — | Fuzzing longo; revisão humana | Mesmo destino que o Windows em atalhos locais e de rede | parcial |
+| F02 | Executável PE/COFF | — | Fuzzing longo; revisão humana | Mesmas tabelas que o carregador real | parcial |
+| F03 | Recursos (ícones, diálogos, versão, strings) | F02 | Fuzzing longo; revisão humana | Mesmos bytes que a API de recursos | parcial |
+| F04 | Texto do registro `.reg` | — | Fuzzing longo; revisão humana | Importar dá o mesmo registro | parcial |
+| F06 | Composto OLE (CFB) | — | Fuzzing longo; revisão humana | Mesma árvore e bytes que a API de armazenamento | parcial |
 
 ## Fase 2 · Primeiro `.exe`
 
