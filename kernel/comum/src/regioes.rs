@@ -3,6 +3,7 @@
 //! Só decide; quem mexe nas tabelas de páginas é o kernel, avisado pelo que cada função devolve.
 //! Fonte: Microsoft Learn, "Virtual Memory Functions" e "Memory Protection Constants".
 
+use crate::imagem::Trecho;
 use crate::PAGINA;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
@@ -56,6 +57,8 @@ pub enum Falha {
     /// Visões começam em múltiplos do grânulo, na memória e na seção.
     Alinhamento,
     HandleInvalido,
+    /// Conteúdo de um programa não se descarta.
+    Mapeado,
 }
 
 /// Pedaço de uma seção que um processo enxerga.
@@ -82,6 +85,8 @@ pub struct Consulta {
     pub situacao: Situacao,
     pub protecao: u32,
     pub visao: Option<Visao>,
+    /// A visão é de uma seção de programa.
+    pub imagem: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -131,6 +136,7 @@ struct Reserva {
     /// Blocos de 2 MiB em que alguma página desta reserva já foi mexida, mesmo que desfeita depois.
     blocos: BTreeSet<u64>,
     visao: Option<Visao>,
+    imagem: bool,
     /// Páginas da visão que já foram copiadas e são só deste processo.
     particulares: BTreeSet<u64>,
     /// Só em pilhas: bytes que a thread pediu para tratar o estouro, ou zero.
@@ -158,6 +164,11 @@ impl Reserva {
 
     /// O tipo de cache é da reserva inteira; o pedido para uma parte dela não muda isso.
     fn com_cache(&self, p: u32) -> u32 {
+        if self.imagem {
+            // Pedir gravação em um programa sempre dá uma cópia, até na parte compartilhada (medido).
+            let grava = p & (ESCRITA | EXECUCAO_ESCRITA);
+            return p & !grava | grava << 1;
+        }
         const CACHE: u32 = SEM_CACHE | COMBINADA;
         match self.protecao & CACHE {
             0 => p & !CACHE,
@@ -170,11 +181,15 @@ impl Reserva {
     /// Memória comum não tem página de cópia. Visão só aceita o que o acesso pedido permitia.
     fn aceita(&self, protecao: u32) -> bool {
         let (basica, extra) = (protecao & 0xff, protecao & !0xff);
+        if self.imagem {
+            // Tudo cabe, menos executar em uma imagem mapeada só como dados.
+            return extra & !GUARDA == 0 && (basica < EXECUCAO || self.protecao >= EXECUCAO);
+        }
         if self.visao.is_none() {
             return !matches!(basica, COPIA | EXECUCAO_COPIA);
         }
         let grava = self.protecao & (ESCRITA | EXECUCAO_ESCRITA) != 0;
-        let executa = self.protecao >= EXECUCAO;
+        let executa = self.protecao & 0xff >= EXECUCAO;
         extra & !GUARDA == 0
             && (basica == NADA || self.protecao != NADA)
             && (grava || !matches!(basica, ESCRITA | EXECUCAO_ESCRITA))
@@ -234,7 +249,8 @@ impl Reserva {
                 v.usadas.retain(|p| !(inicio..fim).contains(p));
             }
         }
-        let copia = protecao & (COPIA | EXECUCAO_COPIA);
+        // Em um programa, pedir gravação também vira cópia.
+        let copia = if self.imagem { protecao | protecao << 1 } else { protecao } & (COPIA | EXECUCAO_COPIA);
         if copia != 0 {
             // O que já foi copiado não precisa ser copiado de novo.
             let ja: Vec<u64> = self.particulares.range(inicio..fim).copied().collect();
@@ -357,7 +373,10 @@ impl Regioes {
             return Err(Falha::Parametro);
         }
         let protecao = conferir(protecao)?;
-        if protecao & (COPIA | EXECUCAO_COPIA) != 0 {
+        // Página de cópia só existe em visão, e quem confere isso ao efetivar é `aceita`.
+        // Ao descartar, a proteção pedida só precisa existir.
+        let na_reserva = tipo & RESERVAR == 0 && endereco.is_some();
+        if protecao & (COPIA | EXECUCAO_COPIA) != 0 && !na_reserva {
             return Err(Falha::Parametro);
         }
         if descarta {
@@ -367,10 +386,19 @@ impl Regioes {
             let usados: BTreeSet<u64> =
                 self.reservas.values().flat_map(|r| r.blocos.range(blocos.clone())).copied().collect();
             let r = self.da_reserva(inicio, fim)?;
-            let pedacos = r.pedacos(inicio, fim);
-            if r.vigia.is_none() && pedacos.iter().any(|p| p.2 == 0) {
-                return Err(Falha::Endereco);
+            if r.imagem {
+                return Err(Falha::Mapeado);
             }
+            if r.visao.is_some() {
+                // Só se descarta o que se poderia mudar; aqui a página reservada também vale.
+                let muda = r.protecao & (ESCRITA | COPIA | EXECUCAO_ESCRITA | EXECUCAO_COPIA) != 0;
+                return match (muda, tipo) {
+                    (false, _) => Err(Falha::Parametro),
+                    (_, RECUPERAR) => Err(Falha::Ocupado),
+                    _ => Ok((inicio, fim)),
+                };
+            }
+            let pedacos = r.pedacos(inicio, fim);
             if let Some(v) = r.vigia.as_mut().filter(|_| tipo == DESCARTAR) {
                 v.novas.retain(|p| !(inicio..fim).contains(p));
                 for (i, f, _) in pedacos.iter().filter(|p| p.2 != 0) {
@@ -398,17 +426,23 @@ impl Regioes {
             }
             self.reservas.insert(
                 inicio,
-                Reserva { fim, protecao, trechos: [(inicio, efetivada)].into(), mexidas: BTreeSet::new(), blocos: BTreeSet::new(), visao: None, particulares: BTreeSet::new(), garantia: 0, limite: 0, vigia: (tipo & VIGIAR != 0).then(Vigia::default) },
+                Reserva { fim, protecao, trechos: [(inicio, efetivada)].into(), mexidas: BTreeSet::new(), blocos: BTreeSet::new(), visao: None, imagem: false, particulares: BTreeSet::new(), garantia: 0, limite: 0, vigia: (tipo & VIGIAR != 0).then(Vigia::default) },
             );
             return Ok((inicio, fim));
         }
         let (inicio, fim) = self.paginas(endereco.unwrap_or(0), tamanho)?;
         let r = self.da_reserva(inicio, fim)?;
+        if r.imagem {
+            // A imagem já tem as páginas que vai ter.
+            return Err(if protecao & !0xff & !GUARDA == 0 { Falha::Acesso } else { Falha::Parametro });
+        }
         if !r.aceita(protecao) {
             return Err(Falha::Parametro);
         }
         let nova = r.com_cache(protecao);
-        let igual = r.pedacos(inicio, fim).iter().all(|p| p.2 == 0 || p.2 == nova);
+        // A página efetivada com a reserva e nunca mexida não conta como mudança (medido).
+        let muda = |p: &(u64, u64, u32)| p.2 != 0 && p.2 != nova && r.mexidas.range(p.0..p.1).next().is_some();
+        let igual = !r.pedacos(inicio, fim).iter().any(muda);
         r.trocar_protecao(inicio, fim, protecao, igual);
         Ok((inicio, fim))
     }
@@ -495,6 +529,7 @@ impl Regioes {
                 situacao: Situacao::Livre,
                 protecao: NADA,
                 visao: None,
+                imagem: false,
             });
         };
         let protecao = r.em(inicio);
@@ -506,6 +541,7 @@ impl Regioes {
             situacao: if protecao == 0 { Situacao::Reservada } else { Situacao::Efetivada },
             protecao,
             visao: r.visao,
+            imagem: r.imagem,
         })
     }
 
@@ -640,7 +676,7 @@ impl Regioes {
     pub fn cobradas(&self, inicio: u64, fim: u64) -> u64 {
         let Some((_, r)) = self.dona(inicio).filter(|(_, r)| fim <= r.fim) else { return 0 };
         if r.visao.is_some() {
-            return if r.protecao & (COPIA | EXECUCAO_COPIA) != 0 { (fim - inicio) / PAGINA } else { 0 };
+            return if r.imagem || r.protecao & (COPIA | EXECUCAO_COPIA) != 0 { (fim - inicio) / PAGINA } else { 0 };
         }
         r.pedacos(inicio, fim).iter().filter(|p| p.2 != 0).map(|p| (p.1 - p.0) / PAGINA).sum()
     }
@@ -774,6 +810,7 @@ impl Regioes {
                 mexidas: BTreeSet::new(),
                 blocos: BTreeSet::new(),
                 visao: Some(visao),
+                imagem: false,
                 particulares: BTreeSet::new(),
                 garantia: 0,
                 limite: 0,
@@ -781,6 +818,51 @@ impl Regioes {
             },
         );
         Ok(inicio)
+    }
+
+    /// Uma visão recém-criada de um programa. `so_dados` dá a ela toda a mesma proteção, sem execução;
+    /// senão, cada trecho tem a sua, e o que não é de nenhum fica só reservado.
+    pub fn e_imagem(&mut self, base: u64, trechos: &[Trecho], so_dados: bool) {
+        let r = self.reservas.get_mut(&base).expect("criada agora");
+        r.imagem = true;
+        let (fim, de) = (r.fim, r.visao.expect("é uma visão").de);
+        r.por(base, fim, 0);
+        for t in trechos.iter().filter(|t| t.ate > de && base + t.de.max(de) - de < fim) {
+            r.por(base + t.de.max(de) - de, (base + t.ate - de).min(fim), if so_dados { LEITURA } else { t.protecao });
+        }
+    }
+
+    /// Uma visão recém-criada de uma seção que só reserva: valem apenas as páginas já efetivadas,
+    /// dadas pela posição na seção.
+    pub fn so_reservar(&mut self, base: u64, efetivadas: &BTreeSet<u64>) {
+        let r = self.reservas.get_mut(&base).expect("criada agora");
+        let v = r.visao.expect("é uma visão");
+        r.por(base, r.fim, 0);
+        for de in efetivadas.range(v.de..v.de + (r.fim - base)) {
+            r.por(base + de - v.de, base + de - v.de + PAGINA, r.protecao);
+        }
+    }
+
+    /// Alguém efetivou páginas de uma seção que só reserva: elas passam a valer em todas as visões,
+    /// com a proteção de cada uma.
+    pub fn efetivou(&mut self, secao: u32, de: u64, ate: u64) {
+        for (base, r) in &mut self.reservas {
+            let Some(v) = r.visao.filter(|v| v.secao == secao) else { continue };
+            let (i, f) = (de.max(v.de), ate.min(v.de + (r.fim - base)));
+            for e in (i..f).step_by(PAGINA as usize).map(|p| base + p - v.de) {
+                if r.em(e) == 0 {
+                    r.por(e, e + PAGINA, r.protecao);
+                }
+            }
+        }
+    }
+
+    /// Seção e posições, nela, de um trecho dentro de uma visão.
+    pub fn trecho_da_secao(&self, endereco: u64, tamanho: u64) -> Option<(u32, u64, u64)> {
+        let (inicio, fim) = self.paginas(endereco, tamanho).ok()?;
+        let (base, r) = self.dona(inicio).filter(|(_, r)| fim <= r.fim)?;
+        let v = r.visao?;
+        Some((v.secao, v.de + inicio - base, v.de + fim - base))
     }
 
     /// Tira a visão que contém o endereço. Devolve o trecho e a visão.
@@ -816,15 +898,57 @@ pub struct Secao {
     pub protecao: u32,
     /// Objeto com o conteúdo, quando ele é de um arquivo e pode servir a várias seções; senão, zero.
     pub dados: u32,
+    /// As páginas nascem só reservadas, e quem as quiser precisa efetivar.
+    pub reserva: bool,
+    /// Tipo de cache das visões, somado à proteção delas; zero é o comum.
+    pub cache: u32,
+    /// É de um programa, e `Some(true)` não deixa executar.
+    pub imagem: Option<bool>,
 }
+
+/// Seção de programa, e o que se soma a ela para não executar.
+pub const SECAO_IMAGEM: u32 = 0x100_0000;
+pub const SECAO_SO_DADOS: u32 = 0x1100_0000;
+
+/// Indicadores que podem vir junto com a proteção de uma seção.
+pub const SECAO_RESERVA: u32 = 0x400_0000;
+pub const SECAO_EFETIVA: u32 = 0x800_0000;
+pub const SECAO_SEM_CACHE: u32 = 0x1000_0000;
+pub const SECAO_COMBINADA: u32 = 0x4000_0000;
 
 impl Secao {
     pub fn nova(protecao: u32, tamanho: u64) -> Result<Self, Falha> {
         let aceitas = [LEITURA, ESCRITA, COPIA, EXECUCAO_LEITURA, EXECUCAO_ESCRITA, EXECUCAO_COPIA];
-        if !aceitas.contains(&protecao) || tamanho == 0 {
+        const TODOS: u32 = SECAO_RESERVA | SECAO_EFETIVA | SECAO_SEM_CACHE | SECAO_COMBINADA;
+        let (protecao, extra) = (protecao & !TODOS, protecao & TODOS);
+        let situacao = extra & (SECAO_RESERVA | SECAO_EFETIVA);
+        // Sem cache vale mais que combinada, e só a combinada não deixa executar (medido).
+        let cache = if extra & SECAO_SEM_CACHE != 0 {
+            SEM_CACHE
+        } else if extra & SECAO_COMBINADA != 0 {
+            COMBINADA
+        } else {
+            0
+        };
+        if !aceitas.contains(&protecao)
+            || tamanho == 0
+            || situacao == SECAO_RESERVA | SECAO_EFETIVA
+            || cache != 0 && situacao == 0
+            || cache == COMBINADA && protecao >= EXECUCAO
+        {
             return Err(Falha::Parametro);
         }
-        Ok(Secao { tamanho, protecao, dados: 0 })
+        Ok(Secao { tamanho, protecao, dados: 0, reserva: situacao == SECAO_RESERVA, cache, imagem: None })
+    }
+
+    /// Seção de programa. O conteúdo e o tamanho vêm do arquivo.
+    pub fn de_programa(protecao: u32) -> Result<Self, Falha> {
+        let so_dados = protecao & !0xff == SECAO_SO_DADOS;
+        let basica = protecao & 0xff;
+        if !so_dados && protecao & !0xff != SECAO_IMAGEM || so_dados && basica != LEITURA {
+            return Err(Falha::Parametro);
+        }
+        Ok(Secao { imagem: Some(so_dados), ..Self::nova(basica, 1)? })
     }
 
     /// Direitos de um handle que nasce com esta proteção: consultar, ler e os comuns a todo objeto.
@@ -867,6 +991,15 @@ impl Secao {
         // A seção ocupa páginas inteiras.
         let total = self.tamanho.next_multiple_of(PAGINA);
         let resto = total.checked_sub(de).filter(|r| *r > 0 && n <= *r).ok_or(Falha::Acesso)?;
+        if p == NADA && self.cache != 0 || matches!(p, NADA | COPIA) && self.imagem == Some(true) {
+            return Err(Falha::Parametro);
+        }
+        // Um programa tem as proteções dele, seja qual for o acesso pedido.
+        let p = match self.imagem {
+            Some(true) => LEITURA,
+            Some(false) => EXECUCAO_COPIA,
+            None => p | self.cache,
+        };
         Ok((p, if n == 0 { resto } else { n }))
     }
 }

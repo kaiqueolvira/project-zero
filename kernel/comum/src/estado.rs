@@ -72,6 +72,8 @@ pub enum Erro {
     RotuloInvalido = -21,
     /// A ficha com que a thread age só diz quem é; 1346.
     SoIdentifica = -40,
+    /// O conteúdo é de um arquivo na memória; no Windows, 1224.
+    Mapeado = -2224,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

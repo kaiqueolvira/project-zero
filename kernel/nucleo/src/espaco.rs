@@ -17,9 +17,11 @@ use crate::{diga, relogio, troca};
 use crate::arquivos::Op as OpArquivo;
 use crate::mapeados::Op as OpMapa;
 use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::sync::Arc;
 use alloc::vec::Vec;
 use basculante_comum::estado::{Erro, Id, Tipo};
 use basculante_comum::falhas;
+use basculante_comum::imagem::{Acerto, Imagem, Zeradas};
 use basculante_comum::paginas::*;
 use basculante_comum::seguranca::Descritor;
 use basculante_comum::regioes::*;
@@ -75,6 +77,11 @@ struct Conteudo {
     lugares: BTreeMap<u64, Lugar>,
     /// O de um arquivo tem anotadas as páginas que as visões mudaram.
     mudadas: Option<BTreeSet<u64>>,
+    /// Em uma seção que só reserva, as páginas que alguém já efetivou.
+    efetivadas: Option<BTreeSet<u64>>,
+    /// Em um programa, como ele fica na memória e a base que o conteúdo tem.
+    imagem: Option<Arc<(Imagem, u64)>>,
+    zeradas: Zeradas,
 }
 
 pub struct Paginas {
@@ -156,6 +163,7 @@ pub fn erro(f: Falha) -> Erro {
         Falha::Acesso => Erro::AcessoNegado,
         Falha::Alinhamento => Erro::Alinhamento,
         Falha::HandleInvalido => Erro::HandleInvalido,
+        Falha::Mapeado => Erro::Mapeado,
     }
 }
 
@@ -187,6 +195,9 @@ impl Exec {
         });
         for (_, _, v) in e.regioes.reservas() {
             if let Some(v) = v {
+                if let Some(c) = self.paginas.secoes.get_mut(&v.secao) {
+                    c.zeradas.saiu(p, 0, FIM_DO_USUARIO);
+                }
                 self.estado.soltar(v.secao);
             }
         }
@@ -206,8 +217,8 @@ impl Exec {
             for s in mortas {
                 if let Some(dados) = self.paginas.de_arquivo.remove(&s) {
                     self.estado.soltar(dados);
-                } else if self.paginas.secoes.get(&s).is_some_and(|c| c.mudadas.is_some()) {
-                    // Antes de sair, o que mudou precisa ir ao arquivo.
+                } else if self.paginas.secoes.get(&s).is_some_and(|c| c.mudadas.is_some() || c.imagem.is_some()) {
+                    // Antes de sair, o que mudou precisa ir ao arquivo, e ele deixa de estar em uso.
                     self.mandar(OpArquivo::Mapa(OpMapa::Soltar { dados: s }), 0);
                 } else {
                     self.apagar_conteudo(s);
@@ -449,8 +460,21 @@ impl Exec {
         let visao = x.regioes.compartilhada(e);
         let toque = x.regioes.tocar(e, acesso, |v| {
             let fixa = matches!(estado.tipo(v.secao), Some(Tipo::Secao(s)) if !s.gravavel());
-            fixa && secoes.get(&v.secao).is_some_and(|c| !c.lugares.contains_key(&v.de))
+            secoes.get(&v.secao).is_some_and(|c| c.zeradas.ausente(v.de) || fixa && c.imagem.is_none() && !c.lugares.contains_key(&v.de))
         });
+        // Uma execução proibida também traz a página, se ela não está fechada.
+        let trouxe = match toque {
+            Toque::Violacao => acesso == Acesso::Executar && x.regioes.consultar(e).is_ok_and(|c| c.protecao > NADA),
+            _ => toque == Toque::Certo,
+        };
+        if let Some((c, v)) = visao.and_then(|v| Some((self.paginas.secoes.get_mut(&v.secao)?, v))) {
+            let pagina = e / PAGINA * PAGINA;
+            if x.regioes.compartilhada(e).is_none() {
+                c.zeradas.deixou(v.de, p, pagina);
+            } else if trouxe {
+                c.zeradas.usou(v.de, p, pagina);
+            }
+        }
         match toque {
             Toque::Violacao => Err(Parada::Codigo(falhas::ACESSO)),
             Toque::Certo => {
@@ -549,6 +573,11 @@ impl Exec {
     }
 
     pub fn alocar(&mut self, p: Id, e: Option<u64>, n: u64, tipo: u32, protecao: u32) -> Result<u64, Erro> {
+        if tipo == EFETIVAR {
+            if let Some((secao, de, ate)) = e.and_then(|e| self.espacos.get(&p)?.regioes.trecho_da_secao(e, n)) {
+                return self.efetivar_na_secao(p, e.unwrap_or(0), n, protecao, secao, (de, ate));
+            }
+        }
         let novas = self.espaco(p)?.regioes.novas(e, n, tipo);
         // Pedido errado tem o seu próprio erro, que vem antes da falta de memória.
         let falta = self.cabe(novas);
@@ -558,12 +587,41 @@ impl Exec {
         self.mudar(p, |r| r.alocar(e, n, tipo, protecao).map(|(i, f)| (i, i, f)))
     }
 
+    /// Efetivar dentro de uma visão. Só muda algo além da proteção se a seção só reserva; então as
+    /// páginas passam a existir para todos que a enxergam.
+    fn efetivar_na_secao(&mut self, p: Id, e: u64, n: u64, protecao: u32, secao: Id, (de, ate): (u64, u64)) -> Result<u64, Erro> {
+        let ja = self.paginas.secoes.get(&secao).and_then(|c| c.efetivadas.as_ref());
+        let faltam = ja.map_or(0, |ja| (ate - de) / PAGINA - ja.range(de..ate).count() as u64);
+        if conferir(protecao).is_ok() {
+            self.cabe(faltam)?;
+        }
+        let r = self.mudar(p, |r| r.alocar(Some(e), n, EFETIVAR, protecao).map(|(i, f)| (i, i, f)))?;
+        if faltam > 0 {
+            let c = self.paginas.secoes.get_mut(&secao).expect("há uma visão dela");
+            c.efetivadas.as_mut().expect("só reserva").extend((de..ate).step_by(PAGINA as usize));
+            c.paginas += faltam;
+            self.paginas.efetivadas += faltam;
+            // Página reservada não está em nenhuma tabela, então basta anotar.
+            self.espacos.values_mut().for_each(|x| x.regioes.efetivou(secao, de, ate));
+        }
+        Ok(r)
+    }
+
     pub fn liberar(&mut self, p: Id, e: u64, n: u64, tipo: u32) -> Result<(), Erro> {
         self.mudar(p, |r| r.liberar(e, n, tipo).map(|(i, f)| ((), i, f)))
     }
 
     pub fn proteger(&mut self, p: Id, e: u64, n: u64, protecao: u32) -> Result<u32, Erro> {
-        self.mudar(p, |r| r.proteger(e, n, protecao))
+        let (antes, i, f) = self.mudar(p, |r| r.proteger(e, n, protecao).map(|(a, i, f)| ((a, i, f), i, f)))?;
+        let x = &self.espacos[&p];
+        if x.regioes.consultar(i).is_ok_and(|c| c.imagem) {
+            for e in (i..f).step_by(PAGINA as usize) {
+                if let Some(c) = x.regioes.compartilhada(e).and_then(|v| Some((self.paginas.secoes.get_mut(&v.secao)?, v))) {
+                    c.0.zeradas.protegeu(c.1.de, p, e, protecao);
+                }
+            }
+        }
+        Ok(antes)
     }
 
     pub fn nova_pilha(&mut self, p: Id, tamanho: u64) -> Result<(u64, u64), Erro> {
@@ -594,12 +652,12 @@ impl Exec {
     /// Devolve o handle e se a seção já existia.
     pub fn criar_secao(&mut self, p: Id, nome: Option<alloc::string::String>, tamanho: u64, protecao: u32, guarda: Option<&Descritor>) -> Result<(u32, bool), Erro> {
         let s = Secao::nova(protecao, tamanho).map_err(erro)?;
-        let paginas = tamanho.div_ceil(PAGINA);
+        let paginas = if s.reserva { 0 } else { tamanho.div_ceil(PAGINA) };
         self.cabe(paginas)?;
         let (h, existia) = self.estado.criar_guardado(p, nome, Tipo::Secao(s), s.acesso(), false, guarda)?;
         if !existia {
             let id = self.estado.objeto(p, h)?;
-            self.paginas.secoes.insert(id, Conteudo { paginas, lugares: BTreeMap::new(), mudadas: None });
+            self.paginas.secoes.insert(id, Conteudo { paginas, lugares: BTreeMap::new(), mudadas: None, efetivadas: s.reserva.then(BTreeSet::new), imagem: None, zeradas: Zeradas::default() });
             self.paginas.efetivadas += paginas;
         }
         Ok((h, existia))
@@ -609,11 +667,37 @@ impl Exec {
         let h = self.estado.handle(p, handle)?;
         let Some(&Tipo::Secao(s)) = self.estado.tipo(h.objeto) else { return Err(Erro::HandleInvalido) };
         let (protecao, n) = s.visao(h.acesso, acesso, de, n).map_err(erro)?;
-        if protecao & (COPIA | EXECUCAO_COPIA) != 0 {
+        if s.imagem.is_some() || protecao & (COPIA | EXECUCAO_COPIA) != 0 {
             self.cabe(n.div_ceil(PAGINA))?;
         }
         let v = Visao { secao: if s.dados != 0 { s.dados } else { h.objeto }, de };
+        if let Some(so_dados) = s.imagem {
+            let imagem = self.paginas.secoes.get(&v.secao).and_then(|c| c.imagem.clone()).ok_or(Erro::NaoEncontrado)?;
+            let mut em = |onde| {
+                self.mudar(p, |r| {
+                    let e = r.mapear(onde, v, n, protecao)?;
+                    r.e_imagem(e, &imagem.0.trechos, so_dados);
+                    Ok((e, e, e))
+                })
+            };
+            // Sem pedido, primeiro o lugar para o qual o conteúdo está pronto; ele só não é usado se
+            // já estiver tomado.
+            let r = match onde {
+                None if !so_dados => em(Some(imagem.1 + de)).or_else(|_| em(None)),
+                _ => em(onde),
+            }?;
+            self.estado.segurar(v.secao);
+            // O Windows lê o começo de uma visão de programa ao criá-la (medido).
+            if !so_dados {
+                _ = self.tocar(p, None, r, Acesso::Ler);
+            }
+            return Ok(r);
+        }
         let r = self.mudar(p, |r| r.mapear(onde, v, n, protecao).map(|e| (e, e, e)))?;
+        if let Some(ja) = self.paginas.secoes.get(&v.secao).and_then(|c| c.efetivadas.as_ref()) {
+            // A visão ainda não tem nada na tabela de páginas.
+            self.espacos.get_mut(&p).expect("conferido").regioes.so_reservar(r, ja);
+        }
         self.estado.segurar(v.secao);
         Ok(r)
     }
@@ -622,10 +706,56 @@ impl Exec {
 
     /// Conteúdo de arquivo ainda sem páginas. Quem chama fica com a referência.
     pub fn novo_conteudo(&mut self, protecao: u32) -> Id {
-        let dados = self.estado.criar_solto(Tipo::Secao(Secao { tamanho: 0, protecao, dados: 0 }));
-        let c = Conteudo { paginas: 0, lugares: BTreeMap::new(), mudadas: Some(BTreeSet::new()) };
+        let dados = self.estado.criar_solto(Tipo::Secao(Secao { tamanho: 0, protecao, dados: 0, reserva: false, cache: 0, imagem: None }));
+        let c = Conteudo { paginas: 0, lugares: BTreeMap::new(), mudadas: Some(BTreeSet::new()), efetivadas: None, imagem: None, zeradas: Zeradas::default() };
         self.paginas.secoes.insert(dados, c);
         dados
+    }
+
+    /// Conteúdo de um programa, ainda sem páginas. Quem chama fica com a referência. A memória de
+    /// todas as páginas fica prometida já.
+    pub fn novo_programa(&mut self, imagem: Imagem, base: u64, com_gravador: bool, acertos: &[Acerto]) -> Result<Id, Erro> {
+        let paginas = imagem.trechos.iter().map(|t| (t.ate - t.de) / PAGINA).sum();
+        self.cabe(paginas)?;
+        let dados = self.novo_conteudo(EXECUCAO_COPIA);
+        let c = self.paginas.secoes.get_mut(&dados).expect("criado agora");
+        c.zeradas = Zeradas::novas(&imagem, com_gravador, acertos);
+        (c.paginas, c.mudadas, c.imagem) = (paginas, None, Some(Arc::new((imagem, base))));
+        self.paginas.efetivadas += paginas;
+        Ok(dados)
+    }
+
+    /// Se a página de um programa recebe relocações.
+    pub fn acerta(&self, dados: Id, pagina: u64, com_gravador: bool) -> bool {
+        self.paginas.secoes.get(&dados).and_then(|c| c.imagem.as_ref()).is_some_and(|i| i.0.acerta(pagina, com_gravador))
+    }
+
+    /// Lugar que um programa ocupa em quem o usa primeiro.
+    pub fn base_do_programa(&self, dados: Id) -> Option<(u64, u64)> {
+        self.paginas.secoes.get(&dados)?.imagem.as_ref().map(|i| (i.1, i.1 + i.0.tamanho))
+    }
+
+    /// Lê ou grava bytes de um programa ainda sem visões, atravessando páginas se for preciso.
+    pub fn no_programa(&mut self, dados: Id, pos: u64, b: &mut [u8], gravar: bool) -> Option<()> {
+        let mut feito = 0;
+        while feito < b.len() {
+            let e = pos + feito as u64;
+            let (de, dentro) = (e / PAGINA * PAGINA, (e % PAGINA) as usize);
+            let n = (PAGINA as usize - dentro).min(b.len() - feito);
+            let b = &mut b[feito..feito + n];
+            if gravar {
+                self.garantir_folga()?;
+                self.copiar_para_pagina(dados, de, dentro, b)?;
+            } else if self.tem_pagina(dados, de) {
+                let q = self.quadro_da_secao(Visao { secao: dados, de })?;
+                // SAFETY: o quadro inteiro está no espelho, e o trecho cabe nele.
+                unsafe { core::ptr::copy_nonoverlapping(espelho(q).add(dentro), b.as_mut_ptr(), n) };
+            } else {
+                b.fill(0);
+            }
+            feito += n;
+        }
+        Some(())
     }
 
     pub fn criar_secao_de_arquivo(&mut self, p: Id, nome: Option<alloc::string::String>, s: Secao, guarda: Option<&Descritor>) -> Result<(u32, bool), Erro> {
@@ -777,7 +907,10 @@ impl Exec {
     }
 
     pub fn desmapear(&mut self, p: Id, e: u64) -> Result<(), Erro> {
-        let v = self.mudar(p, |r| r.desmapear(e).map(|(i, f, v)| (v, i, f)))?;
+        let (v, i, f) = self.mudar(p, |r| r.desmapear(e).map(|(i, f, v)| ((v, i, f), i, f)))?;
+        if let Some(c) = self.paginas.secoes.get_mut(&v.secao) {
+            c.zeradas.saiu(p, i, f);
+        }
         self.estado.soltar(v.secao);
         self.recolher_secoes();
         Ok(())

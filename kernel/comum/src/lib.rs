@@ -25,6 +25,8 @@ pub mod escala;
 pub mod estado;
 pub mod falhas;
 #[cfg(feature = "kernel")]
+pub mod imagem;
+#[cfg(feature = "kernel")]
 pub mod ntfs;
 pub mod paginas;
 #[cfg(feature = "kernel")]

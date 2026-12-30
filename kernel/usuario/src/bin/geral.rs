@@ -341,6 +341,12 @@ fn controle() {
 /// Filho que recebe handles herdados e divide uma seção com o pai.
 fn herdeiro(herdado: i64, outro: i64) -> ! {
     assert_eq!((mudar_evento(herdado, true), mudar_evento(outro, true)), (0, -1));
+    // Quem abriu a seção pelo nome efetiva duas páginas, com a proteção que quiser para si.
+    let r = mapear(abrir("reservada", 4, 6), 6, 0, 0, 0) as u64;
+    assert_eq!(alocar_em(r + 5 * 4096, 8192, 0x1000, 4), (r + 5 * 4096) as i64);
+    // SAFETY: página nossa, recém-efetivada.
+    unsafe { ((r + 5 * 4096) as *mut u64).write_volatile(42) };
+    assert_eq!(proteger(r + 5 * 4096, 4096, 2), 4);
     let s = abrir("dividida", 4, 6);
     let (copia, igual) = (mapear(s, 1, 0, 0, 0) as *mut u64, mapear(s, 6, 0, 0, 0) as *mut u64);
     // SAFETY: duas visões nossas da mesma seção: uma só copia ao gravar, a outra é a de todos.
@@ -361,12 +367,28 @@ fn heranca() {
     let v = mapear(s, 6, 0, 0, 0) as *mut u64;
     // SAFETY: visão nossa, gravável.
     unsafe { v.write_volatile(7) };
+    // Uma seção que só reserva não promete memória: esta é maior do que tudo o que há.
+    let livres = sistema(1);
+    let reservada = criar_secao("reservada", 1 << 32, 4 | 0x400_0000);
+    let r = mapear(reservada, 6, 0, 0, 0) as u64;
+    assert_eq!((sistema(1), consultar(r).map(|c| (c[3], c[4], c[5]))), (livres, Ok((1 << 32, 0x2000, 0))));
     let argumento = 2 | (herdado as u64) << 8 | (outro as u64) << 32;
     let (p, t) = criar_processo_com("geral", argumento, HERDAR).expect("herdeiro");
     assert_eq!((fechar(t), terminar(p)), (0, 0));
     assert_eq!((esperar_um(herdado, 0), esperar_um(outro, 0)), (0, TEMPO_ESGOTADO));
     // SAFETY: como acima.
     unsafe { assert_eq!((v.read_volatile(), v.add(512).read_volatile()), (7, 9)) };
+    dormir(50);
+    // As páginas que o outro efetivou valem aqui, com a proteção desta visão, e continuam sem ele.
+    let c = [0, 5, 6, 7].map(|i| consultar(r + i * 4096).map(|c| (c[4], c[5])));
+    assert_eq!(c, [Ok((0x2000, 0)), Ok((0x1000, 4)), Ok((0x1000, 4)), Ok((0x2000, 0))]);
+    // SAFETY: páginas efetivadas da visão.
+    unsafe { assert_eq!((((r + 5 * 4096) as *const u64).read_volatile(), ((r + 6 * 4096) as *const u64).read_volatile()), (42, 0)) };
+    let outra = mapear(reservada, 4, 0, 0x8000, 0) as u64;
+    // SAFETY: como acima, em uma visão nova.
+    unsafe { assert_eq!(((outra + 5 * 4096) as *const u64).read_volatile(), 42) };
+    assert_eq!(sistema(1), livres - 2);
+    assert_eq!((desmapear(r), desmapear(outra), fechar(reservada), sistema(1)), (0, 0, 0, livres));
     assert_eq!(desmapear(v as u64), 0);
     [herdado, outro, s].iter().for_each(|h| assert_eq!(fechar(*h), 0));
     diga!("[geral] herança de handles, seção dividida e cópia ao gravar certas");

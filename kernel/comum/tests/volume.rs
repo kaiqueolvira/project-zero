@@ -526,7 +526,7 @@ fn arquivo_mapeado() {
         let (so_le, _) = a.abrir("\\x", le, 7, Disposicao::AbrirExistente, 0).unwrap();
         assert_eq!((a.para_mapear(so_le, 4, 0), a.para_mapear(so_le, 8, 10)), (Err(Falha::AcessoNegado), Ok((no, 10))));
 
-        a.segurar(no);
+        a.segurar(no, false);
         assert_eq!((a.definir_tamanho(h, 4999), a.definir_tamanho(h, 9000)), (Err(Falha::Mapeado), Ok(())));
         assert_eq!(a.abrir("\\x", tudo, 7, Disposicao::CriarSempre, 0), Err(Falha::Mapeado));
         // Gravar pela memória não avisa a pasta, nem ao fechar.
@@ -545,7 +545,7 @@ fn arquivo_mapeado() {
         a.v.gravar(no, 8000, &[7]).unwrap();
         let mut b = [0];
         assert_eq!((a.v.ler(no, 8000, &mut b), b), (Ok(1), [7]));
-        a.largar(no).unwrap();
+        a.largar(no, false).unwrap();
         assert!(!a.tem_mapeados());
         assert_eq!(a.abrir("\\x", le, 7, Disposicao::AbrirExistente, 0), Err(Falha::NaoExiste));
         let (h, _) = a.abrir("\\x", tudo, 7, Disposicao::CriarNovo, 0).unwrap();
@@ -556,7 +556,7 @@ fn arquivo_mapeado() {
         // Outro arquivo pode tomar o nome de um que só está na memória, que guarda o conteúdo.
         a.gravar(h, 0, b"velho").unwrap();
         let no = a.para_mapear(h, 4, 0).unwrap().0;
-        a.segurar(no);
+        a.segurar(no, false);
         let (n, _) = a.abrir("\\y", tudo, 7, Disposicao::CriarNovo, 0).unwrap();
         a.gravar(n, 0, b"novo").unwrap();
         a.fechar(n).unwrap();
@@ -575,7 +575,7 @@ fn arquivo_mapeado() {
         a.mover("\\y", "\\x", true).unwrap();
         let mut b = [0; 5];
         assert_eq!((a.v.ler(no, 0, &mut b), &b), (Ok(5), b"velho"));
-        a.largar(no).unwrap();
+        a.largar(no, false).unwrap();
         let (h, _) = a.abrir("\\x", le, 7, Disposicao::AbrirExistente, 0).unwrap();
         assert_eq!((a.tamanho(h).unwrap(), a.abrir("\\y", le, 7, Disposicao::AbrirExistente, 0)), (4, Err(Falha::NaoExiste)));
         a.fechar(h).unwrap();
@@ -715,12 +715,12 @@ fn exfat_desconhecido() {
         let mut v = montar(r.clone(), 64);
         let livres = v.espaco().0;
         let x = v.abrir("x").unwrap();
-        v.segurar(x);
+        v.segurar(x, false);
         v.fechar(x).unwrap();
         let z = v.criar("z", ARQUIVO).unwrap();
         v.renomear(z, "x", true).unwrap();
         v.fechar(z).unwrap();
-        v.desligar_da_memoria(x);
+        v.desligar_da_memoria(x, false);
         v.fechar(x).unwrap();
         v.descarregar().unwrap();
         assert_eq!(v.espaco().0, livres);

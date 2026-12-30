@@ -80,8 +80,8 @@ pub struct Arquivos<D> {
     pub v: Volume<D>,
     abertos: BTreeMap<u32, Aberto>,
     proximo: u32,
-    /// Arquivos com conteúdo mapeado na memória.
-    mapeados: BTreeSet<u32>,
+    /// Arquivos com conteúdo mapeado na memória, como dados e como programa.
+    mapeados: BTreeSet<(u32, bool)>,
     /// Dos mapeados, os que ainda podem ser gravados pela memória. Quem usa acerta antes de abrir.
     pub pela_memoria: BTreeSet<u32>,
     /// Diferencia este volume dos outros; quem monta escolhe.
@@ -98,6 +98,13 @@ pub struct Arquivos<D> {
     pub quem: u32,
 }
 
+/// Acesso ao arquivo que a proteção de uma seção pede.
+fn precisa(protecao: u32) -> u32 {
+    LER_DADOS
+        | if protecao & (ESCRITA | EXECUCAO_ESCRITA) != 0 { GRAVAR_DADOS } else { 0 }
+        | if protecao >= EXECUCAO { EXECUTAR } else { 0 }
+}
+
 impl<D: Disco> Arquivos<D> {
     pub fn novo(v: Volume<D>) -> Self {
         Arquivos { v, abertos: BTreeMap::new(), proximo: 0, partes: Partes::default(), avisos: Avisos::default(), contado: BTreeMap::new(), nome_novo: BTreeSet::new(), ja_travados: BTreeSet::new(), quem: 0, mapeados: BTreeSet::new(), pela_memoria: BTreeSet::new(), marca: 0 }
@@ -108,11 +115,8 @@ impl<D: Disco> Arquivos<D> {
     pub fn para_mapear(&mut self, a: u32, protecao: u32, tamanho: u64) -> R<(u32, u64)> {
         let x = self.aberto(a)?;
         let grava = protecao & (ESCRITA | EXECUCAO_ESCRITA) != 0;
-        let precisa = LER_DADOS
-            | if grava { GRAVAR_DADOS } else { 0 }
-            | if protecao >= EXECUCAO { EXECUTAR } else { 0 };
         let no = x.no;
-        if precisa & !x.acesso != 0 || self.v.item(no).pasta() {
+        if precisa(protecao) & !x.acesso != 0 || self.v.item(no).pasta() {
             return Err(Falha::AcessoNegado);
         }
         let atual = self.v.item(no).tamanho;
@@ -129,17 +133,35 @@ impl<D: Disco> Arquivos<D> {
         Ok((no, if tamanho == 0 { atual } else { tamanho }))
     }
 
-    /// Mantém o arquivo no volume, mesmo sem ninguém com ele aberto, até `largar`.
-    pub fn segurar(&mut self, no: u32) {
-        self.v.segurar(no);
-        self.mapeados.insert(no);
+    /// Confere o acesso para uma seção de programa. Devolve o arquivo, o tamanho dele e se alguém o
+    /// tem aberto para gravar.
+    pub fn para_imagem(&self, a: u32, protecao: u32) -> R<(u32, u64, bool)> {
+        let x = self.aberto(a)?;
+        let item = self.v.item(x.no);
+        if precisa(protecao) & !x.acesso != 0 || item.pasta() {
+            return Err(Falha::AcessoNegado);
+        }
+        let grava = |b: &Aberto| b.no == x.no && b.acesso & (GRAVAR_DADOS | ACRESCENTAR) != 0;
+        Ok((x.no, item.tamanho, self.abertos.values().any(grava)))
     }
 
-    pub fn largar(&mut self, no: u32) -> R<()> {
-        self.mapeados.remove(&no);
-        self.pela_memoria.remove(&no);
-        self.v.desligar_da_memoria(no);
+    /// Mantém o arquivo no volume, mesmo sem ninguém com ele aberto, até `largar`.
+    pub fn segurar(&mut self, no: u32, programa: bool) {
+        assert!(self.mapeados.insert((no, programa)), "um uso de cada tipo por arquivo");
+        self.v.segurar(no, programa);
+    }
+
+    pub fn largar(&mut self, no: u32, programa: bool) -> R<()> {
+        self.mapeados.remove(&(no, programa));
+        if !programa {
+            self.pela_memoria.remove(&no);
+        }
+        self.v.desligar_da_memoria(no, programa);
         self.soltar(no)
+    }
+
+    fn na_memoria(&self, no: u32) -> bool {
+        [false, true].iter().any(|p| self.mapeados.contains(&(no, *p)))
     }
 
     /// Se algum arquivo está mapeado.
@@ -174,6 +196,11 @@ impl<D: Disco> Arquivos<D> {
         let eu = quer(acesso);
         // Medido: quem pode gravar pela memória conta como quem grava, mesmo sem handle do arquivo.
         if eu != 0 && compartilha & COMPARTILHA_GRAVAR == 0 && self.pela_memoria.contains(&no) {
+            return Err(Falha::EmUso);
+        }
+        // Um programa na memória conta como alguém que lê e não deixa gravar (medido). Só acrescentar
+        // ao fim passa.
+        if self.mapeados.contains(&(no, true)) && (acesso & GRAVAR_DADOS != 0 || eu != 0 && compartilha & COMPARTILHA_LER == 0) {
             return Err(Falha::EmUso);
         }
         // Quem só mexe em atributos não disputa com ninguém.
@@ -320,6 +347,9 @@ impl<D: Disco> Arquivos<D> {
         }
         let grava = acesso & (GRAVAR_DADOS | ACRESCENTAR) != 0;
         let refaz = matches!(d, CriarSempre | Esvaziar);
+        if opcoes & EXCLUIR_AO_FECHAR != 0 && self.mapeados.contains(&(no, true)) {
+            return Err(Falha::EmUso);
+        }
         if antes & SO_LEITURA != 0 && (grava || refaz || opcoes & EXCLUIR_AO_FECHAR != 0) {
             return Err(Falha::AcessoNegado);
         }
@@ -333,7 +363,7 @@ impl<D: Disco> Arquivos<D> {
         // Refazer conta como gravar para os outros que o têm aberto.
         self.combina(no, acesso | if refaz { GRAVAR_DADOS } else { 0 }, compartilha)?;
         if refaz {
-            if self.mapeados.contains(&no) {
+            if self.na_memoria(no) {
                 return Err(Falha::Mapeado);
             }
             let tinha = self.v.item(no).tamanho;
@@ -665,7 +695,7 @@ impl<D: Disco> Arquivos<D> {
         if self.v.item(no).pasta() {
             return Err(Falha::Parametro);
         }
-        if n < self.v.item(no).tamanho && self.mapeados.contains(&no) {
+        if n < self.v.item(no).tamanho && self.na_memoria(no) {
             return Err(Falha::Mapeado);
         }
         self.sem_mudar_fixas(a, no, |x| x.v.definir_tamanho(no, n))?;

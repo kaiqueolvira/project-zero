@@ -238,7 +238,8 @@ def caso_programas(pasta):
 
 def caso_rastro(pasta):
     """Milhares de operações de memória dão as respostas que o Windows deu."""
-    with Maquina(pasta, com_programas("rastro")) as m:
+    volume.criar(Path(pasta) / "volume.img", *FORMATOS[0], {})
+    with Maquina(pasta, com_programas("rastro"), disco_de_arquivos()) as m:
         assert m.esperar_fim(100) == CERTO
         t = m.texto()
     print("   ", re.search(r"\[rastro\] (.*)", t)[1])
@@ -563,6 +564,16 @@ def caso_arquivos(pasta, tipo="virtio", formatos=FORMATOS):
         # O programa esvazia o disco entre as sequências; no fim não sobra nada.
         assert conferir_volume(onde) == {}, conferir_volume(onde).keys()
         print("   ", formato[0], re.search(r"\[arquivos\] (.*)", t)[1])
+
+
+def caso_imagem(pasta, tipo="virtio"):
+    """Um arquivo de programa na memória dá as respostas do Windows."""
+    for formato in FORMATOS:
+        volume.criar(Path(pasta) / "volume.img", *formato, {})
+        with Maquina(pasta, com_programas("imagem"), disco_de_arquivos(tipo=tipo)) as m:
+            assert m.esperar_fim(100) == CERTO, m.texto()[-1500:]
+            t = m.texto()
+        print("   ", formato[0], re.search(r"\[imagem\] (.*)", t)[1])
 
 
 def caso_mapas(pasta, tipo="virtio"):
