@@ -1,0 +1,226 @@
+import { Mk, MkBotao, MkIcone, MkAnel, MkSolido, G2, Ph } from "mk.slint";
+import { S, Gravada } from "estado.slint";
+
+// Linha de ajuste: texto à esquerda, controle à direita.
+export component Linha inherits MkSolido {
+    in property <bool> com-icone: true;
+    in property <string> icone;
+    in property <string> titulo;
+    in property <string> descricao;
+    nivel2: true;
+    raio: Mk.r-m;
+    min-height: max(60px, dentro.preferred-height);
+    dentro := HorizontalLayout {
+        padding-left: 16px; padding-right: 16px; padding-top: 8px; padding-bottom: 8px;
+        spacing: 12px;
+        if root.com-icone: MkIcone { nome: root.icone; font-size: 22px; width: 22px; horizontal-stretch: 0; }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            min-width: 90px;
+            Text { text: root.titulo; font-family: Mk.sans; font-size: 15px; color: Mk.ink; wrap: word-wrap; }
+            if root.descricao != "": Text { text: root.descricao; font-family: Mk.sans; font-size: 13px; color: Mk.mute; wrap: word-wrap; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            @children
+        }
+    }
+}
+
+// Barra fina de arrastar (posição e volume), de 0 a 1.
+export component Barra inherits Rectangle {
+    in property <float> valor;
+    in property <string> rotulo;
+    in property <string> falado;
+    // Trecho visível na onda, quando há zoom.
+    in property <float> vista-a: 0;
+    in property <float> vista-b: 1;
+    callback mudou(float);
+    callback soltou();
+    height: 28px;
+    accessible-role: slider;
+    accessible-label: rotulo;
+    accessible-value: falado;
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 1;
+    accessible-action-increment => { root.mudou(min(1, root.valor + 0.05)); root.soltou(); }
+    accessible-action-decrement => { root.mudou(max(0, root.valor - 0.05)); root.soltou(); }
+    MkAnel { ligado: f.has-focus; cor: Mk.accent; raio: Mk.r-s; }
+    trilho := Rectangle {
+        x: 7px; width: root.width - 14px;
+        height: 6px;
+        border-radius: 3px;
+        background: Mk.ink.with-alpha(0.14);
+        if root.vista-a > 0 || root.vista-b < 1: Rectangle {
+            x: root.vista-a * parent.width;
+            width: max(4px, (root.vista-b - root.vista-a) * parent.width);
+            y: -4px; height: 14px;
+            border-radius: 4px;
+            background: Mk.ink.with-alpha(0.14);
+        }
+        Rectangle { x: 0; width: clamp(root.valor, 0, 1) * parent.width; border-radius: 3px; background: Mk.accent; }
+    }
+    G2 {
+        x: clamp(root.valor, 0, 1) * trilho.width;
+        y: (root.height - self.height) / 2;
+        width: 14px; height: 14px;
+        raio: 7px;
+        fill: Mk.ink;
+    }
+    t := TouchArea {
+        mouse-cursor: pointer;
+        function vai() { root.mudou(clamp((self.mouse-x - 7px) / trilho.width, 0, 1)); }
+        pointer-event(e) => {
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.down { self.vai(); }
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.up { root.soltou(); }
+        }
+        moved => { if self.pressed { self.vai(); } }
+    }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.RightArrow { root.mudou(min(1, root.valor + 0.05)); root.soltou(); return accept; }
+            if e.text == Key.LeftArrow { root.mudou(max(0, root.valor - 0.05)); root.soltou(); return accept; }
+            reject
+        }
+    }
+}
+
+// Medidor de nível em blocos.
+export component Medidor inherits Rectangle {
+    in property <float> nivel;
+    property <int> n: max(1, floor((self.width / 1px + 3) / 11));
+    property <length> bw: (self.width - (n - 1) * 3px) / n;
+    height: 14px;
+    accessible-role: progress-indicator;
+    accessible-label: "Nível do microfone";
+    accessible-value: S.nivel-texto;
+    for i in root.n: Rectangle {
+        property <float> aqui: (i + 0.5) / root.n;
+        x: i * (root.bw + 3px);
+        width: root.bw;
+        border-radius: 2px;
+        background: aqui > root.nivel ? Mk.ink.with-alpha(0.12) : aqui > 0.92 ? Mk.err : aqui > 0.78 ? Mk.warn : Mk.ok;
+    }
+}
+
+export component ItemGravada inherits Rectangle {
+    in property <Gravada> g;
+    in property <bool> enabled: true;
+    callback clicked();
+    callback menu(length, length);
+    accessible-role: list-item;
+    accessible-label: g.nome + ", " + g.detalhe;
+    accessible-checked: g.selecionada;
+    accessible-action-default => { root.clicked(); }
+    G2 {
+        x: 2px; y: 1px; width: root.width - 4px; height: root.height - 2px;
+        raio: Mk.r-s;
+        fill: root.g.selecionada ? Mk.accent.with-alpha(0.18) : t.has-hover && root.enabled ? Mk.ink.with-alpha(0.07) : transparent;
+    }
+    HorizontalLayout {
+        opacity: root.enabled ? 1 : 0.45;
+        padding-left: 12px; padding-right: 14px;
+        spacing: 12px;
+        MkIcone { nome: Ph.waveform; peso: root.g.selecionada ? 2 : 0; font-size: 20px; width: 20px; }
+        VerticalLayout {
+            alignment: center;
+            Text { text: root.g.nome; font-family: Mk.sans; font-size: 15px; font-weight: root.g.selecionada ? 700 : 400; color: Mk.ink; overflow: elide; }
+            Text { text: root.g.detalhe; font-family: Mk.sans; font-size: 13px; color: Mk.mute; overflow: elide; }
+        }
+    }
+    t := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+        pointer-event(e) => {
+            if e.button == PointerEventButton.right && e.kind == PointerEventKind.up { root.menu(self.mouse-x, self.mouse-y); }
+        }
+    }
+}
+
+component Tracos inherits Path {
+    viewbox-width: self.width / 1px;
+    viewbox-height: self.height / 1px;
+    fit: preserve;
+    stroke-width: 2px;
+}
+
+component RiscoMarca inherits Rectangle {
+    width: 14px;
+    Rectangle { width: 1.5px; background: Mk.warn; }
+    MkIcone { x: (parent.width - self.width) / 2 + 5px; y: 2px; nome: Ph.flag; peso: 2; font-size: 14px; color: Mk.warn; }
+}
+
+component Fundo inherits Rectangle {
+    G2 { raio: Mk.r-m; fill: Mk.surf2; }
+    Rectangle { y: root.height / 2; height: 1px; background: Mk.ink.with-alpha(0.10); }
+    @children
+    G2 { raio: Mk.r-m; traco: 1px; fill: transparent; stroke: Mk.line; }
+}
+
+// Onda ao vivo: o som novo entra pela direita.
+export component OndaViva inherits Fundo {
+    clip: true;
+    init => { S.mediu(self.width / 1px, self.height / 1px); }
+    changed width => { S.mediu(self.width / 1px, self.height / 1px); }
+    changed height => { S.mediu(self.width / 1px, self.height / 1px); }
+    accessible-role: image;
+    accessible-label: "Forma de onda ao vivo";
+    Tracos { width: root.width; height: root.height; commands: S.viva; stroke: S.pausado ? Mk.mute : Mk.err; }
+    for m in S.viva-marcas: RiscoMarca { x: m * root.width - 7px; height: root.height; }
+}
+
+// Onda da gravação: clicar ou arrastar procura; no corte, arrastar escolhe o trecho.
+export component Onda inherits Fundo {
+    clip: true;
+    init => { S.mediu(self.width / 1px, self.height / 1px); }
+    changed width => { S.mediu(self.width / 1px, self.height / 1px); }
+    changed height => { S.mediu(self.width / 1px, self.height / 1px); }
+    accessible-role: slider;
+    accessible-label: S.cortando ? "Forma de onda. Arraste para escolher o trecho" : "Forma de onda e posição";
+    accessible-value: S.pos-texto;
+    property <color> cor-corte: S.corte-modo == 0 ? Mk.accent : Mk.err;
+    Tracos { width: root.width; height: root.height; commands: S.onda; stroke: Mk.mute.with-alpha(0.65); }
+    Rectangle {
+        x: 0;
+        width: clamp(S.cursor, 0, 1) * root.width;
+        clip: true;
+        Tracos { x: 0; width: root.width; height: root.height; commands: S.onda; stroke: Mk.accent; }
+    }
+    if S.cortando: Rectangle {
+        property <float> a: clamp(S.corte-a, 0, 1);
+        property <float> b: clamp(S.corte-b, 0, 1);
+        x: a * root.width;
+        width: (b - a) * root.width;
+        background: root.cor-corte.with-alpha(0.20);
+    }
+    for x[i] in [S.corte-a, S.corte-b]: Rectangle {
+        visible: S.cortando && x >= -0.001 && x <= 1.001;
+        x: clamp(x * root.width - 7px, 0px, root.width - 14px);
+        width: 14px;
+        Rectangle { x: clamp(x * root.width - parent.x - 1.5px, 0px, 11px); width: 3px; background: root.cor-corte; }
+        G2 { width: 14px; height: 30px; raio: 4px; fill: root.cor-corte; }
+        MkIcone { nome: Ph.dots-six-vertical; peso: 1; font-size: 14px; color: Mk.bg; }
+    }
+    for m in S.marcas: RiscoMarca { visible: m.x >= 0 && m.x <= 1; x: m.x * root.width - 7px; height: root.height; }
+    if S.cursor >= 0 && S.cursor <= 1: Rectangle {
+        x: S.cursor * root.width - 1px;
+        width: 2px;
+        background: Mk.ink;
+    }
+    if S.carregando && S.onda == "": Text { text: "Desenhando…"; font-family: Mk.sans; font-size: 13px; color: Mk.mute; }
+    TouchArea {
+        mouse-cursor: S.cortando ? ew-resize : pointer;
+        pointer-event(e) => {
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.down { S.apertou(self.mouse-x / root.width); }
+            if e.button == PointerEventButton.left && (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { S.soltou(); }
+        }
+        moved => { if self.pressed { S.arrastou(self.mouse-x / root.width); } }
+        scroll-event(e) => {
+            S.rodou(self.mouse-x / root.width, (e.delta-y != 0 ? e.delta-y : e.delta-x) / 1px, e.modifiers.shift || e.delta-y == 0);
+            accept
+        }
+    }
+}

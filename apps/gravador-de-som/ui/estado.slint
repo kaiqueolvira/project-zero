@@ -1,0 +1,124 @@
+// Tudo que o Rust e a tela dividem.
+import { MkOpcao } from "mk.slint";
+
+export struct Gravada { nome: string, detalhe: string, selecionada: bool }
+export struct Marca { texto: string, x: float }
+
+export global S {
+    // 0 gravações, 1 ajustes
+    in-out property <int> pagina: 0;
+    // "" nada escolhido, "ouvir", "gravar"
+    in property <string> modo;
+
+    // ---- lista
+    in property <[Gravada]> lista;
+    in property <int> total: 0;
+    in-out property <string> busca;
+    in property <int> escolhida: -1;
+    in-out property <int> focar-busca: 0;
+    callback buscar();
+    callback escolher(int);
+    callback menu(int);
+
+    // ---- microfone e formato
+    in property <[string]> mics;
+    in-out property <int> mic: 0;
+    in property <[string]> formatos;
+    in-out property <int> formato: 0;
+    in property <[string]> qualidades;
+    in-out property <int> qualidade: 0;
+    in property <bool> tem-qualidade: true;
+    in-out property <int> canais: 1;
+    in property <string> pasta;
+    in property <bool> pasta-padrao: true;
+    callback ajustou();
+
+    // ---- gravando
+    in property <bool> abrindo;
+    in property <bool> pausado;
+    in property <string> tempo: "0:00,0";
+    in property <string> tempo-falado;
+    in property <string> gravando-em;
+    in property <float> nivel: 0;
+    in property <string> nivel-texto;
+    in property <string> viva;
+    in property <[float]> viva-marcas;
+    in property <int> quantas-marcas: 0;
+    in property <string> silencio;
+
+    // ---- ouvindo
+    in property <string> nome;
+    in property <string> meta;
+    in property <bool> tocando;
+    in property <bool> carregando;
+    in property <string> pos-texto: "0:00,0";
+    in property <string> dur-texto: "0:00,0";
+    in property <float> pos: 0;
+    in property <string> onda;
+    in property <float> cursor: -1;
+    in property <float> vista-a: 0;
+    in property <float> vista-b: 1;
+    in property <string> zoom: "1x";
+    in property <bool> pode-mais: true;
+    in property <bool> pode-menos;
+    in property <[Marca]> marcas;
+    in-out property <float> volume: 1;
+    in property <[string]> velocidades;
+    in-out property <int> velocidade: 2;
+    in-out property <bool> repetir;
+    callback mediu(float, float);
+    callback apertou(float);
+    callback arrastou(float);
+    callback soltou();
+    callback rodou(float, float, bool);
+    callback ir(float);
+    callback mudou-volume(float);
+    callback guardou-volume();
+    callback mudou-velocidade();
+    callback mudou-repetir();
+    callback ir-marca(int);
+    callback tirar-marca(int);
+
+    // ---- cortar
+    in property <bool> cortando;
+    in-out property <int> corte-modo: 0;
+    in property <float> corte-a: 0;
+    in property <float> corte-b: 1;
+    in property <string> corte-ini;
+    in property <string> corte-fim;
+    in property <string> corte-sobra;
+    in property <bool> corte-vale;
+    callback corte-mudou();
+
+    // ---- avisos
+    in property <string> nota-tipo: "err";
+    in property <string> nota-titulo;
+    in property <string> nota-texto;
+    in property <string> nota-botao;
+    in property <string> recuperar;
+    in property <string> tarefa;
+    in property <float> tarefa-parte: 0;
+    in property <bool> tarefa-cancela;
+    in property <bool> toast;
+    in property <string> toast-titulo;
+    in property <string> toast-texto;
+
+    // ---- diálogo: "" fechado, ou renomear | exportar | apagar | trocar | desistir | sair
+    in property <string> dialogo;
+    in property <string> dialogo-titulo;
+    in property <string> dialogo-texto;
+    in property <string> dialogo-sim: "OK";
+    in property <string> dialogo-nao: "Cancelar";
+    in-out property <string> dialogo-nome;
+    in property <string> dialogo-erro;
+    in-out property <int> exp-formato: 0;
+    in-out property <int> exp-qualidade: 0;
+    in-out property <int> exp-canais: 0;
+    in property <bool> exp-tem-qualidade: true;
+    callback exp-mudou();
+    callback confirmou();
+    callback cancelou();
+
+    // Ações por nome: as mesmas dos botões, do menu e do teclado. `false` = não se aplica agora.
+    callback faz(string) -> bool;
+}

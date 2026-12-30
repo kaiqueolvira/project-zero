@@ -1,0 +1,349 @@
+// Peças das funções novas: configurações, formas (preenchimento, contorno, opacidade e emoji),
+// aparar vídeo e GIF. Os ajustes moram no global Cfg, que a janela principal e a sobreposição leem.
+import { Mk, Ph, G2, MkAnel, MkVidro, MkIcone, MkTexto, MkMono, MkLegenda, MkBotao, MkSegmento, MkSwitch, MkSlider,
+    MkNota, MkRolagem, MkProgresso, MkCarregando } from "mk.slint";
+
+export struct EmojiView { ch: string, img: image }
+
+export global Cfg {
+    in-out property <bool> auto-copy: true;
+    in-out property <bool> auto-save: false;
+    in-out property <bool> auto-save-video: true;
+    in property <string> pasta-fotos;
+    in property <string> pasta-videos;
+    in-out property <bool> perguntar: true;
+    in-out property <bool> varias-janelas: false;
+    in-out property <bool> ajustar: false;
+    in-out property <bool> ponteiro: true;
+    in-out property <bool> borda: false;
+    in-out property <int> borda-cor: 0;
+    in-out property <float> borda-tam: 2;
+    in-out property <bool> atalhos: false;
+    in-out property <bool> prtsc: false;
+    in-out property <bool> com-windows: false;
+    in-out property <int> cor-formato: 0;
+    in-out property <bool> forma-contorno: true;
+    in-out property <bool> forma-cheia: false;
+    in-out property <int> forma-cheia-cor: 4;
+    in-out property <float> forma-opacidade: 100;
+    in-out property <string> emoji: "😀";
+    in-out property <int> gif-fps: 1;       // 0 = 10, 1 = 15, 2 = 25
+    in-out property <int> gif-qualidade: 1; // 0 baixa, 1 média, 2 alta
+    in property <[EmojiView]> emojis;
+    callback mudou();
+    callback mudou-atalhos();
+    callback trocar-pasta(int);             // 0 fotos, 1 vídeos
+    callback pasta-padrao(int);
+    callback abrir-pasta(int);
+}
+
+// Bolinha de cor da caneta: squircle na cor (conteúdo: é a cor que a pessoa escolhe), com o
+// anel de vidro na cor dela no hover, no foco e quando escolhida.
+export component Bolinha inherits Rectangle {
+    in property <color> valor;
+    in property <bool> escolhida;
+    in property <string> nome;
+    callback clicked();
+    width: 28px;
+    height: 28px;
+    accessible-role: button;
+    accessible-label: nome;
+    accessible-checked: escolhida;
+    accessible-action-default => { root.clicked(); }
+    MkAnel { ligado: root.escolhida || t.has-hover || f.has-focus; cor: root.valor; raio: 14px; }
+    G2 { raio: 14px; fill: root.valor; }
+    G2 { raio: 14px; traco: 1px; fill: transparent; stroke: Mk.line; }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.clicked(); return accept; }
+            reject
+        }
+    }
+}
+
+export component Cores inherits HorizontalLayout {
+    in property <[color]> colors;
+    in-out property <int> selected;
+    in property <string> nome: "Cor";
+    callback changed();
+    spacing: 8px;
+    alignment: start;
+    padding: 4px;
+    for c[i] in root.colors: Bolinha {
+        valor: c;
+        nome: root.nome + " " + (i + 1);
+        escolhida: i == root.selected;
+        clicked => { root.selected = i; root.changed(); }
+    }
+}
+
+// Linha com título, explicação e chave.
+component LinhaChave inherits HorizontalLayout {
+    in property <string> titulo;
+    in property <string> texto;
+    in-out property <bool> ligado;
+    callback mudou();
+    spacing: 16px;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        spacing: 2px;
+        MkTexto { text: root.titulo; font-size: 15px; wrap: word-wrap; }
+        if root.texto != "": MkLegenda { text: root.texto; wrap: word-wrap; }
+    }
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 0;
+        MkSwitch {
+            width: 48px;
+            accessible-label: root.titulo;
+            ligado <=> root.ligado;
+            mudou => { root.mudou(); }
+        }
+    }
+}
+
+component LinhaPasta inherits HorizontalLayout {
+    in property <int> qual;
+    in property <string> pasta;
+    spacing: 4px;
+    MkMono { text: root.pasta; font-size: 13px; color: Mk.mute; overflow: elide; horizontal-stretch: 1; min-width: 80px; vertical-alignment: center; }
+    MkBotao { tipo: "sec"; tamanho: "p"; texto: "Mudar"; dica: "Escolher outra pasta"; clicked => { Cfg.trocar-pasta(root.qual); } }
+    MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.arrow-counter-clockwise; dica: "Voltar para a pasta de costume"; clicked => { Cfg.pasta-padrao(root.qual); } }
+    MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.folder-open; dica: "Abrir pasta"; clicked => { Cfg.abrir-pasta(root.qual); } }
+}
+
+component Bloco inherits VerticalLayout {
+    in property <string> titulo;
+    in property <string> icone;
+    spacing: 14px;
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        MkIcone { nome: root.icone; color: Mk.accent-texto; }
+        Text { text: root.titulo; font-size: 16px; font-weight: 600; color: Mk.ink; vertical-alignment: center; }
+    }
+    @children
+    Rectangle { height: 1px; background: Mk.line; }
+}
+
+export component PaginaConfig inherits Rectangle {
+    in property <[color]> cores;
+    callback voltar();
+    callback tema();
+    VerticalLayout {
+        HorizontalLayout {
+            padding: 8px;
+            spacing: 8px;
+            alignment: start;
+            MkBotao { tipo: "gh"; icone: Ph.arrow-left; texto: "Voltar"; dica: "Voltar (Esc)"; clicked => { root.voltar(); } }
+            Text { text: "Configurações"; font-size: 18px; font-weight: 600; color: Mk.ink; vertical-alignment: center; }
+        }
+        MkRolagem {
+            vertical-stretch: 1;
+            VerticalLayout {
+                width: parent.width;
+                alignment: start;
+                HorizontalLayout {
+                    alignment: center;
+                    VerticalLayout {
+                        width: min(620px, root.width);
+                        padding: 16px;
+                        spacing: 16px;
+                        Bloco {
+                            titulo: "Captura";
+                            icone: Ph.camera;
+                            LinhaChave { titulo: "Copiar alterações automaticamente"; texto: "A captura vai para a área de transferência, e de novo a cada mudança."; ligado <=> Cfg.auto-copy; mudou => { Cfg.mudou(); } }
+                            LinhaChave { titulo: "Salvar capturas automaticamente"; texto: "Guarda a captura original, sem as anotações."; ligado <=> Cfg.auto-save; mudou => { Cfg.mudou(); } }
+                            LinhaPasta { qual: 0; pasta: Cfg.pasta-fotos; }
+                            LinhaChave { titulo: "Ajustar a seleção antes de confirmar"; texto: "Depois de arrastar, acerte os cantos e aperte Enter."; ligado <=> Cfg.ajustar; mudou => { Cfg.mudou(); } }
+                            LinhaChave { titulo: "Perguntar antes de descartar"; texto: "Avisa quando houver mudanças que não foram salvas."; ligado <=> Cfg.perguntar; mudou => { Cfg.mudou(); } }
+                            LinhaChave { titulo: "Várias janelas"; texto: "Cada captura abre numa janela própria."; ligado <=> Cfg.varias-janelas; mudou => { Cfg.mudou(); } }
+                            LinhaChave { titulo: "Contorno na captura"; texto: "Põe uma borda em toda captura nova."; ligado <=> Cfg.borda; mudou => { Cfg.mudou(); } }
+                            if Cfg.borda: HorizontalLayout {
+                                spacing: 24px;
+                                Cores { colors: root.cores; nome: "Cor do contorno"; selected <=> Cfg.borda-cor; changed => { Cfg.mudou(); } }
+                                MkSlider { horizontal-stretch: 1; nome: "Espessura"; valor-texto: round(Cfg.borda-tam) + " px"; minimo: 1; maximo: 20; valor <=> Cfg.borda-tam; soltou => { Cfg.mudou(); } }
+                            }
+                        }
+                        Bloco {
+                            titulo: "Gravação de tela";
+                            icone: Ph.video-camera;
+                            LinhaChave { titulo: "Salvar gravações automaticamente"; texto: "Desligado, a gravação só fica se você salvar."; ligado <=> Cfg.auto-save-video; mudou => { Cfg.mudou(); } }
+                            LinhaPasta { qual: 1; pasta: Cfg.pasta-videos; }
+                            LinhaChave { titulo: "Incluir o ponteiro do mouse"; ligado <=> Cfg.ponteiro; mudou => { Cfg.mudou(); } }
+                        }
+                        Bloco {
+                            titulo: "Atalhos no Windows inteiro";
+                            icone: Ph.keyboard;
+                            LinhaChave { titulo: "Win+Shift+S e Win+Shift+R abrem este app"; texto: "Foto e gravação, direto na seleção. Com atalho ligado, fechar a janela deixa o app esperando escondido; desligue para ele sair de vez."; ligado <=> Cfg.atalhos; mudou => { Cfg.mudou-atalhos(); } }
+                            LinhaChave { titulo: "A tecla PrtSc também abre a captura"; ligado <=> Cfg.prtsc; mudou => { Cfg.mudou-atalhos(); } }
+                            if Cfg.atalhos || Cfg.prtsc: LinhaChave { titulo: "Esperar os atalhos desde que o Windows liga"; texto: "O app inicia escondido, sem janela."; ligado <=> Cfg.com-windows; mudou => { Cfg.mudou-atalhos(); } }
+                            MkNota { texto: "O app só olha para essas teclas. Nada do que você digita é guardado."; }
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            MkBotao { tipo: "sec"; icone: Ph.palette; texto: "Tema"; clicked => { root.tema(); } }
+                        }
+                        MkNota { texto: "Sem telemetria, sem rede e sem IA generativa: tudo fica neste computador."; }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Menu das formas: tipo, contorno, preenchimento, opacidade e emojis.
+export component PainelForma inherits VerticalLayout {
+    in property <[color]> cores;
+    in-out property <int> tipo;             // 0 seta, 1 retângulo, 2 elipse, 3 linha, 4 emoji
+    in-out property <int> cor;
+    in-out property <float> espessura;
+    callback mudou();
+    padding: 16px;
+    spacing: 12px;
+    MkSegmento {
+        width: 288px;
+        opcoes: [
+            { icone: Ph.arrow-up-right, texto: "" },
+            { icone: Ph.square, texto: "" },
+            { icone: Ph.circle, texto: "" },
+            { icone: Ph.line-segment, texto: "" },
+            { icone: Ph.smiley, texto: "" },
+        ];
+        atual <=> root.tipo;
+        escolhido(i) => { root.mudou(); }
+    }
+    // Os dois jeitos ficam no mesmo espaço: o menu não muda de tamanho ao trocar.
+    Rectangle {
+        height: 312px;
+        if root.tipo != 4: VerticalLayout {
+            spacing: 8px;
+            alignment: start;
+            if root.tipo == 1 || root.tipo == 2: LinhaChave { titulo: "Contorno"; ligado <=> Cfg.forma-contorno; mudou => { if !Cfg.forma-contorno { Cfg.forma-cheia = true; } root.mudou(); } }
+            Cores { colors: root.cores; nome: "Cor do contorno"; selected <=> root.cor; changed => { root.mudou(); } }
+            if root.tipo == 1 || root.tipo == 2: LinhaChave { titulo: "Preenchimento"; ligado <=> Cfg.forma-cheia; mudou => { if !Cfg.forma-cheia { Cfg.forma-contorno = true; } root.mudou(); } }
+            if root.tipo == 1 || root.tipo == 2: Cores { colors: root.cores; nome: "Cor de dentro"; selected <=> Cfg.forma-cheia-cor; changed => { root.mudou(); } }
+            MkSlider { nome: "Espessura"; valor-texto: round(root.espessura) + " px"; minimo: 1; maximo: 24; valor <=> root.espessura; soltou => { root.mudou(); } }
+            MkSlider { nome: "Opacidade"; valor-texto: round(Cfg.forma-opacidade) + "%"; minimo: 10; maximo: 100; valor <=> Cfg.forma-opacidade; soltou => { root.mudou(); } }
+        }
+        if root.tipo == 4 && Cfg.emojis.length == 0: HorizontalLayout {
+            alignment: center;
+            MkCarregando { }
+        }
+        if root.tipo == 4: MkRolagem {
+            viewport-height: ceil(Cfg.emojis.length / 6) * 44px;
+            Rectangle {
+                for e[i] in Cfg.emojis: Rectangle {
+                    x: mod(i, 6) * 46px;
+                    y: floor(i / 6) * 44px;
+                    width: 42px;
+                    height: 40px;
+                    accessible-role: button;
+                    accessible-label: "Emoji " + e.ch;
+                    accessible-checked: Cfg.emoji == e.ch;
+                    accessible-action-default => { Cfg.emoji = e.ch; root.mudou(); }
+                    G2 { raio: Mk.r-m; fill: Cfg.emoji == e.ch ? Mk.accent.with-alpha(0.25) : et.has-hover ? Mk.ink.with-alpha(0.07) : transparent; }
+                    Image { source: e.img; width: 28px; height: 28px; }
+                    et := TouchArea { mouse-cursor: pointer; clicked => { Cfg.emoji = e.ch; root.mudou(); } }
+                }
+            }
+        }
+    }
+}
+
+// Aparar: miniatura do ponto escolhido em cima (na janela), aqui a faixa com as duas alças.
+export component Aparador inherits VerticalLayout {
+    in-out property <float> ini: 0;         // 0..1
+    in-out property <float> fim: 1;
+    in property <string> texto-ini;
+    in property <string> texto-fim;
+    in property <string> texto-dura;
+    in property <bool> passa-do-gif;
+    in property <bool> ocupado;
+    in property <float> feito;              // 0..1
+    callback mexeu(bool);                   // true = alça do começo
+    callback salvar();
+    callback gif();
+    callback cancelar();
+    callback fechar();
+    spacing: 10px;
+
+    HorizontalLayout {
+        MkMono { text: root.texto-ini; font-size: 14px; color: Mk.ink; }
+        MkMono { text: root.texto-dura; font-size: 14px; color: Mk.mute; horizontal-alignment: center; horizontal-stretch: 1; }
+        MkMono { text: root.texto-fim; font-size: 14px; color: Mk.ink; }
+    }
+    faixa := Rectangle {
+        height: 44px;
+        property <length> util: self.width - 28px;
+        G2 { x: 14px; width: parent.util; raio: Mk.r-s; fill: Mk.ink.with-alpha(0.10); }
+        Rectangle {
+            x: 14px + root.ini * faixa.util;
+            width: (root.fim - root.ini) * faixa.util;
+            background: Mk.accent.with-alpha(0.35);
+            border-width: 2px;
+            border-color: Mk.accent;
+        }
+        for comeco in [true, false]: Rectangle {
+            x: comeco ? root.ini * faixa.util : 14px + root.fim * faixa.util;
+            width: 14px;
+            accessible-role: slider;
+            accessible-label: comeco ? "Começo do trecho" : "Fim do trecho";
+            accessible-value: comeco ? root.texto-ini : root.texto-fim;
+            MkAnel { ligado: a.has-hover || a.pressed || k.has-focus; cor: Mk.accent; raio: Mk.r-tag; }
+            Rectangle { background: Mk.accent; border-radius: 4px; Rectangle { width: 2px; height: 18px; background: Mk.on-accent; } }
+            function anda(d: float) {
+                if comeco { root.ini = clamp(root.ini + d, 0, root.fim - 0.01); } else { root.fim = clamp(root.fim + d, root.ini + 0.01, 1); }
+                root.mexeu(comeco);
+            }
+            k := FocusScope {
+                focus-on-click: false;
+                enabled: !root.ocupado;
+                key-pressed(e) => {
+                    if e.text == Key.LeftArrow { parent.anda(-0.005); return accept; }
+                    if e.text == Key.RightArrow { parent.anda(0.005); return accept; }
+                    reject
+                }
+            }
+            a := TouchArea {
+                x: -6px;
+                width: 26px;
+                enabled: !root.ocupado;
+                mouse-cursor: ew-resize;
+                pointer-event(e) => { if e.kind == PointerEventKind.down { k.focus(); } }
+                moved => { if self.pressed { parent.anda((self.mouse-x - self.pressed-x) / faixa.util); } }
+            }
+        }
+    }
+    if root.ocupado: HorizontalLayout {
+        spacing: 12px;
+        MkProgresso { nome: "Preparando"; valor: root.feito; horizontal-stretch: 1; }
+        VerticalLayout { alignment: center; MkBotao { tipo: "sec"; texto: "Cancelar"; clicked => { root.cancelar(); } } }
+    }
+    if !root.ocupado: HorizontalLayout {
+        spacing: 8px;
+        MkBotao { tipo: "pri"; icone: Ph.scissors; texto: "Salvar aparado"; dica: "Grava um vídeo novo; o original fica como está"; clicked => { root.salvar(); } }
+        MkBotao { tipo: "sec"; icone: Ph.gif; texto: "Salvar GIF"; dica: "No máximo 30 segundos"; clicked => { root.gif(); } }
+        MkBotao { tipo: "gh"; texto: "Voltar"; clicked => { root.fechar(); } }
+    }
+    if !root.ocupado: HorizontalLayout {
+        spacing: 8px;
+        MkLegenda { text: "GIF"; vertical-alignment: center; }
+        MkSegmento {
+            horizontal-stretch: 1;
+            opcoes: [{ icone: "", texto: "10 fps" }, { icone: "", texto: "15 fps" }, { icone: "", texto: "25 fps" }];
+            atual <=> Cfg.gif-fps;
+            escolhido(i) => { Cfg.mudou(); }
+        }
+        MkSegmento {
+            horizontal-stretch: 1;
+            opcoes: [{ icone: "", texto: "Leve" }, { icone: "", texto: "Médio" }, { icone: "", texto: "Nítido" }];
+            atual <=> Cfg.gif-qualidade;
+            escolhido(i) => { Cfg.mudou(); }
+        }
+    }
+    if root.passa-do-gif && !root.ocupado: MkLegenda { text: "O GIF leva só os primeiros 30 segundos do trecho."; horizontal-alignment: center; }
+}

@@ -1,0 +1,284 @@
+import { Mk, MkPaleta, MkTom, MkBotao, MkSelecao, MkSwitch, MkSlider, MkKbd, MkNota, MkMono, MkToast, MkTema, MkCampo, MkItemLista, MkSolido, MkLegenda, MkGrupo, MkEtiqueta, Ph } from "mk.slint";
+import { Casca, Pagina, Linha, Secao } from "casca.slint";
+export { Mk, MkPaleta, MkTom }
+
+export struct Comando { grupo: string, texto: string, teclas: [string] }
+
+component Vazio inherits VerticalLayout {
+    in property <string> texto;
+    padding: 24px;
+    Text { text: root.texto; font-family: Mk.sans; font-size: 15px; color: Mk.mute; horizontal-alignment: center; wrap: word-wrap; }
+}
+
+export component App inherits Window {
+    title: "Narrador";
+    icon: @image-url("../../../assets/icons/narrador.png");
+    preferred-width: 940px;
+    preferred-height: 700px;
+    min-width: 380px;
+    min-height: 420px;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: Mk.base;
+
+    in-out property <int> pagina: 0;
+    in-out property <bool> ligado;
+    in property <[string]> vozes;
+    in-out property <int> voz;
+    in-out property <float> velocidade;
+    in-out property <float> tom;
+    in-out property <float> volume: 100;
+    in-out property <int> nivel: 2;
+    in-out property <int> maiusculas;
+    in-out property <int> pontuacao;
+    in-out property <int> contexto;
+    in-out property <int> contexto-ordem;
+    in-out property <bool> eco-letras;
+    in-out property <bool> eco-palavras;
+    in-out property <bool> eco-funcao;
+    in-out property <bool> eco-navegacao;
+    in-out property <bool> eco-modificadores;
+    in-out property <int> tecla;
+    in-out property <bool> travada;
+    in-out property <bool> moldura;
+    in-out property <bool> varredura-na-web;
+    in-out property <bool> focar-item;
+    in-out property <bool> mouse;
+    in-out property <bool> avisar-lupa;
+    in-out property <bool> ligar-ao-abrir;
+    in-out property <bool> com-windows;
+    in property <string> fala;
+    in property <string> braille;
+    in property <string> vista: "itens";
+    in property <bool> varredura;
+    in property <bool> mudo;
+    in property <bool> aprendendo;
+    in property <string> lista-titulo;
+    in property <[string]> lista;
+    in property <[string]> historico;
+    in property <[Comando]> comandos;
+    in property <bool> teste;
+    in property <bool> aviso-visivel;
+    in property <bool> aviso-erro;
+    in property <string> aviso-titulo;
+    in property <string> aviso-texto;
+    in-out property <int> layout: 0;
+    in-out property <bool> linha-braille;
+    in-out property <bool> colunas-correio;
+    in property <string> linha-estado;
+    in-out property <string> busca;
+    property <string> procura;
+
+    callback mudou();
+    callback ligar(bool);
+    callback provar();
+    callback filtrar(string);
+    callback buscar(string);
+    callback escolher(int);
+    callback aprender();
+    callback limpar();
+    callback copiar();
+    callback iniciar-com-windows(bool);
+
+    casca := Casca {
+        app: "Narrador";
+        itens: [
+            { icone: Ph.user-sound, texto: "Início" },
+            { icone: Ph.speaker-high, texto: "Voz" },
+            { icone: Ph.chat-text, texto: "Detalhes" },
+            { icone: Ph.keyboard, texto: "Teclado e mouse" },
+            { icone: Ph.dots-nine, texto: "Braille" },
+            { icone: Ph.list-magnifying-glass, texto: "Comandos" },
+            { icone: Ph.tree-structure, texto: "Localizar" },
+            { icone: Ph.clock-counter-clockwise, texto: "Histórico" },
+            { icone: Ph.palette, texto: "Tema" },
+        ];
+        pagina <=> root.pagina;
+        modo: !root.ligado ? "PARADO" : root.aprendendo ? "APRENDER" : root.varredura ? "VARREDURA" : "NARRADOR";
+        contexto: root.vista;
+        estado: root.teste ? "teste: sem som" : root.mudo ? "fala desligada" : root.ligado ? "lendo a tela" : "desligado";
+        estado-tipo: root.teste || root.mudo ? "warn" : root.ligado ? "ok" : "";
+        fim: "nível " + (root.nivel + 1);
+
+        if root.pagina == 0: Pagina {
+            titulo: "Narrador";
+            Linha {
+                icone: Ph.user-sound;
+                titulo: "Ler a tela em voz alta";
+                descricao: "Win Ctrl Enter liga e desliga";
+                MkSwitch { ligado: root.ligado; texto: ""; mudou(v) => { root.ligar(v); } }
+            }
+            MkSolido {
+                nivel2: true;
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 8px;
+                    MkLegenda { text: "Última fala"; }
+                    Text {
+                        text: root.fala == "" ? "Nada foi dito ainda." : root.fala;
+                        font-family: Mk.sans; font-size: 20px; font-weight: 500;
+                        color: root.fala == "" ? Mk.mute : Mk.ink; wrap: word-wrap;
+                    }
+                }
+            }
+            HorizontalLayout {
+                alignment: start;
+                spacing: 8px;
+                MkBotao { icone: Ph.keyboard; texto: "Aprender as teclas"; ligado: root.aprendendo; enabled: root.ligado; clicked => { root.aprender(); } }
+            }
+            Secao { text: "Na tela"; }
+            Linha {
+                icone: Ph.frame-corners; titulo: "Contorno no item lido";
+                MkSwitch { ligado <=> root.moldura; mudou => { root.mudou(); } }
+            }
+            Linha {
+                icone: Ph.magnifying-glass; titulo: "Guiar a Lupa"; descricao: "A Lupa destes apps acompanha a leitura";
+                MkSwitch { ligado <=> root.avisar-lupa; mudou => { root.mudou(); } }
+            }
+            Secao { text: "Começar"; }
+            Linha {
+                icone: Ph.play; titulo: "Ler assim que abrir";
+                MkSwitch { ligado <=> root.ligar-ao-abrir; mudou => { root.mudou(); } }
+            }
+            Linha {
+                icone: Ph.windows-logo; titulo: "Abrir depois de entrar no Windows";
+                MkSwitch { ligado <=> root.com-windows; mudou(v) => { root.iniciar-com-windows(v); } }
+            }
+        }
+
+        if root.pagina == 1: Pagina {
+            titulo: "Voz";
+            MkSelecao { rotulo: "Voz"; opcoes: root.vozes; atual <=> root.voz; escolhido => { root.mudou(); } }
+            MkSlider { nome: "Velocidade"; minimo: -10; maximo: 10; valor <=> root.velocidade; valor-texto: round((root.velocidade + 10) * 5) + "%"; soltou => { root.mudou(); } }
+            MkSlider { nome: "Tom"; minimo: -10; maximo: 10; valor <=> root.tom; valor-texto: round((root.tom + 10) * 5) + "%"; soltou => { root.mudou(); } }
+            MkSlider { nome: "Volume"; minimo: 10; maximo: 100; valor <=> root.volume; valor-texto: round(root.volume) + "%"; soltou => { root.mudou(); } }
+            HorizontalLayout {
+                alignment: start;
+                MkBotao { icone: Ph.play; texto: "Ouvir"; clicked => { root.provar(); } }
+            }
+        }
+
+        if root.pagina == 2: Pagina {
+            titulo: "Detalhes";
+            descricao: "Quanto o Narrador conta sobre cada item.";
+            MkSelecao {
+                rotulo: "Nível de detalhe";
+                opcoes: ["1. Só o texto", "2. Texto e tipo", "3. Tipo e estado", "4. E a posição na lista", "5. E a descrição e o atalho"];
+                atual <=> root.nivel; escolhido => { root.mudou(); }
+            }
+            MkSelecao { rotulo: "Pontuação"; opcoes: ["Nenhuma", "Alguma", "Quase toda", "Toda"]; atual <=> root.pontuacao; escolhido => { root.mudou(); } }
+            MkSelecao { rotulo: "Letras maiúsculas"; opcoes: ["Sem aviso", "Dizer \"maiúscula\"", "Subir o tom"]; atual <=> root.maiusculas; escolhido => { root.mudou(); } }
+            Linha {
+                titulo: "Colunas nas mensagens do Outlook"; descricao: "Diz \"De\", \"Assunto\" e as outras colunas da lista";
+                MkSwitch { ligado <=> root.colunas-correio; mudou => { root.mudou(); } }
+            }
+            Secao { text: "Contexto"; }
+            MkSelecao { rotulo: "Onde o item está"; opcoes: ["Não dizer", "Só a janela", "O mais próximo", "Tudo"]; atual <=> root.contexto; escolhido => { root.mudou(); } }
+            MkSelecao { rotulo: "Ordem"; opcoes: ["Antes do item", "Depois do item"]; atual <=> root.contexto-ordem; enabled: root.contexto > 0; escolhido => { root.mudou(); } }
+        }
+
+        if root.pagina == 3: Pagina {
+            titulo: "Teclado e mouse";
+            MkSelecao { rotulo: "Tecla Narrador"; opcoes: ["Caps Lock ou Insert", "Caps Lock", "Insert"]; atual <=> root.tecla; escolhido => { root.mudou(); } }
+            MkSelecao { rotulo: "Layout dos comandos"; opcoes: ["Padrão", "Antigo (Windows 10)"]; atual <=> root.layout; escolhido => { root.mudou(); } }
+            Linha {
+                icone: Ph.lock; titulo: "Travar a tecla Narrador"; descricao: "Os comandos funcionam sem segurar a tecla";
+                MkSwitch { ligado <=> root.travada; mudou => { root.mudou(); } }
+            }
+            Secao { text: "Dizer ao digitar"; }
+            Linha { titulo: "Letras, números e sinais"; MkSwitch { ligado <=> root.eco-letras; mudou => { root.mudou(); } } }
+            Linha { titulo: "Palavras"; MkSwitch { ligado <=> root.eco-palavras; mudou => { root.mudou(); } } }
+            Linha { titulo: "Teclas de função"; MkSwitch { ligado <=> root.eco-funcao; mudou => { root.mudou(); } } }
+            Linha { titulo: "Setas e teclas de navegação"; MkSwitch { ligado <=> root.eco-navegacao; mudou => { root.mudou(); } } }
+            Linha { titulo: "Shift, Ctrl e Alt"; MkSwitch { ligado <=> root.eco-modificadores; mudou => { root.mudou(); } } }
+            Secao { text: "Navegação"; }
+            Linha {
+                icone: Ph.globe; titulo: "Varredura em páginas da web"; descricao: "Letras e setas andam pela página";
+                MkSwitch { ligado <=> root.varredura-na-web; mudou => { root.mudou(); } }
+            }
+            Linha {
+                icone: Ph.frame-corners; titulo: "O foco do teclado acompanha a leitura";
+                MkSwitch { ligado <=> root.focar-item; mudou => { root.mudou(); } }
+            }
+            Linha {
+                icone: Ph.cursor; titulo: "Ler o que está sob o mouse";
+                MkSwitch { ligado <=> root.mouse; mudou => { root.mudou(); } }
+            }
+        }
+
+        if root.pagina == 4: Pagina {
+            titulo: "Braille";
+            descricao: "A última fala em braille de seis pontos, português grau 1.";
+            MkSolido {
+                nivel2: true;
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 12px;
+                    Text {
+                        text: root.braille == "" ? "Nada foi dito ainda." : root.braille;
+                        font-family: Mk.sans; font-size: root.braille == "" ? 15px : 30px;
+                        color: root.braille == "" ? Mk.mute : Mk.ink; wrap: char-wrap;
+                    }
+                    if root.braille != "": Text { text: root.fala; font-family: Mk.sans; font-size: 15px; color: Mk.mute; wrap: word-wrap; }
+                }
+            }
+            Linha {
+                icone: Ph.dots-nine; titulo: "Linha braille ligada ao computador"; descricao: "Aparelhos no padrão HID, por USB ou Bluetooth";
+                MkSwitch { ligado <=> root.linha-braille; mudou => { root.mudou(); } }
+            }
+            if root.linha-braille: MkNota { tipo: "info"; titulo: root.teste ? "Em teste nenhum aparelho é procurado" : !root.ligado ? "Ligue o Narrador para usar a linha" : root.linha-estado; }
+        }
+
+        if root.pagina == 5: Pagina {
+            titulo: "Comandos";
+            descricao: "Narrador é Caps Lock ou Insert. Dois toques rápidos usam a tecla do jeito normal.";
+            MkCampo { icone: Ph.magnifying-glass; dica-vazio: "Comando ou tecla"; texto <=> root.busca; editado => { root.filtrar(root.busca); } }
+            for c in root.comandos: VerticalLayout {
+                spacing: 8px;
+                if c.grupo != "": Secao { text: c.grupo; }
+                HorizontalLayout {
+                    spacing: 12px;
+                    min-height: 32px;
+                    Text { text: c.texto; font-family: Mk.sans; font-size: 15px; color: Mk.ink; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; min-width: 90px; }
+                    HorizontalLayout {
+                        horizontal-stretch: 0;
+                        spacing: 4px;
+                        for t in c.teclas: VerticalLayout { alignment: center; MkKbd { texto: t; } }
+                    }
+                }
+            }
+            if root.comandos.length == 0: Vazio { texto: "Nenhum comando com esse nome."; }
+        }
+
+        if root.pagina == 6: Pagina {
+            titulo: "Localizar";
+            MkCampo { icone: Ph.magnifying-glass; dica-vazio: "Texto na janela do programa"; enabled: root.ligado; texto <=> root.procura; aceito => { root.buscar(root.procura); } }
+            if root.lista.length > 0: MkLegenda { text: root.lista-titulo + ": " + root.lista.length; }
+            for t[i] in root.lista: MkItemLista { icone: root.lista-titulo == "links" ? Ph.link : root.lista-titulo == "títulos" ? Ph.text-h : root.lista-titulo == "marcos" ? Ph.map-trifold : Ph.magnifying-glass; texto: t; clicked => { root.escolher(i); } }
+            if root.lista.length == 0: Vazio { texto: root.lista-titulo == "" ? "No programa, Narrador F7 lista os links, F6 os títulos e F5 os marcos. Narrador Ctrl F procura um texto." : "Nada encontrado em " + root.lista-titulo + "."; }
+        }
+
+        if root.pagina == 7: Pagina {
+            titulo: "Histórico";
+            descricao: "As últimas 500 falas. Some ao fechar o app.";
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                MkBotao { icone: Ph.copy; texto: "Copiar tudo"; enabled: root.historico.length > 0; clicked => { root.copiar(); } }
+                MkBotao { icone: Ph.trash; texto: "Limpar"; tipo: "gh"; enabled: root.historico.length > 0; clicked => { root.limpar(); } }
+            }
+            for t in root.historico: Text { text: t; font-family: Mk.sans; font-size: 15px; color: Mk.ink; wrap: word-wrap; }
+            if root.historico.length == 0: Vazio { texto: "Nada foi dito ainda."; }
+        }
+
+        if root.pagina == 8: MkTema { }
+    }
+
+    MkToast {
+        x: root.width - self.width - 16px;
+        y: root.height - self.height - 48px;
+        visivel: root.aviso-visivel;
+        icone: root.aviso-erro ? Ph.warning-circle : Ph.check-circle;
+        titulo: root.aviso-titulo;
+        texto: root.aviso-texto;
+    }
+}

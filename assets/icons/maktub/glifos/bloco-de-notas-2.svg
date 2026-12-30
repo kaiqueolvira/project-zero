@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<g data-color="#FFFFFF" data-material="gloss"><path fill-rule="evenodd" d="M54 28H164A18 18 0 0 1 182 46V196A18 18 0 0 1 164 214H54A18 18 0 0 1 36 196V46A18 18 0 0 1 54 28Z"/></g>
+<g data-color="blue" data-material="flat"><path fill-rule="evenodd" d="M63.5 70H152.5A5.5 5.5 0 0 1 158 75.5V75.5A5.5 5.5 0 0 1 152.5 81H63.5A5.5 5.5 0 0 1 58 75.5V75.5A5.5 5.5 0 0 1 63.5 70ZM63.5 100H152.5A5.5 5.5 0 0 1 158 105.5V105.5A5.5 5.5 0 0 1 152.5 111H63.5A5.5 5.5 0 0 1 58 105.5V105.5A5.5 5.5 0 0 1 63.5 100ZM63.5 130H122.5A5.5 5.5 0 0 1 128 135.5V135.5A5.5 5.5 0 0 1 122.5 141H63.5A5.5 5.5 0 0 1 58 135.5V135.5A5.5 5.5 0 0 1 63.5 130Z"/></g>
+<g data-color="yellow" data-material="gloss"><path fill-rule="evenodd" d="M122.9 167.5L191.6 81.6L219.8 104.1L151 190Z"/></g>
+<g data-color="pink" data-material="gloss"><path fill-rule="evenodd" d="M191.6 81.6L205.4 64.4L233.5 86.9L219.8 104.1Z"/></g>
+<g data-color="#F2D6A2" data-material="gloss"><path fill-rule="evenodd" d="M112 210L122.9 167.5L151 190Z"/></g>
+<g data-color="#45475A" data-material="gloss"><path fill-rule="evenodd" d="M112 210L115.4 196.1L124.8 203.6Z"/></g>
+</svg>

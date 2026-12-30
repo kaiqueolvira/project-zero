@@ -1,0 +1,27 @@
+[package]
+name = "captura"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+fluent.workspace = true
+slint.workspace = true
+arboard.workspace = true
+image = { workspace = true, features = ["bmp", "gif", "tiff", "ico", "webp"] }
+rfd.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+raw-window-handle = "0.6"
+# Emojis das formas: leitura da fonte de emojis do Windows e pintura das camadas de cor.
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
+ttf-parser = "0.25"
+# Captura via GDI/DXGI, gravação com Media Foundation, áudio com WASAPI e leitura de texto com
+# Windows.Media.Ocr: só APIs do próprio Windows.
+windows.workspace = true
+windows-collections = "0.2"
+
+[build-dependencies]
+build-support.workspace = true

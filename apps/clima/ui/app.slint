@@ -1,0 +1,373 @@
+import { Mk, MkPaleta, MkTom, MkTema, MkOpcao, MkJanela, MkPainel, MkBotao, MkSegmento, MkCampo, MkSelecao, MkRolagem, MkBarraStatus, MkIcone, MkTitulo, MkLegenda, MkMono, MkToast, MkSolido, MkItemLista, MkCarregando, MkDialogo, MkProgresso, Ph } from "mk.slint";
+export { Mk, MkPaleta, MkTom }
+
+export struct Hora { hora: string, desenho: int, tempo: string, temp: string, chuva: string, vento: string, alt: float }
+export struct Dia { nome: string, data: string, desenho: int, tempo: string, maxi: string, mini: string, chuva: string, ini: float, fim: float }
+export struct Cartao { qual: int, titulo: string, valor: string, nota: string, barra: float }
+export struct CidadeV { nome: string, lugar: string, temp: string, desenho: int }
+
+component Desenho inherits MkIcone {
+    in property <int> d;
+    nome: d == 0 ? Ph.sun : d == 1 ? Ph.moon-stars : d == 2 ? Ph.cloud-sun : d == 3 ? Ph.cloud-moon : d == 4 ? Ph.cloud : d == 5 ? Ph.cloud-fog : d == 6 ? Ph.drop : d == 7 ? Ph.cloud-rain : d == 8 ? Ph.cloud-snow : d == 9 ? Ph.cloud-lightning : Ph.cloud;
+    horizontal-alignment: center;
+}
+
+component Quadro inherits Rectangle {
+    in property <string> titulo;
+    in property <string> icone;
+    MkSolido { nivel2: true; raio: Mk.r-m; }
+    VerticalLayout {
+        padding: 14px; spacing: 10px;
+        HorizontalLayout {
+            spacing: 8px; alignment: start;
+            MkIcone { nome: root.icone; font-size: 16px; width: 16px; color: Mk.mute; }
+            Text { text: root.titulo; font-family: Mk.sans; font-size: 14px; font-weight: 600; color: Mk.mute; vertical-alignment: center; }
+        }
+        @children
+    }
+}
+
+// Uma coluna por hora: linha da temperatura e o texto embaixo.
+component Horas inherits Rectangle {
+    in property <[Hora]> horas;
+    property <length> passo: 64px;
+    property <length> alto: 56px;
+    height: 176px;
+    rol := Flickable {
+        content-width: max(root.width, root.horas.length * root.passo);
+        content-height: root.height;
+        for h[i] in root.horas: Rectangle {
+            x: i * root.passo; width: root.passo; height: root.height - 8px;
+            accessible-role: text;
+            accessible-label: h.hora + ", " + h.tempo + ", " + h.temp + (h.chuva != "" ? ", chuva " + h.chuva : "") + ", vento " + h.vento;
+            property <length> y1: 50px + root.alto * (1 - h.alt);
+            Text { y: 0; text: h.hora; font-family: Mk.mono; font-size: 12px; color: i == 0 ? Mk.ink : Mk.mute; horizontal-alignment: center; width: parent.width; }
+            Text { y: parent.y1 - 24px; text: h.temp; font-family: Mk.sans; font-size: 15px; font-weight: 600; color: Mk.ink; horizontal-alignment: center; width: parent.width; }
+            if i + 1 < root.horas.length: tr := Path {
+                property <float> a: (50px + root.alto * (1 - h.alt)) / 1px;
+                property <float> b: (50px + root.alto * (1 - root.horas[i + 1].alt)) / 1px;
+                x: root.passo / 2; y: 0; width: root.passo; height: root.height - 8px;
+                viewbox-width: self.width / 1px; viewbox-height: self.height / 1px;
+                stroke: Mk.accent; stroke-width: 2px;
+                MoveTo { x: 0; y: tr.a; }
+                CubicTo { control-1-x: 32; control-1-y: tr.a; control-2-x: 32; control-2-y: tr.b; x: 64; y: tr.b; }
+            }
+            Rectangle { x: (parent.width - 7px) / 2; y: parent.y1 - 3.5px; width: 7px; height: 7px; border-radius: 3.5px; background: Mk.accent; }
+            Desenho { y: 116px; d: h.desenho; font-size: 20px; height: 22px; width: parent.width; }
+            Text { y: 146px; text: h.chuva; font-family: Mk.mono; font-size: 12px; color: Mk.mute; horizontal-alignment: center; width: parent.width; }
+        }
+    }
+    if rol.content-width > root.width: Rectangle {
+        y: root.height - 5px; height: 5px;
+        Rectangle {
+            x: -rol.content-x / rol.content-width * root.width;
+            width: root.width * (root.width / rol.content-width);
+            border-radius: 2.5px; background: Mk.ink.with-alpha(tb.has-hover || tb.pressed ? 0.5 : 0.25);
+        }
+        tb := TouchArea {
+            y: -6px; height: 14px;
+            function ir() { rol.content-x = -clamp(self.mouse-x / self.width * rol.content-width - root.width / 2, 0px, rol.content-width - root.width); }
+            clicked => { self.ir(); }
+            moved => { if self.pressed { self.ir(); } }
+        }
+    }
+    public function mover(d: length) { rol.content-x = clamp(rol.content-x - d, root.width - rol.content-width, 0px); }
+    public function inicio() { rol.content-x = 0; }
+}
+
+component LinhaDia inherits Rectangle {
+    in property <Dia> d;
+    in property <bool> marcado;
+    in property <bool> larga;
+    callback clicado();
+    height: 46px;
+    border-radius: Mk.r-s;
+    background: marcado ? Mk.accent.with-alpha(0.18) : t.has-hover ? Mk.ink.with-alpha(0.07) : transparent;
+    accessible-role: button;
+    accessible-label: d.nome + " " + d.data + ", " + d.tempo + ", máxima " + d.maxi + ", mínima " + d.mini + (d.chuva != "" ? ", chuva " + d.chuva : "");
+    accessible-action-default => { root.clicado(); }
+    forward-focus: f;
+    f := FocusScope { focus-on-click: false; key-pressed(e) => { if e.text == Key.Return || e.text == " " { root.clicado(); return accept; } reject } }
+    Rectangle { border-radius: Mk.r-s; border-width: f.has-focus ? 2px : 0px; border-color: Mk.ink; }
+    HorizontalLayout {
+        padding-left: 10px; padding-right: 10px; spacing: 10px;
+        VerticalLayout {
+            width: 76px; alignment: center;
+            Text { text: root.d.nome; font-family: Mk.sans; font-size: 15px; font-weight: root.marcado ? 700 : 500; color: Mk.ink; overflow: elide; }
+            Text { text: root.d.data; font-family: Mk.mono; font-size: 11px; color: Mk.mute; }
+        }
+        Desenho { d: root.d.desenho; font-size: 22px; width: 26px; vertical-alignment: center; }
+        if root.larga: Text { text: root.d.tempo; font-family: Mk.sans; font-size: 14px; color: Mk.mute; vertical-alignment: center; width: 150px; overflow: elide; }
+        Text { text: root.d.chuva; font-family: Mk.mono; font-size: 12px; color: Mk.mute; vertical-alignment: center; horizontal-alignment: right; width: 38px; }
+        Text { text: root.d.mini; font-family: Mk.sans; font-size: 15px; color: Mk.mute; vertical-alignment: center; horizontal-alignment: right; width: 34px; }
+        faixa := Rectangle {
+            horizontal-stretch: 1; min-width: 30px;
+            Rectangle { height: 6px; border-radius: 3px; background: Mk.ink.with-alpha(0.12); }
+            Rectangle { x: parent.width * root.d.ini; width: max(6px, parent.width * (root.d.fim - root.d.ini)); height: 6px; border-radius: 3px; background: Mk.accent; }
+        }
+        Text { text: root.d.maxi; font-family: Mk.sans; font-size: 15px; font-weight: 600; color: Mk.ink; vertical-alignment: center; width: 34px; }
+    }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.clicado(); } }
+}
+
+component Cartaz inherits Rectangle {
+    in property <Cartao> c;
+    accessible-role: text;
+    accessible-label: c.titulo + ": " + c.valor + ". " + c.nota;
+    MkSolido { nivel2: true; raio: Mk.r-m; }
+    VerticalLayout {
+        padding: 14px; spacing: 4px; alignment: start;
+        HorizontalLayout {
+            spacing: 8px;
+            MkIcone { nome: root.c.qual == 0 ? Ph.wind : root.c.qual == 1 ? Ph.drop-half : root.c.qual == 2 ? Ph.umbrella : root.c.qual == 3 ? Ph.sun-dim : root.c.qual == 4 ? Ph.sun-horizon : root.c.qual == 5 ? Ph.gauge : root.c.qual == 6 ? Ph.eye : root.c.qual == 7 ? Ph.cloud : root.c.qual == 8 ? Ph.leaf : Ph.moon-stars; font-size: 16px; width: 16px; color: Mk.mute; }
+            Text { text: root.c.titulo; font-family: Mk.sans; font-size: 14px; font-weight: 600; color: Mk.mute; overflow: elide; horizontal-stretch: 1; }
+        }
+        Text { text: root.c.valor; font-family: Mk.sans; font-size: 21px; font-weight: 700; color: Mk.ink; overflow: elide; }
+        if root.c.barra >= 0: Rectangle {
+            height: 10px;
+            Rectangle { height: 5px; border-radius: 2.5px; background: Mk.ink.with-alpha(0.12); }
+            Rectangle { x: 0; width: parent.width * root.c.barra; height: 5px; border-radius: 2.5px; background: Mk.accent; }
+        }
+        Text { text: root.c.nota; font-family: Mk.sans; font-size: 13px; color: Mk.mute; wrap: word-wrap; }
+    }
+}
+
+component Lista inherits VerticalLayout {
+    in-out property <string> busca;
+    in property <[CidadeV]> achadas;
+    in property <[CidadeV]> cidades;
+    in property <int> atual;
+    in property <string> recado;
+    in property <bool> procurando;
+    callback procurar();
+    callback buscar-agora();
+    callback escolher-achada(int);
+    callback escolher(int);
+    callback subir(int);
+    callback tirar(int);
+    public function focar() { campo.focar(); }
+    spacing: 8px;
+    campo := MkCampo { icone: Ph.magnifying-glass; dica-vazio: "Procurar cidade"; texto <=> root.busca; editado => { root.procurar(); } aceito => { root.buscar-agora(); } }
+    if root.recado != "": Text { text: root.recado; font-family: Mk.sans; font-size: 13px; color: Mk.mute; wrap: word-wrap; }
+    MkRolagem {
+        vertical-stretch: 1;
+        VerticalLayout {
+            width: parent.width; alignment: start; spacing: 2px;
+            for a[i] in root.busca != "" ? root.achadas : []: MkItemLista { icone: Ph.map-pin-plus; texto: a.nome; subtitulo: a.lugar; clicked => { root.escolher-achada(i); } }
+            for c[i] in root.busca == "" ? root.cidades : []: Rectangle {
+                height: 58px;
+                border-radius: Mk.r-s;
+                background: i == root.atual ? Mk.accent.with-alpha(0.18) : tc.has-hover ? Mk.ink.with-alpha(0.07) : transparent;
+                accessible-role: list-item;
+                accessible-label: c.nome + ", " + c.temp;
+                accessible-checked: i == root.atual;
+                accessible-action-default => { root.escolher(i); }
+                tc := TouchArea { clicked => { root.escolher(i); } }
+                HorizontalLayout {
+                    padding-left: 10px; padding-right: 4px; spacing: 8px;
+                    Desenho { d: c.desenho; font-size: 20px; width: 22px; vertical-alignment: center; }
+                    VerticalLayout {
+                        alignment: center; horizontal-stretch: 1;
+                        Text { text: c.nome; font-family: Mk.sans; font-size: 15px; font-weight: i == root.atual ? 700 : 500; color: Mk.ink; overflow: elide; }
+                        Text { text: c.lugar; font-family: Mk.sans; font-size: 12px; color: Mk.mute; overflow: elide; }
+                    }
+                    if i != root.atual: Text { text: c.temp; font-family: Mk.sans; font-size: 17px; color: Mk.ink; vertical-alignment: center; }
+                    if i == root.atual && i > 0: VerticalLayout { alignment: center; MkBotao { tipo: "gh"; icone: Ph.star; dica: "Abrir sempre nesta cidade"; clicked => { root.subir(i); } } }
+                    if i == root.atual: VerticalLayout { alignment: center; MkBotao { tipo: "gh"; icone: Ph.trash; dica: "Tirar da lista"; clicked => { root.tirar(i); } } }
+                }
+            }
+        }
+    }
+}
+
+export component App inherits Window {
+    title: "Clima";
+    icon: @image-url("../../../assets/icons/clima.png");
+    preferred-width: 1080px;
+    preferred-height: 760px;
+    min-width: 380px;
+    min-height: 480px;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: Mk.base;
+    forward-focus: teclas; // os atalhos valem desde a abertura
+
+    in-out property <bool> tema;
+    in-out property <bool> lista;
+    in-out property <string> busca;
+    in property <[CidadeV]> achadas;
+    in property <[CidadeV]> cidades;
+    in property <int> atual: -1;
+    in property <string> recado;
+    in property <bool> baixando;
+    in property <bool> tem;
+    in property <string> cidade;
+    in property <string> lugar;
+    in property <string> temp;
+    in property <string> sensacao;
+    in property <int> desenho;
+    in property <string> tempo;
+    in property <string> maxmin;
+    in property <string> chuva-aviso;
+    in property <string> idade;
+    in property <string> erro;
+    in property <[Hora]> horas;
+    in property <[Dia]> dias;
+    in-out property <int> dia;
+    in property <[Cartao]> cartoes;
+    in-out property <int> grau;
+    in-out property <int> vento;
+    in property <string> aviso;
+    in property <bool> aviso-visivel;
+    property <bool> larga: self.width >= 860px;
+    property <int> tirando: -1;
+    // Largura da coluna do meio, pela janela: pela própria coluna daria volta no cálculo.
+    property <length> area: self.width - (self.larga ? 318px : 32px);
+
+    callback procurar();
+    callback buscar-agora();
+    callback escolher-achada(int);
+    callback escolher(int);
+    callback subir(int);
+    callback tirar(int);
+    callback atualizar();
+    callback dia-mudou();
+    callback unidades();
+    callback abrir-fonte();
+    changed larga => { root.lista = false; }
+
+    teclas := FocusScope {
+        capture-key-pressed(e) => {
+            if e.text == Key.F5 || (e.modifiers.control && !e.modifiers.alt && (e.text == "r" || e.text == "R")) { root.atualizar(); return accept; }
+            if e.modifiers.control && !e.modifiers.alt && (e.text == "f" || e.text == "F") { root.tema = false; if root.larga { lado.focar(); } else { root.lista = true; estreita.focar(); } return accept; }
+            if e.text == Key.Escape && root.tema { root.tema = false; return accept; }
+            if e.text == Key.Escape && root.busca != "" { root.busca = ""; root.procurar(); return accept; }
+            if e.text == Key.Escape && root.lista { root.lista = false; return accept; }
+            reject
+        }
+        MkJanela {
+            VerticalLayout {
+                HorizontalLayout {
+                    vertical-stretch: 1; padding: 6px; spacing: 6px;
+                    MkPainel {
+                        visible: root.larga && !root.tema;
+                        width: self.visible ? 280px : 0px;
+                        VerticalLayout {
+                            padding: 10px;
+                            lado := Lista {
+                                busca <=> root.busca; achadas: root.achadas; cidades: root.cidades; atual: root.atual; recado: root.recado;
+                                procurar => { root.procurar(); } buscar-agora => { root.buscar-agora(); } escolher-achada(i) => { root.escolher-achada(i); }
+                                escolher(i) => { root.escolher(i); } subir(i) => { root.subir(i); } tirar(i) => { root.tirando = i; }
+                            }
+                        }
+                    }
+                    MkPainel {
+                        horizontal-stretch: 1; clip: true;
+                        if root.tema: VerticalLayout {
+                            HorizontalLayout { padding: 8px; alignment: start; MkBotao { tipo: "gh"; icone: Ph.arrow-left; texto: "Voltar"; clicked => { root.tema = false; } } }
+                            MkTema { vertical-stretch: 1; }
+                        }
+                        VerticalLayout {
+                            visible: !root.tema;
+                            HorizontalLayout {
+                                padding: 10px; spacing: 6px;
+                                if !root.larga: MkBotao { icone: root.lista ? Ph.x : Ph.list; dica: root.lista ? "Fechar lista" : "Cidades"; clicked => { root.lista = !root.lista; } }
+                                Rectangle { horizontal-stretch: 1; }
+                                if root.baixando: MkCarregando { }
+                                MkSegmento { width: 110px; opcoes: [{ icone: "", texto: "°C" }, { icone: "", texto: "°F" }]; atual <=> root.grau; escolhido => { root.unidades(); } }
+                                if root.larga: MkSegmento { width: 220px; opcoes: [{ icone: "", texto: "km/h" }, { icone: "", texto: "m/s" }, { icone: "", texto: "mph" }]; atual <=> root.vento; escolhido => { root.unidades(); } }
+                                MkBotao { tipo: "gh"; icone: Ph.arrow-clockwise; dica: "Atualizar"; enabled: root.atual >= 0 && !root.baixando; clicked => { root.atualizar(); } }
+                                MkBotao { tipo: "gh"; icone: Ph.palette; dica: "Tema"; clicked => { root.tema = true; } }
+                            }
+                            Rectangle {
+                                vertical-stretch: 1; clip: true;
+                                if !root.tem: VerticalLayout {
+                                    alignment: center; spacing: 12px; padding: 24px;
+                                    Desenho { d: 2; font-size: 64px; height: 70px; }
+                                    Text { text: root.erro != "" ? root.erro : root.baixando ? "Buscando a previsão…" : root.atual >= 0 ? "Sem previsão guardada para esta cidade." : "Procure a sua cidade para começar."; font-family: Mk.sans; font-size: 17px; color: Mk.ink; horizontal-alignment: center; wrap: word-wrap; }
+                                    if root.atual < 0: Text { text: "O app não detecta onde você está. Só o nome que você digitar e a posição da cidade escolhida vão para o serviço de clima Open-Meteo."; font-family: Mk.sans; font-size: 14px; color: Mk.mute; horizontal-alignment: center; wrap: word-wrap; }
+                                    if root.atual < 0 && !root.larga: HorizontalLayout { alignment: center; MkBotao { tipo: "pri"; icone: Ph.magnifying-glass; texto: "Procurar cidade"; clicked => { root.lista = true; estreita.focar(); } } }
+                                }
+                                rola := MkRolagem {
+                                    visible: root.tem;
+                                    property <int> cols: root.area >= 900px ? 4 : root.area >= 620px ? 3 : 2;
+                                    property <length> util: self.width - 32px;
+                                    property <length> lar: (self.util - (cols - 1) * 10px) / cols;
+                                    VerticalLayout {
+                                        width: rola.width; padding: 16px; padding-top: 4px; spacing: 12px; alignment: start;
+                                        HorizontalLayout {
+                                            spacing: 18px;
+                                            Desenho { d: root.desenho; font-size: root.width > 640px ? 92px : 60px; width: self.font-size + 8px; peso: 2; color: Mk.accent; vertical-alignment: center; }
+                                            VerticalLayout {
+                                                alignment: center; horizontal-stretch: 1;
+                                                Text { text: root.cidade; font-family: Mk.sans; font-size: 22px; font-weight: 700; color: Mk.ink; overflow: elide; }
+                                                Text { text: root.lugar; font-family: Mk.sans; font-size: 13px; color: Mk.mute; overflow: elide; }
+                                                Text { text: root.temp; font-family: Mk.sans; font-size: 60px; font-weight: 300; color: Mk.ink; accessible-role: text; accessible-label: "Agora " + root.temp; }
+                                                Text { text: root.tempo + " · sensação de " + root.sensacao; font-family: Mk.sans; font-size: 16px; color: Mk.ink; wrap: word-wrap; }
+                                                Text { text: root.maxmin; font-family: Mk.sans; font-size: 14px; color: Mk.mute; }
+                                            }
+                                        }
+                                        if root.chuva-aviso != "": HorizontalLayout { spacing: 8px; alignment: start; MkIcone { nome: Ph.umbrella; font-size: 18px; width: 18px; } Text { text: root.chuva-aviso; font-family: Mk.sans; font-size: 15px; color: Mk.ink; vertical-alignment: center; } }
+                                        if root.erro != "": HorizontalLayout { spacing: 8px; MkIcone { nome: Ph.warning-circle; font-size: 18px; width: 18px; color: Mk.warn-ink; } Text { text: root.erro + " Mostrando o que estava guardado."; font-family: Mk.sans; font-size: 14px; color: Mk.warn-ink; wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center; } }
+                                        Quadro {
+                                            icone: Ph.clock; titulo: root.dia == 0 ? "Próximas 24 horas" : "Hora por hora: " + root.dias[root.dia].nome + ", " + root.dias[root.dia].data;
+                                            HorizontalLayout {
+                                                spacing: 6px;
+                                                hs := Horas { horas: root.horas; horizontal-stretch: 1; }
+                                                VerticalLayout {
+                                                    alignment: center; spacing: 6px;
+                                                    MkBotao { tipo: "gh"; icone: Ph.caret-right; dica: "Mais tarde"; clicked => { hs.mover(256px); } }
+                                                    MkBotao { tipo: "gh"; icone: Ph.caret-left; dica: "Mais cedo"; clicked => { hs.mover(-256px); } }
+                                                }
+                                            }
+                                        }
+                                        Quadro {
+                                            icone: Ph.calendar-blank; titulo: "Próximos " + root.dias.length + " dias";
+                                            VerticalLayout {
+                                                for d[i] in root.dias: LinhaDia { d: d; marcado: i == root.dia; larga: root.area > 620px; clicado => { root.dia = i; root.dia-mudou(); hs.inicio(); } }
+                                            }
+                                        }
+                                        Rectangle {
+                                            height: ceil(root.cartoes.length / rola.cols) * 142px - 10px;
+                                            for c[i] in root.cartoes: Cartaz { c: c; x: mod(i, rola.cols) * (rola.lar + 10px); y: floor(i / rola.cols) * 142px; width: rola.lar; height: 132px; }
+                                        }
+                                        HorizontalLayout {
+                                            spacing: 8px;
+                                            Text { text: "Dados: Open-Meteo.com (CC BY 4.0) e CAMS para o ar. A previsão é calculada por modelos e pode errar."; font-family: Mk.sans; font-size: 12px; color: Mk.mute; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; }
+                                            MkBotao { tipo: "gh"; icone: Ph.arrow-square-out; texto: "Site"; dica: "Abrir open-meteo.com no navegador"; clicked => { root.abrir-fonte(); } }
+                                        }
+                                    }
+                                }
+                                Rectangle {
+                                    visible: root.lista && !root.larga;
+                                    background: Mk.surf;
+                                    TouchArea { }
+                                    VerticalLayout {
+                                        padding: 12px;
+                                        estreita := Lista {
+                                            busca <=> root.busca; achadas: root.achadas; cidades: root.cidades; atual: root.atual; recado: root.recado;
+                                            procurar => { root.procurar(); } buscar-agora => { root.buscar-agora(); } escolher-achada(i) => { root.lista = false; root.escolher-achada(i); }
+                                            escolher(i) => { root.lista = false; root.escolher(i); } subir(i) => { root.subir(i); } tirar(i) => { root.tirando = i; }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                MkBarraStatus {
+                    modo: root.baixando ? "BAIXANDO" : root.erro != "" ? "SEM INTERNET" : "NORMAL";
+                    contexto: root.cidade != "" ? root.cidade : "Nenhuma cidade";
+                    fim: root.idade;
+                }
+            }
+        }
+    }
+    MkDialogo {
+        aberto: root.tirando >= 0;
+        titulo: "Tirar da lista?"; texto: root.tirando >= 0 && root.tirando < root.cidades.length ? root.cidades[root.tirando].nome + " sai da lista. Dá para pôr de volta pela busca." : "";
+        confirmar: "Tirar"; cancelar: "Cancelar"; perigo: true;
+        confirmado => { root.tirar(root.tirando); root.tirando = -1; }
+        cancelado => { root.tirando = -1; }
+    }
+    MkToast { x: (root.width - self.width) / 2; y: root.height - self.height - 44px; visivel: root.aviso-visivel; titulo: root.aviso; icone: Ph.warning-circle; }
+}

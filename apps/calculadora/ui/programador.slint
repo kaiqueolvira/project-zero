@@ -1,0 +1,262 @@
+import { Mk, G2, MkAnel, MkVidro, MkBotao, MkCheck, Ph } from "mk.slint";
+import { CalcButton, Display } from "comum.slint";
+import { Prog, Mem, Nav } from "estado.slint";
+
+// Linha HEX/DEC/OCT/BIN: clicar torna a base de entrada. Selecionada = principal a 18% + negrito.
+component BaseRow inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <int> index;
+    property <bool> selected: Prog.base == root.index;
+    height: 32px;
+    accessible-role: tab;
+    accessible-label: root.label + " " + root.value;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { Prog.set-base(root.index); }
+    forward-focus: f;
+    MkAnel { ligado: f.has-focus; cor: Mk.ink; raio: Mk.r-s; }
+    G2 {
+        raio: Mk.r-s;
+        fill: root.selected ? Mk.accent.with-alpha(0.18) : touch.has-hover ? Mk.ink.with-alpha(0.07) : transparent;
+        animate fill { duration: Mk.rapido; }
+    }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 12px;
+        Text {
+            text: root.label;
+            width: 36px;
+            font-family: Mk.mono;
+            font-size: 14px;
+            font-weight: root.selected ? 700 : 400;
+            color: root.selected ? Mk.ink : Mk.mute;
+            vertical-alignment: center;
+        }
+        Text {
+            text: root.value;
+            font-family: Mk.mono;
+            font-size: 14px;
+            font-weight: root.selected ? 700 : 400;
+            color: Mk.ink;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { Prog.set-base(root.index); } }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                Prog.set-base(root.index);
+                return accept;
+            }
+            reject
+        }
+    }
+}
+
+// Um bit do teclado de bits: 1 na principal e em negrito.
+component Bit inherits Rectangle {
+    in property <int> index;
+    property <bool> on: Prog.bits[root.index];
+    property <bool> active: root.index < Prog.width-bits;
+    height: 28px;
+    opacity: root.active ? 1 : 0.45;
+    accessible-role: checkbox;
+    accessible-checked: root.on;
+    accessible-label: "Bit " + root.index;
+    accessible-enabled: root.active;
+    accessible-action-default => { Prog.toggle-bit(root.index); }
+    G2 { raio: Mk.r-s; fill: ta.has-hover && root.active ? Mk.ink.with-alpha(0.07) : transparent; }
+    Text {
+        text: root.on ? "1" : "0";
+        font-family: Mk.mono;
+        font-size: 16px;
+        font-weight: root.on ? 700 : 400;
+        color: root.on ? Mk.accent-texto : Mk.ink;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    ta := TouchArea {
+        enabled: root.active;
+        mouse-cursor: pointer;
+        clicked => { Prog.toggle-bit(root.index); }
+    }
+}
+
+export component ProgrammerPage inherits VerticalLayout {
+    spacing: 4px;
+    padding: 12px;
+    property <bool> hex: Prog.base == 0;
+    property <bool> dec: Prog.base == 1;
+    property <bool> bin: Prog.base == 3;
+
+    Display {
+        vertical-stretch: 1;
+        expression: Prog.expression;
+        value: Prog.display;
+        error: Prog.error;
+        max-font: 40px;
+    }
+
+    VerticalLayout {
+        spacing: 2px;
+        BaseRow { label: "HEX"; value: Prog.hex; index: 0; }
+        BaseRow { label: "DEC"; value: Prog.dec; index: 1; }
+        BaseRow { label: "OCT"; value: Prog.oct; index: 2; }
+        BaseRow { label: "BIN"; value: Prog.bin; index: 3; }
+    }
+
+    HorizontalLayout {
+        spacing: 4px;
+        height: 32px;
+        MkBotao { tipo: !Prog.bit-pad ? "sec" : "gh"; tamanho: "p"; icone: Ph.keyboard; dica: "Teclado completo"; ligado: !Prog.bit-pad; clicked => { Prog.bit-pad = false; } }
+        MkBotao { tipo: Prog.bit-pad ? "sec" : "gh"; tamanho: "p"; icone: Ph.binary; dica: "Teclado de bits"; ligado: Prog.bit-pad; clicked => { Prog.bit-pad = true; } }
+        MkBotao { tipo: "gh"; tamanho: "p"; texto: Prog.width; dica: "Tamanho da palavra: " + Prog.width; clicked => { Prog.cycle-width(); } }
+        Rectangle { }
+        MkBotao { tipo: "gh"; tamanho: "p"; texto: "MS"; dica: "Guardar (Ctrl+M)"; enabled: !Prog.error; clicked => { Prog.key("MS"); } }
+        if !Nav.lado: MkBotao { tipo: Mem.open ? "sec" : "gh"; tamanho: "p"; texto: "M"; icone: Ph.caret-down; dica: "Lista"; enabled: Prog.has-memory || Mem.open; ligado: Mem.open; clicked => { Mem.open = !Mem.open; } }
+    }
+
+    if !Prog.bit-pad: ops-row := HorizontalLayout {
+        spacing: 4px;
+        height: 32px;
+        alignment: start;
+        bitwise-btn := MkBotao {
+            tipo: "gh";
+            tamanho: "p";
+            icone: Ph.circuitry;
+            texto: "Bit a bit";
+            enabled: !Prog.error;
+            clicked => { bitwise-pop.show(); }
+        }
+        shift-btn := MkBotao {
+            tipo: "gh";
+            tamanho: "p";
+            icone: Ph.arrows-left-right;
+            texto: "Deslocamento de bits";
+            clicked => { shift-pop.show(); }
+        }
+
+        bitwise-pop := PopupWindow {
+            x: 0;
+            y: parent.height;
+            width: 240px;
+            height: 116px;
+            MkVidro {
+                espessura: 1;
+                GridLayout {
+                    padding: 12px;
+                    spacing: 4px;
+                    Row {
+                        CalcButton { label: "AND"; kind: 1; font-size: 14px; clicked => { Prog.key("and"); } }
+                        CalcButton { label: "OR"; kind: 1; font-size: 14px; clicked => { Prog.key("or"); } }
+                        CalcButton { label: "NOT"; kind: 1; font-size: 14px; clicked => { Prog.key("not"); } }
+                    }
+                    Row {
+                        CalcButton { label: "NAND"; kind: 1; font-size: 14px; clicked => { Prog.key("nand"); } }
+                        CalcButton { label: "NOR"; kind: 1; font-size: 14px; clicked => { Prog.key("nor"); } }
+                        CalcButton { label: "XOR"; kind: 1; font-size: 14px; clicked => { Prog.key("xor"); } }
+                    }
+                }
+            }
+        }
+
+        shift-pop := PopupWindow {
+            x: shift-btn.x;
+            y: parent.height;
+            width: 240px;
+            height: 120px;
+            MkVidro {
+                espessura: 1;
+                VerticalLayout {
+                    padding: 8px;
+                    padding-left: 12px;
+                    spacing: 2px;
+                    // O MkCheck marca a si mesmo no clique (e perde o vínculo): as outras opções são desmarcadas aqui.
+                    s0 := MkCheck { radio: true; texto: "Deslocamento aritmético"; marcado: Prog.shift-mode == 0; mudou => { Prog.set-shift(0); s1.marcado = false; s2.marcado = false; } }
+                    s1 := MkCheck { radio: true; texto: "Deslocamento lógico"; marcado: Prog.shift-mode == 1; mudou => { Prog.set-shift(1); s0.marcado = false; s2.marcado = false; } }
+                    s2 := MkCheck { radio: true; texto: "Rotação circular"; marcado: Prog.shift-mode == 2; mudou => { Prog.set-shift(2); s0.marcado = false; s1.marcado = false; } }
+                }
+            }
+        }
+    }
+
+    if !Prog.bit-pad: GridLayout {
+        spacing: 4px;
+        vertical-stretch: 3;
+        min-height: 204px;
+        Row {
+            CalcButton { label: "A"; enabled: root.hex; font-size: 22px; clicked => { Prog.key("A"); } }
+            CalcButton { label: Prog.shift-mode == 2 ? "RoL" : "<<"; name: Prog.shift-mode == 2 ? "Girar à esquerda" : "Deslocar à esquerda"; kind: 1; enabled: !Prog.error; clicked => { Prog.key("lsh"); } }
+            CalcButton { label: Prog.shift-mode == 2 ? "RoR" : ">>"; name: Prog.shift-mode == 2 ? "Girar à direita" : "Deslocar à direita"; kind: 1; enabled: !Prog.error; clicked => { Prog.key("rsh"); } }
+            CalcButton { label: "C"; name: "Limpar"; kind: 1; clicked => { Prog.key("clear"); } }
+            CalcButton { name: "Apagar"; glyph: Ph.backspace; kind: 1; clicked => { Prog.key("back"); } }
+        }
+        Row {
+            CalcButton { label: "B"; enabled: root.hex; font-size: 22px; clicked => { Prog.key("B"); } }
+            CalcButton { label: Prog.parens > 0 ? "(" + Prog.parens : "("; name: "Abrir parêntese"; kind: 1; enabled: !Prog.error; clicked => { Prog.key("("); } }
+            CalcButton { label: ")"; name: "Fechar parêntese"; kind: 1; enabled: !Prog.error; clicked => { Prog.key(")"); } }
+            CalcButton { label: "%"; name: "Resto da divisão"; kind: 1; enabled: !Prog.error; clicked => { Prog.key("%"); } }
+            CalcButton { label: "÷"; font-size: 22px; name: "Dividir"; kind: 1; enabled: !Prog.error; clicked => { Prog.key("/"); } }
+        }
+        Row {
+            CalcButton { label: "C"; name: "Dígito C"; enabled: root.hex; font-size: 22px; clicked => { Prog.key("C"); } }
+            CalcButton { label: "7"; enabled: !root.bin; clicked => { Prog.key("7"); } }
+            CalcButton { label: "8"; enabled: root.hex || root.dec; clicked => { Prog.key("8"); } }
+            CalcButton { label: "9"; enabled: root.hex || root.dec; clicked => { Prog.key("9"); } }
+            CalcButton { label: "×"; font-size: 22px; name: "Multiplicar"; kind: 1; enabled: !Prog.error; clicked => { Prog.key("*"); } }
+        }
+        Row {
+            CalcButton { label: "D"; enabled: root.hex; font-size: 22px; clicked => { Prog.key("D"); } }
+            CalcButton { label: "4"; enabled: !root.bin; clicked => { Prog.key("4"); } }
+            CalcButton { label: "5"; enabled: !root.bin; clicked => { Prog.key("5"); } }
+            CalcButton { label: "6"; enabled: !root.bin; clicked => { Prog.key("6"); } }
+            CalcButton { label: "−"; font-size: 22px; name: "Subtrair"; kind: 1; enabled: !Prog.error; clicked => { Prog.key("-"); } }
+        }
+        Row {
+            CalcButton { label: "E"; enabled: root.hex; font-size: 22px; clicked => { Prog.key("E"); } }
+            CalcButton { label: "1"; clicked => { Prog.key("1"); } }
+            CalcButton { label: "2"; enabled: !root.bin; clicked => { Prog.key("2"); } }
+            CalcButton { label: "3"; enabled: !root.bin; clicked => { Prog.key("3"); } }
+            CalcButton { label: "+"; font-size: 22px; name: "Somar"; kind: 1; enabled: !Prog.error; clicked => { Prog.key("+"); } }
+        }
+        Row {
+            CalcButton { label: "F"; enabled: root.hex; font-size: 22px; clicked => { Prog.key("F"); } }
+            CalcButton { label: "+/−"; name: "Inverter sinal"; enabled: !Prog.error; clicked => { Prog.key("neg"); } }
+            CalcButton { label: "0"; clicked => { Prog.key("0"); } }
+            CalcButton { label: ","; name: "Vírgula decimal"; enabled: false; }
+            CalcButton { label: "="; font-size: 22px; name: "Igual"; kind: 2; clicked => { Prog.key("="); } }
+        }
+    }
+
+    // Teclado de bits: 4 linhas de 16 bits, do 63 ao 0.
+    if Prog.bit-pad: VerticalLayout {
+        vertical-stretch: 3;
+        min-height: 238px;
+        padding-left: 4px;
+        padding-right: 4px;
+        alignment: space-around;
+        for r in 4: VerticalLayout {
+            spacing: 0px;
+            HorizontalLayout {
+                spacing: 10px;
+                for g in 4: HorizontalLayout {
+                    spacing: 0px;
+                    for b in 4: Bit { index: 63 - (r * 16 + g * 4 + b); }
+                }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                for g in 4: Text {
+                    text: 63 - (r * 16 + g * 4) - 3;
+                    horizontal-alignment: right;
+                    font-family: Mk.mono;
+                    font-size: 11px;
+                    color: Mk.mute;
+                }
+            }
+        }
+    }
+}

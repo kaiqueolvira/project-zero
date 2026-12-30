@@ -1,0 +1,81 @@
+import { Mk, MkBotao, Ph } from "mk.slint";
+import { CalcButton, Display } from "comum.slint";
+import { Std, Mem, Nav } from "estado.slint";
+
+export component MemoryRow inherits HorizontalLayout {
+    in property <bool> has-memory;
+    in property <bool> error;
+    callback key(string);
+    alignment: space-around;
+    height: 32px;
+    MkBotao { tipo: "gh"; tamanho: "p"; texto: "MC"; dica: "Limpar (Ctrl+L)"; enabled: root.has-memory && !root.error; clicked => { root.key("MC"); } }
+    MkBotao { tipo: "gh"; tamanho: "p"; texto: "MR"; dica: "Recuperar (Ctrl+R)"; enabled: root.has-memory && !root.error; clicked => { root.key("MR"); } }
+    MkBotao { tipo: "gh"; tamanho: "p"; texto: "M+"; dica: "Somar (Ctrl+P)"; enabled: !root.error; clicked => { root.key("M+"); } }
+    MkBotao { tipo: "gh"; tamanho: "p"; texto: "M-"; dica: "Subtrair (Ctrl+Q)"; enabled: !root.error; clicked => { root.key("M-"); } }
+    MkBotao { tipo: "gh"; tamanho: "p"; texto: "MS"; dica: "Guardar (Ctrl+M)"; enabled: !root.error; clicked => { root.key("MS"); } }
+    // Com o painel fixo do lado, a lista já está à vista.
+    if !Nav.lado: MkBotao { tipo: Mem.open ? "sec" : "gh"; tamanho: "p"; texto: "M"; icone: Ph.caret-down; dica: "Lista"; enabled: root.has-memory || Mem.open; ligado: Mem.open; clicked => { Mem.open = !Mem.open; } }
+}
+
+export component StandardPage inherits VerticalLayout {
+    // Sempre visível: sem a memória, com o visor menor.
+    in property <bool> mini;
+    spacing: 4px;
+    padding: root.mini ? 4px : 12px;
+
+    Display {
+        vertical-stretch: 1;
+        expression: Std.expression;
+        value: Std.display;
+        error: Std.error;
+        max-font: root.mini ? 32px : 48px;
+    }
+
+    if !root.mini: MemoryRow {
+        has-memory: Std.has-memory;
+        error: Std.error;
+        key(k) => { Std.key(k); }
+    }
+
+    GridLayout {
+        spacing: 4px;
+        vertical-stretch: 2;
+        min-height: root.mini ? 200px : 264px;
+        Row {
+            CalcButton { label: "%"; name: "Porcentagem"; kind: 1; enabled: !Std.error; clicked => { Std.key("%"); } }
+            CalcButton { label: "CE"; name: "Limpar entrada"; kind: 1; clicked => { Std.key("CE"); } }
+            CalcButton { label: "C"; name: "Limpar"; kind: 1; clicked => { Std.key("C"); } }
+            CalcButton { name: "Apagar"; glyph: Ph.backspace; kind: 1; clicked => { Std.key("back"); } }
+        }
+        Row {
+            CalcButton { label: "¹/x"; name: "Recíproco"; kind: 1; enabled: !Std.error; clicked => { Std.key("inv"); } }
+            CalcButton { label: "x²"; name: "Quadrado"; kind: 1; enabled: !Std.error; clicked => { Std.key("sqr"); } }
+            CalcButton { label: "²√x"; name: "Raiz quadrada"; kind: 1; enabled: !Std.error; clicked => { Std.key("sqrt"); } }
+            CalcButton { label: "÷"; name: "Dividir"; kind: 1; font-size: 22px; enabled: !Std.error; clicked => { Std.key("/"); } }
+        }
+        Row {
+            CalcButton { label: "7"; clicked => { Std.key("7"); } }
+            CalcButton { label: "8"; clicked => { Std.key("8"); } }
+            CalcButton { label: "9"; clicked => { Std.key("9"); } }
+            CalcButton { label: "×"; name: "Multiplicar"; kind: 1; font-size: 22px; enabled: !Std.error; clicked => { Std.key("*"); } }
+        }
+        Row {
+            CalcButton { label: "4"; clicked => { Std.key("4"); } }
+            CalcButton { label: "5"; clicked => { Std.key("5"); } }
+            CalcButton { label: "6"; clicked => { Std.key("6"); } }
+            CalcButton { label: "−"; name: "Subtrair"; kind: 1; font-size: 22px; enabled: !Std.error; clicked => { Std.key("-"); } }
+        }
+        Row {
+            CalcButton { label: "1"; clicked => { Std.key("1"); } }
+            CalcButton { label: "2"; clicked => { Std.key("2"); } }
+            CalcButton { label: "3"; clicked => { Std.key("3"); } }
+            CalcButton { label: "+"; name: "Somar"; kind: 1; font-size: 22px; enabled: !Std.error; clicked => { Std.key("+"); } }
+        }
+        Row {
+            CalcButton { label: "+/−"; name: "Inverter sinal"; font-size: 18px; enabled: !Std.error; clicked => { Std.key("neg"); } }
+            CalcButton { label: "0"; clicked => { Std.key("0"); } }
+            CalcButton { label: ","; name: "Vírgula decimal"; enabled: !Std.error; clicked => { Std.key(","); } }
+            CalcButton { label: "="; name: "Igual"; kind: 2; font-size: 22px; clicked => { Std.key("="); } }
+        }
+    }
+}

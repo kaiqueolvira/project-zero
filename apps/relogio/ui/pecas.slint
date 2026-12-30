@@ -1,0 +1,321 @@
+import { Mk, G2, MkAnel, MkSolido, MkIcone, MkTitulo, MkLegenda, MkBotao, MkSwitch, MkSelecao, Ph } from "mk.slint";
+import { TimerRow, AlarmRow, Geral } from "estado.slint";
+
+// Aro de progresso circular: trilho texto a 12%, arco na principal.
+export component Aro inherits Rectangle {
+    in property <float> progress;
+    in property <length> thickness: 6px;
+    in property <brush> ring-color: Mk.accent;
+    property <float> p: max(0, min(0.9999, progress));
+    property <float> ex: 50 + 46 * sin(p * 360deg);
+    property <float> ey: 50 - 46 * cos(p * 360deg);
+
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 100;
+        viewbox-height: 100;
+        stroke: Mk.ink.with-alpha(0.12);
+        stroke-width: root.thickness;
+        commands: "M 50 4 A 46 46 0 1 1 49.99 4";
+    }
+    if root.progress > 0.0005: Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 100;
+        viewbox-height: 100;
+        stroke: root.ring-color;
+        stroke-width: root.thickness;
+        stroke-line-cap: round;
+        commands: "M 50 4 A 46 46 0 " + (root.p > 0.5 ? "1" : "0") + " 1 " + root.ex + " " + root.ey;
+    }
+    @children
+}
+
+// Número com − e + (no lugar do SpinBox): rótulo 14 suave, caixa de 44 em superfície 2 com
+// borda na linha, valor em Mono 16; setas do teclado mudam o valor.
+export component Numero inherits VerticalLayout {
+    in property <string> rotulo;
+    in property <int> minimum: 0;
+    in property <int> maximum: 100;
+    in property <int> step-size: 1;
+    in property <bool> enabled: true;
+    in-out property <int> value;
+    callback mudou(int);
+    function mudar(d: int) {
+        root.value = max(root.minimum, min(root.maximum, root.value + d));
+        root.mudou(root.value);
+    }
+    spacing: 6px;
+    opacity: enabled ? 1 : 0.5;
+    if root.rotulo != "": Text { text: root.rotulo; font-family: Mk.sans; font-size: 14px; color: Mk.mute; }
+    caixa := Rectangle {
+        height: 44px;
+        accessible-role: spinbox;
+        accessible-label: root.rotulo;
+        accessible-value: root.value;
+        accessible-value-minimum: root.minimum;
+        accessible-value-maximum: root.maximum;
+        accessible-action-increment => { if root.enabled { root.mudar(root.step-size); } }
+        accessible-action-decrement => { if root.enabled { root.mudar(-root.step-size); } }
+        MkAnel { ligado: root.enabled && (t.has-hover || f.has-focus); cor: Mk.accent; raio: Mk.r-m; }
+        G2 { raio: Mk.r-m; fill: Mk.surf2; }
+        Rectangle { border-radius: Mk.r-m; clip: true; Rectangle { y: 0; height: 2px; background: #0000001a; } } // mk-ok: sombra de dentro
+        // fit: preserve: o Path do Slint encolhe o traço pra caber (W − traço) × (H − traço) e, numa
+        // caixa larga e baixa, a borda sai uns 2 px pra dentro dos lados; assim ela fica no lugar.
+        G2 { raio: Mk.r-m; traco: 1px; fill: transparent; stroke: Mk.line; fit: preserve; }
+        t := TouchArea { enabled: root.enabled; clicked => { f.focus(); } }
+        f := FocusScope {
+            enabled: root.enabled;
+            key-pressed(e) => {
+                if e.text == Key.UpArrow || e.text == Key.RightArrow { root.mudar(root.step-size); return accept; }
+                if e.text == Key.DownArrow || e.text == Key.LeftArrow { root.mudar(-root.step-size); return accept; }
+                reject
+            }
+        }
+        HorizontalLayout {
+            padding-left: 12px; padding-right: 7px;
+            spacing: 2px;
+            Text { text: root.value; font-family: Mk.mono; font-size: 16px; color: Mk.ink; vertical-alignment: center; horizontal-stretch: 1; }
+            VerticalLayout {
+                alignment: center;
+                MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.minus; dica: "Diminuir"; enabled: root.enabled && root.value > root.minimum; clicked => { root.mudar(-root.step-size); } }
+            }
+            VerticalLayout {
+                alignment: center;
+                MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.plus; dica: "Aumentar"; enabled: root.enabled && root.value < root.maximum; clicked => { root.mudar(root.step-size); } }
+            }
+        }
+    }
+}
+
+// Página que entra subindo com a mola (só fade com movimento reduzido).
+export component Pagina inherits Rectangle {
+    property <bool> entrou: false;
+    Timer { interval: 16ms; running: !root.entrou; triggered => { root.entrou = true; } }
+    Rectangle {
+        y: root.entrou || Mk.sem-movimento ? 0px : 16px;
+        opacity: root.entrou ? 1 : 0;
+        animate y { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+        animate opacity { duration: Mk.fluido; }
+        @children
+    }
+}
+
+export component PageHeader inherits HorizontalLayout {
+    in property <string> title;
+    in property <bool> can-add: true;
+    callback add();
+    height: 64px;
+    spacing: 8px;
+    MkTitulo { text: root.title; vertical-alignment: center; }
+    Rectangle { horizontal-stretch: 1; }
+    if root.can-add: VerticalLayout {
+        alignment: center;
+        MkBotao { tipo: "sec"; icone: Ph.plus; dica: "Adicionar"; clicked => { root.add(); } }
+    }
+}
+
+// Título de card: ícone 22 na linha do título 18 Medium.
+export component TituloCard inherits HorizontalLayout {
+    in property <string> icone;
+    in property <string> texto;
+    spacing: 8px;
+    if root.icone != "": MkIcone { nome: root.icone; font-size: 22px; width: 22px; }
+    Text { text: root.texto; font-family: Mk.sans; font-size: 18px; font-weight: 500; color: Mk.ink; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+}
+
+// Escolha de som com botão de ouvir: só toca no clique.
+export component EscolhaSom inherits HorizontalLayout {
+    in property <string> rotulo;
+    in property <[string]> opcoes;
+    in property <int> desloca: 0; // 1 quando a primeira opção é "Nenhum"
+    in-out property <int> atual;
+    callback mudou();
+    property <bool> tocando: Geral.ouvindo >= 0 && Geral.ouvindo == root.atual - root.desloca;
+    spacing: 8px;
+    MkSelecao { horizontal-stretch: 1; rotulo: root.rotulo; opcoes: root.opcoes; atual <=> root.atual; escolhido => { root.mudou(); } }
+    VerticalLayout {
+        alignment: end;
+        MkBotao {
+            tipo: "sec";
+            tamanho: "g";
+            icone: root.tocando ? Ph.stop : Ph.speaker-high;
+            dica: root.tocando ? "Parar" : "Ouvir";
+            enabled: root.atual >= root.desloca;
+            clicked => { Geral.ouvir(root.atual - root.desloca); }
+        }
+    }
+}
+
+export component TimerCard inherits MkSolido {
+    in property <TimerRow> data;
+    in property <bool> editing;
+    callback toggle();
+    callback reset();
+    callback remove();
+    callback expand();
+    callback mini();
+    callback edit();
+    raio: Mk.r-m;
+    nivel2: true;
+    width: 300px;
+    height: 330px;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+        HorizontalLayout {
+            height: 30px;
+            TituloCard { icone: Ph.hourglass-medium; texto: root.data.name; }
+            if root.editing: MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.pencil-simple; dica: "Editar"; clicked => { root.edit(); } }
+            if root.editing: MkBotao { tipo: "dng"; tamanho: "p"; icone: Ph.trash; dica: "Excluir"; clicked => { root.remove(); } }
+            if !root.editing: MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.picture-in-picture; dica: "Manter à frente"; clicked => { root.mini(); } }
+            if !root.editing: MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.corners-out; dica: "Tela cheia"; clicked => { root.expand(); } }
+        }
+        HorizontalLayout {
+            alignment: center;
+            Aro {
+                width: 200px;
+                height: 200px;
+                progress: root.data.progress;
+                ring-color: root.data.finished ? Mk.err : Mk.accent;
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 4px;
+                    Text {
+                        text: root.data.remaining;
+                        font-family: Mk.mono;
+                        font-size: root.data.remaining.character-count > 5 ? 28px : 36px;
+                        color: Mk.ink;
+                        horizontal-alignment: center;
+                    }
+                    MkLegenda { text: root.data.total; horizontal-alignment: center; }
+                }
+            }
+        }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 12px;
+            MkBotao {
+                tipo: "pri";
+                tamanho: "g";
+                icone: root.data.running ? Ph.pause : Ph.play;
+                dica: root.data.running ? "Pausar" : "Iniciar";
+                clicked => { root.toggle(); }
+            }
+            MkBotao { tipo: "sec"; tamanho: "g"; icone: Ph.arrow-counter-clockwise; dica: "Redefinir"; clicked => { root.reset(); } }
+        }
+    }
+}
+
+export component AlarmCard inherits Rectangle {
+    in property <AlarmRow> data;
+    in property <bool> editing;
+    callback edit();
+    callback set-enabled(bool);
+    callback remove();
+    width: 300px;
+    height: 180px;
+    accessible-role: button;
+    accessible-label: root.data.name + " " + root.data.time;
+    accessible-action-default => { root.edit(); }
+    MkAnel { ligado: t.has-hover && !root.editing; cor: Mk.ink; raio: Mk.r-m; }
+    MkSolido { raio: Mk.r-m; nivel2: true; }
+    t := TouchArea { clicked => { root.edit(); } }
+    VerticalLayout {
+        padding: 16px;
+        spacing: 4px;
+        HorizontalLayout {
+            Text {
+                text: root.data.time;
+                font-family: Mk.mono;
+                font-size: 36px;
+                color: root.data.enabled ? Mk.ink : Mk.mute;
+                horizontal-stretch: 1;
+            }
+            VerticalLayout {
+                alignment: start;
+                if root.editing: MkBotao { tipo: "dng"; tamanho: "p"; icone: Ph.trash; dica: "Excluir"; clicked => { root.remove(); } }
+                if !root.editing: MkSwitch {
+                    width: 48px;
+                    ligado: root.data.enabled;
+                    accessible-label: "Ativar " + root.data.name;
+                    mudou(v) => { root.set-enabled(v); }
+                }
+            }
+        }
+        if root.data.enabled: HorizontalLayout {
+            spacing: 6px;
+            MkIcone { nome: Ph.bell-ringing; font-size: 14px; width: 14px; color: Mk.mute; }
+            MkLegenda { text: root.data.next; }
+        }
+        Rectangle { vertical-stretch: 1; }
+        Text { text: root.data.name; font-family: Mk.sans; font-size: 16px; font-weight: 500; color: root.data.enabled ? Mk.ink : Mk.mute; overflow: elide; }
+        MkLegenda { text: root.data.days; }
+    }
+}
+
+
+// Miniatura sempre à frente ou tela cheia: só a contagem e os botões.
+export component Destaque inherits Rectangle {
+    in property <string> nome;
+    in property <string> tempo;
+    in property <string> menor;       // centésimos ou total
+    in property <float> progresso: -1; // -1 = sem aro
+    in property <bool> rodando;
+    in property <bool> acabou;
+    in property <string> extra-icone;
+    in property <string> extra-dica;
+    in property <bool> extra-ligado: true;
+    callback alternar();
+    callback zerar();
+    callback extra();
+    property <bool> mini: Geral.destaque == 1;
+    property <length> lado: max(60px, min(root.width - 24px, root.height - (root.mini ? 96px : 160px)));
+    VerticalLayout {
+        padding: root.mini ? 6px : 24px;
+        spacing: root.mini ? 4px : 16px;
+        HorizontalLayout {
+            height: 32px;
+            spacing: 2px;
+            Text { text: root.nome; font-family: Mk.sans; font-size: root.mini ? 14px : 22px; font-weight: 500; color: Mk.ink; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+            MkBotao { tipo: "gh"; tamanho: "p"; icone: root.mini ? Ph.corners-out : Ph.picture-in-picture; dica: root.mini ? "Tela cheia" : "Manter à frente"; clicked => { Geral.destacar(root.mini ? 2 : 1, Geral.alvo, -1); } }
+            MkBotao { tipo: "gh"; tamanho: "p"; icone: root.mini ? Ph.arrows-out-simple : Ph.corners-in; dica: "Voltar (Esc)"; clicked => { Geral.voltar(); } }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            if root.progresso >= 0: Aro {
+                width: root.lado;
+                height: root.lado;
+                thickness: root.mini ? 6px : 14px;
+                progress: root.progresso;
+                ring-color: root.acabou ? Mk.err : Mk.accent;
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 4px;
+                Text {
+                    text: root.tempo;
+                    font-family: Mk.mono;
+                    font-size: root.progresso >= 0 ? root.lado * (root.tempo.character-count > 5 ? 0.15 : 0.22) : min(root.width * 0.17, root.height * 0.4);
+                    color: Mk.ink;
+                    horizontal-alignment: center;
+                }
+                if root.menor != "": Text {
+                    text: root.menor;
+                    font-family: Mk.mono;
+                    font-size: root.mini ? 14px : 28px;
+                    color: Mk.mute;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+            MkBotao { tipo: "pri"; tamanho: root.mini ? "m" : "g"; icone: root.rodando ? Ph.pause : Ph.play; dica: root.rodando ? "Pausar (Espaço)" : "Iniciar (Espaço)"; clicked => { root.alternar(); } }
+            if root.extra-icone != "": MkBotao { tipo: "sec"; tamanho: root.mini ? "m" : "g"; icone: root.extra-icone; dica: root.extra-dica; enabled: root.extra-ligado; clicked => { root.extra(); } }
+            MkBotao { tipo: "sec"; tamanho: root.mini ? "m" : "g"; icone: Ph.arrow-counter-clockwise; dica: "Redefinir (Ctrl+R)"; clicked => { root.zerar(); } }
+        }
+    }
+}

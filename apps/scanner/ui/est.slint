@@ -1,0 +1,109 @@
+// O que o Rust mostra e o que a tela pede.
+export struct MiniUi { foto: image, tem: bool, w: float, h: float, descricao: string }
+
+export global Est {
+    callback comando(string);
+    callback tecla(string, bool, bool, bool) -> bool;
+    in-out property <int> vez-foco: 0;
+
+    // 0 prévia, 1 páginas, 2 ajustes (só na janela estreita), 3 tema
+    in-out property <int> vista: 0;
+
+    // ---- aparelho: 0 procurando, 1 nenhum, 2 falhou, 3 pronto, 4 lendo o que ele oferece
+    in property <int> fase: 0;
+    in property <string> f-titulo;
+    in property <string> f-texto;
+    in property <[string]> aparelhos;
+    in property <int> aparelho: 0;
+    // O que mudou ("aparelho", "origem", "modo", "dpi", "papel") e o índice escolhido.
+    callback escolher(string, int);
+    in property <[string]> origens;
+    in property <int> origem: 0;
+    in property <bool> mesa: true;
+    in property <[string]> modos;
+    in property <int> modo: 0;
+    in property <[string]> dpis;
+    in property <int> dpi: 0;
+    in property <[string]> papeis;
+    in property <int> papel: 0;
+    in property <bool> tem-duplex: false;
+    in property <bool> duplex: false;
+    callback pede-duplex(bool);
+    in property <bool> tem-brilho: false;
+    in property <float> b-min;
+    in property <float> b-max: 1;
+    in property <float> b-passo: 1;
+    in property <float> b-padrao;
+    in property <float> brilho;
+    in property <bool> tem-contraste: false;
+    in property <float> c-min;
+    in property <float> c-max: 1;
+    in property <float> c-passo: 1;
+    in property <float> c-padrao;
+    in property <float> contraste;
+    callback ajustar(string, float, bool);
+
+    // ---- área na mesa, em frações; a mesa em mm
+    in property <float> mesa-w: 216;
+    in property <float> mesa-h: 297;
+    in-out property <float> ax: 0;
+    in-out property <float> ay: 0;
+    in-out property <float> bx: 1;
+    in-out property <float> by: 1;
+    in property <image> previa;
+    in property <bool> tem-previa: false;
+
+    // ---- trabalho: 0 nada, 1 digitalizando, 2 prévia, 3 salvando
+    in property <int> ocupado: 0;
+    in property <string> o-texto;
+    in property <float> o-parte;
+    in property <bool> cancelando: false;
+
+    // ---- páginas
+    in property <[MiniUi]> minis;
+    in property <int> atual: 0;
+    in property <image> foto;
+    in property <bool> tem-foto: false;
+    // medidas da página atual em mm, para o recorte
+    in property <float> pag-w: 210;
+    in property <float> pag-h: 297;
+    in property <string> p-info;
+    in-out property <float> zoom: 1;
+    in property <bool> da-desfazer: false;
+    in property <bool> da-refazer: false;
+    in property <bool> tem-recorte: false;
+    in property <bool> cortando: false;
+    in-out property <float> cx: 0;
+    in-out property <float> cy: 0;
+    in-out property <float> dx: 1;
+    in-out property <float> dy: 1;
+    callback abrir(int);
+    callback mover(int, int);
+
+    // ---- nota no alto do painel
+    in property <string> n-tipo;
+    in property <string> n-titulo;
+    in property <string> n-texto;
+    in property <string> n-acao;
+
+    in property <bool> t-ver: false;
+    in property <string> t-titulo;
+    in property <string> t-icone;
+
+    // ---- diálogos: 0 nenhum, 1 salvar, 2 fechar sem salvar, 3 descartar tudo
+    in property <int> dialogo: 0;
+    in property <string> d-titulo;
+    in property <string> d-texto;
+    in property <int> s-formato: 0;
+    in property <string> s-nome;
+    in property <string> s-pasta;
+    in property <float> s-qualidade: 85;
+    in property <bool> s-abrir: false;
+    in property <string> s-resumo;
+    in property <string> s-erro;
+    // já existe um arquivo com o nome: pergunta antes
+    in property <bool> s-conflito: false;
+    in property <string> s-outro;
+    callback salvar-muda(string, float);
+    callback salvar(string);
+}

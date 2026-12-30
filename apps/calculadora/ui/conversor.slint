@@ -1,0 +1,157 @@
+import { Mk, G2, MkAnel, MkBotao, MkSelecao, MkSolido, MkCampo, MkIcone, MkLegenda, MkRolagem, Ph } from "mk.slint";
+import { CalcButton } from "comum.slint";
+import { Conv, Moeda } from "estado.slint";
+
+// Valor grande em Mono; clicar torna este campo a entrada (a entrada fica em negrito).
+component ValueField inherits Rectangle {
+    in property <string> value;
+    in property <bool> active;
+    in property <string> name;
+    callback activate();
+    height: 56px;
+    accessible-role: text;
+    accessible-label: root.name + ": " + root.value + (root.active ? " (entrada)" : "");
+    accessible-action-default => { root.activate(); }
+    forward-focus: f;
+    MkAnel { ligado: f.has-focus; cor: Mk.ink; raio: Mk.r-s; }
+    G2 { raio: Mk.r-s; fill: ta.has-hover && !root.active ? Mk.ink.with-alpha(0.07) : transparent; animate fill { duration: Mk.rapido; } }
+    Text {
+        x: 8px;
+        width: parent.width - 16px;
+        text: root.value;
+        font-family: Mk.mono;
+        font-size: root.value.character-count > 14 ? 22px : root.value.character-count > 10 ? 28px : 36px;
+        font-weight: root.active ? 700 : 400;
+        color: root.active ? Mk.ink : Mk.mute;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.activate(); } }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") { root.activate(); return accept; }
+            reject
+        }
+    }
+}
+
+// Cotação digitada pela pessoa: sem rede, nada vem pronto.
+component Cotacao inherits MkSolido {
+    raio: Mk.r-m;
+    nivel2: true;
+    height: l.preferred-height;
+    l := VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 8px;
+            MkIcone { nome: Moeda.tem-cotacao ? Ph.calendar-check : Ph.warning; font-size: 18px; width: 18px; color: Moeda.tem-cotacao ? Mk.mute : Mk.warn-ink; }
+            Text { text: Moeda.data; font-family: Mk.sans; font-size: 14px; color: Mk.ink; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; }
+        }
+        HorizontalLayout {
+            spacing: 6px;
+            campo := MkCampo { horizontal-stretch: 1; rotulo: "Quanto vale " + Moeda.rotulo; dica-vazio: "Digite a cotação"; texto <=> Moeda.digitada; erro: Moeda.erro; aceito(t) => { Moeda.guardar(t); } }
+            VerticalLayout {
+                padding-top: 24px;
+                alignment: start;
+                MkBotao { tipo: "pri"; tamanho: "g"; icone: Ph.floppy-disk; dica: "Guardar"; enabled: campo.texto != ""; clicked => { Moeda.guardar(campo.texto); } }
+            }
+            if Moeda.direta: VerticalLayout {
+                padding-top: 24px;
+                alignment: start;
+                MkBotao { tipo: "gh"; tamanho: "g"; icone: Ph.trash; dica: "Apagar"; clicked => { Moeda.apagar(); } }
+            }
+        }
+    }
+}
+
+export component ConverterPage inherits VerticalLayout {
+    padding: 12px;
+    spacing: 4px;
+
+    VerticalLayout {
+        vertical-stretch: 1;
+        alignment: start;
+        spacing: 4px;
+        padding-left: 4px;
+        padding-right: 4px;
+        ValueField {
+            value: Conv.value-a;
+            active: Conv.active == 0;
+            name: "Valor de origem";
+            activate => { Conv.activate(0); }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            MkSelecao {
+                horizontal-stretch: 1;
+                opcoes: Conv.units;
+                atual <=> Conv.unit-a;
+                escolhido(i, t) => { Conv.set-unit(0, i); }
+            }
+            VerticalLayout {
+                alignment: center;
+                MkBotao { tipo: "sec"; tamanho: "g"; icone: Ph.arrows-down-up; dica: "Inverter unidades"; clicked => { Conv.swap(); } }
+            }
+        }
+        Rectangle { height: 8px; }
+        ValueField {
+            value: Conv.value-b;
+            active: Conv.active == 1;
+            name: "Valor convertido";
+            activate => { Conv.activate(1); }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            MkSelecao {
+                horizontal-stretch: 1;
+                opcoes: Conv.units;
+                atual <=> Conv.unit-b;
+                escolhido(i, t) => { Conv.set-unit(1, i); }
+            }
+            Rectangle { width: 44px; }
+        }
+        if Moeda.ligada: Cotacao { }
+        if Conv.formula != "": Text {
+            text: Conv.formula;
+            font-family: Mk.mono;
+            font-size: 13px;
+            color: Mk.mute;
+            wrap: word-wrap;
+        }
+        if Conv.parecidos.length > 0: MkLegenda { text: "Aproximadamente igual a"; }
+        for p in Conv.parecidos: Text { text: p; font-family: Mk.sans; font-size: 15px; font-weight: 500; color: Mk.ink; overflow: elide; }
+    }
+
+    GridLayout {
+        spacing: 4px;
+        vertical-stretch: 2;
+        min-height: 220px;
+        Row {
+            Rectangle { }
+            CalcButton { label: "CE"; name: "Limpar entrada"; kind: 1; clicked => { Conv.key("CE"); } }
+            CalcButton { name: "Apagar"; glyph: Ph.backspace; kind: 1; clicked => { Conv.key("back"); } }
+        }
+        Row {
+            CalcButton { label: "7"; clicked => { Conv.key("7"); } }
+            CalcButton { label: "8"; clicked => { Conv.key("8"); } }
+            CalcButton { label: "9"; clicked => { Conv.key("9"); } }
+        }
+        Row {
+            CalcButton { label: "4"; clicked => { Conv.key("4"); } }
+            CalcButton { label: "5"; clicked => { Conv.key("5"); } }
+            CalcButton { label: "6"; clicked => { Conv.key("6"); } }
+        }
+        Row {
+            CalcButton { label: "1"; clicked => { Conv.key("1"); } }
+            CalcButton { label: "2"; clicked => { Conv.key("2"); } }
+            CalcButton { label: "3"; clicked => { Conv.key("3"); } }
+        }
+        Row {
+            CalcButton { label: "+/−"; name: "Inverter sinal"; font-size: 18px; enabled: Conv.negative; clicked => { Conv.key("neg"); } }
+            CalcButton { label: "0"; clicked => { Conv.key("0"); } }
+            CalcButton { label: ","; name: "Vírgula decimal"; clicked => { Conv.key(","); } }
+        }
+    }
+}

@@ -1,0 +1,73 @@
+// O que as telas mostram e o que elas pedem. Cada janela tem a sua cópia; quem manda é o Rust.
+
+export enum Faz {
+    abrir-barra, fechar-barra, widget, fixar, passar, fechar-widget,
+    foto, gravar, microfone, reserva, guardar,
+    mudo-geral, mudo-app, som-do-windows,
+    medida, quadros,
+    ordem, encerrar, encerrar-sim, encerrar-nao,
+    abrir-captura, mostrar-captura, apagar, apagar-sim, apagar-nao,
+    escolher-pasta, abrir-pasta, pasta-de-costume,
+    sair,
+}
+
+export struct AppSom { nome: string, icone: image, volume: float, mudo: bool }
+export struct Programa { nome: string, cpu: string, memoria: string, gpu: string, disco: string, pode: bool }
+export struct Medida { valor: string, detalhe: string, linha: string, area: string, topo: string, resumo: string }
+export struct Item { nome: string, detalhe: string, video: bool, pronta: bool, miniatura: image }
+
+export global Dados {
+    // ---- escolhas (ajustes)
+    in-out property <bool> win-g;
+    in-out property <bool> atalhos;
+    in-out property <bool> iniciar;
+    in-out property <bool> escurecer: true;
+    in-out property <int> fonte;     // 0 janela do jogo, 1 tela inteira
+    in-out property <int> fps;       // 0 = 30, 1 = 60
+    in-out property <int> qualidade; // 0 padrão, 1 alta
+    in-out property <int> limite: 1; // 30 min, 1 h, 2 h, 4 h
+    in-out property <bool> ponteiro: true;
+    in-out property <bool> som-pc: true;
+    callback mudou();
+
+    // ---- barra
+    in property <string> hora;
+    in property <string> data;
+    in property <[bool]> abertos;
+
+    // ---- captura
+    in property <string> alvo;
+    in property <bool> gravando;
+    in property <string> tempo;
+    in property <bool> mic;
+    in property <bool> reserva;
+    in property <bool> ocupado;
+    in property <string> pasta;
+    in property <string> aviso;
+    in property <string> aviso-tipo;
+
+    // ---- som
+    in property <string> saida;
+    in property <float> geral;
+    in property <bool> geral-mudo;
+    in property <[AppSom]> apps;
+
+    // ---- desempenho
+    in property <[Medida]> medidas;
+    in property <int> medida;
+    in property <bool> medindo-quadros;
+
+    // ---- recursos
+    in property <[Programa]> programas;
+    in property <int> ordem;
+    in property <string> encerrar-nome;
+    in property <string> encerrar-texto;
+
+    // ---- galeria
+    in property <[Item]> itens;
+    in property <bool> lendo;
+    in property <string> apagar-nome;
+
+    callback faz(Faz, int);
+    callback nivel(int, float); // -1 = volume geral
+}

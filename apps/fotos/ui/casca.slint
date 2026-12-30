@@ -1,0 +1,134 @@
+// Casca da galeria: janela de vidro, navegação (lateral, ou menu quando estreita), painel e status.
+import { Mk, MkJanela, MkPainel, MkVidro, MkItemLista, MkRolagem, MkBarraStatus, MkSolido, MkIcone, MkGrupo, Ph } from "mk.slint";
+import { Est } from "est.slint";
+import { Botao } from "pecas.slint";
+
+// Largura da casca: as páginas escondem o próprio título quando ele já está na barra de cima.
+export global Forma { in-out property <bool> larga: true; }
+
+component Destino inherits Rectangle {
+    in property <string> icone;
+    in property <string> texto;
+    in property <string> contador;
+    in property <int> n;
+    callback foi();
+    height: 44px;
+    forward-focus: i;
+    i := MkItemLista { width: parent.width; height: parent.height; icone: root.icone; texto: root.texto; contador: root.contador; selecionado: root.n == Est.pagina; clicked => { Est.navegar(root.n); root.foi(); } }
+}
+
+component Navegacao inherits VerticalLayout {
+    callback foi();
+    spacing: 2px;
+    MkGrupo { texto: "Fotos"; }
+    Destino { icone: Ph.images; texto: "Galeria"; n: 0; foi => { root.foi(); } }
+    Destino { icone: Ph.heart; texto: "Favoritos"; n: 1; foi => { root.foi(); } }
+    Destino { icone: Ph.folders; texto: "Pastas"; n: 2; foi => { root.foi(); } }
+    Destino { icone: Ph.palette; texto: "Tema"; n: 3; foi => { root.foi(); } }
+    if Est.pastas.length > 0: MkGrupo { texto: "Suas pastas"; }
+    for p[i] in Est.pastas: Destino { icone: Ph.folder; texto: p.nome; contador: p.n; n: 10 + i; foi => { root.foi(); } }
+}
+
+// Atrás do menu estreito, para as fotos não atrapalharem a leitura.
+component G2Fundo inherits Rectangle {
+    border-radius: Mk.r-l;
+    background: Mk.surf;
+}
+
+export component Casca inherits Rectangle {
+    in property <string> titulo;
+    in property <string> contexto;
+    in property <string> estado;
+    in property <string> fim;
+    property <bool> larga: self.width >= 680px;
+    property <bool> aberto: false;
+    changed larga => { Forma.larga = root.larga; root.aberto = false; }
+    init => { Forma.larga = root.larga; }
+
+    MkJanela {
+        VerticalLayout {
+            HorizontalLayout {
+                padding: 6px;
+                spacing: 6px;
+                if root.larga: MkRolagem {
+                    width: 210px;
+                    Navegacao { width: parent.width; }
+                }
+                VerticalLayout {
+                    spacing: 6px;
+                    if !root.larga: HorizontalLayout {
+                        height: 36px;
+                        spacing: 6px;
+                        Botao { icone: Ph.list; dica: "Abrir navegação"; ligado: root.aberto; clicked => { root.aberto = !root.aberto; } }
+                        Text {
+                            text: root.titulo;
+                            font-family: Mk.sans; font-size: 16px; font-weight: 700; color: Mk.ink;
+                            vertical-alignment: center; overflow: elide; horizontal-stretch: 1;
+                        }
+                    }
+                    MkPainel {
+                        vertical-stretch: 1;
+                        clip: true;
+                        @children
+                    }
+                }
+            }
+            MkBarraStatus { modo: "GALERIA"; contexto: root.contexto; estado: root.estado; estado-tipo: "warn"; fim: root.fim; }
+        }
+    }
+    if !root.larga && root.aberto: TouchArea { clicked => { root.aberto = false; } }
+    if !root.larga && root.aberto: MkVidro {
+        x: 14px;
+        y: 56px;
+        width: min(272px, root.width - 28px);
+        height: min(root.height - 70px, nav.preferred-height + 12px);
+        G2Fundo { }
+        TouchArea { }
+        MkRolagem {
+            x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px;
+            nav := Navegacao { width: parent.width; foi => { root.aberto = false; } }
+        }
+    }
+}
+
+// Página que rola, com o espaçamento padrão.
+export component Pagina inherits MkRolagem {
+    in property <string> titulo;
+    in property <string> descricao;
+    VerticalLayout {
+        width: parent.width;
+        padding: root.width < 480px ? 16px : 24px;
+        spacing: 12px;
+        alignment: start;
+        if Forma.larga: Text { text: root.titulo; font-family: Mk.sans; font-size: 28px; font-weight: 700; letter-spacing: -0.28px; color: Mk.ink; wrap: word-wrap; }
+        if root.descricao != "": Text { text: root.descricao; font-family: Mk.sans; font-size: 15px; color: Mk.mute; wrap: word-wrap; }
+        @children
+    }
+}
+
+// Linha de ajuste: texto à esquerda, controle à direita.
+export component Linha inherits MkSolido {
+    in property <string> icone;
+    in property <string> titulo;
+    in property <string> descricao;
+    nivel2: true;
+    raio: Mk.r-m;
+    min-height: max(60px, dentro.preferred-height);
+    dentro := HorizontalLayout {
+        padding-left: 16px; padding-right: 16px; padding-top: 8px; padding-bottom: 8px;
+        spacing: 12px;
+        if root.icone != "": MkIcone { nome: root.icone; font-size: 22px; width: 22px; horizontal-stretch: 0; }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            min-width: 90px;
+            Text { text: root.titulo; font-family: Mk.sans; font-size: 15px; color: Mk.ink; wrap: word-wrap; }
+            if root.descricao != "": Text { text: root.descricao; font-family: Mk.sans; font-size: 13px; color: Mk.mute; wrap: char-wrap; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            @children
+        }
+    }
+}

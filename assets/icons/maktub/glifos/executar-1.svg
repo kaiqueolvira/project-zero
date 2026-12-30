@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<g data-color="graphite" data-material="gloss"><path fill-rule="evenodd" d="M48 32H208A30 30 0 0 1 238 62V194A30 30 0 0 1 208 224H48A30 30 0 0 1 18 194V62A30 30 0 0 1 48 32Z"/></g>
+<g data-color="mauve" data-material="gloss"><path fill-rule="evenodd" d="M48 32H208A30 30 0 0 1 238 62V80H18V62A30 30 0 0 1 48 32Z"/></g>
+<g data-color="#FFFFFF" data-material="flat"><path fill-rule="evenodd" d="M39 57a9 9 0 1 0 18 0a9 9 0 1 0 -18 0ZM67 57a9 9 0 1 0 18 0a9 9 0 1 0 -18 0ZM95 57a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z"/></g>
+<g data-color="green" data-material="gloss"><path fill-rule="nonzero" d="M54.7 126.2L90.7 158.2A11 11 0 0 0 105.3 141.8L69.3 109.8A11 11 0 0 0 54.7 126.2ZM90.7 141.8L54.7 173.8A11 11 0 0 0 69.3 190.2L105.3 158.2A11 11 0 0 0 90.7 141.8Z"/></g>
+<g data-color="#FFFFFF" data-material="gloss"><path fill-rule="evenodd" d="M128 172H184A10 10 0 0 1 194 182V183A10 10 0 0 1 184 193H128A10 10 0 0 1 118 183V182A10 10 0 0 1 128 172Z"/></g>
+</svg>

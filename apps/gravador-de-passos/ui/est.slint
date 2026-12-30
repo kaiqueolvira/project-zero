@@ -1,0 +1,74 @@
+// O que a janela principal mostra e o que ela pede ao Rust.
+export struct ItemUi {
+    numero: string,
+    texto: string,
+    miudo: string,
+    comentario: string,
+    motivo: string,
+    tem-imagem: bool,
+    mini: image,
+}
+
+export global Est {
+    // 0 início, 1 revisão, 2 imagem grande, 3 tema
+    in-out property <int> tela: 0;
+    // 0 parado, 1 gravando, 2 pausado, 3 terminando, 4 no limite
+    in-out property <int> estado: 0;
+    in-out property <string> tempo: "00:00";
+    in-out property <string> contagem: "";
+    in-out property <string> ocupado: "";
+    in-out property <bool> pode-mais: false;
+
+    // opções
+    in-out property <int> area: 0;
+    in-out property <int> limite: 0;
+    in-out property <bool> imagens: true;
+    in-out property <int> formato: 0;
+
+    // revisão
+    in-out property <[ItemUi]> passos;
+    in-out property <int> sel: -1;
+    in-out property <ItemUi> atual;
+    in-out property <image> imagem;
+    in-out property <float> img-w: 0;
+    in-out property <float> img-h: 0;
+    in-out property <bool> img-pronta: false;
+    in-out property <string> descricao;
+    in-out property <string> comentario;
+    in-out property <bool> pode-desfazer: false;
+    in-out property <bool> pode-refazer: false;
+    // 0 ver, 1 tapar, 2 recortar
+    in-out property <int> ferramenta: 0;
+    // 0 = caber na janela
+    in-out property <float> zoom: 0;
+
+    // 0 nenhum, 1 salvar, 2 sair sem salvar, 3 recuperar, 4 descartar para gravar de novo
+    in-out property <int> dialogo: 0;
+    in-out property <string> recuperar-texto;
+    in-out property <int> vez-foco: 0;
+
+    in-out property <bool> t-ver: false;
+    in-out property <string> t-icone;
+    in-out property <string> t-titulo;
+    in-out property <string> t-texto;
+
+    callback iniciar();
+    callback pausar();
+    callback parar();
+    callback comentar();
+    callback mais();
+    callback opcao(int, int);
+    callback ir(int);
+    callback escolher(int);
+    callback editou(int, string);
+    callback mover(int);
+    callback apagar();
+    callback desfazer();
+    callback refazer();
+    callback retangulo(int, int, int, int);
+    callback pedir-salvar();
+    callback salvar();
+    callback nova();
+    callback responder(int);
+    callback tecla(string, bool, bool, bool) -> bool;
+}

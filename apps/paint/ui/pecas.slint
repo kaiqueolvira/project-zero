@@ -1,0 +1,388 @@
+// Peças do Paint montadas com o Maktub: menu, controle compacto, cor, amostra de forma.
+import { Mk, Ph, G2, MkAnel, MkVidro, MkIcone, MkRolagem, MkSlider, MkBotao, MkCampo, MkCheck, MkSegmento, MkOpcao, MkItemLista, MkDica, MkKbd } from "mk.slint";
+import { Est } from "est.slint";
+
+export struct ItemMenu {
+    id: string,
+    icone: string,
+    texto: string,
+    atalho: string,
+    ativo: bool,
+    marcado: bool,
+    linha: bool, // separador em cima
+}
+
+// Invólucros do Maktub. O Slint copia inteiro, a cada uso, um componente que tem `opacity` na
+// raiz (é o caso destes). Com o invólucro o código é gerado uma vez só: sem eles o app.rs
+// passava de 19 MB e o compilador, de 3,5 GB.
+export component Botao inherits Rectangle {
+    in property <string> tipo: "sec";
+    in property <string> tamanho: "m";
+    in property <string> icone;
+    in property <string> texto;
+    in property <string> dica;
+    in property <bool> enabled: true;
+    in property <bool> ligado;
+    callback clicked();
+    width: b.width;
+    height: b.height;
+    forward-focus: b;
+    b := MkBotao { tipo: root.tipo; tamanho: root.tamanho; icone: root.icone; texto: root.texto; dica: root.dica; enabled: root.enabled; ligado: root.ligado; clicked => { root.clicked(); } }
+}
+// Botão só de ícone, de 40 px, do trilho de ferramentas.
+export component Quadrado inherits Rectangle {
+    in property <string> tipo: "gh";
+    in property <string> icone;
+    in property <string> dica;
+    in property <bool> enabled: true;
+    in property <bool> ligado;
+    callback clicked();
+    width: 40px;
+    height: 40px;
+    forward-focus: b;
+    b := MkBotao { width: 40px; height: 40px; tipo: root.tipo; icone: root.icone; dica: root.dica; enabled: root.enabled; ligado: root.ligado; clicked => { root.clicked(); } }
+}
+export component Campo inherits VerticalLayout {
+    in property <string> rotulo;
+    in property <string> icone;
+    in property <string> dica-vazio;
+    in property <bool> enabled: true;
+    // O valor que vem do Rust. `solto`: enquanto a pessoa digita aqui, ele não troca o texto.
+    in property <string> valor;
+    in property <bool> solto;
+    out property <string> texto <=> c.texto;
+    callback aceito(string);
+    callback editado(string);
+    public function focar() { c.focar(); c.selecionar-tudo(); }
+    changed valor => { if !root.solto || !c.tem-foco { c.texto = root.valor; } }
+    c := MkCampo { rotulo: root.rotulo; icone: root.icone; dica-vazio: root.dica-vazio; enabled: root.enabled; texto: root.valor; aceito(t) => { root.aceito(t); } editado(t) => { root.editado(t); } }
+}
+export component Marca inherits Rectangle {
+    in property <string> texto;
+    in-out property <bool> marcado <=> c.marcado;
+    callback mudou(bool);
+    height: 32px;
+    min-width: c.min-width;
+    preferred-width: c.preferred-width;
+    forward-focus: c;
+    c := MkCheck { width: parent.width; height: parent.height; texto: root.texto; mudou(v) => { root.mudou(v); } }
+}
+export component Segmento inherits Rectangle {
+    in property <[MkOpcao]> opcoes;
+    in-out property <int> atual <=> c.atual;
+    callback escolhido(int);
+    height: 36px;
+    min-width: c.min-width;
+    preferred-width: c.preferred-width;
+    c := MkSegmento { width: parent.width; opcoes: root.opcoes; escolhido(i) => { root.escolhido(i); } }
+}
+export component Item inherits Rectangle {
+    in property <string> icone;
+    in property <string> texto;
+    in property <string> subtitulo;
+    in property <bool> selecionado;
+    callback clicked();
+    height: subtitulo != "" ? 52px : 38px;
+    c := MkItemLista { width: parent.width; height: parent.height; icone: root.icone; texto: root.texto; subtitulo: root.subtitulo; selecionado: root.selecionado; clicked => { root.clicked(); } }
+}
+
+component LinhaMenu inherits Rectangle {
+    in property <ItemMenu> item;
+    callback clicado();
+    height: item.linha ? 45px : 36px;
+    opacity: item.ativo ? 1 : 0.45;
+    accessible-role: button;
+    accessible-label: item.texto;
+    accessible-checked: item.marcado;
+    accessible-action-default => { if item.ativo { root.clicado(); } }
+    if root.item.linha: Rectangle { y: 4px; height: 1px; background: Mk.line; }
+    Rectangle {
+        y: parent.height - 36px;
+        height: 36px;
+        MkAnel { ligado: f.has-focus; cor: Mk.ink; raio: Mk.r-s; }
+        G2 { raio: Mk.r-s; fill: t.has-hover && root.item.ativo ? Mk.accent.with-alpha(0.18) : transparent; }
+        HorizontalLayout {
+            padding-left: 10px; padding-right: 10px;
+            spacing: 10px;
+            MkIcone { nome: root.item.icone; peso: root.item.marcado ? 2 : 0; width: 18px; }
+            Text { text: root.item.texto; font-family: Mk.sans; font-size: 15px; font-weight: root.item.marcado ? 700 : 400; color: Mk.ink; vertical-alignment: center; horizontal-stretch: 1; }
+            if root.item.marcado: MkIcone { nome: Ph.check; peso: 1; font-size: 14px; width: 14px; }
+            if root.item.atalho != "": VerticalLayout { alignment: center; MkKbd { texto: root.item.atalho; } }
+        }
+        t := TouchArea { enabled: root.item.ativo; mouse-cursor: pointer; clicked => { root.clicado(); } }
+        f := FocusScope {
+            focus-on-click: false;
+            enabled: root.item.ativo;
+            key-pressed(e) => {
+                if e.text == Key.Return || e.text == " " { root.clicado(); return accept; }
+                reject
+            }
+        }
+    }
+}
+
+// Botão que abre um menu em vidro logo abaixo.
+export component Menu inherits Rectangle {
+    in property <string> texto;
+    in property <[ItemMenu]> itens;
+    in property <length> largura: 300px;
+    in property <length> altura-itens;
+    width: b.width;
+    height: 36px;
+    b := Botao { tipo: "gh"; texto: root.texto; clicked => { p.show(); } }
+    p := PopupWindow {
+        x: 0; y: 40px;
+        width: root.largura;
+        height: root.altura-itens + 12px;
+        G2 { raio: Mk.r-l; fill: Mk.base; }
+        MkVidro {
+            espessura: 1;
+            raio: Mk.r-l;
+            VerticalLayout {
+                padding: 6px;
+                for i in root.itens: LinhaMenu {
+                    item: i;
+                    // Fechar destrói o popup: o id sai antes e o aviso vai pelo global, que continua vivo.
+                    clicado => { let id = i.id; p.close(); Est.comando(id); }
+                }
+            }
+        }
+    }
+}
+
+// Menu do botão direito: abre onde o ponteiro está, sem sair da área de quem o usa.
+export component MenuSolto inherits Rectangle {
+    in property <[ItemMenu]> itens;
+    in property <length> largura: 290px;
+    in property <length> altura-itens;
+    property <length> px;
+    property <length> py;
+    public function abrir(x: length, y: length) {
+        root.px = max(0px, min(x, root.width - root.largura));
+        root.py = max(0px, min(y, root.height - root.altura-itens - 12px));
+        p.show();
+    }
+    p := PopupWindow {
+        x: root.px; y: root.py;
+        width: root.largura;
+        height: root.altura-itens + 12px;
+        G2 { raio: Mk.r-l; fill: Mk.base; }
+        MkVidro { espessura: 1; raio: Mk.r-l;
+            VerticalLayout { padding: 6px;
+                for i in root.itens: LinhaMenu { item: i; clicado => { let id = i.id; p.close(); Est.comando(id); } }
+            }
+        }
+    }
+}
+
+// Miniatura flutuante: a imagem inteira e o trecho visível. Clique ou arraste para ir até lá.
+export component Miniatura inherits Rectangle {
+    width: 224px;
+    height: 196px;
+    accessible-role: groupbox;
+    accessible-label: "Miniatura";
+    G2 { raio: Mk.r-m; fill: Mk.base; }
+    MkVidro { espessura: 1; raio: Mk.r-m; }
+    Text { x: 12px; y: 0; height: 32px; text: "Miniatura"; font-family: Mk.sans; font-size: 14px; font-weight: 700; color: Mk.ink; vertical-alignment: center; }
+    m := TouchArea {
+        height: 32px; width: parent.width - 36px;
+        mouse-cursor: move;
+        moved => {
+            root.x = clamp(root.x + self.mouse-x - self.pressed-x, 0px, max(0px, root.parent-w - root.width));
+            root.y = clamp(root.y + self.mouse-y - self.pressed-y, 0px, max(0px, root.parent-h - root.height));
+        }
+    }
+    in property <length> parent-w;
+    in property <length> parent-h;
+    Botao { x: parent.width - 34px; y: 2px; width: 30px; height: 28px; tipo: "gh"; tamanho: "s"; icone: Ph.x; dica: "Fechar a miniatura"; clicked => { Est.comando("miniatura"); } }
+    img := Rectangle {
+        property <length> larg: Est.mini.width * 1px;
+        property <length> alt: Est.mini.height * 1px;
+        width: larg; height: alt;
+        x: (root.width - larg) / 2; y: 36px + (150px - alt) / 2;
+        Rectangle { background: white; } // mk-ok: papel por baixo do que é transparente
+        Image { width: 100%; height: 100%; source: Est.mini; }
+        Rectangle {
+            x: Est.mini-x * parent.width; y: Est.mini-y * parent.height;
+            width: max(4px, Est.mini-w * parent.width); height: max(4px, Est.mini-h * parent.height);
+            border-width: 2px; border-color: Mk.accent;
+        }
+        t := TouchArea {
+            mouse-cursor: crosshair;
+            accessible-role: image; accessible-label: "Imagem inteira; clique para ir até um ponto";
+            function vai() { Est.mini-ir(self.mouse-x / self.width, self.mouse-y / self.height); }
+            pointer-event(e) => { if e.kind == PointerEventKind.down { self.vai(); } }
+            moved => { if self.pressed { self.vai(); } }
+        }
+    }
+}
+
+// Rótulo curto + slider em blocos + valor, para a barra de opções.
+export component Ajuste inherits Rectangle {
+    in property <string> nome;
+    in property <string> unidade;
+    in property <int> minimo: 1;
+    in property <int> maximo: 100;
+    in property <int> valor;
+    // Curva quadrática: mais precisão nos tamanhos pequenos.
+    in property <bool> curva: false;
+    in property <length> trilho: 116px;
+    callback mudou(int);
+    width: l.preferred-width;
+    height: 44px;
+    // Mexer no slider solta o vínculo; quem manda no valor continua sendo o Rust.
+    changed valor => { s.valor = root.para-pos(root.valor); }
+    pure function para-pos(v: float) -> float {
+        curva ? sqrt((v - minimo) / (maximo - minimo)) * 100 : (v - minimo) / (maximo - minimo) * 100
+    }
+    pure function para-valor(p: float) -> int {
+        curva ? round(minimo + p / 100 * p / 100 * (maximo - minimo)) : round(minimo + p / 100 * (maximo - minimo))
+    }
+    l := HorizontalLayout {
+        spacing: 8px;
+        Text { text: root.nome; font-family: Mk.sans; font-size: 14px; font-weight: 500; color: Mk.mute; vertical-alignment: center; }
+        s := MkSlider {
+            width: root.trilho;
+            valor: root.para-pos(root.valor);
+            valor-texto: root.nome + " " + root.valor + root.unidade;
+            mudou(v) => { root.mudou(root.para-valor(v)); }
+        }
+        Text { width: 52px; text: root.valor + root.unidade; font-family: Mk.mono; font-size: 14px; font-weight: 500; color: Mk.accent-texto; vertical-alignment: center; }
+    }
+}
+
+// Amostra de cor clicável. O botão direito usa a cor 2.
+export component Amostra inherits Rectangle {
+    in property <color> cor;
+    in property <string> nome;
+    in property <bool> vazia: false;
+    in property <bool> escolhida: false;
+    in property <length> raio: 6px;
+    callback clicado();
+    callback direito();
+    accessible-role: button;
+    accessible-label: nome;
+    accessible-checked: escolhida;
+    accessible-action-default => { root.clicado(); }
+    MkAnel { ligado: !root.vazia && (t.has-hover || f.has-focus || root.escolhida); cor: root.escolhida ? Mk.accent : Mk.ink; raio: root.raio; }
+    G2 { raio: root.raio; fill: root.vazia ? Mk.ink.with-alpha(0.07) : root.cor; }
+    G2 { raio: root.raio; traco: 1px; fill: transparent; stroke: Mk.ink.with-alpha(0.25); }
+    t := TouchArea {
+        enabled: !root.vazia;
+        mouse-cursor: pointer;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down && e.button == PointerEventButton.right { root.direito(); }
+        }
+        clicked => { root.clicado(); }
+    }
+    f := FocusScope {
+        focus-on-click: false;
+        enabled: !root.vazia;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " {
+                if e.modifiers.shift { root.direito(); } else { root.clicado(); }
+                return accept;
+            }
+            reject
+        }
+    }
+}
+
+// Botão quadrado com o desenho de uma forma (caminho 24 × 24 vindo do motor).
+export component BotaoForma inherits Rectangle {
+    in property <string> caminho;
+    in property <string> nome;
+    in property <bool> escolhida;
+    callback clicado();
+    width: 40px; height: 40px;
+    accessible-role: button;
+    accessible-label: nome;
+    accessible-checked: escolhida;
+    accessible-action-default => { root.clicado(); }
+    MkAnel { ligado: t.has-hover || f.has-focus; cor: Mk.ink; raio: Mk.r-s; }
+    G2 { raio: Mk.r-s; fill: root.escolhida ? Mk.accent.with-alpha(0.18) : transparent; }
+    Path {
+        width: 24px; height: 24px;
+        viewbox-width: 24; viewbox-height: 24;
+        commands: root.caminho;
+        stroke: Mk.ink;
+        stroke-width: root.escolhida ? 2px : 1.4px;
+        fill: root.escolhida ? Mk.ink.with-alpha(0.35) : transparent;
+    }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.clicado(); } }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.clicado(); return accept; }
+            reject
+        }
+    }
+    if t.has-hover: MkDica { texto: root.nome; }
+}
+
+// Caixa de escolha compacta (36 px) com popup montado por quem usa.
+export component Escolha inherits Rectangle {
+    in property <string> texto;
+    in property <string> rotulo;
+    in property <string> caminho;
+    in property <string> icone;
+    in property <length> largura: 150px;
+    callback clicado();
+    width: largura;
+    height: 36px;
+    accessible-role: combobox;
+    accessible-label: rotulo;
+    accessible-value: texto;
+    accessible-action-default => { root.clicado(); }
+    MkAnel { ligado: t.has-hover || f.has-focus; cor: Mk.accent; raio: Mk.r-m; }
+    G2 { raio: Mk.r-m; fill: Mk.surf2; }
+    G2 { raio: Mk.r-m; traco: 1px; fill: transparent; stroke: Mk.line; }
+    HorizontalLayout {
+        padding-left: 10px; padding-right: 10px; spacing: 8px;
+        if root.icone != "": MkIcone { nome: root.icone; width: 18px; }
+        if root.caminho != "": Rectangle {
+            width: 20px;
+            Path { width: 20px; height: 20px; viewbox-width: 24; viewbox-height: 24; commands: root.caminho; stroke: Mk.ink; stroke-width: 1.4px; fill: transparent; }
+        }
+        Text { text: root.texto; font-family: Mk.sans; font-size: 15px; color: Mk.ink; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+        MkIcone { nome: Ph.caret-down; peso: 1; font-size: 13px; color: Mk.mute; width: 13px; }
+    }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.clicado(); } }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.clicado(); return accept; }
+            reject
+        }
+    }
+    if t.has-hover: MkDica { texto: root.rotulo; }
+}
+
+// Barra de rolagem fina de vidro, dirigida por fora (posição e tamanho de 0 a 1).
+export component Rolagem inherits Rectangle {
+    in property <bool> deitada;
+    in property <float> pos;
+    in property <float> tam: 1;
+    callback rolou(float);
+    property <length> curso: deitada ? self.width : self.height;
+    property <length> puxador: max(28px, curso * tam);
+    visible: tam < 0.999;
+    Rectangle {
+        x: root.deitada ? (root.curso - root.puxador) * root.pos : 1px;
+        y: root.deitada ? 1px : (root.curso - root.puxador) * root.pos;
+        width: root.deitada ? root.puxador : 6px;
+        height: root.deitada ? 6px : root.puxador;
+        border-radius: 3px;
+        background: Mk.ink.with-alpha(t.has-hover || t.pressed ? 0.5 : 0.28);
+        animate background { duration: Mk.rapido; }
+    }
+    t := TouchArea {
+        property <float> ini;
+        pointer-event(e) => { if e.kind == PointerEventKind.down { self.ini = root.pos; } }
+        moved => {
+            if self.pressed && root.curso > root.puxador {
+                root.rolou(clamp(self.ini + (root.deitada ? self.mouse-x - self.pressed-x : self.mouse-y - self.pressed-y) / (root.curso - root.puxador), 0, 1));
+            }
+        }
+    }
+}

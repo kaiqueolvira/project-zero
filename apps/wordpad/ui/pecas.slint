@@ -1,0 +1,382 @@
+import { Mk, Ph, G2, MkAnel, MkVidro, MkIcone, MkKbd, MkRolagem, MkCampo, MkBotao, MkLegenda } from "mk.slint";
+
+export struct Item {
+    id: string,
+    icone: string,
+    texto: string,
+    atalho: string,
+    marcado: bool,
+    ativo: bool,
+    separar: bool,
+}
+
+export component Sep inherits Rectangle {
+    width: 9px;
+    Rectangle { width: 1px; height: 20px; background: Mk.line; }
+}
+
+component LinhaItem inherits Rectangle {
+    in property <Item> item;
+    in property <bool> realce;
+    callback ativado();
+    height: 34px;
+    opacity: item.ativo ? 1 : 0.45;
+    accessible-role: button;
+    accessible-label: item.texto;
+    accessible-enabled: item.ativo;
+    accessible-checked: item.marcado;
+    accessible-action-default => { if root.item.ativo { root.ativado(); } }
+    G2 { raio: Mk.r-s; fill: root.item.ativo && (t.has-hover || root.realce) ? Mk.ink.with-alpha(0.07) : transparent; }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 8px;
+        spacing: 10px;
+        if root.item.icone != "": MkIcone { nome: root.item.icone; width: 18px; }
+        Text { text: root.item.texto; font-size: 15px; font-weight: root.item.marcado ? 700 : 400; color: Mk.ink; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+        if root.item.marcado: MkIcone { nome: Ph.check; peso: 1; width: 18px; }
+        if root.item.atalho != "": VerticalLayout { alignment: center; MkKbd { texto: root.item.atalho; } }
+    }
+    t := TouchArea { enabled: root.item.ativo; clicked => { root.ativado(); } }
+}
+
+export component Lista inherits Rectangle {
+    in property <[Item]> itens;
+    callback escolhido(string);
+    property <int> realce: -1;
+    height: l.preferred-height;
+    MkVidro { espessura: 2; raio: Mk.r-l; }
+    fs := FocusScope {
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if e.text == Key.DownArrow { root.realce = min(root.itens.length - 1, root.realce + 1); return accept; }
+            if e.text == Key.UpArrow { root.realce = max(0, root.realce - 1); return accept; }
+            if (e.text == Key.Return || e.text == " ") && root.realce >= 0 {
+                if root.itens[root.realce].ativo { root.escolhido(root.itens[root.realce].id); }
+                return accept;
+            }
+            reject
+        }
+        l := VerticalLayout {
+            padding: 6px;
+            for it[i] in root.itens: VerticalLayout {
+                if it.separar: Rectangle { height: 9px; Rectangle { x: 6px; width: parent.width - 12px; height: 1px; background: Mk.line; } }
+                LinhaItem { item: it; realce: i == root.realce; ativado => { root.escolhido(it.id); } }
+            }
+        }
+    }
+}
+
+// Botão estreito com o valor de agora e a setinha.
+export component Combo inherits Rectangle {
+    in property <string> valor;
+    in property <string> dica;
+    callback clicked();
+    height: 30px;
+    accessible-role: combobox;
+    accessible-label: root.dica;
+    accessible-value: root.valor;
+    accessible-action-default => { root.clicked(); }
+    MkAnel { ligado: t.has-hover || f.has-focus; cor: Mk.accent; raio: Mk.r-s; }
+    G2 { raio: Mk.r-s; fill: Mk.surf2; }
+    G2 { raio: Mk.r-s; traco: 1px; fill: transparent; stroke: Mk.line; }
+    HorizontalLayout {
+        padding-left: 10px; padding-right: 6px; spacing: 4px;
+        Text { text: root.valor; font-size: 15px; color: Mk.ink; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; min-width: 0px; }
+        MkIcone { nome: Ph.caret-down; peso: 1; font-size: 12px; color: Mk.mute; width: 12px; }
+    }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => { if e.text == Key.Return || e.text == " " { root.clicked(); return accept; } reject }
+    }
+}
+
+export component ListaFontes inherits Rectangle {
+    in property <[string]> fontes;
+    in property <string> atual;
+    in-out property <string> filtro;
+    callback filtrar(string);
+    callback escolhido(string);
+    MkVidro { espessura: 2; raio: Mk.r-l; }
+    VerticalLayout {
+        padding: 8px;
+        spacing: 6px;
+        c := MkCampo {
+            icone: Ph.magnifying-glass;
+            dica-vazio: "Nome da fonte";
+            texto <=> root.filtro;
+            editado(t) => { root.filtrar(t); }
+            aceito(t) => { root.escolhido(root.fontes.length > 0 ? root.fontes[0] : t); }
+            init => { self.focar(); }
+        }
+        r := MkRolagem {
+            VerticalLayout {
+                alignment: start;
+                // Só as linhas à vista são montadas: cada uma aparece na própria fonte.
+                for f[i] in root.fontes: Rectangle {
+                    property <bool> vista: i * 32px + r.viewport-y > -40px && i * 32px + r.viewport-y < r.height + 8px;
+                    height: 32px;
+                    accessible-role: button;
+                    accessible-label: f;
+                    accessible-action-default => { root.escolhido(f); }
+                    if vista: Rectangle {
+                        G2 { raio: Mk.r-s; fill: f == root.atual ? Mk.accent.with-alpha(0.18) : tf.has-hover ? Mk.ink.with-alpha(0.07) : transparent; }
+                        Text { x: 10px; width: parent.width - 20px; text: f; font-family: f; font-size: 16px; color: Mk.ink; overflow: elide; vertical-alignment: center; height: parent.height; }
+                        tf := TouchArea { clicked => { root.escolhido(f); } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component ListaTamanhos inherits Rectangle {
+    in property <string> atual;
+    callback escolhido(string);
+    MkVidro { espessura: 2; raio: Mk.r-l; }
+    VerticalLayout {
+        padding: 8px;
+        spacing: 6px;
+        MkCampo { dica-vazio: "Outro"; aceito(t) => { root.escolhido(t); } init => { self.focar(); } }
+        MkRolagem {
+            VerticalLayout {
+                alignment: start;
+                for v in ["8", "9", "10", "11", "12", "14", "16", "18", "20", "22", "24", "26", "28", "36", "48", "72"]: Rectangle {
+                    height: 30px;
+                    accessible-role: button;
+                    accessible-label: v;
+                    accessible-action-default => { root.escolhido(v); }
+                    G2 { raio: Mk.r-s; fill: v == root.atual ? Mk.accent.with-alpha(0.18) : t.has-hover ? Mk.ink.with-alpha(0.07) : transparent; }
+                    Text { text: v; font-size: 15px; color: Mk.ink; }
+                    t := TouchArea { clicked => { root.escolhido(v); } }
+                }
+            }
+        }
+    }
+}
+
+export component Cores inherits Rectangle {
+    in property <string> nenhuma; // "Automática" ou "Sem realce"
+    in property <[color]> cores;
+    callback escolhida(string);
+    callback tirar();
+    pure callback texto-da-cor(color) -> string;
+    height: v.preferred-height;
+    MkVidro { espessura: 2; raio: Mk.r-l; }
+    v := VerticalLayout {
+        padding: 10px;
+        spacing: 8px;
+        MkBotao { texto: root.nenhuma; tamanho: "p"; clicked => { root.tirar(); } }
+        Rectangle {
+            height: 5 * 26px;
+            for c[i] in root.cores: Rectangle {
+                x: mod(i, 10) * 26px;
+                y: floor(i / 10) * 26px;
+                width: 26px;
+                height: 26px;
+                accessible-role: button;
+                accessible-label: root.texto-da-cor(c);
+                accessible-action-default => { root.escolhida(root.texto-da-cor(c)); }
+                MkAnel { ligado: tc.has-hover; cor: Mk.ink; raio: Mk.r-tag; }
+                Rectangle { x: 2px; y: 2px; width: 22px; height: 22px; border-radius: Mk.r-tag; background: c; border-width: 1px; border-color: Mk.line; }
+                tc := TouchArea { clicked => { root.escolhida(root.texto-da-cor(c)); } }
+            }
+        }
+        MkCampo { dica-vazio: "#1e66f5"; aceito(t) => { root.escolhida(t); } }
+    }
+}
+
+export component BarraRolagem inherits Rectangle {
+    in property <bool> deitada;
+    in property <length> total;
+    in property <length> visivel;
+    in property <length> pos;
+    callback moveu(length);
+    property <length> trilho: deitada ? self.width : self.height;
+    property <bool> rola: total > visivel + 1px;
+    property <length> puxador: rola ? max(28px, trilho * (visivel / total)) : 0px;
+    property <length> inicio: rola ? (trilho - puxador) * clamp(pos / (total - visivel), 0, 1) : 0px;
+    visible: rola;
+    Rectangle {
+        x: root.deitada ? root.inicio : 2px;
+        y: root.deitada ? 2px : root.inicio;
+        width: root.deitada ? root.puxador : 8px;
+        height: root.deitada ? 8px : root.puxador;
+        border-radius: 4px;
+        background: Mk.ink.with-alpha(a.has-hover || a.pressed ? 0.5 : 0.28);
+        a := TouchArea {
+            property <length> comeco;
+            pointer-event(e) => { if e.kind == PointerEventKind.down { self.comeco = root.pos; } }
+            moved => {
+                if self.pressed && root.trilho > root.puxador {
+                    root.moveu(clamp(self.comeco + (root.deitada ? self.mouse-x - self.pressed-x : self.mouse-y - self.pressed-y) * ((root.total - root.visivel) / (root.trilho - root.puxador)), 0px, root.total - root.visivel));
+                }
+            }
+        }
+    }
+}
+
+// O editor desenhado pelo Windows numa imagem; o campo escondido no cursor recebe letras e acentos.
+export component Folha inherits Rectangle {
+    in property <image> figura;
+    in property <length> papel-x;
+    in property <length> papel-w;
+    in property <color> papel-cor;
+    in property <length> img-x;
+    in property <length> img-y;
+    in property <length> img-w;
+    in property <length> img-h;
+    in property <length> cur-x;
+    in property <length> cur-y;
+    in property <length> cur-h;
+    in property <bool> cursor;
+    in property <color> cursor-cor;
+    in property <bool> no-texto: true;
+    in property <bool> ativo: true;
+    in property <length> total;
+    in property <length> pos;
+    in property <length> total-x;
+    in property <length> pos-x;
+    out property <bool> tem-foco: ti.has-focus;
+    callback tecla(string, bool, bool, bool) -> bool;
+    callback digitou(string);
+    // tipo 0 aperta, 1 solta, 2 move, 3 duplo; botão 0 esquerdo, 1 direito
+    callback ponteiro(int, int, length, length, bool, bool);
+    callback roda(length, length, bool);
+    callback rolou(length);
+    callback rolou-x(length);
+    callback area(length, length);
+    callback foco(bool);
+    forward-focus: ti;
+    clip: true;
+    public function focar() { ti.focus(); }
+    changed width => { root.area(self.width, self.height); }
+    changed height => { root.area(self.width, self.height); }
+
+    Rectangle {
+        x: root.papel-x;
+        width: root.papel-w;
+        background: root.papel-cor;
+        drop-shadow-blur: 12px;
+        drop-shadow-color: #00000050; // mk-ok: sombra da folha
+        accessible-role: image;
+        accessible-label: "Documento";
+    }
+    Image { x: root.img-x; y: root.img-y; width: root.img-w; height: root.img-h; source: root.figura; image-rendering: pixelated; }
+    property <bool> pisca: true;
+    Timer { interval: 530ms; running: ti.has-focus && root.cursor && !Mk.sem-movimento; triggered => { root.pisca = !root.pisca; } }
+    changed cur-x => { root.pisca = true; }
+    changed cur-y => { root.pisca = true; }
+    if ti.has-focus && root.cursor && root.pisca: Rectangle {
+        x: root.img-x + root.cur-x;
+        y: root.img-y + root.cur-y;
+        width: 1.5px;
+        height: root.cur-h;
+        background: root.cursor-cor;
+    }
+    toque := TouchArea {
+        mouse-cursor: root.no-texto ? MouseCursor.text : MouseCursor.default;
+        moved => { root.ponteiro(2, 0, self.mouse-x - root.img-x, self.mouse-y - root.img-y, false, false); }
+        double-clicked => { root.ponteiro(3, 0, self.mouse-x - root.img-x, self.mouse-y - root.img-y, false, false); }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.move {
+                if !self.pressed { root.ponteiro(4, 0, self.mouse-x - root.img-x, self.mouse-y - root.img-y, e.modifiers.shift, e.modifiers.control); }
+                return;
+            }
+            if e.kind == PointerEventKind.down { ti.focus(); }
+            root.ponteiro(e.kind == PointerEventKind.down ? 0 : 1, e.button == PointerEventButton.left ? 0 : e.button == PointerEventButton.right ? 1 : 2,
+                self.mouse-x - root.img-x, self.mouse-y - root.img-y, e.modifiers.shift, e.modifiers.control);
+        }
+        scroll-event(e) => { root.roda(e.delta-x, e.delta-y, e.modifiers.control); accept }
+    }
+    ti := TextInput {
+        x: root.img-x + root.cur-x;
+        y: root.img-y + root.cur-y;
+        width: 2px;
+        height: max(8px, root.cur-h);
+        enabled: root.ativo;
+        single-line: false;
+        text-cursor-width: 0px;
+        color: transparent;
+        font-size: max(6px, root.cur-h * 0.7);
+        accessible-role: text-input;
+        accessible-label: "Editor de texto";
+        changed has-focus => { root.foco(self.has-focus); }
+        key-pressed(e) => { root.pisca = true; root.tecla(e.text, e.modifiers.control, e.modifiers.shift, e.modifiers.alt) ? accept : reject }
+        edited => { let t = self.text; self.text = ""; if t != "" { root.digitou(t); } }
+    }
+    BarraRolagem { x: root.width - 12px; y: 0px; width: 12px; height: root.height - 12px; total: root.total; visivel: root.img-h; pos: root.pos; moveu(p) => { root.rolou(p); } }
+    BarraRolagem { deitada: true; x: 0px; y: root.height - 12px; width: root.width - 12px; height: 12px; total: root.total-x; visivel: root.width; pos: root.pos-x; moveu(p) => { root.rolou-x(p); } }
+}
+
+component Marcador inherits Rectangle {
+    in property <string> desenho;
+    in property <string> rotulo;
+    in property <length> pos;
+    in property <length> altura: 9px;
+    callback andou(length);
+    callback soltou();
+    x: pos - 6px;
+    width: 12px;
+    height: altura;
+    accessible-role: slider;
+    accessible-label: root.rotulo;
+    Path { viewbox-width: 12; viewbox-height: 9; width: 12px; height: 9px; commands: root.desenho; fill: t.has-hover || t.pressed ? Mk.accent : Mk.ink; }
+    t := TouchArea {
+        mouse-cursor: ew-resize;
+        pointer-event(e) => {
+
+            if e.kind == PointerEventKind.up { root.soltou(); }
+        }
+        moved => { if self.pressed { root.andou(self.absolute-position.x - self.pressed-x + self.mouse-x + 6px); } }
+    }
+}
+
+export struct Traco { x: length, texto: string, alto: length }
+
+// Régua: medidas do papel, recuos (arraste) e tabulações (clique põe, arraste para fora tira).
+export component Regua inherits Rectangle {
+    in property <length> origem; // onde começa a área de texto
+    in property <length> util;
+    in property <[Traco]> tracos;
+    in property <length> primeira;
+    in property <length> esquerda;
+    in property <length> direita;
+    in property <[length]> tabs;
+    // o que: 0 primeira linha, 1 recuo esquerdo, 2 direito, 100+i tabulação
+    callback arrasta(int, length);
+    callback soltou();
+    callback nova-tab(length);
+    callback tira-tab(int);
+    height: 28px;
+    clip: true;
+    accessible-role: groupbox;
+    accessible-label: "Régua";
+    Rectangle { x: root.origem; y: 4px; width: root.util; height: 20px; background: Mk.surf2; border-radius: Mk.r-tag; }
+    TouchArea { x: root.origem; width: root.util; clicked => { root.nova-tab(self.mouse-x); } }
+    for t in root.tracos: Rectangle {
+        x: root.origem + t.x;
+        width: 1px;
+        if t.texto == "": Rectangle { width: 1px; height: t.alto; background: Mk.mute.with-alpha(0.6); }
+        if t.texto != "": Text { text: t.texto; font-size: 11px; color: Mk.mute; }
+    }
+    for p[i] in root.tabs: Rectangle {
+        x: root.origem + p - 6px;
+        y: 13px;
+        width: 12px;
+        height: 12px;
+        accessible-role: slider;
+        accessible-label: "Tabulação";
+        Path { viewbox-width: 12; viewbox-height: 12; width: 12px; height: 12px; commands: "M5 2 L7 2 L7 8 L11 8 L11 10 L5 10 Z"; fill: tt.has-hover || tt.pressed ? Mk.accent : Mk.ink; }
+        tt := TouchArea {
+            mouse-cursor: ew-resize;
+            moved => { if self.pressed && abs(self.mouse-y) < 40px { root.arrasta(100 + i, self.absolute-position.x - root.absolute-position.x - root.origem + self.mouse-x); } }
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.up { if abs(self.mouse-y) >= 40px { root.tira-tab(i); } else { root.soltou(); } }
+            }
+        }
+    }
+    Marcador { y: 0px; pos: root.origem + root.primeira; rotulo: "Recuo da primeira linha"; desenho: "M1 0 L11 0 L11 4 L6 9 L1 4 Z"; andou(x) => { root.arrasta(0, x - root.absolute-position.x - root.origem); } soltou => { root.soltou(); } }
+    Marcador { y: 19px; pos: root.origem + root.esquerda; rotulo: "Recuo à esquerda"; desenho: "M6 0 L11 5 L11 9 L1 9 L1 5 Z"; andou(x) => { root.arrasta(1, x - root.absolute-position.x - root.origem); } soltou => { root.soltou(); } }
+    Marcador { y: 19px; pos: root.origem + root.util - root.direita; rotulo: "Recuo à direita"; desenho: "M6 0 L11 5 L11 9 L1 9 L1 5 Z"; andou(x) => { root.arrasta(2, root.util - (x - root.absolute-position.x - root.origem)); } soltou => { root.soltou(); } }
+}

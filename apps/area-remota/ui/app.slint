@@ -1,0 +1,224 @@
+import { Mk, MkPaleta, MkTom, MkOpcao, MkBotao, MkSegmento, MkSelecao, MkSwitch, MkCheck, MkCampo, MkEtiqueta, MkNota, MkToast, MkDialogo, MkTema, MkFundo, MkItemLista, Ph } from "mk.slint";
+import { Casca, Pagina, Linha, Secao, Forma } from "casca.slint";
+export { Mk, MkPaleta, MkTom }
+
+export struct Op {
+    endereco: string, usuario: string, pedir: bool,
+    tela-cheia: bool, monitores-todos: bool, monitores: string, tamanho: int, largura: string, altura: string,
+    cores: int, barra: bool, barra-fixa: bool, ajuste: bool, dinamica: bool,
+    audio: int, microfone: bool, teclas: int,
+    impressoras: bool, clipboard: bool, cartoes: bool, webauthn: bool, portas: bool, local: bool, pos: bool,
+    cameras: bool, dispositivos: bool, video: bool, futuras: bool,
+    conexao: int, papel: bool, suavizar: bool, composicao: bool, arrastar: bool, animacoes: bool, temas: bool,
+    cache: bool, reconectar: bool, comprimir: bool,
+    autenticacao: int, admin: bool, programa: string, pasta: string,
+    gateway-modo: int, gateway: string, gateway-fora: bool, gateway-login: int, gateway-mesma: bool,
+}
+export struct Unidade { nome: string, marcada: bool }
+export struct Recente { endereco: string, usuario: string }
+
+export component App inherits Window {
+    title: "Área Remota";
+    icon: @image-url("../../../assets/icons/area-remota.png");
+    preferred-width: 920px;
+    preferred-height: 680px;
+    min-width: 380px;
+    min-height: 420px;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: Mk.base;
+
+    in-out property <int> pagina;
+    in-out property <Op> o;
+    in-out property <[Unidade]> unidades;
+    in property <[Recente]> recentes;
+    in property <[string]> tamanhos;
+    in property <string> arquivo;
+    in property <string> nota;
+    in property <string> credencial;
+    in property <bool> tem-credencial;
+    in property <string> erro;
+    in property <int> sessoes;
+    in property <string> estado;
+    in property <bool> teste;
+    in-out property <int> modo-especial; // 0 normal, 1 admin restrito, 2 guarda remota
+    in-out property <bool> publico;
+
+    in property <bool> aviso-visivel;
+    in property <bool> aviso-erro;
+    in property <string> aviso-titulo;
+    in property <string> aviso-texto;
+    in-out property <bool> pergunta;
+    in property <string> pergunta-titulo;
+    in property <string> pergunta-texto;
+    in property <string> pergunta-botao;
+    in property <bool> pergunta-perigo;
+
+    callback conectar();
+    callback respondido(bool);
+    callback editou();
+    callback usar-recente(int);
+    callback esquecer-recente(int);
+    callback esquecer-credencial();
+    callback abrir();
+    callback salvar();
+    callback salvar-como();
+    callback nova();
+    callback velocidade(int);
+
+    FocusScope {
+        capture-key-pressed(e) => {
+            if e.modifiers.control && !e.modifiers.alt {
+                if e.text == "o" { root.abrir(); return accept; }
+                if e.text == "s" { if e.modifiers.shift { root.salvar-como(); } else { root.salvar(); } return accept; }
+                if e.text == "n" { root.nova(); return accept; }
+                if e.text == Key.Return { root.conectar(); return accept; }
+            }
+            reject
+        }
+    Casca {
+        app: "Área Remota";
+        itens: [
+            { icone: Ph.desktop, texto: "Conectar" },
+            { icone: Ph.monitor, texto: "Exibição" },
+            { icone: Ph.usb, texto: "Recursos locais" },
+            { icone: Ph.gauge, texto: "Experiência" },
+            { icone: Ph.shield, texto: "Avançado" },
+            { icone: Ph.palette, texto: "Tema" },
+        ];
+        pagina <=> root.pagina;
+        modo: root.sessoes > 0 ? "SESSÃO" : "NORMAL";
+        contexto: root.arquivo == "" ? "conexão padrão" : root.arquivo;
+        estado: root.teste ? "teste: não conecta" : root.estado;
+        estado-tipo: root.teste ? "warn" : "ok";
+        fim: root.sessoes == 0 ? "" : root.sessoes == 1 ? "1 sessão" : root.sessoes + " sessões";
+
+        if root.pagina == 0: Pagina {
+            titulo: "Conectar";
+            MkCampo { rotulo: "Computador"; icone: Ph.desktop; dica-vazio: "Nome ou endereço, como 192.168.0.10"; erro: root.erro; texto <=> root.o.endereco; editado => { root.editou(); } aceito => { root.conectar(); } }
+            MkCampo { rotulo: "Usuário"; icone: Ph.user; dica-vazio: "Opcional: DOMÍNIO\\usuário"; texto <=> root.o.usuario; aceito => { root.conectar(); } }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                MkBotao { tipo: "pri"; tamanho: "g"; icone: Ph.play; texto: "Conectar"; clicked => { root.conectar(); } }
+            }
+            if root.tem-credencial: Linha {
+                icone: Ph.key; titulo: "O Windows guarda uma credencial para este computador"; descricao: root.credencial;
+                MkBotao { tipo: "sec"; texto: "Esquecer"; clicked => { root.esquecer-credencial(); } }
+            }
+            Linha {
+                icone: Ph.lock-simple; titulo: "Sempre pedir a senha"; descricao: "Quem pede é a janela do Windows; este app nunca vê a senha";
+                MkSwitch { ligado <=> root.o.pedir; }
+            }
+            if root.nota != "": MkNota { tipo: "warn"; titulo: root.nota; }
+            Secao { text: "Conexão"; }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                MkBotao { tipo: "sec"; icone: Ph.folder-open; texto: "Abrir"; clicked => { root.abrir(); } }
+                MkBotao { tipo: "sec"; icone: Ph.floppy-disk; texto: "Salvar"; clicked => { root.salvar(); } }
+                MkBotao { tipo: "gh"; icone: Ph.copy; dica: "Salvar como"; clicked => { root.salvar-como(); } }
+                MkBotao { tipo: "gh"; icone: Ph.file-plus; dica: "Nova conexão"; clicked => { root.nova(); } }
+            }
+            if root.recentes.length > 0: Secao { text: "Recentes"; }
+            for r[i] in root.recentes: HorizontalLayout {
+                spacing: 4px;
+                MkItemLista { icone: Ph.desktop; texto: r.endereco; subtitulo: r.usuario; clicked => { root.usar-recente(i); } }
+                VerticalLayout { alignment: center; horizontal-stretch: 0; MkBotao { tipo: "gh"; icone: Ph.x; dica: "Tirar dos recentes"; clicked => { root.esquecer-recente(i); } } }
+            }
+        }
+
+        if root.pagina == 1: Pagina {
+            titulo: "Exibição";
+            Linha { icone: Ph.arrows-out; titulo: "Tela cheia"; MkSwitch { ligado <=> root.o.tela-cheia; } }
+            if !root.o.tela-cheia: MkSelecao { rotulo: "Tamanho da janela"; opcoes: root.tamanhos; atual <=> root.o.tamanho; }
+            if !root.o.tela-cheia && root.o.tamanho == root.tamanhos.length - 1: HorizontalLayout {
+                spacing: 12px;
+                MkCampo { rotulo: "Largura"; texto <=> root.o.largura; }
+                MkCampo { rotulo: "Altura"; texto <=> root.o.altura; }
+            }
+            if root.o.tela-cheia: Linha { icone: Ph.monitor; titulo: "Usar todos os monitores"; MkSwitch { ligado <=> root.o.monitores-todos; } }
+            if root.o.tela-cheia && root.o.monitores-todos: MkCampo { rotulo: "Só estes monitores"; dica-vazio: "Todos. Exemplo: 0,1"; texto <=> root.o.monitores; }
+            Linha { icone: Ph.arrows-out-cardinal; titulo: "Mudar a resolução com a janela"; MkSwitch { ligado <=> root.o.dinamica; } }
+            Linha { icone: Ph.frame-corners; titulo: "Ajustar a imagem à janela"; descricao: "Encolhe ou estica em vez de mudar a resolução"; MkSwitch { ligado <=> root.o.ajuste; } }
+            MkSelecao { rotulo: "Cores"; opcoes: ["Qualidade máxima (32 bits)", "Cores reais (24 bits)", "Muitas cores (16 bits)", "Muitas cores (15 bits)"]; atual <=> root.o.cores; }
+            Secao { text: "Barra de conexão"; }
+            Linha { icone: Ph.app-window; titulo: "Mostrar a barra em tela cheia"; MkSwitch { ligado <=> root.o.barra; } }
+            if root.o.barra: Linha { icone: Ph.push-pin; titulo: "Manter a barra presa"; MkSwitch { ligado <=> root.o.barra-fixa; } }
+        }
+
+        if root.pagina == 2: Pagina {
+            titulo: "Recursos locais";
+            MkSelecao { rotulo: "Som do outro computador"; opcoes: ["Tocar neste computador", "Tocar no computador remoto", "Não tocar"]; atual <=> root.o.audio; }
+            MkSelecao { rotulo: "Atalhos do Windows (Alt Tab, tecla Windows)"; opcoes: ["Neste computador", "No computador remoto", "No remoto, só em tela cheia"]; atual <=> root.o.teclas; }
+            Secao { text: "O que o outro computador pode usar"; }
+            MkCheck { texto: "Área de transferência"; marcado <=> root.o.clipboard; }
+            MkCheck { texto: "Impressoras"; marcado <=> root.o.impressoras; }
+            MkCheck { texto: "Microfone"; marcado <=> root.o.microfone; }
+            MkCheck { texto: "Câmeras"; marcado <=> root.o.cameras; }
+            MkCheck { texto: "Cartões inteligentes"; marcado <=> root.o.cartoes; }
+            MkCheck { texto: "Localização"; marcado <=> root.o.local; }
+            MkCheck { texto: "Portas seriais"; marcado <=> root.o.portas; }
+            MkCheck { texto: "Outros aparelhos conectados"; marcado <=> root.o.dispositivos; }
+            MkCheck { texto: "Aparelhos de ponto de venda"; marcado <=> root.o.pos; }
+            Secao { text: "Unidades de disco"; }
+            for u[i] in root.unidades: MkCheck { texto: u.nome; marcado: u.marcada; mudou(v) => { root.unidades[i].marcada = v; } }
+            MkCheck { texto: "Unidades que eu conectar depois"; marcado <=> root.o.futuras; }
+        }
+
+        if root.pagina == 3: Pagina {
+            titulo: "Experiência";
+            MkSelecao {
+                rotulo: "Velocidade da conexão";
+                opcoes: ["Modem (56 kbps)", "Banda larga lenta (256 kbps a 2 Mbps)", "Satélite (2 a 16 Mbps)", "Banda larga rápida (2 a 10 Mbps)", "Rede remota (10 Mbps ou mais)", "Rede local (10 Mbps ou mais)", "Detectar sozinho"];
+                atual <=> root.o.conexao;
+                escolhido(i) => { root.velocidade(i); }
+            }
+            Secao { text: "Permitir"; }
+            MkCheck { texto: "Papel de parede"; marcado <=> root.o.papel; }
+            MkCheck { texto: "Letras suavizadas"; marcado <=> root.o.suavizar; }
+            MkCheck { texto: "Composição da área de trabalho"; marcado <=> root.o.composicao; }
+            MkCheck { texto: "Conteúdo da janela ao arrastar"; marcado <=> root.o.arrastar; }
+            MkCheck { texto: "Animações de menus e janelas"; marcado <=> root.o.animacoes; }
+            MkCheck { texto: "Estilos visuais"; marcado <=> root.o.temas; }
+            Secao { text: "Conexão"; }
+            Linha { icone: Ph.image; titulo: "Guardar imagens em disco"; descricao: "Fica mais rápido da próxima vez"; MkSwitch { ligado <=> root.o.cache; } }
+            Linha { icone: Ph.arrows-clockwise; titulo: "Reconectar se a conexão cair"; MkSwitch { ligado <=> root.o.reconectar; } }
+            Linha { icone: Ph.film-strip; titulo: "Reproduzir vídeo neste computador"; MkSwitch { ligado <=> root.o.video; } }
+            Linha { icone: Ph.file-zip; titulo: "Comprimir os dados"; MkSwitch { ligado <=> root.o.comprimir; } }
+        }
+
+        if root.pagina == 4: Pagina {
+            titulo: "Avançado";
+            MkSelecao { rotulo: "Se não der para confirmar quem é o outro computador"; opcoes: ["Conectar sem avisar", "Não conectar", "Avisar antes"]; atual <=> root.o.autenticacao; }
+            if root.o.autenticacao == 0: MkNota { tipo: "warn"; titulo: "Sem aviso, um computador falso pode se passar pelo certo"; }
+            Secao { text: "Gateway"; }
+            MkSelecao { opcoes: ["Detectar sozinho", "Usar este gateway", "Não usar gateway"]; atual <=> root.o.gateway-modo; }
+            if root.o.gateway-modo == 1: MkCampo { rotulo: "Servidor"; dica-vazio: "gateway.empresa.com"; texto <=> root.o.gateway; }
+            if root.o.gateway-modo == 1: MkSelecao { rotulo: "Entrar com"; opcoes: ["Escolher depois", "Senha", "Cartão inteligente ou Windows Hello"]; atual <=> root.o.gateway-login; }
+            if root.o.gateway-modo == 1: MkCheck { texto: "Não usar para endereços da rede local"; marcado <=> root.o.gateway-fora; }
+            if root.o.gateway-modo == 1: MkCheck { texto: "Usar a mesma credencial no computador"; marcado <=> root.o.gateway-mesma; }
+            Secao { text: "Sessão"; }
+            Linha { icone: Ph.wrench; titulo: "Sessão de administração"; descricao: "Entra sem gastar licença, para cuidar do servidor"; MkSwitch { ligado <=> root.o.admin; } }
+            Linha { icone: Ph.eye-slash; titulo: "Modo público"; descricao: "Não guarda credenciais nem imagens neste computador"; MkSwitch { ligado <=> root.publico; } }
+            MkSelecao { rotulo: "Proteção da credencial"; opcoes: ["Normal", "Administração restrita: a senha não vai", "Guarda remota: a senha não vai"]; atual <=> root.modo-especial; }
+            Secao { text: "Ao entrar"; }
+            MkCampo { rotulo: "Iniciar este programa"; dica-vazio: "Opcional"; texto <=> root.o.programa; }
+            if root.o.programa != "": MkCampo { rotulo: "Na pasta"; dica-vazio: "Opcional"; texto <=> root.o.pasta; }
+        }
+
+        if root.pagina == 5: MkTema { }
+    }
+    }
+
+    MkDialogo {
+        width: 100%; height: 100%;
+        aberto: root.pergunta;
+        titulo: root.pergunta-titulo;
+        texto: root.pergunta-texto;
+        confirmar: root.pergunta-botao;
+        perigo: root.pergunta-perigo;
+        confirmado => { root.pergunta = false; root.respondido(true); }
+        cancelado => { root.pergunta = false; root.respondido(false); }
+    }
+    MkToast { x: root.width - self.width - 16px; y: root.height - self.height - 48px; visivel: root.aviso-visivel; icone: root.aviso-erro ? Ph.warning-circle : Ph.check-circle; titulo: root.aviso-titulo; texto: root.aviso-texto; }
+}

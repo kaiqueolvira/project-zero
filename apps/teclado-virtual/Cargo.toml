@@ -1,0 +1,20 @@
+[package]
+name = "teclado-virtual"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+fluent.workspace = true
+slint.workspace = true
+windows.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+raw-window-handle = "0.6"
+# Emojis coloridos do painel: leitura da fonte do Windows e pintura das camadas de cor.
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
+ttf-parser = "0.25"
+
+[build-dependencies]
+build-support.workspace = true

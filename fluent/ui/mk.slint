@@ -1,0 +1,1475 @@
+// Maktub: "sóbrio na interface, vivo no fundo". Tokens, fontes, superfícies e componentes
+// compartilhados pelos apps. As cores vêm do motor de tema em Rust (fluent::tema), pela macro
+// `fluent::maktub!(ui)`, e são lidas só daqui. Medidas de references/componentes.md da skill.
+//
+// Fontes: Ubuntu Sans e Ubuntu Sans Mono (OFL) e Phosphor (MIT), embutidas no executável.
+
+import "fonts/UbuntuSans-Regular.ttf";
+import "fonts/UbuntuSans-Medium.ttf";
+import "fonts/UbuntuSans-SemiBold.ttf";
+import "fonts/UbuntuSans-Bold.ttf";
+import "fonts/UbuntuSansMono-Regular.ttf";
+import "fonts/UbuntuSansMono-SemiBold.ttf";
+import "fonts/UbuntuSansMono-Bold.ttf";
+import "fonts/Phosphor.ttf";
+import "fonts/Phosphor-Bold.ttf";
+import "fonts/Phosphor-Fill.ttf";
+import { Ph } from "phosphor.slint";
+
+export { Ph }
+
+export struct MkPaleta {
+    cabecalho: string,
+    id: string,
+    nome: string,
+    grupo: string,
+    escura: bool,
+    bg: color,
+    surf: color,
+    ink: color,
+    accent: color,
+    acc2: color,
+}
+
+export struct MkTom {
+    id: string,
+    nome: string,
+    cor: color,
+}
+
+export struct MkOpcao {
+    icone: string,
+    texto: string,
+}
+
+export global Mk {
+    // ---- os 14 tokens (padrão: Catppuccin Mocha com Sky, até o Rust mandar o tema de verdade)
+    in-out property <color> bg: #11111b;        // mk-ok: padrão antes do tema carregar
+    in-out property <color> surf: #181825;      // mk-ok
+    in-out property <color> surf2: #1e1e2e;     // mk-ok
+    in-out property <color> ink: #cdd6f4;       // mk-ok
+    in-out property <color> mute: #a6adc8;      // mk-ok
+    in-out property <color> accent: #89dceb;    // mk-ok
+    in-out property <color> on-accent: #1a1625; // mk-ok
+    in-out property <color> acc2: #f5c2e7;      // mk-ok
+    in-out property <color> acc3: #94e2d5;      // mk-ok
+    in-out property <color> base: #11111b;      // mk-ok
+    in-out property <color> line: #cdd6f417;    // mk-ok
+    in-out property <color> ok: #a6e3a1;        // mk-ok
+    in-out property <color> err: #f38ba8;       // mk-ok
+    in-out property <color> warn: #f9e2af;      // mk-ok
+    // ---- derivados, calculados em OKLCH no Rust
+    in-out property <color> acc-ink: #a5d9e5;   // mk-ok
+    in-out property <color> ok-ink: #b0dfb5;    // mk-ok
+    in-out property <color> err-ink: #e79fc0;   // mk-ok
+    in-out property <color> warn-ink: #eedfc4;  // mk-ok
+    in-out property <color> accent-borda: #7cc9d7; // mk-ok
+    in-out property <color> accent-texto: #9cdaea; // mk-ok
+
+    // ---- estado do tema e do sistema
+    in-out property <bool> escura: true;
+    in-out property <bool> solido: false;          // reduzir transparência: vidro vira sólido
+    in-out property <bool> sem-movimento: false;   // movimento reduzido: só fade de 150 ms
+    in-out property <bool> alto-contraste: false;  // sem CRT nem granulado
+    in-out property <bool> economia: false;
+    in-out property <string> fundo: "lava";        // em uso: lava | bolhas | crt
+    in-out property <image> parede;                // quadro do fundo vivo
+    in-out property <image> granulado;
+    in-out property <image> crt;                   // linhas claras do vidro
+    in-out property <image> lcd;                   // linhas escuras do fundo LCD
+
+    // ---- tela Tema
+    in-out property <[MkPaleta]> paletas;
+    in-out property <[MkTom]> tons;
+    in-out property <string> paleta-id: "auto";
+    in-out property <string> principal-id: "sys";
+    in-out property <string> fundo-escolhido: "lava";
+    in-out property <string> cor-fundo-id: "";
+    in-out property <bool> tem-cor-sistema: false;
+    callback escolher-paleta(string);
+    callback escolher-principal(string);
+    callback escolher-fundo(string);
+    callback escolher-cor-fundo(string);
+    callback restaurar();
+    pure callback validar-hex(string) -> string;
+
+    // ---- tipografia
+    out property <string> sans: "Ubuntu Sans";
+    out property <string> mono: "Ubuntu Sans Mono";
+    out property <string> icone: "Phosphor";
+    out property <string> icone-negrito: "Phosphor-Bold";
+    out property <string> icone-cheio: "Phosphor-Fill";
+
+    // ---- raios (G2) e espaços
+    out property <length> r-tag: 4px;
+    out property <length> r-s: 6px;
+    out property <length> r-m: 8px;
+    out property <length> r-l: 12px;
+
+    // ---- movimento: mola de 420 ms, ou só 150 ms com movimento reduzido
+    out property <duration> mola: sem-movimento ? 150ms : 420ms;
+    out property <duration> rapido: 150ms;
+    out property <duration> fluido: sem-movimento ? 150ms : 300ms;
+}
+
+// ============================================================ forma: canto contínuo (G2)
+
+// Retângulo com canto contínuo (G2, suavização 0,6). Pílulas e círculos viram cápsula e squircle
+// (raio limitado a meia altura ÷ 1,6). O traço fica todo por dentro.
+export component G2 inherits Path {
+    in property <length> raio: Mk.r-m;
+    in property <length> traco: 0px;
+    property <float> o: traco / 2px;
+    property <float> w: max(0, self.width / 1px - traco / 1px);
+    property <float> h: max(0, self.height / 1px - traco / 1px);
+    property <float> r: max(0, min(raio / 1px, min(w, h) / 2 / 1.6));
+    property <float> p: 1.6 * r;
+    property <float> a: 0.560053 * r;
+    property <float> ab: 0.840079 * r;
+    property <float> abc: 1.053991 * r;
+    property <float> bc: 0.493938 * r;
+    property <float> c: 0.213912 * r;
+    property <float> d: 0.108993 * r;
+    property <float> s: 0.437016 * r;
+    stroke-width: traco;
+    // Os comandos já estão em px (com meio traço de recuo): nada de esticar mantendo proporção.
+    fit: preserve;
+    viewbox-x: 0;
+    viewbox-y: 0;
+    viewbox-width: self.width / 1px;
+    viewbox-height: self.height / 1px;
+    commands: "M " + (o + w - p) + " " + o
+        + " c " + a + " 0 " + ab + " 0 " + abc + " " + d
+        + " a " + r + " " + r + " 0 0 1 " + s + " " + s
+        + " c " + d + " " + c + " " + d + " " + bc + " " + d + " " + abc
+        + " L " + (o + w) + " " + (o + h - p)
+        + " c 0 " + a + " 0 " + ab + " " + (-d) + " " + abc
+        + " a " + r + " " + r + " 0 0 1 " + (-s) + " " + s
+        + " c " + (-c) + " " + d + " " + (-bc) + " " + d + " " + (-abc) + " " + d
+        + " L " + (o + p) + " " + (o + h)
+        + " c " + (-a) + " 0 " + (-ab) + " 0 " + (-abc) + " " + (-d)
+        + " a " + r + " " + r + " 0 0 1 " + (-s) + " " + (-s)
+        + " c " + (-d) + " " + (-c) + " " + (-d) + " " + (-bc) + " " + (-d) + " " + (-abc)
+        + " L " + o + " " + (o + p)
+        + " c 0 " + (-a) + " 0 " + (-ab) + " " + d + " " + (-abc)
+        + " a " + r + " " + r + " 0 0 1 " + s + " " + (-s)
+        + " c " + c + " " + (-d) + " " + bc + " " + (-d) + " " + abc + " " + (-d) + " Z";
+}
+
+// Anel de vidro (hover e foco): contorno de 2 px a 2 px de distância + brilho de 28 px a 30%,
+// na cor do controle. Ponha dentro do controle, cobrindo-o.
+export component MkAnel inherits Rectangle {
+    in property <bool> ligado;
+    in property <color> cor: Mk.accent;
+    in property <length> raio: Mk.r-m;
+    opacity: ligado ? 1 : 0;
+    animate opacity { duration: Mk.rapido; }
+    Rectangle {
+        border-radius: root.raio;
+        drop-shadow-blur: 28px;
+        drop-shadow-color: root.cor.with-alpha(0.30);
+        background: #00000001; // mk-ok: o Slint só faz sombra com fundo
+    }
+    G2 {
+        x: -4px; y: -4px;
+        width: root.width + 8px;
+        height: root.height + 8px;
+        raio: root.raio + 4px;
+        traco: 2px;
+        stroke: root.cor;
+        fill: transparent;
+    }
+}
+
+// ============================================================ fundo vivo e superfícies
+
+// Fundo vivo (lava, bolhas ou LCD) com granulado. Vai atrás de tudo.
+export component MkFundo inherits Rectangle {
+    background: Mk.base;
+    clip: true;
+    Image {
+        width: 100%; height: 100%;
+        source: Mk.parede;
+        image-fit: cover;
+    }
+    if Mk.fundo == "crt": Image {
+        width: 100%; height: 100%;
+        source: Mk.lcd;
+        horizontal-tiling: repeat;
+        vertical-tiling: repeat;
+    }
+    if !Mk.alto-contraste: Image {
+        width: 100%; height: 100%;
+        source: Mk.granulado;
+        horizontal-tiling: repeat;
+        vertical-tiling: repeat;
+        opacity: 0.6;
+    }
+}
+
+// Vidro Terminal: superfície na opacidade da espessura (fino 80%, regular 88%, grosso 94%),
+// borda de 1 px na principal a 50%, brilho de 28 px na principal a 14% e linhas de CRT.
+// O desfoque vem do próprio fundo vivo, que já é desenhado borrado.
+export component MkVidro inherits Rectangle {
+    in property <int> espessura: 1; // 0 fino, 1 regular, 2 grosso
+    in property <length> raio: Mk.r-l;
+    in property <bool> brilho: true;
+    property <float> op: Mk.solido ? 1 : espessura == 0 ? 0.80 : espessura == 1 ? 0.88 : 0.94;
+    if brilho: Rectangle {
+        border-radius: root.raio;
+        drop-shadow-blur: 28px;
+        drop-shadow-color: Mk.accent.with-alpha(0.14);
+        background: #00000001; // mk-ok: o Slint só faz sombra com fundo
+    }
+    G2 {
+        raio: root.raio;
+        fill: Mk.surf.with-alpha(root.op);
+    }
+    if !Mk.alto-contraste && !Mk.solido: Rectangle {
+        border-radius: root.raio;
+        clip: true;
+        Image {
+            width: 100%; height: 100%;
+            source: Mk.crt;
+            horizontal-tiling: repeat;
+            vertical-tiling: repeat;
+        }
+    }
+    G2 {
+        raio: root.raio;
+        traco: 1px;
+        fill: transparent;
+        stroke: Mk.accent.with-alpha(0.5);
+    }
+    @children
+}
+
+// Superfície sólida (conteúdo, listas, cards, campos): superfície (ou superfície 2) com linha.
+export component MkSolido inherits Rectangle {
+    in property <length> raio: Mk.r-l;
+    in property <bool> nivel2: false;
+    in property <bool> borda: true;
+    G2 { raio: root.raio; fill: root.nivel2 ? Mk.surf2 : Mk.surf; }
+    if borda: G2 { raio: root.raio; traco: 1px; fill: transparent; stroke: Mk.line; }
+    @children
+}
+
+// Janela do app: fundo vivo atrás, janela de vidro grosso por cima (com uma margem pro fundo
+// aparecer). Dentro: barra lateral (sem fundo próprio), painel sólido e barra de status.
+export component MkJanela inherits Rectangle {
+    in property <length> margem: 8px;
+    background: Mk.base;
+    MkFundo { }
+    MkVidro {
+        x: root.margem; y: root.margem;
+        width: root.width - 2 * root.margem;
+        height: root.height - 2 * root.margem;
+        espessura: 2;
+        raio: Mk.r-l;
+        @children
+    }
+}
+
+// Painel de conteúdo sólido dentro da janela de vidro. Raio = raio da janela − vão.
+export component MkPainel inherits MkSolido {
+    in property <length> vao: 6px;
+    raio: Mk.r-l - vao;
+}
+
+// ============================================================ texto e ícone
+
+// Ícone Phosphor. `nome` é o caractere (use o global Ph: Ph.house). Peso: 0 regular, 1 negrito, 2 cheio.
+export component MkIcone inherits Text {
+    in property <string> nome;
+    in property <int> peso: 0;
+    text: nome;
+    font-family: peso == 2 ? Mk.icone-cheio : peso == 1 ? Mk.icone-negrito : Mk.icone;
+    font-size: 18px;
+    color: Mk.ink;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+    accessible-role: none;
+}
+
+export component MkTexto inherits Text {
+    font-family: Mk.sans;
+    font-size: 16px;
+    color: Mk.ink;
+    vertical-alignment: center;
+}
+
+export component MkTitulo inherits Text {
+    font-family: Mk.sans;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.28px;
+    color: Mk.ink;
+}
+
+export component MkSubtitulo inherits Text {
+    font-family: Mk.sans;
+    font-size: 18px;
+    font-weight: 500;
+    color: Mk.ink;
+}
+
+export component MkLegenda inherits Text {
+    font-family: Mk.sans;
+    font-size: 13px;
+    color: Mk.mute;
+    vertical-alignment: center;
+}
+
+export component MkMono inherits Text {
+    font-family: Mk.mono;
+    font-size: 14px;
+    color: Mk.ink;
+    vertical-alignment: center;
+}
+
+// Atalho de teclado: texto a 9%, canto 6, padding 4/6, Mono 12 suave.
+export component MkKbd inherits Rectangle {
+    in property <string> texto;
+    width: t.preferred-width + 12px;
+    height: 20px;
+    G2 { raio: Mk.r-s; fill: Mk.ink.with-alpha(0.09); }
+    t := Text { text: root.texto; font-family: Mk.mono; font-size: 12px; color: Mk.mute; vertical-alignment: center; horizontal-alignment: center; }
+}
+
+// Carregando: braile "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏" em Mono na principal.
+export component MkCarregando inherits Text {
+    in property <length> tamanho: 18px;
+    in property <color> cor: Mk.accent;
+    property <[string]> quadros: ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+    text: quadros[mod(floor(animation-tick() / 80ms), 10)];
+    font-family: Mk.mono;
+    font-size: tamanho;
+    color: cor;
+    vertical-alignment: center;
+    accessible-role: progress-indicator;
+    accessible-label: "Carregando";
+}
+
+// Dica (tooltip): fundo na cor do texto, texto na cor do fundo, 12 Medium, padding 5/8, canto 6.
+// Ponha dentro do controle, mostrando só no hover; aparece depois de 0,4 s.
+export component MkDica inherits Rectangle {
+    in property <string> texto;
+    property <bool> pronto: false;
+    Timer { interval: 400ms; running: !root.pronto; triggered => { root.pronto = true; } }
+    caixa := Rectangle {
+        width: t.preferred-width + 16px;
+        height: t.preferred-height + 10px;
+        x: (root.width - self.width) / 2;
+        y: root.height + 6px;
+        opacity: root.pronto ? 1 : 0;
+        animate opacity { duration: Mk.rapido; }
+        G2 { raio: Mk.r-s; fill: Mk.ink; }
+        t := Text { text: root.texto; font-family: Mk.sans; font-size: 12px; font-weight: 500; color: Mk.bg; horizontal-alignment: center; vertical-alignment: center; }
+    }
+}
+
+// ============================================================ botões
+
+// Botão do Maktub. tipo: "pri" (gel), "sec", "gh" (fantasma), "dng" (perigo), "glass".
+// tamanho: "p" (30), "m" (36), "g" (44). Sem texto vira botão de ícone quadrado.
+export component MkBotao inherits Rectangle {
+    in property <string> tipo: "sec";
+    in property <string> tamanho: "m";
+    in property <string> icone;
+    in property <string> texto;
+    in property <bool> enabled: true;
+    in property <bool> carregando: false;
+    in property <bool> ligado: false; // botão de alternar: ícone cheio + negrito
+    in property <string> dica;
+    out property <bool> has-hover: toque.has-hover;
+    callback clicked();
+
+    property <length> alt: tamanho == "p" ? 30px : tamanho == "g" ? 44px : 36px;
+    property <length> pad: tamanho == "p" ? 10px : tamanho == "g" ? 16px : 12px;
+    property <length> raio: tipo == "glass" ? Mk.r-l : tamanho == "p" ? Mk.r-s : Mk.r-m;
+    property <bool> so-icone: texto == "" && icone != "";
+    property <bool> apertado: toque.pressed && enabled;
+    property <bool> anel: enabled && (toque.has-hover || foco.has-focus);
+    property <color> fundo: tipo == "pri" ? Mk.accent
+        : tipo == "dng" ? Mk.err.with-alpha(toque.has-hover ? 0.28 : 0.18)
+        : tipo == "gh" ? (toque.has-hover ? Mk.accent.with-alpha(0.12) : transparent)
+        : tipo == "glass" ? (ligado ? Mk.accent.with-alpha(0.18) : Mk.surf.with-alpha(Mk.solido ? 1 : 0.88))
+        : ligado ? Mk.accent.with-alpha(0.18)
+        : Mk.ink.with-alpha(toque.has-hover ? 0.16 : 0.09);
+    property <color> frente: tipo == "pri" ? Mk.on-accent
+        : tipo == "dng" ? Mk.err-ink
+        : tipo == "gh" ? Mk.accent-texto
+        : Mk.ink;
+    property <color> cor-anel: tipo == "pri" || tipo == "gh" ? Mk.accent : tipo == "dng" ? Mk.err : Mk.ink;
+
+    height: alt;
+    width: so-icone ? alt : conteudo.preferred-width + 2 * pad;
+    accessible-role: button;
+    accessible-label: texto != "" ? texto : dica;
+    accessible-checked: ligado;
+    accessible-action-default => { if enabled { clicked(); } }
+    forward-focus: foco;
+
+    MkAnel { ligado: root.anel; cor: root.cor-anel; raio: root.raio; }
+
+    corpo := Rectangle {
+        opacity: root.enabled ? 1 : 0.45;
+        width: root.apertado ? root.width * 0.96 : root.width;
+        height: root.apertado ? root.height * 0.96 : root.height;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        animate width, height { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+
+        if root.tipo == "pri": Rectangle {
+            border-radius: root.raio;
+            drop-shadow-offset-y: 1px;
+            drop-shadow-blur: 3px;
+            drop-shadow-color: #00000024; // mk-ok: sombra curta do gel
+            background: #00000001; // mk-ok: o Slint só faz sombra com fundo
+        }
+        G2 { raio: root.raio; fill: root.fundo; animate fill { duration: Mk.rapido; } }
+        if root.tipo == "pri": Rectangle {
+            border-radius: root.raio;
+            clip: true;
+            // brilho do gel: branco 15% → 3% até a metade, some em 53%
+            Rectangle { background: @linear-gradient(180deg, #ffffff26 0%, #ffffff08 50%, #ffffff00 53%); } // mk-ok: brilho do gel
+            Rectangle { y: 0; height: 1px; x: root.raio / 2; width: parent.width - root.raio; background: #ffffff52; } // mk-ok: reflexo de 1 px
+        }
+        if root.tipo == "sec" && !root.ligado: Rectangle {
+            border-radius: root.raio;
+            clip: true;
+            Rectangle { y: 0; height: 1px; x: root.raio / 2; width: parent.width - root.raio; background: #ffffff14; } // mk-ok: brilho de dentro
+        }
+        if root.tipo == "pri": G2 { raio: root.raio; traco: 1px; fill: transparent; stroke: Mk.accent-borda; }
+        if root.tipo == "glass": G2 { raio: root.raio; traco: 1px; fill: transparent; stroke: Mk.accent.with-alpha(0.5); }
+
+        conteudo := HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+            if root.carregando: MkCarregando { tamanho: root.tamanho == "p" ? 14px : 16px; cor: root.frente; }
+            if root.icone != "" && !root.carregando: MkIcone {
+                nome: root.icone;
+                peso: root.ligado ? 2 : 0;
+                font-size: 18px;
+                color: root.frente;
+            }
+            if root.texto != "": Text {
+                text: root.texto;
+                font-family: Mk.sans;
+                font-size: root.tamanho == "p" ? 14px : root.tamanho == "g" ? 16px : 15px;
+                font-weight: root.ligado ? 700 : 500;
+                color: root.frente;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    toque := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+    foco := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    if root.dica != "" && toque.has-hover: MkDica { texto: root.dica; }
+}
+
+// ============================================================ escolha: segmento e abas
+
+// Grupo segmentado: trilho texto a 7%, padding 3, vão 2; o indicador (superfície 2 com linha e
+// sombra) desliza com a mola até o escolhido. Itens com ícone e/ou texto.
+export component MkSegmento inherits Rectangle {
+    in property <[MkOpcao]> opcoes;
+    in-out property <int> atual: 0;
+    in property <bool> enabled: true;
+    callback escolhido(int);
+    property <int> n: opcoes.length;
+    property <length> item-w: n > 0 ? (self.width - 6px - (n - 1) * 2px) / n : 0px;
+    property <length> raio: Mk.r-m;
+    height: 36px;
+    min-width: n * 72px;
+    accessible-role: tab-list;
+    G2 { raio: root.raio; fill: Mk.ink.with-alpha(root.enabled ? 0.07 : 0.03); }
+    if root.atual >= 0: Rectangle {
+        x: 3px + root.atual * (root.item-w + 2px);
+        y: 3px;
+        width: root.item-w;
+        height: root.height - 6px;
+        opacity: root.enabled ? 1 : 0.45;
+        animate x { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+        Rectangle { border-radius: root.raio - 3px; drop-shadow-offset-y: 1px; drop-shadow-blur: 3px; background: #00000001; drop-shadow-color: #0000002e; } // mk-ok: sombra do indicador
+        G2 { raio: root.raio - 3px; fill: Mk.surf2; }
+        G2 { raio: root.raio - 3px; traco: 1px; fill: transparent; stroke: Mk.line; }
+    }
+    for o[i] in root.opcoes: Rectangle {
+        x: 3px + i * (root.item-w + 2px);
+        y: 3px;
+        width: root.item-w;
+        height: root.height - 6px;
+        opacity: root.enabled ? 1 : 0.45;
+        accessible-role: tab;
+        accessible-label: o.texto;
+        accessible-checked: i == root.atual;
+        accessible-action-default => { root.atual = i; root.escolhido(i); }
+        MkAnel { ligado: f.has-focus; cor: Mk.ink; raio: root.raio - 3px; }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+            padding-left: 8px; padding-right: 8px;
+            if o.icone != "": MkIcone { nome: o.icone; peso: i == root.atual ? 2 : 0; font-size: 18px; color: i == root.atual ? Mk.ink : Mk.mute; }
+            if o.texto != "": Text {
+                text: o.texto;
+                font-family: Mk.sans;
+                font-size: 14px;
+                font-weight: i == root.atual ? 700 : 500;
+                color: i == root.atual ? Mk.ink : Mk.mute;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+        TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: pointer;
+            clicked => { root.atual = i; root.escolhido(i); }
+        }
+        f := FocusScope {
+            focus-on-click: false;
+            enabled: root.enabled;
+            key-pressed(e) => {
+                if e.text == Key.Return || e.text == " " { root.atual = i; root.escolhido(i); return accept; }
+                if e.text == Key.RightArrow && i + 1 < root.n { root.atual = i + 1; root.escolhido(i + 1); return accept; }
+                if e.text == Key.LeftArrow && i > 0 { root.atual = i - 1; root.escolhido(i - 1); return accept; }
+                reject
+            }
+        }
+    }
+}
+
+// Abas: 40 de altura, padding 0/12, vão 6, rótulo 15 Medium suave; ativa na cor do texto, ícone
+// cheio e negrito; traço de 2 na principal recuado 8 dos lados, deslizando com a mola.
+export component MkAbas inherits Rectangle {
+    in property <[MkOpcao]> opcoes;
+    in-out property <int> atual: 0;
+    callback escolhido(int);
+    property <int> n: opcoes.length;
+    property <length> item-w: n > 0 ? self.width / n : 0px;
+    height: 40px;
+    accessible-role: tab-list;
+    Rectangle { y: parent.height - 1px; height: 1px; background: Mk.line; }
+    for o[i] in root.opcoes: Rectangle {
+        x: i * root.item-w;
+        width: root.item-w;
+        accessible-role: tab;
+        accessible-label: o.texto;
+        accessible-checked: i == root.atual;
+        accessible-action-default => { root.atual = i; root.escolhido(i); }
+        MkAnel { ligado: f.has-focus; cor: Mk.ink; raio: Mk.r-s; }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 6px;
+            padding-left: 12px; padding-right: 12px;
+            if o.icone != "": MkIcone { nome: o.icone; peso: i == root.atual ? 2 : 0; color: i == root.atual ? Mk.ink : Mk.mute; }
+            Text {
+                text: o.texto;
+                font-family: Mk.sans;
+                font-size: 15px;
+                font-weight: i == root.atual ? 700 : 500;
+                color: i == root.atual ? Mk.ink : Mk.mute;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+        TouchArea { mouse-cursor: pointer; clicked => { root.atual = i; root.escolhido(i); } }
+        f := FocusScope {
+            focus-on-click: false;
+            key-pressed(e) => {
+                if e.text == Key.Return || e.text == " " { root.atual = i; root.escolhido(i); return accept; }
+                reject
+            }
+        }
+    }
+    Rectangle {
+        x: root.atual * root.item-w + 8px;
+        y: root.height - 2px;
+        width: root.item-w - 16px;
+        height: 2px;
+        background: Mk.accent;
+        animate x { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+    }
+}
+
+// ============================================================ listas e navegação
+
+// Item de lista / barra lateral: mínimo 44, padding 8/10, vão 12, canto 6, texto 15, ícone 20,
+// subtítulo 13 suave; hover texto a 7%; selecionado principal a 18% + negrito + ícone cheio.
+// O anel aparece só no foco do teclado.
+export component MkItemLista inherits Rectangle {
+    in property <string> icone;
+    in property <string> texto;
+    in property <string> subtitulo;
+    in property <string> contador;
+    in property <bool> selecionado;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: max(44px, l.preferred-height);
+    accessible-role: list-item;
+    accessible-label: texto;
+    accessible-checked: selecionado;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: f;
+    MkAnel { ligado: f.has-focus; cor: Mk.ink; raio: Mk.r-s; }
+    G2 {
+        raio: Mk.r-s;
+        fill: root.selecionado ? Mk.accent.with-alpha(0.18) : t.has-hover && root.enabled ? Mk.ink.with-alpha(0.07) : transparent;
+        animate fill { duration: Mk.rapido; }
+    }
+    l := HorizontalLayout {
+        opacity: root.enabled ? 1 : 0.45;
+        padding-left: 10px; padding-right: 10px; padding-top: 8px; padding-bottom: 8px;
+        spacing: 12px;
+        if root.icone != "": MkIcone { nome: root.icone; peso: root.selecionado ? 2 : 0; font-size: 20px; width: 20px; }
+        VerticalLayout {
+            alignment: center;
+            Text {
+                text: root.texto;
+                font-family: Mk.sans;
+                font-size: 15px;
+                font-weight: root.selecionado ? 700 : 400;
+                color: Mk.ink;
+                overflow: elide;
+            }
+            if root.subtitulo != "": Text { text: root.subtitulo; font-family: Mk.sans; font-size: 13px; color: Mk.mute; overflow: elide; }
+        }
+        if root.contador != "": Text { text: root.contador; font-family: Mk.mono; font-size: 13px; color: Mk.mute; vertical-alignment: center; }
+    }
+    t := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+    f := FocusScope {
+        focus-on-click: false;
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.clicked(); return accept; }
+            reject
+        }
+    }
+    @children
+}
+
+// Título de grupo na barra lateral / lista: 13 suave, padding 10/10/4.
+export component MkGrupo inherits Rectangle {
+    in property <string> texto;
+    height: 33px;
+    Text { x: 10px; y: 14px; text: root.texto; font-family: Mk.sans; font-size: 13px; color: Mk.mute; }
+}
+
+// Barra de rolagem fina de vidro sobre um Flickable: 6 px, puxador na cor do texto a 28%
+// (50% com o mouse em cima), trilho invisível. Use no lugar do ScrollView. O filho (um layout)
+// precisa de `width: parent.width` pra ocupar a largura toda.
+export component MkRolagem inherits Rectangle {
+    in-out property <length> viewport-y <=> f.content-y;
+    in-out property <length> viewport-height <=> f.content-height;
+    in-out property <length> viewport-width <=> f.content-width;
+    out property <length> visible-height: f.height;
+    property <bool> rola: f.content-height > f.height + 1px;
+    property <length> puxador-h: rola ? max(24px, f.height * f.height / f.content-height) : 0px;
+    property <length> pos: rola ? -f.content-y * (f.height - puxador-h) / (f.content-height - f.height) : 0px;
+    f := Flickable {
+        content-width: self.width;
+        @children
+    }
+    if root.rola: Rectangle {
+        x: root.width - 8px;
+        width: 8px;
+        y: root.pos;
+        height: root.puxador-h;
+        Rectangle {
+            x: 1px; width: 6px;
+            border-radius: 3px;
+            background: Mk.ink.with-alpha(arraste.has-hover || arraste.pressed ? 0.5 : 0.28);
+            animate background { duration: Mk.rapido; }
+        }
+        arraste := TouchArea {
+            property <length> inicio;
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.down { self.inicio = f.content-y; }
+            }
+            moved => {
+                if self.pressed {
+                    f.content-y = clamp(self.inicio - (self.mouse-y - self.pressed-y) * (f.content-height - f.height) / (f.height - root.puxador-h), f.height - f.content-height, 0px);
+                }
+            }
+        }
+    }
+}
+
+// ============================================================ campos
+
+// Campo de texto: rótulo 14 suave (vão 6), caixa de 44 em superfície 2 com borda na linha e
+// sombra de dentro, valor 16, ícone 18, padding 0/12. Erro: borda erro e mensagem 13 em erro.
+// Terminal: "$" na principal + Mono 16. Cursor: barra fina de 2 px.
+export component MkCampo inherits VerticalLayout {
+    in property <string> rotulo;
+    in property <string> icone;
+    in property <string> dica-vazio;
+    in property <string> erro;
+    in property <bool> terminal: false;
+    in property <bool> enabled: true;
+    in property <bool> senha: false;
+    in-out property <string> texto <=> entrada.text;
+    out property <bool> tem-foco: entrada.has-focus;
+    callback aceito(string);
+    callback editado(string);
+    public function focar() { entrada.focus(); }
+    public function selecionar-tudo() { entrada.select-all(); }
+    // Leva o cursor para o fim (use depois de trocar o texto pelo código).
+    public function cursor-no-fim() { entrada.set-selection-offsets(2147483647, 2147483647); }
+    spacing: 6px;
+    if root.rotulo != "": Text { opacity: root.enabled ? 1 : 0.5; text: root.rotulo; font-family: Mk.sans; font-size: 14px; color: Mk.mute; }
+    caixa := Rectangle {
+        opacity: root.enabled ? 1 : 0.5;
+        height: 44px;
+        MkAnel { ligado: entrada.has-focus || (toque.has-hover && root.enabled); cor: root.erro != "" ? Mk.err : Mk.accent; raio: Mk.r-m; }
+        G2 { raio: Mk.r-m; fill: Mk.surf2; }
+        Rectangle { border-radius: Mk.r-m; clip: true; Rectangle { y: 0; height: 2px; background: #0000001a; } } // mk-ok: sombra de dentro
+        G2 { raio: Mk.r-m; traco: 1px; fill: transparent; stroke: root.erro != "" ? Mk.err : Mk.line; }
+        toque := TouchArea { enabled: root.enabled; mouse-cursor: text; clicked => { entrada.focus(); } }
+        HorizontalLayout {
+            padding-left: 12px; padding-right: 12px;
+            spacing: 8px;
+            if root.terminal: Text { text: "$"; font-family: Mk.mono; font-size: 16px; font-weight: 500; color: Mk.accent; vertical-alignment: center; }
+            if root.icone != "" && !root.terminal: MkIcone { nome: root.icone; color: Mk.mute; }
+            Rectangle {
+                if entrada.text == "": Text {
+                    x: 0; width: parent.width; height: parent.height;
+                    text: root.dica-vazio;
+                    font-family: root.terminal ? Mk.mono : Mk.sans;
+                    font-size: 16px;
+                    color: Mk.mute;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                entrada := TextInput {
+                    x: 0; width: parent.width; height: parent.height;
+                    enabled: root.enabled;
+                    font-family: root.terminal ? Mk.mono : Mk.sans;
+                    font-size: 16px;
+                    color: Mk.ink;
+                    vertical-alignment: center;
+                    single-line: true;
+                    input-type: root.senha ? InputType.password : InputType.text;
+                    text-cursor-width: 2px;
+                    selection-background-color: Mk.accent.with-alpha(0.35);
+                    selection-foreground-color: Mk.ink;
+                    accessible-label: root.rotulo != "" ? root.rotulo : root.dica-vazio;
+                    accepted => { root.aceito(self.text); }
+                    edited => { root.editado(self.text); }
+                }
+            }
+        }
+    }
+    if root.erro != "": Text { text: root.erro; font-family: Mk.sans; font-size: 13px; color: Mk.err; }
+}
+
+// Seleção: rótulo 14 suave, caixa de 44, valor 16, seta em V suave; a lista abre em vidro regular.
+export component MkSelecao inherits VerticalLayout {
+    in property <string> rotulo;
+    in property <[string]> opcoes;
+    in-out property <int> atual: 0;
+    in property <bool> enabled: true;
+    callback escolhido(int, string);
+    spacing: 6px;
+    if root.rotulo != "": Text { opacity: root.enabled ? 1 : 0.45; text: root.rotulo; font-family: Mk.sans; font-size: 14px; color: Mk.mute; }
+    caixa := Rectangle {
+        opacity: root.enabled ? 1 : 0.45;
+        height: 44px;
+        accessible-role: combobox;
+        accessible-label: root.rotulo;
+        accessible-value: root.atual >= 0 && root.atual < root.opcoes.length ? root.opcoes[root.atual] : "";
+        MkAnel { ligado: root.enabled && (t.has-hover || f.has-focus); cor: Mk.accent; raio: Mk.r-m; }
+        G2 { raio: Mk.r-m; fill: Mk.surf2; }
+        G2 { raio: Mk.r-m; traco: 1px; fill: transparent; stroke: Mk.line; }
+        HorizontalLayout {
+            padding-left: 12px; padding-right: 12px; spacing: 8px;
+            Text {
+                text: root.atual >= 0 && root.atual < root.opcoes.length ? root.opcoes[root.atual] : "";
+                font-family: Mk.sans; font-size: 16px; color: Mk.ink; vertical-alignment: center; overflow: elide;
+            }
+            MkIcone { nome: Ph.caret-down; peso: 1; font-size: 14px; color: Mk.mute; width: 14px; }
+        }
+        t := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { lista.show(); } }
+        f := FocusScope {
+            focus-on-click: false;
+            enabled: root.enabled;
+            key-pressed(e) => {
+                if e.text == Key.Return || e.text == " " { lista.show(); return accept; }
+                if e.text == Key.DownArrow && root.atual + 1 < root.opcoes.length { root.atual += 1; root.escolhido(root.atual, root.opcoes[root.atual]); return accept; }
+                if e.text == Key.UpArrow && root.atual > 0 { root.atual -= 1; root.escolhido(root.atual, root.opcoes[root.atual]); return accept; }
+                reject
+            }
+        }
+        lista := PopupWindow {
+            x: 0; y: parent.height + 4px;
+            width: parent.width;
+            height: min(root.opcoes.length * 40px + 12px, 320px);
+            MkVidro {
+                espessura: 1;
+                raio: Mk.r-m + 6px;
+                MkRolagem {
+                    x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px;
+                    VerticalLayout {
+                        spacing: 2px;
+                        for o[i] in root.opcoes: MkItemLista {
+                            texto: o;
+                            selecionado: i == root.atual;
+                            height: 38px;
+                            clicked => { root.atual = i; root.escolhido(i, o); lista.close(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ============================================================ controles
+
+// Switch: trilho 48×28 (desligado texto a 16% com sombra de dentro, ligado principal);
+// bolinha 22 que anda 20 com a mola.
+export component MkSwitch inherits Rectangle {
+    in-out property <bool> ligado;
+    in property <string> texto;
+    in property <bool> enabled: true;
+    callback mudou(bool);
+    height: max(32px, l.preferred-height);
+    min-width: l.preferred-width;
+    accessible-role: switch;
+    accessible-label: texto;
+    accessible-checked: ligado;
+    accessible-action-default => { if enabled { ligado = !ligado; mudou(ligado); } }
+    forward-focus: f;
+    l := HorizontalLayout {
+        opacity: root.enabled ? 1 : 0.45;
+        spacing: 12px;
+        alignment: start;
+        trilho := Rectangle {
+            width: 48px; height: 28px;
+            y: (parent.height - self.height) / 2;
+            MkAnel { ligado: root.enabled && (t.has-hover || f.has-focus); cor: root.ligado ? Mk.accent : Mk.ink; raio: 14px; }
+            G2 { raio: 14px; fill: root.ligado ? Mk.accent : Mk.ink.with-alpha(0.16); animate fill { duration: Mk.rapido; } }
+            Rectangle {
+                width: 22px; height: 22px;
+                x: root.ligado ? 23px : 3px;
+                y: 3px;
+                animate x { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+                Rectangle { border-radius: 11px; drop-shadow-offset-y: 2px; drop-shadow-blur: 6px; background: #00000001; drop-shadow-color: #00000033; } // mk-ok: sombra da bolinha
+                G2 { raio: 11px; fill: root.ligado ? Mk.on-accent : Mk.mute; }
+            }
+        }
+        if root.texto != "": Text { text: root.texto; font-family: Mk.sans; font-size: 15px; color: Mk.ink; vertical-alignment: center; }
+    }
+    t := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.ligado = !root.ligado; root.mudou(root.ligado); } }
+    f := FocusScope {
+        focus-on-click: false;
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.ligado = !root.ligado; root.mudou(root.ligado); return accept; }
+            reject
+        }
+    }
+}
+
+// Checkbox (ou rádio, com `radio: true`): caixa 22, canto 4, borda texto a 34%; marcado na
+// principal com brilho por dentro e a marca nascendo do centro. Rótulo 15, vão 12, linha 32.
+export component MkCheck inherits Rectangle {
+    in-out property <bool> marcado;
+    in property <string> texto;
+    in property <bool> radio: false;
+    in property <bool> enabled: true;
+    in property <bool> erro: false;
+    callback mudou(bool);
+    height: max(32px, l.preferred-height);
+    min-width: l.preferred-width;
+    accessible-role: checkbox;
+    accessible-label: texto;
+    accessible-checked: marcado;
+    accessible-action-default => { if enabled { marcado = radio ? true : !marcado; mudou(marcado); } }
+    forward-focus: f;
+    l := HorizontalLayout {
+        opacity: root.enabled ? 1 : 0.45;
+        spacing: 12px;
+        alignment: start;
+        Rectangle {
+            width: 22px; height: 22px;
+            y: (parent.height - self.height) / 2;
+            MkAnel { ligado: root.enabled && (t.has-hover || f.has-focus); cor: root.erro ? Mk.err : Mk.accent; raio: root.radio ? 11px : Mk.r-tag; }
+            G2 { raio: root.radio ? 11px : Mk.r-tag; fill: root.marcado ? Mk.accent : transparent; animate fill { duration: Mk.rapido; } }
+            if root.marcado: Rectangle { border-radius: root.radio ? 11px : Mk.r-tag; clip: true; Rectangle { y: 0; height: 1px; background: #ffffff88; } } // mk-ok: brilho de dentro
+            if !root.marcado: G2 { raio: root.radio ? 11px : Mk.r-tag; traco: 1.5px; fill: transparent; stroke: root.erro ? Mk.err : Mk.ink.with-alpha(0.34); }
+            if !root.radio: MkIcone {
+                nome: Ph.check;
+                peso: 1;
+                color: Mk.on-accent;
+                font-size: root.marcado ? 15px : 0px;
+                animate font-size { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+            }
+            if root.radio: Rectangle {
+                width: root.marcado ? 8px : 0px; height: self.width;
+                x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+                animate width { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+                G2 { raio: 4px; fill: Mk.on-accent; }
+            }
+        }
+        if root.texto != "": Text { text: root.texto; font-family: Mk.sans; font-size: 15px; color: Mk.ink; vertical-alignment: center; }
+    }
+    t := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.marcado = root.radio ? true : !root.marcado; root.mudou(root.marcado); } }
+    f := FocusScope {
+        focus-on-click: false;
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if e.text == " " || e.text == Key.Return { root.marcado = root.radio ? true : !root.marcado; root.mudou(root.marcado); return accept; }
+            reject
+        }
+    }
+}
+
+// Slider em blocos de terminal: trilho de 36 com blocos de 10 (vão 3), cheio na principal até o
+// valor e vazio texto a 12%; puxador barra de 3×44 na cor do texto com brilho na principal.
+// Em cima, "› Nome" e o valor em Mono 14 Medium na principal (use `nome: ""` pra esconder).
+export component MkSlider inherits VerticalLayout {
+    in property <string> nome;
+    in property <string> valor-texto;
+    in property <float> minimo: 0;
+    in property <float> maximo: 100;
+    in-out property <float> valor: 50;
+    in property <bool> enabled: true;
+    callback mudou(float);
+    callback soltou(float);
+    property <float> frac: maximo > minimo ? clamp((valor - minimo) / (maximo - minimo), 0, 1) : 0;
+    spacing: 6px;
+    if root.nome != "": HorizontalLayout {
+        opacity: root.enabled ? 1 : 0.45;
+        Text { text: "› " + root.nome; font-family: Mk.mono; font-size: 14px; font-weight: 500; color: Mk.ink; }
+        Rectangle { }
+        Text { text: root.valor-texto; font-family: Mk.mono; font-size: 14px; font-weight: 500; color: Mk.accent; }
+    }
+    trilho := Rectangle {
+        opacity: root.enabled ? 1 : 0.45;
+        height: 44px;
+        accessible-role: slider;
+        accessible-label: root.nome;
+        accessible-value: root.valor-texto;
+        accessible-value-minimum: root.minimo;
+        accessible-value-maximum: root.maximo;
+        property <int> nblocos: max(1, floor((self.width / 1px + 3) / 13));
+        property <length> bw: (self.width - (nblocos - 1) * 3px) / nblocos;
+        MkAnel { ligado: root.enabled && f.has-focus; cor: Mk.accent; raio: Mk.r-tag; }
+        for b in trilho.nblocos: Rectangle {
+            x: b * (trilho.bw + 3px);
+            y: 4px;
+            width: trilho.bw;
+            height: 36px;
+            border-radius: 2px;
+            background: (b + 0.5) / trilho.nblocos <= root.frac ? Mk.accent : Mk.ink.with-alpha(0.12);
+        }
+        Rectangle {
+            x: clamp(root.frac * trilho.width - 1.5px, 0px, trilho.width - 3px);
+            width: 3px;
+            height: 44px;
+            background: Mk.ink;
+            drop-shadow-blur: 12px;
+            drop-shadow-color: Mk.accent.with-alpha(0.7);
+        }
+        toque := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: pointer;
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.up { root.soltou(root.valor); }
+            }
+            moved => {
+                if self.pressed {
+                    root.valor = root.minimo + clamp(self.mouse-x / trilho.width, 0, 1) * (root.maximo - root.minimo);
+                    root.mudou(root.valor);
+                }
+            }
+            clicked => {
+                root.valor = root.minimo + clamp(self.mouse-x / trilho.width, 0, 1) * (root.maximo - root.minimo);
+                root.mudou(root.valor);
+                root.soltou(root.valor);
+            }
+        }
+        f := FocusScope {
+            focus-on-click: false;
+            enabled: root.enabled;
+            key-pressed(e) => {
+                if e.text == Key.RightArrow || e.text == Key.UpArrow {
+                    root.valor = min(root.maximo, root.valor + (root.maximo - root.minimo) / 20);
+                    root.mudou(root.valor); root.soltou(root.valor);
+                    return accept;
+                }
+                if e.text == Key.LeftArrow || e.text == Key.DownArrow {
+                    root.valor = max(root.minimo, root.valor - (root.maximo - root.minimo) / 20);
+                    root.mudou(root.valor); root.soltou(root.valor);
+                    return accept;
+                }
+                reject
+            }
+        }
+    }
+}
+
+// ============================================================ etiqueta, nota, progresso
+
+// Etiqueta Mono: 22 de altura, padding 0/7, vão 5, canto 4, Mono 11 600 maiúsculas com 0,06 em;
+// fundo na cor a 12%, texto na cor misturada 72% com o texto. tipo: acc | ok | err | warn | "".
+export component MkEtiqueta inherits Rectangle {
+    in property <string> tipo;
+    in property <string> icone;
+    in property <string> texto;
+    property <color> cor: tipo == "acc" ? Mk.accent : tipo == "ok" ? Mk.ok : tipo == "err" ? Mk.err : tipo == "warn" ? Mk.warn : Mk.ink;
+    property <color> frente: tipo == "acc" ? Mk.acc-ink : tipo == "ok" ? Mk.ok-ink : tipo == "err" ? Mk.err-ink : tipo == "warn" ? Mk.warn-ink : Mk.ink;
+    height: 22px;
+    width: l.preferred-width + 14px;
+    G2 { raio: Mk.r-tag; fill: root.cor.with-alpha(root.tipo == "" ? 0.08 : 0.12); }
+    l := HorizontalLayout {
+        x: 7px;
+        spacing: 5px;
+        if root.icone != "": MkIcone { nome: root.icone; peso: 1; font-size: 13px; color: root.frente; }
+        Text {
+            text: root.texto.to-uppercase();
+            font-family: Mk.mono;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.66px;
+            color: root.frente;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Borda tracejada de 1 px (Slint não tem traço tracejado: são traços de 4 com vão de 3).
+component Tracejado inherits Rectangle {
+    in property <color> cor;
+    property <int> nx: max(0, floor((self.width / 1px - 8) / 7));
+    property <int> ny: max(0, floor((self.height / 1px - 8) / 7));
+    for i in nx: Rectangle { x: 4px + i * 7px; y: 0; width: 4px; height: 1px; background: root.cor; }
+    for i in nx: Rectangle { x: 4px + i * 7px; y: root.height - 1px; width: 4px; height: 1px; background: root.cor; }
+    for i in ny: Rectangle { y: 4px + i * 7px; x: 0; width: 1px; height: 4px; background: root.cor; }
+    for i in ny: Rectangle { y: 4px + i * 7px; x: root.width - 1px; width: 1px; height: 4px; background: root.cor; }
+}
+
+// Nota e alerta (caixa Terminal): borda tracejada de 1 px, fundo quase sem cor, canto 4.
+// Nota (tipo ""): Mono, começa com "›" na principal. Alerta (ok | err | warn): ícone do estado e
+// título em Mono. Sem barra na esquerda, sem faixa no topo.
+export component MkNota inherits Rectangle {
+    in property <string> tipo;
+    in property <string> titulo;
+    in property <string> texto;
+    in property <bool> fechar: false;
+    callback fechado();
+    property <color> cor: tipo == "ok" ? Mk.ok : tipo == "err" ? Mk.err : tipo == "warn" ? Mk.warn : Mk.accent;
+    property <string> icone: tipo == "ok" ? Ph.check-circle : tipo == "err" ? Ph.x-circle : tipo == "warn" ? Ph.warning : "";
+    min-height: l.preferred-height;
+    G2 { raio: Mk.r-tag; fill: Mk.surf2; }
+    G2 { raio: Mk.r-tag; fill: Mk.ink.with-alpha(0.04); }
+    Tracejado { cor: root.cor.with-alpha(root.tipo == "" ? 0.55 : 0.60); }
+    l := HorizontalLayout {
+        padding-left: 14px; padding-right: 14px; padding-top: 12px; padding-bottom: 12px;
+        spacing: 12px;
+        if root.tipo == "": Text { text: "›"; font-family: Mk.mono; font-size: 14px; font-weight: 700; color: Mk.accent; vertical-alignment: top; horizontal-stretch: 0; }
+        if root.icone != "": MkIcone { nome: root.icone; font-size: 20px; color: root.cor; vertical-alignment: top; width: 20px; horizontal-stretch: 0; }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+            if root.titulo != "": Text { text: root.titulo; font-family: Mk.mono; font-size: 14px; font-weight: 500; color: Mk.ink; wrap: word-wrap; }
+            if root.texto != "": Text {
+                text: root.texto;
+                font-family: root.tipo == "" ? Mk.mono : Mk.sans;
+                font-size: 14px;
+                color: root.tipo == "" ? Mk.ink : Mk.mute;
+                wrap: word-wrap;
+            }
+        }
+        if root.fechar: MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.x; dica: "Fechar"; horizontal-stretch: 0; clicked => { root.fechado(); } }
+    }
+}
+
+// Progresso em blocos: nome 14 e "██████░░░░ 62%" em Mono 13 suave em cima (vão 6); 20 blocos de
+// 14 de altura, vão 2, canto 2, cheios na principal com brilho por dentro, vazios texto a 12%.
+export component MkProgresso inherits VerticalLayout {
+    in property <string> nome;
+    in property <float> valor; // 0..1
+    in property <bool> simples: false; // 10 blocos de 10, sem cabeçalho
+    property <int> n: simples ? 10 : 20;
+    property <string> barra: (valor >= 0.1 ? "█" : "░") + (valor >= 0.2 ? "█" : "░") + (valor >= 0.3 ? "█" : "░") + (valor >= 0.4 ? "█" : "░") + (valor >= 0.5 ? "█" : "░")
+        + (valor >= 0.6 ? "█" : "░") + (valor >= 0.7 ? "█" : "░") + (valor >= 0.8 ? "█" : "░") + (valor >= 0.9 ? "█" : "░") + (valor >= 1.0 ? "█" : "░");
+    spacing: 6px;
+    accessible-role: progress-indicator;
+    accessible-value: round(valor * 100) + "%";
+    if !root.simples: HorizontalLayout {
+        Text { text: root.nome; font-family: Mk.sans; font-size: 14px; color: Mk.ink; }
+        Rectangle { }
+        Text { text: root.barra + " " + round(root.valor * 100) + "%"; font-family: Mk.mono; font-size: 13px; color: Mk.mute; }
+    }
+    blocos := Rectangle {
+        height: root.simples ? 10px : 14px;
+        property <length> bw: (self.width - (root.n - 1) * 2px) / root.n;
+        for b in root.n: Rectangle {
+            x: b * (blocos.bw + 2px);
+            width: blocos.bw;
+            border-radius: 2px;
+            background: (b + 1) / root.n <= root.valor + 0.0001 ? Mk.accent : Mk.ink.with-alpha(0.12);
+            if (b + 1) / root.n <= root.valor + 0.0001: Rectangle { y: 0; height: 1px; border-radius: 1px; background: #ffffff59; } // mk-ok: brilho de dentro
+        }
+    }
+}
+
+// ============================================================ barra de status, toast, diálogo
+
+// Barra de status estilo vim: 26 de altura, um pouco mais clara que o fundo, linha em cima,
+// Mono 12 suave. NORMAL em bloco na principal, contexto em pílula a 8%, estado e extras.
+export component MkBarraStatus inherits Rectangle {
+    in property <string> modo: "NORMAL";
+    in property <string> contexto;
+    in property <string> estado;
+    in property <string> estado-tipo: "ok"; // ok | warn | err | ""
+    in property <[string]> extras;
+    in property <string> fim;
+    height: 26px;
+    background: Mk.ink.with-alpha(0.04);
+    Rectangle { y: 0; height: 1px; background: Mk.line; }
+    HorizontalLayout {
+        padding-left: 4px; padding-right: 4px;
+        padding-top: 3px; padding-bottom: 3px;
+        spacing: 6px;
+        Rectangle {
+            width: m.preferred-width + 14px;
+            border-radius: 3px;
+            background: Mk.accent;
+            m := Text { text: root.modo; font-family: Mk.mono; font-size: 12px; font-weight: 500; color: Mk.on-accent; vertical-alignment: center; horizontal-alignment: center; }
+        }
+        if root.contexto != "": Rectangle {
+            max-width: c.preferred-width + 14px;
+            min-width: min(c.preferred-width + 14px, 48px);
+            horizontal-stretch: 100;
+            border-radius: 3px;
+            background: Mk.ink.with-alpha(0.08);
+            c := Text { width: parent.width - 14px; text: root.contexto; font-family: Mk.mono; font-size: 12px; color: Mk.ink; vertical-alignment: center; horizontal-alignment: center; overflow: elide; }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        if root.estado != "": Text {
+            text: "● " + root.estado;
+            font-family: Mk.mono; font-size: 12px;
+            color: root.estado-tipo == "ok" ? Mk.ok-ink : root.estado-tipo == "warn" ? Mk.warn-ink : root.estado-tipo == "err" ? Mk.err-ink : Mk.mute;
+            vertical-alignment: center;
+        }
+        for x in root.extras: Text { text: x; font-family: Mk.mono; font-size: 12px; color: Mk.mute; vertical-alignment: center; }
+        if root.fim != "": Rectangle {
+            width: e.preferred-width + 14px;
+            border-radius: 3px;
+            background: Mk.ink.with-alpha(0.08);
+            e := Text { text: root.fim; font-family: Mk.mono; font-size: 12px; color: Mk.ink; vertical-alignment: center; horizontal-alignment: center; }
+        }
+    }
+}
+
+// Toast: vidro fino, canto 8, padding 10/12/10/10, vão 10; ícone 22 na cor do texto; título 15 e
+// linha 13 suave; entra subindo com a mola. Posicione embaixo, no centro.
+export component MkToast inherits Rectangle {
+    in property <bool> visivel;
+    in property <string> icone: Ph.check-circle;
+    in property <string> titulo;
+    in property <string> texto;
+    width: min(l.preferred-width, 420px);
+    height: l.preferred-height;
+    opacity: visivel ? 1 : 0;
+    animate opacity { duration: Mk.fluido; }
+    accessible-role: text;
+    accessible-label: titulo + " " + texto;
+    Rectangle {
+        y: root.visivel || Mk.sem-movimento ? 0px : 16px;
+        animate y { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+        MkVidro { espessura: 0; raio: Mk.r-m; }
+        l := HorizontalLayout {
+            padding-left: 10px; padding-right: 12px; padding-top: 10px; padding-bottom: 10px;
+            spacing: 10px;
+            MkIcone { nome: root.icone; font-size: 22px; }
+            VerticalLayout {
+                alignment: center;
+                Text { text: root.titulo; font-family: Mk.sans; font-size: 15px; font-weight: 500; color: Mk.ink; wrap: word-wrap; }
+                if root.texto != "": Text { text: root.texto; font-family: Mk.sans; font-size: 13px; color: Mk.mute; wrap: word-wrap; }
+            }
+        }
+    }
+}
+
+// Diálogo: fundo de trás escuro a 50%, vidro regular, canto 12, até 440 de largura; corpo com
+// padding 20, título 20 SemiBold, texto 15 suave; botões à direita com vão 8; abre saltando.
+export component MkDialogo inherits Rectangle {
+    in property <bool> aberto;
+    in property <string> titulo;
+    in property <string> texto;
+    in property <string> confirmar: "OK";
+    in property <string> cancelar: "Cancelar";
+    in property <bool> perigo: false;
+    callback confirmado();
+    callback cancelado();
+    // Depois de fechar: o app devolve o foco a quem ouve os atalhos dele.
+    callback fechou();
+    // Ponha false quando o próprio diálogo já leva o foco para um campo.
+    in property <bool> focar-ao-abrir: true;
+    public function focar() { teclas.focus(); }
+    changed aberto => {
+        if root.aberto { if root.focar-ao-abrir { teclas.focus(); } } else { root.fechou(); }
+    }
+    visible: aberto || caixa.opacity > 0;
+    background: #00000080; // mk-ok: véu de trás do diálogo
+    opacity: aberto ? 1 : 0;
+    animate opacity { duration: Mk.rapido; }
+    TouchArea { clicked => { root.cancelado(); } }
+    // O Tab anda só dentro do diálogo: as duas pontas devolvem o foco para o começo.
+    antes := FocusScope { width: 0; height: 0; enabled: root.aberto; focus-on-click: false; changed has-focus => { if self.has-focus { teclas.focus(); } } }
+    teclas := FocusScope {
+        focus-on-click: false;
+        enabled: root.aberto;
+        key-pressed(e) => {
+            if !root.aberto { return reject; }
+            if e.text == Key.Escape { root.cancelado(); return accept; }
+            // Enter confirma, menos no que não tem volta: aí é preciso ir até o botão.
+            // A tecla segurada desde antes de abrir não conta.
+            if e.text == Key.Return { if !e.repeat && !root.perigo { root.confirmado(); } return accept; }
+            reject
+        }
+        caixa := Rectangle {
+            width: min(440px, root.width - 32px);
+            height: corpo.preferred-height;
+            x: (root.width - self.width) / 2;
+            y: (root.height - self.height) / 2 + (root.aberto || Mk.sem-movimento ? 0px : 24px);
+            opacity: root.aberto ? 1 : 0;
+            animate y { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+            animate opacity { duration: Mk.rapido; }
+            accessible-role: groupbox;
+            accessible-label: root.titulo;
+            TouchArea { }
+            MkVidro { espessura: 1; raio: Mk.r-l; }
+            corpo := VerticalLayout {
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 8px;
+                    Text { text: root.titulo; font-family: Mk.sans; font-size: 20px; font-weight: 600; color: Mk.ink; wrap: word-wrap; }
+                    if root.texto != "": Text { text: root.texto; font-family: Mk.sans; font-size: 15px; color: Mk.mute; wrap: word-wrap; }
+                    @children
+                }
+                HorizontalLayout {
+                    padding-left: 20px; padding-right: 20px; padding-top: 16px; padding-bottom: 20px;
+                    spacing: 8px;
+                    alignment: end;
+                    if root.cancelar != "": MkBotao { tipo: "sec"; texto: root.cancelar; clicked => { root.cancelado(); } }
+                    MkBotao { tipo: root.perigo ? "dng" : "pri"; texto: root.confirmar; clicked => { root.confirmado(); } }
+                }
+            }
+        }
+    }
+    depois := FocusScope { width: 0; height: 0; enabled: root.aberto; focus-on-click: false; changed has-focus => { if self.has-focus { teclas.focus(); } } }
+}
+
+// ============================================================ tela Tema
+
+component Amostra inherits Rectangle {
+    in property <color> cor;
+    in property <bool> escolhida;
+    in property <string> nome;
+    callback clicked();
+    width: 32px; height: 32px;
+    accessible-role: button;
+    accessible-label: nome;
+    accessible-checked: escolhida;
+    accessible-action-default => { root.clicked(); }
+    MkAnel { ligado: root.escolhida || t.has-hover || f.has-focus; cor: root.cor; raio: 16px; }
+    G2 { raio: 16px; fill: root.cor; }
+    if root.escolhida: MkIcone { nome: Ph.check; peso: 1; font-size: 16px; color: Mk.escura ? #1a1625 : #ffffff; } // mk-ok: marca sobre a amostra
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.clicked(); return accept; }
+            reject
+        }
+    }
+    if t.has-hover: MkDica { texto: root.nome; }
+}
+
+component SecaoTema inherits VerticalLayout {
+    in property <string> icone;
+    in property <string> titulo;
+    in property <string> descricao;
+    spacing: 10px;
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        MkIcone { nome: root.icone; font-size: 22px; }
+        Text { text: root.titulo; font-family: Mk.sans; font-size: 18px; font-weight: 500; color: Mk.ink; vertical-alignment: center; }
+    }
+    if root.descricao != "": Text { text: root.descricao; font-family: Mk.sans; font-size: 14px; color: Mk.mute; wrap: word-wrap; }
+    @children
+}
+
+// A tela Tema: paleta (Automático + 19), cor principal (sistema + 14 tons + livre), fundo vivo
+// (lava, bolhas, LCD), cor do fundo e Restaurar. Vale pra todos os apps ao mesmo tempo.
+export component MkTema inherits Rectangle {
+    property <string> hex-principal: Mk.principal-id != "sys" && Mk.validar-hex(Mk.principal-id) != "" ? Mk.principal-id : "";
+    MkRolagem {
+        VerticalLayout {
+            width: parent.width;
+            padding: 24px;
+            spacing: 28px;
+
+            VerticalLayout {
+                spacing: 4px;
+                MkTitulo { text: "Tema"; }
+                Text { text: "Vale para todos os Apps Limpos e muda na hora."; font-family: Mk.sans; font-size: 15px; color: Mk.mute; wrap: word-wrap; }
+            }
+
+            SecaoTema {
+                icone: Ph.palette;
+                titulo: "Paleta";
+                descricao: "Automático segue o Windows: Catppuccin Mocha no escuro, Latte no claro.";
+                MkSolido {
+                    raio: Mk.r-l;
+                    height: lista-paletas.preferred-height;
+                    lista-paletas := VerticalLayout {
+                        padding: 6px;
+                        spacing: 2px;
+                        MkItemLista {
+                            icone: Ph.circle-half;
+                            texto: "Automático";
+                            subtitulo: Mk.escura ? "Agora: Catppuccin Mocha" : "Agora: Catppuccin Latte";
+                            selecionado: Mk.paleta-id == "auto";
+                            clicked => { Mk.escolher-paleta("auto"); }
+                        }
+                        for p in Mk.paletas: VerticalLayout {
+                            if p.cabecalho != "": MkGrupo { texto: p.cabecalho; }
+                            MkItemLista {
+                                texto: p.nome;
+                                subtitulo: p.escura ? "Escura" : "Clara";
+                                selecionado: Mk.paleta-id == p.id;
+                                clicked => { Mk.escolher-paleta(p.id); }
+                                Rectangle {
+                                    x: parent.width - 96px;
+                                    y: (parent.height - 24px) / 2;
+                                    width: 84px; height: 24px;
+                                    G2 { raio: Mk.r-s; fill: p.bg; }
+                                    G2 { raio: Mk.r-s; traco: 1px; fill: transparent; stroke: Mk.line; }
+                                    Rectangle { x: 8px; y: 8px; width: 28px; height: 8px; border-radius: 2px; background: p.ink; }
+                                    Rectangle { x: 44px; y: 6px; width: 12px; height: 12px; border-radius: 4px; background: p.accent; }
+                                    Rectangle { x: 62px; y: 6px; width: 12px; height: 12px; border-radius: 4px; background: p.acc2; }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            SecaoTema {
+                icone: Ph.drop;
+                titulo: "Cor principal";
+                descricao: Mk.tem-cor-sistema ? "A cor do sistema é ajustada pra ficar legível em qualquer paleta." : "Sem cor do sistema, o padrão é o Sky.";
+                amostras := Rectangle {
+                    property <int> n: Mk.tons.length + 1;
+                    property <int> colunas: max(1, floor((self.width / 1px + 8) / 44));
+                    height: ceil(n / colunas) * 44px;
+                    Rectangle {
+                        x: 0; y: 6px; width: 32px; height: 32px;
+                        MkBotao {
+                            x: 0; y: 0; width: 32px; height: 32px;
+                            tipo: Mk.principal-id == "sys" ? "pri" : "sec";
+                            tamanho: "p";
+                            icone: Ph.desktop;
+                            dica: Mk.tem-cor-sistema ? "Cor do sistema" : "Padrão (Sky)";
+                            ligado: Mk.principal-id == "sys";
+                            clicked => { Mk.escolher-principal("sys"); }
+                        }
+                    }
+                    for t[i] in Mk.tons: Amostra {
+                        x: mod(i + 1, amostras.colunas) * 44px;
+                        y: 6px + floor((i + 1) / amostras.colunas) * 44px;
+                        cor: t.cor;
+                        nome: t.nome;
+                        escolhida: Mk.principal-id == t.id;
+                        clicked => { Mk.escolher-principal(t.id); }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    campo-principal := MkCampo {
+                        width: 220px;
+                        rotulo: "Qualquer cor";
+                        terminal: true;
+                        dica-vazio: "#RRGGBB";
+                        texto: root.hex-principal;
+                        erro: self.texto != "" && Mk.validar-hex(self.texto) == "" ? "Use #RRGGBB" : "";
+                        aceito(v) => { if Mk.validar-hex(v) != "" { Mk.escolher-principal(Mk.validar-hex(v)); } }
+                    }
+                    VerticalLayout {
+                        alignment: end;
+                        MkBotao {
+                            tipo: "sec";
+                            texto: "Usar";
+                            enabled: Mk.validar-hex(campo-principal.texto) != "";
+                            clicked => { Mk.escolher-principal(Mk.validar-hex(campo-principal.texto)); }
+                        }
+                    }
+                }
+            }
+
+            SecaoTema {
+                icone: Ph.waves;
+                titulo: "Fundo vivo";
+                descricao: "O que mexe atrás do vidro. O LCD não anima.";
+                MkSegmento {
+                    max-width: 360px;
+                    opcoes: [{ icone: Ph.drop-half, texto: "Lava" }, { icone: Ph.circles-three, texto: "Bolhas" }, { icone: Ph.monitor, texto: "LCD" }];
+                    atual: Mk.fundo-escolhido == "bolhas" ? 1 : Mk.fundo-escolhido == "crt" ? 2 : 0;
+                    escolhido(i) => { Mk.escolher-fundo(i == 1 ? "bolhas" : i == 2 ? "crt" : "lava"); }
+                }
+                if Mk.economia: MkNota { texto: "Modo economia ligado: o fundo fica no LCD até a bateria voltar."; }
+            }
+
+            SecaoTema {
+                icone: Ph.paint-bucket;
+                titulo: "Cor do fundo";
+                MkSegmento {
+                    max-width: 420px;
+                    opcoes: [{ icone: "", texto: "Igual à principal" }, { icone: "", texto: "Do sistema" }, { icone: "", texto: "Outra" }];
+                    atual: Mk.cor-fundo-id == "" ? 0 : Mk.cor-fundo-id == "sys" ? 1 : 2;
+                    escolhido(i) => {
+                        if i == 0 { Mk.escolher-cor-fundo(""); }
+                        if i == 1 { Mk.escolher-cor-fundo("sys"); }
+                        if i == 2 && Mk.validar-hex(campo-fundo.texto) != "" { Mk.escolher-cor-fundo(Mk.validar-hex(campo-fundo.texto)); }
+                    }
+                }
+                campo-fundo := MkCampo {
+                    width: 220px;
+                    terminal: true;
+                    dica-vazio: "#RRGGBB";
+                    texto: Mk.cor-fundo-id != "" && Mk.cor-fundo-id != "sys" ? Mk.cor-fundo-id : "";
+                    erro: self.texto != "" && Mk.validar-hex(self.texto) == "" ? "Use #RRGGBB" : "";
+                    aceito(v) => { if Mk.validar-hex(v) != "" { Mk.escolher-cor-fundo(Mk.validar-hex(v)); } }
+                }
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                MkBotao { tipo: "sec"; icone: Ph.arrow-counter-clockwise; texto: "Restaurar o padrão"; clicked => { Mk.restaurar(); } }
+            }
+        }
+    }
+}

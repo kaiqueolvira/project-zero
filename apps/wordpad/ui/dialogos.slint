@@ -1,0 +1,138 @@
+import { Mk, Ph, G2, MkDialogo, MkCampo, MkSelecao, MkSegmento, MkOpcao, MkSwitch, MkCheck, MkBotao, MkRolagem, MkItemLista, MkLegenda } from "mk.slint";
+
+component Par inherits HorizontalLayout { spacing: 10px; }
+component Erro inherits Text { font-size: 14px; color: Mk.err-ink; wrap: word-wrap; }
+
+// Pergunta com até três respostas: 0 cancelar, 1 confirmar, 2 a do meio.
+export component Pergunta inherits MkDialogo {
+    in property <string> meio;
+    callback resposta(int);
+    confirmado => { root.resposta(1); }
+    cancelado => { root.resposta(0); }
+    if root.meio != "": HorizontalLayout { alignment: end; padding-top: 6px; MkBotao { tipo: "gh"; texto: root.meio; clicked => { root.resposta(2); } } }
+}
+
+export component Paragrafo inherits MkDialogo {
+    in-out property <string> esq;
+    in-out property <string> dir;
+    in-out property <string> primeira;
+    in-out property <string> antes;
+    in-out property <string> depois;
+    in-out property <string> linha;
+    in-out property <int> alinha;
+    in property <string> erro;
+    in property <string> unidade;
+    titulo: "Parágrafo";
+    MkLegenda { text: "Recuos em " + root.unidade; }
+    Par {
+        MkCampo { rotulo: "Esquerda"; texto <=> root.esq; }
+        MkCampo { rotulo: "Direita"; texto <=> root.dir; }
+        MkCampo { rotulo: "Primeira linha"; texto <=> root.primeira; }
+    }
+    Par {
+        MkCampo { rotulo: "Antes (pt)"; texto <=> root.antes; }
+        MkCampo { rotulo: "Depois (pt)"; texto <=> root.depois; }
+        MkCampo { rotulo: "Entre linhas"; texto <=> root.linha; }
+    }
+    HorizontalLayout {
+        alignment: start;
+        padding-top: 6px;
+        MkSegmento { opcoes: [{ icone: Ph.text-align-left, texto: "" }, { icone: Ph.text-align-center, texto: "" }, { icone: Ph.text-align-right, texto: "" }, { icone: Ph.text-align-justify, texto: "" }]; atual <=> root.alinha; }
+    }
+    if root.erro != "": Erro { text: root.erro; }
+}
+
+export component Tabs inherits MkDialogo {
+    in property <[string]> lista;
+    in property <string> unidade;
+    in property <string> erro;
+    in-out property <string> nova;
+    callback por(string);
+    callback tirar(int);
+    callback limpar();
+    titulo: "Tabulações";
+    confirmar: "Fechar";
+    cancelar: "";
+    Par {
+        MkCampo { dica-vazio: "Posição em " + root.unidade; texto <=> root.nova; erro: root.erro; aceito(t) => { root.por(t); } }
+        VerticalLayout { alignment: start; padding-top: 4px; MkBotao { texto: "Pôr"; clicked => { root.por(root.nova); } } }
+    }
+    MkRolagem {
+        height: 160px;
+        VerticalLayout {
+            alignment: start;
+            for t[i] in root.lista: HorizontalLayout {
+                height: 36px;
+                Text { text: t; font-size: 15px; color: Mk.ink; vertical-alignment: center; horizontal-stretch: 1; }
+                VerticalLayout { alignment: center; MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.x; dica: "Tirar"; clicked => { root.tirar(i); } } }
+            }
+            if root.lista.length == 0: Text { text: "Nenhuma tabulação neste parágrafo."; font-size: 14px; color: Mk.mute; height: 36px; vertical-alignment: center; }
+        }
+    }
+    HorizontalLayout { alignment: start; MkBotao { tipo: "gh"; texto: "Tirar todas"; enabled: root.lista.length > 0; clicked => { root.limpar(); } } }
+}
+
+export component Data inherits MkDialogo {
+    in property <[string]> lista;
+    in-out property <int> atual;
+    titulo: "Data e hora";
+    confirmar: "Inserir";
+    MkRolagem {
+        height: 240px;
+        VerticalLayout {
+            alignment: start;
+            for t[i] in root.lista: MkItemLista { texto: t; selecionado: i == root.atual; clicked => { root.atual = i; } }
+        }
+    }
+}
+
+export component Figura inherits MkDialogo {
+    in-out property <string> largura;
+    in-out property <string> altura;
+    in-out property <bool> travar: true;
+    in property <string> unidade;
+    in property <string> erro;
+    callback mudou-largura(string);
+    callback mudou-altura(string);
+    titulo: "Tamanho da figura";
+    Par {
+        MkCampo { rotulo: "Largura (" + root.unidade + ")"; texto <=> root.largura; editado(t) => { root.mudou-largura(t); } }
+        MkCampo { rotulo: "Altura (" + root.unidade + ")"; texto <=> root.altura; editado(t) => { root.mudou-altura(t); } }
+    }
+    HorizontalLayout { alignment: start; MkCheck { texto: "Manter proporção"; marcado <=> root.travar; } }
+    if root.erro != "": Erro { text: root.erro; }
+}
+
+export component Papel inherits MkDialogo {
+    in property <[string]> tamanhos;
+    in-out property <int> tamanho;
+    in-out property <int> orientacao;
+    in-out property <string> esq;
+    in-out property <string> dir;
+    in-out property <string> cima;
+    in-out property <string> baixo;
+    in-out property <bool> numerar;
+    in property <string> unidade;
+    in property <string> erro;
+    titulo: "Configurar página";
+    Par {
+        MkSelecao { rotulo: "Papel"; opcoes: root.tamanhos; atual <=> root.tamanho; }
+        VerticalLayout {
+            spacing: 6px;
+            alignment: start;
+            Text { text: "Orientação"; font-size: 14px; color: Mk.mute; }
+            MkSegmento { opcoes: [{ icone: "", texto: "Retrato" }, { icone: "", texto: "Paisagem" }]; atual <=> root.orientacao; }
+        }
+    }
+    MkLegenda { text: "Margens em " + root.unidade; }
+    Par {
+        MkCampo { rotulo: "Esquerda"; texto <=> root.esq; }
+        MkCampo { rotulo: "Direita"; texto <=> root.dir; }
+    }
+    Par {
+        MkCampo { rotulo: "Superior"; texto <=> root.cima; }
+        MkCampo { rotulo: "Inferior"; texto <=> root.baixo; }
+    }
+    HorizontalLayout { alignment: start; padding-top: 4px; MkCheck { texto: "Imprimir números de página"; marcado <=> root.numerar; } }
+    if root.erro != "": Erro { text: root.erro; }
+}

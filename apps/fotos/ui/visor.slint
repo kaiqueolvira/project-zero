@@ -1,0 +1,204 @@
+// Uma foto na tela: palco com zoom, barra de ações, informações e tira de miniaturas.
+import { Mk, Ph, G2, MkAnel, MkIcone, MkJanela, MkPainel, MkSolido, MkVidro, MkRolagem, MkCarregando, MkNota } from "mk.slint";
+import { Est, Mini, InfoUi } from "est.slint";
+import { Botao, Deslize } from "pecas.slint";
+
+// Botão da barra, centralizado na altura.
+component B inherits VerticalLayout {
+    in property <string> icone;
+    in property <string> dica;
+    in property <string> cmd;
+    in property <bool> enabled: true;
+    in property <bool> ligado;
+    alignment: center;
+    horizontal-stretch: 0;
+    Botao { icone: root.icone; dica: root.dica; enabled: root.enabled; ligado: root.ligado; clicked => { Est.comando(root.cmd); } }
+}
+
+export component Palco inherits Rectangle {
+    clip: true;
+    accessible-role: image;
+    accessible-label: Est.video ? "Vídeo " + Est.nome : "Foto " + Est.nome;
+    changed width => { Est.palco(self.width, self.height); }
+    changed height => { Est.palco(self.width, self.height); }
+    init => { Est.palco(self.width, self.height); }
+    if Est.tem-foto: Image { x: Est.f-x; y: Est.f-y; width: Est.f-w; height: Est.f-h; source: Est.foto; image-fit: fill; }
+    if Est.tem-foto && Est.tem-nitida: Image { x: Est.n-x; y: Est.n-y; width: Est.n-w; height: Est.n-h; source: Est.nitida; image-fit: fill; }
+    t := TouchArea {
+        mouse-cursor: Est.arrastavel ? (self.pressed ? grabbing : grab) : default;
+        pointer-event(e) => {
+            if e.button == PointerEventButton.right {
+                if e.kind == PointerEventKind.up && !Est.slides { Est.direito-foto(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); }
+            } else if e.kind != PointerEventKind.move {
+                Est.arrasta(e.kind == PointerEventKind.down ? 0 : 2, self.mouse-x, self.mouse-y);
+            }
+        }
+        moved => { Est.arrasta(1, self.mouse-x, self.mouse-y); }
+        double-clicked => { Est.duplo(self.mouse-x, self.mouse-y); }
+        scroll-event(e) => { Est.roda(e.delta-y, e.modifiers.control, self.mouse-x, self.mouse-y); accept }
+    }
+    if Est.abrindo && !Est.tem-foto: MkCarregando { tamanho: 28px; }
+    if Est.erro != "": Rectangle {
+        width: min(460px, parent.width - 32px);
+        height: n.preferred-height;
+        n := MkNota { width: parent.width; tipo: "err"; titulo: "Não deu para abrir"; texto: Est.erro; }
+    }
+    if Est.video && !Est.slides: Botao { tipo: "pri"; tamanho: "g"; icone: Ph.play; texto: root.width > 380px ? "Abrir no Media Player" : "Abrir"; clicked => { Est.comando("abrir-video"); } }
+    // Setas dos lados, só com o ponteiro por perto.
+    if Est.tem-ant && t.has-hover && t.mouse-x < 110px: Botao { x: 10px; y: (parent.height - self.height) / 2; tipo: "glass"; tamanho: "g"; icone: Ph.caret-left; dica: "Anterior"; clicked => { Est.comando("anterior"); } }
+    if Est.tem-prox && t.has-hover && t.mouse-x > root.width - 110px: Botao { x: parent.width - self.width - 10px; y: (parent.height - self.height) / 2; tipo: "glass"; tamanho: "g"; icone: Ph.caret-right; dica: "Próxima"; clicked => { Est.comando("proxima"); } }
+    out property <bool> mexeu: t.has-hover;
+    out property <length> mx: t.mouse-x;
+    out property <length> my: t.mouse-y;
+}
+
+component ItemTira inherits Rectangle {
+    in property <Mini> m;
+    width: 60px;
+    height: 52px;
+    accessible-role: list-item;
+    accessible-label: m.nome;
+    accessible-checked: m.atual;
+    accessible-action-default => { Est.ir(m.pos); }
+    Rectangle {
+        border-radius: Mk.r-s;
+        clip: true;
+        background: Mk.ink.with-alpha(0.07);
+        if root.m.tem: Image { width: 100%; height: 100%; source: root.m.foto; image-fit: cover; }
+        if !root.m.tem: MkIcone { width: 100%; height: 100%; nome: root.m.video ? Ph.film-strip : Ph.image; color: Mk.mute; }
+        if root.m.video && root.m.tem: MkIcone { x: 4px; y: parent.height - 20px; width: 16px; height: 16px; nome: Ph.play; peso: 2; font-size: 12px; color: white; } // mk-ok: marca sobre a foto
+        if t.has-hover && !root.m.atual: Rectangle { background: Mk.base.with-alpha(0.25); }
+    }
+    if root.m.atual: G2 { raio: Mk.r-s; traco: 3px; fill: transparent; stroke: Mk.accent; }
+    t := TouchArea { mouse-cursor: pointer; clicked => { Est.ir(root.m.pos); } }
+}
+
+component Info inherits MkPainel {
+    MkRolagem {
+        VerticalLayout {
+            width: parent.width;
+            padding: 16px;
+            spacing: 14px;
+            alignment: start;
+            HorizontalLayout {
+                Text { text: "Informações"; font-family: Mk.sans; font-size: 18px; font-weight: 600; color: Mk.ink; vertical-alignment: center; horizontal-stretch: 1; }
+                Botao { tamanho: "p"; icone: Ph.x; dica: "Fechar"; clicked => { Est.comando("info"); } }
+            }
+            for i in Est.info: HorizontalLayout {
+                spacing: 12px;
+                MkIcone { nome: i.icone; font-size: 20px; width: 20px; color: Mk.mute; vertical-alignment: top; horizontal-stretch: 0; }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    Text { text: i.nome; font-family: Mk.sans; font-size: 13px; color: Mk.mute; }
+                    Text { text: i.valor; font-family: Mk.sans; font-size: 15px; color: Mk.ink; wrap: char-wrap; }
+                }
+            }
+        }
+    }
+}
+
+export component Visor inherits Rectangle {
+    property <bool> larga: self.width >= 720px;
+    property <bool> media: self.width >= 520px;
+    property <bool> alta: self.height >= 480px;
+    if !Est.cheia: MkJanela {
+        VerticalLayout {
+            padding: 6px;
+            spacing: 6px;
+            HorizontalLayout {
+                height: 40px;
+                spacing: 2px;
+                B { icone: Ph.arrow-left; dica: "Voltar à galeria (Esc)"; cmd: "voltar"; }
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    padding-left: 6px;
+                    Text { text: Est.nome; font-family: Mk.sans; font-size: 15px; font-weight: 600; color: Mk.ink; overflow: elide; min-width: 40px; }
+                    if Est.posicao != "": Text { text: Est.posicao; font-family: Mk.mono; font-size: 12px; color: Mk.mute; overflow: elide; }
+                }
+                VerticalLayout { alignment: center; horizontal-stretch: 0; Botao { tipo: "sec"; icone: Ph.pencil-simple; texto: root.larga ? "Editar" : ""; dica: "Editar (Ctrl+E)"; enabled: Est.tem-foto && !Est.video && Est.erro == ""; clicked => { Est.comando("editar"); } } }
+                if root.media: B { icone: Ph.arrow-clockwise; dica: "Girar (Ctrl+R)"; cmd: "girar"; enabled: Est.tem-foto && !Est.video; }
+                B { icone: Ph.heart; dica: Est.favorita ? "Tirar dos favoritos" : "Favoritar"; cmd: "favorito"; ligado: Est.favorita; enabled: Est.nome != ""; }
+                if root.media: B { icone: Ph.info; dica: "Informações (Alt+Enter)"; cmd: "info"; ligado: Est.ver-info; }
+                if root.larga: B { icone: Ph.printer; dica: "Imprimir (Ctrl+P)"; cmd: "imprimir"; enabled: Est.tem-foto && !Est.video; }
+                if root.larga: B { icone: Ph.share-network; dica: "Compartilhar"; cmd: "compartilhar"; enabled: Est.nome != ""; }
+                if root.media: B { icone: Ph.trash; dica: "Mandar para a Lixeira (Del)"; cmd: "lixeira"; enabled: Est.nome != ""; }
+                VerticalLayout { alignment: center; horizontal-stretch: 0; Botao { icone: Ph.dots-three; dica: "Mais"; clicked => { Est.comando("menu-foto:" + self.absolute-position.x / 1px + ":" + (self.absolute-position.y / 1px + 40)); } } }
+            }
+            if Est.girada: MkSolido {
+                nivel2: true;
+                raio: Mk.r-m;
+                height: 48px;
+                HorizontalLayout {
+                    padding-left: 14px; padding-right: 8px;
+                    spacing: 6px;
+                    Text { text: root.larga ? "Girada só na tela. O arquivo não mudou." : "Girada só na tela"; font-family: Mk.sans; font-size: 14px; color: Mk.ink; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                    VerticalLayout { alignment: center; Botao { tipo: "sec"; tamanho: "p"; texto: root.media ? "Salvar uma cópia" : "Cópia"; clicked => { Est.comando("salvar-copia"); } } }
+                    VerticalLayout { alignment: center; Botao { tamanho: "p"; texto: "Salvar por cima"; clicked => { Est.comando("por-cima"); } } }
+                }
+            }
+            HorizontalLayout {
+                vertical-stretch: 1;
+                spacing: 6px;
+                MkPainel {
+                    horizontal-stretch: 1;
+                    Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; border-radius: 5px; clip: true; Palco { } }
+                    // Em janela estreita o painel fica por cima da foto.
+                    if Est.ver-info && !root.larga: Info { x: parent.width - self.width; width: min(300px, parent.width); height: parent.height; }
+                }
+                if Est.ver-info && root.larga: Info { width: 280px; }
+            }
+            if Est.ver-tira && root.alta && Est.tira.length > 1: Rectangle {
+                height: 54px;
+                clip: true;
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 5px;
+                    for m in Est.tira: VerticalLayout { alignment: center; ItemTira { m: m; } }
+                }
+            }
+            HorizontalLayout {
+                height: 34px;
+                spacing: 2px;
+                VerticalLayout { alignment: center; Botao { tamanho: "p"; icone: Ph.film-strip; dica: "Tira de miniaturas (F)"; ligado: Est.ver-tira; clicked => { Est.comando("tira"); } } }
+                if root.larga: Text { text: Est.tam-saida; font-family: Mk.mono; font-size: 12px; color: Mk.mute; vertical-alignment: center; overflow: elide; }
+                Rectangle { horizontal-stretch: 1; }
+                if root.media: VerticalLayout { alignment: center; Botao { tamanho: "p"; icone: Ph.slideshow; dica: "Apresentação (F5)"; clicked => { Est.comando("slides"); } } }
+                VerticalLayout { alignment: center; Botao { tamanho: "p"; icone: Est.ajustada ? Ph.number-square-one : Ph.frame-corners; dica: Est.ajustada ? "Tamanho real (Ctrl+1)" : "Ajustar à janela (Ctrl+0)"; enabled: Est.tem-foto; clicked => { Est.comando(Est.ajustada ? "zoom-100" : "zoom-ajustar"); } } }
+                VerticalLayout { alignment: center; Botao { tamanho: "p"; icone: Ph.magnifying-glass-minus; dica: "Diminuir o zoom (Ctrl+-)"; enabled: Est.tem-foto; clicked => { Est.comando("zoom-"); } } }
+                if root.media: VerticalLayout { alignment: center; width: 130px; Deslize { dica: "Zoom"; valor-texto: Est.zoom; valor: Est.zoom-pos; mudou(v, fim) => { Est.zoom-para(v); } } }
+                VerticalLayout { alignment: center; Botao { tamanho: "p"; icone: Ph.magnifying-glass-plus; dica: "Aumentar o zoom (Ctrl++)"; enabled: Est.tem-foto; clicked => { Est.comando("zoom+"); } } }
+                Text { width: 48px; text: Est.zoom; font-family: Mk.mono; font-size: 13px; color: Mk.ink; vertical-alignment: center; horizontal-alignment: right; }
+                VerticalLayout { alignment: center; Botao { tamanho: "p"; icone: Ph.corners-out; dica: "Tela cheia (F11)"; clicked => { Est.comando("cheia"); } } }
+            }
+        }
+    }
+    if Est.cheia: Rectangle {
+        background: black; // mk-ok: tela cheia para ver a foto, como no original
+        p := Palco { }
+        property <bool> perto: (p.mexeu && (p.my < 90px || p.my > p.height - 110px)) || barra.has-hover;
+        // Os controles só aparecem com o ponteiro perto da borda.
+        Rectangle {
+            y: parent.perto ? parent.height - 74px : parent.height;
+            height: 74px;
+            animate y { duration: Mk.fluido; easing: ease-out; }
+            barra := TouchArea { }
+            MkVidro {
+                width: min(l.preferred-width + 16px, parent.width - 16px);
+                height: 52px;
+                x: (parent.width - self.width) / 2;
+                y: 8px;
+                l := HorizontalLayout {
+                    padding: 8px;
+                    spacing: 4px;
+                    B { icone: Ph.caret-left; dica: "Anterior"; cmd: "anterior"; }
+                    if Est.slides: B { icone: Est.pausada ? Ph.play : Ph.pause; dica: Est.pausada ? "Continuar (Espaço)" : "Pausar (Espaço)"; cmd: "slides-pausa"; }
+                    B { icone: Ph.caret-right; dica: "Próxima"; cmd: "proxima"; }
+                    if Est.slides: VerticalLayout { alignment: center; Botao { icone: Ph.timer; dica: "Tempo e ordem"; clicked => { Est.comando("menu-slides:" + self.absolute-position.x / 1px + ":" + (self.absolute-position.y / 1px - 330)); } } }
+                    if !Est.slides: B { icone: Ph.slideshow; dica: "Apresentação (F5)"; cmd: "slides"; }
+                    B { icone: Ph.corners-in; dica: "Sair (Esc)"; cmd: "sair-cheia"; }
+                }
+            }
+        }
+    }
+}

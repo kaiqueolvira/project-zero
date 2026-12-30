@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<g data-color="silver" data-material="chrome"><path fill-rule="nonzero" d="M108 186H148A4 4 0 0 1 152 190V216A4 4 0 0 1 148 220H108A4 4 0 0 1 104 216V190A4 4 0 0 1 108 186ZM79 212H177A11 11 0 0 1 188 223V223A11 11 0 0 1 177 234H79A11 11 0 0 1 68 223V223A11 11 0 0 1 79 212Z"/></g>
+<g data-color="graphite" data-material="gloss"><path fill-rule="evenodd" d="M40 28H216A26 26 0 0 1 242 54V168A26 26 0 0 1 216 194H40A26 26 0 0 1 14 168V54A26 26 0 0 1 40 28Z"/></g>
+<g data-color="sapphire" data-material="gloss"><path fill-rule="evenodd" d="M44 46H212A12 12 0 0 1 224 58V164A12 12 0 0 1 212 176H44A12 12 0 0 1 32 164V58A12 12 0 0 1 44 46Z"/></g>
+<g data-color="#FFFFFF" data-material="gloss"><path fill-rule="nonzero" d="M63 85.2L97 118.2A10 10 0 0 0 111 103.8L77 70.8A10 10 0 0 0 63 85.2ZM97 103.8L63 136.8A10 10 0 0 0 77 151.2L111 118.2A10 10 0 0 0 97 103.8ZM179 70.8L145 103.8A10 10 0 0 0 159 118.2L193 85.2A10 10 0 0 0 179 70.8ZM145 118.2L179 151.2A10 10 0 0 0 193 136.8L159 103.8A10 10 0 0 0 145 118.2Z"/></g>
+</svg>

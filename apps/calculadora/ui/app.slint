@@ -1,0 +1,274 @@
+import { Mk, MkPaleta, MkTom, MkJanela, MkPainel, MkVidro, MkBotao, MkItemLista, MkGrupo, MkRolagem, MkBarraStatus, MkTema, MkAbas, Ph } from "mk.slint";
+import { HistoryPanel, MemoryPanel } from "comum.slint";
+import { HistoryItem, NavEntry, DateParts, Nav, Hist, Std, Sci, Prog, DateCalc, Conv, Mem, Moeda, Graf, EqRow, VarRow, AnaliseRow, Edicao } from "estado.slint";
+import { StandardPage } from "padrao.slint";
+import { ScientificPage } from "cientifica.slint";
+import { ProgrammerPage } from "programador.slint";
+import { DatePage } from "data.slint";
+import { ConverterPage } from "conversor.slint";
+import { GraphPage, GraphOptions } from "grafico.slint";
+export { Mk, MkPaleta, MkTom, HistoryItem, NavEntry, DateParts, Nav, Hist, Std, Sci, Prog, DateCalc, Conv, Mem, Moeda, Graf, EqRow, VarRow, AnaliseRow, Edicao }
+
+// Navegação dos modos: itens de lista do Maktub (selecionado cheio + negrito), com "Tema" no fim.
+component Navegacao inherits VerticalLayout {
+    in property <bool> tema;
+    callback escolher(int);
+    callback abrir-tema();
+    // Ícones Phosphor dos conversores, na ordem de conv::CATEGORIES.
+    property <[string]> icones: [Ph.coins, Ph.flask, Ph.ruler, Ph.scales, Ph.thermometer, Ph.lightning, Ph.bounding-box,
+        Ph.gauge, Ph.timer, Ph.plug, Ph.database, Ph.arrows-in, Ph.angle];
+    spacing: 2px;
+    MkGrupo { texto: "Calculadora"; }
+    MkItemLista { icone: Ph.calculator; texto: "Padrão"; selecionado: !root.tema && Nav.mode == 0; clicked => { root.escolher(0); } }
+    MkItemLista { icone: Ph.function; texto: "Científica"; selecionado: !root.tema && Nav.mode == 1; clicked => { root.escolher(1); } }
+    MkItemLista { icone: Ph.chart-line; texto: "Gráfico"; selecionado: !root.tema && Nav.mode == 4; clicked => { root.escolher(4); } }
+    MkItemLista { icone: Ph.code; texto: "Programador"; selecionado: !root.tema && Nav.mode == 2; clicked => { root.escolher(2); } }
+    MkItemLista { icone: Ph.calendar-blank; texto: "Cálculo de data"; selecionado: !root.tema && Nav.mode == 3; clicked => { root.escolher(3); } }
+    MkGrupo { texto: "Conversor"; }
+    for c[i] in Nav.converters: MkItemLista {
+        icone: i < root.icones.length ? root.icones[i] : Ph.arrows-left-right;
+        texto: c.label;
+        selecionado: !root.tema && Nav.mode == 10 + i;
+        clicked => { root.escolher(10 + i); }
+    }
+    Rectangle { height: 8px; }
+    MkItemLista { icone: Ph.palette; texto: "Tema"; selecionado: root.tema; clicked => { root.abrir-tema(); } }
+}
+
+export component App inherits Window {
+    title: "Calculadora";
+    icon: @image-url("../../../assets/icons/calculadora.png");
+    preferred-width: 360px;
+    preferred-height: 780px;
+    background: Mk.base;
+    default-font-family: Mk.sans;
+
+    in-out property <bool> show-history: false;
+    // Sempre visível: só o visor e as teclas da Padrão, por cima das outras janelas.
+    in-out property <bool> mini: false;
+    always-on-top: root.mini;
+    callback mudar-mini(bool);
+    property <int> aba-lado: 0;
+    // Teclado: o Rust decide o que cada tecla faz no modo atual.
+    callback key-event(string, bool, bool, bool) -> bool;
+
+    // A tela Tema não é um modo da calculadora: fica só na interface.
+    in-out property <bool> tema: false;
+    property <bool> calc-mode: !root.tema && (Nav.mode == 0 || Nav.mode == 1);
+    // Barra lateral a partir de 600 px; histórico fixo do lado a partir de 840 px.
+    property <bool> wide: root.width >= 600px;
+    property <bool> hist-side: root.calc-mode && root.width >= 840px;
+    property <bool> mem-mode: root.calc-mode || (!root.tema && Nav.mode == 2);
+    property <bool> lado: root.mem-mode && root.width >= 840px;
+    property <bool> mem-over: root.mem-mode && !root.lado && Mem.open;
+    changed lado => { Nav.lado = root.lado; }
+    init => { Nav.lado = root.lado; }
+    property <bool> hist-over: root.calc-mode && !root.hist-side && root.show-history;
+    property <bool> has-memory: Nav.mode == 0 ? Std.has-memory : Nav.mode == 1 ? Sci.has-memory : Nav.mode == 2 ? Prog.has-memory : false;
+    property <bool> has-error: Nav.mode == 0 ? Std.error : Nav.mode == 1 ? Sci.error : Nav.mode == 2 ? Prog.error : false;
+    property <[string]> bases: ["HEX", "DEC", "OCT", "BIN"];
+
+    // Ao trocar de modo, o teclado volta para a calculadora (o campo focado pode ter sumido).
+    property <int> current-mode: Nav.mode;
+    changed current-mode => { teclado.focus(); root.entrar(); }
+    changed tema => { root.entrar(); }
+
+    // Troca de tela com a mola: o conteúdo novo entra subindo (só fade com movimento reduzido).
+    property <bool> entrando: false;
+    function entrar() {
+        root.entrando = true;
+        entrada.running = true;
+    }
+    entrada := Timer {
+        interval: 16ms;
+        running: false;
+        triggered => { self.running = false; root.entrando = false; }
+    }
+
+    function escolher(m: int) {
+        root.tema = false;
+        Mem.open = false;
+        Nav.select(m);
+        Nav.open = false;
+        teclado.focus();
+    }
+    function abrir-tema() {
+        root.tema = true;
+        Nav.open = false;
+        root.show-history = false;
+    }
+
+    teclado := FocusScope {
+        init => { self.focus(); }
+        key-pressed(event) => {
+            if (event.text == Key.Escape && Graf.opcoes) { Graf.opcoes = false; return accept; }
+            if (event.text == Key.Escape && Mem.open) { Mem.open = false; return accept; }
+            if (event.text == Key.Escape && Nav.open) {
+                Nav.open = false;
+                return accept;
+            }
+            if (root.tema && !event.modifiers.alt) { return reject; }
+            if (root.key-event(event.text, event.modifiers.control, event.modifiers.shift, event.modifiers.alt)) {
+                if (event.modifiers.alt) { root.tema = false; }
+                return accept;
+            }
+            reject
+        }
+
+        MkJanela {
+            if root.mini: MkPainel {
+                x: 4px;
+                y: 4px;
+                width: parent.width - 8px;
+                height: parent.height - 8px;
+                StandardPage { mini: true; }
+                MkBotao { x: 4px; y: 4px; tipo: "gh"; tamanho: "p"; icone: Ph.arrows-out-simple; dica: "Voltar (Alt+↓)"; clicked => { root.mudar-mini(false); } }
+            }
+            if !root.mini: VerticalLayout {
+                HorizontalLayout {
+                    padding: 6px;
+                    spacing: 6px;
+
+                    // Barra lateral dentro do vidro da janela (sem fundo próprio).
+                    if root.wide: MkRolagem {
+                        width: 220px;
+                        Navegacao {
+                            width: parent.width;
+                            tema: root.tema;
+                            escolher(m) => { root.escolher(m); }
+                            abrir-tema => { root.abrir-tema(); }
+                        }
+                    }
+
+                    VerticalLayout {
+                        spacing: 6px;
+                        // Barra superior: botões fantasma com ícone 18, título 16 Bold.
+                        HorizontalLayout {
+                            height: 36px;
+                            spacing: 6px;
+                            padding-left: root.wide ? 10px : 0px;
+                            if !root.wide: MkBotao {
+                                tipo: "gh";
+                                icone: Ph.list;
+                                dica: "Abrir navegação";
+                                ligado: Nav.open;
+                                clicked => { Nav.open = !Nav.open; }
+                            }
+                            Text {
+                                text: root.tema ? "Tema" : Nav.title;
+                                font-family: Mk.sans;
+                                font-size: 16px;
+                                font-weight: 700;
+                                color: Mk.ink;
+                                vertical-alignment: center;
+                                overflow: elide;
+                                horizontal-stretch: 1;
+                            }
+                            if !root.tema && Nav.mode == 0: MkBotao {
+                                tipo: "gh";
+                                icone: Ph.picture-in-picture;
+                                dica: "Sempre visível (Alt+↑)";
+                                clicked => { root.mudar-mini(true); }
+                            }
+                            if root.calc-mode && !root.hist-side: MkBotao {
+                                tipo: root.show-history ? "sec" : "gh";
+                                icone: Ph.clock-counter-clockwise;
+                                dica: "Histórico (Ctrl+H)";
+                                ligado: root.show-history;
+                                clicked => { Mem.open = false; root.show-history = !root.show-history; }
+                            }
+                        }
+
+                        // Conteúdo: painel sólido (canto = canto da janela − vão).
+                        MkPainel {
+                            vertical-stretch: 1;
+                            Rectangle {
+                                y: root.entrando && !Mk.sem-movimento ? 16px : 0px;
+                                opacity: root.entrando ? 0 : 1;
+                                animate y { duration: root.entrando ? 0ms : Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+                                animate opacity { duration: root.entrando ? 0ms : Mk.rapido; }
+                                if root.tema: MkTema { }
+                                if !root.tema: HorizontalLayout {
+                                    Rectangle {
+                                        horizontal-stretch: 1;
+                                        if Nav.mode == 0 && !root.hist-over && !root.mem-over: StandardPage { }
+                                        if Nav.mode == 1 && !root.hist-over && !root.mem-over: ScientificPage { }
+                                        if Nav.mode == 2 && !root.mem-over: ProgrammerPage { }
+                                        if Nav.mode == 3: DatePage { }
+                                        if Nav.mode == 4: GraphPage { }
+                                        if Nav.mode >= 10: ConverterPage { }
+                                        if root.hist-over && !root.mem-over: HistoryPanel { padding: 12px; picked => { root.show-history = false; } }
+                                        if root.mem-over: MemoryPanel { padding: 12px; picked => { Mem.open = false; } }
+                                    }
+                                    if root.lado: Rectangle { width: 1px; background: Mk.line; }
+                                    if root.lado: VerticalLayout {
+                                        width: 300px;
+                                        padding: 12px;
+                                        spacing: 8px;
+                                        if root.calc-mode: MkAbas {
+                                            opcoes: [{ texto: "Histórico" }, { texto: "Memória" }];
+                                            atual <=> root.aba-lado;
+                                        }
+                                        if root.calc-mode && root.aba-lado == 0: HistoryPanel { }
+                                        if !root.calc-mode || root.aba-lado == 1: MemoryPanel { }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Barra de status vim: modo, DEG/RAD ou base, memória "M".
+                MkBarraStatus {
+                    modo: root.tema ? "TEMA"
+                        : Nav.mode == 0 ? "PADRÃO"
+                        : Nav.mode == 1 ? "CIENTÍFICA"
+                        : Nav.mode == 2 ? "PROGRAMADOR"
+                        : Nav.mode == 3 ? "DATA"
+                        : Nav.mode == 4 ? "GRÁFICO"
+                        : "CONVERSOR";
+                    contexto: root.tema ? ""
+                        : Nav.mode == 1 ? Sci.angle
+                        : Nav.mode == 2 ? root.bases[Prog.base] + " · " + Prog.width
+                        : Nav.mode == 4 ? (Graf.unidade == 0 ? "RAD" : Graf.unidade == 1 ? "DEG" : "GRAD")
+                        : Nav.mode >= 10 ? Nav.title
+                        : "";
+                    estado: !root.tema && root.has-error ? "erro" : "";
+                    estado-tipo: "err";
+                    fim: !root.tema && root.has-memory ? "M" : "";
+                }
+            }
+        }
+
+        // Menu de navegação em vidro regular quando a janela é estreita.
+        if !root.wide && Nav.open: TouchArea {
+            clicked => { Nav.open = false; }
+        }
+        menu := MkVidro {
+            property <bool> aberto: !root.wide && Nav.open;
+            espessura: 1;
+            x: 14px;
+            y: aberto || Mk.sem-movimento ? 56px : 44px;
+            width: min(272px, root.width - 28px);
+            height: min(root.height - 70px, lista.preferred-height + 12px);
+            visible: self.opacity > 0.01;
+            opacity: aberto ? 1 : 0;
+            animate opacity { duration: Mk.rapido; }
+            animate y { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+            TouchArea { }
+            MkRolagem {
+                x: 6px;
+                y: 6px;
+                width: parent.width - 12px;
+                height: parent.height - 12px;
+                lista := Navegacao {
+                    width: parent.width;
+                    tema: root.tema;
+                    escolher(m) => { root.escolher(m); }
+                    abrir-tema => { root.abrir-tema(); }
+                }
+            }
+        }
+        GraphOptions { fechou => { teclado.focus(); } }
+    }
+}

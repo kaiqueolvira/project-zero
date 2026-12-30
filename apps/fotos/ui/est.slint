@@ -1,0 +1,159 @@
+// Tudo que passa entre a tela e o Rust.
+export struct Celula { x: length, y: length, w: length, h: length, item: int, foto: image, tem: bool, falhou: bool, video: bool, nuvem: bool, fav: bool, marcada: bool, foco: bool, nome: string }
+export struct Titulo { y: length, texto: string, n: int, marcado: bool, secao: int }
+export struct PastaUi { nome: string, caminho: string, n: string }
+export struct Mini { foto: image, tem: bool, video: bool, atual: bool, nome: string, pos: int }
+export struct InfoUi { icone: string, nome: string, valor: string }
+export struct FiltroUi { nome: string, foto: image, tem: bool }
+export struct ItemMenu { id: string, icone: string, texto: string, atalho: string, ativo: bool, marcado: bool, linha: bool, perigo: bool }
+
+export global Est {
+    // 0 galeria, 1 foto, 2 edição
+    in property <int> tela: 0;
+    callback comando(string);
+    callback tecla(string, bool, bool, bool) -> bool;
+    in-out property <int> vez-foco: 0;
+
+    // ---- navegação
+    // 0 galeria, 1 favoritos, 2 pastas, 3 tema, 10+ uma pasta
+    in property <int> pagina: 0;
+    in property <[PastaUi]> pastas;
+    callback navegar(int);
+    callback tira-pasta(int);
+
+    // ---- galeria
+    in property <string> titulo: "Galeria";
+    in property <string> resumo;
+    in property <string> andamento;
+    in property <int> vazia: 0; // 0 tem fotos, 1 sem pasta, 2 procurando, 3 nada aqui, 4 nada na busca, 5 sem favoritos
+    in property <[Celula]> celulas;
+    in property <[Titulo]> titulos;
+    in property <length> altura: 0px;
+    in-out property <length> rolagem: 0px;
+    in property <int> n-marcadas: 0;
+    in property <string> t-marcadas;
+    in-out property <string> busca;
+    in-out property <int> vez-busca: 0;
+    callback buscar(string);
+    callback grade(length, length);
+    callback rolou();
+    callback clicou(int, bool, bool);
+    callback marcou(int, bool);
+    callback marcou-secao(int);
+    callback direito(int, length, length);
+
+    // ---- foto
+    in property <string> nome;
+    in property <string> posicao;
+    in property <image> foto;
+    in property <bool> tem-foto: false;
+    in property <length> f-x;
+    in property <length> f-y;
+    in property <length> f-w;
+    in property <length> f-h;
+    in property <image> nitida;
+    in property <bool> tem-nitida: false;
+    in property <length> n-x;
+    in property <length> n-y;
+    in property <length> n-w;
+    in property <length> n-h;
+    in property <bool> abrindo: false;
+    in property <string> erro;
+    in property <bool> video: false;
+    in property <bool> arrastavel: false;
+    in property <string> zoom: "100%";
+    in property <float> zoom-pos: 0;
+    in property <bool> ajustada: true;
+    in property <bool> tem-ant: false;
+    in property <bool> tem-prox: false;
+    in property <bool> favorita: false;
+    in property <bool> girada: false;
+    in property <bool> ver-tira: true;
+    in property <bool> ver-info: false;
+    in property <[Mini]> tira;
+    in property <[InfoUi]> info;
+    in property <bool> cheia: false;
+    in property <bool> slides: false;
+    in property <bool> pausada: false;
+    callback palco(length, length);
+    callback roda(length, bool, length, length);
+    callback arrasta(int, length, length);
+    callback duplo(length, length);
+    callback zoom-para(float);
+    callback ir(int);
+    callback direito-foto(length, length);
+
+    // ---- edição
+    in property <int> aba: 0; // 0 cortar, 1 ajuste, 2 filtro, 3 marcação
+    in property <image> previa;
+    in property <bool> tem-previa: false;
+    in property <length> e-x;
+    in property <length> e-y;
+    in property <length> e-w;
+    in property <length> e-h;
+    in property <float> c0: 0;
+    in property <float> c1: 0;
+    in property <float> c2: 1;
+    in property <float> c3: 1;
+    in property <int> prop: 0;
+    in property <bool> prop-virada: false;
+    in property <float> angulo: 0;
+    in property <string> cursor;
+    in property <[string]> aj-nomes;
+    in property <[float]> aj;
+    in property <[FiltroUi]> filtros;
+    in property <int> filtro: 0;
+    in property <float> forca: 100;
+    in property <int> ferr: 0; // 0 caneta, 1 marcador, 2 borracha
+    in property <[color]> cores;
+    in property <int> cor: 0;
+    in property <float> espessura: 8;
+    in property <bool> tem-riscos: false;
+    in property <string> caminho;
+    in property <length> cam-w: 1px;
+    in property <color> cam-cor;
+    in property <bool> pode-desfazer: false;
+    in property <bool> pode-refazer: false;
+    in property <bool> mudou: false;
+    in property <string> tam-saida;
+    in property <bool> comparando: false;
+    in property <bool> salvando: false;
+    callback ed-palco(length, length);
+    callback ajuste(int, float, bool);
+    callback mouse(int, length, length);
+    callback comparar(bool);
+
+    // ---- diálogos, menu e aviso
+    in property <string> dialogo;
+    in property <string> d-titulo;
+    in property <string> d-texto;
+    in property <string> d-erro;
+    in property <string> d-valor;
+    in property <string> d-sufixo;
+    callback d-ok(string);
+    in property <string> r-w;
+    in property <string> r-h;
+    in property <bool> r-pct: false;
+    in property <bool> r-prop: true;
+    in property <float> r-qualidade: 92;
+    in property <int> r-formato: 0;
+    in property <[string]> r-formatos;
+    in property <string> r-saida;
+    callback redim(string, string); // campo mexido e valor
+    in property <bool> i-paisagem: false;
+    in property <int> i-margem: 1;
+    in property <image> i-foto;
+    in property <float> i-x;
+    in property <float> i-y;
+    in property <float> i-w;
+    in property <float> i-h;
+    in property <int> fundo-modo: 0;
+    in property <[ItemMenu]> menu;
+    in property <bool> menu-aberto: false;
+    in property <length> menu-x;
+    in property <length> menu-y;
+    in property <bool> t-ver: false;
+    in property <string> t-icone;
+    in property <string> t-titulo;
+    in property <string> t-texto;
+}

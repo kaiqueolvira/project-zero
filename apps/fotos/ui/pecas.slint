@@ -1,0 +1,206 @@
+// Peças do Fotos montadas com o Maktub.
+import { Mk, Ph, G2, MkAnel, MkVidro, MkIcone, MkBotao, MkCampo, MkSegmento, MkCheck, MkOpcao, MkKbd } from "mk.slint";
+import { Est, ItemMenu } from "est.slint";
+
+// Invólucros: componente com `opacity` na raiz é copiado inteiro a cada uso (ver README).
+export component Botao inherits Rectangle {
+    in property <string> tipo: "gh";
+    in property <string> tamanho: "m";
+    in property <string> icone;
+    in property <string> texto;
+    in property <string> dica;
+    in property <bool> enabled: true;
+    in property <bool> ligado;
+    in property <bool> carregando;
+    callback clicked();
+    width: b.width;
+    height: b.height;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    forward-focus: b;
+    b := MkBotao { tipo: root.tipo; tamanho: root.tamanho; icone: root.icone; texto: root.texto; dica: root.dica; enabled: root.enabled; ligado: root.ligado; carregando: root.carregando; clicked => { root.clicked(); } }
+}
+export component Campo inherits VerticalLayout {
+    in property <string> rotulo;
+    in property <string> icone;
+    in property <string> dica-vazio;
+    in property <string> valor;
+    out property <string> texto <=> c.texto;
+    callback aceito(string);
+    callback editado(string);
+    public function focar() { c.focar(); c.selecionar-tudo(); }
+    // Enquanto a pessoa digita aqui, o valor que vem do Rust não troca o texto.
+    changed valor => { if !c.tem-foco { c.texto = root.valor; } }
+    c := MkCampo { rotulo: root.rotulo; icone: root.icone; dica-vazio: root.dica-vazio; texto: root.valor; aceito(t) => { root.aceito(t); } editado(t) => { root.editado(t); } }
+}
+export component Segmento inherits Rectangle {
+    in property <[MkOpcao]> opcoes;
+    in property <int> atual;
+    callback escolhido(int);
+    changed atual => { c.atual = root.atual; }
+    height: 36px;
+    min-width: root.opcoes.length * 40px;
+    accessible-role: groupbox;
+    c := MkSegmento { width: parent.width; opcoes: root.opcoes; atual: root.atual; escolhido(i) => { root.escolhido(i); } }
+}
+export component Marca inherits Rectangle {
+    in property <string> texto;
+    in property <bool> marcado;
+    callback mudou(bool);
+    changed marcado => { c.marcado = root.marcado; }
+    height: 32px;
+    min-width: c.min-width;
+    forward-focus: c;
+    c := MkCheck { width: parent.width; height: parent.height; texto: root.texto; marcado: root.marcado; mudou(v) => { root.mudou(v); } }
+}
+
+// Slider fino com nome e valor. Quem manda no valor é o Rust: daqui só sai o pedido.
+// O preenchimento começa em `zero`; clique duplo volta para `padrao`.
+export component Deslize inherits VerticalLayout {
+    in property <string> nome;
+    in property <string> dica: root.nome;
+    in property <string> valor-texto: round(root.valor);
+    in property <float> minimo: 0;
+    in property <float> maximo: 100;
+    in property <float> zero: root.minimo;
+    in property <float> padrao: root.zero;
+    in property <float> passo: 1;
+    in property <float> valor;
+    callback mudou(float, bool); // valor e se soltou
+    spacing: 2px;
+    pure function frac(v: float) -> float { clamp((v - root.minimo) / (root.maximo - root.minimo), 0, 1) }
+    function pede(v: float, fim: bool) { root.mudou(clamp(round(v / root.passo) * root.passo, root.minimo, root.maximo), fim); }
+    if root.nome != "": HorizontalLayout {
+        Text { text: root.nome; font-family: Mk.sans; font-size: 14px; color: Mk.ink; horizontal-stretch: 1; overflow: elide; }
+        Text { text: root.valor-texto; font-family: Mk.mono; font-size: 13px; color: root.valor == root.padrao ? Mk.mute : Mk.accent-texto; horizontal-alignment: right; }
+    }
+    trilho := Rectangle {
+        height: 28px;
+        min-width: 60px;
+        accessible-role: slider;
+        accessible-label: root.dica;
+        accessible-value: root.valor-texto;
+        accessible-value-minimum: root.minimo;
+        accessible-value-maximum: root.maximo;
+        accessible-value-step: root.passo;
+        accessible-action-increment => { root.pede(root.valor + root.passo, true); }
+        accessible-action-decrement => { root.pede(root.valor - root.passo, true); }
+        property <length> util: self.width - 16px;
+        property <length> a: 8px + min(root.frac(root.zero), root.frac(root.valor)) * util;
+        property <length> b: 8px + max(root.frac(root.zero), root.frac(root.valor)) * util;
+        MkAnel { ligado: f.has-focus; cor: Mk.accent; raio: Mk.r-s; }
+        Rectangle { x: 8px; y: 12px; width: trilho.util; height: 4px; border-radius: 2px; background: Mk.ink.with-alpha(0.16); }
+        Rectangle { x: trilho.a; y: 12px; width: trilho.b - trilho.a; height: 4px; border-radius: 2px; background: Mk.accent; }
+        Rectangle {
+            x: 8px + root.frac(root.valor) * trilho.util - self.width / 2;
+            y: 14px - self.height / 2;
+            width: t.has-hover || t.pressed ? 16px : 14px;
+            height: self.width;
+            G2 { raio: 8px; fill: Mk.ink; }
+        }
+        t := TouchArea {
+            mouse-cursor: pointer;
+            function vai(fim: bool) { root.pede(root.minimo + clamp((self.mouse-x - 8px) / trilho.util, 0, 1) * (root.maximo - root.minimo), fim); }
+            pointer-event(e) => {
+                if e.button == PointerEventButton.left && e.kind == PointerEventKind.down { self.vai(false); }
+                if e.button == PointerEventButton.left && e.kind == PointerEventKind.up { self.vai(true); }
+            }
+            moved => { if self.pressed { self.vai(false); } }
+            double-clicked => { root.mudou(root.padrao, true); }
+        }
+        f := FocusScope {
+            focus-on-click: false;
+            key-pressed(e) => {
+                if e.text == Key.RightArrow || e.text == Key.UpArrow { root.pede(root.valor + root.passo, true); return accept; }
+                if e.text == Key.LeftArrow || e.text == Key.DownArrow { root.pede(root.valor - root.passo, true); return accept; }
+                if e.text == Key.PageUp { root.pede(root.valor + 10 * root.passo, true); return accept; }
+                if e.text == Key.PageDown { root.pede(root.valor - 10 * root.passo, true); return accept; }
+                if e.text == Key.Home { root.pede(root.minimo, true); return accept; }
+                if e.text == Key.End { root.pede(root.maximo, true); return accept; }
+                reject
+            }
+        }
+    }
+}
+
+component LinhaMenu inherits Rectangle {
+    in property <ItemMenu> item;
+    in property <bool> atual;
+    callback clicado();
+    callback entrou();
+    height: item.linha ? 43px : 34px;
+    accessible-role: button;
+    accessible-label: item.texto;
+    accessible-checked: item.marcado;
+    accessible-enabled: item.ativo;
+    accessible-action-default => { if item.ativo { root.clicado(); } }
+    property <color> cor: !item.ativo ? Mk.ink.with-alpha(0.45) : item.perigo ? Mk.err-ink : Mk.ink;
+    if root.item.linha: Rectangle { y: 4px; height: 1px; background: Mk.line; }
+    Rectangle {
+        y: parent.height - 34px;
+        height: 34px;
+        G2 { raio: Mk.r-s; fill: root.atual && root.item.ativo ? Mk.accent.with-alpha(0.18) : transparent; }
+        HorizontalLayout {
+            padding-left: 10px; padding-right: 10px;
+            spacing: 10px;
+            MkIcone { nome: root.item.icone; peso: root.item.marcado ? 2 : 0; width: 18px; color: root.cor; }
+            Text { text: root.item.texto; font-family: Mk.sans; font-size: 15px; font-weight: root.item.marcado ? 700 : 400; color: root.cor; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+            if root.item.marcado: MkIcone { nome: Ph.check; peso: 1; font-size: 14px; width: 14px; }
+            if root.item.atalho != "": VerticalLayout { alignment: center; MkKbd { texto: root.item.atalho; } }
+        }
+        t := TouchArea {
+            enabled: root.item.ativo;
+            mouse-cursor: pointer;
+            changed has-hover => { if self.has-hover { root.entrou(); } }
+            clicked => { root.clicado(); }
+        }
+    }
+}
+
+// Um menu só para o app: o Rust manda os itens e o lugar. Setas, Enter e Esc funcionam.
+export component Menu inherits Rectangle {
+    property <int> atual: -1;
+    property <length> alt-itens: m.preferred-height;
+    function anda(d: int) {
+        root.atual = mod(root.atual + d + Est.menu.length, Est.menu.length);
+        if !Est.menu[root.atual].ativo { root.atual = mod(root.atual + d + Est.menu.length, Est.menu.length); }
+        if !Est.menu[root.atual].ativo { root.atual = mod(root.atual + d + Est.menu.length, Est.menu.length); }
+    }
+    function escolhe(id: string) { Est.comando("fechar-menu"); Est.comando(id); }
+    init => { f.focus(); }
+    TouchArea { clicked => { Est.comando("fechar-menu"); } pointer-event(e) => { if e.kind == PointerEventKind.down && e.button == PointerEventButton.right { Est.comando("fechar-menu"); } } }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Escape { Est.comando("fechar-menu"); return accept; }
+            if e.text == Key.DownArrow || e.text == Key.Tab { root.anda(1); return accept; }
+            if e.text == Key.UpArrow { if root.atual < 0 { root.atual = 0; } root.anda(-1); return accept; }
+            if e.text == Key.Return || e.text == " " { if root.atual >= 0 { root.escolhe(Est.menu[root.atual].id); } return accept; }
+            accept
+        }
+    }
+    caixa := Rectangle {
+        width: min(300px, root.width - 16px);
+        height: min(root.alt-itens + 12px, root.height - 16px);
+        x: clamp(Est.menu-x, 8px, root.width - self.width - 8px);
+        y: clamp(Est.menu-y, 8px, root.height - self.height - 8px);
+        accessible-role: groupbox;
+        accessible-label: "Menu";
+        TouchArea { }
+        G2 { raio: Mk.r-l; fill: Mk.base; }
+        MkVidro { espessura: 1; raio: Mk.r-l; }
+        Flickable {
+            x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px;
+            content-height: root.alt-itens;
+            m := VerticalLayout {
+                alignment: start;
+                for i[k] in Est.menu: LinhaMenu {
+                    item: i;
+                    atual: k == root.atual;
+                    entrou => { root.atual = k; }
+                    clicado => { root.escolhe(i.id); }
+                }
+            }
+        }
+    }
+}

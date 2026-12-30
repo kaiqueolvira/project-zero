@@ -1,0 +1,132 @@
+// Peças do leitor montadas com o Maktub.
+import { Mk, Ph, G2, MkVidro, MkIcone, MkBotao, MkKbd } from "mk.slint";
+import { Est } from "est.slint";
+
+struct ItemMenu { id: string, icone: string, texto: string, atalho: string, desligado: bool, marcado: bool, linha: bool }
+
+// Invólucro: componente com `opacity` na raiz é copiado inteiro a cada uso (ver README).
+export component Botao inherits Rectangle {
+    in property <string> tipo: "gh";
+    in property <string> tamanho: "m";
+    in property <string> icone;
+    in property <string> texto;
+    in property <string> dica;
+    in property <bool> enabled: true;
+    in property <bool> ligado;
+    callback clicked();
+    width: b.width;
+    height: b.height;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    forward-focus: b;
+    b := MkBotao { tipo: root.tipo; tamanho: root.tamanho; icone: root.icone; texto: root.texto; dica: root.dica; enabled: root.enabled; ligado: root.ligado; clicked => { root.clicked(); } }
+}
+
+// Botão de barra, centralizado na altura, que manda um comando.
+export component B inherits VerticalLayout {
+    in property <string> icone;
+    in property <string> dica;
+    in property <string> cmd;
+    in property <string> tamanho: "m";
+    in property <bool> enabled: true;
+    in property <bool> ligado;
+    alignment: center;
+    horizontal-stretch: 0;
+    Botao { icone: root.icone; dica: root.dica; tamanho: root.tamanho; enabled: root.enabled; ligado: root.ligado; clicked => { Est.comando(root.cmd); } }
+}
+
+component LinhaMenu inherits Rectangle {
+    in property <ItemMenu> item;
+    in property <bool> atual;
+    callback clicado();
+    callback entrou();
+    height: item.linha ? 43px : 34px;
+    accessible-role: button;
+    accessible-label: item.texto;
+    accessible-checked: item.marcado;
+    accessible-enabled: !item.desligado;
+    accessible-action-default => { if !item.desligado { root.clicado(); } }
+    property <color> cor: item.desligado ? Mk.ink.with-alpha(0.45) : Mk.ink;
+    if root.item.linha: Rectangle { y: 4px; height: 1px; background: Mk.line; }
+    Rectangle {
+        y: parent.height - 34px;
+        height: 34px;
+        G2 { raio: Mk.r-s; fill: root.atual && !root.item.desligado ? Mk.accent.with-alpha(0.18) : transparent; }
+        HorizontalLayout {
+            padding-left: 10px; padding-right: 10px;
+            spacing: 10px;
+            MkIcone { nome: root.item.icone; peso: root.item.marcado ? 2 : 0; width: 18px; color: root.cor; }
+            Text { text: root.item.texto; font-family: Mk.sans; font-size: 15px; font-weight: root.item.marcado ? 700 : 400; color: root.cor; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+            if root.item.marcado: MkIcone { nome: Ph.check; peso: 1; font-size: 14px; width: 14px; }
+            if root.item.atalho != "": VerticalLayout { alignment: center; MkKbd { texto: root.item.atalho; } }
+        }
+        TouchArea {
+            enabled: !root.item.desligado;
+            mouse-cursor: pointer;
+            changed has-hover => { if self.has-hover { root.entrou(); } }
+            clicked => { root.clicado(); }
+        }
+    }
+}
+
+export component Menu inherits Rectangle {
+    property <[ItemMenu]> do-doc: [
+        { id: "abrir", icone: Ph.folder-open, texto: "Abrir outro", atalho: "Ctrl+O", desligado: false, marcado: false, linha: false },
+        { id: "salvar", icone: Ph.floppy-disk, texto: "Salvar uma cópia", atalho: "Ctrl+S", desligado: false, marcado: false, linha: false },
+        { id: "imprimir", icone: Ph.printer, texto: "Imprimir", atalho: "Ctrl+P", desligado: false, marcado: false, linha: false },
+        { id: "zoom-100", icone: Ph.magnifying-glass, texto: "Tamanho real", atalho: "Ctrl+0", desligado: false, marcado: false, linha: true },
+        { id: "ajuste-largura", icone: Ph.arrows-horizontal, texto: "Ajustar à largura", atalho: "", desligado: false, marcado: Est.ajuste == 0, linha: false },
+        { id: "ajuste-pagina", icone: Ph.frame-corners, texto: "Ajustar à página", atalho: "", desligado: false, marcado: Est.ajuste == 1, linha: false },
+        { id: "girar", icone: Ph.arrow-clockwise, texto: "Girar à direita", atalho: "Ctrl+]", desligado: false, marcado: false, linha: false },
+        { id: "girar-esquerda", icone: Ph.arrow-counter-clockwise, texto: "Girar à esquerda", atalho: "Ctrl+[", desligado: false, marcado: false, linha: false },
+        { id: "dupla", icone: Ph.book-open, texto: "Duas páginas", atalho: "", desligado: false, marcado: Est.dupla, linha: true },
+        { id: "capa", icone: Ph.book, texto: "Capa separada", atalho: "", desligado: !Est.dupla, marcado: Est.capa, linha: false },
+        { id: "cheia", icone: Ph.corners-out, texto: "Tela cheia", atalho: "F11", desligado: false, marcado: false, linha: false },
+        { id: "props", icone: Ph.info, texto: "Propriedades", atalho: "Alt+Enter", desligado: false, marcado: false, linha: true },
+        { id: "tema", icone: Ph.palette, texto: "Tema", atalho: "", desligado: false, marcado: false, linha: false },
+        { id: "fechar", icone: Ph.x, texto: "Fechar o documento", atalho: "Ctrl+W", desligado: false, marcado: false, linha: false },
+    ];
+    property <int> atual: -1;
+    property <int> n: root.do-doc.length;
+    function anda(d: int) {
+        root.atual = mod(root.atual + d + root.n, root.n);
+        if root.do-doc[root.atual].desligado { root.atual = mod(root.atual + d + root.n, root.n); }
+    }
+    function escolhe(id: string) { Est.comando("fechar-menu"); Est.comando(id); }
+    init => { f.focus(); }
+    TouchArea { clicked => { Est.comando("fechar-menu"); } }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Escape { Est.comando("fechar-menu"); return accept; }
+            if e.text == Key.DownArrow || e.text == Key.Tab { root.anda(1); return accept; }
+            if e.text == Key.UpArrow { if root.atual < 0 { root.atual = 0; } root.anda(-1); return accept; }
+            if e.text == Key.Return || e.text == " " { if root.atual >= 0 { root.escolhe(root.do-doc[root.atual].id); } return accept; }
+            accept
+        }
+    }
+    Rectangle {
+        width: min(310px, root.width - 16px);
+        height: min(m.preferred-height + 12px, root.height - 16px);
+        x: clamp(Est.menu-x, 8px, max(8px, root.width - self.width - 8px));
+        y: clamp(Est.menu-y, 8px, max(8px, root.height - self.height - 8px));
+        accessible-role: groupbox;
+        accessible-label: "Menu";
+        TouchArea { }
+        G2 { raio: Mk.r-l; fill: Mk.base; }
+        MkVidro { espessura: 2; raio: Mk.r-l; }
+        Flickable {
+            x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px;
+            content-height: m.preferred-height;
+            m := VerticalLayout {
+                alignment: start;
+                for i[k] in root.do-doc: LinhaMenu {
+                    item: i;
+                    atual: k == root.atual;
+                    entrou => { root.atual = k; }
+                    clicado => { root.escolhe(i.id); }
+                }
+            }
+        }
+    }
+}

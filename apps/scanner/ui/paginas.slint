@@ -1,0 +1,263 @@
+// A prévia da mesa e as páginas já digitalizadas.
+import { Mk, Ph, G2, MkAnel, MkIcone } from "mk.slint";
+import { Est, MiniUi } from "est.slint";
+import { Botao, Area } from "pecas.slint";
+
+component Dica inherits Text {
+    font-family: Mk.sans;
+    font-size: 15px;
+    color: Mk.mute;
+    wrap: word-wrap;
+    horizontal-alignment: center;
+}
+
+component Vazio inherits VerticalLayout {
+    in property <string> icone;
+    in property <string> titulo;
+    in property <string> texto;
+    alignment: center;
+    padding: 16px;
+    spacing: 8px;
+    MkIcone { nome: root.icone; font-size: 44px; color: Mk.mute; }
+    Text { text: root.titulo; font-family: Mk.sans; font-size: 18px; font-weight: 500; color: Mk.ink; horizontal-alignment: center; wrap: word-wrap; }
+    Dica { text: root.texto; }
+}
+
+export component Previa inherits Rectangle {
+    if Est.fase != 3: Vazio { width: root.width; height: root.height; icone: Ph.scan; titulo: Est.fase == 0 || Est.fase == 4 ? "Só um instante" : "Sem scanner"; texto: Est.fase == 1 || Est.fase == 2 ? "Ligue o aparelho, confira o cabo ou a rede e procure de novo." : "Procurando o que está ligado neste computador."; }
+    if Est.fase == 3 && !Est.mesa: Vazio { width: root.width; height: root.height; icone: Ph.stack; titulo: "As folhas passam direto"; texto: "A prévia e a escolha da área só existem na mesa. Ponha as folhas no alimentador e clique em Digitalizar."; }
+    if Est.fase == 3 && Est.mesa: Rectangle {
+        property <length> uw: root.width - 40px;
+        property <length> uh: root.height - 74px;
+        property <float> escala: max(0.05, min(self.uw / 1px / Est.mesa-w, self.uh / 1px / Est.mesa-h));
+        cama := Rectangle {
+            width: Est.mesa-w * parent.escala * 1px;
+            height: Est.mesa-h * parent.escala * 1px;
+            x: (parent.width - self.width) / 2;
+            y: 18px + (parent.uh - self.height) / 2;
+            background: Mk.surf2;
+            border-width: 1px;
+            border-color: Mk.line;
+            if Est.tem-previa: Image { width: 100%; height: 100%; source: Est.previa; image-fit: fill; accessible-role: image; accessible-label: "Prévia do que está na mesa"; }
+            if !Est.tem-previa && self.width > 220px && self.height > 120px: Dica { width: parent.width - 32px; text: "Clique em Prévia para ver o que está na mesa, ou arraste aqui para marcar só uma parte."; }
+            a := Area {
+                width: 100%; height: 100%;
+                x0 <=> Est.ax; y0 <=> Est.ay; x1 <=> Est.bx; y1 <=> Est.by;
+                mm-w: Est.mesa-w; mm-h: Est.mesa-h;
+            }
+        }
+        HorizontalLayout {
+            y: parent.height - 42px;
+            height: 34px;
+            alignment: center;
+            spacing: 10px;
+            Text { text: (a.cheia ? "Área inteira: " : "Área: ") + a.medida; font-family: Mk.mono; font-size: 13px; color: Mk.mute; vertical-alignment: center; }
+            if !a.cheia: VerticalLayout { alignment: center; Botao { tamanho: "p"; icone: Ph.corners-out; texto: "Área inteira"; clicked => { a.toda(); } } }
+        }
+    }
+}
+
+component Visor inherits Rectangle {
+    property <bool> tem: Est.tem-foto && Est.foto.width > 0;
+    property <float> cabe: root.tem ? min(max(20px, root.width - 32px) / 1px / Est.foto.width, max(20px, root.height - 32px) / 1px / Est.foto.height) : 1;
+    property <length> iw: Est.foto.width * root.cabe * Est.zoom * 1px;
+    property <length> ih: Est.foto.height * root.cabe * Est.zoom * 1px;
+    clip: true;
+    // Mantém no lugar o ponto do meio ao mudar o zoom.
+    property <float> antes: 1;
+    function meio() {
+        fl.content-x = clamp((fl.content-x - fl.width / 2) * (Est.zoom / root.antes) + fl.width / 2, min(0px, fl.width - fl.content-width), 0px);
+        fl.content-y = clamp((fl.content-y - fl.height / 2) * (Est.zoom / root.antes) + fl.height / 2, min(0px, fl.height - fl.content-height), 0px);
+        root.antes = Est.zoom;
+    }
+    property <float> alvo-zoom: Est.zoom;
+    changed alvo-zoom => { root.meio(); }
+    fl := Flickable {
+        interactive: !Est.cortando;
+        content-width: max(root.width, root.iw + 32px);
+        content-height: max(root.height, root.ih + 32px);
+        TouchArea {
+            scroll-event(e) => {
+                if e.modifiers.control { Est.comando(e.delta-y > 0 ? "zoom+" : "zoom-"); return accept; }
+                reject
+            }
+            double-clicked => { Est.comando(Est.zoom > 1 ? "zoom0" : "zoom2"); }
+        }
+        if root.tem: Rectangle {
+            x: (fl.content-width - self.width) / 2;
+            y: (fl.content-height - self.height) / 2;
+            width: root.iw;
+            height: root.ih;
+            Image { width: 100%; height: 100%; source: Est.foto; image-fit: fill; accessible-role: image; accessible-label: Est.p-info; }
+            Rectangle { border-width: 1px; border-color: Mk.ink.with-alpha(0.25); }
+            if Est.cortando: Area {
+                width: 100%; height: 100%;
+                nome: "Recorte";
+                x0 <=> Est.cx; y0 <=> Est.cy; x1 <=> Est.dx; y1 <=> Est.dy;
+                mm-w: Est.pag-w; mm-h: Est.pag-h;
+                init => { self.focar(); }
+            }
+        }
+    }
+    if root.tem && !Est.cortando: HorizontalLayout {
+        x: root.width - self.preferred-width - 8px;
+        y: root.height - 38px;
+        width: self.preferred-width;
+        height: 30px;
+        spacing: 4px;
+        if Est.zoom > 1: Rectangle {
+            width: 52px;
+            G2 { raio: Mk.r-s; fill: Mk.surf; }
+            Text { text: round(Est.zoom * 100) + "%"; font-family: Mk.mono; font-size: 13px; color: Mk.ink; }
+        }
+        Rectangle { width: 30px; G2 { raio: Mk.r-s; fill: Mk.surf; } Botao { tipo: "sec"; tamanho: "p"; icone: Ph.magnifying-glass-minus; dica: "Diminuir"; enabled: Est.zoom > 1; clicked => { Est.comando("zoom-"); } } }
+        Rectangle { width: 30px; G2 { raio: Mk.r-s; fill: Mk.surf; } Botao { tipo: "sec"; tamanho: "p"; icone: Ph.magnifying-glass-plus; dica: "Aumentar"; enabled: Est.zoom < 8; clicked => { Est.comando("zoom+"); } } }
+    }
+}
+
+component Miniatura inherits Rectangle {
+    in property <MiniUi> m;
+    in property <int> numero;
+    in property <bool> atual;
+    property <float> escala: min((root.width - 12px) / 1px / max(1, m.w), (root.height - 30px) / 1px / max(1, m.h));
+    G2 { raio: Mk.r-s; fill: root.atual ? Mk.accent.with-alpha(0.18) : transparent; }
+    if root.atual: G2 { raio: Mk.r-s; traco: 2px; fill: transparent; stroke: Mk.accent; }
+    Rectangle {
+        width: m.w * root.escala * 1px;
+        height: m.h * root.escala * 1px;
+        y: 6px + (root.height - 30px - self.height) / 2;
+        background: Mk.surf2;
+        if m.tem: Image { width: 100%; height: 100%; source: m.foto; image-fit: fill; }
+        Rectangle { border-width: 1px; border-color: Mk.ink.with-alpha(0.25); }
+    }
+    Text { y: root.height - 22px; height: 18px; text: root.numero; font-family: Mk.mono; font-size: 12px; font-weight: root.atual ? 700 : 400; color: root.atual ? Mk.ink : Mk.mute; }
+}
+
+// As miniaturas: clicar abre, arrastar muda a ordem, a roda rola.
+component Tira inherits Rectangle {
+    property <length> lado: root.height * 0.82;
+    property <length> passo: root.lado + 6px;
+    property <int> n: Est.minis.length;
+    property <int> pega: -1;
+    property <length> anda;
+    property <int> alvo: root.pega < 0 ? -1 : clamp(round((root.pega * root.passo + root.anda) / root.passo), 0, root.n - 1);
+    property <int> atual: Est.atual;
+    property <int> total: root.n;
+    function mostra() {
+        if 6px + root.atual * root.passo + fl.content-x < 0px { fl.content-x = min(0px, -root.atual * root.passo); }
+        if 6px + (root.atual + 1) * root.passo + fl.content-x > root.width { fl.content-x = root.width - 12px - (root.atual + 1) * root.passo; }
+        if fl.content-width + fl.content-x < root.width { fl.content-x = min(0px, root.width - fl.content-width); }
+    }
+    changed atual => { root.mostra(); }
+    changed total => { root.mostra(); }
+    accessible-role: list;
+    accessible-label: "Páginas";
+    clip: true;
+    fl := Flickable {
+        interactive: false;
+        content-width: max(root.width, root.n * root.passo + 6px);
+        content-height: root.height;
+        for m[i] in Est.minis: Rectangle {
+            x: 6px + i * root.passo;
+            y: 3px;
+            width: root.lado;
+            height: root.height - 6px;
+            accessible-role: list-item;
+            accessible-label: "Página " + (i + 1) + ", " + m.descricao;
+            accessible-item-selectable: true;
+            accessible-item-selected: i == Est.atual;
+            accessible-action-default => { Est.abrir(i); }
+            MkAnel { ligado: f.has-focus; cor: Mk.ink; raio: Mk.r-s; }
+            Rectangle { opacity: root.pega == i ? 0.35 : 1; Miniatura { width: 100%; height: 100%; m: m; numero: i + 1; atual: i == Est.atual; } }
+            TouchArea {
+                mouse-cursor: root.pega == i ? grabbing : pointer;
+                pointer-event(e) => {
+                    if e.button == PointerEventButton.left && e.kind == PointerEventKind.down { Est.abrir(i); }
+                    if e.kind == PointerEventKind.up && root.pega == i {
+                        if root.alvo != i { Est.mover(i, root.alvo); }
+                        root.pega = -1;
+                    }
+                    if e.kind == PointerEventKind.cancel { root.pega = -1; }
+                }
+                moved => {
+                    if self.pressed && Est.ocupado == 0 && (root.pega == i || abs(self.mouse-x - self.pressed-x) > 8px) {
+                        root.anda = self.mouse-x - self.pressed-x;
+                        root.pega = i;
+                    }
+                }
+                scroll-event(e) => {
+                    fl.content-x = clamp(fl.content-x + e.delta-y + e.delta-x, root.width - fl.content-width, 0px);
+                    accept
+                }
+            }
+            f := FocusScope {
+                focus-on-click: false;
+                key-pressed(e) => { if e.text == Key.Return || e.text == " " { Est.abrir(i); return accept; } reject }
+            }
+        }
+        if root.pega >= 0 && root.alvo != root.pega: Rectangle {
+            x: 3px + (root.alvo > root.pega ? root.alvo + 1 : root.alvo) * root.passo - 1.5px;
+            y: 6px; width: 3px; height: root.height - 12px;
+            border-radius: 1.5px;
+            background: Mk.accent;
+        }
+        if root.pega >= 0 && root.pega < root.n: Rectangle {
+            x: 6px + root.pega * root.passo + root.anda;
+            y: 3px; width: root.lado; height: root.height - 6px;
+            opacity: 0.85;
+            Miniatura { width: 100%; height: 100%; m: Est.minis[root.pega]; numero: root.pega + 1; atual: true; }
+        }
+    }
+    if fl.content-width > root.width + 1px: Rectangle {
+        x: -fl.content-x * root.width / fl.content-width;
+        y: root.height - 3px;
+        width: root.width * root.width / fl.content-width;
+        height: 3px;
+        border-radius: 1.5px;
+        background: Mk.ink.with-alpha(0.28);
+    }
+}
+
+component Acao inherits Botao { tamanho: "p"; }
+
+export component Paginas inherits VerticalLayout {
+    property <int> n: Est.minis.length;
+    property <bool> livre: Est.ocupado == 0;
+    property <bool> tem: root.n > 0;
+    if !Est.cortando: HorizontalLayout {
+        height: 38px;
+        padding: 4px;
+        padding-left: 8px;
+        spacing: 2px;
+        Acao { icone: Ph.arrow-counter-clockwise; dica: "Girar à esquerda (Ctrl+Shift+R)"; enabled: root.livre && root.tem; clicked => { Est.comando("esquerda"); } }
+        Acao { icone: Ph.arrow-clockwise; dica: "Girar à direita (Ctrl+R)"; enabled: root.livre && root.tem; clicked => { Est.comando("direita"); } }
+        Acao { icone: Ph.crop; dica: "Recortar (Ctrl+E)"; enabled: root.livre && root.tem; ligado: Est.tem-recorte; clicked => { Est.comando("recortar"); } }
+        Acao { icone: Ph.arrow-line-left; dica: "Mover para antes (Ctrl+←)"; enabled: root.livre && Est.atual > 0; clicked => { Est.comando("antes"); } }
+        Acao { icone: Ph.arrow-line-right; dica: "Mover para depois (Ctrl+→)"; enabled: root.livre && Est.atual + 1 < root.n; clicked => { Est.comando("depois"); } }
+        Acao { icone: Ph.scan; dica: "Digitalizar esta página de novo"; enabled: root.livre && root.tem && Est.fase == 3; clicked => { Est.comando("de-novo"); } }
+        Acao { icone: Ph.trash; dica: "Apagar a página (Del)"; enabled: root.livre && root.tem; clicked => { Est.comando("apagar"); } }
+        Rectangle { horizontal-stretch: 1; }
+        Acao { icone: Ph.arrow-u-up-left; dica: "Desfazer (Ctrl+Z)"; enabled: root.livre && Est.da-desfazer; clicked => { Est.comando("desfazer"); } }
+        Acao { icone: Ph.arrow-u-up-right; dica: "Refazer (Ctrl+Y)"; enabled: root.livre && Est.da-refazer; clicked => { Est.comando("refazer"); } }
+        Acao { icone: Ph.file-x; dica: "Descartar tudo"; enabled: root.livre && root.tem; clicked => { Est.comando("descartar"); } }
+    }
+    if Est.cortando: HorizontalLayout {
+        height: 38px;
+        padding: 4px;
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 6px;
+        Botao { tipo: "pri"; tamanho: "p"; icone: Ph.check; texto: "Recortar"; clicked => { Est.comando("recorta"); } }
+        if Est.tem-recorte: Botao { tipo: "sec"; tamanho: "p"; texto: "Voltar à folha toda"; clicked => { Est.comando("sem-recorte"); } }
+        Botao { tamanho: "p"; texto: "Cancelar"; clicked => { Est.comando("cancela-recorte"); } }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    Rectangle { height: 1px; background: Mk.line; }
+    Rectangle {
+        vertical-stretch: 1;
+        if root.tem: Visor { width: 100%; height: 100%; }
+        if !root.tem: Vazio { width: 100%; height: 100%; icone: Ph.files; titulo: "Nenhuma página ainda"; texto: "O que você digitalizar aparece aqui. Dá para girar, recortar, mudar a ordem e salvar tudo num arquivo só."; }
+    }
+    if root.tem && !Est.cortando: Rectangle { height: 1px; background: Mk.line; }
+    if root.tem && !Est.cortando: Tira { height: root.height > 460px ? 118px : 84px; }
+}

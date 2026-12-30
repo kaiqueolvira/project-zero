@@ -1,0 +1,139 @@
+// As partes de uma regra: servem tanto às propriedades (abas) quanto ao assistente (passos).
+import { Mk, MkCampo, MkSelecao, MkSwitch, MkCheck, MkBotao, MkNota, MkLegenda, Ph } from "mk.slint";
+import { Linha, Secao } from "casca.slint";
+
+export struct EdRegra {
+    entrada: bool,
+    nome: string,
+    descricao: string,
+    grupo: string,
+    ligada: bool,
+    acao: int, // 0 permitir, 1 permitir se segura, 2 bloquear
+    seguranca: int, // 0 sem encapsular, 1 integridade, 2 negociar, 3 exigir criptografia
+    um-programa: bool,
+    programa: string,
+    servicos: int, // 0 programas e serviços, 1 só serviços, 2 este serviço
+    servico: string,
+    pacote: string,
+    protocolo: int,
+    numero: string,
+    portas-locais: string,
+    portas-remotas: string,
+    icmp: string,
+    locais: string,
+    remotos: string,
+    dominio: bool,
+    particular: bool,
+    publico: bool,
+    placas-todas: bool,
+    lan: bool,
+    sem-fio: bool,
+    remoto: bool,
+    interfaces: string,
+    borda: int,
+    usuarios-locais: string,
+    usuarios-remotos: string,
+    computadores: string,
+    dono: string,
+}
+
+component Bloco inherits VerticalLayout { spacing: 12px; }
+
+export component PNome inherits Bloco {
+    in-out property <EdRegra> r;
+    MkCampo { rotulo: "Nome"; texto <=> root.r.nome; }
+    MkCampo { rotulo: "Descrição"; dica-vazio: "Opcional"; texto <=> root.r.descricao; }
+}
+
+export component PAcao inherits Bloco {
+    in-out property <EdRegra> r;
+    Secao { text: "Ação"; }
+    MkCheck { radio: true; texto: "Permitir a conexão"; marcado: root.r.acao == 0; mudou => { root.r.acao = 0; } }
+    MkCheck { radio: true; texto: "Permitir só se for segura (IPsec)"; marcado: root.r.acao == 1; mudou => { root.r.acao = 1; } }
+    MkCheck { radio: true; texto: "Bloquear a conexão"; marcado: root.r.acao == 2; mudou => { root.r.acao = 2; } }
+    if root.r.acao == 1: MkSelecao {
+        rotulo: "O que a conexão segura precisa ter";
+        opcoes: ["Autenticação, sem encapsular", "Autenticação e integridade", "Criptografia, negociada na hora", "Criptografia obrigatória"];
+        atual <=> root.r.seguranca;
+    }
+}
+
+export component PGeral inherits Bloco {
+    in-out property <EdRegra> r;
+    PNome { r <=> root.r; }
+    if root.r.grupo != "": MkLegenda { text: "Grupo: " + root.r.grupo; }
+    Linha { icone: Ph.power; titulo: "Regra ativada"; MkSwitch { ligado <=> root.r.ligada; } }
+    PAcao { r <=> root.r; }
+}
+
+export component PPrograma inherits Bloco {
+    in-out property <EdRegra> r;
+    in property <bool> simples;
+    callback procurar();
+    Secao { text: "Programa"; }
+    MkCheck { radio: true; texto: "Todos os programas"; marcado: !root.r.um-programa; mudou => { root.r.um-programa = false; } }
+    MkCheck { radio: true; texto: "Este programa"; marcado: root.r.um-programa; mudou => { root.r.um-programa = true; } }
+    if root.r.um-programa: HorizontalLayout {
+        spacing: 8px;
+        MkCampo { dica-vazio: "C:\\Pasta\\programa.exe"; texto <=> root.r.programa; }
+        VerticalLayout { alignment: center; MkBotao { tipo: "sec"; icone: Ph.folder-open; dica: "Procurar o programa"; clicked => { root.procurar(); } } }
+    }
+    if !root.simples: Secao { text: "Serviços"; }
+    if !root.simples: MkSelecao { opcoes: ["Todos os programas e serviços", "Só serviços do Windows", "Só este serviço"]; atual <=> root.r.servicos; }
+    if !root.simples && root.r.servicos == 2: MkCampo { rotulo: "Nome curto do serviço"; dica-vazio: "Spooler"; texto <=> root.r.servico; }
+    if !root.simples: MkCampo { rotulo: "Pacote de aplicativo (SID)"; dica-vazio: "Qualquer; use * para qualquer aplicativo da Loja"; texto <=> root.r.pacote; }
+}
+
+export component PPortas inherits Bloco {
+    in-out property <EdRegra> r;
+    in property <[string]> protocolos;
+    in property <bool> so-portas;
+    property <bool> com-portas: r.protocolo == 4 || r.protocolo == 5;
+    if !root.so-portas: MkSelecao { rotulo: "Protocolo"; opcoes: root.protocolos; atual <=> root.r.protocolo; }
+    if root.so-portas: MkCheck { radio: true; texto: "TCP"; marcado: root.r.protocolo == 4; mudou => { root.r.protocolo = 4; } }
+    if root.so-portas: MkCheck { radio: true; texto: "UDP"; marcado: root.r.protocolo == 5; mudou => { root.r.protocolo = 5; } }
+    if root.r.protocolo == root.protocolos.length - 1: MkCampo { rotulo: "Número do protocolo (0 a 255)"; texto <=> root.r.numero; }
+    if root.com-portas && (!root.so-portas || root.r.entrada): MkCampo { rotulo: "Portas locais"; dica-vazio: "Todas. Exemplo: 80, 443, 5000-5010"; texto <=> root.r.portas-locais; }
+    if root.com-portas && (!root.so-portas || !root.r.entrada): MkCampo { rotulo: "Portas remotas"; dica-vazio: "Todas. Exemplo: 80, 443, 5000-5010"; texto <=> root.r.portas-remotas; }
+    if root.r.protocolo == 2 || root.r.protocolo == 10: MkCampo { rotulo: "Tipos de ICMP"; dica-vazio: "Todos. Exemplo: 8:0, 3:*"; texto <=> root.r.icmp; }
+}
+
+export component PEscopo inherits Bloco {
+    in-out property <EdRegra> r;
+    MkCampo { rotulo: "Endereços IP locais"; dica-vazio: "Qualquer endereço"; texto <=> root.r.locais; }
+    MkCampo { rotulo: "Endereços IP remotos"; dica-vazio: "Qualquer endereço"; texto <=> root.r.remotos; }
+    MkNota { titulo: "Separe por vírgula"; texto: "192.168.0.5, 192.168.0.0/24, 10.0.0.1-10.0.0.9. Nos remotos também valem LocalSubnet, DNS, DHCP, WINS e DefaultGateway."; }
+}
+
+export component PPerfis inherits Bloco {
+    in-out property <EdRegra> r;
+    Secao { text: "Quando a regra vale"; }
+    MkCheck { texto: "Domínio: rede da empresa"; marcado <=> root.r.dominio; }
+    MkCheck { texto: "Particular: casa ou trabalho"; marcado <=> root.r.particular; }
+    MkCheck { texto: "Público: aeroporto, café"; marcado <=> root.r.publico; }
+}
+
+export component PAvancado inherits Bloco {
+    in-out property <EdRegra> r;
+    PPerfis { r <=> root.r; }
+    Secao { text: "Tipos de conexão"; }
+    MkCheck { texto: "Todos os tipos"; marcado <=> root.r.placas-todas; }
+    if !root.r.placas-todas: MkCheck { texto: "Rede local com fio"; marcado <=> root.r.lan; }
+    if !root.r.placas-todas: MkCheck { texto: "Sem fio"; marcado <=> root.r.sem-fio; }
+    if !root.r.placas-todas: MkCheck { texto: "Acesso remoto (VPN)"; marcado <=> root.r.remoto; }
+    MkCampo { rotulo: "Só nestas placas de rede"; dica-vazio: "Todas. Exemplo: Wi-Fi; Ethernet"; texto <=> root.r.interfaces; }
+    if root.r.entrada: MkSelecao {
+        rotulo: "Passagem de borda (tráfego vindo da internet por NAT)";
+        opcoes: ["Bloquear", "Permitir", "O aplicativo decide", "O usuário decide"];
+        atual <=> root.r.borda;
+    }
+}
+
+export component PUsuarios inherits Bloco {
+    in-out property <EdRegra> r;
+    MkCampo { rotulo: "Usuários deste computador"; dica-vazio: "Qualquer pessoa. Exemplo: Usuários; PC\\ana"; texto <=> root.r.usuarios-locais; }
+    MkCampo { rotulo: "Usuários remotos"; dica-vazio: "Qualquer pessoa"; enabled: root.r.acao == 1; texto <=> root.r.usuarios-remotos; }
+    MkCampo { rotulo: "Computadores remotos"; dica-vazio: "Qualquer computador"; enabled: root.r.acao == 1; texto <=> root.r.computadores; }
+    if root.r.acao != 1: MkNota { titulo: "Remotos pedem conexão segura"; texto: "Escolha \"Permitir só se for segura\" em Geral para limitar quem vem de fora."; }
+    if root.r.dono != "": MkLegenda { text: "Dono da regra: " + root.r.dono; }
+}

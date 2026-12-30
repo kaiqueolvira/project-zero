@@ -1,0 +1,102 @@
+// O que a janela mostra. Quem manda é o Rust: daqui só saem pedidos.
+export struct PagUi {
+    n: int,
+    x: length, y: length, w: length, h: length,
+    tem: bool, foto: image,
+    // Pedaço nítido por cima, com zoom alto.
+    tem-r: bool, rx: length, ry: length, rw: length, rh: length, rec: image,
+    erro: bool,
+}
+// tipo: 0 seleção, 1 achado, 2 achado atual
+export struct MarcaUi { x: length, y: length, w: length, h: length, tipo: int }
+export struct MiniUi { pag: int, y: length, w: length, h: length, tem: bool, foto: image, atual: bool }
+export struct SumUi { i: int, y: length, nivel: int, texto: string, pag: string, filhos: bool, aberto: bool, vale: bool, atual: bool }
+export struct RecUi { nome: string, detalhe: string }
+export struct PropUi { nome: string, valor: string }
+
+export global Est {
+    // 0 início, 1 documento, 2 tema
+    in property <int> tela: 0;
+    callback comando(string);
+    // texto, shift, ctrl, alt
+    callback tecla(string, bool, bool, bool) -> bool;
+    in property <int> vez-foco: 0;
+
+    in property <bool> abrindo: false;
+    in property <string> erro;
+    in property <[RecUi]> recentes;
+    in property <bool> lembrar: true;
+
+    // ---- documento
+    in property <string> nome;
+    in property <string> tipo: "PDF";
+    in property <[PagUi]> paginas;
+    in property <[MarcaUi]> marcas;
+    in property <int> pagina: 1;
+    in property <int> total: 0;
+    in property <string> zoom: "100%";
+    in property <int> ajuste: 0; // 0 largura, 1 página, 2 livre
+    in property <bool> dupla: false;
+    in property <bool> capa: false;
+    in property <bool> cheia: false;
+    // Barras de rolagem: posição e tamanho, de 0 a 1.
+    in property <float> sv-pos;
+    in property <float> sv-tam: 1;
+    in property <float> sh-pos;
+    in property <float> sh-tam: 1;
+    // 0 seta, 1 texto, 2 link
+    in property <int> cursor: 0;
+    in property <string> dica-link;
+    in property <string> andamento;
+    callback area(length, length);
+    // 0 desce, 1 move, 2 solta; x, y, shift
+    callback ponteiro(int, length, length, bool);
+    // dx, dy, ctrl, shift, x, y
+    callback roda(length, length, bool, bool, length, length);
+    callback barra(bool, float);
+    callback ir-pagina(string);
+    in property <int> foco-pagina: 0;
+
+    // ---- painel: 0 fechado, 1 miniaturas, 2 sumário
+    in property <int> painel: 0;
+    in property <[MiniUi]> minis;
+    in property <length> mini-total;
+    in-out property <length> mini-y;
+    in-out property <length> mini-alt;
+    in property <[SumUi]> sumario;
+    in property <length> sum-total;
+    in-out property <length> sum-y;
+    in-out property <length> sum-alt;
+    in property <bool> lendo: false;
+    in property <bool> tem-sumario: false;
+    callback painel-rolou();
+
+    // ---- busca
+    in property <bool> busca: false;
+    in property <string> b-conta;
+    in property <bool> b-nada: false;
+    in property <string> b-aviso;
+    in property <bool> b-exata: false;
+    in property <bool> b-inteira: false;
+    in property <bool> b-andando: false;
+    in property <int> foco-busca: 0;
+    callback buscar(string);
+
+    // ---- impressão
+    in property <string> imprimindo;
+    callback imprimir(int, string, bool);
+
+    // ---- diálogos, menu e aviso
+    in property <string> dialogo;
+    in property <string> d-texto;
+    in property <string> d-erro;
+    in property <[PropUi]> props;
+    callback d-ok(string);
+    in-out property <bool> menu-aberto: false;
+    in-out property <length> menu-x;
+    in-out property <length> menu-y;
+    in property <bool> t-ver: false;
+    in property <int> t-tipo: 0; // 0 certo, 1 atenção, 2 erro
+    in property <string> t-titulo;
+    in property <string> t-texto;
+}

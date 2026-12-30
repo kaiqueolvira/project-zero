@@ -1,0 +1,20 @@
+[package]
+name = "calculadora"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+fluent.workspace = true
+slint.workspace = true
+arboard.workspace = true
+chrono.workspace = true
+image.workspace = true
+rfd.workspace = true
+# Desenho do gráfico (o mesmo que a Captura já usa).
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
+ttf-parser = "0.25"
+
+[build-dependencies]
+build-support.workspace = true

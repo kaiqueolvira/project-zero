@@ -1,0 +1,177 @@
+// Tudo que passa entre a tela e o Rust.
+export struct CamadaUi { nome: string, visivel: bool, ativa: bool, mini: image }
+export struct PincelUi { nome: string, amostra: image }
+export struct Risco { pos: length, texto: string, maior: bool }
+export struct Recente { nome: string, pasta: string }
+
+export global Est {
+    // documento
+    in property <string> nome: "Sem título";
+    in property <bool> mudou: false;
+    in property <image> tela;
+    in property <int> cursor: 0;
+    in property <float> rol-x: 0;
+    in property <float> rol-y: 0;
+    in property <float> rol-tx: 1;
+    in property <float> rol-ty: 1;
+    in property <bool> pode-desfazer: false;
+    in property <bool> pode-refazer: false;
+    in property <bool> tem-sel: false;
+    in property <string> s-pos;
+    in property <string> s-sel;
+    in property <string> s-tam: "1152 × 648 px";
+    in property <string> s-arq;
+    in property <string> s-zoom: "100%";
+    in property <float> zoom-pos: 50;
+
+    // ferramenta e opções
+    in property <int> ferr: 7;
+    in property <string> ferr-nome: "Pincel";
+    in property <int> tam: 5;
+    in property <int> opacidade: 100;
+    in property <int> tolerancia: 10;
+    in property <int> pincel: 0;
+    in property <[PincelUi]> pinceis;
+    in property <int> forma: 3;
+    in property <[string]> forma-caminhos;
+    in property <[string]> forma-nomes;
+    in property <int> contorno: 1;
+    in property <int> interior: 0;
+    in property <[string]> estilos: ["Nenhum", "Cor sólida"];
+    in property <bool> sel-transparente: false;
+    in property <bool> borracha-cor2: false;
+    in property <length> marca: 0px;
+    in property <bool> marca-quadrada: false;
+    // texto
+    in property <[string]> fontes;
+    in property <int> n-fontes: 0;
+    in property <string> fonte: "Segoe UI";
+    in property <string> pt: "14";
+    in property <bool> negrito;
+    in property <bool> italico;
+    in property <bool> sublinhado;
+    in property <bool> tachado;
+    in property <int> alinha: 0;
+    in property <bool> texto-opaco;
+    // cores
+    in property <color> cor1: black;
+    in property <color> cor2: white;
+    in property <int> cor-ativa: 1;
+    in property <[color]> basicas;
+    in property <[color]> proprias;
+    in property <int> n-proprias: 0;
+    // camadas (a primeira é a de cima)
+    in property <[CamadaUi]> camadas;
+    in property <int> camada-op: 100;
+    in property <color> fundo-cor: white;
+    in property <bool> fundo-visivel: true;
+    in property <int> ativa: 0;
+    in property <int> n-camadas: 1;
+    // ver
+    in property <bool> ver-reguas;
+    in property <bool> ver-grade;
+    in property <bool> ver-camadas: true;
+    in property <bool> ver-status: true;
+    in property <bool> cheia;
+    // miniatura flutuante: imagem e o trecho visível, de 0 a 1
+    in property <bool> ver-mini;
+    in property <image> mini;
+    in property <float> mini-x;
+    in property <float> mini-y;
+    in property <float> mini-w: 1;
+    in property <float> mini-h: 1;
+    // texto em edição: onde fica o campo que recebe a composição
+    in property <bool> editando;
+    in property <length> ime-x;
+    in property <length> ime-y;
+    in property <length> ime-h: 20px;
+    // contadores que o Rust e a janela sobem para pedir algo à tela
+    in-out property <int> vez-foco;
+    in-out property <int> vez-menu;
+    in-out property <bool> ver-tema;
+    in property <[Risco]> riscos-x;
+    in property <[Risco]> riscos-y;
+    // remover fundo por cor
+    in property <image> f-previa;
+    in property <int> f-tol: 12;
+    in property <bool> f-ligada: true;
+    in property <bool> f-suave: true;
+    // diálogos: "" | fundo | salvar | redim | props | cores | impr | recentes | parede | formato
+    in property <string> dialogo;
+    in property <string> d-erro;
+    in property <[Recente]> recentes;
+    in property <[string]> formatos;
+    in property <bool> r-pct: true;
+    in property <string> r-w: "100";
+    in property <string> r-h: "100";
+    in property <bool> r-prop: true;
+    in property <string> r-alvo;
+    in property <string> p-salvo;
+    in property <string> p-disco;
+    in property <string> p-dpi: "96";
+    in property <int> p-un: 2;
+    in property <string> p-w;
+    in property <string> p-h;
+    in property <float> h-m;
+    in property <float> h-s;
+    in property <float> h-v;
+    in property <color> h-cor;
+    in property <color> h-pura: red;
+    in property <string> h-hex: "#000000";
+    in property <string> h-r: "0";
+    in property <string> h-g: "0";
+    in property <string> h-b: "0";
+    in property <bool> i-paisagem;
+    in property <bool> i-ajusta: true;
+    in property <string> i-escala: "100";
+    in property <string> i-mh: "19";
+    in property <string> i-mv: "19";
+    in property <bool> i-ch: true;
+    in property <bool> i-cv: false;
+    in property <image> i-previa;
+    in property <string> i-info;
+    // aviso
+    in property <bool> t-ver;
+    in property <string> t-icone;
+    in property <string> t-titulo;
+    in property <string> t-texto;
+
+    callback comando(string);
+    callback ferramenta(int);
+    callback opcao(string, int);
+    callback fonte-nome(string);
+    callback fonte-pt(string);
+    pure callback fonte-em(int) -> string;
+    callback fonte-busca(string);
+    callback cor(color, int);
+    callback camada(string, int);
+    callback camada-mover(int, int);
+    callback camada-opacidade(int, bool);
+    callback tamanho(length, length);
+    // kind: 0 aperta, 1 move, 2 solta, 3 cancela; botao: 0 esquerdo, 1 direito, 2 meio
+    callback ponteiro(int, int, length, length, bool, bool);
+    callback duplo();
+    callback saiu();
+    callback roda(length, length, bool, bool, length, length);
+    callback rolar(bool, float);
+    callback zoom-pos-mudou(float);
+    callback tecla(string, bool, bool, bool) -> bool;
+    callback texto-pronto(string);
+    callback mini-ir(float, float);
+    callback zoom-txt(string);
+    callback fundo-mudou(int, bool, bool);
+    callback fundo-ok(int, bool, bool);
+    callback abrir-recente(int);
+    callback salvar-formato(int);
+    callback redim(string, string, string);
+    callback redim-ok(string, string, string, string, string, bool);
+    callback redim-modo(bool);
+    callback redim-prop(bool);
+    callback props-un(int);
+    callback props-ok(string, string, string, bool);
+    callback cor-hsv(float, float, float);
+    callback cor-rgb(string, string, string);
+    callback cor-hex(string);
+    callback impr(string, string);
+    callback parede(int);
+}

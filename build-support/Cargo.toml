@@ -1,0 +1,11 @@
+[package]
+name = "build-support"
+description = "Passo de build comum: compila a interface Slint (estilo Fluent) e embute ícone e metadados no .exe."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+slint-build.workspace = true
+winresource = "0.1"
