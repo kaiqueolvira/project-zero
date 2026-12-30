@@ -94,7 +94,7 @@ def linux(arquivo, *op, args=(), entrada=b""):
 REGISTRO_NOSSO = """d=$(mktemp -d); export BASCULANTE_DADOS="$d"; t() { "$0" "$P" "$@" 2>&1; echo "código $?"; }; P=$1
 t gravar; t ler; for i in 0 1 2 3; do t disputa $i > "$d/saida$i" & done; wait; cat "$d"/saida?; t conferir 4; t apagada; t ler; ls "$d" | grep registro
 echo "cortado no meio"; t apagada > /dev/null; truncate -s -3 "$d/registro.diario"; t ler; t gravar > /dev/null; t ler
-echo "ligou de novo"; printf 0 | dd of="$d/registro.diario" bs=1 seek=9 conv=notrunc 2> /dev/null; t ler; t ler; rm -rf "$d" """
+echo "ligou de novo"; printf x | dd of="$d/registro.diario" bs=1 seek=9 conv=notrunc 2> /dev/null; t ler; t ler; rm -rf "$d" """
 def registro_nosso():
     r = rodar(["wsl", "-d", DISTRO, "-u", "root", "--cd", "/root", "-e", "sh", "-c", REGISTRO_NOSSO, NOSSO, no_linux(compilar.SAIDA / "registro_nosso.exe")], 120)
     texto = r[1].decode(errors="replace").replace("\r", ""); novas = sum(int(l.split()[1]) for l in texto.splitlines() if l.startswith("novas "))
