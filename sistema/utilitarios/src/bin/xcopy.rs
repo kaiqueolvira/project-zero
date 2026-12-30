@@ -96,6 +96,7 @@ extern "system" {
     fn SetFileAttributesW(nome: *const u16, atributos: u32) -> i32;
     fn CreateDirectoryW(nome: *const u16, seguranca: usize) -> i32;
     fn RemoveDirectoryW(nome: *const u16) -> i32;
+    fn DeleteFileW(nome: *const u16) -> i32;
     fn SystemTimeToFileTime(de: *const [u16; 8], para: *mut u64) -> i32;
     fn FileTimeToLocalFileTime(de: *const u64, para: *mut u64) -> i32;
 }
@@ -235,8 +236,10 @@ enum Destino {
 
 /// Uma pasta sendo copiada.
 struct Onde<'a> {
+    /// A pasta da origem de onde tudo parte.
+    raiz: &'a [u16],
     de: &'a [u16],
-    /// O caminho a partir da origem.
+    /// O caminho a partir da origem, já com os nomes que terá no destino.
     dentro: &'a [u16],
     /// A pasta de destino, se é para criar uma.
     aqui: Option<Vec<u16>>,
@@ -257,6 +260,10 @@ struct Copia {
     todos: bool,
     /// Algum nome combinou com o modelo da origem.
     combinou: bool,
+    /// A mais alta das pastas que criamos.
+    criada: Option<Vec<u16>>,
+    /// A origem é uma pasta inteira: a de destino leva os atributos dela.
+    inteira: bool,
 }
 
 fn junta(pasta: &[u16], nome: &[u16]) -> Vec<u16> {
@@ -280,20 +287,59 @@ fn marcar(nome: &[u16], a: u32) {
     unsafe { SetFileAttributesW(com_zero(nome).as_ptr(), a) };
 }
 
-/// Cria a pasta e as que faltam antes dela.
-fn criar(nome: &[u16]) -> bool {
-    if pasta(nome) {
-        return true;
+/// Tudo antes do último trecho, sem a barra.
+fn acima(nome: &[u16]) -> &[u16] {
+    let fim = nome.iter().rposition(|&c| c == 92).unwrap_or(0);
+    if fim > 2 {
+        &nome[..fim]
+    } else {
+        &[]
     }
-    let fim = nome
-        .iter()
-        .rposition(|&c| c != 92)
-        .map_or(0, |n| ultimo(&nome[..n + 1]));
-    if fim > 1 && fim < nome.len() {
-        criar(&nome[..fim - 1]);
-    }
+}
+
+fn criar_uma(nome: &[u16]) -> bool {
     // SAFETY: o nome termina em zero.
     unsafe { CreateDirectoryW(com_zero(nome).as_ptr(), 0) != 0 }
+}
+
+fn apagar_pasta(nome: &[u16]) {
+    // SAFETY: o nome termina em zero. Uma pasta com algo dentro não sai.
+    unsafe { RemoveDirectoryW(com_zero(nome).as_ptr()) };
+}
+
+fn e_arquivo(nome: &[u16]) -> bool {
+    atributos(nome).is_some_and(|a| a & PASTA == 0)
+}
+
+/// O caminho inteiro, mas com os `.` e `..` como foram escritos.
+fn escrito(nome: &[u16]) -> Vec<u16> {
+    let (unidade, resto) = if nome.get(1) == Some(&DOIS_PONTOS) {
+        nome.split_at(2)
+    } else {
+        (&[][..], nome)
+    };
+    if resto.first() == Some(&92) {
+        let unidade = if unidade.is_empty() {
+            completo(&[46])[..2].to_vec()
+        } else {
+            unidade.to_vec()
+        };
+        return [&unidade, resto].concat();
+    }
+    junta(&completo(&[unidade, &[46]].concat()), resto)
+}
+
+/// Uma das pastas antes da última não pode existir.
+fn sem_caminho(nome: &[u16]) -> bool {
+    let mut p = acima(nome);
+    while !p.is_empty() {
+        let ruim = |c: &u16| matches!(c, 34 | 42 | 58 | 60 | 62 | 63 | 124);
+        if e_arquivo(p) || p[2..].iter().any(ruim) {
+            return true;
+        }
+        p = acima(p)
+    }
+    false
 }
 
 /// Onde começa o último trecho; `:` só separa a unidade.
@@ -310,13 +356,18 @@ fn quando(a: &Achado) -> u64 {
 }
 
 impl Copia {
+    /// Diz quantos foram; `/t` só conta com `/l`.
     fn contar(&mut self) {
         let n = self.feitos;
-        self.tela.texto(&if self.p.tem(b'l') {
-            format!("{n}{}\r\n", fala(" seriam copiados", " would be copied"))
-        } else {
-            format!("{n}{}\r\n", fala(" copiados", " copied"))
-        });
+        if self.p.tem(b'l') {
+            self.tela.texto(&format!(
+                "{n}{}\r\n",
+                fala(" seriam copiados", " would be copied")
+            ))
+        } else if !self.p.tem(b't') {
+            self.tela
+                .texto(&format!("{n}{}\r\n", fala(" copiados", " copied")))
+        }
         self.tela.s.gravar()
     }
 
@@ -349,8 +400,17 @@ impl Copia {
         }
     }
 
-    fn fora(&self, inteiro: &[u16]) -> bool {
-        let m = maiusculas(inteiro);
+    /// O caminho contém um dos textos das listas?
+    fn fora(&self, origem: &[u16]) -> bool {
+        if self.fora.is_empty() {
+            return false;
+        }
+        // Observado: só com `/f` e `/u` os `..` já saíram do caminho.
+        let m = maiusculas(&if self.p.tem(b'f') || self.p.tem(b'u') {
+            completo(origem)
+        } else {
+            escrito(origem)
+        });
         self.fora
             .iter()
             .any(|f| m.windows(f.len()).any(|w| w == &f[..]))
@@ -368,15 +428,23 @@ impl Copia {
         }
     }
 
+    /// O nome de um achado: o curto, com `/n`, se houver.
+    fn nome<'a>(&self, a: &'a Achado) -> &'a [u16] {
+        let curto = &a.curto[..a.curto.iter().position(|&c| c == 0).unwrap_or(0)];
+        if self.p.tem(b'n') && !curto.is_empty() {
+            curto
+        } else {
+            a.nome()
+        }
+    }
+
     /// Trata um arquivo; `true` se ele entra na cópia.
     fn um(&mut self, a: &Achado, onde: &Onde, abriu: &mut bool) -> bool {
-        let origem = &junta(onde.de, a.nome())[..];
+        let nome = self.nome(a);
+        let origem = &junta(onde.de, nome)[..];
         let inteiro = completo(origem);
         let (oculto, arquivar) = (a.atributos & 6 != 0, a.atributos & ARQUIVAR != 0);
-        if oculto && !self.p.tem(b'h')
-            || (self.p.tem(b'a') || self.p.tem(b'm')) && !arquivar
-            || self.fora(&inteiro)
-        {
+        if oculto && !self.p.tem(b'h') || (self.p.tem(b'a') || self.p.tem(b'm')) && !arquivar {
             return false;
         }
         if let Some(desde) = self.p.desde {
@@ -387,26 +455,23 @@ impl Copia {
                 return false;
             }
         }
-        let curto = &a.curto[..a.curto.iter().position(|&c| c == 0).unwrap_or(0)];
-        let nome = if self.p.tem(b'n') && !curto.is_empty() {
-            curto
-        } else {
-            a.nome()
-        };
         let alvo = self.alvo(onde.dentro, nome);
         let mut velho = None;
         listar(&alvo, |b| velho = Some((b.atributos, quando(b))));
-        if velho.is_none() && self.p.tem(b'u')
-            || self.p.tem(b'd') && velho.is_some_and(|v| v.1 >= quando(a))
+        // Observado: `/u` procura também o nome de origem na pasta do destino.
+        let falta = velho.is_none()
+            || matches!(self.destino, Destino::Arquivo(_))
+                && atributos(&junta(&junta(acima(&alvo), onde.dentro), nome)).is_none();
+        if falta && self.p.tem(b'u') || self.p.tem(b'd') && velho.is_some_and(|v| v.1 >= quando(a))
         {
             return false;
         }
         if !core::mem::replace(abriu, true) {
-            self.abrir(onde)
+            self.abrir(onde, false)
         }
-        if self.p.tem(b't') {
-            self.feitos += 1;
-            return true;
+        // Observado: a pasta já foi aberta quando se olham as listas.
+        if self.fora(origem) {
+            return false;
         }
         let mostrado = if self.p.tem(b'f') {
             [&inteiro[..], &[32, 45, 62, 32], &alvo].concat()
@@ -422,7 +487,7 @@ impl Copia {
                 return false;
             }
         }
-        if velho.is_some() && !self.todos && inteiro != alvo {
+        if velho.is_some() && !self.todos && maiusculas(&inteiro) != maiusculas(&alvo) {
             let mut t: Vec<u16> = fala("Trocar ", "Replace ").encode_utf16().collect();
             t.extend_from_slice(&alvo);
             t.extend(fala("? (sim/não/todos): ", "? (yes/no/all): ").encode_utf16());
@@ -433,13 +498,9 @@ impl Copia {
                 _ => self.todos = true,
             }
         }
-        if !self.p.tem(b'q') && !self.p.tem(b'p') {
+        if !self.p.tem(b'q') && !self.p.tem(b'p') && !self.p.tem(b't') {
             self.tela.letras(&mostrado);
             self.tela.texto("\r\n")
-        }
-        if self.p.tem(b'l') {
-            self.feitos += 1;
-            return true;
         }
         if maiusculas(&inteiro) == maiusculas(&alvo) {
             self.parar(
@@ -449,6 +510,10 @@ impl Copia {
                 ),
                 &[],
             )
+        }
+        if self.p.tem(b'l') || self.p.tem(b't') {
+            self.feitos += 1;
+            return true;
         }
         if let Some((v, _)) = velho.filter(|v| v.0 & SO_LEITURA != 0 && self.p.tem(b'r')) {
             marcar(&alvo, v & !SO_LEITURA)
@@ -472,43 +537,136 @@ impl Copia {
         true
     }
 
-    /// Cria a pasta de destino, se preciso, e põe nela os atributos da de origem.
-    fn abrir(&mut self, onde: &Onde) {
-        let Some(p) = &onde.aqui else { return };
-        if !criar(p) {
-            self.parar(
-                fala(
-                    "Não consigo criar a pasta - ",
-                    "Cannot create the folder - ",
-                ),
-                p,
-            )
+    fn sem_pasta(&mut self, p: &[u16]) -> ! {
+        self.parar(
+            fala(
+                "Não consigo criar a pasta - ",
+                "Cannot create the folder - ",
+            ),
+            p,
+        )
+    }
+
+    /// Cria uma pasta e as que faltam antes dela.
+    fn criar(&mut self, p: &[u16]) -> bool {
+        if pasta(p) {
+            return true;
         }
-        // Observado: com `/u` a pasta que já existia fica como estava.
-        if !onde.existia || onde.marcada && !self.p.tem(b'u') {
-            let extra = if self.p.tem(b'k') { 0 } else { ARQUIVAR };
-            if let Some(a) = atributos(onde.de) {
-                marcar(p, (a | extra) & !(PASTA | DESVIO))
+        let antes = acima(p);
+        if !antes.is_empty() {
+            self.criar(antes);
+        }
+        if !criar_uma(p) {
+            return false;
+        }
+        if self.criada.as_ref().is_none_or(|c| c.len() > p.len()) {
+            self.criada = Some(p.to_vec())
+        }
+        true
+    }
+
+    /// Cria a pasta de destino, se preciso, e põe nela os atributos da de origem.
+    fn abrir(&mut self, onde: &Onde, so_ela: bool) {
+        let Some(p) = &onde.aqui else {
+            if let Destino::Arquivo(a) = &self.destino {
+                let p = acima(a).to_vec();
+                if !p.is_empty() && !self.p.tem(b'l') {
+                    self.criar(&p);
+                }
             }
+            return;
+        };
+        // Observado: com `/u` nenhuma pasta nasce, e a que já existia fica como estava.
+        if self.p.tem(b'u') {
+            return;
+        }
+        // As pastas da origem que faltam no destino nascem como as de lá.
+        let degraus =
+            onde.dentro.iter().filter(|&&c| c == 92).count() + usize::from(!onde.dentro.is_empty());
+        let (mut de, mut para) = (onde.de, &p[..]);
+        let mut faltam = Vec::new();
+        for _ in 0..=degraus {
+            if pasta(para) {
+                break;
+            }
+            faltam.push((de, para));
+            let sobe = de.iter().rposition(|&c| c == 92).unwrap_or(0);
+            (de, para) = (&de[..sobe.max(onde.raiz.len())], acima(para));
+        }
+        for &(de, para) in faltam.iter().rev() {
+            if !(if so_ela {
+                criar_uma(para)
+            } else {
+                self.criar(para)
+            }) {
+                if so_ela {
+                    return;
+                }
+                self.sem_pasta(para)
+            }
+            if so_ela {
+                self.criada = Some(para.to_vec())
+            }
+            self.vestir(de, para)
+        }
+        if faltam.is_empty() && onde.marcada {
+            self.vestir(onde.de, p)
         }
     }
 
-    /// Copia uma pasta. `dentro` é o caminho dela a partir da origem. Devolve se algo foi copiado.
-    fn numa_pasta(&mut self, de: &[u16], modelo: &[u16], dentro: &[u16], marcada: bool) -> bool {
+    /// Observado: basta ver um arquivo para as pastas que já existiam, até a primeira, levarem
+    /// os atributos das de origem.
+    fn vestir_as_que_ha(&self, onde: &Onde) {
+        let Some(para) = &onde.aqui else { return };
+        let (mut de, mut para) = (onde.de, &para[..]);
+        loop {
+            let primeira = de.len() <= onde.raiz.len();
+            if pasta(para) && (!primeira || self.inteira) {
+                self.vestir(de, para)
+            }
+            if primeira {
+                return;
+            }
+            let sobe = de.iter().rposition(|&c| c == 92).unwrap_or(0);
+            (de, para) = (&de[..sobe.max(onde.raiz.len())], acima(para))
+        }
+    }
+
+    /// Dá à pasta os atributos da outra.
+    fn vestir(&self, de: &[u16], para: &[u16]) {
+        let extra = if self.p.tem(b'k') { 0 } else { ARQUIVAR };
+        if let Some(a) = atributos(de) {
+            marcar(para, (a | extra) & !(PASTA | DESVIO))
+        }
+    }
+
+    /// Copia uma pasta. `dentro` é o caminho dela a partir da origem. Devolve se viu algum
+    /// arquivo e se copiou algum.
+    fn numa_pasta(
+        &mut self,
+        raiz: &[u16],
+        de: &[u16],
+        modelo: &[u16],
+        dentro: &[u16],
+        marcada: bool,
+    ) -> (bool, bool) {
         let so_mostra = self.p.tem(b'l');
-        let desce = self.p.tem(b's') || self.p.tem(b'e') || self.p.tem(b't');
-        let (mut achados, mut pastas) = (Vec::new(), Vec::new());
         let so_pastas = self.p.tem(b't');
+        let (mut achados, mut pastas) = (Vec::new(), Vec::new());
         listar(&junta(de, modelo), |a| {
-            self.combinou = true;
-            if a.atributos & PASTA == 0 && !so_pastas {
+            self.combinou |= dentro.is_empty();
+            if a.atributos & PASTA == 0 {
                 achados.push(a.clone())
             }
         });
-        if desce {
+        let mut viu = !achados.is_empty();
+        if self.desce() {
             listar(&junta(de, &[42]), |a| {
-                if a.atributos & PASTA != 0 && !a.so_pontos() {
-                    pastas.push((a.nome().to_vec(), a.atributos))
+                if a.atributos & PASTA == 0 {
+                    // Observado: com `/t` a pasta aparece mesmo que nenhum arquivo combine.
+                    viu |= so_pastas
+                } else if !a.so_pontos() {
+                    pastas.push((self.nome(a).to_vec(), a.atributos))
                 }
             })
         }
@@ -522,26 +680,38 @@ impl Copia {
             }
             p
         });
+        let quieto = so_mostra || self.p.tem(b'u');
         let onde = Onde {
+            raiz,
             de,
             dentro,
             existia: aqui.as_ref().is_none_or(|p| pasta(p)),
             aqui: aqui.filter(|_| !so_mostra),
             marcada,
         };
-        let mut abriu = self.p.tem(b'e');
-        if abriu {
-            self.abrir(&onde)
+        if viu && !quieto {
+            self.vestir_as_que_ha(&onde)
+        }
+        // Observado: uma pasta toma o lugar do arquivo de mesmo nome.
+        if let Some(p) = onde
+            .aqui
+            .as_ref()
+            .filter(|p| viu && !quieto && e_arquivo(p))
+        {
+            // SAFETY: o nome termina em zero.
+            if !marcada || unsafe { DeleteFileW(com_zero(p).as_ptr()) } == 0 {
+                self.sem_pasta(p)
+            }
+        }
+        let mut abriu = false;
+        if self.p.tem(b'e') {
+            self.abrir(&onde, dentro.is_empty());
+        }
+        if so_pastas && viu {
+            abriu = true;
+            self.abrir(&onde, false)
         }
         let mut algum = false;
-        if so_pastas {
-            // Observado: a pasta aparece mesmo que nenhum arquivo combine com o modelo.
-            listar(&junta(de, &[42]), |a| {
-                if a.atributos & PASTA == 0 {
-                    achados.push(a.clone())
-                }
-            })
-        }
         for a in &achados {
             algum |= self.um(a, &onde, &mut abriu)
         }
@@ -550,20 +720,40 @@ impl Copia {
                 continue;
             }
             let caminho = junta(de, &nome);
-            let mut inteiro = completo(&caminho);
-            inteiro.push(92);
-            if !self.fora(&inteiro) {
-                algum |= self.numa_pasta(&caminho, modelo, &junta(dentro, &nome), true)
+            if !self.fora(&junta(&caminho, &[92])) {
+                let r = self.numa_pasta(raiz, &caminho, modelo, &junta(dentro, &nome), true);
+                (viu, algum) = (viu | r.0, algum | r.1);
+                abriu |= r.0
             }
         }
-        // Observado: a pasta aberta para nada sai, mesmo se já existia vazia.
-        if let Some(p) = onde.aqui.filter(|_| abriu && !algum && !self.p.tem(b'e')) {
-            if marcada || !onde.existia {
-                // SAFETY: o nome termina em zero. Uma pasta com algo dentro não sai.
-                unsafe { RemoveDirectoryW(com_zero(&p).as_ptr()) };
+        // Observado: um nome que só combina numa subpasta conta se foi copiado.
+        self.combinou |= algum;
+        if quieto || so_pastas || algum || self.p.tem(b'e') {
+            return (viu, algum);
+        }
+        let Some(p) = onde.aqui else {
+            return (viu, algum);
+        };
+        // Observado: a pasta em que nada entrou sai, mesmo se já existia vazia.
+        if viu && (marcada || !onde.existia) {
+            apagar_pasta(&p)
+        }
+        // Observado: numa em que nada se tentou, saem também as que criamos acima dela.
+        if !abriu {
+            if let Some(c) = &self.criada {
+                let mut p = &p[..];
+                while p.len() >= c.len() && p.starts_with(c) {
+                    apagar_pasta(p);
+                    p = acima(p)
+                }
             }
         }
-        algum
+        (viu, algum)
+    }
+
+    /// Entra nas subpastas?
+    fn desce(&self) -> bool {
+        self.p.tem(b's') || self.p.tem(b'e') || self.p.tem(b't')
     }
 }
 
@@ -587,6 +777,8 @@ fn principal() {
         feitos: 0,
         todos: false,
         combinou: false,
+        criada: None,
+        inteira: false,
     };
     let Some(partes) = crus(resto_da_linha()) else {
         c.queixa(fala("Falta fechar as aspas", "Missing closing quote"), &[]);
@@ -619,13 +811,22 @@ fn principal() {
         c.parar(quantos, &[])
     }
     let origem = c.p.nomes[0].clone();
-    let destino = c.p.nomes.get(1).cloned().unwrap_or(alloc::vec![46]);
+    let mut destino = c.p.nomes.get(1).cloned().unwrap_or(alloc::vec![46]);
+    // Observado: um `:` no último trecho encerra o nome.
+    let corte = depois_da_pasta(&destino);
+    if let Some(n) = destino[corte..].iter().position(|&c| c == DOIS_PONTOS) {
+        if corte + n > 1 {
+            destino.truncate(corte + n)
+        }
+    }
+    let unidade = completo(&destino);
+    let sem_unidade = unidade.get(1) == Some(&DOIS_PONTOS) && atributos(&unidade[..3]).is_none();
     let nome: Vec<u16> = "COPYCMD".encode_utf16().collect();
     let sempre = crus(&variavel(&nome).unwrap_or_default())
         .is_some_and(|v| v.iter().any(|o| igual(o, "/y")));
     c.todos = c.p.troca.unwrap_or(sempre);
     for n in [&origem, &destino] {
-        if vago(n) || aparelho(n) {
+        if vago(n) || aparelho(n) || sem_unidade {
             c.parar(fala("Lugar inválido", "Invalid place"), &[])
         }
     }
@@ -654,14 +855,9 @@ fn principal() {
     } else {
         modelo
     };
-    // Observado: barras seguidas aparecem como uma, e a unidade, em maiúscula.
-    let mut n = 2;
-    while n < de.len() {
-        if de[n] == 92 && de[n - 1] == 92 {
-            de.remove(n);
-        } else {
-            n += 1
-        }
+    // Observado: as barras do fim aparecem como uma, e a unidade, em maiúscula.
+    while de.len() > 2 && de.ends_with(&[92, 92]) {
+        de.pop();
     }
     if de.get(1) == Some(&DOIS_PONTOS) {
         de[0] = maiusculas(&de[..1])[0]
@@ -688,50 +884,16 @@ fn principal() {
     // O destino: uma pasta, um modelo ou um arquivo.
     let muitos = e_pasta || tem_coringa(&modelo);
     let corte = depois_da_pasta(&destino);
-    c.destino = if tem_coringa(&destino) {
-        let onde = completo(if corte == 0 { &[46] } else { &destino[..corte] });
-        Destino::Modelo(onde, destino[corte..].to_vec())
-    } else if pasta(&destino) && destino.last() != Some(&BARRA) || destino.last() == Some(&92) {
-        Destino::Pasta(completo(&destino))
-    } else if atributos(&destino).is_some() && !pasta(&destino) {
-        Destino::Arquivo(completo(&destino))
-    } else {
-        let em_pasta = match (c.p.pasta, muitos) {
-            (Some(true), true) => true,
-            (Some(false), false) => false,
-            _ => {
-                let mut t = destino.clone();
-                t.extend(
-                    fala(
-                        " não existe. É um arquivo ou uma pasta\r\n(F = arquivo, D = pasta)? ",
-                        " does not exist. Is it a file or a folder\r\n(F = file, D = folder)? ",
-                    )
-                    .encode_utf16(),
-                );
-                match c.perguntar(&t, b"fd") {
-                    None => sair(2),
-                    r => r == Some(b'd'),
-                }
-            }
-        };
-        if em_pasta {
-            Destino::Pasta(completo(&destino))
-        } else {
-            Destino::Arquivo(completo(&destino))
-        }
-    };
-    if let Destino::Arquivo(a) = &c.destino {
-        let onde = &a[..ultimo(a)];
-        if !c.p.tem(b'l') && !onde.is_empty() {
-            criar(&onde[..onde.len() - 1]);
-        }
-    } else if c.p.tem(b's') || c.p.tem(b'e') {
-        let (Destino::Pasta(p) | Destino::Modelo(p, _)) = &c.destino else {
-            return;
-        };
+    let onde = completo(if corte == 0 { &[46] } else { &destino[..corte] });
+    if c.desce() {
         let raiz = com_barra(maiusculas(&completo(&junta(&de, &[46]))));
         let raiz = raiz.strip_suffix(&[46, 92]).unwrap_or(&raiz);
-        if com_barra(maiusculas(p)).starts_with(raiz) {
+        let p = if tem_coringa(&destino[corte..]) {
+            onde.clone()
+        } else {
+            completo(&destino)
+        };
+        if com_barra(maiusculas(&p)).starts_with(raiz) {
             c.parar(
                 fala(
                     "O destino fica dentro da origem",
@@ -751,14 +913,61 @@ fn principal() {
             sair(2)
         }
     }
+    c.destino = if tem_coringa(&destino[corte..]) {
+        Destino::Modelo(onde, destino[corte..].to_vec())
+    } else if pasta(&destino) && destino.last() != Some(&BARRA) || destino.last() == Some(&92) {
+        Destino::Pasta(completo(&destino))
+    } else if atributos(&destino).is_some() && !pasta(&destino) {
+        Destino::Arquivo(completo(&destino))
+    } else {
+        let em_pasta = match (c.p.pasta, muitos) {
+            (Some(true), true) => true,
+            (Some(false), false) => false,
+            _ => {
+                let mut t = if c.p.tem(b'f') {
+                    completo(&destino)
+                } else {
+                    destino.clone()
+                };
+                t.extend(
+                    fala(
+                        " não existe. É um arquivo ou uma pasta\r\n(F = arquivo, D = pasta)? ",
+                        " does not exist. Is it a file or a folder\r\n(F = file, D = folder)? ",
+                    )
+                    .encode_utf16(),
+                );
+                match c.perguntar(&t, b"fd") {
+                    None => sair(2),
+                    r => r == Some(b'd'),
+                }
+            }
+        };
+        if em_pasta {
+            Destino::Pasta(completo(&destino))
+        } else {
+            Destino::Arquivo(completo(&destino))
+        }
+    };
+    let (Destino::Pasta(p) | Destino::Modelo(p, _) | Destino::Arquivo(p)) = &c.destino;
+    let p = p.strip_suffix(&[92]).unwrap_or(p);
+    if !c.p.tem(b'l') && sem_caminho(p) {
+        c.parar(
+            fala("Esse caminho não serve", "That path cannot be used"),
+            &[],
+        )
+    }
     // Mudar o dono pede um privilégio que ainda não temos.
     if c.p.tem(b'o') || c.p.tem(b'x') {
+        // Observado: a pasta de cima do destino já foi criada.
+        let p = acima(p).to_vec();
+        if !p.is_empty() && !c.p.tem(b'l') {
+            c.criar(&p);
+        }
         c.parar(motivo(5), &[])
     }
-    c.numa_pasta(&de, &modelo, &[], e_pasta);
-    if !c.p.tem(b't') || c.p.tem(b'l') {
-        c.contar()
-    }
+    c.inteira = e_pasta;
+    c.numa_pasta(&de, &de, &modelo, &[], e_pasta);
+    c.contar();
     if !c.combinou && !c.p.tem(b'e') && !c.p.tem(b'l') {
         c.queixa(
             fala("Arquivo não encontrado - ", "File not found - "),

@@ -444,3 +444,309 @@ o d ## <n
 o d ## <yn
 o d ## <y~y~
 o v /p /w ## <
+"o\com esp" novo /n /i
+"o\com esp" v /n
+"o\com esp" v /n /f
+"o\com esp\*.txt" v /n /u
+"o\com esp\i j.txt" v /n
+.\o\.\sub v /exclude:ex.txt
+.\o\a.txt v /exclude:ex.txt
+@\novo.txt novo
+@\o\sub\.. v /exclude:ex.txt
+@\o\sub\..\a.txt v /exclude:ex.txt /f
+O\SUB\.. v /exclude:ex.txt
+O\SUB\.. v /f
+O\SUB\.. v /s
+O\SUB\.. v /u
+c:o\sub\..\a.txt v /exclude:ex.txt
+con v /t
+nada novo /w ## xd
+nada o /s
+nada v /t
+nada v /w ## x
+o "d\a.txt\" /e
+o "o\com esp" /n
+o "v\a:b\c" ## d
+o d /e /u
+o d /e /u /y /r /h
+o d /t
+o d /t ## n
+o d /t ## nnny
+o d /t ## yyyyy
+o d /t /f ## yyyyyyyyyy
+o d /t /l ## yyyyyyyyyy
+o d /t /p ## yyyyyyyyyyyy
+o d /t /q ## t
+o d /t /u
+o d /t /y
+o d /u /t /y
+o novo ## d
+o novo /e /u /i
+o novo /exclude:nada /w ## xd
+o novo /f ## xd
+o novo /u ## d
+o novo /u ## xd
+o novo /w ## <
+o novo /w ## <xd
+o novo /w ## x
+o novo /w ## xd
+o o /l
+o o /l /q
+o o /s /exclude:nada
+o o /s /o
+o o /t
+o o /w /s ## x
+o o\* /s
+o o\novo ## d
+o o\novo /e ## d
+o o\novo /s ## d
+o o\novo /t ## d
+o o\novo /t /i
+o o\novo /w /s ## xd
+o o\q* /s
+o o\sub
+o o\sub /t
+o o\sub /t /l
+o o\sub\*.b /t
+o o\sub\x
+o o\sub\x ## d
+o v /exclude:ex2.txt /p ## nnnnnnn
+o v /n /e /exclude:ex.txt
+o v /n /p ## yyyy
+o v /n /p /s ## nnnnnyyyyy
+o v /n /s
+o v /n /s /f
+o v /n /t
+o v /s /p ## nnnnnnnnnnn
+o v /s /p ## nnnnnnnnyyy
+o v /s /p ## nnnnnnny
+o v /s /p ## nnnnyn
+o v /s /p ## nnnnyyyyy
+o v /t /a
+o v /t /a /p ## nnnnnnnnnnnnnnnn
+o v /t /d
+o v /t /d:01-01-2030
+o v /t /d:01-01-2030 /p ## nnnnnnnnnnnnnnn
+o v /t /d:01-06-2020
+o v /t /e /p ## nnnnnnnnnnnnn
+o v /t /exclude:ex.txt
+o v /t /exclude:ex2.txt /p ## nnnnnnnnnnnnnnnn
+o v /t /exclude:nada
+o v /t /f
+o v /t /h /p ## nnnnnnnnnnnnnnnn
+o v /t /l
+o v /t /l /p ## nnnyyyyyyy
+o v /t /m
+o v /t /n /p ## nnnnnnnnnnnnnnn
+o v /t /p ## <y
+o v /t /p ## nnnnnnnnnnnnnn
+o v /t /p ## nnnnnnyyyyyyyy
+o v /t /p ## y
+o v /t /p ## yyyn
+o v /t /p ## yyyyyyyyyyyyy
+o v /t /p /f ## yyyyyyyyy
+o v /t /p /q ## yyyyyyyyy
+o v /t /q
+o v /t /u
+o v /w /l ## x
+o v /w /p ## xyyyy
+o v /w /t ## x
+o v x /t
+o v\a /e /p /i ## nnnnnnnnn
+o v\a:b ## d
+o v\a\b /e /i
+o v\a\b /s /p /i ## nnnnnnnnnnn
+o v\a\b /t /i
+o v\a\b\c /p /i ## nnnnnn
+o v\a\b\c /s /i
+o v\a\b\c /s /p /i ## nnnnnnnnnnn
+o v\a\b\c /s /p /i ## nnnnnnnnnnnnnn
+o v\a\b\c\e /p /i ## nnnnnn
+o v\a\b\c\e /s /p /i ## nnnnnnnnnnn
+o z:\q /s
+o z:\q /w ## x
+o z:q /w ## x
+o\ o /s
+o\* o\sub /s
+o\* v\a /s /p /i ## nnnnnnnnn
+o\*.txt d /t ## nnn
+o\*.txt d\a.txt\ /y
+o\*.txt o\sub /t
+o\*.zzz d /t ## nnn
+o\*.zzz novo ## f
+o\*.zzz novo /i /e
+o\*.zzz novo /t /i
+o\*.zzz novo /w ## xd
+o\*.zzz novo\
+o\*.zzz v\a\b ## f
+o\*.zzz v\a\b /i /s
+o\..\o v /exclude:ex.txt
+o\a.txt "v\a<b" ## f
+o\a.txt "v\a<b\"
+o\a.txt "v\a<b\" /l
+o\a.txt "v\a<b\c" ## d
+o\a.txt "v\a<b\c" /w ## xf
+o\a.txt "v\a<b\c\"
+o\a.txt "v\a<b\c\" /l
+o\a.txt "v\a?b\c" ## f
+o\a.txt "v\a|b" ## f
+o\a.txt .\novo /f ## xf
+o\a.txt d\a.txt\ /l
+o\a.txt d\a.txt\ /u
+o\a.txt d\a.txt\x ## d
+o\a.txt d\a.txt\x /y ## f
+o\a.txt d\a.txt\x\ /l
+o\a.txt d\a.txt\x\ /u
+o\a.txt d\a.txt\x\ /y
+o\a.txt d\a.txt\x\y ## f
+o\a.txt d\so.txt\x
+o\a.txt nada\x\y\ /w ## x
+o\a.txt o /l /y
+o\a.txt o /s
+o\a.txt o\a.txt /s
+o\a.txt o\novo /s ## d
+o\a.txt o\novo /s ## f
+o\a.txt o\sub /s
+o\a.txt v /t
+o\a.txt v\a:b ## f
+o\a.txt v\a\b /l /f ## f
+o\a.txt v\a\b\ /d:01-01-2030
+o\a.txt v\a\b\ /p ## n
+o\a.txt z:\q ## d
+o\a.txt z:\q ## f
+o\a.txt z:\q\
+o\b.txt d /exclude:ex2.txt
+o\b.txt novo /exclude:ex2.txt ## f
+o\b.txt novo\ /exclude:ex2.txt
+o\b.txt v /exclude:ex2.txt
+o\b.txt v\a\b\ /exclude:ex2.txt
+o\b.txt v\n1\n2 /exclude:ex2.txt ## f
+o\b.txt v\n1\n2 /l ## d
+o\b.txt v\n1\n2 /l ## f
+o\b.txt v\n1\n2 /u ## d
+o\b.txt v\n1\n2 /u ## f
+o\b.txt v\n1\n2 /u /e ## d
+o\com* v\a\b\c /s /p /i ## nnnnnnnnnnn
+o\hid.txt d\a.txt\
+o\hid.txt v\a\b ## f
+o\hid.txt v\a\b\
+o\hid.txt v\a\b\ /e
+o\nada o /s
+o\semarq.log v /a
+o\semarq.log v\a\b\ /a
+o\sub o /t
+o\sub o\subir /s /i
+o\sub v /n /s
+o\sub v /t /a
+o\sub v\a\b\c\e /s /p /i ## nnnnnnnnnnn
+o\sub\..\a.txt d /exclude:ex.txt /p ## y
+o\sub\..\a.txt d /exclude:ex.txt /u /y
+o\sub\..\a.txt d /exclude:ex.txt /y
+o\sub\..\a.txt d /exclude:ex.txt /y /l
+o\sub\..\a.txt v /exclude:ex.txt /u
+o\sub\fundo v\a\b\c /s /p /i ## nnnnnnnnnnn
+o\vazia novo /e /i
+o\vazia novo /i
+o\vazia v /s
+o\vazia v /t
+o\vazia v\a\b /i
+o\vazia v\a\b /i /e
+o\vazia2 d /e /u
+o\vazia2 v /t /e
+o\vazia2 v\a /e /i
+o\vazia2 v\a\b /e /i
+o\vazia2 v\a\b\ /e
+o\y* v /s /p ## nnnnnnnnnnn
+o\y* v /s /p ## y
+o\y* v\a /s /i /p ## y
+o\y* v\a\b /s /i /k
+o\y* v\a\b\c /s /p /i ## nnnnnnnnnnn
+o\\*.txt v
+o\ v /s
+o\\ v /s
+o\\* v /s
+o\\sub v
+o\\sub v /s
+o\\sub\\x.txt v
+o\\sub\ v /s
+o\\*.txt v /s
+o\sub\\* v /s
+o\\* v /s /f
+o\\* v /s /u /y
+o\\\* v /s
+o\\\*.txt v
+@\\o v /s
+@\\o\\*.txt v /s
+o\\sub\\*.txt v /s
+o\* v\\ /s
+o novo\ /x
+o v\a\b\ /x
+o\hid.txt v\a\b\ /x
+o\a.txt v\a\b /x ## f
+o\hid.txt v\a\b /x ## f
+o\a.txt v\a\b /x /u ## f
+o v\a\b /x /l ## f
+o v\a\b /x /u ## d
+o v\a\b /x ## d
+o v /x /p ## n
+o d /x ## n
+o o /x
+o\*.zzz v /x
+o\*.zzz v\a\b /x ## f
+o\vazia v /x
+o\vazia v /x /e
+o v /x /t
+o v\a\b /x /t /i
+o v /x /l
+o v /o /s
+nada v /x
+o v /x /exclude:nada
+o\a.txt d\a.txt\ /x
+o\a.txt d\a.txt\x\ /x
+o\sub d\a.txt\ /x
+o v /x /w ## x
+O\a.txt o /-y
+O\a.txt o /-y /p ## y
+O\sub\..\a.txt o
+o d\a.txt /u /y
+o d\a.txt /u /p ## yyyyyyyyyy
+o d\a.txt /u /p /y ## yyyyy
+o d\a.txt /u /p /y ## nnyyy
+o d\a.txt /u /p /y ## nnyn
+o d\a.txt /u /p /y ## nyyy
+o d\a.txt /u /p ## nnyyyy
+o d\a.txt /u /p ## nnynyy
+o d\a.txt /u /p ## nxnyyyy
+o d\a.txt /u /p ## nndyyyy
+o d\a.txt /u /p /y ## nndyyyy
+o d\a.txt /u /p ## <nnyyyy
+o d\a.txt /u /p ## <n~n~yyyy
+o d\a.txt /u /p ## <n~n~fyyyy
+o d\a.txt /u /p ## <n~n~fxxdfdyyyyyyyyyyy
+o d\a.txt /u /p ## <n~n~fxxdfdyyysyydnyy
+o d\a.txt /u /p ## <nnfxxdfdyyysyydnyy
+o d\a.txt /u /p ## n~n~fxxdfdyyysyydnyy
+o d\a.txt /p ## <n~n~fxxdfdyyysyydnyy
+o d\a.txt /p ## yysyy
+o d\a.txt ## ysyyyy
+o d\a.txt /u /p ## yysyyyyy
+o d\a.txt /u /p /y /s ## yyyyyyyyyy
+o\sub\x.txt d\a.txt /u /y
+o\b.txt d\a.txt /u /y
+o\b.txt d\novo /u ## f
+o\a.txt d\novo /u ## f
+o d\*.bak /u /y
+o d\*.txt /u /y
+o d\b* /u /y
+o\semarq.log d\*.txt /u /y
+o\semarq.log d\a.txt /u /y
+o\b.txt d\a.txt /d /y
+o\a.txt d\b.txt /d /y
+o\b.txt d\novo /d ## f
+o d\a.txt /d /y
+o d\so.txt /d /y
+o d\so.txt /d /u /y
+o d\*.bak /d /y
+d\so.txt o\a.txt /u /y
+o\sub solto.txt /u /y /s
+o solto.txt /u /y /s

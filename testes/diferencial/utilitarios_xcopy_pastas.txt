@@ -1,0 +1,149 @@
+s/f v/ | s v\a\b\c /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/f v/ | s v\a\b\c /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/y/f v/ | s v\a\b\c /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/y/z/f v/ | s v\a\b\c /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/x/f v/ | s v\a\b\c /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/x/f s/y/f v/ | s v\a\b\c /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/x/f s/y/f v/ | s v\a\b\c\d\e /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/x/f s/x/y/f v/ | s v\a\b\c\d\e /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/f s/y/f v/ | s v\a\b\c\d\e /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/f s/y/f s/z/f v/ | s v\a\b\c\d\e /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/f s/x/y/f v/ | s v\a\b\c\d\e /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/y/f v/a/b/ | s v\a\b\c /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/y/f v/a/b/c/ | s v\a\b\c /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/y/f v/a/b/c/d | s v\a\b\c /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/y/f v/a/b/c/x/y/ | s v\a\b\c /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/y/f v/a/b/c/x/ | s v\a\b\c /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f v/a/b/c/ | s v\a\b\c /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/x/f v/a/b/c/ | s v\a\b\c /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/x/f s/y/f v/a/b/c/ | s v\a\b\c /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/x/f s/y/f v/a/b/c/ | s v\a\b /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/y/f v/ | s\* v\a\b\c /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/f v/ | s\* v\a\b\c /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/x/f v/ | s\* v\a\b\c /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/y/f s/z/f v/ | s v\a\b\c /s /p /i ## ny
+s/x/y/f s/z/f v/ | s v\a\b\c /s /p /i ## yn
+s/f s/x/f s/x/y/f v/ | s v\a /s /p /i ## ynn
+s/f d | s d\
+s/f d | s d\ /e
+s/f d | s d\ /s
+s/f d | s\* d\ /e
+s/f d | s\f d\ /e
+s/f d | s\f d\ /s
+s/f d | s d\ /p ## n
+s/f d=1 | s d\
+s/f s/x/ d | s d\ /i /y
+s/f d | s d\ /t
+s/f=22 d | s d\
+s/f d | s d\ /u
+s/f d | s d\ /l
+s/f v/d | s v\d\ /s
+s/x/f v/x | s v /s
+s/x/f v/x | s v /e
+s/x/f v/x | s\* v /s
+s/x/f v/x=1 | s v /s
+s/p/f=80 s/q/g=22 s/r/h=21 s/v/ v/ | s v /t /a
+s/p/f=80 s/q/g=22 s/r/h=21 s/v/ v/ | s v /t
+s/p/f=80 s/q/g=22 s/r/h=21 s/v/ v/ | s v /t /h
+s/f s/v/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/v/ s/w/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/v/ s/w/ s/x/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/a/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/v/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/v/w/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/v/w/x/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/f s/v/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/f s/a/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/f s/x/v/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/f s/x/v/ s/z/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/f s/x/v/ s/x/w/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/v/g=22 v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/v/=2 v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/v/w/g=22 v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f=22 s/v/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/v/ v/a/b/ | s v\a\b /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/v/ v/a/b/ | s v\a\b\c /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/v/ v/a/b/ | s v\a\b\c\d /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/v/w/x/y/ v/a/b/ | s v\a\b\c\d /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/v/w/x/y/ v/a/b/ | s v\a\b /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/v/w/x/y/ v/a/b/ | s v\a\b /s /i /exclude:nul
+s/f s/v/ v/ | s v\a\b\c\d\e\g\h /s /i
+s/f s/v/ v/ | s v\a\b\c\d\e\g\h /s /i /u
+s/f=22 s/v/ v/a/b/ | s v\a\b /s /i
+s/f s/v/ v/a/b/ | s v\a\b /s /i /u
+s/f s/v/ v/a/b/ | s v\a\b /s /i /d:01-01-2099
+s/v/ v/a/b/ | s v\a\b /s /i
+s/v/ v/a/b/ | s\* v\a\b /s /i
+s/f s/v/ v/a/b/ | s\* v\a\b /s /p ## nnnnnnnnnnnnnnnnnnnn
+s/f s/v/ v/a/b/v/ | s v\a\b /s /i
+s/v/ v/a/b/v/ | s v\a\b /s /i
+s/v/ v/a/b/v/ | s v\a\b /s /i /l
+s/f s/v/ v/v/ | s v /s /i
+s/f s/v/w/ v/v/w/ | s v /s /i
+s/f s/v/ s/x/f v/ | s v\a\b\c\d\e\g\h /s /p /i ## ny
+s/f s/v/ s/x/f v/ | s v\a\b\c\d\e\g\h /s /p /i ## yn
+s/f s/a/ s/x/f v/ | s v\a\b\c\d\e\g\h /s /p /i ## ny
+s/f s/a/ s/x/f v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/v/ v/ | s v\a\b\c\d\e\g\h /t ## nnnnnnnnnnnnnnnnnnnn
+s/f s/v/ v/ | s v\a\b\c\d\e\g\h /e /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/y/f s/v/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/y/f s/x/z/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/y/f s/x/z/ s/v/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/y/f s/w/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/y/z/f s/x/zz/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/y/z/f s/v/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/y/z/f v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/f s/x/y/f s/v/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/f s/x/y/f s/x/z/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/x/f s/v/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/x/f s/y/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/x/y/f v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/x/y/f s/v/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/x/y/f s/y/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/x/f s/x/v/ s/y/f v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f s/v/ s/x/y/f v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/f s/y/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/f s/y/z/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/f s/y/ s/z/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/f s/y/f s/z/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/f s/y/f=22 v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/f s/y/f=22 s/z/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/y/f s/y/f=22 v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/a/ s/x/f v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/a/ s/x/y/f v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/y/f s/x/z/ s/z/f v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/y/f s/v/ s/z/f v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/f s/x/v/ s/y/f v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/f s/x/v/w/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/x/f s/v/w/ v/ | s v\a\b\c\d\e\g\h /s /p /i ## nnnnnnnnnnnnnnnnnnnn
+s/f=22 v/a/b/ | s v\a\b
+s/f=80 v/a/b/ | s v\a\b /a
+s/f=80 v/a/b/ | s v\a\b /m
+s/f v/a/b/ | s v\a\b /d
+s/x/f=22 v/x/ | s v /s
+s/x/f=22 v/x/ | s\* v /s
+s/x/f=80 v/x/ | s v /s /a
+s/f v/a/b/ | s\*.q v\a\b
+s/f v/a/b/ | s v\a\b /u
+s/f v/a/b/ | s v\a\b /l /d:01-01-2099
+s/x/f=22 v/ | s v /s
+s/f=22 v/a/b/ | s v\a\b /h /p ## n
+s/f=22 s/x/ v/a/ | s v\a /s
+s/x/f=22 v/x/ v/q/ | s v /s
+s/f=22 s/x/f v/ | s v /s
+s/f=22 v/ | s v\a\b /i
+s/f=80 v/ | s v\a\b /i /a
+s/x/=2 v/ | s v /s
+s/x/f v=1 | s v\ /s
+s/f=22 v | s v\ /l
+s/v/ v | s v\
+s/v/ v | s v\ /s
+s/x/f=22 v/x | s v /s
+s/x/ v/x | s v /s
+s/x/=2 v/x | s v /s
+s/x/f v/x | s v /s /p ## n
+s/x/f v/x | s v /s /u ## n
+s/x/f v/x | s v /t
+s/x/f v | s v\n\
+s/x/f v | s v\n\ /s
+s/f=80 v | s v\ /a

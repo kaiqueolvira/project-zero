@@ -21,7 +21,8 @@ SAIDA = [
     (r"(?:Pressione qualquer tecla quando estiver pronto para começar a copiar arquivo\(s\)|Aperte uma tecla para começar)", "<TECLA>"),
 ]
 ERRO = [
-    (r"Acesso negado", "<NEGADO>"), (r"Arquivo não encontrado +- ", "<FALTA>"), (r"(?:Parâmetro inválido|Opção inválida|Opção desconhecida) - ", "<OPCAO>"), (r"(?:Número de parâmetros inválido|É preciso uma origem.*)", "<QUANTOS>"),
+    (r"(?:Acesso negado\r\n|Erro na criação do arquivo - [^\r]*\r\n\r\n)?Não (?:foi possível criar o diretório|consigo criar a pasta) - ", "<CRIAR>"), (r"(?:Erro na criação do arquivo - A sintaxe do nome[^\r]*\r\n|Nome de arquivo inválido)", "<NOME>"), (r"(?:Caminho inválido|Esse caminho não serve)", "<CAMINHO>"),
+    (r"Acesso negado", "<NEGADO>"), (r"Arquivo não encontrado +- ", "<FALTA>"), (r"(?:Parâmetro inválido|Opção inválida|Opção desconhecida) - ", "<OPCAO>"), (r"(?:Número de parâmetros inválido|É preciso uma origem[^\r]*)", "<QUANTOS>"),
     (r"(?:O arquivo não pode ser copiado sobre si mesmo|Origem e destino são o mesmo arquivo)", "<MESMO>"), (r"(?:Não é possível fazer uma cópia cíclica|O destino fica dentro da origem)", "<CICLO>"),
     (r"(?:Especificação de unidade inválida|Lugar inválido)", "<LUGAR>"), (r"(?:Erro de Análise|Falta fechar as aspas)", "<ASPAS>"), (r"(?:Não é possível ler o arquivo|Não consigo ler): (.*?)(?:\r\n)+", r"<LISTA \1>"),
 ]
