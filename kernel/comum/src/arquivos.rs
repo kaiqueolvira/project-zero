@@ -6,6 +6,9 @@ use crate::avisos::{self, Acao, Avisos};
 use crate::cache::Disco;
 use crate::partes::{Dono, Partes};
 use crate::regioes::{ESCRITA, EXECUCAO, EXECUCAO_ESCRITA};
+use crate::seguranca::{
+    Descritor, Ficha, Regra, Sid, DE_ARQUIVO, ESPERAR, LISTA_DE_AUDITORIA, O_MAXIMO, PERMITE, PRIVILEGIO_ATRAVESSAR, PRIVILEGIO_AUDITORIA,
+};
 use crate::volume::{ACESSADO, CRIADO, GRAVADO, Falha, Item, Volume, ARQUIVO, OCULTO, PASTA, SISTEMA, SO_LEITURA};
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
@@ -17,7 +20,12 @@ pub const LER_DADOS: u32 = 1;
 pub const GRAVAR_DADOS: u32 = 2;
 pub const ACRESCENTAR: u32 = 4;
 const EXECUTAR: u32 = 0x20;
+const GRAVAR_EXTRAS: u32 = 0x10;
+const EXCLUIR_DE_DENTRO: u32 = 0x40;
+const LER_ATRIBUTOS: u32 = 0x80;
 pub const GRAVAR_ATRIBUTOS: u32 = 0x100;
+/// Sinal, no descritor, de que a lista segue a herança automática.
+const AUTOMATICA: u8 = 4;
 pub const EXCLUIR: u32 = 0x1_0000;
 const GERAL_GRAVAR: u32 = 0x4000_0000;
 
@@ -96,6 +104,10 @@ pub struct Arquivos<D> {
     ja_travados: BTreeSet<u64>,
     /// Processo por quem se trava, lê e grava. Quem usa muda antes de cada pedido.
     pub quem: u32,
+    /// Quem pede. Sem ninguém é o próprio kernel, que pode tudo.
+    pub ficha: Option<Ficha>,
+    /// As permissões que quem pede quer no que for criado.
+    pub dado: Option<Descritor>,
 }
 
 /// Acesso ao arquivo que a proteção de uma seção pede.
@@ -105,9 +117,32 @@ fn precisa(protecao: u32) -> u32 {
         | if protecao >= EXECUCAO { EXECUTAR } else { 0 }
 }
 
+/// Lê um descritor e se a lista dele segue a herança automática.
+fn ler_descritor(b: &[u8]) -> R<(Descritor, bool)> {
+    let d = Descritor::ler(b).ok_or(Falha::AcessoNegado)?;
+    Ok((d, b[3] & AUTOMATICA != 0))
+}
+fn gravar_descritor(d: &Descritor, automatica: bool) -> Vec<u8> {
+    let mut b = d.gravar();
+    b[3] |= if automatica { AUTOMATICA } else { 0 };
+    b
+}
+
+/// O que o kernel guarda para si, como o registro, só o sistema e os administradores alcançam.
+fn so_do_sistema() -> Descritor {
+    let quem = [Sid::novo(5, &[18]), Sid::novo(5, &[32, 544])];
+    let regras = quem.iter().map(|q| Regra { tipo: PERMITE, sinais: 0, acesso: DE_ARQUIVO.tudo, quem: q.clone() });
+    Descritor { dono: Some(quem[1].clone()), grupo: Some(quem[0].clone()), permissoes: Some(regras.collect()), sistema: None }
+}
+
+/// A pasta em que está o que o caminho diz.
+fn pasta_de(caminho: &str) -> &str {
+    caminho.trim_end_matches(['\\', '/']).rsplit_once(['\\', '/']).map_or("", |c| c.0)
+}
+
 impl<D: Disco> Arquivos<D> {
     pub fn novo(v: Volume<D>) -> Self {
-        Arquivos { v, abertos: BTreeMap::new(), proximo: 0, partes: Partes::default(), avisos: Avisos::default(), contado: BTreeMap::new(), nome_novo: BTreeSet::new(), ja_travados: BTreeSet::new(), quem: 0, mapeados: BTreeSet::new(), pela_memoria: BTreeSet::new(), marca: 0 }
+        Arquivos { v, abertos: BTreeMap::new(), proximo: 0, partes: Partes::default(), avisos: Avisos::default(), contado: BTreeMap::new(), nome_novo: BTreeSet::new(), ja_travados: BTreeSet::new(), quem: 0, ficha: None, dado: None, mapeados: BTreeSet::new(), pela_memoria: BTreeSet::new(), marca: 0 }
     }
 
     /// Prepara um arquivo aberto para uma seção: confere o acesso e, se o tamanho pedido passa do
@@ -223,16 +258,123 @@ impl<D: Disco> Arquivos<D> {
         self.proximo
     }
 
+    // --- permissões ---
+
+    fn descritor(&mut self, no: u32) -> R<Option<(Descritor, bool)>> {
+        self.v.seguranca(no)?.map(|b| ler_descritor(&b)).transpose()
+    }
+
+    /// O que `f` pode, do que pediu, segundo as permissões do próprio item.
+    fn direitos(&mut self, f: &Ficha, no: u32, pedido: u32) -> R<u32> {
+        match self.descritor(no)? {
+            Some((d, _)) => f.abrir(&d, pedido, &DE_ARQUIVO).map_err(|_| Falha::AcessoNegado),
+            None => Ok(pedido & !O_MAXIMO | if pedido & O_MAXIMO != 0 { DE_ARQUIVO.tudo } else { 0 }),
+        }
+    }
+
+    fn na_pasta_de<T>(&mut self, caminho: &str, f: impl FnOnce(&mut Self, u32) -> R<T>) -> R<T> {
+        let no = self.v.abrir(pasta_de(caminho)).map_err(|e| if e == Falha::NaoExiste { Falha::CaminhoInexistente } else { e })?;
+        let r = f(self, no);
+        self.v.fechar(no)?;
+        r
+    }
+
+    /// Quem não tem o privilégio de atravessar precisa poder passar por cada pasta do caminho.
+    fn atravessar(&mut self, f: &Ficha, caminho: &str) -> R<()> {
+        if f.tem(PRIVILEGIO_ATRAVESSAR) || !self.v.tem_permissoes() {
+            return Ok(());
+        }
+        let mut c = caminho;
+        while !c.trim_matches(['\\', '/']).is_empty() {
+            self.na_pasta_de(c, |x, no| x.direitos(f, no, EXECUTAR))?;
+            c = pasta_de(c);
+        }
+        Ok(())
+    }
+
+    /// Confere o pedido e devolve os direitos da abertura. Quem pode listar a pasta de cima pode
+    /// ler os atributos do que há nela; quem pode excluir o que há nela, pode excluir isto.
+    fn permitir(&mut self, no: u32, caminho: &str, pedido: u32) -> R<u32> {
+        let Some(f) = self.ficha.clone().filter(|_| self.v.tem_permissoes()) else {
+            return Ok(pedido & !O_MAXIMO | if pedido & O_MAXIMO != 0 { DE_ARQUIVO.tudo } else { 0 });
+        };
+        self.atravessar(&f, caminho)?;
+        let maximo = pedido & O_MAXIMO != 0;
+        if let (Ok(dado), false) = (self.direitos(&f, no, pedido), maximo) {
+            return Ok(dado);
+        }
+        let mut da_pasta = 0;
+        if !caminho.trim_matches(['\\', '/']).is_empty() {
+            for (direito, na_pasta) in [(LER_ATRIBUTOS, LER_DADOS), (EXCLUIR, EXCLUIR_DE_DENTRO)] {
+                let quer = maximo || pedido & direito != 0;
+                if quer && self.na_pasta_de(caminho, |x, p| x.direitos(&f, p, na_pasta)).is_ok() {
+                    da_pasta |= direito;
+                }
+            }
+        }
+        match pedido & !da_pasta {
+            0 => Ok(da_pasta),
+            falta => match self.direitos(&f, no, falta) {
+                Ok(dado) => Ok(dado | da_pasta),
+                Err(_) if falta == O_MAXIMO && da_pasta != 0 => Ok(da_pasta),
+                Err(e) => Err(e),
+            },
+        }
+    }
+
+    /// Confere se quem pede pode criar ali e diz com que permissões.
+    fn nascer(&mut self, caminho: &str, pasta: bool) -> R<Option<Vec<u8>>> {
+        if !self.v.tem_permissoes() {
+            return Ok(None);
+        }
+        let Some(f) = self.ficha.clone() else { return Ok(Some(so_do_sistema().gravar())) };
+        self.atravessar(&f, caminho)?;
+        self.na_pasta_de(caminho, |x, mae| {
+            x.direitos(&f, mae, if pasta { ACRESCENTAR } else { GRAVAR_DADOS })?;
+            let (d, automatica) = x.descritor(mae)?.unwrap_or_default();
+            let (d, automatica) = f.novo_arquivo(&d, automatica, x.dado.as_ref(), pasta).map_err(|_| Falha::AcessoNegado)?;
+            Ok(Some(gravar_descritor(&d, automatica)))
+        })
+    }
+
+    /// O descritor de um arquivo aberto; onde não há permissões, um que libera tudo. Se quem pede
+    /// pode ler é conferido no handle, por quem chama.
+    pub fn seguranca(&mut self, a: u32) -> R<Descritor> {
+        let no = self.aberto(a)?.no;
+        Ok(self.descritor(no)?.unwrap_or_default().0)
+    }
+
+    /// Troca partes do descritor. Os direitos do handle também já foram conferidos.
+    pub fn proteger(&mut self, a: u32, novo: &Descritor, automatica: bool, quais: u32) -> R<()> {
+        let no = self.aberto(a)?.no;
+        let (atual, era) = self.descritor(no)?.unwrap_or_default();
+        let f = self.ficha.clone().unwrap_or_else(Ficha::sistema);
+        let d = f.trocar_partes(&atual, novo, quais, &DE_ARQUIVO).map_err(|_| Falha::AcessoNegado)?;
+        let automatica = if quais & crate::seguranca::PERMISSOES != 0 { automatica } else { era };
+        self.v.proteger(no, &gravar_descritor(&d, automatica))
+    }
+
+    // --- abrir ---
+
     /// Devolve o número da abertura e se o arquivo já existia.
     pub fn abrir(&mut self, caminho: &str, acesso: u32, compartilha: u32, d: Disposicao, opcoes: u32) -> R<(u32, bool)> {
         use Disposicao::*;
         // Quem só acrescenta não tem como gravar setores inteiros.
         let torto = opcoes & SEM_CACHE != 0 && acesso & ACRESCENTAR != 0;
-        if torto || d == Esvaziar && acesso & GERAL_GRAVAR == 0 || compartilha & !COMPARTILHA_TUDO != 0 {
+        if torto || d == Esvaziar && acesso & GERAL_GRAVAR == 0 {
+            return Err(Falha::Parametro);
+        }
+        self.abrir_exato(caminho, detalhar(acesso), compartilha, d, opcoes)
+    }
+
+    /// O mesmo, só com os direitos pedidos, sem os que toda abertura ganha.
+    fn abrir_exato(&mut self, caminho: &str, acesso: u32, compartilha: u32, d: Disposicao, opcoes: u32) -> R<(u32, bool)> {
+        use Disposicao::*;
+        if compartilha & !COMPARTILHA_TUDO != 0 {
             return Err(Falha::Parametro);
         }
         let ao_fechar = opcoes & EXCLUIR_AO_FECHAR != 0;
-        let acesso = detalhar(acesso) | if ao_fechar { EXCLUIR } else { 0 };
+        let acesso = acesso | if ao_fechar { EXCLUIR } else { 0 };
         let atributos = (opcoes as u16) & (SO_LEITURA | OCULTO | SISTEMA | ARQUIVO);
         let no = match self.v.abrir(caminho) {
             Ok(no) => no,
@@ -243,9 +385,15 @@ impl<D: Disco> Arquivos<D> {
                 if ao_fechar && atributos & SO_LEITURA != 0 {
                     return Err(Falha::AcessoNegado);
                 }
-                let no = self.v.criar(caminho, atributos | ARQUIVO)?;
+                if acesso & LISTA_DE_AUDITORIA != 0 && self.ficha.as_ref().is_some_and(|f| !f.tem(PRIVILEGIO_AUDITORIA)) {
+                    return Err(Falha::AcessoNegado);
+                }
+                let descritor = self.nascer(caminho, false)?;
+                let no = self.v.criar_com(caminho, atributos | ARQUIVO, descritor.as_deref())?;
                 self.contado.insert(no, 0);
                 self.avisar(no, avisos::NOME, Acao::Entrou);
+                // Quem cria ganha o que pediu, digam o que disserem as permissões novas.
+                let acesso = acesso & !O_MAXIMO | if acesso & O_MAXIMO != 0 { DE_ARQUIVO.tudo } else { 0 };
                 return Ok((self.registrar(no, acesso, compartilha, opcoes), false));
             }
             Err(e) => return Err(self.passou(caminho, e)),
@@ -256,13 +404,13 @@ impl<D: Disco> Arquivos<D> {
         let tinha = self.v.item(no).tamanho;
         self.contado.entry(no).or_insert(tinha);
         let condenado = self.v.condenado(no);
-        let r = self.conferir(no, acesso, compartilha, d, opcoes, atributos);
+        let r = self.conferir(no, caminho, acesso, compartilha, d, opcoes, atributos);
         // Medido: a abertura barrada por outra e a que só queria um arquivo novo não contam.
         if d != CriarNovo && !condenado && r != Err(Falha::EmUso) {
             self.nome_novo.remove(&no);
         }
         match r {
-            Ok(()) => Ok((self.registrar(no, acesso, compartilha, opcoes), true)),
+            Ok(acesso) => Ok((self.registrar(no, acesso, compartilha, opcoes), true)),
             // Aqui o Windows já tinha aberto a pasta, então a exclusão pedida acontece.
             Err(Falha::Parametro) => {
                 let a = self.registrar(no, acesso, compartilha, opcoes);
@@ -326,7 +474,10 @@ impl<D: Disco> Arquivos<D> {
     }
 
     /// Confere e prepara a abertura de algo que já existe.
-    fn conferir(&mut self, no: u32, acesso: u32, compartilha: u32, d: Disposicao, opcoes: u32, atributos: u16) -> R<()> {
+    #[allow(clippy::too_many_arguments)]
+    fn conferir(
+        &mut self, no: u32, caminho: &str, acesso: u32, compartilha: u32, d: Disposicao, opcoes: u32, atributos: u16,
+    ) -> R<u32> {
         use Disposicao::*;
         if self.v.condenado(no) {
             return Err(Falha::AcessoNegado);
@@ -338,15 +489,24 @@ impl<D: Disco> Arquivos<D> {
         if d == CriarNovo || d == CriarSempre && antes & PASTA != 0 {
             return Err(Falha::ArquivoExiste);
         }
+        let refaz = matches!(d, CriarSempre | Esvaziar);
+        // Medido: refazer pede mais do que gravar o conteúdo, mas a abertura não ganha isso.
+        if d == CriarSempre {
+            self.permitir(no, caminho, GRAVAR_DADOS | GRAVAR_EXTRAS | GRAVAR_ATRIBUTOS)?;
+        }
+        let maximo = acesso & O_MAXIMO != 0;
+        let mut acesso = self.permitir(no, caminho, acesso)?;
+        if maximo && antes & SO_LEITURA != 0 {
+            acesso &= !(GRAVAR_DADOS | ACRESCENTAR);
+        }
         if antes & PASTA != 0 {
             if antes & SO_LEITURA != 0 && opcoes & EXCLUIR_AO_FECHAR != 0 {
                 return Err(Falha::AcessoNegado);
             }
             self.combina(no, acesso, compartilha)?;
-            return if d == Esvaziar { Err(Falha::Parametro) } else { Ok(()) };
+            return if d == Esvaziar { Err(Falha::Parametro) } else { Ok(acesso) };
         }
         let grava = acesso & (GRAVAR_DADOS | ACRESCENTAR) != 0;
-        let refaz = matches!(d, CriarSempre | Esvaziar);
         if opcoes & EXCLUIR_AO_FECHAR != 0 && self.mapeados.contains(&(no, true)) {
             return Err(Falha::EmUso);
         }
@@ -367,7 +527,10 @@ impl<D: Disco> Arquivos<D> {
                 return Err(Falha::Mapeado);
             }
             let tinha = self.v.item(no).tamanho;
-            self.v.definir_tamanho(no, 0)?;
+            // Cortar um arquivo já vazio não muda nem a data dele.
+            if d == CriarSempre || tinha != 0 {
+                self.v.definir_tamanho(no, 0)?;
+            }
             let mantem = if d == CriarSempre { atributos } else { antes };
             self.v.mudar_atributos(no, mantem | ARQUIVO)?;
             // Medido: esvaziar o que já está vazio não mexe nas datas; criar por cima, sempre.
@@ -380,7 +543,7 @@ impl<D: Disco> Arquivos<D> {
             let mudou = self.tamanho_novo(no) | gravou | atributos;
             self.avisar(no, mudou, Acao::Mudou);
         }
-        Ok(())
+        Ok(acesso)
     }
 
     fn aberto(&self, a: u32) -> R<&Aberto> {
@@ -682,7 +845,10 @@ impl<D: Disco> Arquivos<D> {
         }
         self.livre(a, no, pos, b.len() as u64, true)?;
         self.sem_mudar_fixas(a, no, |x| x.v.gravar(no, pos, b))?;
-        self.anotar_mudanca(a);
+        // No NTFS do Windows, gravar zero bytes não conta como mudança. Nos outros não foi medido.
+        if !b.is_empty() || !self.v.tem_permissoes() {
+            self.anotar_mudanca(a);
+        }
         if let Some(x) = self.abertos.get_mut(&a).filter(|_| !b.is_empty()) {
             // Sem mudar a data de gravação, só o tamanho é avisado.
             x.gravou |= !x.datas_fixas[GRAVADO];
@@ -753,7 +919,7 @@ impl<D: Disco> Arquivos<D> {
 
     /// Abre só pelo tempo de `f`, aceitando dividir com todos.
     fn por_um_momento<T>(&mut self, caminho: &str, acesso: u32, f: impl FnOnce(&mut Self, u32) -> R<T>) -> R<T> {
-        let (a, _) = self.abrir(caminho, acesso, COMPARTILHA_TUDO, Disposicao::AbrirExistente, ACEITA_PASTA)?;
+        let (a, _) = self.abrir_exato(caminho, acesso, COMPARTILHA_TUDO, Disposicao::AbrirExistente, ACEITA_PASTA)?;
         let no = self.aberto(a)?.no;
         let r = f(self, no);
         self.fechar(a)?;
@@ -778,14 +944,22 @@ impl<D: Disco> Arquivos<D> {
     /// O nome some na hora; quem já tem o arquivo aberto continua com ele.
     pub fn excluir(&mut self, caminho: &str, pasta: bool) -> R<()> {
         self.exigir(caminho, pasta)?;
-        self.por_um_momento(caminho, EXCLUIR, |x, no| {
+        // Medido: uma pasta também é esperada, e um arquivo, não.
+        self.por_um_momento(caminho, EXCLUIR | if pasta { ESPERAR } else { 0 }, |x, no| {
             x.pode_excluir(no)?;
             x.apagar(no)
         })
     }
 
     pub fn criar_pasta(&mut self, caminho: &str) -> R<()> {
-        match self.v.criar(caminho.trim_end_matches(['\\', '/']), PASTA) {
+        let caminho = caminho.trim_end_matches(['\\', '/']);
+        let criada = match self.nascer(caminho, true) {
+            Ok(d) => self.v.criar_com(caminho, PASTA, d.as_deref()),
+            // Medido: que ela já existe vem antes de não poder criá-la.
+            Err(Falha::AcessoNegado) if self.v.abrir(caminho).is_ok_and(|no| self.v.fechar(no).is_ok()) => Err(Falha::JaExiste),
+            Err(e) => Err(e),
+        };
+        match criada {
             Ok(no) => {
                 self.avisar(no, avisos::NOME_DE_PASTA, Acao::Entrou);
                 self.v.fechar(no)
@@ -801,11 +975,11 @@ impl<D: Disco> Arquivos<D> {
     }
 
     pub fn atributos(&mut self, caminho: &str) -> R<u16> {
-        self.por_um_momento(caminho, 0, |x, no| Ok(x.v.item(no).atributos))
+        self.por_um_momento(caminho, LER_ATRIBUTOS, |x, no| Ok(x.v.item(no).atributos))
     }
 
     pub fn mudar_atributos(&mut self, caminho: &str, atributos: u16) -> R<()> {
-        self.por_um_momento(caminho, GRAVAR_ATRIBUTOS, |x, no| {
+        self.por_um_momento(caminho, GRAVAR_ATRIBUTOS | ESPERAR, |x, no| {
             let antes = x.v.item(no).atributos;
             x.v.mudar_atributos(no, atributos)?;
             if x.v.item(no).atributos != antes {
@@ -817,10 +991,11 @@ impl<D: Disco> Arquivos<D> {
     }
 
     pub fn mover(&mut self, de: &str, para: &str, substituir: bool) -> R<()> {
-        self.por_um_momento(de, EXCLUIR, |x, no| {
+        self.por_um_momento(de, EXCLUIR | ESPERAR | LER_ATRIBUTOS, |x, no| {
             // A pasta de destino é aberta para receber um nome, e disputa como qualquer abertura.
             let cima = para.rsplit_once(['\\', '/']).map_or("", |c| c.0);
-            let (a, _) = x.abrir(cima, GRAVAR_DADOS, COMPARTILHA_TUDO, Disposicao::AbrirExistente, ACEITA_PASTA)
+            let poe = ESPERAR | if x.v.item(no).pasta() { ACRESCENTAR } else { GRAVAR_DADOS };
+            let (a, _) = x.abrir_exato(cima, poe, COMPARTILHA_TUDO, Disposicao::AbrirExistente, ACEITA_PASTA)
                 .map_err(|e| if e == Falha::NaoExiste { Falha::CaminhoInexistente } else { e })?;
             // Nada pode estar aberto dentro da pasta que muda de lugar, nem a própria pasta de destino.
             let presa = x.v.item(no).pasta() && x.v.abertos_dentro(no)?;
@@ -843,7 +1018,9 @@ impl<D: Disco> Arquivos<D> {
                         sai = Some(x.v.caminho(alvo).to_vec());
                     }
                     let chave = x.v.item(alvo).chave();
+                    let pode = if outro { x.permitir(alvo, para, EXCLUIR).map(|_| ()) } else { Ok(()) };
                     x.v.fechar(alvo)?;
+                    pode?;
                     if outro && !nega {
                         // O lugar dele na pasta pode passar a ser de outro arquivo.
                         x.ja_travados.remove(&chave);
@@ -891,7 +1068,7 @@ impl<D: Disco> Arquivos<D> {
     }
 
     pub fn listar(&mut self, caminho: &str) -> R<Vec<Item>> {
-        let r = self.exigir(caminho, true).and_then(|_| self.por_um_momento(caminho, LER_DADOS, |x, no| x.v.listar(no)));
+        let r = self.exigir(caminho, true).and_then(|_| self.por_um_momento(caminho, LER_DADOS | ESPERAR, |x, no| x.v.listar(no)));
         // A lista é pedida como algo dentro da pasta, então a pasta é parte do caminho.
         r.map_err(|e| if e == Falha::NaoExiste { Falha::CaminhoInexistente } else { e })
     }

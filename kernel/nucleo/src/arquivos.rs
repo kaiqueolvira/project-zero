@@ -19,6 +19,7 @@ use basculante_comum::arquivos::{Arquivos, Disposicao, NO_FIM};
 use basculante_comum::cache::{self, FalhaDeDisco};
 use basculante_comum::estado::{Erro, Id, Tipo, TEMPO_ESGOTADO};
 use basculante_comum::rastro::FALHA_DE_DISCO;
+use basculante_comum::seguranca::{Descritor, Ficha};
 use basculante_comum::registro::disco::Guarda;
 use basculante_comum::registro::Registro;
 use basculante_comum::regioes::Acesso;
@@ -58,8 +59,21 @@ pub fn falha(codigo: u32) -> u64 {
     -(1000 + i64::from(codigo)) as u64
 }
 
+/// A ficha de quem pede, copiada na hora do pedido, e as permissões que quer no que criar.
+#[derive(Default, Clone)]
+pub struct DeQuem {
+    pub ficha: Option<Ficha>,
+    pub dado: Option<Descritor>,
+}
+
+impl DeQuem {
+    pub fn agora(dado: Option<Descritor>) -> Self {
+        DeQuem { ficha: com(|x| { let (_, p) = x.quem(); x.estado.valendo(p).cloned() }), dado }
+    }
+}
+
 pub enum Op {
-    Abrir { caminho: String, acesso: u32, compartilha: u32, disposicao: Disposicao, opcoes: u32, herda: bool },
+    Abrir { caminho: String, acesso: u32, compartilha: u32, disposicao: Disposicao, opcoes: u32, herda: bool, de: DeQuem },
     Ler,
     Gravar,
     /// Trava `n` bytes a partir de `pos`.
@@ -71,7 +85,10 @@ pub enum Op {
     NoAberto { qual: u64, valor: u64 },
     /// Lê as três datas, ou troca pelas dadas.
     Datas(Option<[u64; 3]>),
-    NoCaminho { qual: u64, a: String, b: String, valor: u64 },
+    NoCaminho { qual: u64, a: String, b: String, valor: u64, de: DeQuem },
+    /// Ler ou trocar partes das permissões de um arquivo aberto.
+    Permissoes { quais: u32 },
+    Proteger { quais: u32, novo: Descritor, automatica: bool, de: DeQuem },
     Fechar,
     /// O processo acabou; o que ele travou fica livre.
     FimDoProcesso(Id),
@@ -125,6 +142,10 @@ impl Op {
             Op::Avisos { arvore, filtro } => Op::Avisos { arvore: *arvore, filtro: *filtro },
             Op::NoAberto { qual, valor } => Op::NoAberto { qual: *qual, valor: *valor },
             Op::Datas(d) => Op::Datas(*d),
+            Op::Permissoes { quais } => Op::Permissoes { quais: *quais },
+            Op::Proteger { quais, novo, automatica, de } => {
+                Op::Proteger { quais: *quais, novo: novo.clone(), automatica: *automatica, de: de.clone() }
+            }
             _ => unreachable!("não é de um arquivo aberto"),
         }
     }
@@ -409,9 +430,19 @@ impl DoVolume {
 
 impl cache::Disco for DoVolume {
     fn ler(&mut self, setor: u64, b: &mut [u8]) -> Result<(), FalhaDeDisco> {
+        // O disco só alcança o que está no espelho; uma pilha passa por uma cópia.
+        if !memoria::no_espelho(b.as_ptr()) {
+            let mut copia = alloc::vec![0; b.len()];
+            self.ler(setor, &mut copia)?;
+            b.copy_from_slice(&copia);
+            return Ok(());
+        }
         self.pedir(AoDisco::Ler { setor, onde: memoria::fisico(b.as_mut_ptr()), bytes: b.len() as u32 })
     }
     fn gravar(&mut self, setor: u64, b: &[u8]) -> Result<(), FalhaDeDisco> {
+        if !memoria::no_espelho(b.as_ptr()) {
+            return self.gravar(setor, &b.to_vec());
+        }
         self.pedir(AoDisco::Gravar { setor, onde: memoria::fisico(b.as_ptr()), bytes: b.len() as u32 })
     }
     fn barreira(&mut self) -> Result<(), FalhaDeDisco> {
@@ -917,8 +948,23 @@ fn atender(
 ) -> Result<u64, u32> {
     let codigo = Falha::codigo;
     a.quem = p.processo;
+    // Os pedidos do próprio kernel, como os do registro, não têm ficha.
+    let de = match &p.op {
+        Op::Abrir { de, .. } | Op::NoCaminho { de, .. } | Op::Proteger { de, .. } => de.clone(),
+        _ => DeQuem::default(),
+    };
+    (a.ficha, a.dado) = (de.ficha, de.dado);
+    let r = fazer(a, g, id, p, t, numerar, codigo);
+    (a.ficha, a.dado) = (None, None);
+    r
+}
+
+fn fazer(
+    a: &mut Arq, g: &mut Option<Guarda>, id: u64, p: &Pedido, t: &mut Trabalho, numerar: &mut dyn FnMut(u32) -> u32,
+    codigo: fn(Falha) -> u32,
+) -> Result<u64, u32> {
     match &p.op {
-        Op::Abrir { caminho, acesso, compartilha, disposicao, opcoes, herda } => {
+        Op::Abrir { caminho, acesso, compartilha, disposicao, opcoes, herda, .. } => {
             mapeados::acertar_divisao(a);
             let (aberto, existia) = a.abrir(separar(caminho).1, *acesso, *compartilha, *disposicao, *opcoes).map_err(codigo)?;
             // Pode ser mais do que o pedido: excluir ao fechar já dá direito de excluir.
@@ -1007,7 +1053,12 @@ fn atender(
                 x.copiar_ao_usuario(p.processo, p.onde, &b).map(|_| 0).map_err(|_| SEM_ACESSO_A_MEMORIA)
             })
         }
-        Op::NoCaminho { qual, a: c, b, valor } => {
+        Op::Permissoes { quais } => {
+            let b = a.seguranca(p.aberto).map_err(codigo)?.partes(*quais).gravar();
+            entregar(id, p, &b)
+        }
+        Op::Proteger { quais, novo, automatica, .. } => a.proteger(p.aberto, novo, *automatica, *quais).map(|_| 0).map_err(codigo),
+        Op::NoCaminho { qual, a: c, b, valor, .. } => {
             // O rótulo não é um caminho, e pode até parecer ter letra de disco.
             let (c, b) = (separar(c).1, if *qual == 9 { b } else { separar(b).1 });
             match qual {
@@ -1151,6 +1202,10 @@ fn listar(a: &mut Arq, id: u64, p: &Pedido, caminho: &str) -> Result<u64, u32> {
         b.extend(if i.pasta() { 0 } else { i.tamanho }.to_le_bytes());
         b.extend(nome.as_bytes());
     }
+    entregar(id, p, &b)
+}
+
+fn entregar(id: u64, p: &Pedido, b: &[u8]) -> Result<u64, u32> {
     if b.len() as u64 > p.n {
         return Err(CABE_POUCO);
     }
@@ -1158,7 +1213,7 @@ fn listar(a: &mut Arq, id: u64, p: &Pedido, caminho: &str) -> Result<u64, u32> {
         if !x.vivo(id) {
             return Err(CANCELADO);
         }
-        x.copiar_ao_usuario(p.processo, p.onde, &b).map_err(|_| SEM_ACESSO_A_MEMORIA)
+        x.copiar_ao_usuario(p.processo, p.onde, b).map_err(|_| SEM_ACESSO_A_MEMORIA)
     })?;
     Ok(b.len() as u64)
 }

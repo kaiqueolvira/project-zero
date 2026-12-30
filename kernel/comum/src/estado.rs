@@ -110,6 +110,10 @@ pub enum Tipo {
     Transacao(u32),
     /// Ponto de conversa da rede, com o número dele na pilha (spec R01).
     Soquete(u32),
+    /// Máquina virtual, pelo número dela (spec K13).
+    Maquina(u32),
+    /// Abertura de um dispositivo de driver (spec D09).
+    Dispositivo(u32),
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -327,7 +331,10 @@ impl Estado {
             if let Some(&Tipo::Arquivo { aberto, .. }) = self.tipo(id) {
                 self.arquivos_fechados.push((id, aberto));
             }
-            if let Some(t @ (Tipo::Chave { .. } | Tipo::Transacao(_) | Tipo::Soquete(_))) = self.tipo(id) {
+            if let Some(
+                t @ (Tipo::Chave { .. } | Tipo::Transacao(_) | Tipo::Soquete(_) | Tipo::Maquina(_) | Tipo::Dispositivo(_)),
+            ) = self.tipo(id)
+            {
                 let t = t.clone();
                 self.chaves_fechadas.push(t);
             }
@@ -630,6 +637,7 @@ impl Estado {
             Tipo::Porta(p) => p.pronta(),
             Tipo::Canal(c) => c.pronto(),
             Tipo::Job(_) | Tipo::Secao(_) | Tipo::Ficha(_) | Tipo::Chave { .. } | Tipo::Transacao(_) | Tipo::Soquete(_) => false,
+            Tipo::Maquina(_) | Tipo::Dispositivo(_) => false,
         }
     }
 

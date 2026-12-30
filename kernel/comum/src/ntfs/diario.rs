@@ -10,35 +10,73 @@
 //! registros; aviso de que acabou.
 
 use crate::cache::{Disco, FalhaDeDisco, SETOR};
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec;
 use alloc::vec::Vec;
 
 type Setor = [u8; SETOR];
-const MARCA: &[u8; 16] = b"BASCULANTE-D07-1";
+const MARCA: &[u8; 16] = b"BASCULANTE-D07-2";
 /// Cada setor mudado ocupa três números na lista: onde, a soma de antes e a de depois.
 const POR_SETOR: usize = SETOR / 24;
+/// Quantos registros sem nome cabem no aviso. O programa que tenha mais do que isso abertos deixa
+/// os outros para o `chkdsk` se a energia faltar.
+const ORFAOS: usize = 116;
 
 /// FNV-1a. Só precisa notar um setor diferente, não resistir a quem queira enganar.
 fn soma(b: &[u8]) -> u64 {
     b.iter().fold(0xcbf2_9ce4_8422_2325, |s, x| (s ^ u64::from(*x)).wrapping_mul(0x100_0000_01b3))
 }
+/// Setores que cabem em um pedido ao disco.
+const JUNTOS: usize = 128;
+
+/// Divide a lista em partes de setores vizinhos, para cada uma ser um pedido só.
+fn vizinhos(s: &[u64]) -> impl Iterator<Item = core::ops::Range<usize>> + '_ {
+    let mut i = 0;
+    core::iter::from_fn(move || {
+        let a = i;
+        while i < s.len() && i - a < JUNTOS && (i == a || s[i] == s[i - 1] + 1) {
+            i += 1;
+        }
+        (i > a).then_some(a..i)
+    })
+}
+fn ler_setores(d: &mut impl Disco, s: &[u64]) -> Result<Vec<u8>, FalhaDeDisco> {
+    let mut b = vec![0; s.len() * SETOR];
+    for r in vizinhos(s) {
+        d.ler(s[r.start], &mut b[r.start * SETOR..r.end * SETOR])?;
+    }
+    Ok(b)
+}
+fn gravar_setores(d: &mut impl Disco, s: &[u64], b: &[u8]) -> Result<(), FalhaDeDisco> {
+    vizinhos(s).try_for_each(|r| d.gravar(s[r.start], &b[r.start * SETOR..r.end * SETOR]))
+}
 fn numero(b: &[u8], i: usize) -> u64 {
     b[i..].first_chunk().map_or(0, |b| u64::from_le_bytes(*b))
 }
 
-/// O disco, com as mudanças de uma operação guardadas à parte até ela terminar.
+pub type Mudancas = BTreeMap<u64, Setor>;
+
+/// O disco, com as mudanças que ainda não foram para ele.
 pub struct Pendente<D> {
     pub disco: D,
-    pub novos: Option<BTreeMap<u64, Setor>>,
-    /// O conteúdo dos arquivos vai direto: só ocupa grupos que nada no disco usa ainda.
+    /// De operações terminadas, à espera de ir juntas.
+    pub novos: Mudancas,
+    /// Da operação em curso, que ainda pode ser desfeita.
+    pub desta: Option<Mudancas>,
+    /// O conteúdo dos arquivos vai direto: nada no disco leva aos grupos novos ainda.
     pub direto: bool,
+}
+
+impl<D> Pendente<D> {
+    pub fn novo(disco: D) -> Self {
+        Pendente { disco, novos: Mudancas::new(), desta: None, direto: false }
+    }
 }
 
 impl<D: Disco> Disco for Pendente<D> {
     fn ler(&mut self, setor: u64, b: &mut [u8]) -> Result<(), FalhaDeDisco> {
         self.disco.ler(setor, b)?;
-        if let Some(novos) = &self.novos {
+        for novos in [Some(&self.novos), self.desta.as_ref()].into_iter().flatten() {
             for (s, dados) in novos.range(setor..setor + (b.len() / SETOR) as u64) {
                 b[(s - setor) as usize * SETOR..][..SETOR].copy_from_slice(dados);
             }
@@ -46,9 +84,9 @@ impl<D: Disco> Disco for Pendente<D> {
         Ok(())
     }
     fn gravar(&mut self, setor: u64, b: &[u8]) -> Result<(), FalhaDeDisco> {
-        match &mut self.novos {
-            Some(novos) if !self.direto => {
-                novos.extend((setor..).zip(b.as_chunks::<SETOR>().0.iter().copied()));
+        match &mut self.desta {
+            Some(desta) if !self.direto => {
+                desta.extend((setor..).zip(b.as_chunks::<SETOR>().0.iter().copied()));
                 Ok(())
             }
             _ => self.disco.gravar(setor, b),
@@ -97,11 +135,13 @@ pub struct Diario {
     /// Setores da cópia da tabela de registros. Mudam depois dos outros: o primeiro registro é
     /// preciso para chegar ao diário, e assim um dos dois está sempre inteiro.
     pub copia: Vec<u64>,
+    /// Registros sem nome que ainda estão abertos: depois de uma queda, precisam ser soltos.
+    pub orfaos: BTreeSet<u32>,
 }
 
 impl Diario {
     pub fn novo(setores: Vec<u64>) -> Self {
-        Diario { setores, usados: 0, copia: Vec::new() }
+        Diario { setores, usados: 0, copia: Vec::new(), orfaos: BTreeSet::new() }
     }
 
     fn aviso(&self, d: &mut impl Disco, quantos: usize, copia: u64) -> Result<(), FalhaDeDisco> {
@@ -109,8 +149,12 @@ impl Diario {
         b[..16].copy_from_slice(MARCA);
         b[16..24].copy_from_slice(&(quantos as u64).to_le_bytes());
         b[24..32].copy_from_slice(&copia.to_le_bytes());
-        let s = soma(&b[..32]);
-        b[32..40].copy_from_slice(&s.to_le_bytes());
+        b[32..40].copy_from_slice(&(self.orfaos.len() as u64).to_le_bytes());
+        for (i, o) in self.orfaos.iter().take(ORFAOS).enumerate() {
+            b[40 + i * 4..][..4].copy_from_slice(&o.to_le_bytes());
+        }
+        let s = soma(&b[..504]);
+        b[504..].copy_from_slice(&s.to_le_bytes());
         d.gravar(self.setores[0], &b)?;
         d.barreira()
     }
@@ -118,30 +162,31 @@ impl Diario {
     /// Põe os setores no lugar definitivo.
     fn aplicar(&self, d: &mut impl Disco, v: &[(u64, &[u8])]) -> Result<(), FalhaDeDisco> {
         for depois in [false, true] {
-            for (s, b) in v.iter().filter(|x| self.copia.contains(&x.0) == depois) {
-                d.gravar(*s, b)?;
+            let (mut s, mut b) = (Vec::new(), Vec::new());
+            for x in v.iter().filter(|x| self.copia.contains(&x.0) == depois) {
+                s.push(x.0);
+                b.extend(x.1);
             }
+            gravar_setores(d, &s, &b)?;
             d.barreira()?;
         }
         self.aviso(d, 0, 0)
     }
 
     fn ler(&self, d: &mut impl Disco, de: usize, n: usize) -> Result<Vec<u8>, FalhaDeDisco> {
-        let mut b = vec![0; n * SETOR];
-        for (s, b) in self.setores[de..de + n].iter().zip(b.chunks_mut(SETOR)) {
-            d.ler(*s, b)?;
-        }
-        Ok(b)
+        ler_setores(d, &self.setores[de..de + n])
     }
 
     pub fn ver(&mut self, d: &mut impl Disco) -> Result<Achado, FalhaDeDisco> {
         let b = self.ler(d, 0, 1)?;
-        if b.starts_with(MARCA) && soma(&b[..32]) == numero(&b, 32) {
+        if b.starts_with(MARCA) && soma(&b[..504]) == numero(&b, 504) {
             self.usados = self.setores.len();
+            let n = (numero(&b, 32) as usize).min(ORFAOS);
+            self.orfaos = b[40..40 + n * 4].as_chunks().0.iter().map(|x| u32::from_le_bytes(*x)).collect();
             return Ok(if numero(&b, 16) == 0 { Achado::Aberto } else { Achado::Cheio });
         }
-        for i in 0..self.setores.len() {
-            if self.ler(d, i, 1)?.iter().any(|x| *x != 0xff) {
+        for i in (0..self.setores.len()).step_by(JUNTOS) {
+            if self.ler(d, i, JUNTOS.min(self.setores.len() - i))?.iter().any(|x| *x != 0xff) {
                 return Ok(Achado::Alheio);
             }
         }
@@ -183,14 +228,18 @@ impl Diario {
         Ok(self.aplicar(d, &v)?)
     }
 
+    /// Se uma mudança de tantos setores cabe.
+    pub fn cabe(&self, setores: usize) -> bool {
+        1 + setores.div_ceil(POR_SETOR) + setores <= self.setores.len()
+    }
+
     /// Grava a mudança inteira. Se falhar com `NaoCabe`, o volume continua como estava.
-    pub fn efetivar(&mut self, d: &mut impl Disco, novos: BTreeMap<u64, Setor>) -> Result<(), Erro> {
+    pub fn efetivar(&mut self, d: &mut impl Disco, novos: &Mudancas) -> Result<(), Erro> {
         let mut v = Vec::new();
-        for (s, novo) in novos {
-            let mut antes = [0; SETOR];
-            d.ler(s, &mut antes)?;
+        let onde: Vec<u64> = novos.keys().copied().collect();
+        for (antes, (s, novo)) in ler_setores(d, &onde)?.chunks(SETOR).zip(novos) {
             if antes != novo {
-                v.push((s, soma(&antes), novo));
+                v.push((*s, soma(antes), *novo));
             }
         }
         // O conteúdo dos arquivos, gravado antes, também precisa estar guardado.
@@ -198,7 +247,7 @@ impl Diario {
             return Ok(d.barreira()?);
         }
         let lista = v.len().div_ceil(POR_SETOR);
-        if 1 + lista + v.len() > self.setores.len() {
+        if !self.cabe(v.len()) {
             return Err(Erro::NaoCabe);
         }
         let mut b = vec![0; lista * SETOR];
@@ -210,9 +259,7 @@ impl Diario {
         }
         v.iter().for_each(|x| b.extend(x.2));
         self.usados = self.usados.max(1 + b.len() / SETOR);
-        for (s, b) in self.setores[1..].iter().zip(b.chunks(SETOR)) {
-            d.gravar(*s, b)?;
-        }
+        gravar_setores(d, &self.setores[1..][..b.len() / SETOR], &b)?;
         d.barreira()?;
         self.aviso(d, v.len(), soma(&b))?;
         let v: Vec<(u64, &[u8])> = v.iter().map(|x| (x.0, &x.2[..])).collect();
@@ -221,9 +268,8 @@ impl Diario {
 
     /// Deixa em branco tudo menos o aviso.
     pub fn limpar(&mut self, d: &mut impl Disco) -> Result<(), FalhaDeDisco> {
-        for s in &self.setores[1..self.usados.max(1)] {
-            d.gravar(*s, &[0xff; SETOR])?;
-        }
+        let s = &self.setores[1..self.usados.max(1)];
+        gravar_setores(d, s, &vec![0xff; s.len() * SETOR])?;
         d.barreira()
     }
 

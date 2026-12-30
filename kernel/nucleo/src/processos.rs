@@ -92,6 +92,9 @@ static RAIZES: [AtomicU64; MAXIMO_CPUS] = [const { AtomicU64::new(0) }; MAXIMO_C
 /// Tradução que o processador precisa esquecer: endereço mais 1, `TUDO_LIMPO`, ou zero.
 static LIMPEZAS: [AtomicU64; MAXIMO_CPUS] = [const { AtomicU64::new(0) }; MAXIMO_CPUS];
 const ESQUECER_TUDO: u64 = u64::MAX;
+/// Quantas vezes as páginas de cada programa mudaram. Dois programas podem dividir uma conta, e aí
+/// um só paga pelas mudanças do outro.
+static MUDANCAS: [AtomicU64; 64] = [const { AtomicU64::new(0) }; 64];
 
 /// Acesso ao estado dos processos.
 pub fn com<R>(f: impl FnOnce(&mut Exec) -> R) -> R {
@@ -512,6 +515,7 @@ pub fn recolher() {
             x.cancelar_da_thread(t);
             x.no_registro(|r| r.thread_acabou(t));
             x.faltas.remove(&t);
+            crate::drivers::thread_acabou(t);
             let c = x.contextos.remove(&t).expect("contexto de thread encerrada");
             x.vagas.push(c.topo);
             // Se o processo também acabou, a pilha vai junto com o resto.
@@ -547,6 +551,7 @@ pub fn recolher() {
 /// Faz todos os processadores que usam a tabela esquecerem o endereço, ou tudo. Só volta quando
 /// nenhum pode mais usar a tradução antiga.
 pub fn limpar(raiz: u64, endereco: Option<u64>) {
+    conta(raiz).fetch_add(1, SeqCst);
     let eu = indice();
     let pedido = endereco.map_or(ESQUECER_TUDO, |e| e | 1);
     for n in 0..MAXIMO_CPUS {
@@ -566,6 +571,15 @@ pub fn limpar(raiz: u64, endereco: Option<u64>) {
             core::hint::spin_loop();
         }
     }
+}
+
+fn conta(raiz: u64) -> &'static AtomicU64 {
+    &MUDANCAS[(raiz / PAGINA % 64) as usize]
+}
+
+/// Muda toda vez que `limpar` é usada com esta tabela.
+pub fn mudancas(raiz: u64) -> u64 {
+    conta(raiz).load(SeqCst)
 }
 
 /// Atende um pedido de `limpar`. Não precisa da trava.

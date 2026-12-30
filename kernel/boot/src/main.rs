@@ -2,6 +2,7 @@
 #![no_std]
 #![no_main]
 
+mod seguro;
 mod uefi;
 
 use basculante_comum::config::{escolher_modo, Config, Entrada, Linha, Tamanho};
@@ -448,7 +449,9 @@ fn iniciar(b: &mut Boot) -> Result<core::convert::Infallible, Falha> {
     let _ = writeln!(b, "Basculante: boot");
 
     let raiz_disco = b.raiz()?;
-    let texto = b.arquivo(raiz_disco, ARQUIVO_CONFIG)?;
+    b.mostrar_seguranca();
+    b.oferecer_chave(raiz_disco)?;
+    let texto = b.confiavel(raiz_disco, ARQUIVO_CONFIG)?;
     let mut config = match Config::ler(texto) {
         Ok(c) => c,
         Err(e) => {
@@ -471,7 +474,7 @@ fn iniciar(b: &mut Boot) -> Result<core::convert::Infallible, Falha> {
     }
     let _ = writeln!(b, "Iniciando {}", escolhida.nome);
 
-    let arquivo = b.arquivo(raiz_disco, escolhida.kernel)?;
+    let arquivo = b.confiavel(raiz_disco, escolhida.kernel)?;
     let elf = match Elf::ler(arquivo, KERNEL, u64::MAX - PAGINA) {
         Ok(e) => e,
         Err(e) => {
@@ -483,7 +486,7 @@ fn iniciar(b: &mut Boot) -> Result<core::convert::Infallible, Falha> {
     let mut modulos = [Modulo::default(); MAXIMO_MODULOS];
     let mut total_modulos = 0;
     for caminho in escolhida.modulos.split_whitespace().take(MAXIMO_MODULOS) {
-        let dados = b.arquivo(raiz_disco, caminho).inspect_err(|_| {
+        let dados = b.confiavel(raiz_disco, caminho).inspect_err(|_| {
             let _ = writeln!(b, "módulo {caminho}:");
         })?;
         let m = &mut modulos[total_modulos];

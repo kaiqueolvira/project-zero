@@ -53,10 +53,12 @@ pub fn so_dela(n: u32) -> Bytes {
     b
 }
 
-/// Ficha de uma conta comum, sem nenhum privilégio, na sessão dada.
+/// Ficha de uma conta comum, na sessão dada. Como no Windows, o único privilégio ligado é o de
+/// atravessar pastas alheias para chegar ao que se pode abrir.
 pub fn ficha(n: u32, sessao: u32) -> i64 {
+    const ATRAVESSAR: u32 = 1 << 23;
     let mut b = Bytes::novo();
-    [4 | sessao << 16, 0x2000, 0, 0, 0, 0, 3, 0].iter().for_each(|x| b.numero(*x));
+    [4 | sessao << 16, 0x2000, ATRAVESSAR, 0, ATRAVESSAR, 0, 3, 0].iter().for_each(|x| b.numero(*x));
     b.sid(&conta(n));
     // Grupos ligados: todos, quem entrou com senha e os usuários comuns.
     b.numero(7);

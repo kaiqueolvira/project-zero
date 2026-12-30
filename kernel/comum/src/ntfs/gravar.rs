@@ -6,7 +6,8 @@
 //! O que não sabemos mudar direito (comprimido, com buracos, cifrado, descrição dividida) é
 //! recusado antes de qualquer gravação.
 
-use super::diario::{Achado, Diario, Erro, Pendente};
+use super::permissoes::da_tabela;
+use super::diario::{Achado, Diario, Erro, Mudancas, Pendente};
 use super::*;
 use crate::cache::Classe;
 use alloc::collections::BTreeMap;
@@ -14,7 +15,7 @@ use core::cmp::Ordering;
 
 const NOME: u32 = 0x30;
 const IDENTIDADE: u32 = 0x40;
-const SEGURANCA: u32 = 0x50;
+pub(super) const SEGURANCA: u32 = 0x50;
 const VOLUME: u32 = 0x70;
 const OCUPADOS: u32 = 0xb0;
 const REDIRECAO: u32 = 0xc0;
@@ -27,9 +28,16 @@ const SUJO: u8 = 1;
 /// Sinal de pasta na cópia dos atributos que fica junto do nome.
 const E_PASTA: u32 = 0x1000_0000;
 /// Usa algo do formato que lemos, mas ainda não sabemos mudar.
-const NAO_SEI: Falha = Falha::SemAcesso;
+pub(super) const NAO_SEI: Falha = Falha::SemAcesso;
 /// Conteúdo gravado de cada vez.
 const PARTE: usize = 1 << 16;
+/// Maior arquivo: o limite que o Windows documenta para grupos de 4 KiB.
+const MAIOR: u64 = (1 << 44) - (1 << 16);
+pub const ESPARSO: u16 = 0x8000;
+/// Atributos que os programas mudam.
+const MUDAVEIS: u16 = SO_LEITURA | OCULTO | SISTEMA | ARQUIVO | 0x100 | 0x1000 | 0x2000;
+/// Setores que esperam para ir juntos ao disco. Mais do que isso só gasta memória.
+const JUNTOS: usize = 512;
 
 impl From<Erro> for Falha {
     fn from(e: Erro) -> Self {
@@ -41,7 +49,7 @@ impl From<Erro> for Falha {
     }
 }
 
-fn por(b: &mut [u8], i: usize, v: &[u8]) {
+pub(super) fn por(b: &mut [u8], i: usize, v: &[u8]) {
     b[i..i + v.len()].copy_from_slice(v);
 }
 fn arredondar(n: usize) -> usize {
@@ -108,7 +116,7 @@ fn em_branco(tamanho: usize, numero: u32, vez: u16) -> Vec<u8> {
 
 /// Um registro aberto para mudar, só com a parte em uso.
 #[derive(Clone)]
-struct Ficha {
+pub(super) struct Ficha {
     numero: u32,
     b: Vec<u8>,
 }
@@ -126,14 +134,14 @@ impl Ficha {
         }
         Ok(v)
     }
-    fn tem(&self, tipo: u32) -> R<bool> {
+    pub(super) fn tem(&self, tipo: u32) -> R<bool> {
         Ok(self.lugares()?.iter().any(|l| l.2 == tipo))
     }
     fn achar(&self, tipo: u32, nome: &[u16]) -> R<Option<&[u8]>> {
         Ok(self.lugares()?.into_iter().find(|l| l.2 == tipo && l.3 == nome).map(|l| &self.b[l.0..l.0 + l.1]))
     }
     /// O valor de um atributo pequeno, no próprio registro.
-    fn valor(&mut self, tipo: u32) -> R<&mut [u8]> {
+    pub(super) fn valor(&mut self, tipo: u32) -> R<&mut [u8]> {
         let l = self.lugares()?.into_iter().find(|l| l.2 == tipo).ok_or(Falha::Corrompido)?;
         let a = &mut self.b[l.0..l.0 + l.1];
         let (n, v) = (n32(a, 0x10)? as usize, n16(a, 0x14)?);
@@ -170,7 +178,7 @@ impl Ficha {
         self.trocar(depois.map_or(fim, |l| l.0), 0, &novo);
         Ok(())
     }
-    fn guardar_valor(&mut self, tipo: u32, nome: &[u16], valor: &[u8]) -> R<()> {
+    pub(super) fn guardar_valor(&mut self, tipo: u32, nome: &[u16], valor: &[u8]) -> R<()> {
         let v = arredondar(0x18 + nome.len() * 2);
         let mut b = vec![0; arredondar(v + valor.len())];
         let n = b.len() as u32;
@@ -186,25 +194,48 @@ impl Ficha {
         por(&mut b, v, valor);
         self.guardar(tipo, nome, b)
     }
-    fn guardar_dados(&mut self, tipo: u32, nome: &[u16], d: &Dados, grupo: u64) -> R<()> {
+    pub(super) fn guardar_dados(&mut self, tipo: u32, nome: &[u16], d: &Dados, grupo: u64) -> R<()> {
         if let Some(v) = &d.dentro {
-            return self.guardar_valor(tipo, nome, v);
+            self.guardar_valor(tipo, nome, v)?;
+            // O conteúdo pequeno também diz se deve ser comprimido quando crescer.
+            let l = self.lugares()?.into_iter().find(|l| l.2 == tipo && l.3 == nome).ok_or(Falha::Corrompido)?;
+            por(&mut self.b, l.0 + 12, &d.sinais.to_le_bytes());
+            return Ok(());
         }
+        let ocupados = d.trechos.iter().filter(|t| t.lugar.is_some()).map(|t| t.quantos).sum::<u64>();
         let grupos = d.trechos.last().map_or(0, |t| t.comeco + t.quantos);
+        self.guardar_pedaco(tipo, nome, d, grupo, ocupados * grupo, grupos * grupo)
+    }
+    /// Um pedaço, ou o único, de um atributo que mora fora do registro.
+    fn guardar_pedaco(&mut self, tipo: u32, nome: &[u16], d: &Dados, grupo: u64, ocupado: u64, reservado: u64) -> R<()> {
+        debug_assert!(reservado.is_multiple_of(grupo));
+        let comeco = d.trechos.first().map_or(0, |t| t.comeco);
+        let fim = d.trechos.last().map_or(0, |t| t.comeco + t.quantos);
         let t = escrever_trechos(&d.trechos);
-        let v = arredondar(0x40 + nome.len() * 2);
+        // Comprimido ou com buracos, o cabeçalho também conta os grupos de verdade.
+        let cabecalho = if d.sinais == 0 { 0x40 } else { 0x48 };
+        let v = arredondar(cabecalho + nome.len() * 2);
         let mut b = vec![0; arredondar(v + t.len())];
         let n = b.len() as u32;
         por(&mut b, 0, &tipo.to_le_bytes());
         por(&mut b, 4, &n.to_le_bytes());
         (b[8], b[9]) = (1, nome.len() as u8);
-        por(&mut b, 10, &0x40u16.to_le_bytes());
-        por(&mut b, 0x18, &(grupos.wrapping_sub(1)).to_le_bytes());
+        por(&mut b, 10, &(cabecalho as u16).to_le_bytes());
+        por(&mut b, 12, &d.sinais.to_le_bytes());
+        por(&mut b, 0x10, &comeco.to_le_bytes());
+        por(&mut b, 0x18, &fim.wrapping_sub(1).to_le_bytes());
         por(&mut b, 0x20, &(v as u16).to_le_bytes());
-        for (i, x) in [grupos * grupo, d.tamanho, d.valido].into_iter().enumerate() {
-            por(&mut b, 0x28 + i * 8, &x.to_le_bytes());
+        por(&mut b, 0x22, &d.potencia.to_le_bytes());
+        // Só o primeiro pedaço diz os tamanhos.
+        if comeco == 0 {
+            for (i, x) in [reservado, d.tamanho, d.valido].into_iter().enumerate() {
+                por(&mut b, 0x28 + i * 8, &x.to_le_bytes());
+            }
+            if d.sinais != 0 {
+                por(&mut b, 0x40, &ocupado.to_le_bytes());
+            }
         }
-        por(&mut b, 0x40, &bytes(nome));
+        por(&mut b, cabecalho, &bytes(nome));
         por(&mut b, v, &t);
         self.guardar(tipo, nome, b)
     }
@@ -290,193 +321,325 @@ impl Galho {
 /// Caminho da raiz até um nome: bloco (a raiz não tem), linhas e posição.
 type Caminho = Vec<(Option<u64>, Galho, usize)>;
 
-pub struct Escrita<D> {
-    c: Cache<Pendente<D>>,
-    n: Ntfs,
+/// O que é preciso para gravar em um volume, além de o ler.
+struct Gravacao {
     mapa: Dados,
     copia: Dados,
     diario: Diario,
-    /// Só voltam a servir quando a operação que os soltou acabar.
-    soltos: Vec<(u64, u64)>,
+    /// Grupos soltos por mudanças que ainda não foram ao disco: até lá, não servem de novo.
+    soltos: BTreeMap<u64, u64>,
+    /// Soltos pela operação em curso.
+    desta: Vec<(u64, u64)>,
     /// Onde continuar a procurar grupos livres.
     proximo: u64,
-    /// O disco falhou no meio: nada mais é gravado até abrir de novo.
+    /// O volume está marcado como em uso.
+    aberto: bool,
+    /// O disco falhou no meio de uma mudança.
     parado: bool,
-    /// Centenas de nanossegundos desde 1601, em hora universal.
-    pub agora: u64,
+}
+
+pub struct Estado {
+    pub n: Ntfs,
+    g: Option<Gravacao>,
+    /// Já se viu que é seguro gravar. Conferir lê o diário inteiro.
+    aceito: bool,
+    /// Já se viu que não é seguro gravar.
+    recusado: bool,
+    /// Ao montar, uma mudança interrompida foi terminada ou desfeita.
     pub recuperado: bool,
 }
 
-impl<D: Disco> Escrita<D> {
-    // --- abrir e fechar ---
+/// Os setores do nosso diário e os que ele não pode ver mudados.
+fn separar_diario<D: Disco>(c: &mut Cache<Pendente<D>>, n: &Ntfs) -> R<(Vec<u64>, Diario)> {
+    let d = n.conteudo(c, DIARIO)?;
+    if n.bloco < 4096 || d.unidade != 0 || d.valido != d.tamanho || d.tamanho < 1 << 20 {
+        return Err(Falha::SoLeitura);
+    }
+    let lugar = |s: u64| Ok(n.onde(&d.trechos, s * 512)?.0.ok_or(Falha::Corrompido)? / 512);
+    let mut setores = (0..d.tamanho / 512).map(lugar).collect::<R<Vec<_>>>()?;
+    let mut diario = Diario::novo(setores.split_off(setores.len() / 2));
+    let copia = n.conteudo(c, COPIA)?;
+    for s in 0..copia.valido / 512 {
+        diario.copia.push(n.onde(&copia.trechos, s * 512)?.0.ok_or(Falha::Corrompido)? / 512);
+    }
+    Ok((setores, diario))
+}
 
-    /// Confere se é seguro gravar, termina o que uma queda interrompeu e marca o volume como sujo.
-    /// O erro 19 (só leitura) quer dizer que ele não mudou.
-    pub fn abrir(disco: D, blocos: usize) -> Result<Self, (Falha, D)> {
-        let mut c = Cache::novo(Pendente { disco, novos: None, direto: false }, blocos);
-        match Self::preparar(&mut c) {
-            Ok((n, mapa, copia, diario, recuperado)) => Ok(Escrita {
-                c, n, mapa, copia, diario, soltos: Vec::new(), proximo: 0, parado: false, agora: 0, recuperado,
-            }),
-            Err(e) => Err((e, c.largar().disco)),
+fn em_branco_tudo<D: Disco>(d: &mut D, setores: &[u64]) -> R<bool> {
+    let mut b = vec![0; PARTE];
+    let mut i = 0;
+    while i < setores.len() {
+        let mut m = 1;
+        while m < PARTE / 512 && setores.get(i + m) == Some(&(setores[i] + m as u64)) {
+            m += 1;
         }
+        d.ler(setores[i], &mut b[..m * 512])?;
+        if b[..m * 512].iter().any(|x| *x != 0xff) {
+            return Ok(false);
+        }
+        i += m;
+    }
+    Ok(true)
+}
+
+impl Estado {
+    /// Se fomos nós que deixamos o volume pela metade, termina ou desfaz a última mudança.
+    pub fn montar<D: Disco>(c: &mut Cache<Pendente<D>>, b: &[u8; 512]) -> R<Self> {
+        let mut e = Estado { n: Ntfs::montar(c, b)?, g: None, recusado: false, aceito: false, recuperado: false };
+        // Sem diário que se entenda, só se lê.
+        let Ok((antes, mut diario)) = separar_diario(c, &e.n) else {
+            e.recusado = true;
+            return Ok(e);
+        };
+        let achado = diario.ver(&mut c.disco().disco)?;
+        if !matches!(achado, Achado::Aberto | Achado::Cheio) {
+            return Ok(e);
+        }
+        let sujo = sujeira(c, &e.n).map(|s| s.1 & SUJO != 0);
+        let certo = em_branco_tudo(&mut c.disco().disco, &antes)? && (sujo == Ok(true) || sujo == Ok(false) && achado == Achado::Aberto);
+        if !certo {
+            // Outro sistema mexeu depois da queda: a nossa cópia já não vale.
+            e.recusado = true;
+            return Ok(e);
+        }
+        if achado == Achado::Cheio {
+            match diario.refazer(&mut c.disco().disco) {
+                Err(Erro::Disco) => return Err(Falha::Disco),
+                Err(_) => {
+                    e.recusado = true;
+                    return Ok(e);
+                }
+                Ok(()) => {}
+            }
+        }
+        c.esquecer();
+        e.n = Ntfs::montar(c, b)?;
+        e.recuperado = true;
+        let orfaos = core::mem::take(&mut diario.orfaos);
+        e.comecar(c, diario)?;
+        let mut w = Escrita { c, e: &mut e, agora: 0 };
+        for o in orfaos {
+            w.mudar(|w| if w.ficha(o).is_ok_and(|f| n16(&f.b, 0x12) == Ok(0)) { w.soltar_tudo(o) } else { Ok(()) })?;
+        }
+        w.descarregar()?;
+        Ok(e)
     }
 
-    fn preparar(c: &mut Cache<Pendente<D>>) -> R<(Ntfs, Dados, Dados, Diario, bool)> {
-        let mut b = [0; 512];
-        c.ler(0, &mut b)?;
-        if &b[3..11] != b"NTFS    " || b[510..] != [0x55, 0xaa] {
-            return Err(Falha::NaoReconhecido);
-        }
-        let mut n = Ntfs::montar(c, &b)?;
-        if n.bloco < 4096 {
-            return Err(NAO_SEI);
-        }
-        let d = n.conteudo(c, DIARIO)?;
-        if d.unidade != 0 || d.valido != d.tamanho || d.tamanho < 1 << 20 {
-            return Err(Falha::SoLeitura);
-        }
-        let mut setores = Vec::new();
-        for s in 0..d.tamanho / 512 {
-            setores.push(n.onde(&d.trechos, s * 512)?.0.ok_or(Falha::Corrompido)? / 512);
-        }
-        let nosso = setores.split_off(setores.len() / 2);
-        let mut limpo = [0; 512];
-        for s in setores {
-            c.disco().ler(s, &mut limpo)?;
-            if limpo.iter().any(|x| *x != 0xff) {
-                return Err(Falha::SoLeitura);
-            }
-        }
-        let mut diario = Diario::novo(nosso);
-        let copia = n.conteudo(c, COPIA)?;
-        for s in 0..copia.valido / 512 {
-            diario.copia.push(n.onde(&copia.trechos, s * 512)?.0.ok_or(Falha::Corrompido)? / 512);
-        }
-        let achado = diario.ver(c.disco())?;
-        let sujo = Self::sujeira(c, &n)?.1 & SUJO != 0;
-        let mut recuperado = false;
-        match (achado, sujo) {
-            (Achado::Branco, false) => {}
-            (Achado::Aberto, _) => recuperado = true,
-            (Achado::Cheio, true) => {
-                diario.refazer(c.disco())?;
-                recuperado = true;
-                c.esquecer();
-                n = Ntfs::montar(c, &b)?;
-            }
-            _ => return Err(Falha::SoLeitura),
-        }
-        diario.abrir(c.disco())?;
-        Self::marcar(c, &n, &copia, true)?;
-        let mapa = n.conteudo(c, MAPA)?;
+    fn comecar<D: Disco>(&mut self, c: &mut Cache<Pendente<D>>, diario: Diario) -> R<()> {
+        let (mapa, copia) = (self.n.conteudo(c, MAPA)?, self.n.conteudo(c, COPIA)?);
         if mapa.dentro.is_some() || mapa.unidade != 0 {
-            return Err(NAO_SEI);
-        }
-        Ok((n, mapa, copia, diario, recuperado))
-    }
-
-    /// Onde fica o sinal de volume sujo e quanto vale.
-    fn sujeira(c: &mut Cache<Pendente<D>>, n: &Ntfs) -> R<(u64, u8)> {
-        let r = n.ler_registro(c, SOBRE_O_VOLUME, false)?;
-        let f = Ficha { numero: SOBRE_O_VOLUME, b: r.0 };
-        let l = f.lugares()?.into_iter().find(|l| l.2 == VOLUME).ok_or(Falha::Corrompido)?;
-        let v = parte(&f.b, l.0 + n16(&f.b, l.0 + 0x14)?, 12)?;
-        // Só o NTFS 3 é descrito; outros sinais pedem coisas que não sabemos fazer.
-        if v[8] != 3 || v[9] > 1 || v[10] & !SUJO != 0 || v[11] != 0 {
             return Err(Falha::SoLeitura);
         }
-        let p = l.0 + n16(&f.b, l.0 + 0x14)? + 10;
-        if p % 512 >= 510 {
+        self.g = Some(Gravacao {
+            mapa, copia, diario, soltos: BTreeMap::new(), desta: Vec::new(), proximo: 0, aberto: false, parado: false,
+        });
+        self.acordar(c)
+    }
+
+    /// Confere, na primeira vez, se é seguro gravar. Não muda nada no disco.
+    pub fn aceita<D: Disco>(&mut self, c: &mut Cache<Pendente<D>>) -> R<bool> {
+        if self.g.is_none() && !self.recusado && !self.aceito {
+            let (antes, mut diario) = separar_diario(c, &self.n)?;
+            let branco = em_branco_tudo(&mut c.disco().disco, &antes)?
+                && diario.ver(&mut c.disco().disco)? == Achado::Branco;
+            self.recusado = !branco || sujeira(c, &self.n).map_or(true, |s| s.1 & SUJO != 0);
+            self.aceito = !self.recusado;
+        }
+        Ok(!self.recusado)
+    }
+
+    /// Marca o volume como em uso antes da primeira mudança.
+    pub fn acordar<D: Disco>(&mut self, c: &mut Cache<Pendente<D>>) -> R<()> {
+        if !self.aceita(c)? {
             return Err(Falha::SoLeitura);
         }
-        let (lugar, _) = n.onde(&n.tabela.trechos, u64::from(SOBRE_O_VOLUME) * n.registro as u64 + p as u64)?;
-        Ok((lugar.ok_or(Falha::Corrompido)?, v[10]))
-    }
-
-    /// Muda o sinal com um setor só, para nenhuma queda deixar o registro pela metade. Depois
-    /// iguala a cópia, que a queda anterior pode ter deixado para trás.
-    fn marcar(c: &mut Cache<Pendente<D>>, n: &Ntfs, copia: &Dados, sujo: bool) -> R<()> {
-        let (onde, _) = Self::sujeira(c, n)?;
-        c.gravar(onde, &[u8::from(sujo)], Classe::Pasta)?;
-        c.escrever(Classe::Pasta)?;
-        c.barreira()?;
-        let mut b = vec![0; copia.valido as usize];
-        n.ler_trechos_do_disco(c, &n.tabela.trechos, 0, &mut b)?;
-        Self::nos_trechos(c, n, &copia.trechos, 0, &b, Classe::Pasta)?;
-        c.escrever(Classe::Pasta)?;
-        Ok(c.barreira()?)
-    }
-
-    /// Devolve o disco como um volume desligado direito, com o diário em branco.
-    pub fn fechar(mut self) -> Result<D, (Falha, D)> {
-        let r = (|| {
-            if self.parado {
-                return Err(Falha::Disco);
-            }
-            self.diario.limpar(self.c.disco())?;
-            Self::marcar(&mut self.c, &self.n, &self.copia, false)?;
-            Ok(self.diario.encerrar(self.c.disco())?)
-        })();
-        let d = self.c.largar().disco;
-        match r {
-            Ok(()) => Ok(d),
-            Err(e) => Err((e, d)),
+        if self.g.is_none() {
+            let (_, diario) = separar_diario(c, &self.n)?;
+            return self.comecar(c, diario);
         }
-    }
-
-    pub fn livres(&self) -> u32 {
-        self.n.livres
-    }
-
-    /// Faz `f` por inteiro ou deixa o volume como estava.
-    fn mudar<T>(&mut self, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
-        if self.parado {
-            return Err(Falha::Disco);
+        let g = self.g.as_mut().expect("conferido acima");
+        if !g.aberto {
+            g.diario.abrir(&mut c.disco().disco)?;
+            marcar(c, &self.n, &g.copia, true)?;
+            g.aberto = true;
         }
-        let (tabela, livres) = (self.n.tabela.clone(), self.n.livres);
-        self.c.disco().novos = Some(BTreeMap::new());
-        let r = f(self).and_then(|x| {
-            for (l, n) in core::mem::take(&mut self.soltos) {
-                self.marcar_grupos(l, n, false)?;
-            }
-            self.c.escrever(Classe::Pasta)?;
-            Ok(x)
-        });
-        let novos = self.c.disco().novos.take().unwrap_or_default();
-        self.c.disco().direto = false;
-        let r = r.and_then(|x| match self.diario.efetivar(self.c.disco(), novos) {
-            Ok(()) => Ok(x),
-            Err(e) => {
-                self.parado = e != Erro::NaoCabe;
-                Err(e.into())
-            }
-        });
-        if r.is_err() {
-            self.soltos.clear();
-            self.c.esquecer();
-            (self.n.tabela, self.n.livres) = (tabela, livres);
+        Ok(())
+    }
+
+    /// Se há algo à espera de ir ao disco ou o volume ainda está marcado como em uso.
+    pub fn pendente(&self) -> bool {
+        self.g.as_ref().is_some_and(|g| g.aberto)
+    }
+}
+
+/// Onde fica o sinal de volume sujo e quanto vale.
+fn sujeira<D: Disco>(c: &mut Cache<Pendente<D>>, n: &Ntfs) -> R<(u64, u8)> {
+    let r = n.ler_registro(c, SOBRE_O_VOLUME, false)?;
+    let f = Ficha { numero: SOBRE_O_VOLUME, b: r.0 };
+    let l = f.lugares()?.into_iter().find(|l| l.2 == VOLUME).ok_or(Falha::Corrompido)?;
+    let v = parte(&f.b, l.0 + n16(&f.b, l.0 + 0x14)?, 12)?;
+    // Só o NTFS 3 é descrito; outros sinais pedem coisas que não sabemos fazer.
+    if v[8] != 3 || v[9] > 1 || v[10] & !SUJO != 0 || v[11] != 0 {
+        return Err(Falha::SoLeitura);
+    }
+    let p = l.0 + n16(&f.b, l.0 + 0x14)? + 10;
+    if p % 512 >= 510 {
+        return Err(Falha::SoLeitura);
+    }
+    let (lugar, _) = n.onde(&n.tabela.trechos, u64::from(SOBRE_O_VOLUME) * n.registro as u64 + p as u64)?;
+    Ok((lugar.ok_or(Falha::Corrompido)?, v[10]))
+}
+
+/// Muda o sinal com um setor só, para nenhuma queda deixar o registro pela metade. Depois iguala a
+/// cópia, que uma queda anterior pode ter deixado para trás.
+fn marcar<D: Disco>(c: &mut Cache<Pendente<D>>, n: &Ntfs, copia: &Dados, sujo: bool) -> R<()> {
+    let (onde, _) = sujeira(c, n)?;
+    c.gravar(onde, &[u8::from(sujo)], Classe::Pasta)?;
+    c.escrever(Classe::Pasta)?;
+    c.barreira()?;
+    let mut b = vec![0; copia.valido as usize];
+    n.ler_trechos_do_disco(c, &n.tabela.trechos, 0, &mut b)?;
+    nos_trechos(c, n, &copia.trechos, 0, &b, Classe::Pasta)?;
+    c.escrever(Classe::Pasta)?;
+    Ok(c.barreira()?)
+}
+
+pub(super) fn nos_trechos<D: Disco>(
+    c: &mut Cache<Pendente<D>>, n: &Ntfs, t: &[Trecho], mut pos: u64, mut b: &[u8], k: Classe,
+) -> R<()> {
+    while !b.is_empty() {
+        let (onde, m) = n.onde(t, pos)?;
+        let (agora, resto) = b.split_at(m.min(b.len() as u64) as usize);
+        c.gravar(onde.ok_or(NAO_SEI)?, agora, k)?;
+        (pos, b) = (pos + agora.len() as u64, resto);
+    }
+    Ok(())
+}
+
+/// O volume durante uma mudança.
+pub struct Escrita<'a, D> {
+    pub c: &'a mut Cache<Pendente<D>>,
+    pub e: &'a mut Estado,
+    /// Centenas de nanossegundos desde 1601.
+    pub agora: u64,
+}
+
+impl<D: Disco> Escrita<'_, D> {
+    // --- mudanças inteiras ---
+
+    fn g(&mut self) -> &mut Gravacao {
+        self.e.g.as_mut().expect("`acordar` vem antes de qualquer mudança")
+    }
+
+    /// Faz `f` por inteiro ou deixa tudo como estava. O resultado vai ao disco depois, junto com o
+    /// de outras.
+    pub(super) fn mudar<T>(&mut self, mut f: impl FnMut(&mut Self) -> R<T>) -> R<T> {
+        self.e.acordar(self.c)?;
+        let r = self.tentar(&mut f);
+        // O espaço que falta pode ser o que as mudanças à espera soltaram.
+        if r.as_ref().err() == Some(&Falha::Cheio) && !self.g().soltos.is_empty() {
+            self.levar()?;
+            return self.tentar(&mut f);
         }
         r
     }
 
-    // --- grupos ---
-
-    fn nos_trechos(c: &mut Cache<Pendente<D>>, n: &Ntfs, t: &[Trecho], mut pos: u64, mut b: &[u8], k: Classe) -> R<()> {
-        while !b.is_empty() {
-            let (onde, m) = n.onde(t, pos)?;
-            let (agora, resto) = b.split_at(m.min(b.len() as u64) as usize);
-            c.gravar(onde.ok_or(NAO_SEI)?, agora, k)?;
-            (pos, b) = (pos + agora.len() as u64, resto);
+    fn tentar<T>(&mut self, f: &mut impl FnMut(&mut Self) -> R<T>) -> R<T> {
+        if self.g().parado {
+            return Err(Falha::Disco);
         }
+        let (tabela, livres, orfaos) = (self.e.n.tabela.clone(), self.e.n.livres, self.g().diario.orfaos.clone());
+        self.c.disco().desta = Some(Mudancas::new());
+        let r = f(self).and_then(|x| {
+            for (l, n) in self.g().desta.clone() {
+                self.marcar_grupos(l, n, false)?;
+            }
+            self.c.escrever(Classe::Pasta)?;
+            self.juntar()?;
+            Ok(x)
+        });
+        self.c.disco().desta = None;
+        self.c.disco().direto = false;
+        let soltos = core::mem::take(&mut self.g().desta);
+        if r.is_ok() {
+            self.g().soltos.extend(soltos);
+        } else {
+            // O conteúdo à espera é de mudanças anteriores, ou de grupos que ninguém usa.
+            self.escrever_conteudo()?;
+            self.c.esquecer();
+            (self.e.n.tabela, self.e.n.livres) = (tabela, livres);
+            self.g().diario.orfaos = orfaos;
+        }
+        r
+    }
+
+    /// Soma a operação às que esperam. Se não couberem juntas, as outras vão antes.
+    fn juntar(&mut self) -> R<()> {
+        let desta = self.c.disco().desta.take().unwrap_or_default();
+        let novos = &self.c.disco().novos;
+        let total = novos.len() + desta.keys().filter(|s| !novos.contains_key(s)).count();
+        if !self.g().diario.cabe(desta.len()) {
+            return Err(Falha::Cheio);
+        }
+        if total > JUNTOS || !self.g().diario.cabe(total) {
+            self.levar()?;
+        }
+        self.c.disco().novos.extend(desta);
         Ok(())
     }
+
+    fn escrever_conteudo(&mut self) -> R<()> {
+        let antes = core::mem::replace(&mut self.c.disco().direto, true);
+        let r = self.c.escrever(Classe::Dado);
+        self.c.disco().direto = antes;
+        Ok(r?)
+    }
+
+    /// Leva ao disco o que está à espera. O volume continua marcado como em uso.
+    fn levar(&mut self) -> R<()> {
+        self.escrever_conteudo()?;
+        let g = self.e.g.as_mut().expect("há mudanças");
+        let p = self.c.disco();
+        if g.parado {
+            // A falha pode ter vindo no meio: a cópia que está no disco diz o que falta.
+            if g.diario.ver(&mut p.disco)? == Achado::Cheio {
+                g.diario.refazer(&mut p.disco)?;
+            }
+        }
+        g.parado = true;
+        g.diario.efetivar(&mut p.disco, &p.novos)?;
+        g.parado = false;
+        p.novos.clear();
+        g.soltos.clear();
+        Ok(())
+    }
+
+    /// Leva tudo ao disco e deixa o volume como um desligado direito, a não ser que ainda haja
+    /// arquivo aberto sem nome.
+    pub fn descarregar(&mut self) -> R<()> {
+        if !self.e.pendente() {
+            return Ok(());
+        }
+        self.levar()?;
+        let g = self.e.g.as_mut().expect("pendente");
+        if !g.diario.orfaos.is_empty() {
+            return Ok(());
+        }
+        g.diario.limpar(&mut self.c.disco().disco)?;
+        marcar(self.c, &self.e.n, &g.copia, false)?;
+        g.diario.encerrar(&mut self.c.disco().disco)?;
+        g.aberto = false;
+        Ok(())
+    }
+
+    // --- grupos ---
 
     fn marcar_grupos(&mut self, lugar: u64, quantos: u64, uso: bool) -> R<()> {
         let mut g = lugar;
         while g < lugar + quantos {
             let mut b = vec![0; (((lugar + quantos).div_ceil(8) - g / 8) as usize).min(4096)];
-            self.n.ler(&mut self.c, &mut self.mapa, g / 8, &mut b)?;
+            let mapa = &mut self.e.g.as_mut().expect("aberto").mapa;
+            self.e.n.ler(self.c, mapa, g / 8, &mut b)?;
             let comeco = g / 8;
             while g < lugar + quantos && g / 8 < comeco + b.len() as u64 {
                 let (i, bit) = ((g / 8 - comeco) as usize, 1 << (g % 8));
@@ -487,20 +650,27 @@ impl<D: Disco> Escrita<D> {
                 b[i] ^= bit;
                 g += 1;
             }
-            Self::nos_trechos(&mut self.c, &self.n, &self.mapa.trechos, comeco, &b, Classe::Pasta)?;
+            let mapa = &self.e.g.as_ref().expect("aberto").mapa;
+            nos_trechos(self.c, &self.e.n, &mapa.trechos, comeco, &b, Classe::Pasta)?;
         }
         let q = quantos as u32;
-        self.n.livres = if uso { self.n.livres.checked_sub(q) } else { Some(self.n.livres + q) }.ok_or(Falha::Corrompido)?;
+        self.e.n.livres = if uso { self.e.n.livres.checked_sub(q) } else { Some(self.e.n.livres + q) }.ok_or(Falha::Corrompido)?;
         Ok(())
+    }
+
+    /// Se o grupo foi solto por uma mudança que ainda não está no disco.
+    fn esperando(&self, grupo: u64) -> bool {
+        let g = self.e.g.as_ref().expect("aberto");
+        g.soltos.range(..=grupo).next_back().is_some_and(|(l, n)| grupo < l + n)
     }
 
     /// Escolhe e marca grupos livres. Começa em `perto`, para o arquivo não se dividir.
     fn alocar(&mut self, quantos: u64, perto: Option<u64>) -> R<Vec<(u64, u64)>> {
-        let total = u64::from(self.n.grupos);
-        if quantos > self.n.livres.into() {
+        let total = u64::from(self.e.n.grupos);
+        if quantos > self.e.n.livres.into() {
             return Err(Falha::Cheio);
         }
-        let inicio = perto.unwrap_or(self.proximo) % total;
+        let inicio = perto.unwrap_or(self.g().proximo) % total;
         let (mut v, mut falta) = (Vec::new(), quantos);
         // Primeiro só pedaços bons; se não bastar, qualquer um.
         for minimo in [quantos.min(16), 1] {
@@ -513,11 +683,12 @@ impl<D: Disco> Escrita<D> {
                     if g < fim {
                         let q = g / 8 / 4096;
                         if q != carregado {
-                            let n = (self.mapa.tamanho - q * 4096).min(4096) as usize;
-                            self.n.ler(&mut self.c, &mut self.mapa, q * 4096, &mut b[..n])?;
+                            let mapa = &mut self.e.g.as_mut().expect("aberto").mapa;
+                            let n = (mapa.tamanho - q * 4096).min(4096) as usize;
+                            self.e.n.ler(self.c, mapa, q * 4096, &mut b[..n])?;
                             carregado = q;
                         }
-                        solto = b[(g / 8 % 4096) as usize] & 1 << (g % 8) == 0;
+                        solto = b[(g / 8 % 4096) as usize] & 1 << (g % 8) == 0 && !self.esperando(g);
                     }
                     if solto {
                         livre.get_or_insert(g);
@@ -538,14 +709,14 @@ impl<D: Disco> Escrita<D> {
             }
         }
         if falta > 0 {
-            return Err(Falha::Corrompido);
+            return Err(Falha::Cheio);
         }
-        self.proximo = v.last().map_or(inicio, |l| l.0 + l.1);
+        self.g().proximo = v.last().map_or(inicio, |l| l.0 + l.1);
         Ok(v)
     }
 
     /// Mais `quantos` grupos no fim de um atributo.
-    fn crescer(&mut self, d: &mut Dados, quantos: u64) -> R<()> {
+    pub(super) fn crescer(&mut self, d: &mut Dados, quantos: u64) -> R<()> {
         let perto = d.trechos.last().and_then(|t| t.lugar.map(|l| l + t.quantos));
         for (lugar, quantos) in self.alocar(quantos, perto)? {
             match d.trechos.last_mut() {
@@ -560,25 +731,25 @@ impl<D: Disco> Escrita<D> {
     }
 
     /// Solta tudo o que passa de `ficam` grupos.
-    fn cortar(&mut self, d: &mut Dados, ficam: u64) {
+    pub(super) fn cortar(&mut self, d: &mut Dados, ficam: u64) {
         while let Some(t) = d.trechos.last_mut().filter(|t| t.comeco + t.quantos > ficam) {
             let saem = t.quantos.min(t.comeco + t.quantos - ficam);
             t.quantos -= saem;
-            self.soltos.extend(t.lugar.map(|l| (l + t.quantos, saem)));
+            self.g().desta.extend(t.lugar.map(|l| (l + t.quantos, saem)));
             if t.quantos == 0 {
                 d.trechos.pop();
             }
         }
     }
 
-    fn reservado(&self, d: &Dados) -> u64 {
-        d.trechos.last().map_or(0, |t| t.comeco + t.quantos) * self.n.grupo
+    pub(super) fn reservado(&self, d: &Dados) -> u64 {
+        d.trechos.last().map_or(0, |t| t.comeco + t.quantos) * self.e.n.grupo
     }
 
     // --- registros ---
 
-    fn ficha(&mut self, numero: u32) -> R<Ficha> {
-        let mut b = self.n.ler_registro(&mut self.c, numero, false)?.0;
+    pub(super) fn ficha(&mut self, numero: u32) -> R<Ficha> {
+        let mut b = self.e.n.ler_registro(self.c, numero, false)?.0;
         let usado = n32(&b, 0x18)? as usize;
         if usado > b.len() || usado < 0x38 || n32(&b, usado - 8)? != FIM && n32(&b, usado - 4)? != FIM {
             return Err(Falha::Corrompido);
@@ -593,38 +764,39 @@ impl<D: Disco> Escrita<D> {
         if f.tem(LISTA)? { Err(NAO_SEI) } else { Ok(f) }
     }
 
-    fn cabe(&self, f: &Ficha) -> bool {
-        f.b.len() <= self.n.registro
+    pub(super) fn cabe(&self, f: &Ficha) -> bool {
+        f.b.len() <= self.e.n.registro
     }
 
-    fn guardar_ficha(&mut self, f: &Ficha) -> R<()> {
+    pub(super) fn guardar_ficha(&mut self, f: &Ficha) -> R<()> {
         if !self.cabe(f) {
             return Err(NAO_SEI);
         }
         let mut b = f.b.clone();
-        b.resize(self.n.registro, 0);
+        b.resize(self.e.n.registro, 0);
         proteger(&mut b)?;
         self.guardar_registro(f.numero, &b)
     }
 
     fn guardar_registro(&mut self, numero: u32, b: &[u8]) -> R<()> {
         let pos = u64::from(numero) * b.len() as u64;
-        Self::nos_trechos(&mut self.c, &self.n, &self.n.tabela.trechos, pos, b, Classe::Pasta)?;
-        if pos + b.len() as u64 <= self.copia.valido {
-            Self::nos_trechos(&mut self.c, &self.n, &self.copia.trechos, pos, b, Classe::Pasta)?;
+        nos_trechos(self.c, &self.e.n, &self.e.n.tabela.trechos, pos, b, Classe::Pasta)?;
+        let copia = &self.e.g.as_ref().expect("aberto").copia;
+        if pos + b.len() as u64 <= copia.valido {
+            nos_trechos(self.c, &self.e.n, &copia.trechos, pos, b, Classe::Pasta)?;
         }
         Ok(())
     }
 
-    fn dados(&mut self, f: &Ficha, tipo: u32, nome: &[u16]) -> R<Option<Dados>> {
-        self.n.atributo(&mut self.c, f.numero, &Registro(f.b.clone()), tipo, nome)
+    pub(super) fn dados(&mut self, f: &Ficha, tipo: u32, nome: &[u16]) -> R<Option<Dados>> {
+        self.e.n.atributo(self.c, f.numero, &Registro(f.b.clone()), tipo, nome)
     }
 
     /// Muda um pedaço de um atributo já do tamanho certo.
     fn dentro_de(&mut self, d: &mut Dados, pos: u64, b: &[u8]) -> R<()> {
         match &mut d.dentro {
             Some(v) => por(v, pos as usize, b),
-            None => Self::nos_trechos(&mut self.c, &self.n, &d.trechos, pos, b, Classe::Pasta)?,
+            None => nos_trechos(self.c, &self.e.n, &d.trechos, pos, b, Classe::Pasta)?,
         }
         Ok(())
     }
@@ -649,40 +821,40 @@ impl<D: Disco> Escrita<D> {
     fn novo_registro(&mut self) -> R<(u32, u16)> {
         let mut f = self.ficha_inteira(0)?;
         let mut m = self.dados(&f, OCUPADOS, &[])?.ok_or(Falha::Corrompido)?;
-        let tam = self.n.registro as u64;
-        let ha = self.n.tabela.valido / tam;
-        let b = self.n.tudo(&mut self.c, &mut m)?;
+        let tam = self.e.n.registro as u64;
+        let ha = self.e.n.tabela.valido / tam;
+        let b = self.e.n.tudo(self.c, &mut m)?;
         let bits = ha.min(m.valido * 8);
         let livre = (u64::from(PRIMEIRO_COMUM)..bits).find(|i| b[(i / 8) as usize] & 1 << (i % 8) == 0);
         let numero = match livre {
             Some(n) => n,
             None => {
                 let mais = 16;
-                let mut t = self.n.tabela.clone();
+                let mut t = self.e.n.tabela.clone();
                 let falta = (t.valido + mais * tam).saturating_sub(self.reservado(&t));
-                self.crescer(&mut t, falta.div_ceil(self.n.grupo))?;
+                self.crescer(&mut t, falta.div_ceil(self.e.n.grupo))?;
                 t.valido += mais * tam;
                 t.tamanho = t.tamanho.max(t.valido);
-                self.n.tabela = t.clone();
+                self.e.n.tabela = t.clone();
                 for n in ha..ha + mais {
-                    let mut b = em_branco(self.n.registro, n as u32, 1);
+                    let mut b = em_branco(self.e.n.registro, n as u32, 1);
                     proteger(&mut b)?;
                     self.guardar_registro(n as u32, &b)?;
                 }
                 self.aumentar_mapa(&mut m, ha + mais)?;
-                f.guardar_dados(CONTEUDO, &[], &t, self.n.grupo)?;
+                f.guardar_dados(CONTEUDO, &[], &t, self.e.n.grupo)?;
                 ha
             }
         };
         let numero = u32::try_from(numero).map_err(|_| Falha::Cheio)?;
         let mut b = [0];
-        self.n.ler(&mut self.c, &mut m, u64::from(numero) / 8, &mut b)?;
+        self.e.n.ler(self.c, &mut m, u64::from(numero) / 8, &mut b)?;
         self.dentro_de(&mut m, u64::from(numero) / 8, &[b[0] | 1 << (numero % 8)])?;
-        f.guardar_dados(OCUPADOS, &[], &m, self.n.grupo)?;
+        f.guardar_dados(OCUPADOS, &[], &m, self.e.n.grupo)?;
         self.guardar_ficha(&f)?;
         // O que estava ali diz a vez; se estiver em uso, o mapa mentiu.
-        let mut b = vec![0; self.n.registro];
-        self.n.ler_trechos_do_disco(&mut self.c, &self.n.tabela.trechos, u64::from(numero) * tam, &mut b)?;
+        let mut b = vec![0; self.e.n.registro];
+        self.e.n.ler_trechos_do_disco(self.c, &self.e.n.tabela.trechos, u64::from(numero) * tam, &mut b)?;
         if conferir(&mut b, b"FILE").is_err() {
             return Ok((numero, 1));
         }
@@ -694,11 +866,11 @@ impl<D: Disco> Escrita<D> {
 
     /// Solta o registro e aumenta a vez dele, para nenhuma referência antiga servir.
     fn soltar_registro(&mut self, numero: u32, extra: bool) -> R<()> {
-        let mut b = self.n.ler_registro(&mut self.c, numero, extra)?.0;
+        let mut b = self.e.n.ler_registro(self.c, numero, extra)?.0;
         for p in Registro(b.clone()).pedacos()? {
             if p.b[8] != 0 {
-                let t = self.n.trechos(&p)?;
-                self.soltos.extend(t.iter().filter_map(|t| t.lugar.map(|l| (l, t.quantos))));
+                let t = self.e.n.trechos(&p)?;
+                self.g().desta.extend(t.iter().filter_map(|t| t.lugar.map(|l| (l, t.quantos))));
             }
         }
         let vez = match (n16(&b, 0x10)? as u16).wrapping_add(1) {
@@ -713,13 +885,13 @@ impl<D: Disco> Escrita<D> {
         let mut f = self.ficha_inteira(0)?;
         let mut m = self.dados(&f, OCUPADOS, &[])?.ok_or(Falha::Corrompido)?;
         let (i, bit, mut x) = (u64::from(numero) / 8, 1 << (numero % 8), [0]);
-        self.n.ler(&mut self.c, &mut m, i, &mut x)?;
+        self.e.n.ler(self.c, &mut m, i, &mut x)?;
         if x[0] & bit == 0 {
             return Err(Falha::Corrompido);
         }
         self.dentro_de(&mut m, i, &[x[0] ^ bit])?;
         if m.dentro.is_some() {
-            f.guardar_dados(OCUPADOS, &[], &m, self.n.grupo)?;
+            f.guardar_dados(OCUPADOS, &[], &m, self.e.n.grupo)?;
             self.guardar_ficha(&f)?;
         }
         Ok(())
@@ -728,54 +900,54 @@ impl<D: Disco> Escrita<D> {
     // --- nomes ---
 
     fn comparar(&self, a: &[u16], b: &[u16]) -> Ordering {
-        let grande = |c: &u16| self.n.maiusculas[usize::from(*c)];
+        let grande = |c: &u16| self.e.n.maiusculas[usize::from(*c)];
         a.iter().map(grande).cmp(b.iter().map(grande))
     }
 
     fn raiz(&mut self, f: &Ficha) -> R<Galho> {
         let v = self.dados(f, RAIZ_DO_INDICE, &do_indice())?.and_then(|d| d.dentro).ok_or(Falha::NaoEPasta)?;
-        if n32(&v, 0)? != NOME || n32(&v, 8)? as usize != self.n.bloco {
+        if n32(&v, 0)? != NOME || n32(&v, 8)? as usize != self.e.n.bloco {
             return Err(Falha::Corrompido);
         }
         Galho::ler(&v[16..])
     }
 
     fn galho(&mut self, blocos: &mut Option<Dados>, qual: u64) -> R<Galho> {
-        Galho::ler(&self.n.bloco_de_nomes(&mut self.c, blocos, qual)?[24..])
+        Galho::ler(&self.e.n.bloco_de_nomes(self.c, blocos, qual)?[24..])
     }
 
     fn passo(&self) -> u64 {
         // Contado em grupos; se o bloco é menor que um grupo, em setores.
-        self.n.bloco as u64 / if self.n.grupo <= self.n.bloco as u64 { self.n.grupo } else { 512 }
+        self.e.n.bloco as u64 / if self.e.n.grupo <= self.e.n.bloco as u64 { self.e.n.grupo } else { 512 }
     }
 
     /// Onde começam as linhas de um bloco, a partir do cabeçalho delas.
     fn inicio_do_bloco(&self) -> usize {
-        arredondar(0x28 + (self.n.bloco / 512 + 1) * 2) - 24
+        arredondar(0x28 + (self.e.n.bloco / 512 + 1) * 2) - 24
     }
 
     fn cabe_no_bloco(&self, g: &Galho) -> bool {
-        24 + self.inicio_do_bloco() + g.tamanho() <= self.n.bloco
+        24 + self.inicio_do_bloco() + g.tamanho() <= self.e.n.bloco
     }
 
     fn guardar_galho(&mut self, blocos: &Dados, qual: u64, g: &Galho) -> R<()> {
-        let pos = qual / self.passo() * self.n.bloco as u64;
-        let mut b = vec![0; self.n.bloco];
+        let pos = qual / self.passo() * self.e.n.bloco as u64;
+        let mut b = vec![0; self.e.n.bloco];
         // A proteção precisa mudar em relação ao que já estava ali.
-        self.n.ler_trechos_do_disco(&mut self.c, &blocos.trechos, pos, &mut b)?;
+        self.e.n.ler_trechos_do_disco(self.c, &blocos.trechos, pos, &mut b)?;
         let vez = if b.starts_with(b"INDX") { n16(&b, n16(&b, 4)?.min(510)).unwrap_or(0) } else { 0 };
         b.fill(0);
         por(&mut b, 0, b"INDX");
         por(&mut b, 4, &0x28u16.to_le_bytes());
-        por(&mut b, 6, &((self.n.bloco / 512 + 1) as u16).to_le_bytes());
+        por(&mut b, 6, &((self.e.n.bloco / 512 + 1) as u16).to_le_bytes());
         por(&mut b, 0x10, &qual.to_le_bytes());
         por(&mut b, 0x28, &(vez as u16).to_le_bytes());
-        let linhas = g.escrever(self.inicio_do_bloco(), Some(self.n.bloco - 24), g.fim.is_some());
+        let linhas = g.escrever(self.inicio_do_bloco(), Some(self.e.n.bloco - 24), g.fim.is_some());
         // O cabeçalho das linhas tem 16 bytes; entre ele e elas fica a proteção.
         por(&mut b, 24, &linhas[..16]);
         por(&mut b, 24 + self.inicio_do_bloco(), &linhas[self.inicio_do_bloco()..]);
         proteger(&mut b)?;
-        Self::nos_trechos(&mut self.c, &self.n, &blocos.trechos, pos, &b, Classe::Pasta)
+        nos_trechos(self.c, &self.e.n, &blocos.trechos, pos, &b, Classe::Pasta)
     }
 
     fn por_raiz(&self, f: &mut Ficha, g: &Galho) -> R<()> {
@@ -784,7 +956,7 @@ impl<D: Disco> Escrita<D> {
         por(&mut v, 0, &NOME.to_le_bytes());
         // A ordem dos nomes é a de arquivos.
         por(&mut v, 4, &1u32.to_le_bytes());
-        por(&mut v, 8, &(self.n.bloco as u32).to_le_bytes());
+        por(&mut v, 8, &(self.e.n.bloco as u32).to_le_bytes());
         v[12] = self.passo() as u8;
         let grande = f.achar(INDICE, &nome)?.is_some();
         v.extend(g.escrever(16, None, grande));
@@ -855,7 +1027,7 @@ impl<D: Disco> Escrita<D> {
 
     /// Refaz a árvore inteira de uma pasta. É o caminho dos casos difíceis: raiz cheia, bloco que
     /// ficaria vazio e nome que separa dois blocos.
-    fn refazer(&mut self, f: &mut Ficha, linhas: Vec<Linha>) -> R<()> {
+    fn refazer(&mut self, f: &mut Ficha, linhas: Vec<Linha>, folga: usize) -> R<()> {
         let nome = do_indice();
         let velhos = self.dados(f, INDICE, &nome)?;
         let mapa = self.dados(f, OCUPADOS, &nome)?;
@@ -864,7 +1036,7 @@ impl<D: Disco> Escrita<D> {
         pequena.tirar(OCUPADOS, &nome)?;
         let raiz = Galho { linhas, fim: None };
         self.por_raiz(&mut pequena, &raiz)?;
-        if self.cabe(&pequena) {
+        if pequena.b.len() + folga <= self.e.n.registro {
             for d in [velhos, mapa].iter_mut().flatten() {
                 self.cortar(d, 0);
             }
@@ -873,16 +1045,11 @@ impl<D: Disco> Escrita<D> {
         }
         // De baixo para cima; cada bloco fica com três quartos, para os próximos nomes caberem.
         let passo = self.passo();
-        let limite = (self.n.bloco - 24 - self.inicio_do_bloco()) * 3 / 4;
+        let limite = (self.e.n.bloco - 24 - self.inicio_do_bloco()) * 3 / 4;
         let mut galhos: Vec<Galho> = Vec::new();
         let mut nivel = raiz;
-        let mut d = velhos.unwrap_or(Dados {
-            dentro: None, trechos: Vec::new(), tamanho: 0, valido: 0, cifrado: false, unidade: 0, aberta: None,
-        });
-        let mut m = mapa.unwrap_or(Dados {
-            dentro: Some(Vec::new()), trechos: Vec::new(), tamanho: 0, valido: 0, cifrado: false, unidade: 0,
-            aberta: None,
-        });
+        let mut d = velhos.unwrap_or(Dados::vazio());
+        let mut m = mapa.unwrap_or(Dados { dentro: Some(Vec::new()), ..Dados::vazio() });
         loop {
             let mut acima = Galho { linhas: Vec::new(), fim: None };
             let mut agora = Galho { linhas: Vec::new(), fim: None };
@@ -903,16 +1070,16 @@ impl<D: Disco> Escrita<D> {
             // Só entra na raiz se couber com folga para o resto da descrição crescer.
             let mut teste = f.clone();
             let falso = Dados { dentro: None, tamanho: 1, valido: 1, ..d.clone() };
-            teste.guardar_dados(INDICE, &nome, &falso, self.n.grupo)?;
+            teste.guardar_dados(INDICE, &nome, &falso, self.e.n.grupo)?;
             self.por_raiz(&mut teste, &nivel)?;
-            if teste.b.len() + 128 <= self.n.registro || nivel.linhas.is_empty() {
+            if teste.b.len() + folga.max(128) <= self.e.n.registro || nivel.linhas.is_empty() {
                 break;
             }
         }
-        let precisa = galhos.len() as u64 * self.n.bloco as u64;
+        let precisa = galhos.len() as u64 * self.e.n.bloco as u64;
         if self.reservado(&d) < precisa {
             let falta = precisa - self.reservado(&d);
-            self.crescer(&mut d, falta.div_ceil(self.n.grupo))?;
+            self.crescer(&mut d, falta.div_ceil(self.e.n.grupo))?;
         }
         d.tamanho = d.tamanho.max(precisa);
         d.valido = d.tamanho;
@@ -922,12 +1089,12 @@ impl<D: Disco> Escrita<D> {
             }
             self.guardar_galho(&d, i as u64 * passo, g)?;
         }
-        self.aumentar_mapa(&mut m, d.valido / self.n.bloco as u64)?;
+        self.aumentar_mapa(&mut m, d.valido / self.e.n.bloco as u64)?;
         let mut b = vec![0u8; m.valido as usize];
         (0..galhos.len()).for_each(|i| b[i / 8] |= 1 << (i % 8));
         self.dentro_de(&mut m, 0, &b)?;
-        f.guardar_dados(INDICE, &nome, &d, self.n.grupo)?;
-        f.guardar_dados(OCUPADOS, &nome, &m, self.n.grupo)?;
+        f.guardar_dados(INDICE, &nome, &d, self.e.n.grupo)?;
+        f.guardar_dados(OCUPADOS, &nome, &m, self.e.n.grupo)?;
         self.por_raiz(f, &nivel)
     }
 
@@ -935,31 +1102,34 @@ impl<D: Disco> Escrita<D> {
     fn novo_bloco(&mut self, f: &mut Ficha, d: &mut Dados) -> R<u64> {
         let nome = do_indice();
         let mut m = self.dados(f, OCUPADOS, &nome)?.ok_or(Falha::Corrompido)?;
-        let b = self.n.tudo(&mut self.c, &mut m)?;
-        let tam = self.n.bloco as u64;
+        let b = self.e.n.tudo(self.c, &mut m)?;
+        let tam = self.e.n.bloco as u64;
         let ha = d.valido / tam;
         let i = (0..ha.min(b.len() as u64 * 8)).find(|i| b[(i / 8) as usize] & 1 << (i % 8) == 0).unwrap_or(ha);
         if i == ha {
             let falta = (d.valido + tam).saturating_sub(self.reservado(d));
-            self.crescer(d, falta.div_ceil(self.n.grupo))?;
+            self.crescer(d, falta.div_ceil(self.e.n.grupo))?;
             d.valido += tam;
             d.tamanho = d.valido;
             self.aumentar_mapa(&mut m, ha + 1)?;
-            f.guardar_dados(INDICE, &nome, d, self.n.grupo)?;
+            f.guardar_dados(INDICE, &nome, d, self.e.n.grupo)?;
         }
         let mut b = [0];
-        self.n.ler(&mut self.c, &mut m, i / 8, &mut b)?;
+        self.e.n.ler(self.c, &mut m, i / 8, &mut b)?;
         self.dentro_de(&mut m, i / 8, &[b[0] | 1 << (i % 8)])?;
-        f.guardar_dados(OCUPADOS, &nome, &m, self.n.grupo)?;
+        f.guardar_dados(OCUPADOS, &nome, &m, self.e.n.grupo)?;
         Ok(i * self.passo())
     }
 
-    fn mexida(&self, f: &mut Ficha) -> R<()> {
+    /// Anota a hora da mudança; com `conteudo`, também a do conteúdo.
+    pub(super) fn mexida(&self, f: &mut Ficha, conteudo: bool) -> R<()> {
         let v = f.valor(PADRAO)?;
         if v.len() < 0x30 {
             return Err(Falha::Corrompido);
         }
-        por(v, 8, &self.agora.to_le_bytes());
+        if conteudo {
+            por(v, 8, &self.agora.to_le_bytes());
+        }
         por(v, 16, &self.agora.to_le_bytes());
         Ok(())
     }
@@ -969,7 +1139,7 @@ impl<D: Disco> Escrita<D> {
         let mut blocos = self.dados(&f, INDICE, &do_indice())?;
         let mut caminho = self.descer(&f, &mut blocos, &nova.nome()?, None)?;
         let (onde, mut g, i) = caminho.pop().ok_or(Falha::Corrompido)?;
-        self.mexida(&mut f)?;
+        self.mexida(&mut f, true)?;
         g.linhas.insert(i, nova.clone());
         let mut tentativa = f.clone();
         let pronto = match onde {
@@ -997,10 +1167,10 @@ impl<D: Disco> Escrita<D> {
                 p.linhas.insert(j, Linha { b: sobe.b, abaixo: Some(q) });
                 // Reserva o pior caso do mapa e dos trechos antes de saber se cabe.
                 let cabe = match acima {
-                    Some(_) => self.cabe_no_bloco(&p) && f.b.len() + 32 <= self.n.registro,
+                    Some(_) => self.cabe_no_bloco(&p) && f.b.len() + 32 <= self.e.n.registro,
                     None => {
                         self.por_raiz(&mut tentativa, &p)?;
-                        tentativa.b.len() + 32 <= self.n.registro
+                        tentativa.b.len() + 32 <= self.e.n.registro
                     }
                 };
                 if cabe {
@@ -1032,7 +1202,7 @@ impl<D: Disco> Escrita<D> {
             }
         }
         v.insert(i, nova);
-        self.refazer(&mut f, v)?;
+        self.refazer(&mut f, v, 0)?;
         self.guardar_ficha(&f)
     }
 
@@ -1041,7 +1211,7 @@ impl<D: Disco> Escrita<D> {
         let mut blocos = self.dados(&f, INDICE, &do_indice())?;
         let mut caminho = self.descer(&f, &mut blocos, nome, Some(registro))?;
         let (onde, mut g, i) = caminho.pop().ok_or(Falha::Corrompido)?;
-        self.mexida(&mut f)?;
+        self.mexida(&mut f, true)?;
         if g.fim.is_none() && (onde.is_none() || g.linhas.len() > 1) {
             g.linhas.remove(i);
             self.por_galho(&mut f, &blocos, onde, &g)?;
@@ -1051,12 +1221,12 @@ impl<D: Disco> Escrita<D> {
             self.todas(raiz, &mut blocos, &mut v, 0)?;
             let i = v.iter().position(|l| l.registro() == Ok(registro) && l.nome().is_ok_and(|n| n == nome));
             v.remove(i.ok_or(Falha::Corrompido)?);
-            self.refazer(&mut f, v)?;
+            self.refazer(&mut f, v, 0)?;
         }
         self.guardar_ficha(&f)
     }
 
-    /// Pasta, referência completa e valor de cada nome de um arquivo.
+    /// Pasta e valor de cada nome de um arquivo.
     fn nomes(&self, f: &Ficha) -> R<Vec<(u32, Vec<u8>)>> {
         let mut v = Vec::new();
         for p in Registro(f.b.clone()).pedacos()?.iter().filter(|p| p.tipo == NOME) {
@@ -1070,24 +1240,33 @@ impl<D: Disco> Escrita<D> {
         Ok(u64::from(f.numero) | (n16(&f.b, 0x10)? as u64) << 48)
     }
 
-    /// Guarda o registro e repete, junto de cada nome, o tamanho e as datas.
-    fn guardar_arquivo(&mut self, f: &mut Ficha) -> R<()> {
-        self.mexida(f)?;
-        self.guardar_ficha(f)?;
-        let d = self.dados(f, CONTEUDO, &[])?.ok_or(Falha::Corrompido)?;
-        let ocupa = d.dentro.as_ref().map_or(self.reservado(&d), |v| arredondar(v.len()) as u64);
+    /// O que as pastas repetem sobre o arquivo: datas, tamanhos e atributos.
+    fn resumo(&mut self, f: &Ficha, chave: &mut [u8]) -> R<()> {
+        let mut c = f.clone();
+        let p = c.valor(PADRAO)?;
+        por(chave, 8, parte(p, 0, 32)?);
+        let pasta = n16(&f.b, 0x16)? & 2 != 0;
+        por(chave, 0x38, &(n32(p, 0x20)? | if pasta { E_PASTA } else { 0 }).to_le_bytes());
+        if !pasta {
+            let d = self.dados(f, CONTEUDO, &[])?.ok_or(Falha::Corrompido)?;
+            let ocupa = if d.sinais == 0 { self.reservado(&d) } else { self.ocupado(&d) };
+            let ocupa = d.dentro.as_ref().map_or(ocupa, |v| arredondar(v.len()) as u64);
+            por(chave, 0x28, &ocupa.to_le_bytes());
+            por(chave, 0x30, &d.tamanho.to_le_bytes());
+        }
+        Ok(())
+    }
+
+    /// Repete, em cada pasta com um nome do arquivo, o que mudou nele. O registro já foi guardado.
+    pub(super) fn espalhar(&mut self, f: &Ficha) -> R<()> {
         let registro = Self::referencia(f)?;
         for (pasta, valor) in self.nomes(f)? {
-            let nome = Entrada { numero: 0, chave: &valor, abaixo: None }.nome()?;
+            let nome = nome_da_chave(&valor)?;
             let mut p = self.ficha_inteira(pasta)?;
             let mut blocos = self.dados(&p, INDICE, &do_indice())?;
             let (onde, mut g, i) =
                 self.descer(&p, &mut blocos, &nome, Some(registro))?.pop().ok_or(Falha::Corrompido)?;
-            let b = &mut g.linhas[i].b;
-            for (i, x) in [(8, self.agora), (16, self.agora), (0x20, ocupa), (0x28, d.tamanho)] {
-                // Criação e acesso não mudam: as datas do meio são a do conteúdo e a da descrição.
-                por(b, 16 + 8 + i, &x.to_le_bytes());
-            }
+            self.resumo(f, &mut g.linhas[i].b[16..])?;
             self.por_galho(&mut p, &blocos, onde, &g)?;
             if onde.is_none() {
                 self.guardar_ficha(&p)?;
@@ -1096,117 +1275,278 @@ impl<D: Disco> Escrita<D> {
         Ok(())
     }
 
-    // --- operações ---
+    // --- criar, apagar e trocar nomes ---
 
-    /// A pasta e o último nome de um caminho como `\pasta\nome`.
-    fn separar(&mut self, caminho: &str) -> R<(u32, Vec<u16>)> {
-        let mut pasta = RAIZ;
-        let mut partes: Vec<Vec<u16>> =
-            caminho.split('\\').filter(|p| !p.is_empty()).map(|p| p.encode_utf16().collect()).collect();
-        let nome = partes.pop().ok_or(Falha::AcessoNegado)?;
-        for p in partes {
-            let i = self.n.achar(&mut self.c, pasta, &p)?.ok_or(Falha::CaminhoInexistente)?;
-            if !i.pasta() || i.atributos & REDIRECIONADO != 0 {
-                return Err(if i.pasta() { NAO_SEI } else { Falha::CaminhoInexistente });
-            }
-            pasta = i.primeiro;
-        }
-        Ok((pasta, nome))
-    }
-
-    pub fn procurar(&mut self, caminho: &str) -> R<Item> {
-        let (pasta, nome) = self.separar(caminho)?;
-        self.n.achar(&mut self.c, pasta, &nome)?.ok_or(Falha::NaoExiste)
-    }
-
-    pub fn ler(&mut self, caminho: &str) -> R<Vec<u8>> {
-        let mut i = self.procurar(caminho)?;
-        let mut d = self.n.abrir_item(&mut self.c, &mut i)?.ok_or(Falha::EPasta)?;
-        self.n.tudo(&mut self.c, &mut d)
-    }
-
-    pub fn criar(&mut self, caminho: &str, pasta: bool) -> R<u32> {
-        let (dentro, nome) = self.separar(caminho)?;
-        let proibida = |c: &u16| *c < 32 || char::from_u32((*c).into()).is_some_and(|c| r#""*/:<>?\|"#.contains(c));
-        let ponta = nome.last().is_some_and(|c| [b' '.into(), b'.'.into()].contains(c));
-        if nome.len() > 255 || nome.iter().any(proibida) || ponta {
-            return Err(Falha::NomeInvalido);
-        }
-        if self.n.achar(&mut self.c, dentro, &nome)?.is_some() {
-            return Err(Falha::JaExiste);
-        }
+    /// O nome não pode existir na pasta; quem chama já conferiu as letras.
+    ///
+    /// Sem `descritor`, a permissão é uma cópia da permissão da pasta.
+    pub fn criar(&mut self, dentro: u32, nome: &[u16], atributos: u16, descritor: Option<&[u8]>) -> R<u32> {
+        let pasta = atributos & PASTA != 0;
         self.mudar(|e| {
             let mut mae = e.ficha_inteira(dentro)?;
             let (numero, vez) = e.novo_registro()?;
-            let mut f = Ficha { numero, b: em_branco(e.n.registro, numero, vez) };
+            let mut f = Ficha { numero, b: em_branco(e.e.n.registro, numero, vez) };
             f.b.truncate(n32(&f.b, 0x18)? as usize);
             por(&mut f.b, 0x12, &1u16.to_le_bytes());
             f.b[0x16] = 1 | u8::from(pasta) << 1;
-            let sinais = if pasta { 0 } else { u32::from(ARQUIVO) };
-            // A permissão é a da pasta: ou o número dela, ou a cópia, conforme o volume guarde.
-            let da_mae = mae.valor(PADRAO)?;
-            let seguranca = if da_mae.len() >= 0x48 { n32(da_mae, 0x34)? } else { 0 };
+            let seguranca = if descritor.is_none() { da_tabela(mae.valor(PADRAO)?)?.unwrap_or(0) } else { 0 };
             let mut v = vec![0; if seguranca != 0 { 0x48 } else { 0x30 }];
             (0..4).for_each(|i| por(&mut v, i * 8, &e.agora.to_le_bytes()));
-            por(&mut v, 0x20, &sinais.to_le_bytes());
+            // A compressão se herda; o que não dá para comprimir nasce comum.
+            let comprime = n32(mae.valor(PADRAO)?, 0x20)? & 0x800 != 0 && e.e.n.grupo <= 4096;
+            let especial = if comprime { 0x800 } else { 0 };
+            por(&mut v, 0x20, &(u32::from(atributos & MUDAVEIS) | especial).to_le_bytes());
             if seguranca != 0 {
                 por(&mut v, 0x34, &seguranca.to_le_bytes());
             }
             f.guardar_valor(PADRAO, &[], &v)?;
-            let mut chave = vec![0; 0x42];
-            por(&mut chave, 0, &Self::referencia(&mae)?.to_le_bytes());
-            (1..5).for_each(|i| por(&mut chave, i * 8, &e.agora.to_le_bytes()));
-            por(&mut chave, 0x38, &(sinais | if pasta { E_PASTA } else { 0 }).to_le_bytes());
-            chave[0x40] = nome.len() as u8;
-            chave.extend(bytes(&nome));
-            f.guardar_valor(NOME, &[], &chave)?;
-            if seguranca == 0 && mae.achar(SEGURANCA, &[])?.is_some_and(|a| a[8] == 0 && a.len() <= 256) {
-                let s = mae.valor(SEGURANCA)?.to_vec();
-                f.guardar_valor(SEGURANCA, &[], &s)?;
+            let copia = match (descritor, seguranca) {
+                (None, 0) => e.e.n.seguranca(e.c, dentro)?,
+                (d, _) => d.map(<[u8]>::to_vec),
+            };
+            if let Some(d) = copia {
+                e.por_seguranca(&mut f, &d)?;
             }
             if pasta {
                 e.por_raiz(&mut f, &Galho { linhas: Vec::new(), fim: None })?;
             } else {
-                f.guardar_valor(CONTEUDO, &[], &[])?;
+                let sinais = u16::from(comprime) * COMPRIMIDO;
+                let d = Dados { dentro: Some(Vec::new()), sinais, ..Dados::vazio() };
+                f.guardar_dados(CONTEUDO, &[], &d, e.e.n.grupo)?;
             }
-            e.guardar_ficha(&f)?;
-            e.por_nome(dentro, Linha::nova(Self::referencia(&f)?, &chave))?;
+            e.dar_nome(&mut f, &mae, nome)?;
             Ok(numero)
         })
     }
 
-    /// Só o que sabemos mudar: conteúdo comum, inteiro e sem redirecionamento.
-    fn para_mudar(&mut self, caminho: &str) -> R<(u32, Dados)> {
-        let mut i = self.procurar(caminho)?;
-        let d = self.n.abrir_item(&mut self.c, &mut i)?.ok_or(Falha::EPasta)?;
-        if i.atributos & SO_LEITURA != 0 {
-            return Err(Falha::AcessoNegado);
-        }
-        // Comprimido, com buracos ou cifrado.
-        let especial = i.atributos & (0x200 | 0x800 | 0x4000) != 0;
-        if especial || d.unidade != 0 || d.cifrado || d.trechos.iter().any(|t| t.lugar.is_none()) {
-            return Err(NAO_SEI);
-        }
-        Ok((i.primeiro, d))
+    /// Põe um nome no arquivo e na pasta.
+    fn dar_nome(&mut self, f: &mut Ficha, mae: &Ficha, nome: &[u16]) -> R<()> {
+        let mut chave = vec![0; 0x42];
+        por(&mut chave, 0, &Self::referencia(mae)?.to_le_bytes());
+        chave[0x40] = nome.len() as u8;
+        chave.extend(bytes(nome));
+        self.abrir_espaco(f, arredondar(24 + chave.len()))?;
+        // O conteúdo pode ter saído do registro, e aí ocupa outro tanto.
+        self.resumo(f, &mut chave)?;
+        f.guardar_valor(NOME, &[], &chave)?;
+        self.guardar_com_lista(f)?;
+        self.por_nome(mae.numero, Linha::nova(Self::referencia(f)?, &chave))
     }
 
-    /// Conteúdo de arquivo: vai direto ao disco, antes do que o descreve.
-    fn conteudo_direto(&mut self, d: &Dados, mut pos: u64, b: &[u8]) -> R<()> {
-        self.c.disco().direto = true;
-        let r = b.chunks(PARTE).try_for_each(|b| {
-            Self::nos_trechos(&mut self.c, &self.n, &d.trechos, pos, b, Classe::Dado)?;
+    /// Tira do arquivo e da pasta este nome e, se houver, o curto que faz par com ele.
+    fn tirar_nomes(&mut self, f: &mut Ficha, pasta: u32, nome: &[u16]) -> R<()> {
+        let registro = Self::referencia(f)?;
+        let espaco = |b: &[u8]| b.get(0x41).copied().unwrap_or(0);
+        let nomes = self.nomes(f)?;
+        let mut este = None;
+        for (p, b) in &nomes {
+            if *p == pasta && nome_da_chave(b)? == nome {
+                este = Some(b.clone());
+            }
+        }
+        let este = este.ok_or(Falha::NaoExiste)?;
+        let par = |b: &[u8]| [1, 2].contains(&espaco(&este)) && [1, 2].contains(&espaco(b)) && b[..8] == este[..8];
+        let mut n = n16(&f.b, 0x12)? as u16;
+        for (p, b) in nomes.iter().filter(|(_, b)| *b == este || par(b)) {
+            self.tirar_nome(*p, registro, &nome_da_chave(b)?)?;
+            for l in f.lugares()? {
+                let a = &f.b[l.0..l.0 + l.1];
+                if l.2 == NOME && parte(a, n16(a, 0x14)?, n32(a, 0x10)? as usize)? == &b[..] {
+                    f.trocar(l.0, l.1, &[]);
+                    break;
+                }
+            }
+            n = n.checked_sub(1).ok_or(Falha::Corrompido)?;
+        }
+        por(&mut f.b, 0x12, &n.to_le_bytes());
+        Ok(())
+    }
+
+    /// O que impede tirar o nome de um arquivo.
+    fn conferir_solto(&mut self, f: &Ficha) -> R<()> {
+        // Outros índices do volume apontam para estes.
+        if f.tem(REDIRECAO)? || f.tem(IDENTIDADE)? {
+            return Err(NAO_SEI);
+        }
+        // Se um nome mora em outro registro, não o acharíamos.
+        if f.tem(LISTA)? {
+            self.so_conteudo_fora(f)?;
+        }
+        Ok(())
+    }
+
+    /// Tira um nome. O conteúdo continua até `soltar`, para quem ainda tem o arquivo aberto.
+    pub fn tirar(&mut self, numero: u32, pasta: u32, nome: &[u16]) -> R<()> {
+        self.mudar(|e| {
+            let mut f = e.ficha(numero)?;
+            e.conferir_solto(&f)?;
+            if n16(&f.b, 0x16)? & 2 != 0 {
+                let raiz = e.raiz(&f)?;
+                if !raiz.linhas.is_empty() || raiz.fim.is_some() {
+                    return Err(Falha::NaoVazia);
+                }
+            }
+            e.tirar_nomes(&mut f, pasta, nome)?;
+            if n16(&f.b, 0x12)? == 0 {
+                e.g().diario.orfaos.insert(numero);
+            }
+            e.guardar_ficha(&f)
+        })
+    }
+
+    /// Solta um arquivo que já não tem nome. Se ainda tem algum, não faz nada.
+    pub fn soltar(&mut self, numero: u32) -> R<()> {
+        self.mudar(|e| {
+            if n16(&e.ficha(numero)?.b, 0x12)? == 0 { e.soltar_tudo(numero) } else { Ok(()) }
+        })
+    }
+
+    fn soltar_tudo(&mut self, numero: u32) -> R<()> {
+        let f = self.ficha(numero)?;
+        if f.tem(LISTA)? {
+            for x in self.extras(&f)? {
+                self.soltar_registro(x, true)?;
+            }
+        }
+        self.g().diario.orfaos.remove(&numero);
+        self.soltar_registro(numero, false)
+    }
+
+    /// Troca o nome, a pasta ou os dois. `sai` é o arquivo que tinha o nome novo, se havia, com o
+    /// nome dele e se a memória ainda usa o conteúdo, que então fica até `soltar`.
+    pub fn renomear(&mut self, numero: u32, de: (u32, &[u16]), para: (u32, &[u16]), sai: Option<(u32, &[u16], bool)>) -> R<()> {
+        self.mudar(|e| {
+            if let Some((outro, nome, em_uso)) = sai {
+                let mut o = e.ficha(outro)?;
+                e.conferir_solto(&o)?;
+                e.tirar_nomes(&mut o, para.0, nome)?;
+                e.guardar_ficha(&o)?;
+                match n16(&o.b, 0x12)? {
+                    0 if em_uso => _ = e.g().diario.orfaos.insert(outro),
+                    0 => e.soltar_tudo(outro)?,
+                    _ => {}
+                }
+            }
+            let mut f = e.ficha(numero)?;
+            if f.tem(LISTA)? {
+                e.so_conteudo_fora(&f)?;
+            }
+            let antes = n16(&f.b, 0x12)? as u16;
+            e.tirar_nomes(&mut f, de.0, de.1)?;
+            // Um nome longo com par curto vira um nome só.
+            let n = (n16(&f.b, 0x12)? as u16 + 1).min(antes);
+            por(&mut f.b, 0x12, &n.to_le_bytes());
+            e.mexida(&mut f, false)?;
+            let mae = e.ficha_inteira(para.0)?;
+            e.dar_nome(&mut f, &mae, para.1)
+        })
+    }
+
+    pub fn mudar_atributos(&mut self, numero: u32, atributos: u16) -> R<()> {
+        self.mudar(|e| {
+            let mut f = e.ficha(numero)?;
+            let v = f.valor(PADRAO)?;
+            let novos = n32(v, 0x20)? & !u32::from(MUDAVEIS) | u32::from(atributos & MUDAVEIS);
+            por(v, 0x20, &novos.to_le_bytes());
+            e.mexida(&mut f, false)?;
+            e.guardar_ficha(&f)?;
+            e.espalhar(&f)
+        })
+    }
+
+    /// Só anota a hora, como o Windows faz quando o tamanho pedido é o que o arquivo já tem.
+    pub fn tocar(&mut self, numero: u32) -> R<()> {
+        self.mudar(|e| {
+            let mut f = e.ficha(numero)?;
+            e.mexida(&mut f, true)?;
+            e.guardar_ficha(&f)?;
+            e.espalhar(&f)
+        })
+    }
+
+    /// Troca as datas de criação, acesso e gravação que vierem. A da mudança do registro passa a ser a
+    /// de agora, o que ainda não foi comparado com o Windows.
+    pub fn datas(&mut self, numero: u32, novas: [Option<u64>; 3]) -> R<()> {
+        self.mudar(|e| {
+            let mut f = e.ficha(numero)?;
+            e.mexida(&mut f, false)?;
+            let v = f.valor(PADRAO)?;
+            for (onde, t) in [0, 24, 8].into_iter().zip(novas) {
+                t.into_iter().for_each(|t| por(v, onde, &t.to_le_bytes()));
+            }
+            e.guardar_ficha(&f)?;
+            e.espalhar(&f)
+        })
+    }
+
+    /// Passa a aceitar buracos (`ESPARSO`) ou a guardar como os comprimidos (`COMPRIMIDO`). O que
+    /// gravamos em um arquivo comprimido fica sem compressão, o que o formato permite.
+    pub fn especial(&mut self, numero: u32, qual: u16) -> R<()> {
+        self.mudar(|e| {
+            let mut f = e.ficha(numero)?;
+            let mut atributos = if qual == COMPRIMIDO { 0x800 } else { 0x200 };
+            let unidade = 16;
+            if qual == COMPRIMIDO && unidade * e.e.n.grupo > 65536 {
+                return Err(Falha::Parametro);
+            }
+            let v = f.valor(PADRAO)?;
+            atributos |= n32(v, 0x20)?;
+            por(v, 0x20, &atributos.to_le_bytes());
+            e.mexida(&mut f, false)?;
+            if n16(&f.b, 0x16)? & 2 != 0 {
+                e.guardar_ficha(&f)?;
+                return e.espalhar(&f);
+            }
+            let (_, mut d) = e.para_mudar(numero)?;
+            if d.sinais & qual != 0 {
+                return Ok(());
+            }
+            if d.dentro.is_none() && qual == COMPRIMIDO {
+                // Uma parte incompleta seria lida como comprimida.
+                let falta = (e.reservado(&d) / e.e.n.grupo).next_multiple_of(unidade) - e.reservado(&d) / e.e.n.grupo;
+                if d.trechos.iter().any(|t| t.lugar.is_none()) {
+                    return Err(NAO_SEI);
+                }
+                e.crescer(&mut d, falta)?;
+                (d.unidade, d.potencia) = (unidade, 4);
+            }
+            d.sinais |= qual;
+            e.guardar_conteudo(f, &d)
+        })
+    }
+
+    // --- conteúdo ---
+
+    /// O conteúdo e se ele mora em mais de um registro. Recusa o que não sabemos mudar.
+    fn para_mudar(&mut self, numero: u32) -> R<(Ficha, Dados)> {
+        let f = self.ficha(numero)?;
+        let d = self.dados(&f, CONTEUDO, &[])?.ok_or(Falha::EPasta)?;
+        if d.cifrado {
+            return Err(Falha::AcessoNegado);
+        }
+        if f.tem(REDIRECAO)? || d.sinais & !(COMPRIMIDO | ESPARSO) != 0 {
+            return Err(NAO_SEI);
+        }
+        Ok((f, d))
+    }
+
+    /// Conteúdo de arquivo. Pode chegar ao disco antes do que o descreve, nunca depois.
+    fn por_conteudo(&mut self, d: &Dados, mut pos: u64, b: &[u8]) -> R<()> {
+        for b in b.chunks(PARTE) {
+            nos_trechos(self.c, &self.e.n, &d.trechos, pos, b, Classe::Dado)?;
             pos += b.len() as u64;
-            Ok(self.c.escrever(Classe::Dado)?)
-        });
-        self.c.disco().direto = false;
-        r
+            if self.c.cheio() {
+                self.escrever_conteudo()?;
+            }
+        }
+        Ok(())
     }
 
     fn zerar(&mut self, d: &Dados, mut de: u64, ate: u64) -> R<()> {
         let zeros = vec![0; PARTE];
         while de < ate {
             let n = (ate - de).min(PARTE as u64);
-            self.conteudo_direto(d, de, &zeros[..n as usize])?;
+            self.por_conteudo(d, de, &zeros[..n as usize])?;
             de += n;
         }
         Ok(())
@@ -1214,32 +1554,21 @@ impl<D: Disco> Escrita<D> {
 
     /// Grava `b` em `pos` e, se passar do fim, aumenta o arquivo. O que já existia é trocado no
     /// próprio lugar: uma queda pode deixar parte nova e parte velha, como no Windows.
-    pub fn gravar(&mut self, caminho: &str, pos: u64, b: &[u8]) -> R<()> {
-        let (numero, d) = self.para_mudar(caminho)?;
-        let fim = pos.checked_add(b.len() as u64).filter(|f| *f <= 1 << 44).ok_or(Falha::Grande)?;
-        if b.is_empty() {
-            return Ok(());
-        }
+    pub fn gravar(&mut self, numero: u32, pos: u64, b: &[u8]) -> R<()> {
+        let fim = pos.checked_add(b.len() as u64).filter(|f| *f <= MAIOR).ok_or(Falha::Parametro)?;
         self.mudar(|e| {
-            let f = e.ficha(numero)?;
-            if f.tem(LISTA)? {
-                if d.dentro.is_some() || fim > d.valido {
-                    return Err(NAO_SEI);
-                }
-                return e.conteudo_direto(&d, pos, b);
-            }
+            let (f, d) = e.para_mudar(numero)?;
             e.mudar_conteudo(f, d, fim, Some((pos, b)), false)
         })
     }
 
     /// Corta ou aumenta. O que aumenta vale zero.
-    pub fn redimensionar(&mut self, caminho: &str, tamanho: u64) -> R<()> {
-        let (numero, d) = self.para_mudar(caminho)?;
-        if tamanho > 1 << 44 {
-            return Err(Falha::Grande);
+    pub fn redimensionar(&mut self, numero: u32, tamanho: u64) -> R<()> {
+        if tamanho > MAIOR {
+            return Err(Falha::Parametro);
         }
         self.mudar(|e| {
-            let f = e.ficha_inteira(numero)?;
+            let (f, d) = e.para_mudar(numero)?;
             e.mudar_conteudo(f, d, tamanho, None, true)
         })
     }
@@ -1248,18 +1577,22 @@ impl<D: Disco> Escrita<D> {
         &mut self, mut f: Ficha, mut d: Dados, fim: u64, novo: Option<(u64, &[u8])>, exato: bool,
     ) -> R<()> {
         let tamanho = if exato { fim } else { fim.max(d.tamanho) };
+        self.mexida(&mut f, true)?;
+        let grupo = self.e.n.grupo;
         let mut velho = None;
         if let Some(v) = &d.dentro {
-            if tamanho <= self.n.registro as u64 {
+            if tamanho <= self.e.n.registro as u64 {
                 let mut v = v.clone();
                 v.resize(tamanho as usize, 0);
                 if let Some((pos, b)) = novo {
                     por(&mut v, pos as usize, b);
                 }
                 let mut t = f.clone();
-                t.guardar_valor(CONTEUDO, &[], &v)?;
+                let sinais = d.sinais;
+                t.guardar_dados(CONTEUDO, &[], &Dados { dentro: Some(v), sinais, ..Dados::vazio() }, grupo)?;
                 if self.cabe(&t) {
-                    return self.guardar_arquivo(&mut t);
+                    self.guardar_ficha(&t)?;
+                    return self.espalhar(&t);
                 }
             }
             velho = d.dentro.take();
@@ -1267,102 +1600,315 @@ impl<D: Disco> Escrita<D> {
         }
         if tamanho == 0 {
             self.cortar(&mut d, 0);
-            f.guardar_valor(CONTEUDO, &[], &[])?;
-            return self.guardar_arquivo(&mut f);
+            d = Dados { dentro: Some(Vec::new()), sinais: d.sinais, ..Dados::vazio() };
+            return self.guardar_conteudo(f, &d);
+        }
+        if d.sinais != 0 {
+            self.mudar_por_partes(&mut d, tamanho, velho, novo)?;
+            return self.guardar_conteudo(f, &d);
         }
         let havia = self.reservado(&d);
-        let grupos = tamanho.div_ceil(self.n.grupo);
         if havia < tamanho {
-            self.crescer(&mut d, grupos - havia / self.n.grupo)?;
+            self.crescer(&mut d, tamanho.div_ceil(grupo) - havia / grupo)?;
         } else if exato {
-            self.cortar(&mut d, grupos);
+            self.cortar(&mut d, tamanho.div_ceil(grupo));
         }
         d.tamanho = tamanho;
         d.valido = d.valido.min(tamanho);
         if let Some(v) = velho {
             let v = &v[..v.len().min(tamanho as usize)];
-            self.conteudo_direto(&d, 0, v)?;
+            self.por_conteudo(&d, 0, v)?;
             d.valido = v.len() as u64;
         }
         if let Some((pos, b)) = novo {
             let ate = pos + b.len() as u64;
             self.zerar(&d, d.valido, pos)?;
-            self.conteudo_direto(&d, pos, b)?;
+            self.por_conteudo(&d, pos, b)?;
             // O resto do último grupo não pode mostrar o que outro arquivo deixou ali.
             if ate > d.valido {
-                self.zerar(&d, ate, ate.next_multiple_of(self.n.grupo).min(self.reservado(&d)))?;
+                self.zerar(&d, ate, ate.next_multiple_of(grupo).min(self.reservado(&d)))?;
             }
             d.valido = d.valido.max(ate);
         }
-        f.guardar_dados(CONTEUDO, &[], &d, self.n.grupo)?;
-        self.guardar_arquivo(&mut f)
+        self.guardar_conteudo(f, &d)
     }
 
-    /// Apaga um arquivo ou uma pasta vazia. Se o arquivo tem outros nomes, só este some.
-    pub fn apagar(&mut self, caminho: &str) -> R<()> {
-        let (pasta, nome) = self.separar(caminho)?;
-        let i = self.n.achar(&mut self.c, pasta, &nome)?.ok_or(Falha::NaoExiste)?;
-        if i.atributos & SO_LEITURA != 0 && !i.pasta() {
-            return Err(Falha::AcessoNegado);
+    /// Conteúdo comprimido ou com buracos. Cada parte mudada vai inteira para grupos novos, sem
+    /// compressão, ou vira um buraco se for toda zero.
+    fn mudar_por_partes(&mut self, d: &mut Dados, tamanho: u64, velho: Option<Vec<u8>>, novo: Option<(u64, &[u8])>) -> R<()> {
+        let grupo = self.e.n.grupo;
+        let unidade = match d.unidade {
+            // A compressão conta sempre de 16 em 16 grupos, de qualquer tamanho.
+            0 if d.sinais & COMPRIMIDO != 0 => 16,
+            0 => (65536 / grupo).max(1),
+            n => n,
+        };
+        let passo = unidade * grupo;
+        let grupos = tamanho.div_ceil(passo) * unidade;
+        // Uma unidade cortada no meio continua inteira no disco; só o que passa dela sai.
+        self.cortar(d, grupos);
+        let ha = self.reservado(d) / grupo;
+        if ha < grupos {
+            d.trechos.push(Trecho { comeco: ha, quantos: grupos - ha, lugar: None });
         }
-        self.mudar(|e| {
-            let mut f = e.ficha(i.primeiro)?;
-            // Outros índices do volume apontam para estes.
-            if f.tem(REDIRECAO)? || f.tem(IDENTIDADE)? {
-                return Err(NAO_SEI);
+        // Volta a compressão guardada no atributo, se o conteúdo morava no registro.
+        if d.sinais & COMPRIMIDO != 0 && d.unidade == 0 {
+            (d.unidade, d.potencia) = (unidade, unidade.trailing_zeros() as u16);
+        }
+        let antes = d.valido.min(tamanho);
+        // O que está depois do último byte bom pode ser lixo: vira buraco.
+        let bons = antes.div_ceil(passo) * unidade;
+        if bons < grupos {
+            self.trocar_parte(d, bons, vec![Trecho { comeco: 0, quantos: grupos - bons, lugar: None }]);
+        }
+        let novos: Vec<(u64, &[u8])> = velho.as_ref().map(|v| (0, &v[..])).into_iter().chain(novo).collect();
+        let mut mudam: BTreeSet<u64> =
+            novos.iter().flat_map(|(p, b)| p / passo..(p + b.len() as u64).min(tamanho).div_ceil(passo)).collect();
+        if !antes.is_multiple_of(passo) && tamanho > antes {
+            mudam.insert(antes / passo);
+        }
+        let mut fonte = Dados { valido: antes, aberta: None, ..d.clone() };
+        let mut lidos = Vec::new();
+        for u in mudam {
+            let mut b = vec![0; passo as usize];
+            let bons = antes.saturating_sub(u * passo).min(passo) as usize;
+            if bons > 0 {
+                self.e.n.ler(self.c, &mut fonte, u * passo, &mut b[..bons])?;
             }
-            let dividida = e.n.lista(&mut e.c, &Registro(f.b.clone()), NOME, &[])?;
-            if dividida.is_some_and(|v| v.iter().any(|x| x.0 != i.primeiro)) {
-                return Err(NAO_SEI);
-            }
-            if i.pasta() {
-                let raiz = e.raiz(&f)?;
-                if !raiz.linhas.is_empty() || raiz.fim.is_some() {
-                    return Err(Falha::NaoVazia);
+            for (p, x) in &novos {
+                let (inicio, fim) = ((*p).max(u * passo), (p + x.len() as u64).min((u + 1) * passo).min(tamanho));
+                if inicio < fim {
+                    por(&mut b, (inicio - u * passo) as usize, &x[(inicio - p) as usize..(fim - p) as usize]);
                 }
             }
-            let nomes = e.nomes(&f)?;
-            let nome_de = |b: &[u8]| Entrada { numero: 0, chave: b, abaixo: None }.nome();
-            let espaco = |b: &[u8]| b.get(0x41).copied().unwrap_or(0);
-            let mut este = None;
-            for (p, b) in &nomes {
-                if *p == pasta && e.comparar(&nome_de(b)?, &nome).is_eq() {
-                    este = Some(b.clone());
+            lidos.push((u, b));
+        }
+        for (u, b) in lidos {
+            let mut parte = Dados::vazio();
+            if b.iter().any(|x| *x != 0) {
+                self.crescer(&mut parte, unidade)?;
+                self.por_conteudo(&parte, 0, &b)?;
+            } else {
+                parte.trechos.push(Trecho { comeco: 0, quantos: unidade, lugar: None });
+            }
+            self.trocar_parte(d, u * unidade, parte.trechos);
+        }
+        d.tamanho = tamanho;
+        // Tudo o que vem depois do último byte bom é buraco ou foi zerado.
+        d.valido = tamanho;
+        d.aberta = None;
+        Ok(())
+    }
+
+    /// Troca os grupos a partir de `comeco` e solta os que estavam ali.
+    fn trocar_parte(&mut self, d: &mut Dados, comeco: u64, novos: Vec<Trecho>) {
+        let fim = comeco + novos.iter().map(|t| t.quantos).sum::<u64>();
+        let mut v: Vec<Trecho> = Vec::new();
+        let mut por = |t: Trecho| match v.last_mut() {
+            _ if t.quantos == 0 => {}
+            Some(u) if u.lugar.map(|l| l + u.quantos) == t.lugar => u.quantos += t.quantos,
+            _ => v.push(t),
+        };
+        let pedaco = |t: &Trecho, de: u64, ate: u64| {
+            let (de, ate) = (de.max(t.comeco), ate.min(t.comeco + t.quantos));
+            Trecho { comeco: de, quantos: ate.saturating_sub(de), lugar: t.lugar.map(|l| l + (de - t.comeco)) }
+        };
+        for t in &d.trechos {
+            por(pedaco(t, 0, comeco.max(t.comeco)));
+        }
+        novos.iter().for_each(|t| por(Trecho { comeco: comeco + t.comeco, ..*t }));
+        for t in &d.trechos {
+            if t.comeco + t.quantos > fim {
+                por(pedaco(t, fim, u64::MAX));
+            }
+        }
+        for t in &d.trechos {
+            if t.comeco < fim && t.comeco + t.quantos > comeco {
+                let p = pedaco(t, comeco, fim);
+                if let Some(l) = p.lugar {
+                    self.g().desta.push((l, p.quantos));
                 }
             }
-            let este = este.ok_or(Falha::Corrompido)?;
-            // O nome longo e o curto são um par: somem juntos.
-            let par = |b: &[u8]| [1, 2].contains(&espaco(&este)) && [1, 2].contains(&espaco(b)) && b[..8] == este[..8];
-            let (saem, ficam): (Vec<_>, Vec<_>) = nomes.into_iter().partition(|(_, b)| *b == este || par(b));
-            let registro = Self::referencia(&f)?;
-            for (p, b) in &saem {
-                e.tirar_nome(*p, registro, &nome_de(b)?)?;
+        }
+        d.trechos = v;
+    }
+
+    /// Bytes de grupos de verdade, sem contar os buracos.
+    fn ocupado(&self, d: &Dados) -> u64 {
+        d.trechos.iter().filter(|t| t.lugar.is_some()).map(|t| t.quantos).sum::<u64>() * self.e.n.grupo
+    }
+
+    /// Guarda a descrição do conteúdo, em quantos registros precisar, e avisa as pastas.
+    fn guardar_conteudo(&mut self, f: Ficha, d: &Dados) -> R<()> {
+        let f = self.descrever(f, d, 0)?;
+        self.espalhar(&f)
+    }
+
+    /// Deixa `folga` bytes livres no registro. Se faltar espaço, saem o conteúdo do arquivo ou os
+    /// nomes da pasta e, por último, as permissões. Diz se mexeu; as pastas de cima
+    /// ainda não sabem da mudança.
+    pub(super) fn abrir_espaco(&mut self, f: &mut Ficha, folga: usize) -> R<bool> {
+        let registro = self.e.n.registro;
+        if f.b.len() + folga <= registro {
+            return Ok(false);
+        }
+        if n16(&f.b, 0x16)? & 2 == 0 {
+            self.tirar_conteudo(f, folga)?;
+        } else if !f.tem(LISTA)? && !self.raiz(f)?.linhas.is_empty() {
+            let mut blocos = self.dados(f, INDICE, &do_indice())?;
+            let (raiz, mut v) = (self.raiz(f)?, Vec::new());
+            self.todas(raiz, &mut blocos, &mut v, 0)?;
+            self.refazer(f, v, folga)?;
+        }
+        if f.b.len() + folga > registro {
+            if let Some(v) = self.dados(f, SEGURANCA, &[])?.and_then(|d| d.dentro).filter(|v| v.len() > 0x50) {
+                self.seguranca_fora(f, &v)?;
             }
-            if !ficam.is_empty() {
-                for (_, b) in &saem {
-                    let l = f.lugares()?.into_iter().find(|l| l.2 == NOME && f.b[l.0..l.0 + l.1].windows(b.len()).any(|w| w == b));
-                    let l = l.ok_or(Falha::Corrompido)?;
-                    f.trocar(l.0, l.1, &[]);
-                }
-                let n = (n16(&f.b, 0x12)? as u16).checked_sub(saem.len() as u16).ok_or(Falha::Corrompido)?;
-                por(&mut f.b, 0x12, &n.to_le_bytes());
-                return e.guardar_ficha(&f);
+        }
+        Ok(true)
+    }
+
+    /// Guarda o registro depois de pôr ou tirar atributos. A lista, se houver, precisa dizer os que
+    /// estão nele.
+    pub(super) fn guardar_com_lista(&mut self, f: &mut Ficha) -> R<()> {
+        if f.tem(LISTA)? {
+            let d = self.dados(f, CONTEUDO, &[])?.ok_or(NAO_SEI)?;
+            *f = self.descrever(f.clone(), &d, 0)?;
+            return Ok(());
+        }
+        self.guardar_ficha(f)
+    }
+
+    fn tirar_conteudo(&mut self, f: &mut Ficha, folga: usize) -> R<()> {
+        let Some(mut d) = self.dados(f, CONTEUDO, &[])? else { return Ok(()) };
+        if let Some(mut v) = d.dentro.take() {
+            if v.is_empty() {
+                return Ok(());
             }
-            if f.tem(LISTA)? {
-                for x in e.extras(&f)? {
-                    e.soltar_registro(x, true)?;
-                }
+            let tamanho = v.len() as u64;
+            (d.tamanho, d.valido) = (0, 0);
+            if d.sinais != 0 {
+                self.mudar_por_partes(&mut d, tamanho, Some(v), None)?;
+            } else {
+                self.crescer(&mut d, tamanho.div_ceil(self.e.n.grupo))?;
+                v.resize(self.reservado(&d) as usize, 0);
+                self.por_conteudo(&d, 0, &v)?;
+                (d.tamanho, d.valido) = (tamanho, tamanho);
             }
-            e.soltar_registro(f.numero, false)
-        })
+        }
+        *f = self.descrever(f.clone(), &d, folga)?;
+        Ok(())
+    }
+
+    fn descrever(&mut self, mut f: Ficha, d: &Dados, folga: usize) -> R<Ficha> {
+        let limite = self.e.n.registro.saturating_sub(folga);
+        let mut fora = if f.tem(LISTA)? { self.so_conteudo_fora(&f)? } else { Vec::new() };
+        if !fora.is_empty() || f.tem(LISTA)? {
+            // A lista é refeita; se ela tinha grupos, eles saem.
+            if let Some(mut l) = self.lista_como_dados(&f)? {
+                self.cortar(&mut l, 0);
+            }
+            f.tirar(LISTA, &[])?;
+        }
+        let mut inteira = f.clone();
+        inteira.guardar_dados(CONTEUDO, &[], d, self.e.n.grupo)?;
+        if inteira.b.len() <= limite {
+            for x in fora {
+                self.soltar_so_registro(x)?;
+            }
+            self.guardar_ficha(&inteira)?;
+            return Ok(inteira);
+        }
+        if d.dentro.is_some() {
+            return Err(NAO_SEI);
+        }
+        f.tirar(CONTEUDO, &[])?;
+        // Cada pedaço ocupa um registro só para ele, com o que couber de trechos.
+        let lugar = self.e.n.registro - 0x60 - 0x48 - 24;
+        let mut pedacos: Vec<Vec<Trecho>> = Vec::new();
+        let (mut bytes_do_pedaco, mut antes) = (0, 0);
+        for t in &d.trechos {
+            // No pior caso, um trecho ocupa 17 bytes.
+            if bytes_do_pedaco + 17 > lugar || pedacos.is_empty() {
+                pedacos.push(Vec::new());
+                (bytes_do_pedaco, antes) = (1, 0);
+            }
+            pedacos.last_mut().expect("posto acima").push(*t);
+            // Cada lugar é contado a partir do anterior. O fim da lista não conta de novo.
+            bytes_do_pedaco += escrever_trechos(&[Trecho { lugar: t.lugar.map(|l| l.wrapping_sub(antes)), ..*t }]).len() - 1;
+            antes = t.lugar.unwrap_or(antes);
+        }
+        while fora.len() > pedacos.len() {
+            let x = fora.pop().expect("sobra");
+            self.soltar_so_registro(x)?;
+        }
+        while fora.len() < pedacos.len() {
+            fora.push(self.novo_registro()?.0);
+        }
+        let base = Self::referencia(&f)?;
+        let mut linhas = Vec::new();
+        for l in f.lugares()? {
+            linhas.push((l.2, l.3, 0, base, n16(&f.b, l.0 + 14)? as u16));
+        }
+        for (x, t) in fora.iter().zip(pedacos) {
+            let vez = self.vez_de(*x)?;
+            let mut b = em_branco(self.e.n.registro, *x, vez);
+            b[0x16] = 1;
+            por(&mut b, 0x20, &base.to_le_bytes());
+            b.truncate(n32(&b, 0x18)? as usize);
+            let mut r = Ficha { numero: *x, b };
+            let comeco = t[0].comeco;
+            r.guardar_pedaco(CONTEUDO, &[], &Dados { trechos: t, aberta: None, ..d.clone() }, self.e.n.grupo, self.ocupado(d), self.reservado(d))?;
+            self.guardar_ficha(&r)?;
+            linhas.push((CONTEUDO, Vec::new(), comeco, Self::referencia(&r)?, 0));
+        }
+        linhas.sort_by(|a, b| (a.0, &a.1, a.2).cmp(&(b.0, &b.1, b.2)));
+        let mut lista = Vec::new();
+        for (tipo, nome, comeco, registro, id) in linhas {
+            let p = lista.len();
+            lista.resize(p + arredondar(0x1a + nome.len() * 2), 0);
+            let n = (lista.len() - p) as u16;
+            por(&mut lista, p, &tipo.to_le_bytes());
+            por(&mut lista, p + 4, &n.to_le_bytes());
+            (lista[p + 6], lista[p + 7]) = (nome.len() as u8, 0x1a);
+            por(&mut lista, p + 8, &comeco.to_le_bytes());
+            por(&mut lista, p + 0x10, &registro.to_le_bytes());
+            por(&mut lista, p + 0x18, &id.to_le_bytes());
+            por(&mut lista, p + 0x1a, &bytes(&nome));
+        }
+        let mut t = f.clone();
+        t.guardar_valor(LISTA, &[], &lista)?;
+        if t.b.len() > limite {
+            let mut l = Dados { tamanho: lista.len() as u64, valido: lista.len() as u64, ..Dados::vazio() };
+            self.crescer(&mut l, (lista.len() as u64).div_ceil(self.e.n.grupo))?;
+            let mut b = lista;
+            b.resize(self.reservado(&l) as usize, 0);
+            nos_trechos(self.c, &self.e.n, &l.trechos, 0, &b, Classe::Pasta)?;
+            t = f;
+            t.guardar_dados(LISTA, &[], &l, self.e.n.grupo)?;
+        }
+        self.guardar_ficha(&t)?;
+        Ok(t)
+    }
+
+    /// Quantas vezes o registro já foi usado, contando esta.
+    fn vez_de(&mut self, numero: u32) -> R<u16> {
+        let mut b = vec![0; self.e.n.registro];
+        let pos = u64::from(numero) * b.len() as u64;
+        self.e.n.ler_trechos_do_disco(self.c, &self.e.n.tabela.trechos, pos, &mut b)?;
+        Ok(conferir(&mut b, b"FILE").and_then(|()| n16(&b, 0x10)).map_or(1, |v| (v as u16).max(1)))
+    }
+
+    fn lista_como_dados(&mut self, f: &Ficha) -> R<Option<Dados>> {
+        let r = Registro(f.b.clone());
+        let p = r.pedacos()?.into_iter().find(|p| p.tipo == LISTA);
+        p.map(|p| self.e.n.abrir(&p)).transpose()
     }
 
     /// Registros que continuam este.
     fn extras(&mut self, f: &Ficha) -> R<BTreeSet<u32>> {
-        let r = Registro(f.b.clone());
-        let p = r.pedacos()?.into_iter().find(|p| p.tipo == LISTA).ok_or(Falha::Corrompido)?;
-        let mut d = self.n.abrir(&p)?;
-        let b = self.n.tudo(&mut self.c, &mut d)?;
+        let mut d = self.lista_como_dados(f)?.ok_or(Falha::Corrompido)?;
+        let b = self.e.n.tudo(self.c, &mut d)?;
         let (mut v, mut p) = (BTreeSet::new(), 0);
         while p < b.len() {
             v.insert(numero_do_registro(n64(&b, p + 0x10)?)?);
@@ -1371,6 +1917,35 @@ impl<D: Disco> Escrita<D> {
         v.remove(&f.numero);
         Ok(v)
     }
+
+    /// Os registros que continuam este, se só guardam o conteúdo principal.
+    pub(super) fn so_conteudo_fora(&mut self, f: &Ficha) -> R<Vec<u32>> {
+        let v = self.extras(f)?;
+        for x in &v {
+            let r = self.e.n.ler_registro(self.c, *x, true)?;
+            if r.pedacos()?.iter().any(|p| p.tipo != CONTEUDO || !p.nome.is_empty()) {
+                return Err(NAO_SEI);
+            }
+        }
+        Ok(v.into_iter().collect())
+    }
+
+    /// Solta um registro de continuação sem soltar os grupos que ele descrevia.
+    fn soltar_so_registro(&mut self, numero: u32) -> R<()> {
+        let mut b = self.e.n.ler_registro(self.c, numero, true)?.0;
+        let vazio = em_branco(b.len(), numero, 1);
+        let primeiro = n16(&vazio, 0x14)?;
+        por(&mut b, primeiro, &vazio[primeiro..]);
+        por(&mut b, 0x14, &vazio[0x14..0x16]);
+        por(&mut b, 0x18, &vazio[0x18..0x1c]);
+        proteger(&mut b)?;
+        self.guardar_registro(numero, &b)?;
+        self.soltar_registro(numero, true)
+    }
+}
+
+fn nome_da_chave(b: &[u8]) -> R<Vec<u16>> {
+    Entrada { numero: 0, chave: b, abaixo: None }.nome()
 }
 
 /// Um volume vazio de 4 MiB, com o que a leitura e a gravação usam e nada mais.
@@ -1385,7 +1960,7 @@ pub(super) fn formatar_para_teste(grupo: usize, registro: usize) -> Vec<u8> {
         let t = Trecho { comeco: 0, quantos, lugar: Some(livre) };
         livre += quantos;
         let n = tamanho as u64;
-        Dados { dentro: None, trechos: vec![t], tamanho: n, valido: n, cifrado: false, unidade: 0, aberta: None }
+        Dados { trechos: vec![t], tamanho: n, valido: n, ..Dados::vazio() }
     };
     let grupos = TOTAL / grupo;
     let partida = lugar(8192);

@@ -272,10 +272,21 @@ fn gravar_lista(v: &[Regra]) -> Vec<u8> {
 
 /// O que uma pasta nova recebe das regras da pasta em que é criada.
 pub fn herdar(regras: &[Regra], mapa: &Mapa, dono: &Sid, grupo: &Sid) -> Vec<Regra> {
+    herdar_como(regras, mapa, dono, grupo, false, HERDADA)
+}
+
+/// `arquivo`: não é uma pasta, e nada segue adiante. `marca`: o que dizer das regras que vieram.
+fn herdar_como(regras: &[Regra], mapa: &Mapa, dono: &Sid, grupo: &Sid, arquivo: bool, marca: u8) -> Vec<Regra> {
     let mut v = Vec::new();
     for r in regras {
         let segue = r.sinais & UM_NIVEL == 0;
-        let resto = r.sinais & !(PARA_OBJETOS | PARA_PASTAS | UM_NIVEL | SO_HERANCA) | HERDADA;
+        let resto = r.sinais & !(PARA_OBJETOS | PARA_PASTAS | UM_NIVEL | SO_HERANCA | HERDADA) | marca;
+        if arquivo {
+            if r.sinais & PARA_OBJETOS != 0 {
+                separar(&mut v, &Regra { sinais: resto, ..r.clone() }, mapa, dono, grupo);
+            }
+            continue;
+        }
         if r.sinais & PARA_PASTAS != 0 {
             let passa = if segue { r.sinais & (PARA_OBJETOS | PARA_PASTAS) } else { 0 };
             separar(&mut v, &Regra { sinais: resto | passa, ..r.clone() }, mapa, dono, grupo);
@@ -379,6 +390,7 @@ pub const DE_PORTA: Mapa = mapa(0x2_0000, 0x2_0001, 0x12_0000, 0x1f_0003);
 pub const DE_FICHA: Mapa = mapa(0x2_001a, 0x2_01e0, 0x2_0005, 0xf_01ff);
 
 pub const DE_TRANSACAO: Mapa = mapa(0x12_0001, 0x12_003e, 0x12_0018, 0x1f_003f);
+pub const DE_ARQUIVO: Mapa = mapa(0x12_0089, 0x12_0116, 0x12_00a0, 0x1f_01ff);
 pub const DE_CHAVE: Mapa = mapa(0x2_0019, 0x2_0006, 0x2_0039, 0xf_003f);
 
 /// Direitos completos de processo e de thread que trazem junto a versão limitada. Medido: mexer na
@@ -713,6 +725,48 @@ impl Ficha {
             novo.sistema.iter_mut().flatten().filter(|r| r.tipo == ROTULO).for_each(|r| r.acesso = veio.acesso);
         }
         Ok(novo)
+    }
+
+    /// Descritor de um arquivo ou pasta que nasce em uma pasta, e se a lista dele segue a herança
+    /// automática. `automatica` diz isso da pasta de cima. Medido: ao contrário das chaves, a lista
+    /// que alguém dá vale sozinha, como foi dada.
+    pub fn novo_arquivo(
+        &self, mae: &Descritor, automatica: bool, dado: Option<&Descritor>, pasta: bool,
+    ) -> Result<(Descritor, bool), Recusa> {
+        let dono = dado.and_then(|d| d.dono.as_ref()).unwrap_or(&self.dono);
+        let grupo = dado.and_then(|d| d.grupo.as_ref()).unwrap_or(&self.grupo);
+        let herda = |v: &Option<Vec<Regra>>, marca| {
+            herdar_como(v.as_deref().unwrap_or(&[]), &DE_ARQUIVO, dono, grupo, !pasta, marca)
+        };
+        let mut d = dado.cloned().unwrap_or_default();
+        let segue = dado.is_none() && automatica;
+        if dado.is_none() {
+            let v = herda(&mae.permissoes, if automatica { HERDADA } else { 0 });
+            d.permissoes = if v.is_empty() { self.permissoes.clone() } else { Some(v) };
+        }
+        let vem = herda(&mae.sistema, HERDADA);
+        let rotulo = |v: &[Regra]| v.iter().find(|r| r.tipo == ROTULO).cloned();
+        let mut veio = rotulo(&vem);
+        let mut sistema = d.sistema.take().unwrap_or_default();
+        if let Some(r) = sistema.iter_mut().find(|r| r.tipo == ROTULO) {
+            if r.sinais & SO_HERANCA == 0 {
+                veio = None;
+                r.sinais &= if pasta { !0 } else { !(PARA_OBJETOS | PARA_PASTAS | UM_NIVEL) };
+            } else if self.integridade < MEDIO {
+                return Err(Recusa::RotuloInvalido);
+            }
+        }
+        if veio.is_some() {
+            // O rótulo dito que não vale aqui perde para o herdado.
+            sistema.retain(|r| r.tipo != ROTULO);
+        }
+        sistema.extend(vem.into_iter().filter(|r| r.tipo != ROTULO || veio.is_some()));
+        d.sistema = (!sistema.is_empty()).then_some(sistema);
+        let mut novo = self.novo_descritor(Some(&d), None, &DE_ARQUIVO, None)?;
+        if let Some(veio) = veio {
+            novo.sistema.iter_mut().flatten().filter(|r| r.tipo == ROTULO).for_each(|r| r.acesso = veio.acesso);
+        }
+        Ok((novo, segue))
     }
 
     fn pode_dar_dono(&self, dono: &Sid) -> Result<(), Recusa> {

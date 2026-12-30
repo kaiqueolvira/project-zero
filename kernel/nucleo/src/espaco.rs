@@ -184,6 +184,7 @@ impl Exec {
     pub fn liberar_espaco(&mut self, p: Id) {
         let Some(e) = self.espacos.remove(&p) else { return };
         relogio::acabou(p);
+        crate::maquinas::acabou(p);
         self.paginas.efetivadas -= e.regioes.total_cobradas();
         let donos = &mut self.paginas.donos;
         memoria::com(|g| {

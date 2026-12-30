@@ -46,7 +46,7 @@ def achar_firmware(qemu):
 
 
 class Maquina:
-    def __init__(self, pasta, arquivos, extras=(), memoria=128, boot_grava=False):
+    def __init__(self, pasta, arquivos, extras=(), memoria=128, boot_grava=False, seguro=False):
         """Sem `arquivos`, liga de novo com o disco que já está na pasta. Com `boot_grava`, o que a
         máquina gravar no disco de boot fica no arquivo."""
         self.pasta = Path(pasta)
@@ -55,7 +55,18 @@ class Maquina:
         if arquivos is not None:
             imagem.criar(self.pasta / "boot.img", arquivos)
         # Caminhos relativos à pasta de trabalho evitam vírgulas e espaços nas opções.
-        shutil.copyfile(achar_firmware(qemu), self.pasta / "code.fd")
+        firmware = achar_firmware(qemu)
+        guarda = []
+        if seguro:
+            # O firmware com Secure Boot, que guarda as chaves em um arquivo desta pasta.
+            firmware = firmware.with_name("edk2-x86_64-secure-code.fd")
+            if not (self.pasta / "vars.fd").exists():
+                (self.pasta / "vars.fd").write_bytes(b"\xff" * ((4 << 20) - firmware.stat().st_size))
+            guarda = [
+                "-machine", "smm=on", "-global", "driver=cfi.pflash01,property=secure,value=on",
+                "-drive", "if=pflash,format=raw,unit=1,file=vars.fd",
+            ]
+        shutil.copyfile(firmware, self.pasta / "code.fd")
         comando = [
             str(qemu), "-machine", "q35", *ACELERACAO, "-m", str(memoria), "-smp", "4",
             "-display", "none", "-no-reboot", "-nic", "none",
@@ -64,7 +75,7 @@ class Maquina:
             # Sem arquivo de variáveis, o firmware as guarda só na memória.
             "-drive", "if=pflash,format=raw,unit=0,readonly=on,file=code.fd",
             "-drive", f"format=raw,file=boot.img,snapshot={'off' if boot_grava else 'on'}",
-            *extras,
+            *guarda, *extras,
         ]
         self.erros = open(self.pasta / "qemu.txt", "wb")
         self.processo = subprocess.Popen(

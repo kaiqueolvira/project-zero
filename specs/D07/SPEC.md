@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | rascunho; lógica em `kernel/comum/src/ntfs/gravar.rs` e `diario.rs`, **ainda não ligada ao kernel** |
+| Estado | rascunho; lógica em `kernel/comum/src/ntfs/` (`gravar.rs`, `diario.rs`, `permissoes.rs`), ligada ao volume e ao kernel; ver os critérios de aceite |
 | Analista | sessão assistida por IA, 24/12/2026 |
 | Revisor | pendente |
 | Exceção da seção 4 usada? | não |
@@ -13,9 +13,10 @@ Criar, gravar, cortar e apagar arquivos em um volume NTFS sem que uma falta de e
 
 ## Fora do escopo
 - Aplicar o diário do Windows. Volume com ele em uso não aceita gravação (R2).
-- Mudar arquivo comprimido, com buracos, cifrado, redirecionado ou com a descrição dividida em vários registros. Os divididos só aceitam gravação por cima do que já existe.
-- Trocar nome, criar outros nomes para o mesmo arquivo, nomes curtos, conteúdos alternativos.
-- Diário de mudanças, cotas e permissões próprias: o que nasce copia a permissão da pasta.
+- Arquivo cifrado ou redirecionado, e pasta com a descrição dividida em vários registros.
+- Comprimir o que gravamos: em arquivo comprimido, o que é novo fica sem compressão, o que o formato permite.
+- Criar outros nomes para o mesmo arquivo, nomes curtos, conteúdos alternativos.
+- Diário de mudanças e cotas. As permissões novas ficam no registro do arquivo; não acrescentamos à tabela comum delas.
 - Setores que não sejam de 512 bytes, e blocos de nomes menores que 4 KiB.
 
 ## Fontes
@@ -48,10 +49,36 @@ Páginas da Microsoft, acessadas em 24/12/2026:
 - **R9** O que não sabemos mudar é recusado com erro 1920, sem mudar o arquivo.
 - **R10** Sem espaço, erro 112, e o volume continua inteiro. O mesmo erro sai se a mudança não couber no diário.
 
+- **R11** Cada arquivo e pasta tem permissões. O que nasce herda as da pasta, ou recebe as pedidas por quem cria, e toda abertura as confere.
+- **R12** Datas, atributos, nomes e erros seguem a tabela de experimentos.
+
+## Experimentos
+Windows 11, versão 26300, volume NTFS, sem administrador, em 24/12/2026. Medições em `testes/ntfs_regras.py` e, para as permissões, `testes/permissoes.py` (300 casos de herança em `ntfs/heranca.bin`).
+
+| O que se faz | Data de gravação do arquivo | Atributo "arquivo" | Data da pasta |
+|---|---|---|---|
+| Abrir para gravar e fechar; gravar zero bytes | não muda | não muda | não muda |
+| Gravar; mudar o tamanho, mesmo para o que já tem | muda | liga | não muda |
+| `TRUNCATE_EXISTING` em arquivo vazio | não muda | liga | não muda |
+| `CREATE_ALWAYS` sobre existente, mesmo vazio | muda | liga | não muda |
+| Mudar atributos | não muda | o pedido | não muda |
+| Mover ou trocar o nome | não muda | liga, só em arquivo | muda |
+| Criar e excluir | — | nasce ligado | muda |
+
+| Caso | Resultado |
+|---|---|
+| Substituir `B.TXT` por um arquivo movido para `b.txt` | Fica `b.txt`: vale a grafia pedida |
+| Tamanho ou gravação além de 2^44 − 65536 bytes (grupos de 4 KiB) | 87; nesse tamanho exato, 112 por falta de espaço |
+| Pasta no lugar de um arquivo, com permissão de substituir | Aceito |
+| Arquivo ou pasta no lugar de uma pasta | 5 com permissão de substituir, 183 sem |
+| Pasta para dentro dela mesma | 87 se direto nela, 5 se mais fundo |
+| Excluir, substituir ou abrir para gravar um somente leitura | 5 |
+| Nome de 256 letras, ou com `"*:<>?\|` ou letra de controle | 123 |
+| `é` e `É`, `ÿ` e `Ÿ` | O mesmo nome |
+| `ß` e `ẞ`, `ı` e `I`, `ǆ` e `ǅ`, `σ` e `ς` | Nomes diferentes |
+
 ## Limites conhecidos
-- Entre a queda e a próxima abertura para gravar, um registro pode estar pela metade. **Quem só lê (D06) não aplica a cópia** e pode achar erro nele.
-- As datas e o tamanho repetidos no nome de uma pasta, dentro da pasta de cima, não são atualizados.
-- Um arquivo dividido demais para um registro só recusa crescer.
+- Um volume que o Windows já usou normalmente continua só para leitura (R2).
 
 ## Dúvidas abertas
 - Se o Windows aceita sem reparo um volume gravado e fechado por nós: `chkdsk` (exige administrador).
@@ -59,13 +86,19 @@ Páginas da Microsoft, acessadas em 24/12/2026:
 - Que tipo de nome o Windows espera em nomes sem par curto. Usamos o que não promete regra nenhuma.
 
 ## Critérios de aceite
-- [x] Sorteio de criar, gravar, cortar e apagar igual a um modelo na memória, com conferência dos mapas, nomes e cópia da tabela, em grupos de 512, 4096 e 8192 bytes (`ntfs/testes.rs`, em volume montado pelo próprio teste).
-- [x] Pasta com 500 nomes: cria, acha, apaga em ordem sorteada e devolve os blocos.
-- [x] Volume cheio continua inteiro; diário alheio e volume mexido depois da queda são recusados sem gravar.
-- [x] Corte depois dos setores gravados, com perda sorteada do que ainda não estava garantido: volta ao antes ou ao depois. São 8 mudanças sorteadas em cada um dos três tamanhos de grupo, com abertura e fechamento; dos setores que só deixam o diário em branco, uma amostra. O teste achou um defeito, corrigido em R4: as duas vias do primeiro registro podiam ficar pela metade.
-- [ ] O `ntfs-3g` lê o volume mudado, com os mesmos arquivos e espaço livre, e continua a gravar nele (`testes/ntfs_gravar.sh`). **Nunca rodou**, nem foi compilado o `ntfs_gravar` que ele usa: o WSL não iniciou na primeira tentativa, e a fila não abriu a tempo da segunda.
-- [ ] `chkdsk` limpo depois de cortes simulados. **Nunca testado**; exige administrador.
-- [ ] O kernel grava em NTFS. **Não ligado.**
+Os testes abaixo precisam rodar de novo com o código atual: em 24/12/2026 o sorteio falhou, por um nome novo que não cabia no registro, e a correção ainda não foi compilada.
+
+- [ ] Sorteio de criar, gravar, cortar e apagar igual a um modelo na memória, com conferência dos mapas, nomes e cópia da tabela, em grupos de 512, 4096 e 8192 bytes (`ntfs/testes.rs`, em volume montado pelo próprio teste).
+- [ ] Pasta com 500 nomes: cria, acha, apaga em ordem sorteada e devolve os blocos.
+- [ ] Volume cheio continua inteiro; diário alheio e volume mexido depois da queda são recusados sem gravar.
+- [ ] Corte depois dos setores gravados, com perda sorteada do que ainda não estava garantido: volta ao antes ou ao depois. São 8 mudanças sorteadas em cada um dos três tamanhos de grupo, com abertura e fechamento; dos setores que só deixam o diário em branco, uma amostra. O teste achou um defeito, corrigido em R4: as duas vias do primeiro registro podiam ficar pela metade.
+- [ ] Datas, atributos, nomes e erros iguais aos medidos no Windows (`datas_e_nomes_como_no_windows`).
+- [ ] Herança de permissões igual à do Windows nos 300 casos medidos (`heranca_como_no_windows`).
+- [ ] O `ntfs-3g` lê o volume mudado, com os mesmos arquivos e espaço livre, e continua a gravar nele (`testes/ntfs_gravar.sh`). Passou em 24/12/2026 com o código do commit `4061315`; **falta repetir com o atual**.
+- [ ] No QEMU, o kernel grava em NTFS e o resto do disco não muda (`testar.py ntfs`).
+- [ ] No QEMU, a máquina morta no meio volta com o que foi guardado (`testar.py quedas_ntfs`).
+- [ ] No QEMU, um usuário não alcança os arquivos do outro (`testar.py usuarios`).
+- [ ] `chkdsk` limpo depois de cortes. **Depende do usuário**: exige administrador.
 - [ ] Fontes conferidas e spec revisada por uma pessoa.
 
 ## Revisão
