@@ -32,7 +32,7 @@ impl Bytes {
 }
 
 /// Conta inventada, de número `n`.
-fn conta(n: u32) -> [u32; 5] {
+pub fn conta(n: u32) -> [u32; 5] {
     [21, 11, 22, 33, n]
 }
 
