@@ -1,0 +1,25 @@
+[package]
+name = "wordpad"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+fluent.workspace = true
+slint.workspace = true
+windows.workspace = true
+raw-window-handle = "0.6"
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+rfd.workspace = true
+arboard.workspace = true
+pacote = { path = "../../pacote" }
+quick-xml = "0.41"
+encoding_rs = "0.8"
+windows-core = "0.61"
+image = { workspace = true, features = ["bmp", "gif"] }
+
+[build-dependencies]
+build-support.workspace = true

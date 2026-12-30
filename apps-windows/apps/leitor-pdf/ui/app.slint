@@ -1,0 +1,40 @@
+import { Mk, MkPaleta, MkTom, MkToast, Ph } from "mk.slint";
+import { Est, PagUi, MarcaUi, MiniUi, SumUi, RecUi, PropUi } from "est.slint";
+import { Documento } from "doc.slint";
+import { Inicio, TelaTema } from "inicio.slint";
+import { Dialogos } from "dialogos.slint";
+import { Menu } from "pecas.slint";
+export { Mk, MkPaleta, MkTom, Est, PagUi, MarcaUi, MiniUi, SumUi, RecUi, PropUi }
+
+export component App inherits Window {
+    title: Est.tela == 1 && Est.nome != "" ? Est.nome + " — Leitor de PDF" : "Leitor de PDF";
+    icon: @image-url("../../../assets/icons/leitor-pdf.png");
+    preferred-width: 1080px;
+    preferred-height: 780px;
+    min-width: 420px;
+    min-height: 420px;
+    default-font-family: "Ubuntu Sans"; // mk-ok: token da Ubuntu Sans
+    background: Mk.base;
+    full-screen: Est.cheia;
+    forward-focus: teclas;
+    property <int> vf: Est.vez-foco;
+    changed vf => { teclas.focus(); }
+
+    teclas := FocusScope {
+        key-pressed(e) => { Est.tecla(e.text, e.modifiers.shift, e.modifiers.control, e.modifiers.alt) ? accept : reject }
+        init => { self.focus(); }
+        if Est.tela == 0: Inicio { }
+        if Est.tela == 1: Documento { }
+        if Est.tela == 2: TelaTema { }
+    }
+    if Est.menu-aberto: Menu { }
+    Dialogos { }
+    MkToast {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - 56px;
+        visivel: Est.t-ver;
+        icone: Est.t-tipo == 0 ? Ph.check-circle : Est.t-tipo == 1 ? Ph.warning : Ph.x-circle;
+        titulo: Est.t-titulo;
+        texto: Est.t-texto;
+    }
+}

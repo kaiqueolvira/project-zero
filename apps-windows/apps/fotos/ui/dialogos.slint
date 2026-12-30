@@ -1,0 +1,91 @@
+// Diálogos do Fotos, todos dentro da janela.
+import { Mk, Ph, G2, MkDialogo, MkNota, MkSelecao } from "mk.slint";
+import { Est } from "est.slint";
+import { Botao, Campo, Marca, Segmento, Deslize } from "pecas.slint";
+
+component Nota inherits Text { font-family: Mk.sans; font-size: 14px; color: Mk.mute; wrap: word-wrap; }
+
+component Confirma inherits MkDialogo {
+    aberto: true;
+    titulo: Est.d-titulo;
+    texto: Est.d-texto;
+    confirmar: Est.d-valor;
+    perigo: true;
+    init => { self.focar(); }
+    confirmado => { Est.d-ok(""); }
+    cancelado => { Est.comando("fechar-dialogo"); }
+}
+
+component Renomear inherits MkDialogo {
+    aberto: true;
+    titulo: "Renomear";
+    confirmar: "Renomear";
+    confirmado => { Est.d-ok(c.texto); }
+    cancelado => { Est.comando("fechar-dialogo"); }
+    c := Campo { rotulo: "Nome (a extensão " + Est.d-sufixo + " continua)"; valor: Est.d-valor; aceito => { root.confirmado(); } init => { self.focar(); } }
+    if Est.d-erro != "": MkNota { tipo: "err"; titulo: Est.d-erro; }
+}
+
+component Redim inherits MkDialogo {
+    aberto: true;
+    titulo: "Redimensionar";
+    texto: Est.d-texto;
+    confirmar: "Salvar uma cópia";
+    confirmado => { Est.d-ok(""); }
+    cancelado => { Est.comando("fechar-dialogo"); }
+    Segmento { opcoes: [{ icone: Ph.grid-four, texto: "Pixels" }, { icone: Ph.percent, texto: "Porcentagem" }]; atual: Est.r-pct ? 1 : 0; escolhido(i) => { Est.redim("pct", i); } }
+    HorizontalLayout { spacing: 12px;
+        Campo { rotulo: "Largura"; valor: Est.r-w; editado(t) => { Est.redim("w", t); } aceito => { root.confirmado(); } init => { self.focar(); } }
+        Campo { rotulo: "Altura"; valor: Est.r-h; editado(t) => { Est.redim("h", t); } aceito => { root.confirmado(); } }
+    }
+    Marca { texto: "Manter a proporção"; marcado: Est.r-prop; mudou(v) => { Est.redim("prop", v ? "1" : "0"); } }
+    MkSelecao { rotulo: "Formato"; opcoes: Est.r-formatos; atual: Est.r-formato; escolhido(i, t) => { Est.redim("formato", i); } }
+    if Est.r-formato == 0: Deslize { nome: "Qualidade"; minimo: 10; maximo: 100; valor: Est.r-qualidade; padrao: 92; mudou(v, fim) => { Est.redim("qualidade", v); } }
+    Nota { text: Est.r-saida; }
+    if Est.d-erro != "": MkNota { tipo: "err"; titulo: Est.d-erro; }
+}
+
+component Imprimir inherits MkDialogo {
+    aberto: true;
+    titulo: "Imprimir";
+    confirmar: "Escolher impressora…";
+    init => { self.focar(); }
+    confirmado => { Est.d-ok(""); }
+    cancelado => { Est.comando("fechar-dialogo"); }
+    HorizontalLayout {
+        alignment: center;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: Est.i-paisagem ? 212px : 150px;
+                height: Est.i-paisagem ? 150px : 212px;
+                background: white; // mk-ok: folha de papel
+                accessible-role: image;
+                accessible-label: "Como a foto fica na folha";
+                Image { x: Est.i-x * parent.width; y: Est.i-y * parent.height; width: Est.i-w * parent.width; height: Est.i-h * parent.height; source: Est.i-foto; image-fit: fill; }
+                Rectangle { border-width: 1px; border-color: #00000055; } // mk-ok: borda da folha, para aparecer no tema claro
+            }
+        }
+    }
+    Segmento { opcoes: [{ icone: "", texto: "Em pé" }, { icone: "", texto: "Deitada" }]; atual: Est.i-paisagem ? 1 : 0; escolhido(i) => { Est.comando("i-paisagem:" + i); } }
+    Segmento { opcoes: [{ icone: "", texto: "Sem margem" }, { icone: "", texto: "Normal" }, { icone: "", texto: "Larga" }]; atual: Est.i-margem; escolhido(i) => { Est.comando("i-margem:" + i); } }
+}
+
+component Fundo inherits MkDialogo {
+    aberto: true;
+    titulo: "Usar como tela de fundo?";
+    texto: "“" + Est.nome + "” vai para a área de trabalho no lugar da imagem de agora.";
+    confirmar: "Usar esta foto";
+    init => { self.focar(); }
+    confirmado => { Est.d-ok(""); }
+    cancelado => { Est.comando("fechar-dialogo"); }
+    Segmento { opcoes: [{ icone: "", texto: "Preencher" }, { icone: "", texto: "Ajustar" }, { icone: "", texto: "Centralizar" }]; atual: Est.fundo-modo; escolhido(i) => { Est.comando("fundo-modo:" + i); } }
+}
+
+export component Dialogos inherits Rectangle {
+    if Est.dialogo == "confirma": Confirma { }
+    if Est.dialogo == "renomear": Renomear { }
+    if Est.dialogo == "redim": Redim { }
+    if Est.dialogo == "imprimir": Imprimir { }
+    if Est.dialogo == "fundo": Fundo { }
+}

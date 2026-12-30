@@ -1,0 +1,12 @@
+# Compilação
+/target/
+
+# Modelo de fala (190 MB): passa do limite de 100 MB do GitHub. Veja o README.
+/assets/modelos/*.bin
+
+# Segredos e certificados
+.env
+*.pfx
+*.p12
+*.pem
+*.key

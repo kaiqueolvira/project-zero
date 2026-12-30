@@ -1,0 +1,2071 @@
+// Bloco de Notas no Maktub: janela de vidro grosso sobre o fundo vivo, abas de documento com o
+// traço que desliza, editor num painel sólido e barra de status estilo vim.
+// Movimento reduzido (o prefers-reduced-motion do sistema): Mk.mola e Mk.fluido viram 150 ms.
+import {
+    Mk, MkPaleta, MkTom, Ph, G2, MkAnel, MkJanela, MkPainel, MkSolido, MkVidro, MkIcone, MkTitulo,
+    MkLegenda, MkMono, MkKbd, MkCarregando, MkBotao, MkAbas, MkGrupo, MkRolagem, MkCampo, MkSelecao,
+    MkSwitch, MkDialogo, MkTema, MkOpcao, MkSegmento, MkToast
+} from "mk.slint";
+export { Mk, MkPaleta, MkTom, Ph }
+
+export struct TabInfo {
+    title: string,
+    modified: bool,
+}
+
+// Pedaço de texto com um estilo só, já medido pelo editor (px dentro da folha).
+export struct Trecho {
+    x: length, y: length, w: length, h: length,
+    texto: string,
+    tam: length,
+    peso: int,
+    italico: bool,
+    mono: bool,
+    icone: bool,
+    sublinha: bool,
+    cor: int, // 0 texto, 1 suave, 2 link, 3 principal
+}
+
+// Retângulo atrás do texto: 0 seleção, 1 código, 2 citação, 3 grade, 4 risco, 5 achado, 6 cabeçalho.
+export struct Faixa {
+    x: length, y: length, w: length, h: length,
+    tipo: int,
+}
+
+// Sublinhado ondulado da ortografia.
+export struct Onda {
+    x: length, y: length, w: length,
+    desenho: string,
+}
+
+// Item de menu: ícone, rótulo, atalho em kbd, desativado, marcado (alternar), abre submenu,
+// e `separar` desenha a linha de separação antes dele.
+export struct ItemMenu {
+    id: string,
+    icone: string,
+    texto: string,
+    atalho: string,
+    ativo: bool,
+    marcado: bool,
+    sub: bool,
+    separar: bool,
+}
+
+// Curva da mola do Maktub, usada em tudo que se toca.
+// cubic-bezier(.34, 1.2, .64, 1) em Mk.mola (420 ms; 150 ms com movimento reduzido).
+
+// Entra saltando: o conteúdo nasce 8 px abaixo e transparente e sobe com a mola.
+component Entrada inherits Rectangle {
+    property <bool> pronto: false;
+    init => { self.pronto = true; }
+    Rectangle {
+        y: root.pronto || Mk.sem-movimento ? 0px : 8px;
+        opacity: root.pronto ? 1 : 0;
+        animate y { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+        animate opacity { duration: Mk.rapido; }
+        @children
+    }
+}
+
+// Linha de menu (como o item do Prompt): 36 de altura, padding 0/10, vão 10, ícone 18, rótulo 15,
+// atalho em kbd. Hover texto a 7%; marcado = ícone cheio + negrito + visto.
+component LinhaMenu inherits Rectangle {
+    in property <ItemMenu> item;
+    in property <bool> realce;
+    callback ativado();
+    height: 36px;
+    opacity: item.ativo ? 1 : 0.45;
+    accessible-role: AccessibleRole.button;
+    accessible-label: item.texto;
+    accessible-enabled: item.ativo;
+    accessible-checked: item.marcado;
+    accessible-action-default => { if root.item.ativo { root.ativado(); } }
+    G2 {
+        raio: Mk.r-s;
+        fill: root.item.ativo && (t.has-hover || root.realce) ? Mk.ink.with-alpha(0.07) : transparent;
+        animate fill { duration: Mk.rapido; }
+    }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 8px;
+        spacing: 10px;
+        MkIcone { nome: root.item.icone; peso: root.item.marcado ? 2 : 0; width: 18px; }
+        Text {
+            text: root.item.texto;
+            font-size: 15px;
+            font-weight: root.item.marcado ? 700 : 400;
+            color: Mk.ink;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        if root.item.marcado: MkIcone { nome: Ph.check; peso: 1; width: 18px; }
+        if root.item.atalho != "": VerticalLayout { alignment: center; MkKbd { texto: root.item.atalho; } }
+        if root.item.sub: MkIcone { nome: Ph.caret-right; peso: 1; font-size: 14px; color: Mk.mute; width: 18px; }
+    }
+    t := TouchArea {
+        enabled: root.item.ativo;
+        clicked => { root.ativado(); }
+    }
+}
+
+// Lista de um menu: padding 6, vão 2; Cima/Baixo/Enter pelo teclado (o Esc fecha o popup).
+component MenuLista inherits Rectangle {
+    in property <[ItemMenu]> itens;
+    // Comando e posição (y) da linha escolhida: a posição serve para abrir o submenu ao lado.
+    callback ativado(string, length);
+    function vai(i: int, y: length) { root.ativado(root.itens[i].id, y); }
+    property <int> realce: -1;
+    width: 300px;
+    height: l.preferred-height;
+    fs := FocusScope {
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if (e.text == Key.DownArrow) { root.realce = min(root.itens.length - 1, root.realce + 1); return accept; }
+            if (e.text == Key.UpArrow) { root.realce = max(0, root.realce - 1); return accept; }
+            if ((e.text == Key.Return || e.text == " " || e.text == Key.RightArrow) && root.realce >= 0) {
+                if (root.itens[root.realce].ativo && (e.text != Key.RightArrow || root.itens[root.realce].sub)) {
+                    root.vai(root.realce, 6px + root.realce * 38px);
+                }
+                return accept;
+            }
+            reject
+        }
+        l := VerticalLayout {
+            padding: 6px;
+            spacing: 2px;
+            for it[i] in root.itens: VerticalLayout {
+                if it.separar: Rectangle {
+                    height: 8px;
+                    Rectangle { x: 6px; width: parent.width - 12px; height: 1px; background: Mk.line; }
+                }
+                linha := LinhaMenu {
+                    item: it;
+                    realce: i == root.realce;
+                    ativado => { root.vai(i, parent.y + self.y); }
+                }
+            }
+        }
+    }
+}
+
+// Popup de menu em vidro regular (canto 12), que abre saltando com a mola.
+component CaixaMenu inherits Rectangle {
+    width: 300px;
+    Entrada {
+        MkVidro {
+            espessura: 1;
+            raio: Mk.r-l;
+            @children
+        }
+    }
+}
+
+// Botão de fechar dentro da aba: ícone 14 na cor do rótulo; no hover, fundo texto a 9% e anel.
+component FecharAba inherits Rectangle {
+    in property <color> cor;
+    in property <bool> modificado;
+    callback clicked();
+    width: 30px;
+    height: 30px;
+    out property <bool> hover: t.has-hover;
+    accessible-role: button;
+    accessible-label: "Fechar guia";
+    accessible-action-default => { root.clicked(); }
+    MkAnel { ligado: t.has-hover; cor: Mk.ink; raio: Mk.r-s; }
+    corpo := Rectangle {
+        width: t.pressed ? root.width * 0.96 : root.width;
+        height: t.pressed ? root.height * 0.96 : root.height;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        animate width, height { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+        G2 { raio: Mk.r-s; fill: t.has-hover ? Mk.ink.with-alpha(0.09) : transparent; animate fill { duration: Mk.rapido; } }
+        // Ponto de "não salvo" vira X ao passar o mouse, como no Windows 11.
+        if root.modificado && !t.has-hover: G2 {
+            width: 8px;
+            height: 8px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            raio: 4px;
+            fill: root.cor;
+        }
+        if !root.modificado || t.has-hover: MkIcone { nome: Ph.x; color: root.cor; }
+    }
+    t := TouchArea { clicked => { root.clicked(); } }
+}
+
+// Aba de documento (as Abas do Maktub): 40 de altura, padding 0/12, vão 6, rótulo 15 Medium suave;
+// a ativa fica na cor do texto, com ícone cheio e negrito. O traço desliza na faixa (ver App).
+component Tab inherits Rectangle {
+    in property <string> title;
+    in property <bool> modified;
+    in property <bool> selected;
+    callback clicked();
+    callback close();
+    callback menu(length, length);
+    // Arrastando: deslocamento do mouse desde o clique; `soltou` no fim.
+    callback puxou(length, length);
+    callback soltou();
+    property <bool> puxando;
+
+    property <color> cor: root.selected ? Mk.ink : Mk.mute;
+    height: 40px;
+    accessible-role: tab;
+    accessible-label: root.modified ? root.title + " (não salvo)" : root.title;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.clicked(); }
+
+    // O anel só aparece no foco do teclado (linhas de navegação não piscam anéis no hover).
+    MkAnel { ligado: f.has-focus; cor: Mk.ink; raio: Mk.r-s; }
+    touch := TouchArea {
+        mouse-cursor: root.puxando ? MouseCursor.grabbing : MouseCursor.pointer;
+        clicked => { if (!root.puxando) { root.clicked(); } }
+        moved => {
+            if (self.pressed && (root.puxando || abs(self.mouse-x - self.pressed-x) > 8px || abs(self.mouse-y - self.pressed-y) > 24px)) {
+                root.puxando = true;
+                root.puxou(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y);
+            }
+        }
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.up) {
+                root.menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+            if (e.kind == PointerEventKind.up && root.puxando) { root.soltou(); root.puxando = false; }
+            if (e.kind == PointerEventKind.cancel && root.puxando) { root.puxando = false; root.puxou(0px, 0px); }
+            if (e.button == PointerEventButton.middle && e.kind == PointerEventKind.up) {
+                root.close();
+            }
+        }
+    }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") { root.clicked(); return accept; }
+            reject
+        }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 4px;
+        spacing: 6px;
+        MkIcone { nome: Ph.file-text; peso: root.selected ? 2 : 0; width: 18px; color: root.cor; }
+        Text {
+            text: root.title;
+            font-size: 15px;
+            font-weight: root.selected ? 700 : 500;
+            color: root.cor;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        VerticalLayout {
+            alignment: center;
+            FecharAba {
+                cor: root.cor;
+                modificado: root.modified;
+                clicked => { root.close(); }
+            }
+        }
+    }
+}
+
+// Barra de localizar/substituir: popover em vidro regular (canto 12), campos sólidos de 44.
+component FindBar inherits Rectangle {
+    in-out property <string> query;
+    in-out property <string> replacement;
+    in-out property <bool> show-replace;
+    in-out property <bool> match-case;
+    in-out property <bool> inteira;
+    in-out property <bool> volta;
+    in property <string> status;
+    callback next();
+    callback prev();
+    callback replace-one();
+    callback replace-all();
+    callback close();
+    callback changed();
+
+    public function focus-query() { query-edit.focar(); query-edit.selecionar-tudo(); }
+
+    in property <length> max-w: 460px;
+    width: min(500px, root.max-w);
+    height: layout.preferred-height;
+
+    MkVidro { espessura: 1; raio: Mk.r-l; }
+    TouchArea { }
+
+    // Padding 4: os campos (canto 8) ficam com a curva paralela à da caixa (12 − 4).
+    layout := VerticalLayout {
+        padding: 4px;
+        spacing: 4px;
+        HorizontalLayout {
+            spacing: 4px;
+            VerticalLayout {
+                alignment: center;
+                MkBotao {
+                    tipo: "gh";
+                    tamanho: "p";
+                    icone: root.show-replace ? Ph.caret-down : Ph.caret-right;
+                    dica: "Mostrar substituir";
+                    clicked => { root.show-replace = !root.show-replace; }
+                }
+            }
+            FocusScope {
+                horizontal-stretch: 1;
+                focus-on-click: false;
+                capture-key-pressed(e) => {
+                    if (e.text == Key.Escape) { root.close(); return accept; }
+                    if (e.text == Key.Return && e.modifiers.shift) { root.prev(); return accept; }
+                    reject
+                }
+                query-edit := MkCampo {
+                    icone: Ph.magnifying-glass;
+                    dica-vazio: "Localizar";
+                    texto <=> root.query;
+                    editado => { root.changed(); }
+                    aceito => { root.next(); }
+                }
+            }
+            VerticalLayout { alignment: center; MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.arrow-up; dica: "Anterior (Shift+F3)"; clicked => { root.prev(); } } }
+            VerticalLayout { alignment: center; MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.arrow-down; dica: "Próximo (F3)"; clicked => { root.next(); } } }
+            VerticalLayout {
+                alignment: center;
+                MkBotao {
+                    tipo: root.match-case ? "sec" : "gh";
+                    tamanho: "p";
+                    icone: Ph.text-aa;
+                    ligado: root.match-case;
+                    dica: "Diferenciar maiúsculas e minúsculas";
+                    clicked => { root.match-case = !root.match-case; root.changed(); }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                MkBotao {
+                    tipo: root.inteira ? "sec" : "gh";
+                    tamanho: "p";
+                    icone: Ph.text-t;
+                    ligado: root.inteira;
+                    dica: "Só palavras inteiras";
+                    clicked => { root.inteira = !root.inteira; root.changed(); }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                MkBotao {
+                    tipo: root.volta ? "sec" : "gh";
+                    tamanho: "p";
+                    icone: Ph.arrows-counter-clockwise;
+                    ligado: root.volta;
+                    dica: "Voltar ao início quando chegar ao fim";
+                    clicked => { root.volta = !root.volta; root.changed(); }
+                }
+            }
+            VerticalLayout { alignment: center; MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.x; dica: "Fechar"; clicked => { root.close(); } } }
+        }
+        if root.show-replace: HorizontalLayout {
+            padding-left: 34px;
+            spacing: 8px;
+            FocusScope {
+                horizontal-stretch: 1;
+                focus-on-click: false;
+                capture-key-pressed(e) => {
+                    if (e.text == Key.Escape) { root.close(); return accept; }
+                    reject
+                }
+                MkCampo {
+                    icone: Ph.swap;
+                    dica-vazio: "Substituir";
+                    texto <=> root.replacement;
+                    aceito => { root.replace-one(); }
+                }
+            }
+            VerticalLayout { alignment: center; MkBotao { tipo: "sec"; tamanho: "p"; texto: "Substituir"; clicked => { root.replace-one(); } } }
+            VerticalLayout { alignment: center; MkBotao { tipo: "sec"; tamanho: "p"; texto: "Substituir tudo"; clicked => { root.replace-all(); } } }
+        }
+        if root.status != "": HorizontalLayout {
+            padding-right: 8px;
+            padding-bottom: 4px;
+            MkMono {
+                text: root.status;
+                font-size: 13px;
+                color: Mk.mute;
+                horizontal-alignment: right;
+                height: 16px;
+            }
+        }
+    }
+}
+
+// Linha de configuração (medidas do item de lista): mínimo 44, padding 8/10, vão 12, ícone 20,
+// texto 15 e subtítulo 13 suave; o controle fica à direita.
+component SettingRow inherits Rectangle {
+    in property <string> glyph;
+    in property <string> label;
+    in property <string> description;
+    min-height: max(44px, l.preferred-height);
+    l := HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 12px;
+        MkIcone { nome: root.glyph; font-size: 20px; width: 20px; }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: root.label; font-size: 15px; color: Mk.ink; wrap: word-wrap; }
+            if root.description != "": Text { text: root.description; font-size: 13px; color: Mk.mute; wrap: word-wrap; }
+        }
+        @children
+    }
+}
+
+// Lista sólida: padding 6, canto 12, vão 2, borda na linha.
+component Lista inherits MkSolido {
+    raio: Mk.r-l;
+    height: l.preferred-height;
+    l := VerticalLayout {
+        padding: 6px;
+        spacing: 2px;
+        @children
+    }
+}
+
+export struct TipoOrto {
+    nome: string,
+    ligado: bool,
+}
+
+// Controle à direita de uma linha de configuração.
+component Direita inherits VerticalLayout {
+    alignment: center;
+    horizontal-stretch: 0;
+    @children
+}
+
+component Settings inherits Rectangle {
+    in-out property <bool> word-wrap;
+    in-out property <bool> status-bar;
+    in property <[string]> familias;
+    in property <int> familia;
+    in property <string> font-family;
+    in property <[string]> tamanhos;
+    in property <int> tamanho;
+    in-out property <float> font-size;
+    in-out property <int> estilo;
+    in-out property <bool> formatacao;
+    in-out property <bool> em-janela;
+    in-out property <bool> continua;
+    in-out property <bool> recentes;
+    in-out property <bool> orto;
+    in-out property <bool> orto-auto;
+    in-out property <bool> orto-pt;
+    in-out property <bool> orto-en;
+    in property <bool> tem-pt;
+    in property <bool> tem-en;
+    in property <[TipoOrto]> tipos;
+    in-out property <int> pagina: 0;
+    callback back();
+    callback mudou();
+    callback escolheu-familia(int);
+    callback tipo(int, bool);
+    // Janela estreita: o controle passa para baixo do texto.
+    property <bool> estreita: root.width < 560px;
+
+    TouchArea { }
+    VerticalLayout {
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 24px;
+            padding-top: 16px;
+            padding-bottom: 8px;
+            spacing: 8px;
+            VerticalLayout { alignment: center; MkBotao { tipo: "gh"; icone: Ph.arrow-left; dica: "Voltar"; clicked => { root.back(); } } }
+            MkTitulo { text: "Configurações"; vertical-alignment: center; }
+        }
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            alignment: start;
+            MkAbas {
+                width: min(400px, root.width - 32px);
+                opcoes: [{ icone: Ph.sliders-horizontal, texto: "Editor" }, { icone: Ph.check-fat, texto: "Ortografia" }, { icone: Ph.palette, texto: "Tema" }];
+                atual <=> root.pagina;
+            }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            if root.pagina == 2: Entrada { MkTema { } }
+            if root.pagina == 1: Entrada {
+                MkRolagem {
+                    VerticalLayout {
+                        width: parent.width;
+                        padding: root.estreita ? 12px : 24px;
+                        padding-top: 12px;
+                        spacing: 4px;
+                        alignment: start;
+                        MkGrupo { texto: "Verificador do Windows"; }
+                        Lista {
+                            SettingRow {
+                                glyph: Ph.check-fat;
+                                label: "Verificar ortografia";
+                                description: "Usa o verificador que já vem no Windows. Tudo acontece neste computador.";
+                                Direita { MkSwitch { ligado <=> root.orto; mudou => { root.mudou(); } } }
+                            }
+                            SettingRow {
+                                glyph: Ph.text-aa;
+                                label: "Correção automática";
+                                description: "Corrige só acento esquecido e letras vizinhas trocadas, ao terminar a palavra. Ctrl+Z desfaz.";
+                                Direita { MkSwitch { ligado <=> root.orto-auto; enabled: root.orto; mudou => { root.mudou(); } } }
+                            }
+                        }
+                        MkGrupo { texto: "Idiomas"; }
+                        Lista {
+                            SettingRow {
+                                glyph: Ph.translate;
+                                label: "Português (Brasil)";
+                                description: root.tem-pt ? "" : "O Windows não tem este verificador instalado.";
+                                Direita { MkSwitch { ligado <=> root.orto-pt; enabled: root.orto && root.tem-pt; mudou => { root.mudou(); } } }
+                            }
+                            SettingRow {
+                                glyph: Ph.translate;
+                                label: "Inglês (Estados Unidos)";
+                                description: root.tem-en ? "" : "O Windows não tem este verificador instalado.";
+                                Direita { MkSwitch { ligado <=> root.orto-en; enabled: root.orto && root.tem-en; mudou => { root.mudou(); } } }
+                            }
+                        }
+                        MkGrupo { texto: "Tipos de arquivo"; }
+                        Lista {
+                            for t[i] in root.tipos: SettingRow {
+                                glyph: Ph.file-text;
+                                label: t.nome;
+                                Direita { MkSwitch { ligado: t.ligado; enabled: root.orto; mudou(v) => { root.tipo(i, v); } } }
+                            }
+                        }
+                    }
+                }
+            }
+            if root.pagina == 0: Entrada {
+                MkRolagem {
+                    VerticalLayout {
+                        width: parent.width;
+                        padding: root.estreita ? 12px : 24px;
+                        padding-top: 12px;
+                        spacing: 4px;
+                        alignment: start;
+                        MkGrupo { texto: "Fonte"; }
+                        Lista {
+                            SettingRow {
+                                glyph: Ph.text-aa;
+                                label: "Família";
+                                Direita {
+                                    MkSelecao {
+                                        width: root.estreita ? 200px : 280px;
+                                        opcoes: root.familias;
+                                        atual: root.familia;
+                                        escolhido(i, v) => { root.escolheu-familia(i); }
+                                    }
+                                }
+                            }
+                            SettingRow {
+                                glyph: Ph.text-b;
+                                label: "Estilo";
+                                Direita {
+                                    MkSelecao {
+                                        width: root.estreita ? 200px : 280px;
+                                        opcoes: ["Regular", "Itálico", "Negrito", "Negrito e itálico"];
+                                        atual: root.estilo;
+                                        escolhido(i, v) => { root.estilo = i; root.mudou(); }
+                                    }
+                                }
+                            }
+                            SettingRow {
+                                glyph: Ph.text-t;
+                                label: "Tamanho";
+                                Direita {
+                                    MkSelecao {
+                                        width: 110px;
+                                        opcoes: root.tamanhos;
+                                        atual: root.tamanho;
+                                        escolhido(i, v) => { root.font-size = v.to-float(); root.mudou(); }
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                height: max(64px, amostra.preferred-height + 24px);
+                                clip: true;
+                                amostra := Text {
+                                    x: 10px;
+                                    width: parent.width - 20px;
+                                    text: "O texto vai aparecer assim: ação, 0123, Il1.";
+                                    font-family: root.font-family; // mk-ok: a fonte que a pessoa escolheu
+                                    font-size: root.font-size * 1.3333px;
+                                    font-weight: root.estilo >= 2 ? 700 : 400;
+                                    font-italic: root.estilo == 1 || root.estilo == 3;
+                                    color: Mk.ink;
+                                    wrap: TextWrap.word-wrap;
+                                }
+                            }
+                        }
+                        MkGrupo { texto: "Editor"; }
+                        Lista {
+                            SettingRow {
+                                glyph: Ph.text-align-left;
+                                label: "Quebra automática de linha";
+                                description: "Ajusta o texto à largura da janela";
+                                Direita { MkSwitch { ligado <=> root.word-wrap; mudou => { root.mudou(); } } }
+                            }
+                            SettingRow {
+                                glyph: Ph.markdown-logo;
+                                label: "Formatação";
+                                description: "Negrito, títulos, listas, links e tabelas, gravados como Markdown";
+                                Direita { MkSwitch { ligado <=> root.formatacao; mudou => { root.mudou(); } } }
+                            }
+                            SettingRow {
+                                glyph: Ph.rows;
+                                label: "Barra de status";
+                                Direita { MkSwitch { ligado <=> root.status-bar; mudou => { root.mudou(); } } }
+                            }
+                        }
+                        MkGrupo { texto: "Ao abrir"; }
+                        Lista {
+                            SettingRow {
+                                glyph: Ph.folder-open;
+                                label: "Abrir arquivos";
+                                Direita {
+                                    MkSelecao {
+                                        width: root.estreita ? 200px : 280px;
+                                        opcoes: ["Em uma nova guia", "Em uma nova janela"];
+                                        atual: root.em-janela ? 1 : 0;
+                                        escolhido(i, v) => { root.em-janela = i == 1; root.mudou(); }
+                                    }
+                                }
+                            }
+                            SettingRow {
+                                glyph: Ph.clock-counter-clockwise;
+                                label: "Quando o app inicia";
+                                Direita {
+                                    MkSelecao {
+                                        width: root.estreita ? 200px : 280px;
+                                        opcoes: ["Continuar de onde parei", "Começar em branco"];
+                                        atual: root.continua ? 0 : 1;
+                                        escolhido(i, v) => { root.continua = i == 0; root.mudou(); }
+                                    }
+                                }
+                            }
+                            SettingRow {
+                                glyph: Ph.files;
+                                label: "Arquivos recentes";
+                                description: "Guardar a lista no menu Arquivo. Desligar apaga a lista.";
+                                Direita { MkSwitch { ligado <=> root.recentes; mudou => { root.mudou(); } } }
+                            }
+                        }
+                        MkGrupo { texto: "Sobre"; }
+                        Lista {
+                            SettingRow {
+                                glyph: Ph.info;
+                                label: "Bloco de Notas Limpo";
+                                description: "Versão 0.2 · Feito em Rust · Sem telemetria, sem conexões de rede e sem IA. Seus arquivos nunca saem deste computador.";
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Diálogo "Ir para a linha" (Ctrl+G), como o do Bloco de Notas.
+component GoToDialog inherits MkDialogo {
+    focar-ao-abrir: false;
+    in property <string> error;
+    in property <int> line-count;
+    in-out property <string> value;
+    callback accepted(string);
+    callback cancel();
+
+    public function focus-input() { input.focar(); input.selecionar-tudo(); }
+
+    titulo: "Ir para a linha";
+    texto: "Número da linha (1 a " + root.line-count + "):";
+    confirmar: "Ir para";
+    cancelar: "Cancelar";
+    confirmado => { root.accepted(input.texto); }
+    cancelado => { root.cancel(); }
+
+    FocusScope {
+        focus-on-click: false;
+        capture-key-pressed(e) => {
+            if (e.text == Key.Escape) { root.cancel(); return accept; }
+            reject
+        }
+        input := MkCampo {
+            icone: Ph.list-numbers;
+            texto <=> root.value;
+            erro: root.error;
+            aceito(t) => { root.accepted(t); }
+        }
+    }
+}
+
+// Barras de rolagem finas de vidro (6 px, puxador texto a 28%, 50% no hover, trilho invisível)
+// para o editor, que rola nos dois sentidos.
+component BarraRolagem inherits Rectangle {
+    in property <bool> horizontal;
+    in property <length> total;     // tamanho do conteúdo
+    in property <length> visivel;   // tamanho da área visível
+    in-out property <length> pos;   // content-x/y do Flickable (0 ou negativo)
+    callback moveu();
+    property <bool> rola: root.total > root.visivel + 1px;
+    property <length> trilho: root.horizontal ? root.width : root.height;
+    property <length> puxador: rola ? max(24px, root.trilho * root.visivel / root.total) : 0px;
+    property <length> inicio: rola ? -root.pos * (root.trilho - root.puxador) / (root.total - root.visivel) : 0px;
+    visible: rola;
+    Rectangle {
+        x: root.horizontal ? root.inicio : 1px;
+        y: root.horizontal ? 1px : root.inicio;
+        width: root.horizontal ? root.puxador : 6px;
+        height: root.horizontal ? 6px : root.puxador;
+        border-radius: 3px;
+        background: Mk.ink.with-alpha(arraste.has-hover || arraste.pressed ? 0.5 : 0.28);
+        animate background { duration: Mk.rapido; }
+        arraste := TouchArea {
+            property <length> comeco;
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.down { self.comeco = root.pos; }
+            }
+            moved => {
+                if self.pressed {
+                    root.pos = clamp(self.comeco - ((root.horizontal ? self.mouse-x - self.pressed-x : self.mouse-y - self.pressed-y))
+                        * (root.total - root.visivel) / (root.trilho - root.puxador), root.visivel - root.total, 0px);
+                    root.moveu();
+                }
+            }
+        }
+    }
+}
+
+// A folha do editor: só pinta o que o Rust mediu (texto, seleção, ortografia) e devolve teclas,
+// digitação e mouse. O campo de texto escondido no cursor recebe a digitação, os acentos e o IME.
+component Folha inherits Rectangle {
+    in property <[Trecho]> trechos;
+    in property <[Faixa]> faixas;
+    in property <[Onda]> ondas;
+    in property <length> cur-x;
+    in property <length> cur-y;
+    in property <length> cur-h;
+    in property <length> total-w;
+    in property <length> total-h;
+    in-out property <length> rola-x;
+    in-out property <length> rola-y;
+    in property <string> fonte;
+    in property <string> linha;
+    in property <bool> ativo: true;
+    in property <bool> mao;
+    out property <bool> tem-foco: ti.has-focus;
+    callback tecla(string, bool, bool, bool) -> bool;
+    callback digitou(string);
+    callback ponteiro(int, int, length, length, bool, bool);
+    callback roda(length, length, bool);
+    callback rolou();
+    callback area(length, length);
+    clip: true;
+    forward-focus: ti;
+    public function focar() { ti.focus(); }
+
+    property <bool> pisca: true;
+    changed cur-x => { root.pisca = true; }
+    changed cur-y => { root.pisca = true; }
+    changed width => { root.area(self.width, self.height); }
+    changed height => { root.area(self.width, self.height); }
+    init => { root.area(self.width, self.height); }
+    Timer {
+        interval: 530ms;
+        running: ti.has-focus && !Mk.sem-movimento;
+        triggered => { root.pisca = !root.pisca; }
+    }
+
+    for f in root.faixas: Rectangle {
+        x: f.x;
+        y: f.y;
+        width: f.w;
+        height: f.h;
+        border-radius: f.tipo == 5 ? 3px : 0px;
+        background: f.tipo == 0 ? Mk.accent.with-alpha(0.35)
+            : f.tipo == 1 ? Mk.ink.with-alpha(0.06)
+            : f.tipo == 2 ? Mk.accent
+            : f.tipo == 3 ? Mk.ink.with-alpha(0.22)
+            : f.tipo == 4 ? Mk.ink
+            : f.tipo == 5 ? Mk.warn.with-alpha(0.30)
+            : Mk.ink.with-alpha(0.05);
+    }
+    for o in root.ondas: Path {
+        x: o.x;
+        y: o.y;
+        width: o.w;
+        height: 4px;
+        viewbox-width: o.w / 1px;
+        viewbox-height: 4;
+        commands: o.desenho;
+        stroke: Mk.err;
+        stroke-width: 1.2px;
+    }
+    for t in root.trechos: Text {
+        x: t.x;
+        y: t.y;
+        width: t.w + 6px;
+        height: t.h;
+        text: t.texto;
+        font-family: t.icone ? Mk.icone : t.mono ? Mk.mono : root.fonte; // mk-ok: a fonte que a pessoa escolheu
+        font-size: t.tam;
+        font-weight: t.peso;
+        font-italic: t.italico;
+        color: t.cor == 0 ? Mk.ink : t.cor == 1 ? Mk.mute : t.cor == 2 ? Mk.acc-ink : Mk.accent;
+        horizontal-alignment: left;
+        wrap: no-wrap;
+        if t.sublinha: Rectangle {
+            y: parent.height * 0.88;
+            width: t.w;
+            height: max(1px, t.tam / 15);
+            background: parent.color;
+        }
+    }
+    if ti.has-focus && root.pisca && root.ativo: Rectangle {
+        x: root.cur-x - 1px;
+        y: root.cur-y;
+        width: 2px;
+        height: root.cur-h;
+        background: Mk.ink;
+    }
+
+    toque := TouchArea {
+        mouse-cursor: root.mao ? MouseCursor.pointer : MouseCursor.text;
+        moved => { root.ponteiro(2, 0, self.mouse-x, self.mouse-y, false, false); }
+        changed has-hover => { if !self.has-hover { root.ponteiro(3, 0, 0px, 0px, false, false); } }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.move) { if (!self.pressed) { root.ponteiro(3, 0, self.mouse-x, self.mouse-y, e.modifiers.shift, e.modifiers.control); } return; }
+            if (e.kind == PointerEventKind.down) { ti.focus(); }
+            root.ponteiro(e.kind == PointerEventKind.down ? 0 : 1,
+                e.button == PointerEventButton.left ? 0 : e.button == PointerEventButton.right ? 1 : 2,
+                self.mouse-x, self.mouse-y, e.modifiers.shift, e.modifiers.control);
+        }
+        scroll-event(e) => {
+            root.roda(e.modifiers.shift && e.delta-x == 0px ? e.delta-y : e.delta-x, e.modifiers.shift && e.delta-x == 0px ? 0px : e.delta-y, e.modifiers.control);
+            accept
+        }
+    }
+
+    ti := TextInput {
+        x: root.cur-x;
+        y: root.cur-y;
+        width: 2px;
+        height: max(1px, root.cur-h);
+        enabled: root.ativo;
+        single-line: false;
+        text-cursor-width: 0px;
+        color: transparent;
+        font-size: max(6px, root.cur-h * 0.7);
+        accessible-role: text-input;
+        accessible-label: "Editor de texto";
+        accessible-value: root.linha;
+        key-pressed(e) => {
+            root.pisca = true;
+            root.tecla(e.text, e.modifiers.control, e.modifiers.shift, e.modifiers.alt) ? accept : reject
+        }
+        edited => {
+            let t = self.text;
+            self.text = "";
+            if (t != "") { root.digitou(t); }
+        }
+    }
+
+    BarraRolagem {
+        x: root.width - 8px;
+        y: 0;
+        width: 8px;
+        height: root.height - 8px;
+        total: root.total-h;
+        visivel: root.height;
+        pos <=> root.rola-y;
+        moveu => { root.rolou(); }
+    }
+    BarraRolagem {
+        horizontal: true;
+        x: 0;
+        y: root.height - 8px;
+        width: root.width - 8px;
+        height: 8px;
+        total: root.total-w;
+        visivel: root.width;
+        pos <=> root.rola-x;
+        moveu => { root.rolou(); }
+    }
+}
+
+// Item da barra de status que dá para clicar.
+component ItemStatus inherits Rectangle {
+    in property <string> texto;
+    in property <string> dica;
+    in property <bool> cheio;
+    callback clicked();
+    width: l.preferred-width + (root.cheio ? 14px : 8px);
+    accessible-role: button;
+    accessible-label: root.dica == "" ? root.texto : root.dica + ": " + root.texto;
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        border-radius: 3px;
+        background: t.has-hover || f.has-focus ? Mk.ink.with-alpha(0.14) : root.cheio ? Mk.ink.with-alpha(0.08) : transparent;
+        animate background { duration: Mk.rapido; }
+    }
+    l := MkMono { text: root.texto; font-size: 12px; color: root.cheio || t.has-hover ? Mk.ink : Mk.mute; vertical-alignment: center; horizontal-alignment: center; }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") { root.clicked(); return accept; }
+            reject
+        }
+    }
+    @children
+}
+
+component Risco inherits MkMono { text: "│"; font-size: 12px; color: Mk.mute; vertical-alignment: center; }
+
+// Barra de status estilo vim (as medidas da MkBarraStatus), com campos clicáveis.
+component BarraStatus inherits Rectangle {
+    in property <string> modo;
+    in property <string> nome;
+    in property <string> estado;
+    in property <bool> aviso;
+    in property <string> cursor;
+    in property <string> conta;
+    in property <string> visao;
+    in property <string> fim-linha;
+    in property <string> codificacao;
+    in property <int> zoom;
+    in property <bool> no-disco;
+    callback faz(string);
+    callback fechou();
+    height: 26px;
+    background: Mk.ink.with-alpha(0.04);
+    Rectangle { y: 0; height: 1px; background: Mk.line; }
+    HorizontalLayout {
+        padding: 3px;
+        padding-left: 4px;
+        padding-right: 4px;
+        spacing: 4px;
+        Rectangle {
+            width: m.preferred-width + 14px;
+            border-radius: 3px;
+            background: Mk.accent;
+            m := MkMono { text: root.modo; font-size: 12px; font-weight: 500; color: Mk.on-accent; vertical-alignment: center; horizontal-alignment: center; }
+        }
+        if root.width >= 520px: Rectangle {
+            max-width: c.preferred-width + 14px;
+            min-width: min(c.preferred-width + 14px, 48px);
+            horizontal-stretch: 100;
+            border-radius: 3px;
+            background: Mk.ink.with-alpha(0.08);
+            c := MkMono { width: parent.width - 14px; text: root.nome; font-size: 12px; color: Mk.ink; vertical-alignment: center; horizontal-alignment: center; overflow: elide; }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        if root.estado != "" && root.width >= 700px: MkMono {
+            text: "● " + root.estado;
+            font-size: 12px;
+            color: root.aviso ? Mk.warn-ink : Mk.ok-ink;
+            vertical-alignment: center;
+        }
+        ItemStatus { texto: root.cursor; dica: "Ir para a linha"; clicked => { root.faz("ir-para"); } }
+        if root.width >= 860px: Risco { }
+        if root.width >= 860px: MkMono { text: root.conta; font-size: 12px; color: Mk.mute; vertical-alignment: center; }
+        if root.visao != "": Risco { }
+        if root.visao != "": ItemStatus { texto: root.visao; dica: "Trocar entre visão formatada e sintaxe"; clicked => { root.faz("visao"); } }
+        Risco { }
+        ItemStatus {
+            texto: root.width >= 640px ? root.fim-linha : root.fim-linha == "Windows (CRLF)" ? "CRLF" : root.fim-linha == "Unix (LF)" ? "LF" : "CR";
+            dica: "Fim de linha";
+            clicked => { p-fim.show(); }
+            p-fim := PopupWindow {
+                x: parent.width - 260px;
+                y: -l-fim.height - 8px;
+                width: 260px;
+                height: l-fim.height;
+                close-policy: close-on-click-outside;
+                CaixaMenu {
+                    width: 260px;
+                    height: l-fim.height;
+                    l-fim := MenuLista {
+                        width: 260px;
+                        itens: [
+                            { id: "fim-0", icone: Ph.arrow-elbow-down-left, texto: "Windows (CRLF)", ativo: true, marcado: root.fim-linha == "Windows (CRLF)" },
+                            { id: "fim-1", icone: Ph.arrow-elbow-down-left, texto: "Unix (LF)", ativo: true, marcado: root.fim-linha == "Unix (LF)" },
+                            { id: "fim-2", icone: Ph.arrow-elbow-down-left, texto: "Macintosh (CR)", ativo: true, marcado: root.fim-linha == "Macintosh (CR)" },
+                        ];
+                        ativado(id) => { p-fim.close(); root.faz(id); root.fechou(); }
+                    }
+                }
+            }
+        }
+        Risco { }
+        ItemStatus {
+            texto: root.codificacao;
+            dica: "Codificação";
+            clicked => { p-cod.show(); }
+            p-cod := PopupWindow {
+                x: parent.width - 300px;
+                y: -l-cod.height - 8px;
+                width: 300px;
+                height: l-cod.height;
+                close-policy: close-on-click-outside;
+                CaixaMenu {
+                    height: l-cod.height;
+                    l-cod := MenuLista {
+                        itens: [
+                            { id: "cod-0", icone: Ph.floppy-disk, texto: "Salvar em ANSI", ativo: true, marcado: root.codificacao == "ANSI" },
+                            { id: "cod-1", icone: Ph.floppy-disk, texto: "Salvar em UTF-16 LE", ativo: true, marcado: root.codificacao == "UTF-16 LE" },
+                            { id: "cod-2", icone: Ph.floppy-disk, texto: "Salvar em UTF-16 BE", ativo: true, marcado: root.codificacao == "UTF-16 BE" },
+                            { id: "cod-3", icone: Ph.floppy-disk, texto: "Salvar em UTF-8", ativo: true, marcado: root.codificacao == "UTF-8" },
+                            { id: "cod-4", icone: Ph.floppy-disk, texto: "Salvar em UTF-8 com BOM", ativo: true, marcado: root.codificacao == "UTF-8 com BOM" },
+                            { id: "reabrir", icone: Ph.arrows-counter-clockwise, texto: "Reabrir com outra codificação...", ativo: root.no-disco, separar: true },
+                        ];
+                        ativado(id) => { p-cod.close(); root.faz(id); root.fechou(); }
+                    }
+                }
+            }
+        }
+        ItemStatus { cheio: true; texto: root.zoom + "%"; dica: "Restaurar o zoom"; clicked => { root.faz("zoom-0"); } }
+    }
+}
+
+// Aviso no alto do editor (arquivo mudado por fora, arquivo sumido), com até duas ações.
+component Aviso inherits Rectangle {
+    in property <string> texto;
+    in property <string> a;
+    in property <string> b;
+    callback escolheu(int);
+    height: l.preferred-height;
+    accessible-role: groupbox;
+    accessible-label: root.texto;
+    G2 { raio: Mk.r-m; fill: Mk.warn.with-alpha(0.12); }
+    G2 { raio: Mk.r-m; traco: 1px; fill: transparent; stroke: Mk.warn.with-alpha(0.5); }
+    l := HorizontalLayout {
+        padding: 6px;
+        padding-left: 12px;
+        spacing: 8px;
+        MkIcone { nome: Ph.warning; peso: 1; color: Mk.warn-ink; width: 20px; }
+        Text { text: root.texto; font-size: 14px; color: Mk.ink; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; }
+        if root.a != "": VerticalLayout { alignment: center; MkBotao { tipo: "sec"; tamanho: "p"; texto: root.a; clicked => { root.escolheu(1); } } }
+        if root.b != "": VerticalLayout { alignment: center; MkBotao { tipo: "gh"; tamanho: "p"; texto: root.b; clicked => { root.escolheu(2); } } }
+    }
+}
+
+// Pergunta com até três respostas (1 confirma, 2 a do meio, 0 cancela).
+component Pergunta inherits MkDialogo {
+    in property <string> outra;
+    callback respondeu(int);
+    confirmado => { root.respondeu(1); }
+    cancelado => { root.respondeu(0); }
+    if root.outra != "": HorizontalLayout {
+        padding-top: 8px;
+        alignment: end;
+        MkBotao { tipo: "gh"; texto: root.outra; clicked => { root.respondeu(2); } }
+    }
+}
+
+// Inserir ou editar link.
+component LinkDialog inherits MkDialogo {
+    focar-ao-abrir: false;
+    in-out property <string> texto-link;
+    in-out property <string> url;
+    in property <string> erro;
+    callback aceitou(string, string);
+    callback fechar();
+    public function foca() { if (root.texto-link == "") { a.focar(); } else { b.focar(); b.selecionar-tudo(); } }
+    titulo: "Link";
+    confirmar: "Aplicar";
+    confirmado => { root.aceitou(a.texto, b.texto); }
+    cancelado => { root.fechar(); }
+    FocusScope {
+        focus-on-click: false;
+        capture-key-pressed(e) => {
+            if (e.text == Key.Escape) { root.fechar(); return accept; }
+            reject
+        }
+        VerticalLayout {
+            spacing: 8px;
+            a := MkCampo { rotulo: "Texto"; texto <=> root.texto-link; aceito => { b.focar(); } }
+            b := MkCampo { rotulo: "Endereço"; dica-vazio: "https://"; texto <=> root.url; erro: root.erro; aceito => { root.aceitou(a.texto, b.texto); } }
+        }
+    }
+}
+
+// Configurar página, com a miniatura da folha.
+component PaginaDialog inherits MkDialogo {
+    focar-ao-abrir: false;
+    in property <[string]> papeis;
+    in-out property <int> papel;
+    in-out property <int> orientacao;
+    in-out property <string> esq;
+    in-out property <string> dir;
+    in-out property <string> sup;
+    in-out property <string> inf;
+    in-out property <string> cab;
+    in-out property <string> rod;
+    in property <string> erro;
+    // Folha em mm, já na orientação, para a miniatura.
+    in property <float> folha-w: 210;
+    in property <float> folha-h: 297;
+    callback aceitou();
+    callback mudou();
+    callback fechar();
+    public function foca() { c-esq.focar(); }
+    titulo: "Configurar página";
+    confirmar: "OK";
+    confirmado => { root.aceitou(); }
+    cancelado => { root.fechar(); }
+    property <float> k: 110 / max(root.folha-w, root.folha-h);
+    FocusScope {
+        height: min(corpo.preferred-height, root.height - 190px);
+        focus-on-click: false;
+        capture-key-pressed(e) => {
+            if (e.text == Key.Escape) { root.fechar(); return accept; }
+            reject
+        }
+        MkRolagem {
+            viewport-height: corpo.preferred-height;
+            corpo := VerticalLayout {
+                x: 0;
+                y: 0;
+                width: parent.width - 10px;
+                spacing: 8px;
+                alignment: start;
+                HorizontalLayout {
+                    spacing: 16px;
+                    VerticalLayout {
+                        spacing: 8px;
+                        horizontal-stretch: 1;
+                        MkSelecao { rotulo: "Papel"; opcoes: root.papeis; atual <=> root.papel; escolhido => { root.mudou(); } }
+                        MkSegmento { height: 36px; opcoes: [{ icone: "", texto: "Retrato" }, { icone: "", texto: "Paisagem" }]; atual <=> root.orientacao; escolhido => { root.mudou(); } }
+                    }
+                    Rectangle {
+                        width: 112px;
+                        height: 116px;
+                        folha := Rectangle {
+                            width: root.folha-w * root.k * 1px;
+                            height: root.folha-h * root.k * 1px;
+                            background: Mk.surf;
+                            border-width: 1px;
+                            border-color: Mk.ink.with-alpha(0.4);
+                            Rectangle {
+                                x: root.esq.to-float() * root.k * 1px;
+                                y: root.sup.to-float() * root.k * 1px;
+                                width: max(1px, parent.width - (root.esq.to-float() + root.dir.to-float()) * root.k * 1px);
+                                height: max(1px, parent.height - (root.sup.to-float() + root.inf.to-float()) * root.k * 1px);
+                                clip: true;
+                                VerticalLayout {
+                                    spacing: 4px;
+                                    alignment: start;
+                                    for i in 30: Rectangle { height: 2px; background: Mk.ink.with-alpha(0.25); }
+                                }
+                            }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    c-esq := MkCampo { rotulo: "Esquerda (mm)"; texto <=> root.esq; }
+                    MkCampo { rotulo: "Direita (mm)"; texto <=> root.dir; }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    MkCampo { rotulo: "Superior (mm)"; texto <=> root.sup; }
+                    MkCampo { rotulo: "Inferior (mm)"; texto <=> root.inf; }
+                }
+                MkCampo { rotulo: "Cabeçalho"; texto <=> root.cab; }
+                MkCampo { rotulo: "Rodapé"; texto <=> root.rod; }
+                MkLegenda {
+                    text: "&f nome do arquivo · &p página · &d data · &t hora · &l &c &r à esquerda, no centro ou à direita · && o próprio &";
+                    wrap: word-wrap;
+                }
+                if root.erro != "": Text { text: root.erro; font-size: 14px; color: Mk.err-ink; wrap: word-wrap; }
+            }
+        }
+    }
+}
+
+// Reabrir com outra codificação: escolhe e lê o arquivo de novo.
+component ReabrirDialog inherits MkDialogo {
+    in-out property <int> qual: 3;
+    callback aceitou(int);
+    callback fechar();
+    titulo: "Reabrir com outra codificação";
+    texto: "O arquivo é lido de novo do disco, interpretando os bytes na codificação escolhida.";
+    confirmar: "Reabrir";
+    confirmado => { root.aceitou(root.qual); }
+    cancelado => { root.fechar(); }
+    MkSelecao { opcoes: ["ANSI", "UTF-16 LE", "UTF-16 BE", "UTF-8", "UTF-8 com BOM"]; atual <=> root.qual; }
+}
+
+// Grade para escolher o tamanho da tabela.
+component GradeTabela inherits Rectangle {
+    property <int> l: 0;
+    property <int> c: 0;
+    callback escolheu(int, int);
+    width: 8 * 26px + 20px;
+    height: 6 * 26px + 48px;
+    fs := FocusScope {
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if (e.text == Key.RightArrow) { root.c = min(8, root.c + 1); root.l = max(1, root.l); return accept; }
+            if (e.text == Key.LeftArrow) { root.c = max(1, root.c - 1); return accept; }
+            if (e.text == Key.DownArrow) { root.l = min(6, root.l + 1); root.c = max(1, root.c); return accept; }
+            if (e.text == Key.UpArrow) { root.l = max(1, root.l - 1); return accept; }
+            if (e.text == Key.Return && root.l > 0 && root.c > 0) { root.escolheu(root.l, root.c); return accept; }
+            reject
+        }
+    }
+    for i in 48: Rectangle {
+        property <int> cc: mod(i, 8) + 1;
+        property <int> ll: floor(i / 8) + 1;
+        x: 10px + (self.cc - 1) * 26px;
+        y: 10px + (self.ll - 1) * 26px;
+        width: 22px;
+        height: 22px;
+        border-radius: 4px;
+        border-width: 1px;
+        border-color: Mk.ink.with-alpha(0.3);
+        background: self.cc <= root.c && self.ll <= root.l ? Mk.accent.with-alpha(0.5) : transparent;
+        accessible-role: button;
+        accessible-label: "Tabela de " + self.ll + " linhas por " + self.cc + " colunas";
+        accessible-action-default => { root.escolheu(self.ll, self.cc); }
+        ta := TouchArea {
+            changed has-hover => { if (self.has-hover) { root.c = parent.cc; root.l = parent.ll; } }
+            clicked => { root.escolheu(parent.ll, parent.cc); }
+        }
+    }
+    MkLegenda {
+        x: 10px;
+        y: parent.height - 32px;
+        width: parent.width - 20px;
+        height: 24px;
+        vertical-alignment: center;
+        text: root.l == 0 ? "Escolha o tamanho" : root.l + " × " + root.c;
+    }
+}
+
+// Botão do menu da barra de cima (fantasma P) com o popup em vidro regular embaixo.
+component BotaoMenu inherits Rectangle {
+    in property <string> texto;
+    callback abrir();
+    width: b.width;
+    height: b.height;
+    b := MkBotao {
+        tipo: "gh";
+        tamanho: "p";
+        texto: root.texto;
+        clicked => { root.abrir(); }
+    }
+    @children
+}
+
+export component App inherits Window {
+    title: (root.modificado ? "*" : "") + (root.tab-title == "" ? "Sem título" : root.tab-title) + " - Bloco de Notas";
+    icon: @image-url("../../../assets/icons/bloco-de-notas.png");
+    min-width: 420px;
+    min-height: 300px;
+    preferred-width: 900px;
+    preferred-height: 640px;
+    background: Mk.base;
+    default-font-family: Mk.sans; // mk-ok: Mk.sans é o token da Ubuntu Sans
+
+    // Guias
+    in property <[TabInfo]> tabs;
+    in-out property <int> current-tab;
+    in property <string> tab-title;
+    in property <string> status-name; // nome encurtado para a barra de status
+
+    // Editor (tudo já medido pelo Rust)
+    in property <[Trecho]> trechos;
+    in property <[Faixa]> faixas;
+    in property <[Onda]> ondas;
+    in property <length> cur-x;
+    in property <length> cur-y;
+    in property <length> cur-h: 20px;
+    in property <length> total-w;
+    in property <length> total-h;
+    in-out property <length> rola-x;
+    in-out property <length> rola-y;
+    in property <string> linha-lida;
+    in property <bool> mao;
+    in property <bool> formatado;
+    in property <int> marcas; // 1 negrito, 2 itálico, 4 tachado, 8 código
+    in property <int> bloco;  // 0 texto, 1..6 título, 10 lista, 11 numerada, 12 tarefa, 13 citação
+    in property <bool> em-link;
+    in property <bool> em-tabela;
+    in property <bool> tem-selecao;
+    in property <bool> pode-desfazer;
+    in property <bool> pode-refazer;
+    in property <bool> rtl;
+    callback tecla(string, bool, bool, bool) -> bool;
+    callback digitou(string);
+    callback ponteiro(int, int, length, length, bool, bool);
+    callback roda(length, length, bool);
+    callback rolou(length, length);
+    callback area(length, length);
+
+    // Barra de status
+    in property <string> line-ending: "Windows (CRLF)";
+    in property <string> encoding: "UTF-8";
+    in property <string> stats;
+    in property <string> cursor-pos: "Ln 1, Col 1";
+    in property <int> zoom: 100;
+    in property <string> visao;
+    in property <bool> no-disco;
+    in property <string> loading;
+    in property <string> aviso;
+    in property <string> aviso-a;
+    in property <string> aviso-b;
+    callback aviso-escolheu(int);
+
+    // Configurações
+    in-out property <bool> show-settings;
+    in-out property <int> pagina-config: 0;
+    in-out property <bool> word-wrap: true;
+    in-out property <bool> status-bar: true;
+    in property <string> font-family;
+    in-out property <float> font-size: 11;
+    in-out property <int> estilo;
+    in property <[string]> familias;
+    in property <int> familia;
+    in property <[string]> tamanhos;
+    in property <int> tamanho;
+    in-out property <bool> formatacao: true;
+    in-out property <bool> em-janela;
+    in-out property <bool> continua: true;
+    in-out property <bool> usa-recentes: true;
+    in-out property <bool> orto: true;
+    in-out property <bool> orto-auto;
+    in-out property <bool> orto-pt: true;
+    in-out property <bool> orto-en: true;
+    in property <bool> tem-pt: true;
+    in property <bool> tem-en: true;
+    in property <[TipoOrto]> tipos-orto;
+    callback settings-changed();
+    callback escolheu-familia(int);
+    callback tipo-orto(int, bool);
+
+    in property <[string]> recents;
+
+    // Localizar
+    in-out property <bool> show-find;
+    in-out property <string> find-query;
+    in-out property <string> find-replacement;
+    in-out property <bool> find-replace;
+    in-out property <bool> find-case;
+    in-out property <bool> find-word;
+    in-out property <bool> find-wrap: true;
+    in property <string> find-status;
+    callback find-changed();
+
+    // Diálogos
+    in-out property <bool> show-goto;
+    in-out property <string> goto-value;
+    in property <string> goto-error;
+    in property <int> line-count: 1;
+    callback goto-line(string);
+    in property <bool> perg-aberta;
+    in property <string> perg-titulo;
+    in property <string> perg-texto;
+    in property <string> perg-sim: "OK";
+    in property <string> perg-outra;
+    in property <string> perg-cancela;
+    in property <bool> perg-perigo;
+    callback respondeu(int);
+    in-out property <bool> show-link;
+    in-out property <string> link-texto;
+    in-out property <string> link-url;
+    in property <string> link-erro;
+    callback link-ok(string, string);
+    in-out property <bool> show-pagina;
+    in property <[string]> pg-papeis;
+    in-out property <int> pg-papel;
+    in-out property <int> pg-orientacao;
+    in-out property <string> pg-esq;
+    in-out property <string> pg-dir;
+    in-out property <string> pg-sup;
+    in-out property <string> pg-inf;
+    in-out property <string> pg-cab;
+    in-out property <string> pg-rod;
+    in property <string> pg-erro;
+    in property <float> pg-w: 210;
+    in property <float> pg-h: 297;
+    callback pagina-ok();
+    callback pagina-mudou();
+    in-out property <bool> show-reabrir;
+    in property <bool> recado-visivel;
+    in property <string> recado;
+
+    // Menu de contexto do editor e das guias, montado pelo Rust.
+    in property <[ItemMenu]> ctx-itens;
+    property <length> ctx-x;
+    property <length> ctx-y;
+
+    // Comandos: "novo", "salvar"...; com número: guia, recente, posição.
+    callback faz(string);
+    callback faz-n(string, int);
+    callback mover-guia(int, int);
+
+    // Posição (y) do submenu aberto (Recentes ou Zoom), ao lado da linha que o abriu.
+    property <length> sub-y;
+    property <length> sub-x;
+    property <bool> modificado: root.current-tab >= 0 && root.current-tab < root.tabs.length && root.tabs[root.current-tab].modified;
+    property <bool> modal: root.show-goto || root.perg-aberta || root.show-link || root.show-pagina || root.show-reabrir;
+    property <bool> barra-larga: root.width >= 780px;
+
+    public function focus-editor() { folha.focar(); }
+    public function focus-goto() { goto-dialog.focus-input(); }
+    public function focus-find() { find-bar.focus-query(); }
+    public function focus-link() { link-dialog.foca(); }
+    public function focus-pagina() { pagina-dialog.foca(); }
+    function abre-recentes() { menu-recentes.show(); }
+    function abre-zoom() { menu-zoom.show(); }
+    public function abre-contexto(x: length, y: length) {
+        root.ctx-x = x;
+        root.ctx-y = y;
+        contexto.show();
+    }
+    public function abre-contexto-editor(x: length, y: length) {
+        root.abre-contexto(folha.absolute-position.x + x, folha.absolute-position.y + y);
+    }
+
+    // Mantém a guia atual visível na faixa de guias.
+    changed current-tab => {
+        let left = root.current-tab * (strip.tab-w + 2px);
+        if (left + strip-fl.content-x < 0px) {
+            strip-fl.content-x = -left;
+        } else if (left + strip.tab-w + strip-fl.content-x > strip-fl.width) {
+            strip-fl.content-x = min(0px, strip-fl.width - left - strip.tab-w);
+        }
+    }
+
+    FocusScope {
+        focus-on-click: false;
+        enabled: !root.modal;
+        // Atalhos dos menus (os menus são desenhados pelo app, no vidro do Maktub).
+        KeyBinding { keys: @keys(Control + N); activated => { root.faz("novo"); } }
+        // Ctrl+T também abre uma guia, como no Bloco de Notas do Windows 11.
+        KeyBinding { keys: @keys(Control + T); activated => { root.faz("novo"); } }
+        KeyBinding { keys: @keys(Control + Shift + N); activated => { root.faz("nova-janela"); } }
+        KeyBinding { keys: @keys(Control + O); activated => { root.faz("abrir"); } }
+        KeyBinding { keys: @keys(Control + S); activated => { root.faz("salvar"); } }
+        KeyBinding { keys: @keys(Control + Shift + S); activated => { root.faz("salvar-como"); } }
+        KeyBinding { keys: @keys(Control + Alt + S); activated => { root.faz("salvar-tudo"); } }
+        KeyBinding { keys: @keys(Control + P); activated => { root.faz("imprimir"); } }
+        KeyBinding { keys: @keys(Control + W); activated => { root.faz("fechar"); } }
+        KeyBinding { keys: @keys(Control + Shift + W); activated => { root.faz("sair"); } }
+        KeyBinding { keys: @keys(Control + F); activated => { root.faz("localizar"); } }
+        KeyBinding { keys: @keys(F3); activated => { root.faz("proxima"); } }
+        KeyBinding { keys: @keys(Shift + F3); activated => { root.faz("anterior"); } }
+        KeyBinding { keys: @keys(Control + H); activated => { root.faz("substituir"); } }
+        KeyBinding { keys: @keys(Control + G); activated => { root.faz("ir-para"); } }
+        KeyBinding { keys: @keys(F5); activated => { root.faz("hora"); } }
+        KeyBinding { keys: @keys(Control + Plus); activated => { root.faz("zoom-mais"); } }
+        // Ctrl+= amplia (a tecla "+" sem Shift no teclado).
+        KeyBinding { keys: @keys(Control + "="); activated => { root.faz("zoom-mais"); } }
+        KeyBinding { keys: @keys(Control + "-"); activated => { root.faz("zoom-menos"); } }
+        KeyBinding { keys: @keys(Control + "0"); activated => { root.faz("zoom-0"); } }
+        KeyBinding { keys: @keys(Control + Tab); activated => { root.faz("guia-seguinte"); } }
+        KeyBinding { keys: @keys(Control + Shift + Tab); activated => { root.faz("guia-anterior"); } }
+        KeyBinding { keys: @keys(Control + PageDown); activated => { root.faz("guia-seguinte"); } }
+        KeyBinding { keys: @keys(Control + PageUp); activated => { root.faz("guia-anterior"); } }
+        key-pressed(e) => {
+            if (e.text == Key.Escape && root.show-settings) { root.show-settings = false; root.settings-changed(); root.focus-editor(); return accept; }
+            if (e.text == Key.Escape && root.show-find) { root.show-find = false; root.faz("fechou-busca"); return accept; }
+            reject
+        }
+
+    MkJanela {
+    VerticalLayout {
+        padding: 6px;
+        spacing: 6px;
+
+        // Barra de cima: menus (fantasma P), formatação e as configurações.
+        HorizontalLayout {
+            height: 30px;
+            spacing: 2px;
+            b-arquivo := BotaoMenu {
+                texto: "Arquivo";
+                abrir => { menu-arquivo.show(); }
+                menu-arquivo := PopupWindow {
+                    y: parent.height + 4px;
+                    width: 300px;
+                    height: lista-arquivo.height;
+                    close-policy: close-on-click-outside;
+                    CaixaMenu {
+                        height: lista-arquivo.height;
+                        lista-arquivo := MenuLista {
+                            itens: [
+                                { id: "novo", icone: Ph.file-plus, texto: "Nova guia", atalho: "Ctrl+N", ativo: true },
+                                { id: "nova-janela", icone: Ph.app-window, texto: "Nova janela", atalho: "Ctrl+Shift+N", ativo: true },
+                                { id: "abrir", icone: Ph.folder-open, texto: "Abrir...", atalho: "Ctrl+O", ativo: true },
+                                { id: "recentes", icone: Ph.clock-counter-clockwise, texto: "Recentes", ativo: root.usa-recentes, sub: true },
+                                { id: "salvar", icone: Ph.floppy-disk, texto: "Salvar", atalho: "Ctrl+S", ativo: true, separar: true },
+                                { id: "salvar-como", icone: Ph.floppy-disk-back, texto: "Salvar como...", atalho: "Ctrl+Shift+S", ativo: true },
+                                { id: "salvar-tudo", icone: Ph.files, texto: "Salvar tudo", atalho: "Ctrl+Alt+S", ativo: true },
+                                { id: "pagina", icone: Ph.file-dashed, texto: "Configurar página...", ativo: true, separar: true },
+                                { id: "imprimir", icone: Ph.printer, texto: "Imprimir...", atalho: "Ctrl+P", ativo: true },
+                                { id: "fechar", icone: Ph.x, texto: "Fechar guia", atalho: "Ctrl+W", ativo: true, separar: true },
+                                { id: "sair", icone: Ph.sign-out, texto: "Sair", atalho: "Ctrl+Shift+W", ativo: true },
+                            ];
+                            ativado(id, y) => {
+                                if (id == "recentes") { root.sub-x = b-arquivo.absolute-position.x + 296px; root.sub-y = b-arquivo.absolute-position.y + b-arquivo.height + y - 2px; root.abre-recentes(); return; }
+                                menu-arquivo.close();
+                                root.faz(id);
+                            }
+                        }
+                    }
+                }
+            }
+            BotaoMenu {
+                texto: "Editar";
+                abrir => { menu-editar.show(); }
+                menu-editar := PopupWindow {
+                    y: parent.height + 4px;
+                    width: 320px;
+                    height: lista-editar.height;
+                    close-policy: close-on-click-outside;
+                    CaixaMenu {
+                        width: 320px;
+                        height: lista-editar.height;
+                        lista-editar := MenuLista {
+                            width: 320px;
+                            itens: [
+                                { id: "desfazer", icone: Ph.arrow-u-up-left, texto: "Desfazer", atalho: "Ctrl+Z", ativo: root.pode-desfazer },
+                                { id: "refazer", icone: Ph.arrow-u-up-right, texto: "Refazer", atalho: "Ctrl+Y", ativo: root.pode-refazer },
+                                { id: "recortar", icone: Ph.scissors, texto: "Recortar", atalho: "Ctrl+X", ativo: root.tem-selecao, separar: true },
+                                { id: "copiar", icone: Ph.copy, texto: "Copiar", atalho: "Ctrl+C", ativo: root.tem-selecao },
+                                { id: "colar", icone: Ph.clipboard, texto: "Colar", atalho: "Ctrl+V", ativo: true },
+                                { id: "localizar", icone: Ph.magnifying-glass, texto: "Localizar", atalho: "Ctrl+F", ativo: true, separar: true },
+                                { id: "proxima", icone: Ph.arrow-down, texto: "Localizar próxima", atalho: "F3", ativo: true },
+                                { id: "anterior", icone: Ph.arrow-up, texto: "Localizar anterior", atalho: "Shift+F3", ativo: true },
+                                { id: "substituir", icone: Ph.swap, texto: "Substituir", atalho: "Ctrl+H", ativo: true },
+                                { id: "ir-para", icone: Ph.arrow-line-down, texto: "Ir para...", atalho: "Ctrl+G", ativo: true },
+                                { id: "tudo", icone: Ph.selection-all, texto: "Selecionar tudo", atalho: "Ctrl+A", ativo: true, separar: true },
+                                { id: "hora", icone: Ph.calendar-blank, texto: "Hora/Data", atalho: "F5", ativo: true },
+                                { id: "fonte", icone: Ph.text-aa, texto: "Fonte", ativo: true, separar: true },
+                            ];
+                            ativado(id) => { menu-editar.close(); root.faz(id); }
+                        }
+                    }
+                }
+            }
+            // Dentro de um Rectangle: o Slint não gera menu direto num componente condicional.
+            if root.formatacao: Rectangle {
+                width: b-formatar.width;
+                b-formatar := BotaoMenu {
+                    texto: "Formatar";
+                    abrir => { menu-formatar.show(); }
+                    menu-formatar := PopupWindow {
+                        y: parent.height + 4px;
+                        width: 300px;
+                        height: lista-formatar.height;
+                        close-policy: close-on-click-outside;
+                        CaixaMenu {
+                            height: lista-formatar.height;
+                            lista-formatar := MenuLista {
+                                itens: [
+                                    { id: "negrito", icone: Ph.text-b, texto: "Negrito", atalho: "Ctrl+B", ativo: true, marcado: mod(root.marcas, 2) == 1 },
+                                    { id: "italico", icone: Ph.text-italic, texto: "Itálico", atalho: "Ctrl+I", ativo: true, marcado: mod(floor(root.marcas / 2), 2) == 1 },
+                                    { id: "tachado", icone: Ph.text-strikethrough, texto: "Tachado", ativo: true, marcado: mod(floor(root.marcas / 4), 2) == 1 },
+                                    { id: "codigo", icone: Ph.code, texto: "Código", ativo: true, marcado: mod(floor(root.marcas / 8), 2) == 1 },
+                                    { id: "link", icone: Ph.link, texto: "Link...", atalho: "Ctrl+K", ativo: true, marcado: root.em-link },
+                                    { id: "lista", icone: Ph.list-bullets, texto: "Lista", ativo: true, marcado: root.bloco == 10, separar: true },
+                                    { id: "numerada", icone: Ph.list-numbers, texto: "Lista numerada", ativo: true, marcado: root.bloco == 11 },
+                                    { id: "tarefa", icone: Ph.check-square, texto: "Lista de tarefas", ativo: true, marcado: root.bloco == 12 },
+                                    { id: "citacao", icone: Ph.quotes, texto: "Citação", ativo: true, marcado: root.bloco == 13 },
+                                    { id: "limpar", icone: Ph.eraser, texto: "Limpar formatação", atalho: "Ctrl+Espaço", ativo: true, separar: true },
+                                ];
+                                ativado(id) => { menu-formatar.close(); root.faz(id); }
+                            }
+                        }
+                    }
+                }
+            }
+            b-exibir := BotaoMenu {
+                texto: "Exibir";
+                abrir => { menu-exibir.show(); }
+                menu-exibir := PopupWindow {
+                    y: parent.height + 4px;
+                    width: 320px;
+                    height: lista-exibir.height;
+                    close-policy: close-on-click-outside;
+                    CaixaMenu {
+                        width: 320px;
+                        height: lista-exibir.height;
+                        lista-exibir := MenuLista {
+                            width: 320px;
+                            itens: [
+                                { id: "zoom", icone: Ph.magnifying-glass-plus, texto: "Zoom", ativo: true, sub: true },
+                                { id: "barra", icone: Ph.rows, texto: "Barra de status", ativo: true, marcado: root.status-bar },
+                                { id: "quebra", icone: Ph.text-align-left, texto: "Quebra automática de linha", ativo: true, marcado: root.word-wrap },
+                                { id: "visao-formatada", icone: Ph.markdown-logo, texto: "Visão formatada", ativo: root.formatacao, marcado: root.formatado, separar: true },
+                                { id: "visao-sintaxe", icone: Ph.code, texto: "Visão da sintaxe", ativo: root.formatacao, marcado: !root.formatado },
+                                { id: "rtl", icone: Ph.text-align-right, texto: "Da direita para a esquerda", ativo: true, marcado: root.rtl, separar: true },
+                                { id: "guia-seguinte", icone: Ph.arrow-right, texto: "Próxima guia", atalho: "Ctrl+Tab", ativo: true, separar: true },
+                                { id: "guia-anterior", icone: Ph.arrow-left, texto: "Guia anterior", atalho: "Ctrl+Shift+Tab", ativo: true },
+                            ];
+                            ativado(id, y) => {
+                                if (id == "zoom") { root.sub-x = b-exibir.absolute-position.x + 316px; root.sub-y = b-exibir.absolute-position.y + b-exibir.height + y - 2px; root.abre-zoom(); return; }
+                                menu-exibir.close();
+                                root.faz(id);
+                            }
+                        }
+                    }
+                }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            if root.formatacao: Rectangle {
+                width: b-titulo.width;
+                b-titulo := MkBotao {
+                    tipo: root.bloco >= 1 && root.bloco <= 6 ? "sec" : "gh";
+                    tamanho: "p";
+                    icone: Ph.text-h;
+                    dica: "Título";
+                    clicked => { menu-titulo.show(); }
+                }
+                menu-titulo := PopupWindow {
+                    x: min(0px, root.width - self.width - 16px - parent.absolute-position.x);
+                    y: parent.height + 4px;
+                    width: 240px;
+                    height: lista-titulo.height;
+                    close-policy: close-on-click-outside;
+                    CaixaMenu {
+                        width: 240px;
+                        height: lista-titulo.height;
+                        lista-titulo := MenuLista {
+                            width: 240px;
+                            itens: [
+                                { id: "titulo-1", icone: Ph.text-h-one, texto: "Título", ativo: true, marcado: root.bloco == 1 },
+                                { id: "titulo-2", icone: Ph.text-h-two, texto: "Subtítulo", ativo: true, marcado: root.bloco == 2 },
+                                { id: "titulo-3", icone: Ph.text-h-three, texto: "Cabeçalho", ativo: true, marcado: root.bloco == 3 },
+                                { id: "titulo-4", icone: Ph.text-h-four, texto: "Seção", ativo: true, marcado: root.bloco == 4 },
+                                { id: "titulo-5", icone: Ph.text-h-five, texto: "Subseção", ativo: true, marcado: root.bloco == 5 },
+                                { id: "titulo-0", icone: Ph.paragraph, texto: "Corpo", ativo: true, marcado: root.bloco == 0 },
+                            ];
+                            ativado(id) => { menu-titulo.close(); root.faz(id); }
+                        }
+                    }
+                }
+            }
+            if root.formatacao && root.barra-larga: MkBotao { tipo: root.bloco == 10 ? "sec" : "gh"; tamanho: "p"; icone: Ph.list-bullets; dica: "Lista"; ligado: root.bloco == 10; clicked => { root.faz("lista"); } }
+            if root.formatacao && root.barra-larga: MkBotao { tipo: root.bloco == 11 ? "sec" : "gh"; tamanho: "p"; icone: Ph.list-numbers; dica: "Lista numerada"; ligado: root.bloco == 11; clicked => { root.faz("numerada"); } }
+            if root.formatacao && root.barra-larga: MkBotao { tipo: mod(root.marcas, 2) == 1 ? "sec" : "gh"; tamanho: "p"; icone: Ph.text-b; dica: "Negrito (Ctrl+B)"; ligado: mod(root.marcas, 2) == 1; clicked => { root.faz("negrito"); } }
+            if root.formatacao && root.barra-larga: MkBotao { tipo: mod(floor(root.marcas / 2), 2) == 1 ? "sec" : "gh"; tamanho: "p"; icone: Ph.text-italic; dica: "Itálico (Ctrl+I)"; ligado: mod(floor(root.marcas / 2), 2) == 1; clicked => { root.faz("italico"); } }
+            if root.formatacao && root.barra-larga: MkBotao { tipo: root.em-link ? "sec" : "gh"; tamanho: "p"; icone: Ph.link; dica: "Link (Ctrl+K)"; ligado: root.em-link; clicked => { root.faz("link"); } }
+            if root.formatacao: Rectangle {
+                width: b-tabela.width;
+                b-tabela := MkBotao {
+                    tipo: root.em-tabela ? "sec" : "gh";
+                    tamanho: "p";
+                    icone: Ph.table;
+                    ligado: root.em-tabela;
+                    dica: "Tabela";
+                    clicked => { if (root.em-tabela) { menu-tabela.show(); } else { grade.show(); } }
+                }
+                grade := PopupWindow {
+                    x: min(0px, root.width - self.width - 16px - parent.absolute-position.x);
+                    y: parent.height + 4px;
+                    width: 228px;
+                    height: 204px;
+                    close-policy: close-on-click-outside;
+                    CaixaMenu {
+                        width: 228px;
+                        height: 204px;
+                        GradeTabela { escolheu(l, c) => { grade.close(); root.faz-n("tabela", l * 100 + c); } }
+                    }
+                }
+                menu-tabela := PopupWindow {
+                    x: min(0px, root.width - self.width - 16px - parent.absolute-position.x);
+                    y: parent.height + 4px;
+                    width: 300px;
+                    height: lista-tabela.height;
+                    close-policy: close-on-click-outside;
+                    CaixaMenu {
+                        height: lista-tabela.height;
+                        lista-tabela := MenuLista {
+                            itens: [
+                                { id: "tab-acima", icone: Ph.rows-plus-top, texto: "Inserir linha acima", ativo: true },
+                                { id: "tab-abaixo", icone: Ph.rows-plus-bottom, texto: "Inserir linha abaixo", ativo: true },
+                                { id: "tab-antes", icone: Ph.columns-plus-left, texto: "Inserir coluna à esquerda", ativo: true },
+                                { id: "tab-depois", icone: Ph.columns-plus-right, texto: "Inserir coluna à direita", ativo: true },
+                                { id: "tab-x-linha", icone: Ph.rows, texto: "Excluir linha", ativo: true, separar: true },
+                                { id: "tab-x-coluna", icone: Ph.columns, texto: "Excluir coluna", ativo: true },
+                                { id: "tab-x", icone: Ph.trash, texto: "Excluir tabela", ativo: true },
+                            ];
+                            ativado(id) => { menu-tabela.close(); root.faz(id); }
+                        }
+                    }
+                }
+            }
+            if root.formatacao && root.barra-larga: MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.eraser; dica: "Limpar formatação"; clicked => { root.faz("limpar"); } }
+            MkBotao {
+                tipo: root.show-settings ? "sec" : "gh";
+                tamanho: "p";
+                icone: Ph.gear;
+                ligado: root.show-settings;
+                dica: "Configurações";
+                clicked => {
+                    root.show-settings = !root.show-settings;
+                    if (!root.show-settings) { root.settings-changed(); }
+                }
+            }
+        }
+
+        // Faixa de guias (as Abas do Maktub: o traço da guia atual desliza com a mola).
+        Rectangle {
+            height: 40px;
+            Rectangle { y: parent.height - 1px; height: 1px; background: Mk.line; }
+            HorizontalLayout {
+                spacing: 4px;
+                accessible-role: tab-list;
+                accessible-label: "Guias";
+
+                strip := Rectangle {
+                    // Largura de cada guia: encolhe até 72 px e então a faixa rola.
+                    property <length> tab-w: clamp(self.width / max(1, root.tabs.length) - 2px, 72px, 240px);
+                    // Guia sendo arrastada, quanto andou e onde vai cair.
+                    property <int> arrasta: -1;
+                    property <length> dx;
+                    property <length> dy;
+                    property <bool> sai: self.arrasta >= 0 && (abs(self.dy) > 48px);
+                    property <int> alvo: clamp(round((self.arrasta * (self.tab-w + 2px) + self.dx) / (self.tab-w + 2px)), 0, root.tabs.length - 1);
+                    min-width: 72px;
+                    max-width: max(1, root.tabs.length) * 242px;
+                    horizontal-stretch: 1000;
+                    clip: true;
+                    strip-fl := Flickable {
+                        interactive: false;
+                        content-width: root.tabs.length * (strip.tab-w + 2px);
+                        content-height: self.height;
+                        for t[i] in root.tabs: Tab {
+                            x: i * (strip.tab-w + 2px) + (strip.arrasta == i ? strip.dx : 0px);
+                            z: strip.arrasta == i ? 1 : 0;
+                            opacity: strip.arrasta == i ? (strip.sai ? 0.45 : 0.85) : 1;
+                            width: strip.tab-w;
+                            title: t.title;
+                            modified: t.modified;
+                            selected: i == root.current-tab;
+                            clicked => { root.faz-n("guia", i); }
+                            close => { root.faz-n("fechar-guia", i); }
+                            menu(x, y) => { root.faz-n("menu-guia", i); root.abre-contexto(x, y); }
+                            puxou(x, y) => {
+                                if (x == 0px && y == 0px) { strip.arrasta = -1; return; }
+                                strip.arrasta = i;
+                                strip.dx = x;
+                                strip.dy = y;
+                            }
+                            soltou => {
+                                let sai = strip.sai;
+                                let alvo = strip.alvo;
+                                strip.arrasta = -1;
+                                if (sai) { root.faz-n("solta-guia", i); } else if (alvo != i) { root.mover-guia(i, alvo); }
+                            }
+                        }
+                        Rectangle {
+                            x: root.current-tab * (strip.tab-w + 2px) + 8px;
+                            y: parent.height - 2px;
+                            width: strip.tab-w - 16px;
+                            height: 2px;
+                            background: Mk.accent;
+                            animate x, width { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+                        }
+                        // Onde a guia arrastada vai cair.
+                        if strip.arrasta >= 0 && !strip.sai && strip.alvo != strip.arrasta: Rectangle {
+                            x: (strip.alvo + (strip.alvo > strip.arrasta ? 1 : 0)) * (strip.tab-w + 2px) - 2px;
+                            y: 6px;
+                            z: 2;
+                            width: 2px;
+                            height: parent.height - 12px;
+                            background: Mk.accent;
+                        }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    MkBotao {
+                        tipo: "gh";
+                        tamanho: "p";
+                        icone: Ph.plus;
+                        dica: "Nova guia (Ctrl+T)";
+                        clicked => { root.faz("novo"); }
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; }
+            }
+        }
+
+        if root.aviso != "" && !root.show-settings: Aviso {
+            texto: root.aviso;
+            a: root.aviso-a;
+            b: root.aviso-b;
+            escolheu(i) => { root.aviso-escolheu(i); }
+        }
+
+        // Conteúdo: painel sólido com o editor (ou as configurações).
+        MkPainel {
+            vertical-stretch: 1;
+
+            conteudo := Rectangle {
+                x: 1px;
+                y: 1px;
+                width: parent.width - 2px;
+                height: parent.height - 2px;
+                visible: !root.show-settings;
+
+                folha := Folha {
+                    trechos: root.trechos;
+                    faixas: root.faixas;
+                    ondas: root.ondas;
+                    cur-x: root.cur-x;
+                    cur-y: root.cur-y;
+                    cur-h: root.cur-h;
+                    total-w: root.total-w;
+                    total-h: root.total-h;
+                    rola-x <=> root.rola-x;
+                    rola-y <=> root.rola-y;
+                    fonte: root.font-family;
+                    linha: root.linha-lida;
+                    ativo: root.loading == "" && !root.show-settings;
+                    mao: root.mao;
+                    tecla(t, c, s, a) => { root.tecla(t, c, s, a) }
+                    digitou(t) => { root.digitou(t); }
+                    ponteiro(k, b, x, y, s, c) => { root.ponteiro(k, b, x, y, s, c); }
+                    roda(x, y, c) => { root.roda(x, y, c); }
+                    rolou => { root.rolou(self.rola-x, self.rola-y); }
+                    area(w, h) => { root.area(w, h); }
+                }
+
+                if root.loading != "": Rectangle {
+                    background: Mk.surf;
+                    accessible-role: AccessibleRole.text;
+                    accessible-label: root.loading;
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 12px;
+                        HorizontalLayout { alignment: center; MkCarregando { tamanho: 28px; } }
+                        Text { text: root.loading; font-size: 15px; color: Mk.mute; horizontal-alignment: center; }
+                    }
+                }
+
+                find-bar := FindBar {
+                    visible: root.show-find;
+                    max-w: conteudo.width - 32px;
+                    x: parent.width - self.width - 16px;
+                    y: root.show-find || Mk.sem-movimento ? 8px : 0px;
+                    animate y { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+                    query <=> root.find-query;
+                    replacement <=> root.find-replacement;
+                    show-replace <=> root.find-replace;
+                    match-case <=> root.find-case;
+                    inteira <=> root.find-word;
+                    volta <=> root.find-wrap;
+                    status: root.find-status;
+                    next => { root.faz("proxima"); }
+                    prev => { root.faz("anterior"); }
+                    changed => { root.find-changed(); }
+                    replace-one => { root.faz("substitui-um"); }
+                    replace-all => { root.faz("substitui-tudo"); }
+                    close => { root.show-find = false; root.faz("fechou-busca"); }
+                }
+            }
+
+            if root.show-settings: Entrada {
+                Settings {
+                    word-wrap <=> root.word-wrap;
+                    status-bar <=> root.status-bar;
+                    familias: root.familias;
+                    familia: root.familia;
+                    font-family: root.font-family;
+                    tamanhos: root.tamanhos;
+                    tamanho: root.tamanho;
+                    font-size <=> root.font-size;
+                    estilo <=> root.estilo;
+                    formatacao <=> root.formatacao;
+                    em-janela <=> root.em-janela;
+                    continua <=> root.continua;
+                    recentes <=> root.usa-recentes;
+                    orto <=> root.orto;
+                    orto-auto <=> root.orto-auto;
+                    orto-pt <=> root.orto-pt;
+                    orto-en <=> root.orto-en;
+                    tem-pt: root.tem-pt;
+                    tem-en: root.tem-en;
+                    tipos: root.tipos-orto;
+                    pagina <=> root.pagina-config;
+                    back => { root.show-settings = false; root.settings-changed(); root.focus-editor(); }
+                    mudou => { root.settings-changed(); }
+                    escolheu-familia(i) => { root.escolheu-familia(i); }
+                    tipo(i, v) => { root.tipo-orto(i, v); }
+                }
+            }
+        }
+
+        if root.status-bar: BarraStatus {
+            modo: folha.tem-foco ? "INSERIR" : "NORMAL";
+            nome: root.status-name;
+            estado: root.loading != "" ? "" : root.modificado ? "não salvo" : "salvo";
+            aviso: root.modificado;
+            cursor: root.cursor-pos;
+            conta: root.stats;
+            visao: root.visao;
+            fim-linha: root.line-ending;
+            codificacao: root.encoding;
+            zoom: root.zoom;
+            no-disco: root.no-disco;
+            faz(id) => { root.faz(id); }
+            fechou => { root.focus-editor(); }
+        }
+    }
+    }
+    }
+
+    // Submenus.
+    menu-recentes := PopupWindow {
+        x: max(4px, min(root.sub-x, root.width - self.width - 8px));
+        y: max(4px, min(root.sub-y, root.height - self.height - 8px));
+        width: min(420px, root.width - 40px);
+        height: lista-recentes.preferred-height;
+        close-policy: close-on-click-outside;
+        CaixaMenu {
+            width: menu-recentes.width;
+            height: lista-recentes.preferred-height;
+            lista-recentes := VerticalLayout {
+                padding: 6px;
+                spacing: 2px;
+                init => { fs-recentes.focus(); }
+                fs-recentes := FocusScope { height: 0px; }
+                for r[i] in root.recents: LinhaMenu {
+                    item: { icone: Ph.file-text, texto: r, ativo: true };
+                    ativado => { menu-recentes.close(); menu-arquivo.close(); root.faz-n("recente", i); }
+                }
+                if root.recents.length == 0: LinhaMenu { item: { icone: Ph.file-text, texto: "Nenhum arquivo recente", ativo: false }; }
+                Rectangle {
+                    height: 8px;
+                    Rectangle { x: 6px; width: parent.width - 12px; height: 1px; background: Mk.line; }
+                }
+                LinhaMenu {
+                    item: { icone: Ph.broom, texto: "Limpar arquivos recentes", ativo: root.recents.length > 0 };
+                    ativado => { menu-recentes.close(); menu-arquivo.close(); root.faz("limpar-recentes"); }
+                }
+            }
+        }
+    }
+    menu-zoom := PopupWindow {
+        x: max(4px, min(root.sub-x, root.width - self.width - 8px));
+        y: max(4px, min(root.sub-y, root.height - self.height - 8px));
+        width: 300px;
+        height: lista-zoom.height;
+        close-policy: close-on-click-outside;
+        CaixaMenu {
+            height: lista-zoom.height;
+            lista-zoom := MenuLista {
+                itens: [
+                    { id: "zoom-mais", icone: Ph.magnifying-glass-plus, texto: "Ampliar", atalho: "Ctrl+Mais", ativo: true },
+                    { id: "zoom-menos", icone: Ph.magnifying-glass-minus, texto: "Reduzir", atalho: "Ctrl+Menos", ativo: true },
+                    { id: "zoom-0", icone: Ph.arrows-counter-clockwise, texto: "Restaurar zoom padrão", atalho: "Ctrl+0", ativo: true },
+                ];
+                ativado(id) => { menu-zoom.close(); menu-exibir.close(); root.faz(id); }
+            }
+        }
+    }
+
+    contexto := PopupWindow {
+        x: max(4px, min(root.ctx-x, root.width - 312px));
+        y: max(4px, min(root.ctx-y, root.height - menu-ctx.height - 8px));
+        width: 300px;
+        height: menu-ctx.height;
+        close-policy: close-on-click-outside;
+        CaixaMenu {
+            height: menu-ctx.height;
+            menu-ctx := MenuLista {
+                itens: root.ctx-itens;
+                ativado(id) => { contexto.close(); root.faz(id); }
+            }
+        }
+    }
+
+    MkToast {
+        x: (root.width - self.width) / 2;
+        y: root.height - self.height - 44px;
+        visivel: root.recado-visivel;
+        icone: Ph.info;
+        titulo: root.recado;
+    }
+
+    goto-dialog := GoToDialog {
+        aberto: root.show-goto;
+        width: root.width;
+        height: root.height;
+        value <=> root.goto-value;
+        error: root.goto-error;
+        line-count: root.line-count;
+        accepted(v) => { root.goto-line(v); }
+        cancel => { root.show-goto = false; }
+        fechou => { root.focus-editor(); }
+    }
+    link-dialog := LinkDialog {
+        aberto: root.show-link;
+        width: root.width;
+        height: root.height;
+        texto-link <=> root.link-texto;
+        url <=> root.link-url;
+        erro: root.link-erro;
+        aceitou(t, u) => { root.link-ok(t, u); }
+        fechar => { root.show-link = false; }
+        fechou => { root.focus-editor(); }
+    }
+    pagina-dialog := PaginaDialog {
+        aberto: root.show-pagina;
+        width: root.width;
+        height: root.height;
+        papeis: root.pg-papeis;
+        papel <=> root.pg-papel;
+        orientacao <=> root.pg-orientacao;
+        esq <=> root.pg-esq;
+        dir <=> root.pg-dir;
+        sup <=> root.pg-sup;
+        inf <=> root.pg-inf;
+        cab <=> root.pg-cab;
+        rod <=> root.pg-rod;
+        erro: root.pg-erro;
+        folha-w: root.pg-w;
+        folha-h: root.pg-h;
+        aceitou => { root.pagina-ok(); }
+        mudou => { root.pagina-mudou(); }
+        fechar => { root.show-pagina = false; }
+        fechou => { root.focus-editor(); }
+    }
+    ReabrirDialog {
+        aberto: root.show-reabrir;
+        width: root.width;
+        height: root.height;
+        aceitou(i) => { root.show-reabrir = false; root.faz-n("reabrir", i); }
+        fechar => { root.show-reabrir = false; }
+        fechou => { root.focus-editor(); }
+    }
+    Pergunta {
+        aberto: root.perg-aberta;
+        width: root.width;
+        height: root.height;
+        titulo: root.perg-titulo;
+        texto: root.perg-texto;
+        confirmar: root.perg-sim;
+        outra: root.perg-outra;
+        cancelar: root.perg-cancela;
+        perigo: root.perg-perigo;
+        respondeu(i) => { root.respondeu(i); }
+        fechou => { root.focus-editor(); }
+    }
+}

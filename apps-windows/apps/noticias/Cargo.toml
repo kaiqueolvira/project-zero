@@ -1,0 +1,23 @@
+[package]
+name = "noticias"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+fluent.workspace = true
+slint.workspace = true
+windows.workspace = true
+raw-window-handle = "0.6"
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+rfd.workspace = true
+arboard.workspace = true
+encoding_rs = "0.8"
+roxmltree = "0.21"
+rede = { path = "../../rede" }
+
+[build-dependencies]
+build-support.workspace = true

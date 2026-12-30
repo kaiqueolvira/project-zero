@@ -1,0 +1,10 @@
+[package]
+name = "pacote"
+description = "Lê e grava ZIP e grava PDF. WordPad, Leitor de PDF, Scanner e Gravador de Passos usam."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+flate2 = "1"

@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="Sticky notes">
+<defs><linearGradient id="note" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0" stop-color="#FFF09E"/><stop offset="1" stop-color="#FFC34B"/></linearGradient><linearGradient id="fold" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0" stop-color="#FFF4AC"/><stop offset="1" stop-color="#DF9B2E"/></linearGradient></defs>
+<path d="M62 32H194Q224 32 224 62V146Q224 160 214 170L170 214Q160 224 146 224H62Q32 224 32 194V62Q32 32 62 32Z" fill="url(#note)" /><path d="M154 223V180Q154 154 180 154H223Q220 164 214 170L170 214Q163 221 154 223Z" fill="url(#fold)" /><path d="M72 90H182 M72 120H154" fill="none" stroke="#BA8735" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

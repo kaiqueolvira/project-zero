@@ -1,0 +1,330 @@
+// O documento: barra de cima, busca, painel de miniaturas/sumário e as páginas.
+import { Mk, Ph, G2, MkAnel, MkIcone, MkJanela, MkPainel, MkSolido, MkVidro, MkRolagem, MkCarregando, MkCampo, MkSegmento, MkBarraStatus } from "mk.slint";
+import { Est, PagUi, MarcaUi, MiniUi, SumUi } from "est.slint";
+import { Botao, B } from "pecas.slint";
+
+component Barra inherits Rectangle {
+    in property <bool> deitada;
+    in property <float> pos;
+    in property <float> tam: 1;
+    property <length> comp: deitada ? self.width : self.height;
+    property <length> pega: max(28px, comp * tam);
+    property <length> ini: (comp - pega) * pos;
+    visible: root.tam < 0.999;
+    accessible-role: slider;
+    accessible-label: deitada ? "Rolagem horizontal" : "Rolagem vertical";
+    accessible-value: round(pos * 100) + "%";
+    Rectangle {
+        x: root.deitada ? root.ini : 2px;
+        y: root.deitada ? 2px : root.ini;
+        width: root.deitada ? root.pega : root.width - 4px;
+        height: root.deitada ? root.height - 4px : root.pega;
+        border-radius: 4px;
+        background: Mk.ink.with-alpha(t.has-hover || t.pressed ? 0.55 : 0.32);
+        animate background { duration: Mk.rapido; }
+    }
+    t := TouchArea {
+        property <length> desvio;
+        property <length> m: root.deitada ? self.mouse-x : self.mouse-y;
+        function vai() { Est.barra(root.deitada, clamp((self.m - self.desvio) / max(1px, root.comp - root.pega), 0, 1)); }
+        pointer-event(e) => {
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
+                // Fora do puxador, ele pula para debaixo do mouse.
+                self.desvio = self.m >= root.ini && self.m <= root.ini + root.pega ? self.m - root.ini : root.pega / 2;
+                self.vai();
+            }
+        }
+        moved => { if self.pressed { self.vai(); } }
+    }
+}
+
+export component Papel inherits Rectangle {
+    clip: true;
+    out property <length> my: t.mouse-y;
+    out property <bool> dentro: t.has-hover;
+    changed width => { Est.area(self.width, self.height); }
+    changed height => { Est.area(self.width, self.height); }
+    init => { Est.area(self.width, self.height); }
+    for p in Est.paginas: Rectangle {
+        x: p.x; y: p.y; width: p.w; height: p.h;
+        accessible-role: image;
+        accessible-label: "Página " + p.n;
+        Rectangle { background: white; drop-shadow-blur: 8px; drop-shadow-offset-y: 1px; drop-shadow-color: #00000040; } // mk-ok: o papel é branco
+        if p.tem: Image { width: 100%; height: 100%; source: p.foto; image-fit: fill; }
+        if p.tem-r: Image { x: p.rx; y: p.ry; width: p.rw; height: p.rh; source: p.rec; image-fit: fill; }
+        if !p.tem && !p.erro: MkCarregando { tamanho: 24px; cor: #5c5f77; } // mk-ok: sobre o papel branco
+        if p.erro: Text { width: parent.width - 16px; text: "O Windows não conseguiu desenhar esta página."; wrap: word-wrap; horizontal-alignment: center; vertical-alignment: center; font-family: Mk.sans; font-size: 14px; color: #5c5f77; } // mk-ok: sobre o papel branco
+    }
+    // Cores fixas: o papel é branco em qualquer paleta.
+    for m in Est.marcas: Rectangle {
+        x: m.x; y: m.y; width: m.w; height: m.h;
+        border-radius: m.tipo == 0 ? 0px : 2px;
+        background: m.tipo == 0 ? #1e66f54d : m.tipo == 1 ? #ffd40066 : #fe640b80; // mk-ok: marca-texto
+        border-width: m.tipo == 2 ? 1px : 0px;
+        border-color: #c74600; // mk-ok: marca-texto
+    }
+    t := TouchArea {
+        mouse-cursor: Est.cursor == 2 ? MouseCursor.pointer : Est.cursor == 1 ? MouseCursor.text : MouseCursor.default;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.move {
+                Est.ponteiro(1, self.mouse-x, self.mouse-y, e.modifiers.shift);
+            } else if e.button == PointerEventButton.left {
+                Est.ponteiro(e.kind == PointerEventKind.down ? 0 : 2, self.mouse-x, self.mouse-y, e.modifiers.shift);
+            }
+        }
+        scroll-event(e) => { Est.roda(e.delta-x, e.delta-y, e.modifiers.control, e.modifiers.shift, self.mouse-x, self.mouse-y); accept }
+    }
+    Barra { x: parent.width - 12px; y: 0; width: 12px; height: parent.height - 12px; pos: Est.sv-pos; tam: Est.sv-tam; }
+    Barra { deitada: true; x: 0; y: parent.height - 12px; height: 12px; width: parent.width - 12px; pos: Est.sh-pos; tam: Est.sh-tam; }
+}
+
+// Número da página: digite e Enter.
+component CampoPagina inherits Rectangle {
+    width: 52px;
+    height: 32px;
+    property <int> pedido: Est.foco-pagina;
+    changed pedido => { e.focus(); }
+    MkAnel { ligado: e.has-focus || t.has-hover; cor: Mk.accent; raio: Mk.r-s; }
+    G2 { raio: Mk.r-s; fill: Mk.surf2; }
+    G2 { raio: Mk.r-s; traco: 1px; fill: transparent; stroke: Mk.line; }
+    t := TouchArea { mouse-cursor: text; clicked => { e.focus(); } }
+    e := TextInput {
+        x: 4px; width: parent.width - 8px; height: parent.height;
+        property <int> atual: Est.pagina;
+        changed atual => { if !self.has-focus { self.text = self.atual; } }
+        init => { self.text = Est.pagina; }
+        changed has-focus => { if self.has-focus { self.select-all(); } else { self.text = Est.pagina; } }
+        font-family: Mk.mono; font-size: 14px; color: Mk.ink;
+        horizontal-alignment: center; vertical-alignment: center;
+        single-line: true;
+        input-type: number;
+        text-cursor-width: 2px;
+        selection-background-color: Mk.accent.with-alpha(0.35);
+        selection-foreground-color: Mk.ink;
+        accessible-label: "Página atual. Digite um número e tecle Enter";
+        accepted => { Est.ir-pagina(self.text); }
+    }
+}
+
+component Busca inherits MkSolido {
+    raio: Mk.r-m;
+    height: 56px + (Est.b-aviso != "" ? a.preferred-height + 8px : 0px);
+    property <int> pedido: Est.foco-busca;
+    changed pedido => { c.focar(); c.selecionar-tudo(); }
+    init => { c.focar(); }
+    HorizontalLayout {
+        y: 0; height: 56px;
+        padding: 6px;
+        spacing: 2px;
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            min-width: 90px;
+            c := MkCampo { dica-vazio: "Buscar no documento"; editado(t) => { Est.buscar(t); } aceito(t) => { Est.comando("achado-proximo"); } }
+        }
+        if Est.b-andando: Rectangle { width: 24px; MkCarregando { tamanho: 14px; } }
+        if Est.b-conta != "": Rectangle {
+            width: q.preferred-width + 12px;
+            q := Text { text: Est.b-conta; font-family: Mk.mono; font-size: 13px; color: Est.b-nada ? Mk.warn-ink : Mk.ink; vertical-alignment: center; accessible-role: text; accessible-label: "Resultado da busca: " + self.text; }
+        }
+        B { icone: Ph.caret-up; dica: "Anterior (Shift+F3)"; cmd: "achado-anterior"; tamanho: "p"; }
+        B { icone: Ph.caret-down; dica: "Próximo (F3)"; cmd: "achado-proximo"; tamanho: "p"; }
+        B { icone: Ph.text-aa; dica: "Diferenciar maiúsculas e acentos"; cmd: "b-exata"; tamanho: "p"; ligado: Est.b-exata; }
+        B { icone: Ph.textbox; dica: "Palavra inteira"; cmd: "b-inteira"; tamanho: "p"; ligado: Est.b-inteira; }
+        B { icone: Ph.x; dica: "Fechar a busca (Esc)"; cmd: "fechar-busca"; tamanho: "p"; }
+    }
+    a := Text { visible: self.text != ""; x: 14px; y: 54px; width: parent.width - 28px; text: Est.b-aviso; font-family: Mk.sans; font-size: 13px; color: Mk.warn-ink; wrap: word-wrap; }
+}
+
+component Mini inherits Rectangle {
+    in property <MiniUi> m;
+    accessible-role: list-item;
+    accessible-label: "Página " + m.pag;
+    accessible-checked: m.atual;
+    accessible-action-default => { Est.comando("ir:" + m.pag); }
+    G2 { x: 4px; width: parent.width - 8px; raio: Mk.r-s; fill: root.m.atual ? Mk.accent.with-alpha(0.18) : t.has-hover ? Mk.ink.with-alpha(0.07) : transparent; }
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 8px + (140px - self.height) / 2;
+        width: root.m.w; height: root.m.h;
+        background: white; // mk-ok: papel
+        border-width: 1px;
+        border-color: root.m.atual ? Mk.accent : Mk.ink.with-alpha(0.25);
+        if root.m.tem: Image { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; source: root.m.foto; image-fit: fill; }
+    }
+    Text { y: 152px; width: parent.width; height: 18px; text: root.m.pag; horizontal-alignment: center; font-family: Mk.mono; font-size: 12px; color: root.m.atual ? Mk.ink : Mk.mute; }
+    t := TouchArea { mouse-cursor: pointer; clicked => { Est.comando("ir:" + root.m.pag); } }
+}
+
+component Capitulo inherits Rectangle {
+    in property <SumUi> s;
+    accessible-role: list-item;
+    accessible-label: s.texto;
+    accessible-checked: s.atual;
+    accessible-action-default => { Est.comando("capitulo:" + s.i); }
+    G2 { x: 2px; width: parent.width - 4px; raio: Mk.r-s; fill: root.s.atual ? Mk.accent.with-alpha(0.18) : t.has-hover && root.s.vale ? Mk.ink.with-alpha(0.07) : transparent; }
+    t := TouchArea { mouse-cursor: root.s.vale ? pointer : default; clicked => { Est.comando("capitulo:" + root.s.i); } }
+    HorizontalLayout {
+        padding-left: 4px + min(root.s.nivel, 6) * 14px; padding-right: 10px;
+        spacing: 2px;
+        Rectangle {
+            width: 24px;
+            if root.s.filhos: MkIcone { nome: root.s.aberto ? Ph.caret-down : Ph.caret-right; peso: 1; font-size: 13px; color: Mk.mute; }
+            if root.s.filhos: TouchArea {
+                mouse-cursor: pointer;
+                accessible-role: button;
+                accessible-label: (root.s.aberto ? "Recolher " : "Abrir ") + root.s.texto;
+                accessible-action-default => { Est.comando("abre-capitulo:" + root.s.i); }
+                clicked => { Est.comando("abre-capitulo:" + root.s.i); }
+            }
+        }
+        Text { text: root.s.texto; font-family: Mk.sans; font-size: 14px; font-weight: root.s.atual ? 700 : 400; color: root.s.vale ? Mk.ink : Mk.mute; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+        Text { text: root.s.pag; font-family: Mk.mono; font-size: 12px; color: Mk.mute; vertical-alignment: center; horizontal-stretch: 0; }
+    }
+}
+
+component Lateral inherits MkPainel {
+    VerticalLayout {
+        padding: 8px;
+        spacing: 8px;
+        MkSegmento {
+            vertical-stretch: 0;
+            opcoes: [{ icone: Ph.squares-four, texto: "Páginas" }, { icone: Ph.list-bullets, texto: "Sumário" }];
+            atual: Est.painel == 2 ? 1 : 0;
+            escolhido(i) => { Est.comando(i == 0 ? "painel-paginas" : "painel-sumario"); }
+        }
+        if Est.painel == 1: MkRolagem {
+            vertical-stretch: 1;
+            viewport-y <=> Est.mini-y;
+            viewport-height: Est.mini-total;
+            property <length> v: self.viewport-y;
+            property <length> a: self.visible-height;
+            changed v => { Est.painel-rolou(); }
+            changed a => { Est.mini-alt = self.a; Est.painel-rolou(); }
+            init => { Est.mini-alt = self.visible-height; Est.painel-rolou(); }
+            for m in Est.minis: Mini { m: m; x: 0; y: m.y; width: parent.width; height: 174px; }
+        }
+        if Est.painel == 2 && Est.tem-sumario: MkRolagem {
+            vertical-stretch: 1;
+            viewport-y <=> Est.sum-y;
+            viewport-height: Est.sum-total;
+            property <length> v: self.viewport-y;
+            property <length> a: self.visible-height;
+            changed v => { Est.painel-rolou(); }
+            changed a => { Est.sum-alt = self.a; Est.painel-rolou(); }
+            init => { Est.sum-alt = self.visible-height; Est.painel-rolou(); }
+            for s in Est.sumario: Capitulo { s: s; x: 0; y: s.y; width: parent.width; height: 34px; }
+        }
+        if Est.painel == 2 && !Est.tem-sumario: Text {
+            vertical-stretch: 1;
+            text: Est.lendo ? "Lendo o documento..." : "Este documento não tem sumário.";
+            font-family: Mk.sans; font-size: 14px; color: Mk.mute; wrap: word-wrap; horizontal-alignment: center; vertical-alignment: center;
+        }
+    }
+}
+
+export component Documento inherits Rectangle {
+    property <bool> larga: self.width >= 760px;
+    property <bool> media: self.width >= 560px;
+    if !Est.cheia: MkJanela {
+        VerticalLayout {
+            VerticalLayout {
+                padding: 6px;
+                spacing: 6px;
+                HorizontalLayout {
+                    height: 40px;
+                    spacing: 2px;
+                    B { icone: Ph.sidebar-simple; dica: "Páginas e sumário (F4)"; cmd: "painel"; ligado: Est.painel != 0; }
+                    if root.media: B { icone: Ph.folder-open; dica: "Abrir (Ctrl+O)"; cmd: "abrir"; }
+                    Rectangle { horizontal-stretch: 1; }
+                    if root.media: B { icone: Ph.caret-left; dica: "Página anterior"; cmd: "pagina-anterior"; tamanho: "p"; enabled: Est.pagina > 1; }
+                    VerticalLayout { alignment: center; horizontal-stretch: 0; CampoPagina { } }
+                    Rectangle { width: 4px; }
+                    Text { text: "/ " + Est.total; font-family: Mk.mono; font-size: 13px; color: Mk.mute; vertical-alignment: center; horizontal-stretch: 0; }
+                    if root.media: B { icone: Ph.caret-right; dica: "Próxima página"; cmd: "pagina-proxima"; tamanho: "p"; enabled: Est.pagina < Est.total; }
+                    Rectangle { width: root.larga ? 14px : 4px; }
+                    B { icone: Ph.minus; dica: "Diminuir o zoom (Ctrl+-)"; cmd: "zoom-"; tamanho: "p"; }
+                    Text { width: 46px; text: Est.zoom; font-family: Mk.mono; font-size: 13px; color: Mk.ink; vertical-alignment: center; horizontal-alignment: center; accessible-label: "Zoom " + self.text; accessible-role: text; }
+                    B { icone: Ph.plus; dica: "Aumentar o zoom (Ctrl++)"; cmd: "zoom+"; tamanho: "p"; }
+                    if root.media: B { icone: Est.ajuste == 0 ? Ph.frame-corners : Ph.arrows-horizontal; dica: Est.ajuste == 0 ? "Ajustar à página" : "Ajustar à largura"; cmd: Est.ajuste == 0 ? "ajuste-pagina" : "ajuste-largura"; }
+                    if root.larga: B { icone: Ph.arrow-clockwise; dica: "Girar (Ctrl+])"; cmd: "girar"; }
+                    if root.larga: B { icone: Ph.book-open; dica: "Duas páginas"; cmd: "dupla"; ligado: Est.dupla; }
+                    Rectangle { horizontal-stretch: 1; }
+                    B { icone: Ph.magnifying-glass; dica: "Buscar (Ctrl+F)"; cmd: "buscar"; ligado: Est.busca; }
+                    if root.media: B { icone: Ph.printer; dica: "Imprimir (Ctrl+P)"; cmd: "imprimir"; }
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 0;
+                        Botao { icone: Ph.dots-three; dica: "Mais"; clicked => { Est.menu-x = self.absolute-position.x - 270px; Est.menu-y = self.absolute-position.y + 40px; Est.menu-aberto = true; } }
+                    }
+                }
+                if Est.busca: Busca { }
+                HorizontalLayout {
+                    vertical-stretch: 1;
+                    spacing: 6px;
+                    if Est.painel != 0 && root.larga: Lateral { width: 236px; }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        border-radius: 6px;
+                        clip: true;
+                        background: Mk.surf2;
+                        Papel { }
+                        // Em janela estreita o painel fica por cima das páginas.
+                        if Est.painel != 0 && !root.larga: TouchArea { clicked => { Est.comando("painel"); } }
+                        if Est.painel != 0 && !root.larga: Rectangle {
+                            x: 0; width: min(250px, parent.width - 40px); height: parent.height;
+                            background: Mk.base;
+                            Lateral { }
+                        }
+                    }
+                }
+                if Est.imprimindo != "": MkSolido {
+                    raio: Mk.r-m;
+                    height: 44px;
+                    HorizontalLayout {
+                        padding-left: 14px; padding-right: 6px; spacing: 10px;
+                        MkIcone { nome: Ph.printer; width: 20px; horizontal-stretch: 0; }
+                        Text { text: Est.imprimindo; font-family: Mk.sans; font-size: 14px; color: Mk.ink; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                        VerticalLayout { alignment: center; Botao { tipo: "sec"; tamanho: "p"; texto: "Cancelar"; clicked => { Est.comando("cancelar-impressao"); } } }
+                    }
+                }
+            }
+            MkBarraStatus {
+                modo: Est.tipo;
+                contexto: Est.dica-link != "" ? Est.dica-link : Est.nome;
+                estado: Est.andamento;
+                estado-tipo: "warn";
+                fim: Est.pagina + " / " + Est.total;
+            }
+        }
+    }
+    if Est.cheia: Rectangle {
+        background: Mk.base;
+        p := Papel { }
+        property <bool> perto: (p.dentro && p.my < 70px) || barra.has-hover;
+        // Os controles só aparecem com o ponteiro perto do alto da tela.
+        Rectangle {
+            y: parent.perto ? 0px : -66px;
+            height: 64px;
+            animate y { duration: Mk.fluido; easing: ease-out; }
+            barra := TouchArea { }
+            MkVidro {
+                espessura: 2;
+                width: min(l.preferred-width, parent.width - 16px);
+                height: 52px;
+                x: (parent.width - self.width) / 2;
+                y: 6px;
+                l := HorizontalLayout {
+                    padding: 8px;
+                    spacing: 4px;
+                    B { icone: Ph.caret-left; dica: "Página anterior"; cmd: "pagina-anterior"; }
+                    Text { text: Est.pagina + " / " + Est.total; font-family: Mk.mono; font-size: 14px; color: Mk.ink; vertical-alignment: center; }
+                    B { icone: Ph.caret-right; dica: "Próxima página"; cmd: "pagina-proxima"; }
+                    B { icone: Ph.minus; dica: "Diminuir o zoom"; cmd: "zoom-"; }
+                    B { icone: Ph.plus; dica: "Aumentar o zoom"; cmd: "zoom+"; }
+                    B { icone: Ph.corners-in; dica: "Sair da tela cheia (Esc)"; cmd: "cheia"; }
+                }
+            }
+        }
+    }
+}

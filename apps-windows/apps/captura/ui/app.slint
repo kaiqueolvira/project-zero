@@ -1,0 +1,1842 @@
+// Ferramenta de Captura no Maktub: janela de vidro grosso sobre o fundo vivo, barra de cima
+// dentro do vidro, área da imagem num painel sólido e barra de status vim embaixo.
+// Movimento: tudo usa Mk.mola / Mk.fluido, que viram fade de 150 ms com o movimento reduzido do
+// sistema (o equivalente nativo de prefers-reduced-motion, lido em Mk.sem-movimento).
+import { Mk, MkPaleta, MkTom, Ph, G2, MkAnel, MkJanela, MkPainel, MkVidro, MkIcone, MkTexto, MkMono, MkLegenda, MkDica,
+    MkBotao, MkSegmento, MkItemLista, MkSwitch, MkSlider, MkNota, MkBarraStatus, MkToast, MkTema, MkDialogo, MkRolagem } from "mk.slint";
+import { Cfg, EmojiView, Cores, PaginaConfig, PainelForma, Aparador } from "extras.slint";
+export { Mk, MkPaleta, MkTom, Cfg, EmojiView }
+
+// Anotação pronta para a tela (coordenadas em pixels da imagem), na ordem em que é pintada.
+export struct AnotView {
+    tipo: int,          // 0 traço ou forma, 1 texto, 2 imagem (emoji)
+    commands: string,
+    color: color,
+    width: float,
+    fill: color,
+    x: float,
+    y: float,
+    lado: float,
+    text: string,
+    size: float,
+    img: image,
+}
+
+// Caixinha sobre a imagem: palavra lida ou número da régua.
+export struct Marca {
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    text: string,
+    marcada: bool,
+}
+
+// ---------------------------------------------------------------- peças locais
+
+component Separador inherits Rectangle {
+    width: 8px;
+    Rectangle { width: 1px; height: 20px; background: Mk.line; }
+}
+
+// Botão fantasma que abre um menu (modo, atraso): ícone 18, rótulo 15 Medium e a seta em V.
+component BotaoMenu inherits Rectangle {
+    in property <string> icone;
+    in property <string> texto;
+    in property <string> dica;
+    callback clicked();
+    property <bool> apertado: t.pressed;
+    height: 36px;
+    width: l.preferred-width;
+    accessible-role: button;
+    accessible-label: dica;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: f;
+    MkAnel { ligado: t.has-hover || f.has-focus; cor: Mk.accent; raio: Mk.r-m; }
+    Rectangle {
+        width: root.apertado ? root.width * 0.96 : root.width;
+        height: root.apertado ? root.height * 0.96 : root.height;
+        animate width, height { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+        G2 { raio: Mk.r-m; fill: t.has-hover ? Mk.accent.with-alpha(0.12) : transparent; animate fill { duration: Mk.rapido; } }
+    }
+    l := HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 8px;
+        MkIcone { nome: root.icone; color: Mk.accent-texto; }
+        if root.texto != "": Text {
+            text: root.texto;
+            font-size: 15px;
+            font-weight: 500;
+            color: Mk.accent-texto;
+            vertical-alignment: center;
+        }
+        MkIcone { nome: Ph.caret-down; peso: 1; font-size: 12px; color: Mk.accent-texto; }
+    }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.clicked(); return accept; }
+            reject
+        }
+    }
+    if root.dica != "" && t.has-hover: MkDica { texto: root.dica; }
+}
+
+// Rótulo do zoom (clique: ajustar / 100%): fantasma com o número em Mono.
+component RotuloZoom inherits Rectangle {
+    in property <string> texto;
+    callback clicked();
+    property <bool> apertado: t.pressed;
+    width: 56px;
+    height: 36px;
+    accessible-role: button;
+    accessible-label: "Zoom " + texto;
+    accessible-action-default => { root.clicked(); }
+    MkAnel { ligado: t.has-hover || f.has-focus; cor: Mk.accent; raio: Mk.r-m; }
+    Rectangle {
+        width: root.apertado ? root.width * 0.96 : root.width;
+        height: root.apertado ? root.height * 0.96 : root.height;
+        animate width, height { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+        G2 { raio: Mk.r-m; fill: t.has-hover ? Mk.accent.with-alpha(0.12) : transparent; animate fill { duration: Mk.rapido; } }
+        MkMono {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+            text: root.texto;
+            font-size: 14px;
+            font-weight: 500;
+            color: Mk.accent-texto;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.clicked(); return accept; }
+            reject
+        }
+    }
+}
+
+// Item do grupo de ferramentas (no trilho do grupo, como o MkSegmento): 32×30, ícone 18;
+// escolhida = ícone cheio na cor do texto; barrinha embaixo com a cor da ferramenta.
+component Ferramenta inherits Rectangle {
+    in property <string> icone;
+    in property <string> dica;
+    in property <bool> escolhida;
+    in property <bool> mostra-cor: false;
+    in property <color> cor;
+    callback clicked();
+    property <bool> apertado: t.pressed;
+    width: 32px;
+    height: 30px;
+    accessible-role: button;
+    accessible-label: dica;
+    accessible-checked: escolhida;
+    accessible-action-default => { root.clicked(); }
+    MkAnel { ligado: t.has-hover || f.has-focus; cor: Mk.ink; raio: Mk.r-m - 3px; }
+    Rectangle {
+        width: root.apertado ? root.width * 0.96 : root.width;
+        height: root.apertado ? root.height * 0.96 : root.height;
+        animate width, height { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+        G2 { raio: Mk.r-m - 3px; fill: t.has-hover && !root.escolhida ? Mk.ink.with-alpha(0.07) : transparent; animate fill { duration: Mk.rapido; } }
+        MkIcone {
+            y: root.mostra-cor ? 3px : (parent.height - self.height) / 2;
+            height: 20px;
+            nome: root.icone;
+            peso: root.escolhida ? 2 : 0;
+            color: root.escolhida ? Mk.ink : Mk.mute;
+        }
+        if root.mostra-cor: Rectangle {
+            y: parent.height - 7px;
+            width: 14px;
+            height: 3px;
+            G2 { raio: 1.5px; fill: root.cor; }
+            G2 { raio: 1.5px; traco: 1px; fill: transparent; stroke: Mk.line; }
+        }
+    }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.clicked(); return accept; }
+            reject
+        }
+    }
+    if t.has-hover: MkDica { texto: root.dica; }
+}
+
+// Painel de cor + espessura da caneta / marca-texto (dentro de um popover de vidro regular).
+component PainelTinta inherits VerticalLayout {
+    in property <string> heading;
+    in property <string> size-label: "Espessura";
+    in property <string> unit: " px";
+    in property <[color]> colors;
+    in-out property <int> selected;
+    in-out property <float> size;
+    in property <float> min-size;
+    in property <float> max-size;
+    callback changed();
+
+    padding: 16px;
+    spacing: 12px;
+    Text {
+        text: root.heading;
+        font-size: 16px;
+        font-weight: 500;
+        color: Mk.ink;
+    }
+    Cores { colors: root.colors; selected <=> root.selected; changed => { root.changed(); } }
+    MkSlider {
+        nome: root.size-label;
+        valor-texto: Math.round(root.size) + root.unit;
+        minimo: root.min-size;
+        maximo: root.max-size;
+        valor <=> root.size;
+        soltou => { root.changed(); }
+    }
+}
+
+// Área com as duas barras de rolagem finas de vidro (6 px, texto a 28%, 50% no hover).
+component Rolagem2 inherits Rectangle {
+    in property <length> conteudo-w;
+    in property <length> conteudo-h;
+    property <bool> rola-v: conteudo-h > self.height + 1px;
+    property <bool> rola-h: conteudo-w > self.width + 1px;
+    property <length> pv: rola-v ? max(24px, self.height * self.height / conteudo-h) : 0px;
+    property <length> ph: rola-h ? max(24px, self.width * self.width / conteudo-w) : 0px;
+    f := Flickable {
+        width: parent.width;
+        height: parent.height;
+        content-width: root.conteudo-w;
+        content-height: root.conteudo-h;
+        @children
+    }
+    if root.rola-v: Rectangle {
+        x: root.width - 8px;
+        width: 8px;
+        y: -f.content-y * (root.height - root.pv) / (root.conteudo-h - root.height);
+        height: root.pv;
+        Rectangle {
+            x: 1px;
+            width: 6px;
+            border-radius: 3px;
+            background: Mk.ink.with-alpha(av.has-hover || av.pressed ? 0.5 : 0.28);
+            animate background { duration: Mk.rapido; }
+        }
+        av := TouchArea {
+            property <length> inicio;
+            pointer-event(e) => { if e.kind == PointerEventKind.down { self.inicio = f.content-y; } }
+            moved => {
+                if self.pressed {
+                    f.content-y = clamp(self.inicio - (self.mouse-y - self.pressed-y) * (root.conteudo-h - root.height) / (root.height - root.pv), root.height - root.conteudo-h, 0px);
+                }
+            }
+        }
+    }
+    if root.rola-h: Rectangle {
+        y: root.height - 8px;
+        height: 8px;
+        x: -f.content-x * (root.width - root.ph) / (root.conteudo-w - root.width);
+        width: root.ph;
+        Rectangle {
+            y: 1px;
+            height: 6px;
+            border-radius: 3px;
+            background: Mk.ink.with-alpha(ah.has-hover || ah.pressed ? 0.5 : 0.28);
+            animate background { duration: Mk.rapido; }
+        }
+        ah := TouchArea {
+            property <length> inicio;
+            pointer-event(e) => { if e.kind == PointerEventKind.down { self.inicio = f.content-x; } }
+            moved => {
+                if self.pressed {
+                    f.content-x = clamp(self.inicio - (self.mouse-x - self.pressed-x) * (root.conteudo-w - root.width) / (root.width - root.ph), root.width - root.conteudo-w, 0px);
+                }
+            }
+        }
+    }
+}
+
+// Entrada com a mola: o conteúdo nasce 12 px abaixo, transparente, e sobe (popovers e troca de
+// tela). Com o movimento reduzido vira só o fade.
+component Salta inherits Rectangle {
+    property <bool> entrou: false;
+    Rectangle {
+        y: root.entrou || Mk.sem-movimento ? 0px : 12px;
+        opacity: root.entrou ? 1 : 0;
+        animate y { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+        animate opacity { duration: Mk.rapido; }
+        @children
+    }
+    Timer { interval: 1ms; running: !root.entrou; triggered => { root.entrou = true; } }
+}
+
+// ---------------------------------------------------------------- janela principal
+
+export component App inherits Window {
+    icon: @image-url("../../../assets/icons/captura.png");
+    title: "Ferramenta de Captura";
+    min-width: tema-aberto || cfg-aberta ? 640px : has-image ? 1000px : has-video ? 640px : 600px;
+    min-height: tema-aberto || cfg-aberta ? 480px : has-image ? 440px : has-video ? 480px : 300px;
+    preferred-width: 680px;
+    preferred-height: 380px;
+    background: Mk.base;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+
+    // Captura e anotações
+    in property <bool> has-image: false;
+    in property <image> snip;
+    in property <int> img-w: 1;
+    in property <int> img-h: 1;
+    in property <[AnotView]> strokes;
+    in property <bool> can-undo;
+    in property <bool> can-redo;
+    in property <bool> saved;               // "● salvo" na barra de status
+
+    // Texto em edição (pixels da imagem)
+    in property <bool> text-editing;
+    in property <float> edit-x;
+    in property <float> edit-y;
+    in-out property <string> edit-text;
+
+    // Gravação de tela concluída
+    in property <bool> has-video;
+    in property <image> video-thumb;
+    in property <string> video-name;
+    in property <string> video-info;
+
+    // Configurações
+    in-out property <int> kind: 0;          // 0 foto, 1 vídeo
+    in-out property <bool> mic: false;
+    in-out property <bool> system-audio: false;
+    in-out property <int> mode: 0;          // 0 retângulo, 1 janela, 2 tela inteira
+    in-out property <int> delay: 0;         // segundos
+    in-out property <bool> tema-aberto: false;
+    in-out property <bool> cfg-aberta: false;
+    in property <bool> tem-paint;
+    property <bool> pagina: tema-aberto || cfg-aberta;
+
+    // Anotação escolhida (pixels da imagem)
+    in property <bool> sel-ativa;
+    in property <float> sel-x;
+    in property <float> sel-y;
+    in property <float> sel-w;
+    in property <float> sel-h;
+
+    // Régua: 0 nenhuma, 1 régua, 2 transferidor
+    in-out property <int> regua;
+    in property <string> regua-corpo;
+    in property <string> regua-riscos;
+    in property <[Marca]> regua-nums;
+    in property <float> regua-x;
+    in property <float> regua-y;
+    in property <int> regua-graus;
+
+    // Texto lido na imagem (ferramenta 7)
+    in property <[Marca]> palavras;
+    in property <bool> lendo;
+    in property <bool> tem-selecao-texto;
+
+    // Aparar o vídeo
+    in-out property <bool> aparando;
+    in-out property <float> corte-ini: 0;
+    in-out property <float> corte-fim: 1;
+    in property <string> corte-texto-ini;
+    in property <string> corte-texto-fim;
+    in property <string> corte-texto-dura;
+    in property <bool> corte-passa-gif;
+    in property <bool> corte-ocupado;
+    in property <float> corte-feito;
+    in property <bool> video-provisorio;
+
+    // Pergunta antes de descartar
+    in-out property <bool> pergunta;
+    in property <string> pergunta-texto;
+
+    // Ferramenta: 0 mover, 1 caneta, 2 marca-texto, 3 borracha, 4 cortar, 5 formas, 6 texto, 7 ler texto
+    in-out property <int> tool: 0;
+    // Cores de tinta: conteúdo (vão para a imagem salva), não tema.
+    out property <[color]> pen-colors: [#000000, #ffffff, #e81224, #f7630c, #fff100, #16c60c, #0078d4, #886ce4]; // mk-ok: cores de tinta
+    out property <[color]> hl-colors: [#fff100, #16c60c, #00b7c3, #e3008c, #f7630c, #886ce4]; // mk-ok: cores de tinta
+    in-out property <int> pen-color: 2;
+    in-out property <float> pen-size: 4;
+    in-out property <int> hl-color: 0;
+    in-out property <float> hl-size: 16;
+    in-out property <int> shape-kind: 0;    // 0 seta, 1 retângulo, 2 elipse, 3 linha, 4 emoji
+    in-out property <int> shape-color: 2;
+    in-out property <float> shape-size: 4;
+    in-out property <int> text-color: 2;
+    in-out property <float> text-size: 20;
+    out property <color> edit-color: pen-colors[text-color];
+
+    // Recorte (pixels da imagem)
+    in property <bool> crop-active;
+    in property <float> crop-x;
+    in property <float> crop-y;
+    in property <float> crop-w;
+    in property <float> crop-h;
+
+    // Zoom
+    in-out property <bool> fit-mode: true;
+    in-out property <float> zoom: 1;
+
+    // Aviso rápido
+    in property <string> toast;
+    in property <string> toast-detalhe;
+    in property <bool> toast-visible;
+    in property <int> toast-kind;           // 0 aviso, 1 deu certo, 2 erro
+
+    callback new-snip();
+    callback copy();
+    callback save();
+    callback undo();
+    callback redo();
+    callback tool-changed(int);
+    callback settings-changed();
+    callback crop-apply();
+    callback crop-cancel();
+    callback canvas-down(float, float, float);
+    callback canvas-move(float, float);
+    callback canvas-up(float, float);
+    callback text-commit();
+    callback text-cancel();
+    callback play-video();
+    callback save-video();
+    callback open-video-folder();
+    callback abrir-imagem();
+    callback no-paint();
+    callback abrir-com();
+    callback compartilhar();
+    callback imprimir();
+    callback extrair-texto();
+    callback pegar-cor();
+    callback mudar-regua(int);
+    callback girar-regua(float);
+    callback apagar-selecao();
+    callback mover-selecao(float, float);
+    callback copiar-lido(int);              // 0 tudo, 1 trecho escolhido, 2 como tabela
+    callback escolher-tudo-lido();
+    callback tampar(bool);                  // true = e-mails e telefones, false = trecho escolhido
+    callback abrir-aparador();
+    callback corte-mexeu(bool);
+    callback corte-salvar();
+    callback corte-gif();
+    callback corte-cancelar();
+    callback fechar-aparador();
+    callback resposta(int);                 // 0 cancelar, 1 descartar, 2 salvar antes
+
+    property <float> fit-zoom: Math.min(1, Math.max(0.05, Math.min(
+        (area.width - 48px) / (img-w * 1phx),
+        (area.height - 48px) / (img-h * 1phx))));
+    // Janela no tamanho mínimo: o zoom fica no teclado, na roda (Ctrl) e no botão da porcentagem.
+    property <bool> estreita: root.has-image && root.width < 1130px;
+    property <bool> lendo-texto: root.has-image && root.tool == 7;
+    property <float> zoom-eff: fit-mode ? fit-zoom : zoom;
+    property <length> u: zoom-eff * 1phx;
+    // Quantos pixels da imagem cabem num pixel da tela (tamanho da régua).
+    out property <float> px-tela: 1px / u;
+    property <length> img-lw: img-w * u;
+    property <length> img-lh: img-h * u;
+
+    property <[string]> mode-glyphs: [Ph.selection, Ph.app-window, Ph.monitor, Ph.lasso];
+    property <[string]> mode-names: ["Retângulo", "Janela", "Tela inteira", "Forma livre"];
+    // Vídeo é sempre retangular.
+    property <[int]> mode-list: kind == 0 ? [0, 1, 2, 3] : [0, 1, 2];
+    property <int> mode-eff: kind == 1 && mode == 3 ? 0 : mode;
+    property <[string]> shape-glyphs: [Ph.arrow-up-right, Ph.square, Ph.circle, Ph.line-segment, Ph.smiley];
+    property <[string]> shape-names: ["Seta", "Retângulo", "Elipse", "Linha", "Emoji"];
+    // Posição de cada ferramenta no grupo (caneta, marca-texto, formas, texto, borracha, cortar).
+    property <int> tool-pos: tool == 0 ? 0 : tool == 1 ? 1 : tool == 2 ? 2 : tool == 5 ? 3 : tool == 6 ? 4 : tool == 3 ? 5 : tool == 4 ? 6 : tool == 7 ? 7 : -1;
+    property <[string]> tool-modes: ["", "CANETA", "MARCA-TEXTO", "BORRACHA", "CORTAR", "FORMAS", "TEXTO", "LER TEXTO"];
+
+    function set-zoom(z: float) {
+        root.zoom = Math.max(0.1, Math.min(8, z));
+        root.fit-mode = false;
+    }
+    public function focus-keys() { keys.focus(); }
+    function pick-tool(t: int) {
+        if (root.text-editing) { root.text-commit(); }
+        if (root.tool == t && t != 4) {
+            root.tool = 0;
+        } else {
+            root.tool = t;
+        }
+        root.tool-changed(root.tool);
+        keys.focus();
+    }
+
+    forward-focus: keys;
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (root.pergunta) { return reject; }
+            if (root.pagina) {
+                if (event.text == Key.Escape) { root.tema-aberto = false; root.cfg-aberta = false; return accept; }
+                return reject;
+            }
+            if (event.modifiers.control) {
+                if (event.text == "o" || event.text == "O") { root.abrir-imagem(); return accept; }
+                if (event.text == "n" || event.text == "N") { root.new-snip(); return accept; }
+                if (root.has-video && (event.text == "s" || event.text == "S")) { root.save-video(); return accept; }
+                if (!root.has-image) { return reject; }
+                if (event.text == "p" || event.text == "P") { root.imprimir(); return accept; }
+                if (root.tool == 7 && (event.text == "a" || event.text == "A")) { root.escolher-tudo-lido(); return accept; }
+                if (root.tool == 7 && root.tem-selecao-texto && (event.text == "c" || event.text == "C")) { root.copiar-lido(1); return accept; }
+                if (event.text == "c" || event.text == "C") { root.copy(); return accept; }
+                if (event.text == "s" || event.text == "S") { root.save(); return accept; }
+                if (event.text == "z" || event.text == "Z") {
+                    if (event.modifiers.shift) { root.redo(); } else { root.undo(); }
+                    return accept;
+                }
+                if (event.text == "y" || event.text == "Y") { root.redo(); return accept; }
+                if (event.text == "=" || event.text == "+") { root.set-zoom(root.zoom-eff * 1.25); return accept; }
+                if (event.text == "-") { root.set-zoom(root.zoom-eff / 1.25); return accept; }
+                if (event.text == "0") { root.fit-mode = true; return accept; }
+                return reject;
+            }
+            if (root.text-editing && event.text == Key.Escape) { root.text-cancel(); return accept; }
+            if (root.crop-active) {
+                if (event.text == Key.Return) { root.crop-apply(); return accept; }
+                if (event.text == Key.Escape) { root.crop-cancel(); return accept; }
+            }
+            if (root.sel-ativa) {
+                if (event.text == Key.Delete || event.text == Key.Backspace) { root.apagar-selecao(); return accept; }
+                if (event.text == Key.LeftArrow) { root.mover-selecao(-1, 0); return accept; }
+                if (event.text == Key.RightArrow) { root.mover-selecao(1, 0); return accept; }
+                if (event.text == Key.UpArrow) { root.mover-selecao(0, -1); return accept; }
+                if (event.text == Key.DownArrow) { root.mover-selecao(0, 1); return accept; }
+            }
+            if (event.text == Key.Escape && root.has-image && root.tool != 0 && root.tool != 4) { root.pick-tool(root.tool); return accept; }
+            if (event.text == Key.Escape && root.aparando && !root.corte-ocupado) { root.fechar-aparador(); return accept; }
+            reject
+        }
+
+        MkJanela {
+            VerticalLayout {
+                // ------------------------------------------------ barra de cima (dentro do vidro)
+                bar := HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 8px;
+                    padding-top: 8px;
+                    padding-bottom: 6px;
+                    spacing: 6px;
+
+                    MkBotao {
+                        tipo: "pri";
+                        icone: Ph.plus;
+                        texto: "Novo";
+                        dica: "Nova captura (Ctrl+N)";
+                        clicked => { root.new-snip(); }
+                    }
+                    if !root.lendo-texto: MkSegmento {
+                        width: root.estreita ? 96px : 144px;
+                        opcoes: [{ icone: Ph.camera, texto: "" }, { icone: Ph.video-camera, texto: "" }];
+                        atual <=> root.kind;
+                        escolhido(i) => { root.settings-changed(); keys.focus(); }
+                    }
+                    if !root.lendo-texto: HorizontalLayout {
+                    mode-btn := BotaoMenu {
+                        icone: root.mode-glyphs[root.mode-eff];
+                        texto: root.has-image ? "" : root.mode-names[root.mode-eff];
+                        dica: "Modo de captura";
+                        clicked => { mode-menu.show(); }
+
+                        mode-menu := PopupWindow {
+                            x: 0;
+                            y: parent.height + 6px;
+                            width: 220px;
+                            height: mode-lista.preferred-height;
+                            Salta { MkVidro {
+                                espessura: 1;
+                                raio: Mk.r-l;
+                                mode-lista := VerticalLayout {
+                                    padding: 6px;
+                                    spacing: 2px;
+                                    for m in root.mode-list: MkItemLista {
+                                        icone: root.mode-glyphs[m];
+                                        texto: root.mode-names[m];
+                                        selecionado: root.mode-eff == m;
+                                        clicked => { root.mode = m; root.settings-changed(); mode-menu.close(); }
+                                    }
+                                }
+                            } }
+                        }
+                    }
+                    }
+                    if root.kind == 1 && !root.lendo-texto: HorizontalLayout {
+                        spacing: 2px;
+                        MkBotao {
+                            tipo: root.mic ? "sec" : "gh";
+                            ligado: root.mic;
+                            icone: root.mic ? Ph.microphone : Ph.microphone-slash;
+                            dica: root.mic ? "Microfone: ligado (clique para desligar)" : "Microfone: desligado (clique para gravar)";
+                            clicked => { root.mic = !root.mic; root.settings-changed(); }
+                        }
+                        MkBotao {
+                            tipo: root.system-audio ? "sec" : "gh";
+                            ligado: root.system-audio;
+                            icone: root.system-audio ? Ph.speaker-high : Ph.speaker-slash;
+                            dica: root.system-audio ? "Som do sistema: ligado (clique para desligar)" : "Som do sistema: desligado (clique para gravar)";
+                            clicked => { root.system-audio = !root.system-audio; root.settings-changed(); }
+                        }
+                    }
+                    if root.kind == 0 && !root.lendo-texto: HorizontalLayout {
+                        delay-btn := BotaoMenu {
+                            icone: Ph.timer;
+                            texto: root.has-image ? (root.delay == 0 ? "" : root.delay + " s")
+                                : (root.delay == 0 ? "Sem atraso" : root.delay + " s");
+                            dica: "Atraso";
+                            clicked => { delay-menu.show(); }
+
+                            delay-menu := PopupWindow {
+                                x: 0;
+                                y: parent.height + 6px;
+                                width: 240px;
+                                height: delay-lista.preferred-height;
+                                Salta { MkVidro {
+                                    espessura: 1;
+                                    raio: Mk.r-l;
+                                    delay-lista := VerticalLayout {
+                                        padding: 6px;
+                                        spacing: 2px;
+                                        for d in [0, 3, 5, 10]: MkItemLista {
+                                            icone: d == 0 ? Ph.timer : Ph.clock-countdown;
+                                            texto: d == 0 ? "Sem atraso" : "Atraso de " + d + " segundos";
+                                            selecionado: root.delay == d;
+                                            clicked => { root.delay = d; root.settings-changed(); delay-menu.close(); }
+                                        }
+                                    }
+                                } }
+                            }
+                        }
+                    }
+
+                    if root.has-image && !root.crop-active && root.tool != 7 && !root.pagina: HorizontalLayout {
+                        spacing: 6px;
+                        Separador { }
+                        // Grupo das ferramentas, no trilho do segmento; o fundo do escolhido desliza.
+                        Rectangle {
+                            width: ferramentas.preferred-width + 6px;
+                            height: 36px;
+                            G2 { raio: Mk.r-m; fill: Mk.ink.with-alpha(0.07); }
+                            if root.tool-pos >= 0: Rectangle {
+                                x: 3px + root.tool-pos * 34px;
+                                y: 3px;
+                                width: 32px;
+                                height: 30px;
+                                animate x { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+                                Rectangle { border-radius: Mk.r-m - 3px; drop-shadow-offset-y: 1px; drop-shadow-blur: 3px; background: #00000001; drop-shadow-color: #0000002e; } // mk-ok: sombra do indicador
+                                G2 { raio: Mk.r-m - 3px; fill: Mk.surf2; }
+                                G2 { raio: Mk.r-m - 3px; traco: 1px; fill: transparent; stroke: Mk.line; }
+                            }
+                            ferramentas := HorizontalLayout {
+                                x: 3px;
+                                y: 3px;
+                                height: 30px;
+                                spacing: 2px;
+                                Ferramenta {
+                                    icone: Ph.cursor;
+                                    dica: "Escolher e mover (Esc)";
+                                    escolhida: root.tool == 0;
+                                    clicked => { if (root.tool != 0) { root.pick-tool(root.tool == 4 ? 0 : root.tool); } }
+                                }
+                                pen-btn := Ferramenta {
+                                    icone: Ph.pen;
+                                    dica: "Caneta esferográfica";
+                                    escolhida: root.tool == 1;
+                                    mostra-cor: true;
+                                    cor: root.pen-colors[root.pen-color];
+                                    clicked => {
+                                        if (root.tool == 1) { pen-pop.show(); } else { root.pick-tool(1); }
+                                    }
+                                    pen-pop := PopupWindow {
+                                        close-policy: close-on-click-outside;
+                                        x: 0;
+                                        y: parent.height + 9px;
+                                        width: 320px;
+                                        height: pen-painel.preferred-height;
+                                        Salta { MkVidro {
+                                            espessura: 1;
+                                            raio: Mk.r-l;
+                                            pen-painel := PainelTinta {
+                                                heading: "Caneta esferográfica";
+                                                colors: root.pen-colors;
+                                                selected <=> root.pen-color;
+                                                size <=> root.pen-size;
+                                                min-size: 1;
+                                                max-size: 24;
+                                                changed => { root.settings-changed(); }
+                                            }
+                                        } }
+                                    }
+                                }
+                                hl-btn := Ferramenta {
+                                    icone: Ph.highlighter;
+                                    dica: "Marca-texto";
+                                    escolhida: root.tool == 2;
+                                    mostra-cor: true;
+                                    cor: root.hl-colors[root.hl-color];
+                                    clicked => {
+                                        if (root.tool == 2) { hl-pop.show(); } else { root.pick-tool(2); }
+                                    }
+                                    hl-pop := PopupWindow {
+                                        close-policy: close-on-click-outside;
+                                        x: 0;
+                                        y: parent.height + 9px;
+                                        width: 280px;
+                                        height: hl-painel.preferred-height;
+                                        Salta { MkVidro {
+                                            espessura: 1;
+                                            raio: Mk.r-l;
+                                            hl-painel := PainelTinta {
+                                                heading: "Marca-texto";
+                                                colors: root.hl-colors;
+                                                selected <=> root.hl-color;
+                                                size <=> root.hl-size;
+                                                min-size: 6;
+                                                max-size: 48;
+                                                changed => { root.settings-changed(); }
+                                            }
+                                        } }
+                                    }
+                                }
+                                shape-btn := Ferramenta {
+                                    icone: root.shape-glyphs[root.shape-kind];
+                                    dica: "Formas: " + root.shape-names[root.shape-kind];
+                                    escolhida: root.tool == 5;
+                                    mostra-cor: root.shape-kind != 4;
+                                    cor: root.pen-colors[root.shape-color];
+                                    clicked => {
+                                        if (root.tool == 5) { shape-pop.show(); } else { root.pick-tool(5); }
+                                    }
+                                    shape-pop := PopupWindow {
+                                        close-policy: close-on-click-outside;
+                                        x: 0;
+                                        y: parent.height + 9px;
+                                        width: 320px;
+                                        height: shape-painel.preferred-height;
+                                        Salta { MkVidro {
+                                            espessura: 1;
+                                            raio: Mk.r-l;
+                                            shape-painel := PainelForma {
+                                                cores: root.pen-colors;
+                                                tipo <=> root.shape-kind;
+                                                cor <=> root.shape-color;
+                                                espessura <=> root.shape-size;
+                                                mudou => { root.settings-changed(); }
+                                            }
+                                        } }
+                                    }
+                                }
+                                text-btn := Ferramenta {
+                                    icone: Ph.text-t;
+                                    dica: "Texto";
+                                    escolhida: root.tool == 6;
+                                    mostra-cor: true;
+                                    cor: root.pen-colors[root.text-color];
+                                    clicked => {
+                                        if (root.tool == 6) { text-pop.show(); } else { root.pick-tool(6); }
+                                    }
+                                    text-pop := PopupWindow {
+                                        close-policy: close-on-click-outside;
+                                        x: 0;
+                                        y: parent.height + 9px;
+                                        width: 320px;
+                                        height: text-painel.preferred-height;
+                                        Salta { MkVidro {
+                                            espessura: 1;
+                                            raio: Mk.r-l;
+                                            text-painel := PainelTinta {
+                                                heading: "Texto";
+                                                colors: root.pen-colors;
+                                                selected <=> root.text-color;
+                                                size <=> root.text-size;
+                                                size-label: "Tamanho";
+                                                unit: " pt";
+                                                min-size: 10;
+                                                max-size: 72;
+                                                changed => { root.settings-changed(); }
+                                            }
+                                        } }
+                                    }
+                                }
+                                Ferramenta {
+                                    icone: Ph.eraser;
+                                    dica: "Borracha";
+                                    escolhida: root.tool == 3;
+                                    clicked => { root.pick-tool(3); }
+                                }
+                                Ferramenta {
+                                    icone: Ph.crop;
+                                    dica: "Cortar imagem";
+                                    escolhida: root.tool == 4;
+                                    clicked => { root.pick-tool(4); }
+                                }
+                                Ferramenta {
+                                    icone: Ph.scan;
+                                    dica: "Ler o texto da imagem";
+                                    escolhida: root.tool == 7;
+                                    clicked => { root.pick-tool(7); }
+                                }
+                            }
+                        }
+                        regua-btn := BotaoMenu {
+                            icone: root.regua == 2 ? Ph.angle : Ph.ruler;
+                            dica: "Régua e transferidor";
+                            clicked => { regua-menu.show(); }
+                            regua-menu := PopupWindow {
+                                x: 0;
+                                y: parent.height + 6px;
+                                width: 230px;
+                                height: regua-lista.preferred-height;
+                                Salta { MkVidro {
+                                    espessura: 1;
+                                    raio: Mk.r-l;
+                                    regua-lista := VerticalLayout {
+                                        padding: 6px;
+                                        spacing: 2px;
+                                        for q in [0, 1, 2]: MkItemLista {
+                                            icone: q == 0 ? Ph.x : q == 1 ? Ph.ruler : Ph.angle;
+                                            texto: q == 0 ? "Sem régua" : q == 1 ? "Régua" : "Transferidor";
+                                            subtitulo: q == 0 ? "" : "Gire com a roda do mouse";
+                                            selecionado: root.regua == q;
+                                            clicked => { root.mudar-regua(q); regua-menu.close(); }
+                                        }
+                                    }
+                                } }
+                            }
+                        }
+                        Separador { }
+                        MkBotao {
+                            tipo: "gh";
+                            icone: Ph.arrow-u-up-left;
+                            dica: "Desfazer (Ctrl+Z)";
+                            enabled: root.can-undo;
+                            clicked => { root.undo(); }
+                        }
+                        MkBotao {
+                            tipo: "gh";
+                            icone: Ph.arrow-u-up-right;
+                            dica: "Refazer (Ctrl+Y)";
+                            enabled: root.can-redo;
+                            clicked => { root.redo(); }
+                        }
+                    }
+
+                    // Ações de texto
+                    if root.has-image && root.tool == 7 && !root.pagina: HorizontalLayout {
+                        spacing: 6px;
+                        Separador { }
+                        if root.lendo: MkLegenda { text: "Lendo o texto da imagem…"; }
+                        if !root.lendo && root.palavras.length == 0: MkLegenda { text: "Não achei texto nesta imagem."; }
+                        if !root.lendo && root.palavras.length > 0: HorizontalLayout {
+                            spacing: 6px;
+                            MkBotao {
+                                tipo: "pri";
+                                icone: Ph.copy;
+                                texto: root.tem-selecao-texto ? "Copiar trecho" : "Copiar tudo";
+                                dica: "Copiar o texto (Ctrl+C no trecho)";
+                                clicked => { root.copiar-lido(root.tem-selecao-texto ? 1 : 0); }
+                            }
+                            MkBotao { tipo: "sec"; icone: Ph.table; texto: "Tabela"; dica: "Copiar como tabela"; clicked => { root.copiar-lido(2); } }
+                            MkBotao { tipo: "sec"; icone: Ph.eye-slash; texto: "Tampar dados"; dica: "Tampar e-mails e telefones"; clicked => { root.tampar(true); } }
+                            if root.tem-selecao-texto: MkBotao { tipo: "sec"; texto: "Tampar trecho"; dica: "Tampar o trecho escolhido"; clicked => { root.tampar(false); } }
+                        }
+                        MkBotao { tipo: "gh"; icone: Ph.x; dica: "Sair da leitura (Esc)"; clicked => { root.pick-tool(7); } }
+                    }
+
+                    if root.has-image && root.crop-active && !root.pagina: HorizontalLayout {
+                        spacing: 8px;
+                        Separador { }
+                        if !root.estreita: MkLegenda { text: "Arraste os cantos ou desenhe uma nova área"; }
+                        MkBotao {
+                            tipo: "pri";
+                            icone: Ph.check;
+                            texto: "Aplicar";
+                            clicked => { root.crop-apply(); }
+                        }
+                        MkBotao {
+                            tipo: "sec";
+                            icone: Ph.x;
+                            texto: "Cancelar";
+                            clicked => { root.crop-cancel(); }
+                        }
+                    }
+
+                    Rectangle { horizontal-stretch: 1; }
+
+                    if root.has-image && !root.pagina: HorizontalLayout {
+                        spacing: 2px;
+                        if !root.estreita: MkBotao {
+                            tipo: "gh";
+                            icone: Ph.magnifying-glass-minus;
+                            dica: "Reduzir (Ctrl+-)";
+                            clicked => { root.set-zoom(root.zoom-eff / 1.25); }
+                        }
+                        RotuloZoom {
+                            texto: Math.round(root.zoom-eff * 100) + "%";
+                            clicked => { root.fit-mode = !root.fit-mode; if (!root.fit-mode) { root.zoom = 1; } }
+                        }
+                        if !root.estreita: MkBotao {
+                            tipo: "gh";
+                            icone: Ph.magnifying-glass-plus;
+                            dica: "Ampliar (Ctrl+=)";
+                            clicked => { root.set-zoom(root.zoom-eff * 1.25); }
+                        }
+                        Separador { }
+                        MkBotao {
+                            tipo: "gh";
+                            icone: Ph.floppy-disk;
+                            dica: "Salvar como (Ctrl+S)";
+                            clicked => { root.save(); }
+                        }
+                        MkBotao {
+                            tipo: "gh";
+                            icone: Ph.copy;
+                            dica: "Copiar (Ctrl+C)";
+                            clicked => { root.copy(); }
+                        }
+                    }
+
+                    MkBotao {
+                        tipo: "gh";
+                        icone: Ph.dots-three;
+                        dica: "Mais opções";
+                        clicked => { more-menu.show(); }
+
+                        more-menu := PopupWindow {
+                            x: parent.width - self.width;
+                            y: parent.height + 6px;
+                            width: 280px;
+                            height: min(mais.preferred-height, root.height - 72px);
+                            Salta { MkVidro {
+                                espessura: 1;
+                                raio: Mk.r-l;
+                                MkRolagem {
+                                    viewport-height: mais.preferred-height;
+                                    mais := VerticalLayout {
+                                        width: parent.width;
+                                        padding: 6px;
+                                        spacing: 2px;
+                                        MkItemLista { icone: Ph.image; texto: "Abrir imagem"; contador: "Ctrl+O"; clicked => { more-menu.close(); root.abrir-imagem(); } }
+                                        if root.has-image && root.tem-paint: MkItemLista { icone: Ph.paint-brush; texto: "Editar no Paint"; clicked => { more-menu.close(); root.no-paint(); } }
+                                        if root.has-image: MkItemLista { icone: Ph.arrow-square-out; texto: "Abrir com…"; clicked => { more-menu.close(); root.abrir-com(); } }
+                                        if root.has-image || root.has-video: MkItemLista { icone: Ph.share-network; texto: "Compartilhar"; clicked => { more-menu.close(); root.compartilhar(); } }
+                                        if root.has-image: MkItemLista { icone: Ph.printer; texto: "Imprimir"; contador: "Ctrl+P"; clicked => { more-menu.close(); root.imprimir(); } }
+                                        MkItemLista { icone: Ph.scan; texto: "Extrair texto da tela"; clicked => { more-menu.close(); root.extrair-texto(); } }
+                                        MkItemLista { icone: Ph.eyedropper; texto: "Pegar uma cor da tela"; clicked => { more-menu.close(); root.pegar-cor(); } }
+                                        MkItemLista { icone: Ph.folder-open; texto: "Abrir pasta de capturas"; clicked => { more-menu.close(); Cfg.abrir-pasta(0); } }
+                                        MkItemLista { icone: Ph.gear-six; texto: "Configurações"; clicked => { more-menu.close(); root.tema-aberto = false; root.cfg-aberta = true; } }
+                                        MkItemLista { icone: Ph.palette; texto: "Tema"; clicked => { more-menu.close(); root.cfg-aberta = false; root.tema-aberto = true; } }
+                                    }
+                                }
+                            } }
+                        }
+                    }
+                }
+
+                // ------------------------------------------------ conteúdo (painel sólido)
+                HorizontalLayout {
+                    vertical-stretch: 1;
+                    padding-left: 6px;
+                    padding-right: 6px;
+                    padding-bottom: 6px;
+                    MkPainel {
+                        area := Rectangle {
+                            clip: true;
+
+                            if root.tema-aberto: Salta { VerticalLayout {
+                                HorizontalLayout {
+                                    padding: 8px;
+                                    alignment: start;
+                                    MkBotao {
+                                        tipo: "gh";
+                                        icone: Ph.arrow-left;
+                                        texto: "Voltar";
+                                        clicked => { root.tema-aberto = false; keys.focus(); }
+                                    }
+                                }
+                                MkTema { vertical-stretch: 1; }
+                            } }
+
+                            if root.cfg-aberta && !root.tema-aberto: Salta { PaginaConfig {
+                                cores: root.pen-colors;
+                                voltar => { root.cfg-aberta = false; keys.focus(); }
+                                tema => { root.tema-aberto = true; }
+                            } }
+
+                            if !root.pagina && !root.has-image && !root.has-video: VerticalLayout {
+                                alignment: center;
+                                spacing: 6px;
+                                padding: 16px;
+                                MkIcone {
+                                    nome: root.kind == 0 ? Ph.camera : Ph.video-camera;
+                                    font-size: 36px;
+                                    color: Mk.ink;
+                                }
+                                Rectangle { height: 4px; }
+                                MkTexto {
+                                    text: root.kind == 0
+                                        ? "Clique em Novo ou pressione Ctrl+N para fazer uma captura."
+                                        : "Clique em Novo ou pressione Ctrl+N para gravar a tela.";
+                                    font-size: 15px;
+                                    horizontal-alignment: center;
+                                    wrap: word-wrap;
+                                }
+                                MkLegenda {
+                                    text: root.kind == 0
+                                        ? "Escolha o modo e o atraso na barra acima."
+                                        : "Escolha a área e, se quiser, o microfone e o som do sistema.";
+                                    horizontal-alignment: center;
+                                    wrap: word-wrap;
+                                }
+                                HorizontalLayout {
+                                    alignment: center;
+                                    spacing: 8px;
+                                    padding-top: 10px;
+                                    MkBotao { tipo: "sec"; icone: Ph.image; texto: "Abrir imagem"; dica: "Anotar uma imagem do disco (Ctrl+O)"; clicked => { root.abrir-imagem(); } }
+                                    MkBotao { tipo: "sec"; icone: Ph.scan; texto: "Extrair texto"; dica: "Copiar texto que está na tela"; clicked => { root.extrair-texto(); } }
+                                    MkBotao { tipo: "sec"; icone: Ph.eyedropper; texto: "Pegar cor"; dica: "Copiar uma cor da tela"; clicked => { root.pegar-cor(); } }
+                                }
+                            }
+
+                            if !root.pagina && root.has-video: VerticalLayout {
+                                alignment: center;
+                                padding: 24px;
+                                padding-bottom: root.aparando ? 24px : 72px; // espaço para o aviso rápido não cobrir os botões
+                                spacing: 12px;
+                                HorizontalLayout {
+                                    alignment: center;
+                                    thumb := Rectangle {
+                                        property <float> aspect: root.video-thumb.width > 0 ? root.video-thumb.height / root.video-thumb.width : 0.5625;
+                                        property <length> tw: Math.min(area.width - 48px, (area.height - (root.aparando ? 270px : 190px)) / self.aspect, 960px);
+                                        width: Math.max(160px, self.tw);
+                                        height: self.width * self.aspect;
+                                        Rectangle {
+                                            border-radius: Mk.r-m;
+                                            clip: true;
+                                            background: #000000; // mk-ok: fundo do quadro do vídeo (conteúdo)
+                                            Image { source: root.video-thumb; width: parent.width; height: parent.height; image-fit: contain; }
+                                        }
+                                        G2 { raio: Mk.r-m; traco: 1px; fill: transparent; stroke: Mk.line; }
+                                        if !root.aparando: Rectangle {
+                                            width: 56px;
+                                            height: 56px;
+                                            accessible-role: button;
+                                            accessible-label: "Reproduzir";
+                                            accessible-action-default => { root.play-video(); }
+                                            MkAnel { ligado: pt.has-hover; cor: Mk.accent; raio: 28px; }
+                                            Rectangle {
+                                                width: pt.pressed ? parent.width * 0.96 : parent.width;
+                                                height: pt.pressed ? parent.height * 0.96 : parent.height;
+                                                animate width, height { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+                                                MkVidro { espessura: 1; raio: 28px; brilho: false; }
+                                                MkIcone { nome: Ph.play; peso: 2; font-size: 22px; }
+                                            }
+                                            pt := TouchArea { mouse-cursor: pointer; clicked => { root.play-video(); } }
+                                        }
+                                    }
+                                }
+                                if root.aparando: HorizontalLayout {
+                                    alignment: center;
+                                    Aparador {
+                                        width: min(620px, area.width - 48px);
+                                        ini <=> root.corte-ini;
+                                        fim <=> root.corte-fim;
+                                        texto-ini: root.corte-texto-ini;
+                                        texto-fim: root.corte-texto-fim;
+                                        texto-dura: root.corte-texto-dura;
+                                        passa-do-gif: root.corte-passa-gif;
+                                        ocupado: root.corte-ocupado;
+                                        feito: root.corte-feito;
+                                        mexeu(c) => { root.corte-mexeu(c); }
+                                        salvar => { root.corte-salvar(); }
+                                        gif => { root.corte-gif(); }
+                                        cancelar => { root.corte-cancelar(); }
+                                        fechar => { root.fechar-aparador(); keys.focus(); }
+                                    }
+                                }
+                                if !root.aparando: Text {
+                                    text: root.video-name;
+                                    font-size: 16px;
+                                    font-weight: 700;
+                                    color: Mk.ink;
+                                    horizontal-alignment: center;
+                                    overflow: elide;
+                                }
+                                if !root.aparando: MkMono {
+                                    text: root.video-info;
+                                    font-size: 13px;
+                                    color: Mk.mute;
+                                    horizontal-alignment: center;
+                                }
+                                if !root.aparando && root.video-provisorio: MkLegenda { text: "Esta gravação ainda não foi salva."; horizontal-alignment: center; }
+                                if !root.aparando: HorizontalLayout {
+                                    alignment: center;
+                                    spacing: 8px;
+                                    MkBotao {
+                                        tipo: "pri";
+                                        icone: Ph.play;
+                                        texto: "Reproduzir";
+                                        clicked => { root.play-video(); }
+                                    }
+                                    MkBotao {
+                                        tipo: "sec";
+                                        icone: Ph.floppy-disk;
+                                        texto: "Salvar como";
+                                        clicked => { root.save-video(); }
+                                    }
+                                    MkBotao {
+                                        tipo: "sec";
+                                        icone: Ph.scissors;
+                                        texto: "Aparar ou GIF";
+                                        clicked => { root.abrir-aparador(); }
+                                    }
+                                    MkBotao {
+                                        tipo: "sec";
+                                        icone: Ph.folder-open;
+                                        texto: "Abrir pasta";
+                                        clicked => { root.open-video-folder(); }
+                                    }
+                                }
+                            }
+
+                            if !root.pagina && root.has-image: Rolagem2 {
+                                conteudo-w: Math.max(area.width, root.img-lw + 48px);
+                                conteudo-h: Math.max(area.height, root.img-lh + 48px);
+
+                                canvas := Rectangle {
+                                    x: (Math.max(area.width, root.img-lw + 48px) - root.img-lw) / 2;
+                                    y: (Math.max(area.height, root.img-lh + 48px) - root.img-lh) / 2;
+                                    width: root.img-lw;
+                                    height: root.img-lh;
+                                    background: Mk.surf2; // aparece no que é transparente (forma livre)
+                                    drop-shadow-blur: 18px;
+                                    drop-shadow-offset-y: 4px;
+                                    drop-shadow-color: #00000040; // mk-ok: sombra da imagem
+
+                                    Image {
+                                        source: root.snip;
+                                        width: parent.width;
+                                        height: parent.height;
+                                        image-rendering: root.zoom-eff > 1.01 ? pixelated : smooth;
+                                    }
+
+                                    Rectangle {
+                                        clip: true;
+                                        width: parent.width;
+                                        height: parent.height;
+                                        for s in root.strokes: Rectangle {
+                                            x: 0;
+                                            y: 0;
+                                            width: root.img-lw;
+                                            height: root.img-lh;
+                                            if s.tipo == 0: Path {
+                                                x: -s.width * root.u / 2;
+                                                y: -s.width * root.u / 2;
+                                                width: root.img-lw + s.width * root.u;
+                                                height: root.img-lh + s.width * root.u;
+                                                viewbox-x: 0;
+                                                viewbox-y: 0;
+                                                viewbox-width: root.img-w;
+                                                viewbox-height: root.img-h;
+                                                commands: s.commands;
+                                                stroke: s.color;
+                                                stroke-width: s.width * root.u;
+                                                stroke-line-cap: round;
+                                                stroke-line-join: round;
+                                                fill: s.fill;
+                                            }
+                                            if s.tipo == 1: Text {
+                                                x: s.x * root.u;
+                                                y: s.y * root.u;
+                                                text: s.text;
+                                                color: s.color;
+                                                font-size: s.size * root.u;
+                                                font-family: "Segoe UI"; // mk-ok: a anotação é conteúdo, igual ao PNG salvo
+                                                font-weight: 600;
+                                            }
+                                            if s.tipo == 2: Image {
+                                                x: s.x * root.u;
+                                                y: s.y * root.u;
+                                                width: s.lado * root.u;
+                                                height: s.lado * root.u;
+                                                source: s.img;
+                                            }
+                                        }
+                                        // Texto lido: caixinhas sobre as palavras.
+                                        for m in root.palavras: Rectangle {
+                                            x: m.x * root.u - 1px;
+                                            y: m.y * root.u - 1px;
+                                            width: m.w * root.u + 2px;
+                                            height: m.h * root.u + 2px;
+                                            background: Mk.accent.with-alpha(m.marcada ? 0.45 : 0.14);
+                                            border-radius: 2px;
+                                        }
+                                        // Régua ou transferidor.
+                                        if root.regua != 0: Rectangle {
+                                            x: 0;
+                                            y: 0;
+                                            width: root.img-lw;
+                                            height: root.img-lh;
+                                            Path { width: parent.width; height: parent.height; viewbox-width: root.img-w; viewbox-height: root.img-h; commands: root.regua-corpo; fill: Mk.surf2.with-alpha(0.72); stroke: Mk.ink.with-alpha(0.55); stroke-width: 1px; }
+                                            Path { width: parent.width; height: parent.height; viewbox-width: root.img-w; viewbox-height: root.img-h; commands: root.regua-riscos; stroke: Mk.ink.with-alpha(0.8); stroke-width: 1px; }
+                                            for n in root.regua-nums: MkMono {
+                                                x: n.x * root.u - self.width / 2;
+                                                y: n.y * root.u - self.height / 2;
+                                                text: n.text;
+                                                font-size: 11px;
+                                                color: Mk.ink;
+                                            }
+                                            Rectangle {
+                                                x: root.regua-x * root.u - self.width / 2;
+                                                y: root.regua-y * root.u - self.height / 2 + (root.regua == 2 ? 24px : 0px);
+                                                width: 46px;
+                                                height: 24px;
+                                                G2 { raio: Mk.r-s; fill: Mk.ink; }
+                                                MkMono { text: root.regua-graus + "°"; font-size: 13px; font-weight: 700; color: Mk.bg; }
+                                            }
+                                        }
+                                        // Anotação escolhida: moldura e alças.
+                                        if root.sel-ativa: Rectangle {
+                                            x: 0;
+                                            y: 0;
+                                            Rectangle {
+                                                x: root.sel-x * root.u - 1px;
+                                                y: root.sel-y * root.u - 1px;
+                                                width: root.sel-w * root.u + 2px;
+                                                height: root.sel-h * root.u + 2px;
+                                                border-width: 1px;
+                                                border-color: Mk.accent;
+                                            }
+                                            for q in [0, 1, 2, 3]: Rectangle {
+                                                x: (root.sel-x + (q == 1 || q == 3 ? root.sel-w : 0)) * root.u - 5px;
+                                                y: (root.sel-y + (q >= 2 ? root.sel-h : 0)) * root.u - 5px;
+                                                width: 10px;
+                                                height: 10px;
+                                                G2 { raio: 5px; fill: Mk.surf2; }
+                                                G2 { raio: 5px; traco: 2px; fill: transparent; stroke: Mk.accent; }
+                                            }
+                                        }
+                                    }
+
+                                    if root.text-editing: Rectangle {
+                                        x: root.edit-x * root.u - 4px;
+                                        y: root.edit-y * root.u - 3px;
+                                        width: Math.max(ti.preferred-width, 24px) + 10px;
+                                        height: ti.preferred-height + 6px;
+                                        G2 { raio: Mk.r-tag; traco: 1px; fill: transparent; stroke: Mk.accent; }
+                                        ti := TextInput {
+                                            x: 4px;
+                                            y: 3px;
+                                            text <=> root.edit-text;
+                                            color: root.edit-color;
+                                            // text-size (pt lógicos) × escala = pixels da imagem; × zoom = tela.
+                                            font-size: root.text-size * root.zoom-eff * 1px;
+                                            font-family: "Segoe UI"; // mk-ok: a anotação é conteúdo, igual ao PNG salvo
+                                            font-weight: 600;
+                                            single-line: true;
+                                            text-cursor-width: 2px;
+                                            selection-background-color: Mk.accent.with-alpha(0.35);
+                                            accessible-label: "Texto da anotação";
+                                            init => { self.focus(); }
+                                            accepted => { root.text-commit(); }
+                                        }
+                                    }
+
+                                    if root.crop-active: Rectangle {
+                                        property <length> cx: root.crop-x * root.u;
+                                        property <length> cy: root.crop-y * root.u;
+                                        property <length> cw: root.crop-w * root.u;
+                                        property <length> ch: root.crop-h * root.u;
+                                        // Escurece o que fica fora do recorte.
+                                        Rectangle { x: 0; y: 0; width: parent.width; height: cy; background: #00000099; } // mk-ok: véu do recorte
+                                        Rectangle { x: 0; y: cy + ch; width: parent.width; height: parent.height - cy - ch; background: #00000099; } // mk-ok: véu do recorte
+                                        Rectangle { x: 0; y: cy; width: cx; height: ch; background: #00000099; } // mk-ok: véu do recorte
+                                        Rectangle { x: cx + cw; y: cy; width: parent.width - cx - cw; height: ch; background: #00000099; } // mk-ok: véu do recorte
+                                        Rectangle {
+                                            x: cx;
+                                            y: cy;
+                                            width: cw;
+                                            height: ch;
+                                            border-width: 1px;
+                                            border-color: Mk.accent;
+                                            // Linhas dos terços
+                                            Rectangle { x: parent.width / 3; width: 1px; height: parent.height; background: #ffffff40; } // mk-ok: guia sobre a imagem
+                                            Rectangle { x: parent.width * 2 / 3; width: 1px; height: parent.height; background: #ffffff40; } // mk-ok: guia sobre a imagem
+                                            Rectangle { y: parent.height / 3; height: 1px; width: parent.width; background: #ffffff40; } // mk-ok: guia sobre a imagem
+                                            Rectangle { y: parent.height * 2 / 3; height: 1px; width: parent.width; background: #ffffff40; } // mk-ok: guia sobre a imagem
+                                        }
+                                        // Alças nos cantos
+                                        for corner in [0, 1, 2, 3]: Rectangle {
+                                            x: (corner == 1 || corner == 3 ? cx + cw : cx) - 7px;
+                                            y: (corner >= 2 ? cy + ch : cy) - 7px;
+                                            width: 14px;
+                                            height: 14px;
+                                            G2 { raio: 7px; fill: Mk.surf2; }
+                                            G2 { raio: 7px; traco: 2px; fill: transparent; stroke: Mk.accent; }
+                                        }
+                                    }
+
+                                    TouchArea {
+                                        mouse-cursor: root.tool == 0 ? (root.sel-ativa ? move : default) : root.tool >= 6 ? text : root.tool == 3 ? pointer : crosshair;
+                                        pointer-event(event) => {
+                                            if (event.button == PointerEventButton.left) {
+                                                if (event.kind == PointerEventKind.down) {
+                                                    if (root.tool != 6) { keys.focus(); }
+                                                    root.canvas-down(self.mouse-x / root.u, self.mouse-y / root.u, 10px / root.u);
+                                                } else if (event.kind == PointerEventKind.up) {
+                                                    root.canvas-up(self.mouse-x / root.u, self.mouse-y / root.u);
+                                                }
+                                            }
+                                        }
+                                        moved => {
+                                            if (self.pressed) {
+                                                root.canvas-move(self.mouse-x / root.u, self.mouse-y / root.u);
+                                            }
+                                        }
+                                        scroll-event(e) => {
+                                            if (root.regua != 0) { root.girar-regua(e.delta-y > 0px ? -1 : 1); return accept; }
+                                            if (e.modifiers.control) { root.set-zoom(root.zoom-eff * (e.delta-y > 0px ? 1.25 : 0.8)); return accept; }
+                                            reject
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Aviso rápido (copiado, salvo, erro)
+                            MkToast {
+                                x: (parent.width - self.width) / 2;
+                                y: parent.height - self.height - 16px;
+                                visivel: root.toast-visible;
+                                icone: root.toast-kind == 2 ? Ph.warning-circle : root.toast-kind == 1 ? Ph.check-circle : Ph.info;
+                                titulo: root.toast;
+                                texto: root.toast-detalhe;
+                            }
+                        }
+                    }
+                }
+
+                // ------------------------------------------------ barra de status vim
+                // Fora do layout (x/y fixos): o zoom mostrado não pode mexer na altura do painel.
+                Rectangle {
+                    height: 30px;
+                    MkBarraStatus {
+                    x: 6px;
+                    y: 0;
+                    width: parent.width - 12px;
+                    height: 26px;
+                    modo: root.tema-aberto ? "TEMA" : root.cfg-aberta ? "AJUSTES"
+                        : root.has-image && root.tool != 0 ? root.tool-modes[root.tool]
+                        : root.has-video || root.kind == 1 ? "VÍDEO" : "FOTO";
+                    contexto: root.has-image ? root.img-w + " × " + root.img-h
+                        : root.has-video ? root.video-name
+                        : root.mode-names[root.mode-eff] + (root.kind == 0 && root.delay > 0 ? " · " + root.delay + " s" : "");
+                    estado: root.has-image && root.saved ? "salvo" : "";
+                    estado-tipo: "ok";
+                    fim: root.has-image ? Math.round(root.zoom-eff * 100) + "%" : "";
+                    }
+                }
+            }
+        }
+    }
+
+    MkDialogo {
+        aberto: root.pergunta;
+        titulo: "Descartar o que não foi salvo?";
+        texto: root.pergunta-texto;
+        confirmar: "Descartar";
+        perigo: true;
+        confirmado => { root.pergunta = false; root.resposta(1); }
+        cancelado => { root.pergunta = false; root.resposta(0); }
+        fechou => { keys.focus(); }
+        HorizontalLayout {
+            padding-top: 8px;
+            alignment: start;
+            MkBotao { tipo: "sec"; icone: Ph.floppy-disk; texto: "Salvar antes"; clicked => { root.pergunta = false; root.resposta(2); } }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- sobreposição de seleção
+
+// Botão de modo da barra flutuante: fantasma, e ligado (principal a 18% + ícone cheio) quando escolhido.
+component BotaoModo inherits MkBotao {
+    in property <bool> escolhido;
+    tipo: escolhido ? "sec" : "gh";
+    ligado: escolhido;
+}
+
+export component Overlay inherits Window {
+    title: "Ferramenta de Captura — seleção";
+    no-frame: true;
+    always-on-top: true;
+    background: #000000; // mk-ok: atrás da imagem congelada da tela
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+
+    in property <image> shot;
+    // Tamanho lógico do monitor capturado (a janela tem 1 px a mais de altura
+    // para o Windows não tratá-la como tela cheia exclusiva).
+    in property <length> area-w: self.width;
+    in property <length> area-h: self.height;
+    // 0 retângulo, 1 janela, 3 forma livre, 4 extrator de texto, 5 seletor de cor.
+    in-out property <int> mode: 0;
+    // Seleção para gravação de vídeo (sem forma livre).
+    in property <bool> video;
+    // Destaque da janela sob o cursor (modo janela), em px lógicos.
+    in property <bool> has-hl;
+    in property <length> hl-x;
+    in property <length> hl-y;
+    in property <length> hl-w;
+    in property <length> hl-h;
+    in-out property <bool> dragging;
+    // Acertar os cantos antes de confirmar.
+    in property <bool> ajuste;
+    in-out property <bool> ajustando;
+    in-out property <length> sx;
+    in-out property <length> sy;
+    in-out property <length> cx;
+    in-out property <length> cy;
+    // Traço da forma livre (px lógicos).
+    in property <string> livre;
+    // Seletor de cor
+    in property <image> lupa;
+    in property <color> cor;
+    in property <string> cor-texto;
+    in-out property <int> cor-formato;
+
+    callback pointer-moved(length, length);
+    callback select-rect(length, length, length, length);
+    callback pick-window();
+    callback whole-screen();
+    callback cancel();
+    callback livre-ponto(length, length, bool);  // true = começo
+    callback livre-fim();
+    callback pegar-cor();
+    callback formato-cor();
+    callback ao-conteudo();
+
+    property <bool> retangular: mode == 0 || mode == 4;
+    property <bool> especial: mode >= 4;
+    property <length> rx: Math.min(sx, cx);
+    property <length> ry: Math.min(sy, cy);
+    property <length> rw: Math.abs(cx - sx);
+    property <length> rh: Math.abs(cy - sy);
+    property <bool> show-sel: (retangular && (dragging || ajustando)) || (mode == 1 && has-hl);
+    property <length> sel-x: retangular ? rx : hl-x;
+    property <length> sel-y: retangular ? ry : hl-y;
+    property <length> sel-w: retangular ? rw : hl-w;
+    property <length> sel-h: retangular ? rh : hl-h;
+    property <color> dim: #00000080; // mk-ok: véu sobre a tela congelada
+    // Parte da seleção que o mouse pegou no ajuste.
+    property <bool> pe;
+    property <bool> pd;
+    property <bool> pc;
+    property <bool> pb;
+    property <length> ux;
+    property <length> uy;
+
+    changed mode => {
+        root.ajustando = false;
+        if (root.mode == 1 || root.mode == 5) { root.pointer-moved(ta.mouse-x, ta.mouse-y); }
+    }
+
+    public function escolhe(x: length, y: length, w: length, h: length) {
+        root.sx = x;
+        root.sy = y;
+        root.cx = x + w;
+        root.cy = y + h;
+    }
+    function confirma() {
+        if (root.rw >= 2px && root.rh >= 2px) { root.ajustando = false; root.select-rect(root.rx, root.ry, root.rw, root.rh); }
+    }
+    function anda(e: bool, d: bool, c: bool, b: bool, dx: length, dy: length) {
+        if (e && d) {
+            root.sx += Math.max(-root.sx, Math.min(root.area-w - root.cx, dx));
+            root.cx = Math.max(root.sx, Math.min(root.area-w, root.cx + dx));
+        } else if (e) { root.sx = Math.max(0px, Math.min(root.cx - 4px, root.sx + dx)); }
+        else if (d) { root.cx = Math.min(root.area-w, Math.max(root.sx + 4px, root.cx + dx)); }
+        if (c && b) {
+            root.sy += Math.max(-root.sy, Math.min(root.area-h - root.cy, dy));
+            root.cy = Math.max(root.sy, Math.min(root.area-h, root.cy + dy));
+        } else if (c) { root.sy = Math.max(0px, Math.min(root.cy - 4px, root.sy + dy)); }
+        else if (b) { root.cy = Math.min(root.area-h, Math.max(root.sy + 4px, root.cy + dy)); }
+    }
+
+    forward-focus: fs;
+    fs := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                if (root.ajustando) { root.ajustando = false; return accept; }
+                root.cancel();
+                return accept;
+            }
+            if (event.text == Key.Return && root.mode == 1 && root.has-hl) { root.pick-window(); return accept; }
+            if (event.text == Key.Return && root.mode == 5) { root.pegar-cor(); return accept; }
+            if (root.mode == 5 && (event.text == "c" || event.text == "C")) { root.formato-cor(); return accept; }
+            if (root.ajustando) {
+                if (event.text == Key.Return) { root.confirma(); return accept; }
+                // Setas movem; com Shift mudam o tamanho.
+                if (event.text == Key.LeftArrow) { root.anda(!event.modifiers.shift, true, false, false, -1phx, 0px); return accept; }
+                if (event.text == Key.RightArrow) { root.anda(!event.modifiers.shift, true, false, false, 1phx, 0px); return accept; }
+                if (event.text == Key.UpArrow) { root.anda(false, false, !event.modifiers.shift, true, 0px, -1phx); return accept; }
+                if (event.text == Key.DownArrow) { root.anda(false, false, !event.modifiers.shift, true, 0px, 1phx); return accept; }
+            }
+            reject
+        }
+
+        Image {
+            source: root.shot;
+            width: root.area-w;
+            height: root.area-h;
+            image-fit: fill;
+        }
+
+        // No seletor de cor a tela fica sem véu: a cor tem de aparecer como é.
+        if !root.show-sel && root.mode != 5: Rectangle { background: root.dim; }
+        if root.show-sel: Rectangle {
+            Rectangle { x: 0; y: 0; width: root.area-w; height: Math.max(0px, root.sel-y); background: root.dim; }
+            Rectangle {
+                x: 0;
+                y: root.sel-y + root.sel-h;
+                width: root.area-w;
+                height: Math.max(0px, root.area-h - root.sel-y - root.sel-h);
+                background: root.dim;
+            }
+            Rectangle { x: 0; y: root.sel-y; width: Math.max(0px, root.sel-x); height: root.sel-h; background: root.dim; }
+            Rectangle {
+                x: root.sel-x + root.sel-w;
+                y: root.sel-y;
+                width: Math.max(0px, root.area-w - root.sel-x - root.sel-w);
+                height: root.sel-h;
+                background: root.dim;
+            }
+            Rectangle {
+                x: root.sel-x - 1px;
+                y: root.sel-y - 1px;
+                width: root.sel-w + 2px;
+                height: root.sel-h + 2px;
+                border-width: 1px;
+                border-color: Mk.accent;
+            }
+        }
+        if root.mode == 3 && root.livre != "": Path {
+            width: root.area-w;
+            height: root.area-h;
+            viewbox-width: root.area-w / 1px;
+            viewbox-height: root.area-h / 1px;
+            commands: root.livre;
+            stroke: Mk.accent;
+            stroke-width: 2px;
+            fill: Mk.accent.with-alpha(0.18);
+        }
+
+        // Tamanho da seleção em pixels físicos (vidro fino, Mono)
+        if root.retangular && root.show-sel && root.rw > 0: Rectangle {
+            x: Math.max(8px, Math.min(root.rx + root.rw - self.width, root.area-w - self.width - 8px));
+            y: root.ry + root.rh + 14px > root.area-h - self.height - 8px ? root.ry + root.rh - self.height - 14px : root.ry + root.rh + 14px;
+            width: sz.preferred-width + 16px;
+            height: 24px;
+            MkVidro { espessura: 0; raio: Mk.r-s; brilho: false; }
+            sz := MkMono {
+                text: Math.round(root.rw / 1phx) + " × " + Math.round(root.rh / 1phx);
+                color: Mk.ink;
+                font-size: 12px;
+            }
+        }
+
+        ta := TouchArea {
+            property <bool> esq: Math.abs(self.mouse-x - root.sx) <= 10px;
+            property <bool> dir: Math.abs(self.mouse-x - root.cx) <= 10px;
+            property <bool> cima: Math.abs(self.mouse-y - root.sy) <= 10px;
+            property <bool> baixo: Math.abs(self.mouse-y - root.cy) <= 10px;
+            property <bool> perto: self.mouse-x >= root.sx - 10px && self.mouse-x <= root.cx + 10px && self.mouse-y >= root.sy - 10px && self.mouse-y <= root.cy + 10px;
+            mouse-cursor: !root.ajustando || !self.perto ? crosshair
+                : (self.esq && self.cima) || (self.dir && self.baixo) ? nwse-resize
+                : (self.dir && self.cima) || (self.esq && self.baixo) ? nesw-resize
+                : self.esq || self.dir ? ew-resize
+                : self.cima || self.baixo ? ns-resize
+                : move;
+            changed mouse-x => { if (root.mode == 1 || root.mode == 5) { root.pointer-moved(self.mouse-x, self.mouse-y); } }
+            changed mouse-y => { if (root.mode == 1 || root.mode == 5) { root.pointer-moved(self.mouse-x, self.mouse-y); } }
+            double-clicked => { if (root.ajustando) { root.confirma(); } }
+            pointer-event(event) => {
+                if (event.button == PointerEventButton.right && event.kind == PointerEventKind.up) {
+                    if (root.ajustando) { root.ajustando = false; } else { root.cancel(); }
+                    return;
+                }
+                if (event.button != PointerEventButton.left) { return; }
+                if (root.retangular) {
+                    if (event.kind == PointerEventKind.down) {
+                        if (root.ajustando && self.perto) {
+                            root.pe = self.esq;
+                            root.pd = self.dir && !self.esq;
+                            root.pc = self.cima;
+                            root.pb = self.baixo && !self.cima;
+                            if (!self.esq && !self.dir && !self.cima && !self.baixo) { root.pe = true; root.pd = true; root.pc = true; root.pb = true; }
+                            root.ux = self.mouse-x;
+                            root.uy = self.mouse-y;
+                        } else {
+                            root.ajustando = false;
+                            root.sx = self.mouse-x;
+                            root.sy = self.mouse-y;
+                            root.cx = self.mouse-x;
+                            root.cy = self.mouse-y;
+                            root.dragging = true;
+                        }
+                    } else if (event.kind == PointerEventKind.up && root.dragging) {
+                        root.dragging = false;
+                        if (root.rw >= 2px && root.rh >= 2px) {
+                            if (root.ajuste && root.mode == 0) {
+                                root.escolhe(root.rx, root.ry, root.rw, root.rh);
+                                root.ajustando = true;
+                            } else {
+                                root.select-rect(root.rx, root.ry, root.rw, root.rh);
+                            }
+                        }
+                    }
+                } else if (root.mode == 3) {
+                    if (event.kind == PointerEventKind.down) {
+                        root.dragging = true;
+                        root.livre-ponto(self.mouse-x, self.mouse-y, true);
+                    } else if (event.kind == PointerEventKind.up && root.dragging) {
+                        root.dragging = false;
+                        root.livre-fim();
+                    }
+                } else if (root.mode == 1 && event.kind == PointerEventKind.up && root.has-hl) {
+                    root.pick-window();
+                } else if (root.mode == 5 && event.kind == PointerEventKind.up) {
+                    root.pegar-cor();
+                }
+            }
+            moved => {
+                if (root.dragging && root.mode == 3) {
+                    root.livre-ponto(self.mouse-x, self.mouse-y, false);
+                } else if (root.dragging) {
+                    root.cx = Math.max(0px, Math.min(root.area-w, self.mouse-x));
+                    root.cy = Math.max(0px, Math.min(root.area-h, self.mouse-y));
+                } else if (root.ajustando && self.pressed) {
+                    root.anda(root.pe, root.pd, root.pc, root.pb, self.mouse-x - root.ux, self.mouse-y - root.uy);
+                    root.ux = self.mouse-x;
+                    root.uy = self.mouse-y;
+                }
+            }
+        }
+
+        // Alças do ajuste
+        if root.ajustando: Rectangle {
+            x: 0;
+            y: 0;
+            for q in [0, 1, 2, 3, 4, 5, 6, 7]: Rectangle {
+                x: (q == 0 || q == 3 || q == 5 ? root.sx : q == 1 || q == 6 ? (root.sx + root.cx) / 2 : root.cx) - 6px;
+                y: (q <= 2 ? root.sy : q <= 4 ? (root.sy + root.cy) / 2 : root.cy) - 6px;
+                width: 12px;
+                height: 12px;
+                G2 { raio: 6px; fill: Mk.surf2; }
+                G2 { raio: 6px; traco: 2px; fill: transparent; stroke: Mk.accent; }
+            }
+        }
+
+        // Lupa do seletor de cor
+        if root.mode == 5: Rectangle {
+            width: 176px;
+            height: 236px;
+            x: ta.mouse-x + 24px + self.width > root.area-w ? ta.mouse-x - self.width - 24px : ta.mouse-x + 24px;
+            y: ta.mouse-y + 24px + self.height > root.area-h ? Math.max(0px, ta.mouse-y - self.height - 24px) : ta.mouse-y + 24px;
+            MkVidro { espessura: 1; raio: Mk.r-l; }
+            Rectangle {
+                x: 13px;
+                y: 13px;
+                width: 150px;
+                height: 150px;
+                clip: true;
+                border-radius: Mk.r-s;
+                Image { source: root.lupa; width: 150px; height: 150px; image-fit: fill; image-rendering: pixelated; }
+                Rectangle { width: 12px; height: 12px; border-width: 1px; border-color: #ffffff; } // mk-ok: mira sobre a imagem
+                Rectangle { width: 14px; height: 14px; border-width: 1px; border-color: #000000; } // mk-ok: mira sobre a imagem
+            }
+            Rectangle {
+                x: 13px;
+                y: 173px;
+                width: 28px;
+                height: 28px;
+                G2 { raio: Mk.r-s; fill: root.cor; }
+                G2 { raio: Mk.r-s; traco: 1px; fill: transparent; stroke: Mk.line; }
+            }
+            MkMono { x: 49px; y: 173px; height: 28px; width: 118px; text: root.cor-texto; font-size: 12px; color: Mk.ink; vertical-alignment: center; overflow: elide; }
+            MkLegenda { x: 13px; y: 208px; text: "Clique copia, C muda"; }
+        }
+
+        // Barra flutuante com os modos (vidro regular)
+        if !root.dragging: Rectangle {
+            x: (root.area-w - self.width) / 2;
+            y: 16px;
+            width: ol.preferred-width;
+            height: 48px;
+            TouchArea { }  // não deixa o clique cair na seleção
+            MkVidro { espessura: 1; raio: Mk.r-l; }
+            ol := HorizontalLayout {
+                padding: 6px;
+                spacing: 2px;
+                if !root.especial && !root.ajustando: HorizontalLayout {
+                    spacing: 2px;
+                    BotaoModo { icone: Ph.selection; dica: "Retângulo"; escolhido: root.mode == 0; clicked => { root.mode = 0; } }
+                    BotaoModo { icone: Ph.app-window; dica: root.video ? "Gravar uma janela" : "Janela"; escolhido: root.mode == 1; clicked => { root.mode = 1; } }
+                    if !root.video: BotaoModo { icone: Ph.lasso; dica: "Forma livre"; escolhido: root.mode == 3; clicked => { root.mode = 3; } }
+                    MkBotao {
+                        tipo: "gh";
+                        icone: Ph.monitor;
+                        dica: root.video ? "Gravar a tela inteira" : "Tela inteira";
+                        clicked => { root.whole-screen(); }
+                    }
+                }
+                if root.ajustando: HorizontalLayout {
+                    spacing: 6px;
+                    MkBotao {
+                        tipo: "pri";
+                        icone: root.video ? Ph.record : Ph.check;
+                        texto: root.video ? "Começar a gravar" : "Capturar";
+                        dica: "Confirmar (Enter)";
+                        clicked => { root.confirma(); }
+                    }
+                    MkBotao { tipo: "gh"; icone: Ph.arrows-in; dica: "Ajustar ao conteúdo"; clicked => { root.ao-conteudo(); } }
+                }
+                if root.mode == 5: HorizontalLayout {
+                    spacing: 2px;
+                    for n[i] in ["HEX", "RGB", "HSL"]: MkBotao {
+                        tipo: root.cor-formato == i ? "sec" : "gh";
+                        ligado: root.cor-formato == i;
+                        texto: n;
+                        clicked => { root.cor-formato = i; root.pointer-moved(ta.mouse-x, ta.mouse-y); }
+                    }
+                }
+                if root.mode == 4 || (root.video && !root.ajustando): Text {
+                    text: root.mode == 4 ? "  Arraste sobre o texto que você quer copiar  "
+                        : root.mode == 1 ? "  Clique na janela que você quer gravar  "
+                        : "  Arraste para escolher a área da gravação  ";
+                    color: Mk.ink;
+                    font-size: 14px;
+                    vertical-alignment: center;
+                }
+                Separador { }
+                MkBotao {
+                    tipo: "gh";
+                    icone: Ph.x;
+                    dica: "Fechar (Esc)";
+                    clicked => { root.cancel(); }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- barra de gravação
+
+// Barra flutuante durante a gravação. Fica fora do vídeo (WDA_EXCLUDEFROMCAPTURE).
+export component RecBar inherits Window {
+    title: "Gravação de tela";
+    no-frame: true;
+    always-on-top: true;
+    background: Mk.base;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    preferred-width: barra.preferred-width;
+    min-width: barra.min-width;
+    preferred-height: 48px;
+
+    in property <int> phase: 0;         // 0 contagem regressiva, 1 gravando
+    in property <int> count: 3;
+    in property <string> elapsed: "0:00";
+    in property <bool> paused;
+    callback pause-toggle();
+    callback stop();
+    callback discard();
+    callback cancel();
+
+    forward-focus: fs;
+    fs := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                if (root.phase == 0) { root.cancel(); } else { root.stop(); }
+                return accept;
+            }
+            if (event.text == " " && root.phase == 1) { root.pause-toggle(); return accept; }
+            reject
+        }
+        MkJanela {
+            margem: 0px;
+            barra := HorizontalLayout {
+                padding: 6px;
+                padding-left: 14px;
+                spacing: 4px;
+                height: 48px;
+
+                if root.phase == 0: HorizontalLayout {
+                    spacing: 10px;
+                    MkMono {
+                        text: root.count;
+                        color: Mk.err;
+                        font-size: 22px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                        horizontal-alignment: center;
+                        min-width: 18px;
+                    }
+                    MkTexto { text: "A gravação começa em instantes…"; font-size: 15px; }
+                    MkBotao {
+                        tipo: "gh";
+                        icone: Ph.x;
+                        dica: "Cancelar (Esc)";
+                        clicked => { root.cancel(); }
+                    }
+                }
+
+                if root.phase == 1: HorizontalLayout {
+                    spacing: 4px;
+                    Rectangle {
+                        width: 14px;
+                        Rectangle {
+                            width: 10px;
+                            height: 10px;
+                            opacity: root.paused ? 1 : (Math.mod(animation-tick() / 1ms, 1200) < 800 ? 1 : 0.3);
+                            G2 { raio: 5px; fill: root.paused ? Mk.mute : Mk.err; }
+                        }
+                    }
+                    MkMono {
+                        text: root.elapsed;
+                        color: Mk.ink;
+                        font-size: 15px;
+                        font-weight: 500;
+                        vertical-alignment: center;
+                        horizontal-alignment: center;
+                        min-width: 52px;
+                        accessible-role: text;
+                        accessible-label: "Tempo gravado " + root.elapsed;
+                    }
+                    MkBotao {
+                        tipo: "gh";
+                        icone: root.paused ? Ph.play : Ph.pause;
+                        dica: root.paused ? "Retomar (Espaço)" : "Pausar (Espaço)";
+                        clicked => { root.pause-toggle(); }
+                    }
+                    MkBotao {
+                        tipo: "dng";
+                        icone: Ph.stop;
+                        dica: "Parar gravação";
+                        clicked => { root.stop(); }
+                    }
+                    MkBotao {
+                        tipo: "gh";
+                        icone: Ph.trash;
+                        dica: "Descartar gravação";
+                        clicked => { root.discard(); }
+                    }
+                }
+            }
+        }
+    }
+}

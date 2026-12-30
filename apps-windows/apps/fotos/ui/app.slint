@@ -1,0 +1,41 @@
+import { Mk, MkPaleta, MkTom, MkToast } from "mk.slint";
+import { Est, Celula, Titulo, PastaUi, Mini, InfoUi, FiltroUi, ItemMenu } from "est.slint";
+import { Galeria } from "galeria.slint";
+import { Visor } from "visor.slint";
+import { Editor } from "editor.slint";
+import { Dialogos } from "dialogos.slint";
+import { Menu } from "pecas.slint";
+export { Mk, MkPaleta, MkTom, Est, Celula, Titulo, PastaUi, Mini, InfoUi, FiltroUi, ItemMenu }
+
+export component App inherits Window {
+    title: Est.tela == 0 || Est.nome == "" ? "Fotos" : Est.nome + " — Fotos";
+    icon: @image-url("../../../assets/icons/fotos.png");
+    preferred-width: 1120px;
+    preferred-height: 760px;
+    min-width: 380px;
+    min-height: 420px;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: Mk.base;
+    full-screen: Est.cheia;
+    property <int> vf: Est.vez-foco;
+    changed vf => { teclas.focus(); }
+
+    teclas := FocusScope {
+        key-pressed(e) => { Est.tecla(e.text, e.modifiers.shift, e.modifiers.control, e.modifiers.alt) ? accept : reject }
+        key-released(e) => { if (e.text == "o" || e.text == "O") && Est.comparando { Est.comparar(false); return accept; } reject }
+        init => { self.focus(); }
+        if Est.tela == 0: Galeria { }
+        if Est.tela == 1: Visor { }
+        if Est.tela == 2: Editor { }
+    }
+    if Est.menu-aberto: Menu { }
+    Dialogos { }
+    MkToast {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - 100px;
+        visivel: Est.t-ver;
+        icone: Est.t-icone;
+        titulo: Est.t-titulo;
+        texto: Est.t-texto;
+    }
+}

@@ -1,0 +1,115 @@
+// Tela inicial (abrir e recentes) e a tela Tema.
+import { Mk, Ph, G2, MkAnel, MkIcone, MkJanela, MkPainel, MkRolagem, MkCarregando, MkNota, MkSwitch, MkSolido, MkBarraStatus, MkTema } from "mk.slint";
+import { Est, RecUi } from "est.slint";
+import { Botao, B } from "pecas.slint";
+
+component Recente inherits Rectangle {
+    in property <RecUi> r;
+    in property <int> i;
+    height: 56px;
+    accessible-role: list-item;
+    accessible-label: r.nome;
+    accessible-action-default => { Est.comando("recente:" + i); }
+    MkAnel { ligado: f.has-focus; cor: Mk.ink; raio: Mk.r-s; }
+    G2 { raio: Mk.r-s; fill: t.has-hover ? Mk.ink.with-alpha(0.07) : transparent; }
+    t := TouchArea { mouse-cursor: pointer; clicked => { Est.comando("recente:" + root.i); } }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => { if e.text == Key.Return || e.text == " " { Est.comando("recente:" + root.i); return accept; } reject }
+    }
+    HorizontalLayout {
+        padding-left: 10px; padding-right: 6px;
+        spacing: 12px;
+        MkIcone { nome: Ph.file-pdf; font-size: 24px; width: 24px; horizontal-stretch: 0; color: Mk.accent; }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: root.r.nome; font-family: Mk.sans; font-size: 15px; color: Mk.ink; overflow: elide; }
+            Text { text: root.r.detalhe; font-family: Mk.sans; font-size: 13px; color: Mk.mute; overflow: elide; }
+        }
+        VerticalLayout { alignment: center; horizontal-stretch: 0; Botao { tamanho: "p"; icone: Ph.x; dica: "Tirar da lista"; clicked => { Est.comando("tira-recente:" + root.i); } } }
+    }
+}
+
+export component Inicio inherits MkJanela {
+    VerticalLayout {
+        VerticalLayout {
+            padding: 6px;
+            vertical-stretch: 1;
+            MkPainel {
+                MkRolagem {
+                    viewport-height: l.preferred-height;
+                    l := VerticalLayout {
+                        x: 0; y: 0;
+                        width: parent.width;
+                        height: self.preferred-height;
+                        padding: root.width < 520px ? 16px : 28px;
+                        spacing: 16px;
+                        alignment: start;
+                        HorizontalLayout {
+                            Text { text: "Leitor de PDF"; font-family: Mk.sans; font-size: 28px; font-weight: 700; letter-spacing: -0.28px; color: Mk.ink; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                            B { icone: Ph.palette; dica: "Tema"; cmd: "tema"; }
+                        }
+                        Text { text: "Abre PDF, XPS e OXPS. Tudo no computador, sem rede."; font-family: Mk.sans; font-size: 15px; color: Mk.mute; wrap: word-wrap; }
+                        if Est.erro != "": MkNota { tipo: "err"; titulo: "Não deu para abrir"; texto: Est.erro; fechar: true; fechado => { Est.comando("limpa-erro"); } }
+                        HorizontalLayout {
+                            spacing: 14px;
+                            alignment: start;
+                            Botao { tipo: "pri"; tamanho: "g"; icone: Ph.folder-open; texto: "Abrir documento"; enabled: !Est.abrindo; clicked => { Est.comando("abrir"); } }
+                            if Est.abrindo: Rectangle { width: 26px; MkCarregando { tamanho: 22px; } }
+                        }
+                        Text { text: "Ou arraste um arquivo para esta janela."; font-family: Mk.sans; font-size: 13px; color: Mk.mute; wrap: word-wrap; }
+                        if Est.recentes.length > 0: HorizontalLayout {
+                            Text { text: "Recentes"; font-family: Mk.sans; font-size: 18px; font-weight: 500; color: Mk.ink; vertical-alignment: center; horizontal-stretch: 1; }
+                            Botao { tamanho: "p"; icone: Ph.trash; texto: "Limpar"; clicked => { Est.comando("limpar"); } }
+                        }
+                        if Est.recentes.length > 0: VerticalLayout {
+                            spacing: 2px;
+                            for r[i] in Est.recentes: Recente { r: r; i: i; }
+                        }
+                        MkSolido {
+                            nivel2: true;
+                            raio: Mk.r-m;
+                            height: max(60px, aj.preferred-height);
+                            aj := HorizontalLayout {
+                                padding-left: 16px; padding-right: 16px; padding-top: 8px; padding-bottom: 8px;
+                                spacing: 12px;
+                                VerticalLayout {
+                                    alignment: center;
+                                    horizontal-stretch: 1;
+                                    min-width: 90px;
+                                    Text { text: "Lembrar recentes e onde parei"; font-family: Mk.sans; font-size: 15px; color: Mk.ink; wrap: word-wrap; }
+                                    Text { text: "Fica só neste computador. Desligar apaga a lista."; font-family: Mk.sans; font-size: 13px; color: Mk.mute; wrap: word-wrap; }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    horizontal-stretch: 0;
+                                    Rectangle {
+                                        width: 50px; height: 32px;
+                                        property <bool> v: Est.lembrar;
+                                        changed v => { k.ligado = self.v; }
+                                        k := MkSwitch { width: 50px; ligado: Est.lembrar; accessible-label: "Lembrar recentes e onde parei"; mudou(v) => { Est.comando(v ? "lembrar" : "esquecer"); } }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        MkBarraStatus { modo: "LEITOR"; fim: "Ctrl+O abre"; }
+    }
+}
+
+export component TelaTema inherits MkJanela {
+    VerticalLayout {
+        padding: 6px;
+        spacing: 6px;
+        HorizontalLayout {
+            height: 40px;
+            B { icone: Ph.arrow-left; dica: "Voltar (Esc)"; cmd: "voltar"; }
+            Rectangle { }
+        }
+        MkPainel { clip: true; MkTema { width: parent.width; height: parent.height; } }
+    }
+}

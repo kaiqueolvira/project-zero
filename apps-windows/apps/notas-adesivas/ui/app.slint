@@ -1,0 +1,1023 @@
+// Notas Autoadesivas no Maktub. Fontes pelos tokens Mk.sans (Ubuntu Sans) e Mk.mono (Ubuntu Sans
+// Mono). Movimento pelos tokens Mk.mola / Mk.fluido, que viram fade de 150 ms quando o Windows pede
+// movimento reduzido (o prefers-reduced-motion daqui).
+import { Mk, MkPaleta, MkTom, G2, MkAnel, MkJanela, MkPainel, MkVidro, MkIcone, MkTexto, MkLegenda, MkBotao, MkCampo,
+    MkItemLista, MkRolagem, MkBarraStatus, MkDica, MkTema, MkDialogo, MkCheck, MkSwitch, MkGrupo, MkSolido, MkToast, MkSubtitulo, Ph } from "mk.slint";
+export { Mk, MkPaleta, MkTom, Ph }
+
+export struct NoteCard {
+    id: int,
+    preview: string,
+    updated: string,
+    // Tom da nota (cor escolhida pela pessoa) e o nome dela.
+    tone: color,
+    // Contorno da amostra: o tom na versão da paleta atual (o pastel some sobre o claro).
+    edge: color,
+    color-name: string,
+    // A janela da nota está aberta.
+    open: bool,
+}
+
+export struct ImagemNota {
+    img: image,
+    alt: string,
+}
+
+export global NoteColors {
+    // Nomes das cores, na ordem do índice guardado em cada nota (o 7 é novo: Laranja).
+    // As cores em si vêm do Rust (`cores_nota`): tons do Catppuccin na versão da paleta atual.
+    out property <[string]> names: ["Amarelo", "Verde", "Rosa", "Roxo", "Azul", "Cinza", "Grafite", "Laranja"];
+}
+
+// ---------------- Lista de notas (janela principal) ----------------
+
+// Card de nota: sólido (superfície 2, linha, canto 8, padding 16, vão 10), a cor da nota como
+// detalhe (squircle na linha de meta). Clicável como item de lista: hover texto a 4%, anel no Tab.
+component CardNota inherits Rectangle {
+    in property <NoteCard> nota;
+    callback abrir();
+    callback excluir();
+    // Botão direito, Shift+F10 ou a tecla de menu (posição na janela).
+    callback menu(length, length);
+    height: 132px;
+    accessible-role: button;
+    accessible-label: nota.preview;
+    accessible-action-default => { root.abrir(); }
+    forward-focus: foco;
+    MkAnel { ligado: foco.has-focus; cor: Mk.ink; raio: Mk.r-m; }
+    corpo := Rectangle {
+        width: toque.pressed ? root.width * 0.96 : root.width;
+        height: toque.pressed ? root.height * 0.96 : root.height;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        animate width, height { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+        G2 { raio: Mk.r-m; fill: Mk.surf2; }
+        G2 { raio: Mk.r-m; fill: toque.has-hover ? Mk.ink.with-alpha(0.04) : transparent; animate fill { duration: Mk.rapido; } }
+        G2 { raio: Mk.r-m; traco: 1px; fill: transparent; stroke: Mk.line; }
+    }
+    toque := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.abrir(); }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.up && e.button == PointerEventButton.right {
+                root.menu(root.absolute-position.x + self.mouse-x, root.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+    foco := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.abrir(); return accept; }
+            if e.text == Key.Delete { root.excluir(); return accept; }
+            if e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift) {
+                root.menu(root.absolute-position.x + 24px, root.absolute-position.y + 24px);
+                return accept;
+            }
+            reject
+        }
+    }
+    VerticalLayout {
+        padding: 16px;
+        padding-bottom: 10px;
+        spacing: 6px;
+        Text {
+            text: root.nota.preview;
+            font-family: Mk.sans;
+            font-size: 15px;
+            color: Mk.ink;
+            wrap: word-wrap;
+            overflow: elide;
+            vertical-stretch: 1;
+            min-height: 0px;
+        }
+        HorizontalLayout {
+            height: 30px;
+            spacing: 8px;
+            Rectangle {
+                width: 12px;
+                height: 12px;
+                y: (parent.height - self.height) / 2;
+                G2 { raio: 6px; fill: root.nota.tone; }
+                G2 { raio: 6px; traco: 1.5px; fill: transparent; stroke: root.nota.edge; }
+            }
+            Text {
+                text: root.nota.open ? root.nota.updated + " · aberta" : root.nota.updated;
+                overflow: elide;
+                font-family: Mk.mono;
+                font-size: 13px;
+                color: Mk.mute;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.trash; dica: "Excluir nota"; clicked => { root.excluir(); } }
+        }
+    }
+}
+
+// Linha das configurações: rótulo, explicação e o interruptor.
+component Ajuste inherits MkSolido {
+    in property <string> titulo;
+    in property <string> texto;
+    in-out property <bool> ligado;
+    callback mudou(bool);
+    height: l.preferred-height;
+    l := HorizontalLayout {
+        padding: 12px;
+        spacing: 12px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text { text: root.titulo; font-family: Mk.sans; font-size: 15px; color: Mk.ink; wrap: word-wrap; }
+            if root.texto != "": Text { text: root.texto; font-family: Mk.sans; font-size: 13px; color: Mk.mute; wrap: word-wrap; }
+        }
+        VerticalLayout {
+            alignment: center;
+            MkSwitch { ligado <=> root.ligado; mudou(v) => { root.mudou(v); } accessible-label: root.titulo; }
+        }
+    }
+}
+
+export component App inherits Window {
+    title: "Notas Autoadesivas";
+    icon: @image-url("../../../assets/icons/notas-adesivas.png");
+    min-width: 320px;
+    min-height: 400px;
+    preferred-width: 360px;
+    preferred-height: 620px;
+    background: Mk.base;
+    default-font-family: Mk.sans;
+
+    in property <[NoteCard]> notes;
+    in property <int> total;
+    in-out property <string> query;
+    // 0 = notas, 1 = Tema, 2 = Configurações
+    in-out property <int> pagina: 0;
+    callback new-note();
+    callback open-note(int);
+    callback close-note(int);
+    callback delete-note(int);
+    callback search(string);
+    callback next-note(bool);
+    callback close-all();
+
+    // Excluir: confirmação e volta atrás.
+    in-out property <bool> confirma;
+    callback delete-ok(bool);
+    in property <bool> pode-desfazer;
+    callback undo-delete();
+
+    // Aviso que some sozinho.
+    in-out property <bool> recado-visivel;
+    in property <bool> recado-desfaz;
+    in property <string> recado;
+    // Aviso que espera ser lido.
+    in-out property <bool> aviso-aberto;
+    in property <string> aviso-titulo;
+    in property <string> aviso-texto;
+
+    // Configurações
+    in-out property <bool> aj-confirma: true;
+    in-out property <bool> aj-percebe: true;
+    in-out property <bool> aj-restaura: true;
+    in-out property <bool> aj-topo;
+    in-out property <bool> aj-inicio;
+    callback ajuste-mudou();
+    callback inicio-mudou(bool);
+    callback importar();
+    callback exportar();
+
+    public function focus-search() { root.pagina = 0; busca.focar(); busca.selecionar-tudo(); }
+    public function focus-teclas() { teclas.focus(); }
+
+    property <NoteCard> escolhida;
+    property <length> mx;
+    property <length> my;
+
+    teclas := FocusScope {
+        focus-on-click: false;
+        KeyBinding { keys: @keys(Control + N); activated => { root.pagina = 0; root.new-note(); } }
+        KeyBinding { keys: @keys(Control + F); activated => { root.focus-search(); } }
+        KeyBinding { keys: @keys(Control + Z); activated => { root.undo-delete(); } }
+        KeyBinding { keys: @keys(Control + Tab); activated => { root.next-note(true); } }
+        KeyBinding { keys: @keys(Control + Shift + Tab); activated => { root.next-note(false); } }
+        KeyBinding { keys: @keys(Control + Q); activated => { root.close-all(); } }
+        key-pressed(e) => {
+            if e.text == Key.Escape && root.pagina != 0 { root.pagina = 0; return accept; }
+            if e.text == Key.Escape && root.query != "" { root.query = ""; root.search(""); return accept; }
+            reject
+        }
+
+        MkJanela {
+            VerticalLayout {
+                padding: 6px;
+                spacing: 6px;
+                // Barra superior (dentro do vidro): título, Tema, Configurações e Nova nota.
+                HorizontalLayout {
+                    height: 36px;
+                    padding-left: 10px;
+                    spacing: 6px;
+                    Text {
+                        text: "Notas";
+                        font-family: Mk.sans;
+                        font-size: 16px;
+                        font-weight: 700;
+                        color: Mk.ink;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                    MkBotao {
+                        tipo: "sec";
+                        icone: Ph.palette;
+                        dica: "Tema";
+                        ligado: root.pagina == 1;
+                        clicked => { root.pagina = root.pagina == 1 ? 0 : 1; }
+                    }
+                    MkBotao {
+                        tipo: "sec";
+                        icone: Ph.gear;
+                        dica: "Configurações";
+                        ligado: root.pagina == 2;
+                        clicked => { root.pagina = root.pagina == 2 ? 0 : 2; }
+                    }
+                    MkBotao {
+                        tipo: "pri";
+                        icone: Ph.plus;
+                        texto: "Nova nota";
+                        clicked => { root.pagina = 0; root.new-note(); }
+                    }
+                }
+                MkPainel {
+                    vertical-stretch: 1;
+                    if root.pagina == 1: MkTema { }
+                    if root.pagina == 2: MkRolagem {
+                        VerticalLayout {
+                            width: parent.width;
+                            alignment: start;
+                            padding: 12px;
+                            padding-right: 16px;
+                            spacing: 8px;
+                            MkGrupo { texto: "Notas"; }
+                            Ajuste {
+                                titulo: "Confirmar antes de excluir";
+                                ligado <=> root.aj-confirma;
+                                mudou => { root.ajuste-mudou(); }
+                            }
+                            Ajuste {
+                                titulo: "Reconhecer telefone, e-mail, link e data";
+                                texto: "Feito aqui no computador. Nada abre sem você clicar.";
+                                ligado <=> root.aj-percebe;
+                                mudou => { root.ajuste-mudou(); }
+                            }
+                            Ajuste {
+                                titulo: "Notas novas sempre à frente";
+                                texto: "Cada nota também tem essa opção no menu dela.";
+                                ligado <=> root.aj-topo;
+                                mudou => { root.ajuste-mudou(); }
+                            }
+                            MkGrupo { texto: "Ao abrir"; }
+                            Ajuste {
+                                titulo: "Reabrir as notas que estavam abertas";
+                                ligado <=> root.aj-restaura;
+                                mudou => { root.ajuste-mudou(); }
+                            }
+                            Ajuste {
+                                titulo: "Abrir junto com o Windows";
+                                texto: "Mostra as notas abertas quando você entra no Windows.";
+                                ligado <=> root.aj-inicio;
+                                mudou(v) => { root.inicio-mudou(v); }
+                            }
+                            MkGrupo { texto: "Copiar e trazer"; }
+                            MkSolido {
+                                height: acoes.preferred-height;
+                                acoes := VerticalLayout {
+                                    padding: 12px;
+                                    spacing: 10px;
+                                    Text {
+                                        text: "Importa plum.sqlite (Notas Autoadesivas da Microsoft), .snt (Windows 7) e cópias feitas por este app. O arquivo escolhido só é lido.";
+                                        font-family: Mk.sans;
+                                        font-size: 13px;
+                                        color: Mk.mute;
+                                        wrap: word-wrap;
+                                    }
+                                    HorizontalLayout {
+                                        alignment: start;
+                                        spacing: 8px;
+                                        MkBotao { tipo: "sec"; icone: Ph.download-simple; texto: "Importar"; clicked => { root.importar(); } }
+                                        MkBotao { tipo: "sec"; icone: Ph.upload-simple; texto: "Exportar"; clicked => { root.exportar(); } }
+                                    }
+                                }
+                            }
+                            HorizontalLayout {
+                                alignment: start;
+                                MkBotao {
+                                    tipo: "sec";
+                                    icone: Ph.arrow-counter-clockwise;
+                                    texto: "Desfazer exclusão";
+                                    enabled: root.pode-desfazer;
+                                    clicked => { root.undo-delete(); }
+                                }
+                            }
+                            HorizontalLayout {
+                                alignment: start;
+                                MkBotao { tipo: "sec"; icone: Ph.sign-out; texto: "Fechar tudo (Ctrl+Q)"; clicked => { root.close-all(); } }
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        visible: root.pagina == 0;
+                        padding: 12px;
+                        padding-right: 4px;
+                        spacing: 12px;
+                        HorizontalLayout {
+                            padding-right: 8px;
+                            busca := MkCampo {
+                                icone: Ph.magnifying-glass;
+                                dica-vazio: "Pesquisar...";
+                                texto <=> root.query;
+                                editado(t) => { root.search(t); }
+                            }
+                        }
+                        if root.notes.length == 0: VerticalLayout {
+                            alignment: center;
+                            vertical-stretch: 1;
+                            spacing: 8px;
+                            MkIcone { nome: Ph.note-blank; font-size: 40px; color: Mk.mute; height: 48px; }
+                            MkTexto {
+                                text: root.query == "" ? "Nenhuma nota ainda" : "Nenhuma nota encontrada";
+                                horizontal-alignment: center;
+                                color: Mk.mute;
+                            }
+                            if root.query == "": MkLegenda {
+                                text: "Clique em + para criar a primeira.";
+                                horizontal-alignment: center;
+                            }
+                        }
+                        if root.notes.length > 0: MkRolagem {
+                            vertical-stretch: 1;
+                            VerticalLayout {
+                                width: parent.width;
+                                alignment: start;
+                                padding-right: 8px;
+                                padding-top: 4px;
+                                padding-bottom: 4px;
+                                spacing: 8px;
+                                for n in root.notes: CardNota {
+                                    nota: n;
+                                    abrir => { root.open-note(n.id); }
+                                    excluir => { root.delete-note(n.id); }
+                                    menu(x, y) => {
+                                        root.escolhida = n;
+                                        root.mx = x;
+                                        root.my = y;
+                                        menu-card.show();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                MkBarraStatus {
+                    modo: root.pagina == 1 ? "TEMA" : root.pagina == 2 ? "AJUSTES" : "NORMAL";
+                    contexto: root.query == "" ? "notas" : "/" + root.query;
+                    fim: root.query == ""
+                        ? (root.total == 1 ? "1 nota" : root.total + " notas")
+                        : root.notes.length + "/" + root.total;
+                }
+            }
+        }
+    }
+
+    menu-card := PopupWindow {
+        x: max(4px, min(root.mx, root.width - 204px));
+        y: max(4px, min(root.my, root.height - 108px));
+        width: 200px;
+        height: 104px;
+        MkVidro { espessura: 1; raio: Mk.r-l; }
+        VerticalLayout {
+            padding: 6px;
+            spacing: 2px;
+            m1 := MkItemLista {
+                init => { self.focus(); }
+                icone: root.escolhida.open ? Ph.x : Ph.arrow-square-out;
+                texto: root.escolhida.open ? "Fechar nota" : "Abrir nota";
+                clicked => {
+                    menu-card.close();
+                    if root.escolhida.open { root.close-note(root.escolhida.id); } else { root.open-note(root.escolhida.id); }
+                }
+            }
+            MkItemLista { icone: Ph.trash; texto: "Excluir nota"; clicked => { menu-card.close(); root.delete-note(root.escolhida.id); } }
+        }
+    }
+
+    // Aviso curto, com "Desfazer" quando dá.
+    if root.recado-visivel: Rectangle {
+        x: 12px;
+        y: root.height - self.height - 48px;
+        width: root.width - 24px;
+        height: rl.preferred-height;
+        accessible-role: groupbox;
+        accessible-label: root.recado;
+        TouchArea { }
+        MkVidro { espessura: 1; raio: Mk.r-m; }
+        rl := HorizontalLayout {
+            padding: 8px;
+            padding-left: 12px;
+            spacing: 8px;
+            Text { text: root.recado; font-family: Mk.sans; font-size: 14px; color: Mk.ink; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; }
+            if root.recado-desfaz: MkBotao { tipo: "sec"; tamanho: "p"; texto: "Desfazer"; dica: "Ctrl+Z"; clicked => { root.undo-delete(); } }
+            MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.x; dica: "Fechar aviso"; clicked => { root.recado-visivel = false; } }
+        }
+    }
+
+    MkDialogo {
+        width: 100%;
+        height: 100%;
+        aberto: root.confirma;
+        titulo: "Excluir esta nota?";
+        texto: "Dá para desfazer enquanto o app estiver aberto.";
+        confirmar: "Excluir";
+        perigo: true;
+        confirmado => { root.confirma = false; root.delete-ok(nao.marcado); }
+        cancelado => { root.confirma = false; }
+        fechou => { teclas.focus(); }
+        nao := MkCheck { texto: "Não perguntar de novo"; }
+    }
+    MkDialogo {
+        width: 100%;
+        height: 100%;
+        aberto: root.aviso-aberto;
+        titulo: root.aviso-titulo;
+        texto: root.aviso-texto;
+        cancelar: "";
+        confirmado => { root.aviso-aberto = false; }
+        cancelado => { root.aviso-aberto = false; }
+        fechou => { teclas.focus(); }
+    }
+}
+
+// Imagem de uma nota em tamanho grande.
+export component VerImagem inherits Window {
+    in property <image> img;
+    in property <string> alt;
+    title: alt == "" ? "Imagem da nota" : alt;
+    icon: @image-url("../../../assets/icons/notas-adesivas.png");
+    min-width: 280px;
+    min-height: 240px;
+    preferred-width: 720px;
+    preferred-height: 560px;
+    background: Mk.base;
+    default-font-family: Mk.sans;
+    callback salvar();
+    callback fechar();
+    public function focar() { teclas.focus(); }
+    teclas := FocusScope {
+        KeyBinding { keys: @keys(Control + S); activated => { root.salvar(); } }
+        KeyBinding { keys: @keys(Control + W); activated => { root.fechar(); } }
+        key-pressed(e) => {
+            if e.text == Key.Escape { root.fechar(); return accept; }
+            reject
+        }
+        MkJanela {
+            VerticalLayout {
+                padding: 6px;
+                spacing: 6px;
+                MkPainel {
+                    vertical-stretch: 1;
+                    Image {
+                        x: 8px;
+                        y: 8px;
+                        width: parent.width - 16px;
+                        height: parent.height - 16px;
+                        source: root.img;
+                        // Imagem pequena não é esticada.
+                        image-fit: root.img.width * 1px > self.width || root.img.height * 1px > self.height ? contain : preserve;
+                        accessible-role: image;
+                        accessible-label: root.alt == "" ? "Imagem sem descrição" : root.alt;
+                    }
+                }
+                HorizontalLayout {
+                    height: 36px;
+                    padding-left: 10px;
+                    spacing: 6px;
+                    Text {
+                        text: root.alt == "" ? "Sem descrição" : root.alt;
+                        font-family: Mk.sans;
+                        font-size: 14px;
+                        color: Mk.mute;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                    MkBotao { tipo: "sec"; icone: Ph.floppy-disk; texto: "Salvar como"; clicked => { root.salvar(); } }
+                }
+            }
+        }
+    }
+}
+
+// ---------------- Janela de uma nota ----------------
+
+// Amostra de cor da nota: squircle de 32, anel na cor dela (hover, foco e escolhida).
+component AmostraNota inherits Rectangle {
+    in property <color> cor;
+    in property <color> marca;
+    in property <bool> escolhida;
+    in property <string> nome;
+    callback clicked();
+    width: 32px;
+    height: 32px;
+    accessible-role: button;
+    accessible-label: nome;
+    accessible-checked: escolhida;
+    accessible-action-default => { root.clicked(); }
+    MkAnel { ligado: root.escolhida || t.has-hover || f.has-focus; cor: root.cor; raio: 16px; }
+    G2 { raio: 16px; fill: root.cor; }
+    // Contorno pra amostra neutra (Grafite no escuro) não sumir no vidro.
+    G2 { raio: 16px; traco: 1px; fill: transparent; stroke: Mk.ink.with-alpha(0.24); }
+    if root.escolhida: MkIcone { nome: Ph.check; peso: 1; font-size: 16px; color: root.marca; }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.clicked(); return accept; }
+            reject
+        }
+    }
+    if t.has-hover: MkDica { texto: root.nome; }
+}
+
+export component NoteWindow inherits Window {
+    in property <string> note-title: "Nota";
+    title: note-title;
+    icon: @image-url("../../../assets/icons/notas-adesivas.png");
+    min-width: 240px;
+    min-height: 220px;
+    preferred-width: 320px;
+    preferred-height: 320px;
+    background: Mk.base;
+    default-font-family: Mk.sans;
+
+    in-out property <string> text;
+    in property <int> color-index;
+    in property <string> updated;
+    in-out property <bool> menu-open;
+    in-out property <int> font-size: 15;
+    // Cor da nota (tom do Catppuccin na versão da paleta atual) e a cor do texto sobre ela,
+    // calculadas no Rust com contraste de 4,5:1. As listas são as amostras do menu.
+    in property <color> body;
+    in property <color> ink;
+    in property <[color]> swatches;
+    in property <[color]> swatch-inks;
+    // Formatação ligada na seleção (negrito, itálico, sublinhado, tachado, lista).
+    in property <[bool]> active: [false, false, false, false, false];
+    in property <bool> saved: true;
+    in property <int> words;
+    callback edited(string);
+    callback new-note();
+    callback set-color(int);
+    callback show-list();
+    callback delete-note();
+    callback selection(int, int);
+    // Formatação e imagens
+    in property <styled-text> rendered;
+    in property <[ImagemNota]> images;
+    callback format(string, int, int);
+    callback add-image();
+    callback paste-image() -> bool;
+    callback remove-image(int);
+    callback view-image(int);
+    callback save-image(int);
+    callback set-alt(int, string);
+    // Enter numa lista: `true` quando o Rust já tratou.
+    callback enter(int, int) -> bool;
+    callback next-note(bool);
+    callback close-note();
+    callback search-notes();
+    in-out property <bool> topo;
+    callback topo-mudou(bool);
+    always-on-top: topo;
+    callback font-changed(int);
+    // Confirmar a exclusão
+    in-out property <bool> confirma;
+    callback delete-ok(bool);
+    // Percepções: o que foi clicado e o que dá para fazer.
+    callback link(string);
+    in-out property <bool> acao-aberta;
+    in property <string> acao-icone;
+    in property <string> acao-texto;
+    in property <string> acao-botao;
+    in property <bool> acao-copia;
+    callback acao(bool);
+    // Menu e descrição de uma imagem
+    property <int> img-atual: -1;
+    property <bool> img-menu;
+    property <length> img-y;
+    property <bool> alt-aberto;
+    function abre-img-menu(i: int, y: length) { root.menu-open = false; root.img-atual = i; root.img-y = y; root.img-menu = true; }
+    function abre-alt(i: int) {
+        root.img-atual = i;
+        root.img-menu = false;
+        alt.texto = root.images[i].alt;
+        root.alt-aberto = true;
+        alt.focar();
+        alt.selecionar-tudo();
+    }
+    function fonte(n: int) { root.font-size = clamp(n, 9, 48); root.font-changed(root.font-size); }
+    public function focus-window() { teclas.focus(); }
+
+    public function focus-text() { input.focus(); }
+    public function select(anchor: int, focus: int) {
+        input.focus();
+        input.set-selection-offsets(anchor, focus);
+    }
+    // Editando: marcas visíveis. Fora da edição: a nota formatada.
+    property <bool> editing: input.has-focus || root.text == "";
+    function fmt(kind: string) { root.format(kind, input.anchor-position-byte-offset, input.cursor-position-byte-offset); }
+
+    teclas := FocusScope {
+    focus-on-click: false;
+    KeyBinding { keys: @keys(Control + N); activated => { root.new-note(); } }
+    KeyBinding { keys: @keys(Control + D); activated => { root.delete-note(); } }
+    KeyBinding { keys: @keys(Control + W); activated => { root.close-note(); } }
+    KeyBinding { keys: @keys(Control + H); activated => { root.show-list(); } }
+    KeyBinding { keys: @keys(Control + F); activated => { root.search-notes(); } }
+    KeyBinding { keys: @keys(Control + Tab); activated => { root.next-note(true); } }
+    KeyBinding { keys: @keys(Control + Shift + Tab); activated => { root.next-note(false); } }
+    KeyBinding { keys: @keys(Control + Plus); activated => { root.fonte(root.font-size + 1); } }
+    KeyBinding { keys: @keys(Control + "="); activated => { root.fonte(root.font-size + 1); } }
+    KeyBinding { keys: @keys(Control + "-"); activated => { root.fonte(root.font-size - 1); } }
+    KeyBinding { keys: @keys(Control + "0"); activated => { root.fonte(15); } }
+    key-pressed(e) => {
+        if e.text == Key.Escape && (root.menu-open || root.img-menu || root.acao-aberta) {
+            root.menu-open = false;
+            root.img-menu = false;
+            root.acao-aberta = false;
+            return accept;
+        }
+        if e.text == Key.Return { input.focus(); return accept; }
+        if e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift) { root.menu-open = true; return accept; }
+        reject
+    }
+    MkJanela {
+        margem: 4px;
+        VerticalLayout {
+            padding: 6px;
+            spacing: 6px;
+            // Barra da nota (dentro do vidro): botões fantasma.
+            HorizontalLayout {
+                height: 36px;
+                spacing: 2px;
+                MkBotao { tipo: "gh"; icone: Ph.plus; dica: "Nova nota"; clicked => { root.new-note(); } }
+                Rectangle { horizontal-stretch: 1; }
+                MkBotao { tipo: "gh"; icone: Ph.list; dica: "Lista de notas"; clicked => { root.show-list(); } }
+                MkBotao { tipo: "gh"; icone: Ph.dots-three; dica: "Menu"; ligado: root.menu-open; clicked => { root.menu-open = !root.menu-open; } }
+            }
+
+            // Corpo da nota: sólido na cor da nota (canto = 12 − 6).
+            Rectangle {
+                vertical-stretch: 1;
+                G2 { raio: Mk.r-l - 6px; fill: root.body; animate fill { duration: Mk.fluido; } }
+                G2 { raio: Mk.r-l - 6px; traco: 1px; fill: transparent; stroke: Mk.line; }
+                flick := Flickable {
+                    x: 2px;
+                    y: 2px;
+                    width: parent.width - 4px;
+                    height: parent.height - 4px;
+                    content-height: max(self.height, imgs.preferred-height + area.height + 24px);
+                    imgs := VerticalLayout {
+                        x: 0;
+                        y: 0;
+                        width: flick.width;
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        padding-top: root.images.length > 0 ? 8px : 0;
+                        spacing: 6px;
+                        for img[i] in root.images: Rectangle {
+                            height: min(240px, (flick.width - 16px) * img.img.height / max(1, img.img.width));
+                            accessible-role: button;
+                            accessible-label: "Imagem: " + (img.alt == "" ? "sem descrição" : img.alt);
+                            accessible-action-default => { root.view-image(i); }
+                            Rectangle {
+                                border-radius: Mk.r-s; // mk-ok: o Slint só recorta imagem com border-radius (sem G2)
+                                clip: true;
+                                Image { width: parent.width; height: parent.height; source: img.img; image-fit: cover; }
+                            }
+                            // O botão fica dentro da área de hover pra ela continuar ativa em cima dele.
+                            hover := TouchArea {
+                                double-clicked => { root.view-image(i); }
+                                clicked => { foco-img.focus(); }
+                                pointer-event(e) => {
+                                    if e.kind == PointerEventKind.up && e.button == PointerEventButton.right {
+                                        root.abre-img-menu(i, self.absolute-position.y + self.mouse-y);
+                                    }
+                                }
+                                MkBotao {
+                                    x: parent.width - self.width - 6px;
+                                    y: 6px;
+                                    tipo: "glass";
+                                    tamanho: "p";
+                                    icone: Ph.dots-three;
+                                    dica: "Opções da imagem";
+                                    visible: hover.has-hover || foco-img.has-focus;
+                                    clicked => { root.abre-img-menu(i, self.absolute-position.y + self.height); }
+                                }
+                            }
+                            foco-img := FocusScope {
+                                width: 100%;
+                                height: 100%;
+                                focus-on-click: false;
+                                MkAnel { ligado: foco-img.has-focus; cor: root.ink; raio: Mk.r-s; }
+                                key-pressed(e) => {
+                                    if e.text == Key.Return || e.text == " " { root.view-image(i); return accept; }
+                                    if e.text == Key.Delete { root.remove-image(i); return accept; }
+                                    if e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift) { root.abre-img-menu(i, self.absolute-position.y + 24px); return accept; }
+                                    reject
+                                }
+                            }
+                        }
+                    }
+                    area := Rectangle {
+                        x: 14px;
+                        y: imgs.preferred-height + 12px;
+                        width: flick.width - 28px;
+                        height: max(flick.height - imgs.preferred-height - 24px, root.editing ? input.preferred-height : preview.preferred-height);
+                        input := TextInput {
+                            width: parent.width;
+                            height: parent.height;
+                            opacity: root.editing ? 1 : 0;
+                            text <=> root.text;
+                            wrap: word-wrap;
+                            single-line: false;
+                            font-family: Mk.sans;
+                            font-size: root.font-size * 1px;
+                            color: root.ink;
+                            text-cursor-width: 2px;
+                            selection-background-color: root.ink.with-alpha(0.22);
+                            selection-foreground-color: root.ink;
+                            edited => { root.edited(self.text); }
+                            // Mantém o cursor visível ao digitar.
+                            cursor-position-changed(p) => {
+                                root.selection(self.anchor-position-byte-offset, self.cursor-position-byte-offset);
+                                if (p.y + area.y + flick.content-y > flick.height - 40px) {
+                                    flick.content-y = min(0px, flick.height - 40px - p.y - area.y);
+                                }
+                                if (p.y + area.y + flick.content-y < 0px) {
+                                    flick.content-y = min(0px, -p.y - area.y);
+                                }
+                            }
+                            key-pressed(e) => {
+                                if (e.text == Key.Escape) { teclas.focus(); return accept; }
+                                if (e.text == Key.Return && !e.modifiers.shift && !e.modifiers.control) {
+                                    return root.enter(self.anchor-position-byte-offset, self.cursor-position-byte-offset) ? accept : reject;
+                                }
+                                if (e.modifiers.control && !e.modifiers.alt) {
+                                    if (e.text == " ") { root.fmt("limpar"); return accept; }
+                                    if (e.text == "b" || e.text == "B") { root.fmt("**"); return accept; }
+                                    if (e.text == "i" || e.text == "I") { root.fmt("*"); return accept; }
+                                    if (e.text == "u" || e.text == "U") { root.fmt("++"); return accept; }
+                                    if (e.text == "t" || e.text == "T") { root.fmt("~~"); return accept; }
+                                    if (e.modifiers.shift && (e.text == "l" || e.text == "L")) { root.fmt("lista"); return accept; }
+                                    if ((e.text == "v" || e.text == "V") && root.paste-image()) { return accept; }
+                                }
+                                reject
+                            }
+                        }
+                        if !root.editing: TouchArea {
+                            mouse-cursor: MouseCursor.text;
+                            clicked => { input.focus(); }
+                        }
+                        // Por cima da área de clique: ele só pega o clique nos links.
+                        preview := StyledText {
+                            y: 0;
+                            width: parent.width;
+                            height: self.preferred-height;
+                            visible: !root.editing;
+                            text: root.rendered;
+                            default-color: root.ink;
+                            default-font-family: Mk.sans;
+                            default-font-size: root.font-size * 1px;
+                            vertical-alignment: top;
+                            link-color: root.ink;
+                            link-clicked(u) => { root.link(u); }
+                        }
+                        if root.text == "": Text {
+                            y: 0;
+                            height: self.preferred-height;
+                            vertical-alignment: top;
+                            text: root.images.length > 0 ? "Adicione um texto..." : "Faça uma anotação...";
+                            font-family: Mk.sans;
+                            font-size: root.font-size * 1px;
+                            color: root.ink.with-alpha(0.7);
+                        }
+                    }
+                }
+                // Barra de rolagem fina: 6 px, na cor do texto da nota a 28% (50% no hover).
+                if flick.content-height > flick.height + 1px: Rectangle {
+                    property <length> puxador: max(24px, flick.height * flick.height / flick.content-height);
+                    x: parent.width - 9px;
+                    width: 8px;
+                    y: 2px + (-flick.content-y) * (flick.height - self.puxador) / (flick.content-height - flick.height);
+                    height: self.puxador;
+                    Rectangle {
+                        x: 1px;
+                        width: 6px;
+                        border-radius: 3px;
+                        background: root.ink.with-alpha(arraste.has-hover || arraste.pressed ? 0.5 : 0.28);
+                        animate background { duration: Mk.rapido; }
+                    }
+                    arraste := TouchArea {
+                        property <length> inicio;
+                        pointer-event(e) => {
+                            if e.kind == PointerEventKind.down { self.inicio = flick.content-y; }
+                        }
+                        moved => {
+                            if self.pressed {
+                                flick.content-y = clamp(self.inicio - (self.mouse-y - self.pressed-y) * (flick.content-height - flick.height) / (flick.height - parent.puxador), flick.height - flick.content-height, 0px);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Rodapé: barra de formatação (fantasma, ligado = ícone cheio) durante a edição, data fora dela.
+            Rectangle {
+                height: 30px;
+                if root.editing: HorizontalLayout {
+                    spacing: 2px;
+                    alignment: start;
+                    MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.text-b; dica: "Negrito (Ctrl+B)"; ligado: root.active[0]; clicked => { root.fmt("**"); } }
+                    MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.text-italic; dica: "Itálico (Ctrl+I)"; ligado: root.active[1]; clicked => { root.fmt("*"); } }
+                    MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.text-underline; dica: "Sublinhado (Ctrl+U)"; ligado: root.active[2]; clicked => { root.fmt("++"); } }
+                    MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.text-strikethrough; dica: "Tachado (Ctrl+T)"; ligado: root.active[3]; clicked => { root.fmt("~~"); } }
+                    MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.list-bullets; dica: "Lista (Ctrl+Shift+L)"; ligado: root.active[4]; clicked => { root.fmt("lista"); } }
+                    MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.image; dica: "Adicionar imagem (ou cole com Ctrl+V)"; clicked => { root.add-image(); } }
+                }
+                if !root.editing: HorizontalLayout {
+                    padding-left: 10px;
+                    Text {
+                        text: root.updated;
+                        font-family: Mk.mono;
+                        font-size: 13px;
+                        color: Mk.mute;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            MkBarraStatus {
+                modo: root.editing ? "INSERIR" : "NORMAL";
+                contexto: NoteColors.names[root.color-index].to-lowercase();
+                estado: root.saved ? "salvo" : "editando";
+                estado-tipo: root.saved ? "ok" : "warn";
+                fim: root.words == 1 ? "1 palavra" : root.words + " palavras";
+            }
+        }
+    }
+    }
+
+    // Menu da nota (popover em vidro regular): cores + ações.
+    if root.menu-open: Rectangle {
+        TouchArea { clicked => { root.menu-open = false; } }
+        Rectangle {
+            x: parent.width - self.width - 10px;
+            y: 52px;
+            width: min(212px, parent.width - 20px);
+            height: min(menu.preferred-height, parent.height - 62px);
+            TouchArea { }
+            MkVidro { espessura: 1; raio: Mk.r-l; }
+            MkRolagem {
+                viewport-height: menu.preferred-height;
+                menu := VerticalLayout {
+                    width: parent.width;
+                    padding: 6px;
+                    spacing: 2px;
+                    Rectangle {
+                        height: 92px;
+                        for c[i] in root.swatches: AmostraNota {
+                            x: 14px + mod(i, 4) * 44px;
+                            y: 8px + floor(i / 4) * 44px;
+                            cor: c;
+                            marca: root.swatch-inks[i];
+                            nome: NoteColors.names[i];
+                            escolhida: i == root.color-index;
+                            clicked => { root.set-color(i); root.menu-open = false; }
+                        }
+                    }
+                    Rectangle { height: 1px; background: Mk.line; }
+                    HorizontalLayout {
+                        height: 40px;
+                        padding-left: 10px;
+                        padding-right: 4px;
+                        spacing: 2px;
+                        Text { text: "Letra " + root.font-size; font-family: Mk.sans; font-size: 15px; color: Mk.ink; vertical-alignment: center; horizontal-stretch: 1; }
+                        VerticalLayout { alignment: center; MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.minus; dica: "Diminuir (Ctrl+-)"; clicked => { root.fonte(root.font-size - 1); } } }
+                        VerticalLayout { alignment: center; MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.plus; dica: "Aumentar (Ctrl++)"; clicked => { root.fonte(root.font-size + 1); } } }
+                    }
+                    MkItemLista { icone: Ph.push-pin; texto: "Sempre à frente"; selecionado: root.topo; clicked => { root.menu-open = false; root.topo = !root.topo; root.topo-mudou(root.topo); } }
+                    MkItemLista { icone: Ph.list; texto: "Lista de notas"; clicked => { root.menu-open = false; root.show-list(); } }
+                    MkItemLista { icone: Ph.x; texto: "Fechar nota"; clicked => { root.menu-open = false; root.close-note(); } }
+                    MkItemLista { icone: Ph.trash; texto: "Excluir nota"; clicked => { root.menu-open = false; root.delete-note(); } }
+                }
+            }
+        }
+    }
+
+    // Menu de uma imagem.
+    if root.img-menu: Rectangle {
+        TouchArea { clicked => { root.img-menu = false; } }
+        Rectangle {
+            width: min(212px, parent.width - 20px);
+            height: min(mi.preferred-height, parent.height - 12px);
+            x: parent.width - self.width - 14px;
+            y: clamp(root.img-y, 6px, parent.height - self.height - 6px);
+            TouchArea { }
+            MkVidro { espessura: 1; raio: Mk.r-l; }
+            MkRolagem {
+                viewport-height: mi.preferred-height;
+                mi := VerticalLayout {
+                    width: parent.width;
+                    padding: 6px;
+                    spacing: 2px;
+                    MkItemLista {
+                        init => { self.focus(); }
+                        icone: Ph.eye;
+                        texto: "Ver imagem";
+                        clicked => { root.img-menu = false; root.view-image(root.img-atual); }
+                    }
+                    MkItemLista { icone: Ph.text-t; texto: "Descrição da imagem"; clicked => { root.abre-alt(root.img-atual); } }
+                    MkItemLista { icone: Ph.floppy-disk; texto: "Salvar imagem"; clicked => { root.img-menu = false; root.save-image(root.img-atual); } }
+                    MkItemLista { icone: Ph.trash; texto: "Remover imagem"; clicked => { root.img-menu = false; root.remove-image(root.img-atual); } }
+                }
+            }
+        }
+    }
+
+    // O que fazer com o telefone, e-mail, link ou data clicados; também avisa e desfaz.
+    if root.acao-aberta: Rectangle {
+        x: 10px;
+        y: parent.height - self.height - 44px;
+        width: parent.width - 20px;
+        height: ac.preferred-height;
+        accessible-role: groupbox;
+        accessible-label: root.acao-texto;
+        TouchArea { }
+        MkVidro { espessura: 1; raio: Mk.r-m; }
+        ac := VerticalLayout {
+            padding: 10px;
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 8px;
+                MkIcone { nome: root.acao-icone; font-size: 18px; }
+                Text { text: root.acao-texto; font-family: Mk.sans; font-size: 14px; color: Mk.ink; wrap: char-wrap; max-height: 80px; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                if root.acao-botao != "": MkBotao { tipo: "pri"; tamanho: "p"; texto: root.acao-botao; clicked => { root.acao-aberta = false; root.acao(false); } }
+                if root.acao-copia: MkBotao { tipo: "sec"; tamanho: "p"; icone: Ph.copy; dica: "Copiar"; clicked => { root.acao-aberta = false; root.acao(true); } }
+                Rectangle { horizontal-stretch: 1; }
+                MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.x; dica: "Fechar"; clicked => { root.acao-aberta = false; } }
+            }
+        }
+    }
+
+    MkDialogo {
+        width: 100%;
+        height: 100%;
+        aberto: root.confirma;
+        titulo: "Excluir esta nota?";
+        texto: root.height < 260px ? "" : "Dá para desfazer pela lista de notas.";
+        confirmar: "Excluir";
+        perigo: true;
+        confirmado => { root.confirma = false; root.delete-ok(nao.marcado); }
+        cancelado => { root.confirma = false; }
+        fechou => { teclas.focus(); }
+        nao := MkCheck { texto: "Não perguntar"; }
+    }
+    MkDialogo {
+        width: 100%;
+        height: 100%;
+        aberto: root.alt-aberto;
+        focar-ao-abrir: false;
+        titulo: "Descrição";
+        texto: root.height < 280px ? "" : "Conte o que aparece na imagem, para quem usa leitor de tela.";
+        confirmar: "Salvar";
+        confirmado => { root.alt-aberto = false; root.set-alt(root.img-atual, alt.texto); }
+        cancelado => { root.alt-aberto = false; }
+        fechou => { teclas.focus(); }
+        FocusScope {
+            focus-on-click: false;
+            height: alt.preferred-height;
+            capture-key-pressed(e) => {
+                if e.text == Key.Escape { root.alt-aberto = false; return accept; }
+                reject
+            }
+            alt := MkCampo {
+                width: 100%;
+                dica-vazio: "Descrição da imagem";
+                aceito(t) => { root.alt-aberto = false; root.set-alt(root.img-atual, t); }
+            }
+        }
+    }
+}

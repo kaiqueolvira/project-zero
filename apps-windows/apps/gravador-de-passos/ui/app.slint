@@ -1,0 +1,261 @@
+import { Mk, MkPaleta, MkTom, MkJanela, MkPainel, MkBotao, MkTema, MkToast, MkDialogo, MkSegmento, MkCarregando, MkVidro, MkSolido, MkIcone, G2, Ph } from "mk.slint";
+import { Est, ItemUi } from "est.slint";
+import { Inicio } from "inicio.slint";
+import { Revisao, Grande } from "revisao.slint";
+import { CampoLongo, Sinal, Rotulo, Frase } from "pecas.slint";
+export { Mk, MkPaleta, MkTom, Est, ItemUi }
+
+export component App inherits Window {
+    title: "Gravador de Passos";
+    icon: @image-url("../../../assets/icons/gravador-de-passos.png");
+    preferred-width: 560px;
+    preferred-height: 680px;
+    min-width: 360px;
+    min-height: 360px;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: Mk.base;
+    forward-focus: teclas;
+    property <int> vf: Est.vez-foco;
+    changed vf => { teclas.focus(); }
+
+    teclas := FocusScope {
+        key-pressed(e) => { Est.tecla(e.text, e.modifiers.shift, e.modifiers.control, e.modifiers.alt) ? accept : reject }
+        MkJanela {
+            VerticalLayout {
+                padding: 6px;
+                spacing: 6px;
+                HorizontalLayout {
+                    height: 36px;
+                    padding-left: Est.tela == 3 ? 0px : 10px;
+                    spacing: 6px;
+                    if Est.tela == 3: MkBotao { tipo: "gh"; icone: Ph.arrow-left; dica: "Voltar"; clicked => { Est.ir(Est.passos.length > 0 && Est.estado == 0 ? 1 : 0); } }
+                    Text {
+                        text: Est.tela == 3 ? "Tema" : Est.tela == 0 ? "Gravador de Passos" : "Revisão dos passos";
+                        font-family: Mk.sans; font-size: 16px; font-weight: 700; color: Mk.ink;
+                        vertical-alignment: center; overflow: elide; horizontal-stretch: 1;
+                    }
+                    if Est.ocupado != "": HorizontalLayout {
+                        spacing: 8px;
+                        MkCarregando { }
+                        Text { text: Est.ocupado; font-family: Mk.sans; font-size: 14px; color: Mk.mute; vertical-alignment: center; }
+                    }
+                    if Est.tela != 3: MkBotao { tipo: "gh"; icone: Ph.palette; dica: "Tema"; clicked => { Est.ir(3); } }
+                }
+                MkPainel {
+                    vertical-stretch: 1;
+                    clip: true;
+                    if Est.tela == 0: Inicio { width: parent.width; height: parent.height; }
+                    if Est.tela == 1: Revisao { width: parent.width; height: parent.height; }
+                    if Est.tela == 2: Grande { width: parent.width; height: parent.height; }
+                    if Est.tela == 3: MkTema { width: parent.width; height: parent.height; }
+                }
+            }
+        }
+    }
+
+    MkDialogo {
+        aberto: Est.dialogo == 1;
+        titulo: "Confira antes de salvar";
+        texto: "As imagens mostram o que estava na tela: nomes, mensagens, endereços. Os textos trazem títulos de janelas. Tape, recorte ou apague o que não deve ir. O arquivo fica só no seu computador, onde você escolher.";
+        confirmar: "Já conferi, salvar";
+        cancelar: "Voltar";
+        confirmado => { Est.salvar(); }
+        cancelado => { Est.dialogo = 0; }
+        fechou => { teclas.focus(); }
+        Rectangle { height: 4px; }
+        MkSegmento {
+            opcoes: [{ icone: "", texto: "HTML" }, { icone: "", texto: "ZIP" }, { icone: "", texto: "PDF" }];
+            atual <=> Est.formato;
+            escolhido(i) => { Est.opcao(3, i); }
+        }
+        Rotulo {
+            text: Est.formato == 0 ? "Uma página só, com as imagens dentro. Abre em qualquer navegador."
+                : Est.formato == 1 ? "A mesma página, com as imagens em arquivos separados."
+                : "Um documento para ler ou imprimir.";
+        }
+    }
+    MkDialogo {
+        aberto: Est.dialogo == 2;
+        titulo: "Sair sem salvar?";
+        texto: "A gravação ainda não foi salva. Ao sair, os passos e as imagens são apagados.";
+        confirmar: "Apagar e sair";
+        cancelar: "Voltar";
+        perigo: true;
+        confirmado => { Est.responder(1); }
+        cancelado => { Est.responder(0); }
+        fechou => { teclas.focus(); }
+    }
+    MkDialogo {
+        aberto: Est.dialogo == 3;
+        titulo: "Gravação não terminada";
+        texto: Est.recuperar-texto;
+        confirmar: "Recuperar";
+        cancelar: "Agora não";
+        confirmado => { Est.responder(1); }
+        cancelado => { Est.responder(0); }
+        fechou => { teclas.focus(); }
+        HorizontalLayout {
+            alignment: start;
+            MkBotao { tipo: "dng"; tamanho: "p"; icone: Ph.trash; texto: "Apagar essa gravação"; clicked => { Est.responder(2); } }
+        }
+    }
+    MkDialogo {
+        aberto: Est.dialogo == 4;
+        titulo: "Começar outra gravação?";
+        texto: "A gravação atual ainda não foi salva. Ao começar outra, os passos e as imagens dela são apagados.";
+        confirmar: "Apagar e continuar";
+        cancelar: "Voltar";
+        perigo: true;
+        confirmado => { Est.responder(1); }
+        cancelado => { Est.responder(0); }
+        fechou => { teclas.focus(); }
+    }
+
+    MkToast {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - 28px;
+        visivel: Est.t-ver;
+        icone: Est.t-icone;
+        titulo: Est.t-titulo;
+        texto: Est.t-texto;
+    }
+}
+
+component Alca inherits TouchArea {
+    callback puxou(length, length);
+    mouse-cursor: move;
+    moved => { if self.pressed { root.puxou(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y); } }
+}
+
+// O aviso que fica à vista enquanto há gravação. Não tem como fechar nem minimizar.
+export component Aviso inherits Window {
+    title: root.estado == 1 ? "Gravando passos" : "Gravação parada";
+    icon: @image-url("../../../assets/icons/gravador-de-passos.png");
+    no-frame: true;
+    always-on-top: true;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: Mk.surf;
+    width: 440px;
+    height: 56px;
+    in property <int> estado: 1;
+    in property <string> tempo: "00:00";
+    in property <string> contagem;
+    in property <bool> esperando: false;
+    in property <bool> pode-mais: false;
+    callback pausar();
+    callback parar();
+    callback comentar();
+    callback mais();
+    callback mover(length, length);
+
+    Rectangle {
+        border-width: 2px;
+        border-color: root.estado == 1 ? #e5202b : Mk.warn; // mk-ok: vermelho de gravação
+    }
+    Alca { puxou(x, y) => { root.mover(x, y); } }
+    HorizontalLayout {
+        padding-left: 16px; padding-right: 10px; padding-top: 6px; padding-bottom: 6px;
+        spacing: 10px;
+        VerticalLayout { alignment: center; Sinal { gravando: root.estado == 1; } }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text {
+                text: root.estado == 1 ? "Gravando passos" : root.estado == 4 ? "Limite de passos" : root.estado == 3 ? "Terminando…" : "Pausado";
+                font-family: Mk.sans; font-size: 15px; font-weight: 700; color: Mk.ink; overflow: elide;
+                accessible-role: text;
+                accessible-label: self.text + ", " + root.contagem;
+            }
+            Text { text: root.tempo + " · " + root.contagem; font-family: Mk.mono; font-size: 12px; color: Mk.mute; overflow: elide; }
+        }
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: 6px;
+                if root.estado == 1 || root.estado == 2: MkBotao { tipo: "sec"; icone: root.estado == 2 ? Ph.play : Ph.pause; texto: root.estado == 2 ? "Continuar" : "Pausar"; clicked => { root.pausar(); } }
+                if root.estado == 4 && root.pode-mais: MkBotao { tipo: "sec"; icone: Ph.plus; texto: "Aumentar"; clicked => { root.mais(); } }
+                if root.estado == 1 || root.estado == 2: MkBotao { tipo: "sec"; icone: Ph.chat-text; accessible-label: "Comentário"; carregando: root.esperando; enabled: !root.esperando; clicked => { root.comentar(); } }
+                MkBotao { tipo: "pri"; icone: Ph.stop; texto: "Parar"; enabled: root.estado != 3 && !root.esperando; clicked => { root.parar(); } }
+            }
+        }
+    }
+}
+
+// Comentar durante a gravação: marca-se um pedaço da tela parada e escreve-se o texto.
+export component Comentar inherits Window {
+    title: "Comentário";
+    icon: @image-url("../../../assets/icons/gravador-de-passos.png");
+    no-frame: true;
+    always-on-top: true;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: Mk.base;
+    in property <bool> com-imagem: true;
+    in property <image> imagem;
+    in property <string> motivo;
+    callback pronto(string, float, float, float, float);
+    callback cancelou();
+    property <length> x0;
+    property <length> y0;
+    property <length> x1;
+    property <length> y1;
+    property <bool> puxando: false;
+    property <length> sx: min(x0, x1);
+    property <length> sy: min(y0, y1);
+    property <length> sw: abs(x1 - x0);
+    property <length> sh: abs(y1 - y0);
+    property <bool> marcado: sw > 7px && sh > 7px;
+    public function limpar() { root.x0 = 0px; root.y0 = 0px; root.x1 = 0px; root.y1 = 0px; campo.texto = ""; campo.focar(); }
+    function confirma() {
+        if campo.texto != "" || root.marcado {
+            root.pronto(campo.texto, root.marcado ? root.sx / root.width : 0, root.marcado ? root.sy / root.height : 0, root.marcado ? root.sw / root.width : 0, root.marcado ? root.sh / root.height : 0);
+        }
+    }
+
+    if root.com-imagem: Rectangle {
+        Image { width: 100%; height: 100%; source: root.imagem; image-fit: fill; }
+        // O véu fica fora da parte marcada.
+        Rectangle { x: 0; y: 0; width: 100%; height: root.sy; background: #00000080; } // mk-ok: véu
+        Rectangle { x: 0; y: root.sy; width: root.sx; height: root.sh; background: #00000080; } // mk-ok: véu
+        Rectangle { x: root.sx + root.sw; y: root.sy; width: root.width - self.x; height: root.sh; background: #00000080; } // mk-ok: véu
+        Rectangle { x: 0; y: root.sy + root.sh; width: 100%; height: root.height - self.y; background: #00000080; } // mk-ok: véu
+        if root.marcado: Rectangle { x: root.sx; y: root.sy; width: root.sw; height: root.sh; border-width: 2px; border-color: Mk.accent; }
+        TouchArea {
+            mouse-cursor: crosshair;
+            pointer-event(e) => {
+                if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
+                    root.x0 = self.mouse-x; root.y0 = self.mouse-y; root.x1 = self.mouse-x; root.y1 = self.mouse-y;
+                    root.puxando = true;
+                }
+                if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel { root.puxando = false; campo.focar(); }
+            }
+            moved => { root.x1 = clamp(self.mouse-x, 0px, root.width); root.y1 = clamp(self.mouse-y, 0px, root.height); }
+        }
+    }
+    Rectangle {
+        // Sai de cima da parte marcada.
+        property <bool> em-cima: root.com-imagem && root.marcado && root.sy + root.sh / 2 > root.height / 2;
+        width: root.com-imagem ? min(560px, root.width - 32px) : root.width;
+        height: root.com-imagem ? min(230px, root.height - 32px) : root.height;
+        x: (root.width - self.width) / 2;
+        y: !root.com-imagem ? 0px : self.em-cima ? 16px : root.height - self.height - 16px;
+        visible: !root.puxando;
+        TouchArea { }
+        G2 { raio: root.com-imagem ? Mk.r-l : 0px; fill: Mk.surf; }
+        G2 { raio: root.com-imagem ? Mk.r-l : 0px; traco: 1px; fill: transparent; stroke: Mk.accent.with-alpha(0.5); }
+        VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+            Rotulo {
+                text: root.com-imagem ? "Arraste para marcar a parte da tela que vai com o comentário. Sem marcar, vai só o texto."
+                    : root.motivo == "" ? "O comentário vai sem imagem." : root.motivo;
+            }
+            campo := CampoLongo { vertical-stretch: 1; min-height: 60px; rotulo: "Comentário"; dica-vazio: "Escreva o comentário"; cancelou => { root.cancelou(); } confirmou => { root.confirma(); } }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                MkBotao { tipo: "sec"; texto: "Cancelar"; clicked => { root.cancelou(); } }
+                MkBotao { tipo: "pri"; texto: "Guardar"; enabled: campo.texto != "" || root.marcado; clicked => { root.confirma(); } }
+            }
+        }
+    }
+}

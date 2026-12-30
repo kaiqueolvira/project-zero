@@ -1,0 +1,300 @@
+import { Mk, G2, MkAnel, MkVidro, MkIcone, MkTexto, MkLegenda, MkMono, MkBotao, MkSwitch, MkSlider, MkRolagem, Ph } from "mk.slint";
+
+// Um ajuste do aparelho, com a faixa que ele informou.
+export struct ControleUi {
+    id: string, nome: string, minimo: float, maximo: float, valor: float, texto: string,
+    automatico: bool, tem-auto: bool,
+}
+
+// Disparo: botão primário gel, grande (64), em squircle. Foto: câmera; vídeo: gravar; gravando: parar.
+export component Disparo inherits Rectangle {
+    in property <bool> video;
+    in property <bool> gravando;
+    in property <bool> enabled: true;
+    // Clique inteiro (leitor de tela) e as duas metades (segurar tira fotos em sequência).
+    callback clicked();
+    callback apertou();
+    callback soltou(bool);
+    in property <string> rotulo: gravando ? "Parar gravação" : video ? "Iniciar gravação" : "Tirar foto";
+    in property <string> icone: gravando ? Ph.stop : video ? Ph.record : Ph.camera;
+    property <length> raio: 20px; // squircle: meia altura ÷ 1,6
+    property <bool> apertado: toque.pressed && enabled;
+    width: 64px;
+    height: 64px;
+    opacity: enabled ? 1 : 0.45;
+    accessible-role: button;
+    accessible-label: root.rotulo;
+    accessible-action-default => { if enabled { clicked(); } }
+    forward-focus: foco;
+
+    MkAnel { ligado: root.enabled && (toque.has-hover || foco.has-focus); cor: Mk.accent; raio: root.raio; }
+    corpo := Rectangle {
+        width: root.apertado ? root.width * 0.96 : root.width;
+        height: root.apertado ? root.height * 0.96 : root.height;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        animate width, height { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+        Rectangle {
+            border-radius: root.raio;
+            drop-shadow-offset-y: 1px;
+            drop-shadow-blur: 3px;
+            drop-shadow-color: #00000024; // mk-ok: sombra curta do gel
+            background: #00000001; // mk-ok: o Slint só faz sombra com fundo
+        }
+        G2 { raio: root.raio; fill: Mk.accent; }
+        Rectangle {
+            border-radius: root.raio; // mk-ok: o Slint só recorta com border-radius
+            clip: true;
+            Rectangle { background: @linear-gradient(180deg, #ffffff26 0%, #ffffff08 50%, #ffffff00 53%); } // mk-ok: brilho do gel
+            Rectangle { y: 0; height: 1px; x: root.raio / 2; width: parent.width - root.raio; background: #ffffff52; } // mk-ok: reflexo de 1 px
+        }
+        G2 { raio: root.raio; traco: 1px; fill: transparent; stroke: Mk.accent-borda; }
+        MkIcone {
+            nome: root.icone;
+            peso: 2;
+            font-size: 28px;
+            color: Mk.on-accent;
+        }
+    }
+    toque := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        pointer-event(e) => {
+            if e.button == PointerEventButton.left {
+                if e.kind == PointerEventKind.down { root.apertou(); }
+                if e.kind == PointerEventKind.up {
+                    root.soltou(self.mouse-x >= 0 && self.mouse-y >= 0 && self.mouse-x <= self.width && self.mouse-y <= self.height);
+                }
+            }
+            if e.kind == PointerEventKind.cancel { root.soltou(false); }
+        }
+    }
+    foco := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { if !e.repeat { root.apertou(); } return accept; }
+            reject
+        }
+        key-released(e) => {
+            if e.text == Key.Return || e.text == " " { root.soltou(true); return accept; }
+            reject
+        }
+    }
+}
+
+// Miniatura da última captura (conteúdo: a foto ou o quadro do vídeo), canto 8 com anel no hover.
+export component Miniatura inherits Rectangle {
+    in property <bool> tem-imagem;
+    in property <image> imagem;
+    in property <bool> video;
+    callback clicked();
+    property <bool> apertado: toque.pressed;
+    width: 48px;
+    height: 48px;
+    accessible-role: button;
+    accessible-label: "Ver o rolo da câmera";
+    accessible-action-default => { clicked(); }
+    MkAnel { ligado: toque.has-hover || foco.has-focus; cor: Mk.ink; raio: Mk.r-m; }
+    Rectangle {
+        width: root.apertado ? root.width * 0.96 : root.width;
+        height: root.apertado ? root.height * 0.96 : root.height;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        animate width, height { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+        G2 { raio: Mk.r-m; fill: Mk.surf2; }
+        if root.tem-imagem: Rectangle {
+            border-radius: Mk.r-m; // mk-ok: o Slint só recorta imagem com border-radius
+            clip: true;
+            Image { width: parent.width; height: parent.height; source: root.imagem; image-fit: cover; }
+        }
+        if !root.tem-imagem && !root.video: MkIcone { nome: Ph.image; font-size: 20px; color: Mk.mute; }
+        if root.video: Rectangle {
+            width: 24px;
+            height: 24px;
+            MkVidro { espessura: 0; raio: Mk.r-s; brilho: false; }
+            MkIcone { nome: Ph.play; peso: 2; font-size: 12px; }
+        }
+        G2 { raio: Mk.r-m; traco: 1px; fill: transparent; stroke: Mk.line; }
+    }
+    toque := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    foco := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.clicked(); return accept; }
+            reject
+        }
+    }
+}
+
+// Linha de ajuste: switch com a explicação embaixo, alinhada ao rótulo.
+export component LinhaSwitch inherits VerticalLayout {
+    in property <string> texto;
+    in property <string> descricao;
+    in-out property <bool> ligado;
+    in property <bool> enabled: true;
+    callback mudou(bool);
+    spacing: 0px;
+    MkSwitch { enabled: root.enabled; texto: root.texto; ligado <=> root.ligado; mudou(v) => { root.mudou(v); } }
+    if root.descricao != "": HorizontalLayout {
+        padding-left: 60px;
+        MkLegenda { text: root.descricao; wrap: word-wrap; }
+    }
+}
+
+// Um modo na coluna da direita: ícone e, com espaço, o nome.
+export component ItemModo inherits Rectangle {
+    in property <string> icone;
+    in property <string> texto;
+    in property <bool> atual;
+    in property <bool> largo;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 34px;
+    accessible-role: tab;
+    accessible-label: root.texto;
+    accessible-checked: root.atual;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    MkAnel { ligado: root.enabled && f.has-focus; cor: Mk.accent; raio: Mk.r-m; }
+    G2 {
+        raio: Mk.r-m;
+        fill: root.atual ? Mk.accent.with-alpha(0.22) : t.has-hover && root.enabled ? Mk.ink.with-alpha(0.10) : transparent;
+        animate fill { duration: Mk.rapido; }
+    }
+    HorizontalLayout {
+        opacity: root.enabled || root.atual ? 1 : 0.45;
+        padding-left: root.largo ? 10px : 0px;
+        padding-right: root.largo ? 10px : 0px;
+        spacing: 8px;
+        alignment: root.largo ? start : center;
+        MkIcone { nome: root.icone; peso: root.atual ? 2 : 0; font-size: 18px; width: 18px; }
+        if root.largo: Text {
+            text: root.texto;
+            font-size: 14px;
+            font-weight: root.atual ? 700 : 500;
+            color: Mk.ink;
+            vertical-alignment: center;
+        }
+    }
+    t := TouchArea { enabled: root.enabled; mouse-cursor: root.enabled ? pointer : default; clicked => { root.clicked(); } }
+    f := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.clicked(); return accept; }
+            reject
+        }
+    }
+}
+
+// Pastilha de aviso flutuante (gravação, sequência, panorama, dica dos modos).
+export component Pastilha inherits Rectangle {
+    in property <string> icone;
+    in property <string> texto;
+    in property <bool> alerta;
+    height: 34px;
+    width: l.preferred-width + 24px;
+    accessible-role: text;
+    accessible-label: root.texto;
+    MkVidro { espessura: 0; raio: Mk.r-m; }
+    l := HorizontalLayout {
+        alignment: center;
+        spacing: 8px;
+        MkIcone { nome: root.icone; peso: root.alerta ? 2 : 0; font-size: 16px; color: root.alerta ? Mk.err : Mk.ink; }
+        Text { text: root.texto; font-size: 14px; font-weight: 500; color: Mk.ink; vertical-alignment: center; }
+    }
+}
+
+// Uma linha do modo profissional.
+component LinhaControle inherits HorizontalLayout {
+    in-out property <ControleUi> c;
+    callback definir(float, bool, bool);
+    spacing: 8px;
+    MkSlider {
+        horizontal-stretch: 1;
+        nome: root.c.nome;
+        valor-texto: root.c.texto;
+        minimo: root.c.minimo;
+        maximo: root.c.maximo;
+        valor <=> root.c.valor;
+        // Mexer no controle sai do automático, como no app original.
+        mudou(v) => { root.definir(v, false, false); }
+        soltou(v) => { root.definir(v, false, true); }
+    }
+    if root.c.tem-auto: VerticalLayout {
+        alignment: end;
+        padding-bottom: 7px;
+        MkBotao {
+            tamanho: "p";
+            texto: "Auto";
+            dica: root.c.nome + " automático";
+            ligado: root.c.automatico;
+            clicked => { root.definir(root.c.valor, !root.c.automatico, true); }
+        }
+    }
+}
+
+// Modo profissional: só o que a câmera informou que tem.
+export component PainelPro inherits Rectangle {
+    in property <[ControleUi]> controles;
+    callback definir(string, float, bool, bool);
+    callback de-fabrica();
+    callback fechar();
+    accessible-role: groupbox;
+    accessible-label: "Ajustes da câmera";
+    TouchArea { }
+    MkVidro { espessura: 2; raio: Mk.r-l; }
+    VerticalLayout {
+        padding: 8px;
+        spacing: 4px;
+        HorizontalLayout {
+            padding-left: 8px;
+            spacing: 4px;
+            Text { text: "Profissional"; font-size: 16px; font-weight: 700; color: Mk.ink; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+            MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.arrow-counter-clockwise; dica: "Voltar ao padrão"; clicked => { root.de-fabrica(); } }
+            MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.x; dica: "Fechar os ajustes da câmera"; clicked => { root.fechar(); } }
+        }
+        MkRolagem {
+            vertical-stretch: 1;
+            VerticalLayout {
+                width: parent.width;
+                padding-left: 8px;
+                padding-right: 14px;
+                padding-bottom: 8px;
+                spacing: 8px;
+                alignment: start;
+                for c[i] in root.controles: LinhaControle {
+                    c <=> c;
+                    definir(v, auto, fim) => { root.definir(c.id, v, auto, fim); }
+                }
+            }
+        }
+    }
+}
+
+// Linhas de enquadramento sobre a imagem.
+export component Grade inherits Rectangle {
+    in property <int> tipo; // 0 terços, 1 proporção áurea, 2 mira, 3 quadrado
+    property <color> cor: #ffffff8c; // mk-ok: linha branca sobre a imagem da câmera
+    property <float> a: tipo == 1 ? 0.381966 : 0.333333;
+    if root.tipo <= 1: Rectangle {
+        for f in [root.a, 1 - root.a]: Rectangle { x: parent.width * f; width: 1px; height: parent.height; background: root.cor; }
+        for f in [root.a, 1 - root.a]: Rectangle { y: parent.height * f; height: 1px; width: parent.width; background: root.cor; }
+    }
+    if root.tipo == 2: Rectangle {
+        Rectangle { width: 1px; height: 64px; background: root.cor; }
+        Rectangle { width: 64px; height: 1px; background: root.cor; }
+        Rectangle { width: 28px; height: 28px; border-radius: 14px; border-width: 1px; border-color: root.cor; } // mk-ok: mira
+    }
+    if root.tipo == 3: Rectangle {
+        property <length> l: min(root.width, root.height);
+        width: self.l;
+        height: self.l;
+        border-width: 1px;
+        border-color: root.cor;
+        Rectangle { x: -(root.width - parent.l) / 2; width: (root.width - parent.l) / 2; height: parent.height; background: #00000066; } // mk-ok: fora do quadrado
+        Rectangle { x: parent.l; width: (root.width - parent.l) / 2; height: parent.height; background: #00000066; } // mk-ok: fora do quadrado
+        Rectangle { y: -(root.height - parent.l) / 2; height: (root.height - parent.l) / 2; width: parent.width; background: #00000066; } // mk-ok: fora do quadrado
+        Rectangle { y: parent.l; height: (root.height - parent.l) / 2; width: parent.width; background: #00000066; } // mk-ok: fora do quadrado
+    }
+}

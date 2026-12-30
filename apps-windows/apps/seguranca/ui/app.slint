@@ -1,0 +1,439 @@
+import { Mk, MkPaleta, MkTom, MkOpcao, G2, MkAnel, MkJanela, MkPainel, MkSolido, MkIcone, MkTitulo, MkBotao, MkSegmento, MkItemLista,
+    MkRolagem, MkCampo, MkSelecao, MkSwitch, MkCheck, MkEtiqueta, MkNota, MkBarraStatus, MkToast, MkDialogo, MkCarregando, MkTema, Ph } from "mk.slint";
+export { Mk, MkPaleta, MkTom }
+
+// Uma linha de página, montada em Rust (src/tela.rs).
+// tipo: secao | info | detalhe | nav | acao | switch | selecao | segmento | nota | botoes | campo | busca | fwapp | andamento | vazio
+export struct Item {
+    tipo: string,
+    id: string,
+    id2: string,
+    icone: string,
+    titulo: string,
+    texto: string,
+    etiqueta: string,
+    tom: string,
+    ligado: bool,
+    ligado2: bool,
+    travada: bool,
+    opcoes: [string],
+    segmentos: [MkOpcao],
+    atual: int,
+    botao: string,
+    botao2: string,
+    perigo: bool,
+}
+
+// Interruptor que mostra sempre o estado LIDO: o clique só faz o pedido, e a posição muda quando a
+// leitura confirma. (O MkSwitch vira sozinho; aqui ele volta até o Windows responder.)
+component Interruptor inherits Rectangle {
+    in property <bool> real;
+    in property <string> rotulo;
+    in property <bool> enabled: true;
+    callback pedido(bool);
+    width: 48px;
+    height: 32px;
+    changed real => { s.ligado = root.real; }
+    init => { s.ligado = root.real; }
+    s := MkSwitch {
+        accessible-label: root.rotulo;
+        enabled: root.enabled;
+        mudou(v) => { self.ligado = root.real; root.pedido(v); }
+    }
+}
+
+component Marca inherits Rectangle {
+    in property <bool> real;
+    in property <string> texto;
+    in property <string> rotulo;
+    callback pedido(bool);
+    width: c.min-width;
+    height: 32px;
+    changed real => { c.marcado = root.real; }
+    init => { c.marcado = root.real; }
+    c := MkCheck {
+        texto: root.texto;
+        accessible-label: root.rotulo;
+        mudou(v) => { self.marcado = root.real; root.pedido(v); }
+    }
+}
+
+component Selecao inherits Rectangle {
+    in property <int> real;
+    in property <[string]> opcoes;
+    callback pedido(int);
+    height: 44px;
+    changed real => { s.atual = root.real; }
+    init => { s.atual = root.real; }
+    s := MkSelecao {
+        width: root.width;
+        opcoes: root.opcoes;
+        escolhido(i, t) => {
+            if i != root.real {
+                self.atual = root.real;
+                root.pedido(i);
+            }
+        }
+    }
+}
+
+component Textos inherits VerticalLayout {
+    in property <string> titulo;
+    in property <string> texto;
+    alignment: center;
+    spacing: 2px;
+    horizontal-stretch: 1;
+    Text { text: root.titulo; font-family: Mk.sans; font-size: 15px; font-weight: 500; color: Mk.ink; wrap: word-wrap; }
+    if root.texto != "": Text { text: root.texto; font-family: Mk.sans; font-size: 13px; color: Mk.mute; wrap: word-wrap; }
+}
+
+component Marcas inherits HorizontalLayout {
+    in property <Item> d;
+    callback mudou(string, string);
+    spacing: 16px;
+    VerticalLayout { alignment: center; Marca { real: root.d.ligado; texto: "Privada"; rotulo: root.d.titulo + ", rede privada"; pedido(v) => { root.mudou(root.d.id, v ? "1" : "0"); } } }
+    VerticalLayout { alignment: center; Marca { real: root.d.ligado2; texto: "Pública"; rotulo: root.d.titulo + ", rede pública"; pedido(v) => { root.mudou(root.d.id2, v ? "1" : "0"); } } }
+}
+
+component Campo inherits HorizontalLayout {
+    in property <Item> d;
+    callback mudou(string, string);
+    spacing: 8px;
+    c := MkCampo { horizontal-stretch: 1; dica-vazio: root.d.texto; erro: root.d.etiqueta; aceito(v) => { root.mudou(root.d.id, v); } }
+    VerticalLayout {
+        alignment: start;
+        padding-top: 4px;
+        MkBotao { tipo: "sec"; texto: root.d.botao; enabled: c.texto != ""; clicked => { root.mudou(root.d.id, c.texto); } }
+    }
+}
+
+component Botoes inherits HorizontalLayout {
+    in property <Item> d;
+    in property <bool> principal: false;
+    callback clicou(string);
+    spacing: 8px;
+    VerticalLayout {
+        alignment: center;
+        MkBotao { tipo: root.d.perigo ? "dng" : root.principal ? "pri" : "sec"; texto: root.d.botao; enabled: !root.d.travada; clicked => { root.clicou(root.d.id); } }
+    }
+    if root.d.botao2 != "": VerticalLayout {
+        alignment: center;
+        MkBotao { tipo: "sec"; texto: root.d.botao2; clicked => { root.clicou(root.d.id2); } }
+    }
+}
+
+// Card de uma linha: superfície 2, ícone na linha do título, controle à direita (ou embaixo, no estreito).
+component Cartao inherits Rectangle {
+    in property <Item> d;
+    in property <bool> estreito;
+    callback clicou(string);
+    callback mudou(string, string);
+    property <bool> navega: d.tipo == "nav";
+    property <bool> embaixo: estreito && (d.tipo == "selecao" || d.tipo == "campo" || d.tipo == "fwapp" || d.botao != "");
+    min-height: max(56px, corpo.preferred-height);
+    accessible-role: groupbox;
+    accessible-label: d.titulo + (d.etiqueta != "" ? ", " + d.etiqueta : "");
+    accessible-description: d.texto;
+
+    MkAnel { ligado: root.navega && f.has-focus; cor: Mk.ink; raio: Mk.r-m; }
+    MkSolido { raio: Mk.r-m; nivel2: true; }
+    G2 { raio: Mk.r-m; fill: root.navega && t.has-hover ? Mk.ink.with-alpha(0.07) : transparent; animate fill { duration: Mk.rapido; } }
+    t := TouchArea { enabled: root.navega; mouse-cursor: root.navega ? pointer : default; clicked => { root.clicou(root.d.id); } }
+    f := FocusScope {
+        enabled: root.navega;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.clicou(root.d.id); return accept; }
+            reject
+        }
+    }
+    if root.navega: Rectangle {
+        accessible-role: button;
+        accessible-label: "Abrir " + root.d.titulo;
+        accessible-action-default => { root.clicou(root.d.id); }
+    }
+    corpo := VerticalLayout {
+        padding-left: 16px; padding-right: 16px; padding-top: 10px; padding-bottom: 10px;
+        spacing: 10px;
+        alignment: center;
+        HorizontalLayout {
+            spacing: 12px;
+            if root.d.tipo == "andamento": VerticalLayout { alignment: center; MkCarregando { tamanho: 20px; } }
+            if root.d.icone != "": MkIcone { nome: root.d.icone; font-size: 20px; width: 20px; vertical-alignment: root.d.tipo == "detalhe" ? top : center; }
+            Textos { titulo: root.d.titulo; texto: root.d.tipo == "campo" ? "" : root.d.texto; }
+            if root.d.etiqueta != "" && root.d.tipo != "campo": VerticalLayout {
+                alignment: root.d.tipo == "detalhe" ? start : center;
+                MkEtiqueta { tipo: root.d.tom; texto: root.d.etiqueta; }
+            }
+            if root.d.tipo == "switch": VerticalLayout {
+                alignment: center;
+                Interruptor { real: root.d.ligado; rotulo: root.d.titulo; enabled: !root.d.travada; pedido(v) => { root.mudou(root.d.id, v ? "1" : "0"); } }
+            }
+            if root.d.tipo == "selecao" && !root.embaixo: VerticalLayout {
+                alignment: center;
+                Selecao { width: 210px; real: root.d.atual; opcoes: root.d.opcoes; pedido(i) => { root.mudou(root.d.id, i); } }
+            }
+            if root.d.tipo == "fwapp" && !root.embaixo: HorizontalLayout {
+                spacing: 16px;
+                Marcas { d: root.d; mudou(i, v) => { root.mudou(i, v); } }
+            }
+            if root.d.tipo == "campo" && !root.embaixo: Campo { width: 300px; d: root.d; mudou(i, v) => { root.mudou(i, v); } }
+            if root.d.botao != "" && root.d.tipo != "campo" && !root.embaixo: Botoes { d: root.d; clicou(i) => { root.clicou(i); } }
+            if root.navega: MkIcone { nome: Ph.caret-right; font-size: 16px; width: 16px; }
+        }
+        if root.embaixo && root.d.tipo == "selecao": Selecao { real: root.d.atual; opcoes: root.d.opcoes; pedido(i) => { root.mudou(root.d.id, i); } }
+        if root.embaixo && root.d.tipo == "campo": Campo { d: root.d; mudou(i, v) => { root.mudou(i, v); } }
+        if root.embaixo && root.d.tipo == "fwapp": HorizontalLayout { alignment: start; Marcas { d: root.d; mudou(i, v) => { root.mudou(i, v); } } }
+        if root.embaixo && root.d.botao != "" && root.d.tipo != "campo": HorizontalLayout { alignment: start; Botoes { d: root.d; clicou(i) => { root.clicou(i); } } }
+    }
+}
+
+// Cartão do Início.
+component Area inherits Rectangle {
+    in property <Item> d;
+    callback clicou(string);
+    accessible-role: button;
+    accessible-label: d.titulo;
+    accessible-description: d.texto + " " + d.etiqueta;
+    accessible-action-default => { root.clicou(root.d.id); }
+    MkAnel { ligado: t.has-hover || f.has-focus; cor: Mk.ink; raio: Mk.r-m; }
+    MkSolido { raio: Mk.r-m; nivel2: true; }
+    VerticalLayout {
+        padding: 16px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 8px;
+            MkIcone { nome: root.d.icone; font-size: 22px; width: 24px; vertical-alignment: top; }
+            Text { horizontal-stretch: 1; text: root.d.titulo; font-family: Mk.sans; font-size: 16px; font-weight: 500; color: Mk.ink; wrap: word-wrap; }
+        }
+        Text { text: root.d.texto; font-family: Mk.sans; font-size: 14px; color: Mk.mute; wrap: word-wrap; }
+        Rectangle { vertical-stretch: 1; }
+        if root.d.etiqueta != "": HorizontalLayout {
+            alignment: start;
+            MkEtiqueta { tipo: root.d.tom; texto: root.d.etiqueta; icone: root.d.tom == "ok" ? Ph.check-circle : Ph.warning; }
+        }
+    }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.clicou(root.d.id); } }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.clicou(root.d.id); return accept; }
+            reject
+        }
+    }
+}
+
+export component App inherits Window {
+    title: "Segurança do Windows";
+    icon: @image-url("../../../assets/icons/seguranca.png");
+    preferred-width: 1000px;
+    preferred-height: 720px;
+    min-width: 460px;
+    min-height: 440px;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: Mk.base;
+
+    in property <int> indice: 0;
+    in property <string> titulo: "Segurança do Windows";
+    in property <string> descricao;
+    in property <string> volta;
+    in property <[Item]> cartoes;
+    in property <[Item]> linhas;
+    in property <string> modo: "NORMAL";
+    in property <string> estado;
+    in property <string> estado-tipo;
+    in property <string> lido-em;
+    in property <bool> teste;
+    in property <bool> lendo;
+
+    in property <bool> dialogo;
+    in property <string> dialogo-titulo;
+    in property <string> dialogo-texto;
+    in property <string> dialogo-ok;
+    in property <bool> dialogo-perigo;
+    in property <bool> toast;
+    in property <string> toast-icone;
+    in property <string> toast-titulo;
+    in property <string> toast-texto;
+
+    callback navegar(string);
+    callback clicou(string);
+    callback mudou(string, string);
+    callback buscou(string);
+    callback reler();
+    callback confirmado();
+    callback cancelado();
+
+    public function ao-topo() { rolagem.viewport-y = 0px; }
+    public function focar() { teclas.focus(); }
+
+    property <bool> compacto: root.width < 800px;
+
+    forward-focus: teclas;
+    teclas := FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Escape && root.dialogo { root.cancelado(); return accept; }
+            if e.text == Key.F5 { root.reler(); return accept; }
+            if e.text == Key.LeftArrow && e.modifiers.alt && root.volta != "" { root.navegar(root.volta); return accept; }
+            reject
+        }
+        MkJanela {
+            VerticalLayout {
+                HorizontalLayout {
+                    padding: 6px;
+                    spacing: 6px;
+                    Rectangle {
+                        width: root.compacto ? 56px : 232px;
+                        MkRolagem {
+                            x: 0; y: 0; width: 100%; height: 100%;
+                            VerticalLayout {
+                                width: parent.width;
+                                padding: 6px;
+                                spacing: 2px;
+                                for a[i] in [
+                                    { r: "inicio", i: Ph.house, t: "Início" },
+                                    { r: "virus", i: Ph.shield, t: "Vírus e ameaças" },
+                                    { r: "conta", i: Ph.user, t: "Conta" },
+                                    { r: "firewall", i: Ph.broadcast, t: "Firewall e rede" },
+                                    { r: "navegador", i: Ph.app-window, t: "Apps e navegador" },
+                                    { r: "dispositivo", i: Ph.cpu, t: "Dispositivo" },
+                                    { r: "saude", i: Ph.heartbeat, t: "Desempenho" },
+                                    { r: "familia", i: Ph.users-three, t: "Família" },
+                                    { r: "historico", i: Ph.clock-counter-clockwise, t: "Histórico" },
+                                    { r: "config", i: Ph.gear, t: "Configurações" },
+                                    { r: "tema", i: Ph.palette, t: "Tema" },
+                                ]: MkItemLista {
+                                    icone: a.i;
+                                    texto: root.compacto ? "" : a.t;
+                                    accessible-label: a.t;
+                                    selecionado: root.indice == i;
+                                    clicked => { root.navegar(a.r); }
+                                }
+                            }
+                        }
+                    }
+
+                    MkPainel {
+                        horizontal-stretch: 1;
+                        clip: true;
+                        if root.indice == 10: MkTema { }
+                        rolagem := MkRolagem {
+                            x: 0; y: 0; width: 100%; height: 100%;
+                            visible: root.indice != 10;
+                            VerticalLayout {
+                                width: parent.width;
+                                padding: root.compacto ? 16px : 24px;
+                                spacing: 8px;
+                                alignment: start;
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    if root.volta != "": VerticalLayout {
+                                        alignment: start;
+                                        MkBotao { tipo: "gh"; icone: Ph.arrow-left; dica: "Voltar"; clicked => { root.navegar(root.volta); } }
+                                    }
+                                    VerticalLayout {
+                                        horizontal-stretch: 1;
+                                        spacing: 4px;
+                                        MkTitulo { text: root.titulo; wrap: word-wrap; }
+                                        if root.descricao != "": Text { text: root.descricao; font-family: Mk.sans; font-size: 15px; color: Mk.mute; wrap: word-wrap; }
+                                    }
+                                    VerticalLayout {
+                                        alignment: start;
+                                        MkBotao { tipo: "gh"; icone: Ph.arrow-clockwise; carregando: root.lendo; enabled: !root.lendo; accessible-label: "Ler de novo (F5)"; clicked => { root.reler(); } }
+                                    }
+                                }
+                                Rectangle { height: 8px; }
+                                if root.cartoes.length > 0: grade := Rectangle {
+                                    property <int> colunas: max(1, floor((self.width / 1px + 12) / 272));
+                                    property <length> w: (self.width - (colunas - 1) * 12px) / colunas;
+                                    height: ceil(root.cartoes.length / colunas) * 156px;
+                                    for c[i] in root.cartoes: Area {
+                                        x: mod(i, grade.colunas) * (grade.w + 12px);
+                                        y: floor(i / grade.colunas) * 156px;
+                                        width: grade.w;
+                                        height: 144px;
+                                        d: c;
+                                        clicou(id) => { root.clicou(id); }
+                                    }
+                                }
+                                for l in root.linhas: VerticalLayout {
+                                    if l.tipo == "secao": VerticalLayout {
+                                        padding-top: 16px;
+                                        padding-bottom: 4px;
+                                        spacing: 4px;
+                                        HorizontalLayout {
+                                            spacing: 8px;
+                                            alignment: start;
+                                            MkIcone { nome: l.icone; font-size: 22px; }
+                                            Text { text: l.titulo; font-family: Mk.sans; font-size: 18px; font-weight: 500; color: Mk.ink; vertical-alignment: center; }
+                                        }
+                                        if l.texto != "": Text { text: l.texto; font-family: Mk.sans; font-size: 14px; color: Mk.mute; wrap: word-wrap; }
+                                    }
+                                    if l.tipo == "nota": MkNota { tipo: l.tom; titulo: l.titulo; texto: l.texto; }
+                                    if l.tipo == "botoes": HorizontalLayout {
+                                        alignment: start;
+                                        padding-top: 4px; padding-bottom: 4px;
+                                        Botoes { d: l; principal: true; clicou(id) => { root.clicou(id); } }
+                                    }
+                                    if l.tipo == "segmento": segmento := MkSegmento {
+                                        property <int> real: l.atual;
+                                        opcoes: l.segmentos;
+                                        atual: l.atual;
+                                        accessible-label: l.titulo;
+                                        changed real => { self.atual = self.real; }
+                                        escolhido(i) => { root.mudou(l.id, i); }
+                                    }
+                                    if l.tipo == "busca": MkCampo { icone: Ph.magnifying-glass; dica-vazio: l.texto; editado(v) => { root.buscou(v); } }
+                                    if l.tipo == "vazio": Rectangle {
+                                        height: 128px;
+                                        VerticalLayout {
+                                            alignment: center;
+                                            spacing: 4px;
+                                            MkIcone { nome: l.icone; font-size: 32px; height: 40px; }
+                                            Text { text: l.titulo; font-family: Mk.sans; font-size: 16px; font-weight: 500; color: Mk.ink; horizontal-alignment: center; wrap: word-wrap; }
+                                            if l.texto != "": Text { text: l.texto; font-family: Mk.sans; font-size: 14px; color: Mk.mute; horizontal-alignment: center; wrap: word-wrap; }
+                                        }
+                                    }
+                                    if l.tipo == "info" || l.tipo == "detalhe" || l.tipo == "nav" || l.tipo == "acao" || l.tipo == "switch" || l.tipo == "selecao" || l.tipo == "campo" || l.tipo == "fwapp" || l.tipo == "andamento": Cartao {
+                                        d: l;
+                                        estreito: root.width < 640px;
+                                        clicou(id) => { root.clicou(id); }
+                                        mudou(id, v) => { root.mudou(id, v); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                MkBarraStatus {
+                    modo: root.modo;
+                    contexto: root.compacto ? "" : "Microsoft Defender";
+                    estado: root.estado;
+                    estado-tipo: root.estado-tipo;
+                    extras: root.teste && !root.compacto ? ["dados de exemplo"] : [];
+                    fim: root.compacto ? "" : root.lido-em;
+                }
+            }
+        }
+
+        MkToast {
+            x: (parent.width - self.width) / 2;
+            y: parent.height - self.height - 52px;
+            visivel: root.toast;
+            icone: root.toast-icone;
+            titulo: root.toast-titulo;
+            texto: root.toast-texto;
+        }
+
+        MkDialogo {
+            aberto: root.dialogo;
+            titulo: root.dialogo-titulo;
+            texto: root.dialogo-texto;
+            confirmar: root.dialogo-ok;
+            perigo: root.dialogo-perigo;
+            confirmado => { root.confirmado(); }
+            cancelado => { root.cancelado(); }
+            fechou => { teclas.focus(); }
+        }
+    }
+}

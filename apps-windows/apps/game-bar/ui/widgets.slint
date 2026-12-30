@@ -1,0 +1,370 @@
+// O miolo de cada widget.
+import { Mk, Ph, MkBotao, MkIcone, MkSwitch, MkSegmento, MkRolagem, MkSolido, MkNota, MkAnel, MkCarregando, MkMono, MkLegenda, G2 } from "mk.slint";
+import { Dados, Faz } from "dados.slint";
+import { Linha, Secao } from "casca.slint";
+
+component Rotulo inherits Text {
+    font-family: Mk.sans; font-size: 14px; color: Mk.ink;
+    vertical-alignment: center; overflow: elide;
+}
+
+// Volume em blocos. Não guarda o valor: quem manda é o que o Windows respondeu.
+component Nivel inherits Rectangle {
+    in property <string> nome;
+    in property <float> valor; // 0..1
+    in property <bool> apagado;
+    callback mudou(float);
+    property <int> n: max(1, floor((self.width / 1px + 2) / 9));
+    property <length> bw: (self.width - (n - 1) * 2px) / n;
+    height: 22px;
+    accessible-role: slider;
+    accessible-label: nome;
+    accessible-value: round(valor * 100) + "%";
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
+    accessible-value-step: 5;
+    accessible-action-increment => { root.mudou(min(1, root.valor + 0.05)); }
+    accessible-action-decrement => { root.mudou(max(0, root.valor - 0.05)); }
+    MkAnel { ligado: f.has-focus; cor: Mk.accent; raio: Mk.r-tag; }
+    for b in root.n: Rectangle {
+        x: b * (root.bw + 2px); y: 3px; width: root.bw; height: 16px; border-radius: 2px;
+        background: (b + 0.5) / root.n <= root.valor ? (root.apagado ? Mk.mute.with-alpha(0.5) : Mk.accent) : Mk.ink.with-alpha(0.12);
+    }
+    Rectangle { x: clamp(root.valor * root.width - 1.5px, 0px, root.width - 3px); width: 3px; background: Mk.ink; }
+    TouchArea {
+        mouse-cursor: pointer;
+        moved => { if self.pressed { root.mudou(clamp(self.mouse-x / root.width, 0, 1)); } }
+        clicked => { root.mudou(clamp(self.mouse-x / root.width, 0, 1)); }
+    }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.RightArrow || e.text == Key.UpArrow { root.mudou(min(1, root.valor + 0.05)); return accept; }
+            if e.text == Key.LeftArrow || e.text == Key.DownArrow { root.mudou(max(0, root.valor - 0.05)); return accept; }
+            reject
+        }
+    }
+}
+
+// ============================================================ captura
+
+component BotaoGrande inherits Rectangle {
+    in property <string> icone;
+    in property <string> texto;
+    in property <bool> ligado;
+    in property <bool> enabled: true;
+    in property <color> cor: Mk.accent;
+    callback clicked();
+    height: 76px;
+    horizontal-stretch: 1;
+    accessible-role: button;
+    accessible-label: texto;
+    accessible-checked: ligado;
+    accessible-enabled: enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    MkAnel { ligado: root.enabled && (t.has-hover || f.has-focus); cor: root.cor; raio: Mk.r-m; }
+    dentro := Rectangle {
+        opacity: root.enabled ? 1 : 0.45;
+        G2 { raio: Mk.r-m; fill: root.ligado ? root.cor.mix(Mk.surf, 0.2) : Mk.ink.mix(Mk.surf, t.has-hover ? 0.14 : 0.08); }
+        VerticalLayout {
+            alignment: center; spacing: 4px;
+            MkIcone { nome: root.icone; font-size: 26px; peso: root.ligado ? 2 : 0; color: root.ligado ? root.cor : Mk.ink; }
+            Text { text: root.texto; font-family: Mk.sans; font-size: 13px; font-weight: root.ligado ? 700 : 500; color: Mk.ink; horizontal-alignment: center; overflow: elide; }
+        }
+    }
+    t := TouchArea { enabled: root.enabled; mouse-cursor: root.enabled ? pointer : default; clicked => { root.clicked(); } }
+    f := FocusScope {
+        focus-on-click: false; enabled: root.enabled;
+        key-pressed(e) => { if e.text == Key.Return || e.text == " " { root.clicked(); return accept; } reject }
+    }
+}
+
+export component Captura inherits VerticalLayout {
+    padding: 12px; padding-top: 4px; spacing: 10px;
+    HorizontalLayout {
+        height: 20px; spacing: 8px;
+        MkIcone { nome: Dados.fonte == 0 ? Ph.game-controller : Ph.monitor; width: 20px; color: Mk.mute; horizontal-stretch: 0; }
+        Rotulo { text: Dados.alvo; horizontal-stretch: 1; accessible-role: text; }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        BotaoGrande { icone: Ph.camera; texto: "Tirar foto"; enabled: !Dados.ocupado; clicked => { Dados.faz(Faz.foto, 0); } }
+        BotaoGrande {
+            icone: Dados.gravando ? Ph.stop : Ph.record; texto: Dados.gravando ? "Parar " + Dados.tempo : "Gravar";
+            ligado: Dados.gravando; cor: Dados.gravando ? Mk.err : Mk.accent;
+            clicked => { Dados.faz(Faz.gravar, 0); }
+        }
+        BotaoGrande {
+            icone: Dados.mic ? Ph.microphone : Ph.microphone-slash; texto: Dados.mic ? "Microfone ligado" : "Microfone";
+            ligado: Dados.mic; clicked => { Dados.faz(Faz.microfone, 0); }
+        }
+    }
+    MkSegmento {
+        enabled: !Dados.gravando && !Dados.reserva;
+        opcoes: [{ icone: Ph.game-controller, texto: "Janela do jogo" }, { icone: Ph.monitor, texto: "Tela inteira" }];
+        atual <=> Dados.fonte;
+        escolhido => { Dados.mudou(); }
+    }
+    MkSwitch { height: 30px; texto: "Gravar o som do computador"; enabled: !Dados.gravando; ligado <=> Dados.som-pc; mudou => { Dados.mudou(); } }
+    HorizontalLayout {
+        height: 32px; spacing: 8px;
+        chave-reserva := MkSwitch { texto: "Guardar os últimos 30 s"; ligado: Dados.reserva; enabled: !Dados.gravando; horizontal-stretch: 1; mudou => { Dados.faz(Faz.reserva, 0); self.ligado = Dados.reserva; } }
+        if Dados.reserva: MkBotao { tipo: "sec"; tamanho: "p"; texto: "Salvar"; icone: Ph.floppy-disk; enabled: !Dados.ocupado; clicked => { Dados.faz(Faz.guardar, 0); } }
+    }
+    // O pedido pode ser recusado: a chave mostra sempre o estado de verdade.
+    property <bool> reserva-real: Dados.reserva;
+    changed reserva-real => { chave-reserva.ligado = root.reserva-real; }
+    Rectangle { }
+    HorizontalLayout {
+        height: 30px; spacing: 8px;
+        Text {
+            text: Dados.aviso; font-family: Mk.sans; font-size: 13px; horizontal-stretch: 1; overflow: elide; vertical-alignment: center;
+            color: Dados.aviso-tipo == "err" ? Mk.err-ink : Mk.ok-ink; accessible-role: text;
+        }
+        MkBotao { tipo: "gh"; tamanho: "p"; texto: "Ver capturas"; clicked => { Dados.faz(Faz.widget, 4); } }
+    }
+}
+
+// ============================================================ som
+
+export component Som inherits VerticalLayout {
+    padding: 12px; padding-top: 4px; spacing: 10px;
+    HorizontalLayout {
+        height: 30px; spacing: 8px;
+        MkIcone { nome: Ph.headphones; width: 20px; horizontal-stretch: 0; color: Mk.mute; }
+        Rotulo { text: Dados.saida; horizontal-stretch: 1; accessible-role: text; }
+        MkBotao { tipo: "sec"; tamanho: "p"; texto: "Trocar no Windows"; clicked => { Dados.faz(Faz.som-do-windows, 0); } }
+    }
+    MkSolido {
+        nivel2: true; raio: Mk.r-m; height: 60px;
+        HorizontalLayout {
+            padding: 10px; spacing: 10px;
+            VerticalLayout {
+                spacing: 2px; horizontal-stretch: 1;
+                HorizontalLayout {
+                    height: 16px;
+                    Rotulo { text: "Volume geral"; font-weight: 500; horizontal-stretch: 1; }
+                    MkMono { text: round(Dados.geral * 100) + "%"; font-size: 13px; color: Mk.accent-texto; }
+                }
+                Nivel { nome: "Volume geral"; valor: Dados.geral; apagado: Dados.geral-mudo; mudou(v) => { Dados.nivel(-1, v); } }
+            }
+            VerticalLayout {
+                alignment: center; horizontal-stretch: 0;
+                MkBotao { tipo: "gh"; icone: Dados.geral-mudo ? Ph.speaker-x : Ph.speaker-high; ligado: Dados.geral-mudo; accessible-label: Dados.geral-mudo ? "Ligar o som geral" : "Deixar tudo mudo"; clicked => { Dados.faz(Faz.mudo-geral, 0); } }
+            }
+        }
+    }
+    Rectangle {
+        vertical-stretch: 1; clip: true;
+        if Dados.apps.length == 0: Text { text: "Nenhum programa está usando o som."; font-family: Mk.sans; font-size: 14px; color: Mk.mute; width: parent.width; height: 60px; horizontal-alignment: center; vertical-alignment: center; }
+        MkRolagem {
+            VerticalLayout {
+                width: parent.width; padding-right: 10px; spacing: 6px; alignment: start;
+                for a[i] in Dados.apps: HorizontalLayout {
+                    height: 50px; spacing: 10px;
+                    Image { source: a.icone; width: 26px; image-fit: contain; accessible-role: none; }
+                    VerticalLayout {
+                        alignment: center; spacing: 2px; horizontal-stretch: 1;
+                        HorizontalLayout {
+                            height: 18px;
+                            Rotulo { text: a.nome; horizontal-stretch: 1; }
+                            MkMono { text: a.mudo ? "mudo" : round(a.volume * 100) + "%"; font-size: 13px; color: Mk.mute; }
+                        }
+                        Nivel { nome: "Volume de " + a.nome; valor: a.volume; apagado: a.mudo; mudou(v) => { Dados.nivel(i, v); } }
+                    }
+                    VerticalLayout {
+                        alignment: center; horizontal-stretch: 0;
+                        MkBotao { tipo: "gh"; tamanho: "p"; icone: a.mudo ? Ph.speaker-x : Ph.speaker-high; ligado: a.mudo; accessible-label: (a.mudo ? "Ligar o som de " : "Deixar mudo: ") + a.nome; clicked => { Dados.faz(Faz.mudo-app, i); } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ============================================================ desempenho
+
+export component Desempenho inherits HorizontalLayout {
+    padding: 12px; padding-top: 4px; spacing: 12px;
+    property <[string]> nomes: ["CPU", "GPU", "VRAM", "Memória", "FPS"];
+    VerticalLayout {
+        width: 126px; spacing: 4px; alignment: start;
+        for n[i] in root.nomes: Rectangle {
+            height: 42px;
+            accessible-role: list-item;
+            accessible-label: n + " " + Dados.medidas[i].valor;
+            accessible-checked: i == Dados.medida;
+            accessible-action-default => { Dados.faz(Faz.medida, i); }
+            MkAnel { ligado: fi.has-focus; cor: Mk.ink; raio: Mk.r-s; }
+            G2 { raio: Mk.r-s; fill: i == Dados.medida ? Mk.accent.mix(Mk.surf, 0.18) : ti.has-hover ? Mk.ink.mix(Mk.surf, 0.07) : transparent; }
+            HorizontalLayout {
+                padding-left: 10px; padding-right: 10px;
+                Rotulo { text: n; font-weight: i == Dados.medida ? 700 : 400; }
+                MkMono { text: Dados.medidas[i].valor; horizontal-alignment: right; font-weight: 600; color: i == Dados.medida ? Mk.accent-texto : Mk.ink; }
+            }
+            ti := TouchArea { mouse-cursor: pointer; clicked => { Dados.faz(Faz.medida, i); } }
+            fi := FocusScope {
+                focus-on-click: false;
+                key-pressed(e) => { if e.text == Key.Return || e.text == " " { Dados.faz(Faz.medida, i); return accept; } reject }
+            }
+        }
+    }
+    VerticalLayout {
+        spacing: 6px; horizontal-stretch: 1;
+        Text { text: Dados.medidas[Dados.medida].detalhe; font-family: Mk.sans; font-size: 13px; color: Mk.mute; height: 18px; overflow: elide; }
+        MkSolido {
+            nivel2: true; raio: Mk.r-s; width: 238px; height: 124px; clip: true;
+            accessible-role: image;
+            accessible-label: "Gráfico dos últimos 60 segundos. " + Dados.medidas[Dados.medida].resumo;
+            for g in 3: Rectangle { y: (g + 1) * 31px; height: 1px; background: Mk.line; }
+            Path { width: 238px; height: 124px; viewbox-width: 238; viewbox-height: 124; fit: preserve; commands: Dados.medidas[Dados.medida].area; fill: Mk.accent.with-alpha(0.18); }
+            Path { width: 238px; height: 124px; viewbox-width: 238; viewbox-height: 124; fit: preserve; commands: Dados.medidas[Dados.medida].linha; stroke: Mk.accent; stroke-width: 2px; fill: transparent; }
+            MkMono { x: 6px; y: 3px; text: Dados.medidas[Dados.medida].topo; font-size: 11px; color: Mk.mute; }
+            MkMono { x: 6px; y: parent.height - 17px; text: "60 s"; font-size: 11px; color: Mk.mute; }
+        }
+        MkMono { text: Dados.medidas[Dados.medida].resumo; font-size: 12px; color: Mk.mute; height: 18px; }
+        if Dados.medida == 4: HorizontalLayout {
+            spacing: 8px; height: 46px;
+            MkBotao { y: 0; tipo: Dados.medindo-quadros ? "sec" : "pri"; tamanho: "p"; texto: Dados.medindo-quadros ? "Parar" : "Medir"; clicked => { Dados.faz(Faz.quadros, 0); } }
+            Text { text: "Aproximado: conta os quadros que o Windows mostra. Não passa da taxa do monitor."; font-family: Mk.sans; font-size: 12px; color: Mk.mute; wrap: word-wrap; horizontal-stretch: 1; }
+        }
+        Rectangle { }
+    }
+}
+
+// ============================================================ recursos
+
+component Coluna inherits Rectangle {
+    in property <string> texto;
+    in property <bool> escolhida;
+    callback clicked();
+    height: 26px;
+    accessible-role: button;
+    accessible-label: "Ordenar por " + texto;
+    accessible-checked: escolhida;
+    accessible-action-default => { root.clicked(); }
+    MkAnel { ligado: f.has-focus; cor: Mk.ink; raio: Mk.r-tag; }
+    Text { text: root.texto + (root.escolhida ? " ↓" : ""); font-family: Mk.sans; font-size: 12px; font-weight: root.escolhida ? 700 : 400; color: root.escolhida ? Mk.accent-texto : t.has-hover ? Mk.ink : Mk.mute; horizontal-alignment: right; vertical-alignment: center; width: parent.width; height: parent.height; }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => { if e.text == Key.Return || e.text == " " { root.clicked(); return accept; } reject }
+    }
+}
+
+component Valor inherits MkMono { font-size: 12px; horizontal-alignment: right; }
+
+export component Recursos inherits VerticalLayout {
+    padding: 12px; padding-top: 0px; spacing: 4px;
+    HorizontalLayout {
+        spacing: 6px; padding-right: 46px; height: 26px;
+        MkLegenda { text: "Programa"; font-size: 12px; horizontal-stretch: 1; }
+        Coluna { width: 52px; texto: "CPU"; escolhida: Dados.ordem == 0; clicked => { Dados.faz(Faz.ordem, 0); } }
+        Coluna { width: 70px; texto: "Memória"; escolhida: Dados.ordem == 1; clicked => { Dados.faz(Faz.ordem, 1); } }
+        Coluna { width: 52px; texto: "GPU"; escolhida: Dados.ordem == 2; clicked => { Dados.faz(Faz.ordem, 2); } }
+        Coluna { width: 74px; texto: "Disco"; escolhida: Dados.ordem == 3; clicked => { Dados.faz(Faz.ordem, 3); } }
+    }
+    Rectangle {
+        vertical-stretch: 1; clip: true;
+        if Dados.programas.length == 0: MkCarregando { }
+        MkRolagem {
+            VerticalLayout {
+                width: parent.width; alignment: start; padding-right: 10px;
+                for p[i] in Dados.programas: HorizontalLayout {
+                    height: 34px; spacing: 6px;
+                    Rotulo { text: p.nome; horizontal-stretch: 1; min-width: 60px; }
+                    Valor { width: 52px; text: p.cpu; }
+                    Valor { width: 70px; text: p.memoria; }
+                    Valor { width: 52px; text: p.gpu; }
+                    Valor { width: 74px; text: p.disco; }
+                    Rectangle {
+                        width: 30px;
+                        if p.pode: MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.x; accessible-label: "Encerrar " + p.nome; clicked => { Dados.faz(Faz.encerrar, i); } }
+                    }
+                }
+            }
+        }
+    }
+    MkLegenda { text: "Disco: tudo o que o programa lê e grava, inclusive pela rede."; font-size: 12px; overflow: elide; }
+}
+
+// ============================================================ galeria
+
+export component Galeria inherits VerticalLayout {
+    padding: 12px; padding-top: 4px; spacing: 8px;
+    HorizontalLayout {
+        height: 30px; spacing: 8px;
+        MkLegenda { text: Dados.pasta; horizontal-stretch: 1; overflow: elide; }
+        MkBotao { tipo: "sec"; tamanho: "p"; texto: "Abrir pasta"; clicked => { Dados.faz(Faz.abrir-pasta, 0); } }
+    }
+    Rectangle {
+        vertical-stretch: 1; clip: true;
+        if Dados.itens.length == 0 && Dados.lendo: MkCarregando { }
+        if Dados.itens.length == 0 && !Dados.lendo: Text { text: "Nenhuma captura ainda."; font-family: Mk.sans; font-size: 14px; color: Mk.mute; horizontal-alignment: center; vertical-alignment: center; width: parent.width; height: 80px; }
+        MkRolagem {
+            VerticalLayout {
+                width: parent.width; alignment: start; padding-right: 10px; spacing: 6px;
+                for c[i] in Dados.itens: HorizontalLayout {
+                    height: 62px; spacing: 10px;
+                    Rectangle {
+                        width: 104px; clip: true; border-radius: Mk.r-tag; background: Mk.surf2;
+                        accessible-role: button;
+                        accessible-label: "Abrir " + c.nome;
+                        accessible-action-default => { Dados.faz(Faz.abrir-captura, i); }
+                        if c.pronta: Image { source: c.miniatura; width: parent.width; height: parent.height; image-fit: cover; }
+                        if !c.pronta || c.video: MkIcone { nome: c.video ? Ph.play-circle : Ph.image; font-size: 26px; peso: c.video && c.pronta ? 2 : 0; color: c.pronta ? #ffffff : Mk.mute; } // mk-ok: marca sobre a foto
+                        TouchArea { mouse-cursor: pointer; clicked => { Dados.faz(Faz.abrir-captura, i); } }
+                    }
+                    VerticalLayout {
+                        alignment: center; horizontal-stretch: 1; min-width: 60px;
+                        Rotulo { text: c.nome; }
+                        MkLegenda { text: c.detalhe; overflow: elide; }
+                    }
+                    VerticalLayout { alignment: center; horizontal-stretch: 0; MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.folder-open; accessible-label: "Mostrar na pasta: " + c.nome; clicked => { Dados.faz(Faz.mostrar-captura, i); } } }
+                    VerticalLayout { alignment: center; horizontal-stretch: 0; MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.trash; accessible-label: "Apagar " + c.nome; clicked => { Dados.faz(Faz.apagar, i); } } }
+                }
+            }
+        }
+    }
+}
+
+// ============================================================ ajustes (no widget e na janela do app)
+
+component Chave inherits Linha {
+    in-out property <bool> ligado <=> s.ligado;
+    in property <bool> enabled: true;
+    s := MkSwitch { enabled: root.enabled; accessible-label: root.titulo; ligado: false; mudou => { Dados.mudou(); } }
+}
+
+export component Ajustes inherits VerticalLayout {
+    spacing: 8px;
+    alignment: start;
+    if Dados.aviso != "" && Dados.aviso-tipo == "err": MkNota { tipo: "err"; texto: Dados.aviso; }
+    Secao { text: "Atalhos"; }
+    Chave { titulo: "Abrir a barra com Win+G"; descricao: "Enquanto estiver ligado, a Game Bar da Microsoft não abre com esse atalho."; ligado <=> Dados.win-g; }
+    Chave { titulo: "Atalhos de captura"; descricao: "Win+Alt+PrtSc foto · Win+Alt+R grava e para · Win+Alt+M microfone · Win+Alt+G salva os últimos 30 s"; ligado <=> Dados.atalhos; }
+    Chave { titulo: "Iniciar com o Windows"; descricao: Dados.win-g || Dados.atalhos ? "Fica escondida, só esperando os atalhos." : "Ligue um atalho antes: sem ele não há o que esperar."; enabled: Dados.win-g || Dados.atalhos; ligado <=> Dados.iniciar; }
+    Secao { text: "Gravação"; }
+    MkSegmento { opcoes: [{ icone: "", texto: "30 quadros/s" }, { icone: "", texto: "60 quadros/s" }]; atual <=> Dados.fps; escolhido => { Dados.mudou(); } }
+    MkSegmento { opcoes: [{ icone: "", texto: "Qualidade padrão" }, { icone: "", texto: "Qualidade alta" }]; atual <=> Dados.qualidade; escolhido => { Dados.mudou(); } }
+    MkLegenda { text: "Parar sozinha depois de"; }
+    MkSegmento { opcoes: [{ icone: "", texto: "30 min" }, { icone: "", texto: "1 h" }, { icone: "", texto: "2 h" }, { icone: "", texto: "4 h" }]; atual <=> Dados.limite; escolhido => { Dados.mudou(); } }
+    Chave { titulo: "Mostrar o ponteiro do mouse"; ligado <=> Dados.ponteiro; }
+    Chave { titulo: "Gravar o som do computador"; descricao: "O microfone começa sempre desligado: ligue no widget Captura."; ligado <=> Dados.som-pc; }
+    Secao { text: "Pasta das capturas"; }
+    MkSolido {
+        nivel2: true; raio: Mk.r-m;
+        VerticalLayout {
+            padding: 12px; spacing: 8px;
+            Text { text: Dados.pasta; font-family: Mk.mono; font-size: 13px; color: Mk.ink; wrap: char-wrap; }
+            HorizontalLayout {
+                alignment: start; spacing: 8px;
+                MkBotao { tipo: "sec"; tamanho: "p"; texto: "Escolher"; clicked => { Dados.faz(Faz.escolher-pasta, 0); } }
+                MkBotao { tipo: "gh"; tamanho: "p"; texto: "Abrir"; clicked => { Dados.faz(Faz.abrir-pasta, 0); } }
+                MkBotao { tipo: "gh"; tamanho: "p"; texto: "Usar a de costume"; clicked => { Dados.faz(Faz.pasta-de-costume, 0); } }
+            }
+        }
+    }
+    Secao { text: "Barra"; }
+    Chave { titulo: "Escurecer a tela com a barra aberta"; descricao: "Clicar na parte escura fecha a barra."; ligado <=> Dados.escurecer; }
+}

@@ -1,0 +1,262 @@
+import { Mk, MkPaleta, MkTom, G2, MkJanela, MkPainel, MkVidro, MkIcone, MkLegenda,
+    MkBotao, MkItemLista, MkRolagem, MkCampo, MkSelecao, MkBarraStatus, MkDialogo, MkTema, MkToast, Ph } from "mk.slint";
+import { Pagina, Numero, EscolhaSom, Destaque } from "pecas.slint";
+import { PaginaFoco, PaginaTemporizador, PaginaAlarme, PaginaCronometro, PaginaMundo, PaginaAjustes } from "paginas.slint";
+import { Geral, Foco, Temp, Alarmes, Cron, Mundo, TimerRow, AlarmRow, LapRow, CityRow, Ponto, Celula, FaixaRow, TarefaRow, DiaRow } from "estado.slint";
+export { Mk, MkPaleta, MkTom, Geral, Foco, Temp, Alarmes, Cron, Mundo, TimerRow, AlarmRow, LapRow, CityRow, Ponto, Celula, FaixaRow, TarefaRow, DiaRow }
+
+// Item da barra lateral.
+component Destino inherits MkItemLista {
+    in property <int> pagina;
+    in property <string> nome;
+    in property <bool> compact;
+    texto: root.compact ? "" : root.nome;
+    accessible-label: root.nome;
+    selecionado: Geral.page == root.pagina;
+    clicked => { Geral.page = root.pagina; }
+}
+
+export component App inherits Window {
+    title: "Relógio";
+    icon: @image-url("../../../assets/icons/relogio.png");
+    min-width: Geral.destaque == 1 ? 200px : 500px;
+    min-height: Geral.destaque == 1 ? 200px : 500px;
+    preferred-width: 1000px;
+    preferred-height: 700px;
+    background: Mk.base;
+    default-font-family: Mk.sans;
+    always-on-top: Geral.destaque == 1;
+
+    // Tecla: texto, Ctrl, Alt.
+    callback tecla(string, bool, bool) -> bool;
+
+    property <bool> compact: root.width < 760px;
+    property <string> modo: Geral.page == 0 ? "FOCO" : Geral.page == 1 ? "TEMPORIZADOR" : Geral.page == 2 ? "ALARME"
+        : Geral.page == 3 ? "CRONÔMETRO" : Geral.page == 4 ? "RELÓGIO MUNDIAL" : Geral.page == 5 ? "TEMA" : "AJUSTES";
+
+    teclado := FocusScope {
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if root.tecla(e.text, e.modifiers.control, e.modifiers.alt) { return accept; }
+            reject
+        }
+
+        MkJanela {
+            if Geral.destaque != 0: MkPainel {
+                x: 4px;
+                y: 4px;
+                width: parent.width - 8px;
+                height: parent.height - 8px;
+                clip: true;
+                if Geral.alvo == 0: Destaque {
+                    nome: Foco.fase;
+                    tempo: Foco.restante;
+                    menor: Geral.destaque == 2 ? Foco.seguir : "";
+                    progresso: Foco.progresso;
+                    rodando: Foco.rodando;
+                    extra-icone: Foco.intervalo ? Ph.skip-forward : "";
+                    extra-dica: "Pular intervalo";
+                    alternar => { Foco.alternar(); }
+                    zerar => { Foco.parar(); }
+                    extra => { Foco.pular-intervalo(); }
+                }
+                if Geral.alvo == 1: Destaque {
+                    nome: Temp.destaque.name;
+                    tempo: Temp.destaque.remaining;
+                    menor: Temp.destaque.total;
+                    progresso: Temp.destaque.progress;
+                    rodando: Temp.destaque.running;
+                    acabou: Temp.destaque.finished;
+                    alternar => { Temp.alternar-destaque(); }
+                    zerar => { Temp.zerar-destaque(); }
+                }
+                if Geral.alvo == 3: Destaque {
+                    nome: Cron.voltas.length > 0 ? "Volta " + Cron.voltas[0].index + ": " + Cron.voltas[0].lap : "Cronômetro";
+                    tempo: Cron.tempo;
+                    menor: Cron.cents;
+                    rodando: Cron.rodando;
+                    extra-icone: Ph.flag;
+                    extra-dica: "Volta (L)";
+                    extra-ligado: Cron.rodando;
+                    alternar => { Cron.alternar(); }
+                    zerar => { Cron.zerar(); }
+                    extra => { Cron.volta(); }
+                }
+            }
+            if Geral.destaque == 0: VerticalLayout {
+                HorizontalLayout {
+                    padding: 6px;
+                    spacing: 6px;
+                    // Navegação lateral (dentro do vidro da janela, sem fundo próprio)
+                    VerticalLayout {
+                        width: root.compact ? 56px : 260px;
+                        padding: 6px;
+                        spacing: 2px;
+                        Destino { icone: Ph.target; nome: "Sessões de foco"; pagina: 0; compact: root.compact; }
+                        Destino { icone: Ph.hourglass-medium; nome: "Temporizador"; pagina: 1; compact: root.compact; }
+                        Destino { icone: Ph.alarm; nome: "Alarme"; pagina: 2; compact: root.compact; contador: root.compact || Geral.alarms-active == 0 ? "" : Geral.alarms-active; }
+                        Destino { icone: Ph.timer; nome: "Cronômetro"; pagina: 3; compact: root.compact; }
+                        Destino { icone: Ph.globe-hemisphere-west; nome: "Relógio mundial"; pagina: 4; compact: root.compact; }
+                        Rectangle { vertical-stretch: 1; }
+                        Destino { icone: Ph.palette; nome: "Tema"; pagina: 5; compact: root.compact; }
+                        Destino { icone: Ph.gear; nome: "Ajustes"; pagina: 6; compact: root.compact; }
+                        if !root.compact: Text {
+                            text: "Sem conta, sem nuvem, sem telemetria.\nFechar a janela mantém os alarmes na bandeja.";
+                            font-family: Mk.sans;
+                            font-size: 13px;
+                            color: Mk.mute;
+                            wrap: word-wrap;
+                            height: 56px;
+                            vertical-alignment: center;
+                        }
+                    }
+                    MkPainel {
+                        horizontal-stretch: 1;
+                        clip: true;
+                        if Geral.page == 0: PaginaFoco { }
+                        if Geral.page == 1: PaginaTemporizador { }
+                        if Geral.page == 2: PaginaAlarme { }
+                        if Geral.page == 3: PaginaCronometro { }
+                        if Geral.page == 4: PaginaMundo { }
+                        if Geral.page == 5: Pagina { MkTema { } }
+                        if Geral.page == 6: PaginaAjustes { }
+                    }
+                }
+                MkBarraStatus {
+                    modo: root.modo;
+                    contexto: Geral.alarms-active == 1 ? "1 alarme ativo" : Geral.alarms-active + " alarmes ativos";
+                    estado: Geral.any-running ? "rodando" : "";
+                    estado-tipo: "ok";
+                    fim: Geral.agora;
+                }
+            }
+        }
+
+        // ---- Diálogos ----
+        MkDialogo {
+            aberto: Temp.dialogo;
+            titulo: Temp.indice < 0 ? "Adicionar novo temporizador" : "Editar temporizador";
+            confirmar: "Salvar";
+            confirmado => { Temp.salvar(); }
+            cancelado => { Temp.dialogo = false; }
+            fechou => { teclado.focus(); }
+            VerticalLayout {
+                padding-top: 8px;
+                spacing: 16px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Numero { rotulo: "Horas"; minimum: 0; maximum: 99; value <=> Temp.h; }
+                    Numero { rotulo: "Minutos"; minimum: 0; maximum: 59; value <=> Temp.m; }
+                    Numero { rotulo: "Segundos"; minimum: 0; maximum: 59; value <=> Temp.s; }
+                }
+                MkCampo { texto <=> Temp.nome; dica-vazio: "Nome do temporizador"; aceito => { Temp.salvar(); } }
+            }
+        }
+
+        MkDialogo {
+            aberto: Alarmes.dialogo;
+            titulo: Alarmes.indice < 0 ? "Adicionar novo alarme" : "Editar alarme";
+            confirmar: "Salvar";
+            confirmado => { Alarmes.salvar(); }
+            cancelado => { Alarmes.dialogo = false; }
+            fechou => { Geral.ouvir(-1); teclado.focus(); }
+            VerticalLayout {
+                spacing: 10px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Numero { rotulo: "Hora"; minimum: 0; maximum: 23; value <=> Alarmes.h; }
+                    Numero { rotulo: "Minuto"; minimum: 0; maximum: 59; value <=> Alarmes.m; }
+                }
+                MkCampo { texto <=> Alarmes.nome; dica-vazio: "Nome do alarme"; aceito => { Alarmes.salvar(); } }
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+                    for d[i] in Alarmes.dias: MkBotao {
+                        tipo: "sec";
+                        texto: ["D", "S", "T", "Q", "Q", "S", "S"][i];
+                        accessible-label: "Repetir: " + ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"][i];
+                        width: 36px;
+                        ligado: d;
+                        clicked => { Alarmes.dias[i] = !Alarmes.dias[i]; }
+                    }
+                }
+                EscolhaSom { rotulo: "Som do alarme"; opcoes: Geral.sons; atual <=> Alarmes.som; }
+                MkSelecao { rotulo: "Soneca"; opcoes: Alarmes.sonecas; atual <=> Alarmes.soneca; }
+            }
+        }
+
+        MkDialogo {
+            aberto: Mundo.dialogo;
+            titulo: "Adicionar cidade";
+            confirmar: "Adicionar";
+            focar-ao-abrir: false;
+            confirmado => { Mundo.adicionar(); }
+            cancelado => { Mundo.dialogo = false; }
+            fechou => { teclado.focus(); }
+            VerticalLayout {
+                spacing: 10px;
+                busca := MkCampo {
+                    property <bool> aberto: Mundo.dialogo;
+                    changed aberto => { if self.aberto { self.focar(); } }
+                    icone: Ph.magnifying-glass;
+                    dica-vazio: "Cidade, país ou fuso";
+                    texto <=> Mundo.busca;
+                    editado(t) => { Mundo.buscar(t); }
+                    aceito => { Mundo.adicionar(); }
+                }
+                Rectangle {
+                    height: min(280px, root.height - 260px);
+                    if Mundo.achadas.length == 0: MkLegenda { text: "Nenhuma cidade com esse nome."; }
+                    MkRolagem {
+                        width: 100%;
+                        height: 100%;
+                        VerticalLayout {
+                            width: parent.width;
+                            padding-right: 10px;
+                            alignment: start;
+                            for c[i] in Mundo.achadas: MkItemLista { texto: c; selecionado: Mundo.escolhida == i; clicked => { Mundo.escolhida = i; } }
+                        }
+                    }
+                }
+            }
+        }
+
+        MkToast {
+            x: (parent.width - self.width) / 2;
+            y: parent.height - self.height - 48px;
+            visivel: Geral.avisando;
+            icone: Ph.info;
+            titulo: Geral.aviso;
+        }
+
+        // ---- Toque ----
+        if Geral.ringing: Rectangle {
+            background: #00000080; // mk-ok: véu de trás do aviso de toque
+            TouchArea { }
+            caixa := Rectangle {
+                width: min(380px, root.width - 16px);
+                height: corpo.preferred-height;
+                accessible-role: groupbox;
+                accessible-label: Geral.ring-title;
+                MkVidro { espessura: 1; raio: Mk.r-l; }
+                corpo := VerticalLayout {
+                    padding: Geral.destaque == 1 ? 12px : 20px;
+                    spacing: 8px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        MkIcone { nome: Ph.bell-ringing; font-size: 22px; width: 22px; }
+                        Text { text: Geral.ring-title; font-family: Mk.sans; font-size: Geral.destaque == 1 ? 16px : 20px; font-weight: 600; color: Mk.ink; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
+                    }
+                    Text { text: Geral.ring-detail; font-family: Mk.sans; font-size: 15px; color: Mk.mute; wrap: word-wrap; }
+                    HorizontalLayout {
+                        padding-top: 8px;
+                        spacing: 8px;
+                        alignment: end;
+                        if Geral.ring-soneca > 0: MkBotao { tipo: "sec"; icone: Ph.moon; texto: Geral.ring-soneca == 60 ? "Soneca (1 h)" : "Soneca (" + Geral.ring-soneca + " min)"; clicked => { Geral.ring-snooze(); } }
+                        MkBotao { tipo: "pri"; icone: Ph.bell-slash; texto: "Ignorar"; clicked => { Geral.ring-dismiss(); } }
+                    }
+                }
+            }
+        }
+    }
+}

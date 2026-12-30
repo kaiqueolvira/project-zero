@@ -1,0 +1,171 @@
+import { Mk, MkPaleta, MkTom, Ph, G2, MkJanela, MkPainel, MkBarraStatus, MkToast, MkTema } from "mk.slint";
+import { Est, CamadaUi, PincelUi, Risco, Recente } from "est.slint";
+import { Rolagem, Botao, MenuSolto, Miniatura } from "pecas.slint";
+import { BarraMenus, BarraOpcoes, Ferramentas, BarraCores, PainelCamadas } from "barras.slint";
+import { Dialogos } from "dialogos.slint";
+export { Mk, MkPaleta, MkTom, Est, CamadaUi, PincelUi, Risco, Recente }
+
+component Regua inherits Rectangle {
+    in property <bool> deitada;
+    in property <[Risco]> riscos;
+    clip: true;
+    background: Mk.surf2;
+    for r in root.riscos: Rectangle {
+        x: root.deitada ? r.pos : (r.maior ? 0px : 15px);
+        y: root.deitada ? (r.maior ? 0px : 15px) : r.pos;
+        width: root.deitada ? 1px : root.width - self.x;
+        height: root.deitada ? root.height - self.y : 1px;
+        background: Mk.ink.with-alpha(0.34);
+        if r.maior: Text { x: 3px; y: root.deitada ? 0px : 1px; text: r.texto; font-family: Mk.mono; font-size: 11px; color: Mk.mute; }
+    }
+}
+
+component Tela inherits Rectangle {
+    property <length> margem: Est.ver-reguas && !Est.cheia ? 22px : 0px;
+    if root.margem > 0: Regua { x: 22px; y: 0; width: root.width - 22px; height: 22px; deitada: true; riscos: Est.riscos-x; }
+    if root.margem > 0: Regua { x: 0; y: 22px; width: 22px; height: root.height - 22px; riscos: Est.riscos-y; }
+    area := Rectangle {
+        x: root.margem; y: root.margem;
+        width: root.width - root.margem - 10px;
+        height: root.height - root.margem - 10px;
+        clip: true;
+        changed width => { Est.tamanho(self.width, self.height); }
+        changed height => { Est.tamanho(self.width, self.height); }
+        init => { Est.tamanho(self.width, self.height); }
+        accessible-role: image;
+        accessible-label: "Tela de desenho: " + Est.nome;
+        Image { width: 100%; height: 100%; source: Est.tela; image-fit: fill; image-rendering: pixelated; }
+        // Recebe o teclado enquanto há uma caixa de texto aberta. Fica vazio: o que é digitado vai
+        // para a caixa. Só a composição (japonês, chinês, coreano) aparece aqui, no cursor.
+        ime := TextInput {
+            x: Est.ime-x; y: Est.ime-y;
+            width: 2000px; height: Est.ime-h;
+            single-line: true;
+            text-cursor-width: 0px;
+            font-size: Est.ime-h * 0.75;
+            color: Est.cor1;
+            accessible-role: none;
+            key-pressed(e) => { Est.tecla(e.text, e.modifiers.shift, e.modifiers.control, e.modifiers.alt) ? accept : reject }
+            edited => { let t = self.text; if t != "" { self.text = ""; Est.texto-pronto(t); } }
+        }
+        toque := TouchArea {
+            mouse-cursor: Est.cursor == 1 ? crosshair : Est.cursor == 2 ? move : Est.cursor == 3 ? text : Est.cursor == 4 ? ew-resize : Est.cursor == 5 ? ns-resize : Est.cursor == 6 ? nwse-resize : Est.cursor == 7 ? nesw-resize : Est.cursor == 8 ? grab : Est.cursor == 9 ? grabbing : default;
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.down { root.foca(); }
+                if e.kind == PointerEventKind.up && e.button == PointerEventButton.right && Est.ferr <= 1 { menu.abrir(self.mouse-x, self.mouse-y); }
+                Est.ponteiro(
+                    e.kind == PointerEventKind.down ? 0 : e.kind == PointerEventKind.move ? 1 : e.kind == PointerEventKind.up ? 2 : 3,
+                    e.button == PointerEventButton.right ? 1 : e.button == PointerEventButton.middle ? 2 : 0,
+                    self.mouse-x, self.mouse-y, e.modifiers.shift, e.modifiers.control);
+            }
+            double-clicked => { Est.duplo(); }
+            changed has-hover => { if !self.has-hover { Est.saiu(); } }
+            scroll-event(e) => { Est.roda(e.delta-x, e.delta-y, e.modifiers.shift, e.modifiers.control, self.mouse-x, self.mouse-y); accept }
+        }
+        // Contorno do pincel ou da borracha em volta do ponteiro.
+        if toque.has-hover && Est.marca > 5px: Rectangle {
+            x: toque.mouse-x - self.width / 2; y: toque.mouse-y - self.height / 2;
+            width: Est.marca; height: self.width;
+            border-radius: Est.marca-quadrada ? 0px : self.width / 2;
+            border-width: 1px; border-color: #000000b0; // mk-ok: marca visível sobre qualquer desenho
+            Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; border-radius: parent.border-radius; border-width: 1px; border-color: #ffffffb0; } // mk-ok: idem
+        }
+    }
+    menu := MenuSolto {
+        altura-itens: 12 * 36px + 2 * 9px;
+        itens: [
+            { id: "recortar", icone: Ph.scissors, texto: "Recortar", atalho: "Ctrl+X", ativo: Est.tem-sel },
+            { id: "copiar", icone: Ph.copy, texto: "Copiar", atalho: "Ctrl+C", ativo: Est.tem-sel },
+            { id: "colar", icone: Ph.clipboard, texto: "Colar", atalho: "Ctrl+V", ativo: true },
+            { id: "tudo", icone: Ph.selection-all, texto: "Selecionar tudo", atalho: "Ctrl+A", ativo: true, linha: true },
+            { id: "inverter-sel", icone: Ph.selection-inverse, texto: "Inverter seleção", ativo: true },
+            { id: "excluir", icone: Ph.trash, texto: "Excluir", atalho: "Del", ativo: Est.tem-sel },
+            { id: "cortar", icone: Ph.crop, texto: "Cortar", atalho: "Ctrl+Shift+X", ativo: Est.tem-sel, linha: true },
+            { id: "girar-d", icone: Ph.arrow-clockwise, texto: "Girar 90°", ativo: true },
+            { id: "espelhar-h", icone: Ph.flip-horizontal, texto: "Inverter na horizontal", ativo: true },
+            { id: "redim", icone: Ph.resize, texto: "Redimensionar…", atalho: "Ctrl+W", ativo: true },
+            { id: "inverter-cores", icone: Ph.circle-half, texto: "Inverter cores", ativo: true },
+            { id: "fundo", icone: Ph.magic-wand, texto: "Remover fundo por cor…", ativo: true },
+        ];
+    }
+    property <int> vm: Est.vez-menu;
+    changed vm => { menu.abrir(root.width / 3, root.height / 6); }
+    property <int> vf: Est.vez-foco;
+    changed vf => { root.foca(); }
+    property <bool> ed: Est.editando;
+    changed ed => { root.foca(); }
+    init => { if Est.editando { ime.focus(); } }
+    function foca() { if Est.dialogo != "" { return; } if Est.editando { ime.focus(); } else { root.teclas-pai(); } }
+    if Est.ver-mini: Miniatura {
+        parent-w: root.width; parent-h: root.height;
+        x: root.width - self.width - 22px; y: root.margem + 12px;
+    }
+    // Fora do papel, para aparecer sobre qualquer desenho.
+    Rolagem { deitada: true; x: root.margem + 2px; y: root.height - 9px; width: root.width - root.margem - 14px; height: 8px; pos: Est.rol-x; tam: Est.rol-tx; rolou(v) => { Est.rolar(true, v); } }
+    Rolagem { x: root.width - 9px; y: root.margem + 2px; width: 8px; height: root.height - root.margem - 14px; pos: Est.rol-y; tam: Est.rol-ty; rolou(v) => { Est.rolar(false, v); } }
+    callback teclas-pai();
+}
+
+export component App inherits Window {
+    title: Est.nome + (Est.mudou ? "* — Paint" : " — Paint");
+    icon: @image-url("../../../assets/icons/paint.png");
+    preferred-width: 1240px;
+    preferred-height: 800px;
+    min-width: 860px;
+    min-height: 620px;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: Mk.base;
+    full-screen: Est.cheia;
+    public function focar() { if Est.editando { Est.vez-foco += 1; } else { teclas.focus(); } }
+
+    teclas := FocusScope {
+        key-pressed(e) => { Est.tecla(e.text, e.modifiers.shift, e.modifiers.control, e.modifiers.alt) ? accept : reject }
+        init => { self.focus(); }
+        if !Est.cheia: MkJanela {
+            VerticalLayout {
+                padding: 6px;
+                spacing: 4px;
+                BarraMenus { }
+                if Est.ver-tema: MkPainel {
+                    MkTema { }
+                    Botao { x: parent.width - 116px; y: 16px; icone: Ph.x; texto: "Fechar"; clicked => { Est.comando("tema"); } }
+                }
+                if !Est.ver-tema: BarraOpcoes { }
+                if !Est.ver-tema: HorizontalLayout {
+                    vertical-stretch: 1;
+                    spacing: 4px;
+                    Ferramentas { }
+                    MkPainel {
+                        horizontal-stretch: 1;
+                        nivel2: true;
+                        Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; border-radius: 5px; clip: true; Tela { teclas-pai => { teclas.focus(); } } }
+                    }
+                    if Est.ver-camadas: PainelCamadas { }
+                }
+                if !Est.ver-tema: BarraCores { }
+                if Est.ver-status: MkBarraStatus {
+                    modo: Est.ferr-nome.to-uppercase();
+                    contexto: Est.s-tam;
+                    estado: Est.mudou ? "não salvo" : Est.s-arq != "" ? "salvo" : "";
+                    estado-tipo: Est.mudou ? "warn" : "ok";
+                    extras: [Est.s-pos, Est.s-sel, Est.s-arq];
+                    fim: Est.s-zoom;
+                }
+            }
+        }
+        if Est.cheia: Rectangle {
+            background: Mk.base;
+            Tela { teclas-pai => { teclas.focus(); } }
+            Botao { x: parent.width - 52px; y: 8px; tipo: "glass"; tamanho: "g"; icone: Ph.corners-in; dica: "Sair (Esc)"; clicked => { Est.comando("cheia"); } }
+        }
+        Dialogos { }
+        MkToast {
+            x: (parent.width - self.width) / 2;
+            y: parent.height - self.height - 110px;
+            visivel: Est.t-ver;
+            icone: Est.t-icone;
+            titulo: Est.t-titulo;
+            texto: Est.t-texto;
+        }
+    }
+}

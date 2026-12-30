@@ -1,0 +1,311 @@
+// Componentes compartilhados pelos modos da calculadora (Maktub).
+
+import { Mk, G2, MkAnel, MkSolido, MkIcone, MkRolagem, MkBotao, Ph } from "mk.slint";
+import { HistoryItem, Hist, Mem } from "estado.slint";
+
+// Tecla do teclado: o botão do Maktub em tamanho de toque, esticando na grade.
+// kind: 0 = número (sólido), 1 = operação/função (secundário), 2 = igual (primário gel),
+// 3 = alternância ligada (secundário ligado: principal a 18% + negrito).
+// Alcançável por Tab; Enter/Espaço acionam. Clique não rouba o foco do teclado.
+export component CalcButton inherits Rectangle {
+    in property <string> label;
+    in property <string> glyph;
+    in property <string> name: label;
+    in property <int> kind;
+    in property <length> font-size: kind == 0 ? 22px : 16px;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    property <bool> apertado: toque.pressed && root.enabled;
+    property <bool> anel: root.enabled && (toque.has-hover || foco.has-focus);
+    property <length> raio: Mk.r-m;
+    property <color> fundo: root.kind == 2 ? Mk.accent
+        : root.kind == 3 ? Mk.accent.with-alpha(0.18)
+        : root.kind == 0 ? Mk.surf2
+        : Mk.ink.with-alpha(toque.has-hover && root.enabled ? 0.16 : 0.09);
+    property <color> frente: root.kind == 2 ? Mk.on-accent : Mk.ink;
+
+    min-width: 40px;
+    min-height: 30px;
+    opacity: root.enabled ? 1 : 0.45;
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-enabled: root.enabled;
+    accessible-checked: root.kind == 3;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    forward-focus: foco;
+
+    MkAnel { ligado: root.anel; cor: root.kind >= 2 ? Mk.accent : Mk.ink; raio: root.raio; }
+
+    Rectangle {
+        width: root.apertado ? root.width * 0.96 : root.width;
+        height: root.apertado ? root.height * 0.96 : root.height;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        animate width, height { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+
+        if root.kind == 2: Rectangle {
+            border-radius: root.raio;
+            drop-shadow-offset-y: 1px;
+            drop-shadow-blur: 3px;
+            drop-shadow-color: #00000024; // mk-ok: sombra curta do gel
+            background: #00000001; // mk-ok: o Slint só faz sombra com fundo
+        }
+        G2 { raio: root.raio; fill: root.fundo; animate fill { duration: Mk.rapido; } }
+        // número sólido: hover texto a 7% por cima da superfície 2
+        if root.kind == 0: G2 {
+            raio: root.raio;
+            fill: toque.has-hover && root.enabled ? Mk.ink.with-alpha(0.07) : transparent;
+            animate fill { duration: Mk.rapido; }
+        }
+        if root.kind == 0: G2 { raio: root.raio; traco: 1px; fill: transparent; stroke: Mk.line; }
+        if root.kind == 2: Rectangle {
+            border-radius: root.raio;
+            clip: true;
+            Rectangle { background: @linear-gradient(180deg, #ffffff26 0%, #ffffff08 50%, #ffffff00 53%); } // mk-ok: brilho do gel
+            Rectangle { y: 0; height: 1px; x: root.raio / 2; width: parent.width - root.raio; background: #ffffff52; } // mk-ok: reflexo de 1 px
+        }
+        if root.kind == 2: G2 { raio: root.raio; traco: 1px; fill: transparent; stroke: Mk.accent-borda; }
+        if root.kind == 1: Rectangle {
+            border-radius: root.raio;
+            clip: true;
+            Rectangle { y: 0; height: 1px; x: root.raio / 2; width: parent.width - root.raio; background: #ffffff14; } // mk-ok: brilho de dentro
+        }
+
+        if root.glyph != "": MkIcone {
+            nome: root.glyph;
+            peso: root.kind == 3 ? 2 : 0;
+            font-size: 20px;
+            color: root.frente;
+        }
+        if root.glyph == "": Text {
+            text: root.label;
+            font-family: root.kind == 0 ? Mk.mono : Mk.sans;
+            font-size: root.font-size;
+            font-weight: root.kind == 3 ? 700 : 500;
+            color: root.frente;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    toque := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+    foco := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+}
+
+// Expressão (linha pequena) e visor grande, alinhados à direita, em Ubuntu Sans Mono.
+export component Display inherits VerticalLayout {
+    in property <string> expression;
+    in property <string> value;
+    in property <bool> error;
+    in property <length> max-font: 48px;
+    padding-left: 16px;
+    padding-right: 16px;
+    padding-top: 8px;
+    spacing: 4px;
+
+    Rectangle { vertical-stretch: 1; }
+    Text {
+        text: root.expression;
+        font-family: Mk.mono;
+        font-size: 14px;
+        color: Mk.mute;
+        horizontal-alignment: right;
+        overflow: elide;
+        height: 20px;
+    }
+    Text {
+        text: root.value;
+        font-family: Mk.mono;
+        font-size: root.error ? min(18px, root.max-font)
+            : root.value.character-count > 16 ? min(22px, root.max-font)
+            : root.value.character-count > 12 ? min(28px, root.max-font)
+            : root.value.character-count > 9 ? min(36px, root.max-font) : root.max-font;
+        font-weight: 500;
+        color: Mk.ink;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        wrap: root.error ? word-wrap : no-wrap;
+        overflow: elide;
+        height: root.max-font + 12px;
+        accessible-role: text;
+        accessible-label: "Visor: " + root.value;
+    }
+}
+
+// Linha do histórico: item de lista (canto 6, hover texto a 7%, anel só no Tab).
+component HistoryRow inherits Rectangle {
+    in property <HistoryItem> item;
+    callback clicked();
+    callback remove();
+    height: l.preferred-height;
+    accessible-role: button;
+    accessible-label: root.item.expression + " " + root.item.result;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: f;
+    MkAnel { ligado: f.has-focus; cor: Mk.ink; raio: Mk.r-s; }
+    G2 { raio: Mk.r-s; fill: t.has-hover ? Mk.ink.with-alpha(0.07) : transparent; animate fill { duration: Mk.rapido; } }
+    l := VerticalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 2px;
+        Text { text: root.item.expression; font-family: Mk.mono; font-size: 13px; color: Mk.mute; horizontal-alignment: right; overflow: elide; }
+        Text { text: root.item.result; font-family: Mk.mono; font-size: 22px; font-weight: 500; color: Mk.ink; horizontal-alignment: right; overflow: elide; }
+    }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    del := MkBotao {
+        x: 4px;
+        y: 4px;
+        visible: t.has-hover || self.has-hover || f.has-focus;
+        tipo: "gh"; tamanho: "p"; icone: Ph.x; dica: "Excluir";
+        clicked => { root.remove(); }
+    }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.clicked(); return accept; }
+            if e.text == Key.Delete { root.remove(); return accept; }
+            reject
+        }
+    }
+}
+
+// Histórico: lista sólida (padding 6, canto 12, vão 2, borda na linha).
+export component HistoryList inherits Rectangle {
+    in property <[HistoryItem]> items;
+    callback recall(int);
+    vertical-stretch: 1;
+
+    if root.items.length == 0: Text {
+        x: 4px;
+        y: 4px;
+        text: "Ainda não há histórico";
+        font-family: Mk.sans;
+        font-size: 14px;
+        color: Mk.mute;
+    }
+    if root.items.length > 0: MkSolido {
+        raio: Mk.r-l;
+        nivel2: true;
+        MkRolagem {
+            x: 6px;
+            y: 6px;
+            width: parent.width - 12px;
+            height: parent.height - 12px;
+            VerticalLayout {
+                width: parent.width;
+                alignment: start;
+                spacing: 2px;
+                for item[i] in root.items: HistoryRow {
+                    item: item;
+                    clicked => { root.recall(i); }
+                    remove => { Hist.remove(i); }
+                }
+            }
+        }
+    }
+}
+
+component TituloPainel inherits HorizontalLayout {
+    in property <string> texto;
+    in property <string> dica;
+    in property <bool> tem;
+    callback limpar();
+    height: 30px;
+    Text { text: root.texto; font-family: Mk.sans; font-size: 18px; font-weight: 500; color: Mk.ink; vertical-alignment: center; }
+    Rectangle { }
+    MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.trash; dica: root.dica; enabled: root.tem; clicked => { root.limpar(); } }
+}
+
+export component HistoryPanel inherits VerticalLayout {
+    callback picked();
+    spacing: 8px;
+    TituloPainel { texto: "Histórico"; dica: "Limpar (Ctrl+Shift+D)"; tem: Hist.items.length > 0; limpar => { Hist.clear(); } }
+    HistoryList {
+        items: Hist.items;
+        recall(i) => { Hist.recall(i); root.picked(); }
+    }
+}
+
+component MemoryItem inherits Rectangle {
+    in property <string> valor;
+    in property <int> i;
+    callback clicked();
+    height: 78px;
+    accessible-role: button;
+    accessible-label: "Memória " + (root.i + 1) + ": " + root.valor;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: f;
+    MkAnel { ligado: f.has-focus; cor: Mk.ink; raio: Mk.r-s; }
+    G2 { raio: Mk.r-s; fill: t.has-hover ? Mk.ink.with-alpha(0.07) : transparent; animate fill { duration: Mk.rapido; } }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.clicked(); return accept; }
+            if e.text == Key.Delete { Mem.clear(root.i); return accept; }
+            reject
+        }
+    }
+    VerticalLayout {
+        padding: 6px;
+        spacing: 2px;
+        Text { text: root.valor; font-family: Mk.mono; font-size: 22px; font-weight: 500; color: Mk.ink; horizontal-alignment: right; vertical-alignment: center; overflow: elide; }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 2px;
+            MkBotao { tipo: "gh"; tamanho: "p"; texto: "MC"; dica: "Apagar este valor"; clicked => { Mem.clear(root.i); } }
+            MkBotao { tipo: "gh"; tamanho: "p"; texto: "M+"; dica: "Somar o visor"; clicked => { Mem.add(root.i); } }
+            MkBotao { tipo: "gh"; tamanho: "p"; texto: "M-"; dica: "Subtrair o visor"; clicked => { Mem.sub(root.i); } }
+        }
+    }
+}
+
+export component MemoryPanel inherits VerticalLayout {
+    callback picked();
+    spacing: 8px;
+    TituloPainel { texto: "Memória"; dica: "Limpar (Ctrl+L)"; tem: Mem.items.length > 0; limpar => { Mem.clear-all(); } }
+    Rectangle {
+        vertical-stretch: 1;
+        if Mem.items.length == 0: Text {
+            x: 4px;
+            y: 4px;
+            text: "Não há nada salvo na memória";
+            font-family: Mk.sans;
+            font-size: 14px;
+            color: Mk.mute;
+        }
+        if Mem.items.length > 0: MkSolido {
+            raio: Mk.r-l;
+            nivel2: true;
+            MkRolagem {
+                x: 6px;
+                y: 6px;
+                width: parent.width - 12px;
+                height: parent.height - 12px;
+                VerticalLayout {
+                    width: parent.width;
+                    alignment: start;
+                    spacing: 2px;
+                    for m[i] in Mem.items: MemoryItem { valor: m; i: i; clicked => { Mem.recall(i); root.picked(); } }
+                }
+            }
+        }
+    }
+}

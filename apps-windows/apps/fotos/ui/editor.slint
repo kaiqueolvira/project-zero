@@ -1,0 +1,254 @@
+// Edição: cortar, ajustes, filtros e marcação. Nada muda no arquivo até salvar.
+import { Mk, Ph, G2, MkAnel, MkIcone, MkJanela, MkPainel, MkRolagem, MkCarregando, MkAbas } from "mk.slint";
+import { Est, FiltroUi } from "est.slint";
+import { Botao, Segmento, Deslize } from "pecas.slint";
+
+component Rotulo inherits Text { font-family: Mk.sans; font-size: 13px; color: Mk.mute; }
+
+component Corte inherits Rectangle {
+    // A foto inteira ocupa este retângulo; o corte é uma fração dele.
+    property <length> x0: Est.c0 * self.width;
+    property <length> y0: Est.c1 * self.height;
+    property <length> x1: Est.c2 * self.width;
+    property <length> y1: Est.c3 * self.height;
+    property <color> veu: #000000a0; // mk-ok: o que fica fora do corte
+    accessible-role: groupbox;
+    accessible-label: "Corte: " + Est.tam-saida + ". Setas movem, Shift com setas muda o tamanho.";
+    Rectangle { x: 0; y: 0; width: 100%; height: root.y0; background: root.veu; }
+    Rectangle { x: 0; y: root.y1; width: 100%; height: root.height - root.y1; background: root.veu; }
+    Rectangle { x: 0; y: root.y0; width: root.x0; height: root.y1 - root.y0; background: root.veu; }
+    Rectangle { x: root.x1; y: root.y0; width: root.width - root.x1; height: root.y1 - root.y0; background: root.veu; }
+    Rectangle {
+        x: root.x0; y: root.y0; width: root.x1 - root.x0; height: root.y1 - root.y0;
+        border-width: 1px;
+        border-color: white; // mk-ok: visível sobre qualquer foto
+        for i in 2: Rectangle { x: parent.width * (i + 1) / 3; width: 1px; background: #ffffff66; } // mk-ok: terços
+        for i in 2: Rectangle { y: parent.height * (i + 1) / 3; height: 1px; background: #ffffff66; } // mk-ok: terços
+        for a in [{ x: 0, y: 0 }, { x: 0.5, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 0.5 }, { x: 1, y: 0.5 }, { x: 0, y: 1 }, { x: 0.5, y: 1 }, { x: 1, y: 1 }]: Rectangle {
+            x: a.x * parent.width - self.width / 2; y: a.y * parent.height - self.height / 2;
+            width: a.x == 0.5 ? 26px : a.y == 0.5 ? 6px : 14px;
+            height: a.x == 0.5 ? 6px : a.y == 0.5 ? 26px : 14px;
+            border-radius: min(self.width, self.height) / 2;
+            background: white; // mk-ok: alça visível sobre qualquer foto
+            border-width: 1px;
+            border-color: #00000080; // mk-ok: contorno da alça
+        }
+    }
+}
+
+component Tela inherits Rectangle {
+    clip: true;
+    changed width => { Est.ed-palco(self.width, self.height); }
+    changed height => { Est.ed-palco(self.width, self.height); }
+    init => { Est.ed-palco(self.width, self.height); }
+    accessible-role: image;
+    accessible-label: "Edição de " + Est.nome;
+    if Est.tem-previa: Image { x: Est.e-x; y: Est.e-y; width: Est.e-w; height: Est.e-h; source: Est.previa; image-fit: fill; }
+    if Est.caminho != "": Rectangle {
+        x: Est.e-x; y: Est.e-y; width: Est.e-w; height: Est.e-h;
+        clip: true;
+        Path {
+            width: 100%; height: 100%;
+            viewbox-width: self.width / 1px; viewbox-height: self.height / 1px;
+            commands: Est.caminho;
+            stroke: Est.cam-cor;
+            stroke-width: Est.cam-w;
+            stroke-line-cap: round;
+            fill: transparent;
+        }
+    }
+    if Est.aba == 0 && Est.tem-previa && !Est.comparando: Corte { x: Est.e-x; y: Est.e-y; width: Est.e-w; height: Est.e-h; }
+    t := TouchArea {
+        mouse-cursor: Est.cursor == "ew" ? ew-resize : Est.cursor == "ns" ? ns-resize : Est.cursor == "nwse" ? nwse-resize : Est.cursor == "nesw" ? nesw-resize : Est.cursor == "move" ? move : Est.cursor == "cruz" ? crosshair : default;
+        pointer-event(e) => {
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.down { Est.mouse(0, self.mouse-x, self.mouse-y); }
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.up) || e.kind == PointerEventKind.cancel { Est.mouse(2, self.mouse-x, self.mouse-y); }
+            if e.kind == PointerEventKind.move { Est.mouse(self.pressed ? 1 : 3, self.mouse-x, self.mouse-y); }
+        }
+    }
+    // Diâmetro da caneta em volta do ponteiro.
+    if Est.aba == 3 && Est.ferr != 2 && t.has-hover: Rectangle {
+        x: t.mouse-x - self.width / 2; y: t.mouse-y - self.height / 2;
+        width: max(4px, Est.cam-w); height: self.width;
+        border-radius: self.width / 2;
+        border-width: 1px; border-color: #ffffffc0; // mk-ok: marca sobre a foto
+        Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; border-radius: self.width / 2; border-width: 1px; border-color: #000000a0; } // mk-ok: idem
+    }
+    if !Est.tem-previa: MkCarregando { tamanho: 28px; }
+}
+
+component PainelCorte inherits VerticalLayout {
+    spacing: 12px;
+    alignment: start;
+    Rotulo { text: "Proporção"; }
+    HorizontalLayout {
+        spacing: 6px;
+        Segmento { horizontal-stretch: 1; opcoes: [{ icone: "", texto: "Livre" }, { icone: "", texto: "Original" }, { icone: "", texto: "1:1" }]; atual: Est.prop <= 2 ? Est.prop : -1; escolhido(i) => { Est.comando("prop:" + i); } }
+    }
+    HorizontalLayout {
+        spacing: 6px;
+        Segmento { horizontal-stretch: 1; opcoes: [{ icone: "", texto: "4:3" }, { icone: "", texto: "3:2" }, { icone: "", texto: "16:9" }, { icone: "", texto: "9:16" }]; atual: Est.prop >= 3 ? Est.prop - 3 : -1; escolhido(i) => { Est.comando("prop:" + (i + 3)); } }
+        Botao { icone: Ph.device-rotate; dica: "Trocar em pé e deitado"; ligado: Est.prop-virada; enabled: Est.prop >= 3; clicked => { Est.comando("prop-vira"); } }
+    }
+    Deslize { nome: "Endireitar"; dica: "Endireitar, em graus"; valor-texto: round(Est.angulo * 10) / 10 + "°"; minimo: -45; maximo: 45; zero: 0; passo: 0.5; valor: Est.angulo; mudou(v, fim) => { Est.ajuste(100, v, fim); } }
+    Rotulo { text: "Girar e espelhar"; }
+    HorizontalLayout {
+        alignment: start;
+        spacing: 6px;
+        Botao { tipo: "sec"; icone: Ph.arrow-counter-clockwise; dica: "Girar para a esquerda"; clicked => { Est.comando("ed-girar-e"); } }
+        Botao { tipo: "sec"; icone: Ph.arrow-clockwise; dica: "Girar para a direita"; clicked => { Est.comando("ed-girar"); } }
+        Botao { tipo: "sec"; icone: Ph.flip-horizontal; dica: "Espelhar"; clicked => { Est.comando("ed-espelhar-h"); } }
+        Botao { tipo: "sec"; icone: Ph.flip-vertical; dica: "Virar de cabeça para baixo"; clicked => { Est.comando("ed-espelhar-v"); } }
+    }
+}
+
+component PainelAjuste inherits VerticalLayout {
+    spacing: 6px;
+    alignment: start;
+    HorizontalLayout { alignment: start; padding-bottom: 6px; Botao { tipo: "sec"; icone: Ph.magic-wand; texto: "Automático"; dica: "Calcula pela luz da foto, sem IA"; clicked => { Est.comando("auto"); } } }
+    for n[i] in Est.aj-nomes: VerticalLayout {
+        padding-top: i == 6 || i == 9 ? 8px : 0px;
+        Deslize { nome: n; minimo: i == 9 ? 0 : -100; maximo: 100; zero: 0; valor: Est.aj[i]; mudou(v, fim) => { Est.ajuste(i, v, fim); } }
+    }
+}
+
+component Filtro inherits Rectangle {
+    in property <FiltroUi> f;
+    in property <bool> escolhido;
+    in property <int> n;
+    height: 98px;
+    accessible-role: button;
+    accessible-label: "Filtro " + f.nome;
+    accessible-checked: escolhido;
+    accessible-action-default => { Est.comando("filtro:" + n); }
+    forward-focus: fs;
+    Rectangle {
+        height: 74px;
+        border-radius: Mk.r-m;
+        clip: true;
+        background: Mk.ink.with-alpha(0.07);
+        if root.f.tem: Image { width: 100%; height: 100%; source: root.f.foto; image-fit: cover; }
+        y: 0;
+    }
+    if root.escolhido: G2 { y: 0; height: 74px; raio: Mk.r-m; traco: 3px; fill: transparent; stroke: Mk.accent; }
+    Rectangle { y: 0; height: 74px; MkAnel { ligado: fs.has-focus; cor: Mk.ink; raio: Mk.r-m; } }
+    Text { y: 77px; width: 100%; text: root.f.nome; font-family: Mk.sans; font-size: 13px; font-weight: root.escolhido ? 700 : 400; color: Mk.ink; horizontal-alignment: center; overflow: elide; }
+    TouchArea { mouse-cursor: pointer; clicked => { Est.comando("filtro:" + root.n); } }
+    fs := FocusScope { focus-on-click: false; key-pressed(e) => { if e.text == Key.Return || e.text == " " { Est.comando("filtro:" + root.n); return accept; } reject } }
+}
+
+component PainelFiltro inherits VerticalLayout {
+    spacing: 12px;
+    alignment: start;
+    if Est.filtro > 0: Deslize { nome: "Intensidade"; valor-texto: round(Est.forca) + "%"; valor: Est.forca; padrao: 100; mudou(v, fim) => { Est.ajuste(101, v, fim); } }
+    grade := Rectangle {
+        property <int> n: max(2, floor((self.width + 8px) / 116px));
+        property <length> w: (self.width - (n - 1) * 8px) / n;
+        height: ceil(Est.filtros.length / n) * 104px;
+        for f[i] in Est.filtros: Filtro {
+            x: mod(i, grade.n) * (grade.w + 8px);
+            y: floor(i / grade.n) * 104px;
+            width: grade.w;
+            f: f; n: i; escolhido: i == Est.filtro;
+        }
+    }
+}
+
+component PainelMarca inherits VerticalLayout {
+    spacing: 12px;
+    alignment: start;
+    Segmento { opcoes: [{ icone: "", texto: "Caneta" }, { icone: "", texto: "Marcador" }, { icone: "", texto: "Borracha" }]; atual: Est.ferr; escolhido(i) => { Est.comando("ferr:" + i); } }
+    if Est.ferr == 2: Rotulo { text: "Clique num risco, ou passe por cima, para apagar ele inteiro."; wrap: word-wrap; font-size: 14px; }
+    if Est.ferr != 2: Rotulo { text: "Cor"; }
+    if Est.ferr != 2: cores := Rectangle {
+        property <int> n: max(4, floor((self.width + 8px) / 40px));
+        height: ceil(Est.cores.length / n) * 40px;
+        for c[i] in Est.cores: Rectangle {
+            x: mod(i, cores.n) * 40px + 2px; y: floor(i / cores.n) * 40px + 2px;
+            width: 30px; height: 30px;
+            accessible-role: button;
+            accessible-label: "Cor " + (i + 1);
+            accessible-checked: i == Est.cor;
+            accessible-action-default => { Est.comando("cor:" + i); }
+            G2 { raio: 15px; fill: c; }
+            G2 { raio: 15px; traco: 1px; fill: transparent; stroke: Mk.ink.with-alpha(0.3); }
+            if i == Est.cor: G2 { x: -4px; y: -4px; width: 38px; height: 38px; raio: 19px; traco: 2px; fill: transparent; stroke: Mk.accent; }
+            TouchArea { mouse-cursor: pointer; clicked => { Est.comando("cor:" + i); } }
+        }
+    }
+    if Est.ferr != 2: Deslize { nome: "Espessura"; minimo: 1; maximo: 60; valor: Est.espessura; padrao: 8; mudou(v, fim) => { Est.ajuste(102, v, fim); } }
+    HorizontalLayout { alignment: start; Botao { tipo: "sec"; icone: Ph.trash; texto: "Apagar tudo"; enabled: Est.tem-riscos; clicked => { Est.comando("limpar-riscos"); } } }
+}
+
+component Painel inherits MkPainel {
+    VerticalLayout {
+        padding: 12px;
+        spacing: 10px;
+        MkAbas {
+            property <int> a: Est.aba;
+            changed a => { self.atual = self.a; }
+            atual: Est.aba;
+            opcoes: root.width < 300px ? [{ icone: Ph.crop, texto: "" }, { icone: Ph.sliders-horizontal, texto: "" }, { icone: Ph.magic-wand, texto: "" }, { icone: Ph.pen, texto: "" }] : [{ icone: "", texto: "Cortar" }, { icone: "", texto: "Ajuste" }, { icone: "", texto: "Filtro" }, { icone: "", texto: "Marca" }];
+            escolhido(i) => { Est.comando("aba:" + i); }
+        }
+        MkRolagem {
+            vertical-stretch: 1;
+            VerticalLayout {
+                width: parent.width;
+                padding-right: 10px;
+                alignment: start;
+                if Est.aba == 0: PainelCorte { }
+                if Est.aba == 1: PainelAjuste { }
+                if Est.aba == 2: PainelFiltro { }
+                if Est.aba == 3: PainelMarca { }
+            }
+        }
+    }
+}
+
+export component Editor inherits Rectangle {
+    property <bool> larga: self.width >= 720px;
+    property <bool> media: self.width >= 520px;
+    MkJanela {
+        VerticalLayout {
+            padding: 6px;
+            spacing: 6px;
+            HorizontalLayout {
+                height: 40px;
+                spacing: 2px;
+                VerticalLayout { alignment: center; Botao { icone: Ph.arrow-left; dica: "Sair da edição (Esc)"; clicked => { Est.comando("ed-sair"); } } }
+                VerticalLayout { alignment: center; Botao { icone: Ph.arrow-u-up-left; dica: "Desfazer (Ctrl+Z)"; enabled: Est.pode-desfazer; clicked => { Est.comando("desfazer"); } } }
+                VerticalLayout { alignment: center; Botao { icone: Ph.arrow-u-up-right; dica: "Refazer (Ctrl+Y)"; enabled: Est.pode-refazer; clicked => { Est.comando("refazer"); } } }
+                VerticalLayout { alignment: center; Botao { icone: Ph.eraser; dica: "Voltar ao original"; enabled: Est.mudou; clicked => { Est.comando("ed-zerar"); } } }
+                // Segurar mostra a foto como era.
+                VerticalLayout { alignment: center; Rectangle {
+                    width: 36px; height: 36px;
+                    accessible-role: button;
+                    accessible-label: "Segure para ver o original (O)";
+                    accessible-action-default => { Est.comparar(!Est.comparando); }
+                    MkAnel { ligado: cmp.has-hover; cor: Mk.accent; raio: Mk.r-m; }
+                    G2 { raio: Mk.r-m; fill: Est.comparando ? Mk.accent.with-alpha(0.18) : transparent; }
+                    MkIcone { width: 100%; height: 100%; nome: Ph.eye; peso: Est.comparando ? 2 : 0; color: Est.mudou ? Mk.accent-texto : Mk.accent-texto.with-alpha(0.45); }
+                    cmp := TouchArea { mouse-cursor: pointer; changed pressed => { Est.comparar(self.pressed); } }
+                } }
+                Text { text: Est.comparando ? "Original" : root.larga ? Est.nome : ""; font-family: Mk.sans; font-size: 15px; font-weight: 600; color: Mk.ink; vertical-alignment: center; horizontal-alignment: center; overflow: elide; horizontal-stretch: 1; min-width: 0px; }
+                if root.media: VerticalLayout { alignment: center; Botao { icone: Ph.resize; dica: "Redimensionar"; clicked => { Est.comando("redim"); } } }
+                VerticalLayout { alignment: center; Botao { tipo: "pri"; icone: Ph.floppy-disk; texto: root.media ? "Salvar uma cópia" : "Cópia"; carregando: Est.salvando; enabled: !Est.salvando; clicked => { Est.comando("salvar-copia"); } } }
+                VerticalLayout { alignment: center; Botao { icone: Ph.caret-down; dica: "Outras formas de salvar"; enabled: !Est.salvando; clicked => { Est.comando("menu-salvar:" + (self.absolute-position.x / 1px - 250) + ":" + (self.absolute-position.y / 1px + 40)); } } }
+            }
+            if root.larga: HorizontalLayout {
+                vertical-stretch: 1;
+                spacing: 6px;
+                MkPainel { horizontal-stretch: 1; Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; border-radius: 5px; clip: true; Tela { } } }
+                Painel { width: 320px; }
+            }
+            if !root.larga: VerticalLayout {
+                vertical-stretch: 1;
+                spacing: 6px;
+                MkPainel { vertical-stretch: 1; Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; border-radius: 5px; clip: true; Tela { } } }
+                Painel { height: root.height * 0.42; }
+            }
+            Text { height: 18px; text: Est.tam-saida; font-family: Mk.mono; font-size: 12px; color: Mk.mute; vertical-alignment: center; horizontal-alignment: center; }
+        }
+    }
+}

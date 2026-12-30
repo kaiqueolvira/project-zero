@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<g data-color="silver" data-material="chrome"><path fill-rule="nonzero" d="M78 10H88A12 12 0 0 1 100 22V38A12 12 0 0 1 88 50H78A12 12 0 0 1 66 38V22A12 12 0 0 1 78 10ZM168 10H178A12 12 0 0 1 190 22V38A12 12 0 0 1 178 50H168A12 12 0 0 1 156 38V22A12 12 0 0 1 168 10Z"/></g>
+<g data-color="graphite" data-material="gloss"><path fill-rule="evenodd" d="M78 28H178A34 34 0 0 1 212 62V210A34 34 0 0 1 178 244H78A34 34 0 0 1 44 210V62A34 34 0 0 1 78 28Z"/></g>
+<g data-color="#1E1E2E" data-material="gloss"><path fill-rule="evenodd" d="M76 48H180A14 14 0 0 1 194 62V130A14 14 0 0 1 180 144H76A14 14 0 0 1 62 130V62A14 14 0 0 1 76 48Z"/></g>
+<g data-color="teal" data-material="gloss"><path fill-rule="evenodd" d="M82 83H82A5.5 5.5 0 0 1 87.5 88.5V103.5A5.5 5.5 0 0 1 82 109H82A5.5 5.5 0 0 1 76.5 103.5V88.5A5.5 5.5 0 0 1 82 83ZM101 71H101A5.5 5.5 0 0 1 106.5 76.5V115.5A5.5 5.5 0 0 1 101 121H101A5.5 5.5 0 0 1 95.5 115.5V76.5A5.5 5.5 0 0 1 101 71ZM120 59H120A5.5 5.5 0 0 1 125.5 64.5V127.5A5.5 5.5 0 0 1 120 133H120A5.5 5.5 0 0 1 114.5 127.5V64.5A5.5 5.5 0 0 1 120 59ZM139 74H139A5.5 5.5 0 0 1 144.5 79.5V112.5A5.5 5.5 0 0 1 139 118H139A5.5 5.5 0 0 1 133.5 112.5V79.5A5.5 5.5 0 0 1 139 74ZM158 65H158A5.5 5.5 0 0 1 163.5 70.5V121.5A5.5 5.5 0 0 1 158 127H158A5.5 5.5 0 0 1 152.5 121.5V70.5A5.5 5.5 0 0 1 158 65ZM177 84H177A5.5 5.5 0 0 1 182.5 89.5V102.5A5.5 5.5 0 0 1 177 108H177A5.5 5.5 0 0 1 171.5 102.5V89.5A5.5 5.5 0 0 1 177 84Z"/></g>
+<g data-color="silver" data-material="chrome"><path fill-rule="evenodd" d="M90 194a38 38 0 1 0 76 0a38 38 0 1 0 -76 0Z"/></g>
+<g data-color="red" data-material="gloss"><path fill-rule="evenodd" d="M101 194a27 27 0 1 0 54 0a27 27 0 1 0 -54 0Z"/></g>
+</svg>

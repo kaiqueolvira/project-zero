@@ -1,0 +1,144 @@
+import { Mk, MkPaleta, MkTom, Ph, MkTema, MkJanela, MkSolido, MkVidro, MkIcone, MkTitulo, MkTexto, MkLegenda, MkBotao, MkSlider, MkNota, MkCarregando, MkBarraStatus } from "mk.slint";
+export { Mk, MkPaleta, MkTom, Ph }
+
+export enum Etapa { desligado, preparando, esperando, pedido, recebendo }
+
+component Passo inherits HorizontalLayout {
+    in property <string> n;
+    in property <string> texto;
+    spacing: 10px;
+    Rectangle {
+        width: 26px;
+        VerticalLayout {
+            alignment: start;
+            Rectangle { width: 26px; height: 26px; border-radius: 13px; background: Mk.accent.with-alpha(0.18); Text { text: root.n; font-size: 14px; font-weight: 700; color: Mk.ink; } }
+        }
+    }
+    Text { text: root.texto; font-size: 15px; color: Mk.ink; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; min-width: 0px; }
+}
+
+export component App inherits Window {
+    title: root.etapa == Etapa.recebendo ? root.aparelho + " - Tela sem Fio" : "Tela sem Fio";
+    icon: @image-url("../../../assets/icons/tela-sem-fio.png");
+    preferred-width: 860px;
+    preferred-height: 620px;
+    min-width: 380px;
+    min-height: 420px;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: root.etapa == Etapa.recebendo && root.cheia ? #000000 : Mk.base; // mk-ok: cinema
+    forward-focus: teclas;
+
+    in-out property <Etapa> etapa;
+    in property <bool> suporta;
+    in property <string> erro;
+    in property <string> nome-pc;
+    in property <string> aparelho;
+    in property <string> pin;
+    in property <image> quadro;
+    in-out property <bool> cheia;
+    in-out property <bool> tema;
+    in-out property <float> som: 100;
+    callback ligar();
+    callback desligar();
+    callback tela-cheia();
+    callback volume(float);
+
+    property <bool> controles: true;
+    // O mouse parado na barra a segura na tela.
+    property <bool> sobre;
+    property <bool> ligado: etapa != Etapa.desligado && etapa != Etapa.preparando;
+    some := Timer { interval: 3s; running: root.etapa == Etapa.recebendo && root.controles && !root.sobre; triggered => { root.controles = false; } }
+    changed etapa => { root.controles = true; root.sobre = false; }
+
+    teclas := FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Escape {
+                if root.tema { root.tema = false; return accept; }
+                if root.cheia { root.tela-cheia(); return accept; }
+            }
+            if e.text == Key.F11 && root.etapa == Etapa.recebendo { root.tela-cheia(); return accept; }
+            if e.modifiers.control && (e.text == "d" || e.text == "D") && root.ligado { root.desligar(); return accept; }
+            reject
+        }
+        if root.etapa == Etapa.recebendo: Rectangle {
+            background: #000000; // mk-ok: cinema
+            Image { width: parent.width; height: parent.height; source: root.quadro; image-fit: contain; accessible-role: image; accessible-label: "Tela de " + root.aparelho; }
+            TouchArea { moved => { root.controles = true; some.restart(); } changed has-hover => { root.controles = true; } double-clicked => { root.tela-cheia(); } mouse-cursor: root.controles ? default : none; }
+        }
+        if root.etapa != Etapa.recebendo: MkJanela {
+            VerticalLayout {
+                padding: 14px;
+                padding-bottom: 6px;
+                spacing: 10px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    MkTitulo { text: "Tela sem Fio"; horizontal-stretch: 1; vertical-alignment: center; }
+                    MkBotao { tipo: "gh"; icone: Ph.palette; dica: "Tema"; clicked => { root.tema = !root.tema; } }
+                }
+                if root.tema: MkTema { vertical-stretch: 1; }
+                if !root.tema: MkSolido {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        alignment: center;
+                        HorizontalLayout {
+                            alignment: center;
+                            padding: 16px;
+                            VerticalLayout {
+                                width: min(460px, root.width - 56px);
+                                spacing: 14px;
+                                MkIcone {
+                                    nome: root.etapa == Etapa.pedido ? Ph.key : root.ligado ? Ph.broadcast : Ph.screencast;
+                                    peso: 2;
+                                    font-size: 56px;
+                                    color: Mk.accent;
+                                    horizontal-alignment: center;
+                                }
+                                Text {
+                                    text: root.etapa == Etapa.preparando ? "Ligando…" : root.etapa == Etapa.esperando ? "Pronto para receber" : root.etapa == Etapa.pedido ? root.aparelho + " quer mostrar a tela aqui" : "Recepção desligada";
+                                    font-size: 24px;
+                                    font-weight: 600;
+                                    color: Mk.ink;
+                                    horizontal-alignment: center;
+                                    wrap: word-wrap;
+                                }
+                                if root.etapa == Etapa.pedido: Text { text: root.pin; font-family: Mk.mono; font-size: 52px; font-weight: 700; color: Mk.accent; horizontal-alignment: center; accessible-role: text; accessible-label: "PIN " + root.pin; }
+                                if root.etapa == Etapa.pedido: Text { text: "Digite este PIN no aparelho. Se não foi você que pediu, desligue."; font-size: 15px; color: Mk.mute; horizontal-alignment: center; wrap: word-wrap; }
+                                if root.etapa == Etapa.desligado: Text { text: "Ninguém vê nem conecta neste PC até você ligar. Cada conexão pede um PIN, e fechar a janela desliga tudo."; font-size: 15px; color: Mk.mute; horizontal-alignment: center; wrap: word-wrap; }
+                                if root.etapa == Etapa.esperando: Passo { n: "1"; texto: "No celular ou PC, abra Transmitir, Smart View ou Projetar."; }
+                                if root.etapa == Etapa.esperando: Passo { n: "2"; texto: root.nome-pc != "" ? "Escolha " + root.nome-pc + "." : "Escolha este PC."; }
+                                if root.etapa == Etapa.esperando: Passo { n: "3"; texto: "Digite o PIN que vai aparecer aqui."; }
+                                if root.erro != "": MkNota { tipo: "err"; titulo: root.suporta ? "Aconteceu um problema" : "Não dá neste PC"; texto: root.erro; }
+                                HorizontalLayout {
+                                    alignment: center;
+                                    if root.etapa == Etapa.desligado: MkBotao { tipo: "pri"; tamanho: "g"; icone: Ph.power; texto: "Ligar recepção"; enabled: root.suporta; clicked => { root.ligar(); } }
+                                    if root.etapa == Etapa.preparando: MkCarregando { tamanho: 28px; }
+                                    if root.ligado: MkBotao { tipo: "dng"; tamanho: "g"; icone: Ph.power; texto: "Desligar"; clicked => { root.desligar(); } }
+                                }
+                                if root.etapa == Etapa.esperando: Text { text: "iPhone e iPad usam AirPlay, que não é Miracast: eles não aparecem aqui."; font-size: 13px; color: Mk.mute; horizontal-alignment: center; wrap: word-wrap; }
+                            }
+                        }
+                    }
+                }
+                MkBarraStatus { modo: root.ligado ? "LIGADO" : "DESLIGADO"; contexto: root.width > 560px ? root.nome-pc : ""; estado: root.ligado ? "visível para aparelhos perto" : "invisível"; estado-tipo: root.ligado ? "warn" : "ok"; extras: ["PIN sempre"]; }
+            }
+        }
+        if root.etapa == Etapa.recebendo: TouchArea {
+            changed has-hover => { root.sobre = self.has-hover; }
+            x: (root.width - self.width) / 2;
+            y: root.height - self.height - 16px;
+            width: min(600px, root.width - 24px);
+            height: 60px;
+            visible: root.controles;
+            MkVidro { espessura: 2; raio: Mk.r-l; }
+            HorizontalLayout {
+                padding: 10px;
+                spacing: 10px;
+                Text { text: root.aparelho; font-size: 15px; font-weight: 600; color: Mk.ink; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; min-width: 0px; }
+                VerticalLayout { alignment: center; MkIcone { nome: root.som > 0 ? Ph.speaker-high : Ph.speaker-x; } }
+                VerticalLayout { alignment: center; MkSlider { width: root.width > 520px ? 130px : 80px; valor <=> root.som; mudou(v) => { root.volume(v); } } }
+                VerticalLayout { alignment: center; MkBotao { icone: root.cheia ? Ph.corners-in : Ph.corners-out; dica: "Tela cheia (F11)"; clicked => { root.tela-cheia(); } } }
+                VerticalLayout { alignment: center; MkBotao { tipo: "dng"; icone: Ph.power; texto: root.width > 520px ? "Desligar" : ""; dica: root.width > 520px ? "" : "Desligar"; clicked => { root.desligar(); } } }
+            }
+        }
+    }
+}

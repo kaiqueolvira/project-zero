@@ -1,0 +1,180 @@
+import { Mk, MkVidro, MkBotao, Ph } from "mk.slint";
+import { CalcButton, Display } from "comum.slint";
+import { MemoryRow } from "padrao.slint";
+import { Sci } from "estado.slint";
+
+component TrigButton inherits CalcButton {
+    in property <string> base;
+    kind: 1;
+    font-size: 14px;
+    label: root.base + (Sci.hyp ? "h" : "") + (Sci.trig-second ? "⁻¹" : "");
+    name: (Sci.trig-second ? "Arco " : "") + root.base + (Sci.hyp ? " hiperbólico" : "");
+}
+
+export component ScientificPage inherits VerticalLayout {
+    spacing: 4px;
+    padding: 12px;
+    property <bool> s: Sci.second;
+
+    Display {
+        vertical-stretch: 1;
+        expression: Sci.expression;
+        value: Sci.display;
+        error: Sci.error;
+    }
+
+    HorizontalLayout {
+        spacing: 4px;
+        height: 32px;
+        alignment: start;
+        MkBotao {
+            tipo: "gh";
+            tamanho: "p";
+            texto: Sci.angle;
+            dica: "Unidade de ângulo: " + Sci.angle;
+            clicked => { Sci.key("angle"); }
+        }
+        MkBotao {
+            tipo: Sci.fe ? "sec" : "gh";
+            tamanho: "p";
+            texto: "F-E";
+            dica: "Notação científica";
+            ligado: Sci.fe;
+            clicked => { Sci.key("fe"); }
+        }
+    }
+
+    MemoryRow {
+        has-memory: Sci.has-memory;
+        error: Sci.error;
+        key(k) => { Sci.key(k); }
+    }
+
+    trig-row := HorizontalLayout {
+        spacing: 4px;
+        height: 32px;
+        alignment: start;
+        trig-btn := MkBotao {
+            tipo: "gh";
+            tamanho: "p";
+            icone: Ph.triangle;
+            texto: "Trigonometria";
+            enabled: !Sci.error;
+            clicked => { trig-pop.show(); }
+        }
+        func-btn := MkBotao {
+            tipo: "gh";
+            tamanho: "p";
+            icone: Ph.function;
+            texto: "Função";
+            enabled: !Sci.error;
+            clicked => { func-pop.show(); }
+        }
+    }
+
+    trig-pop := PopupWindow {
+        x: trig-row.x;
+        y: trig-row.y + trig-row.height;
+        width: min(root.width, 320px);
+        height: 116px;
+        close-policy: close-on-click-outside;
+        MkVidro {
+            espessura: 1;
+            GridLayout {
+                padding: 12px;
+                spacing: 4px;
+                Row {
+                    CalcButton { label: "2ⁿᵈ"; name: "Funções inversas"; kind: Sci.trig-second ? 3 : 1; clicked => { Sci.key("trig2nd"); } }
+                    TrigButton { base: "sin"; clicked => { Sci.key((Sci.trig-second ? "a" : "") + "sin" + (Sci.hyp ? "h" : "")); trig-pop.close(); } }
+                    TrigButton { base: "cos"; clicked => { Sci.key((Sci.trig-second ? "a" : "") + "cos" + (Sci.hyp ? "h" : "")); trig-pop.close(); } }
+                    TrigButton { base: "tan"; clicked => { Sci.key((Sci.trig-second ? "a" : "") + "tan" + (Sci.hyp ? "h" : "")); trig-pop.close(); } }
+                }
+                Row {
+                    CalcButton { label: "hyp"; name: "Hiperbólicas"; kind: Sci.hyp ? 3 : 1; clicked => { Sci.key("hyp"); } }
+                    TrigButton { base: "sec"; clicked => { Sci.key((Sci.trig-second ? "a" : "") + "sec" + (Sci.hyp ? "h" : "")); trig-pop.close(); } }
+                    TrigButton { base: "csc"; clicked => { Sci.key((Sci.trig-second ? "a" : "") + "csc" + (Sci.hyp ? "h" : "")); trig-pop.close(); } }
+                    TrigButton { base: "cot"; clicked => { Sci.key((Sci.trig-second ? "a" : "") + "cot" + (Sci.hyp ? "h" : "")); trig-pop.close(); } }
+                }
+            }
+        }
+    }
+
+    func-pop := PopupWindow {
+        x: trig-row.x + func-btn.x;
+        y: trig-row.y + trig-row.height;
+        width: min(root.width, 240px);
+        height: 116px;
+        MkVidro {
+            espessura: 1;
+            GridLayout {
+                padding: 12px;
+                spacing: 4px;
+                Row {
+                    CalcButton { label: "|x|"; name: "Valor absoluto"; kind: 1; clicked => { Sci.key("abs"); func-pop.close(); } }
+                    CalcButton { label: "⌊x⌋"; name: "Arredondar para baixo"; kind: 1; clicked => { Sci.key("floor"); func-pop.close(); } }
+                    CalcButton { label: "⌈x⌉"; name: "Arredondar para cima"; kind: 1; clicked => { Sci.key("ceil"); func-pop.close(); } }
+                }
+                Row {
+                    CalcButton { label: "rand"; name: "Número aleatório"; kind: 1; font-size: 14px; clicked => { Sci.key("rand"); func-pop.close(); } }
+                    CalcButton { label: "→dms"; name: "Graus para graus, minutos e segundos"; kind: 1; font-size: 14px; clicked => { Sci.key("dms"); func-pop.close(); } }
+                    CalcButton { label: "→deg"; name: "Graus, minutos e segundos para graus"; kind: 1; font-size: 14px; clicked => { Sci.key("deg"); func-pop.close(); } }
+                }
+            }
+        }
+    }
+
+    GridLayout {
+        spacing: 4px;
+        vertical-stretch: 3;
+        min-height: 238px;
+        Row {
+            CalcButton { label: "2ⁿᵈ"; name: "Segunda função"; kind: root.s ? 3 : 1; clicked => { Sci.key("2nd"); } }
+            CalcButton { label: "π"; name: "Pi"; kind: 1; enabled: !Sci.error; clicked => { Sci.key("pi"); } }
+            CalcButton { label: "e"; name: "Número de Euler"; kind: 1; enabled: !Sci.error; clicked => { Sci.key("e"); } }
+            CalcButton { label: "C"; name: "Limpar"; kind: 1; clicked => { Sci.key("C"); } }
+            CalcButton { name: "Apagar"; glyph: Ph.backspace; kind: 1; clicked => { Sci.key("back"); } }
+        }
+        Row {
+            CalcButton { label: root.s ? "x³" : "x²"; name: root.s ? "Cubo" : "Quadrado"; kind: 1; enabled: !Sci.error; clicked => { Sci.key(root.s ? "cube" : "sqr"); } }
+            CalcButton { label: "¹/x"; name: "Recíproco"; kind: 1; enabled: !Sci.error; clicked => { Sci.key("inv"); } }
+            CalcButton { label: "|x|"; name: "Valor absoluto"; kind: 1; enabled: !Sci.error; clicked => { Sci.key("abs"); } }
+            CalcButton { label: "exp"; name: "Notação exponencial"; kind: 1; font-size: 14px; enabled: !Sci.error; clicked => { Sci.key("exp"); } }
+            CalcButton { label: "mod"; name: "Módulo"; kind: 1; font-size: 14px; enabled: !Sci.error; clicked => { Sci.key("mod"); } }
+        }
+        Row {
+            CalcButton { label: root.s ? "³√x" : "²√x"; name: root.s ? "Raiz cúbica" : "Raiz quadrada"; kind: 1; enabled: !Sci.error; clicked => { Sci.key(root.s ? "cbrt" : "sqrt"); } }
+            CalcButton { label: Sci.parens > 0 ? "(" + Sci.parens : "("; name: "Abrir parêntese"; kind: 1; enabled: !Sci.error; clicked => { Sci.key("("); } }
+            CalcButton { label: ")"; name: "Fechar parêntese"; kind: 1; enabled: !Sci.error; clicked => { Sci.key(")"); } }
+            CalcButton { label: "n!"; name: "Fatorial"; kind: 1; enabled: !Sci.error; clicked => { Sci.key("fact"); } }
+            CalcButton { label: "÷"; font-size: 22px; name: "Dividir"; kind: 1; enabled: !Sci.error; clicked => { Sci.key("/"); } }
+        }
+        Row {
+            CalcButton { label: root.s ? "ʸ√x" : "xʸ"; name: root.s ? "Raiz y de x" : "x elevado a y"; kind: 1; enabled: !Sci.error; clicked => { Sci.key(root.s ? "root" : "pow"); } }
+            CalcButton { label: "7"; clicked => { Sci.key("7"); } }
+            CalcButton { label: "8"; clicked => { Sci.key("8"); } }
+            CalcButton { label: "9"; clicked => { Sci.key("9"); } }
+            CalcButton { label: "×"; font-size: 22px; name: "Multiplicar"; kind: 1; enabled: !Sci.error; clicked => { Sci.key("*"); } }
+        }
+        Row {
+            CalcButton { label: root.s ? "2ˣ" : "10ˣ"; name: root.s ? "Dois elevado a x" : "Dez elevado a x"; kind: 1; enabled: !Sci.error; clicked => { Sci.key(root.s ? "exp2" : "exp10"); } }
+            CalcButton { label: "4"; clicked => { Sci.key("4"); } }
+            CalcButton { label: "5"; clicked => { Sci.key("5"); } }
+            CalcButton { label: "6"; clicked => { Sci.key("6"); } }
+            CalcButton { label: "−"; font-size: 22px; name: "Subtrair"; kind: 1; enabled: !Sci.error; clicked => { Sci.key("-"); } }
+        }
+        Row {
+            CalcButton { label: root.s ? "logᵧx" : "log"; name: root.s ? "Logaritmo na base y" : "Logaritmo"; kind: 1; font-size: 14px; enabled: !Sci.error; clicked => { Sci.key(root.s ? "logy" : "log"); } }
+            CalcButton { label: "1"; clicked => { Sci.key("1"); } }
+            CalcButton { label: "2"; clicked => { Sci.key("2"); } }
+            CalcButton { label: "3"; clicked => { Sci.key("3"); } }
+            CalcButton { label: "+"; font-size: 22px; name: "Somar"; kind: 1; enabled: !Sci.error; clicked => { Sci.key("+"); } }
+        }
+        Row {
+            CalcButton { label: root.s ? "eˣ" : "ln"; name: root.s ? "e elevado a x" : "Logaritmo natural"; kind: 1; font-size: 14px; enabled: !Sci.error; clicked => { Sci.key(root.s ? "expe" : "ln"); } }
+            CalcButton { label: "+/−"; name: "Inverter sinal"; enabled: !Sci.error; clicked => { Sci.key("neg"); } }
+            CalcButton { label: "0"; clicked => { Sci.key("0"); } }
+            CalcButton { label: ","; name: "Vírgula decimal"; enabled: !Sci.error; clicked => { Sci.key(","); } }
+            CalcButton { label: "="; font-size: 22px; name: "Igual"; kind: 2; clicked => { Sci.key("="); } }
+        }
+    }
+}

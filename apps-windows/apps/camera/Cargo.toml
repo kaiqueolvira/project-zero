@@ -1,0 +1,27 @@
+[package]
+name = "camera"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+fluent.workspace = true
+slint.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+image.workspace = true
+# Leitura de QR 100% local (sem a integração com a crate image, que não precisamos).
+rqrr = { version = "0.10", default-features = false }
+# Media Foundation (captura e gravação com os codecs do próprio Windows).
+windows.workspace = true
+# Só para escolher a pasta de destino.
+rfd.workspace = true
+
+[dev-dependencies]
+# Só nos testes: gera códigos QR para testar o leitor sem depender da câmera.
+qrcode = { version = "0.14", default-features = false }
+
+[build-dependencies]
+build-support.workspace = true

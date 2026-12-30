@@ -1,0 +1,1088 @@
+import { Mk, MkPaleta, MkTom, MkOpcao, G2, MkAnel, MkJanela, MkPainel, MkVidro, MkSolido, MkIcone, MkTexto, MkLegenda,
+    MkMono, MkCarregando, MkBotao, MkSegmento, MkAbas, MkItemLista, MkGrupo, MkRolagem, MkSelecao, MkSwitch, MkNota,
+    MkBarraStatus, MkToast, MkDialogo, MkTema, Ph } from "mk.slint";
+import { ControleUi, Disparo, Miniatura, LinhaSwitch, ItemModo, Pastilha, PainelPro, Grade } from "pecas.slint";
+import { Ponto, Tira, Contorno, RevisaoDocumento, TelaRolo } from "telas.slint";
+export { Mk, MkPaleta, MkTom }
+
+// Situações da câmera (espelham o enum CamState do Rust).
+// 0 = iniciando, 1 = ao vivo, 2 = sem câmera, 3 = em uso, 4 = acesso negado, 5 = erro, 6 = solta (minimizada).
+//
+// Material: a prévia da câmera é conteúdo (painel sólido); só o que flutua por cima dela é vidro
+// (barra de ajustes rápidos, doca do disparo, contagem, cartão do QR, toast). As configurações
+// ficam num painel sólido ao lado da prévia, com a tela Tema numa aba.
+// Movimento reduzido (o prefers-reduced-motion do sistema): Mk.mola e Mk.fluido viram 150 ms.
+
+export component App inherits Window {
+    icon: @image-url("../../../assets/icons/camera.png");
+    title: "Câmera";
+    min-width: 520px;
+    min-height: 380px;
+    preferred-width: 1000px;
+    preferred-height: 620px;
+    background: Mk.base;
+    default-font-family: Mk.sans; // mk-ok: Mk.sans é a Ubuntu Sans
+
+    in property <image> frame;
+    in property <int> state: 0;
+    in property <string> error-detail;
+    in property <[string]> cameras;
+    in property <int> camera-index;
+    in-out property <bool> mirror: true;
+    in-out property <bool> grid: false;
+    in property <int> timer-seconds: 0;
+    // 0 foto, 1 vídeo, 2 códigos, 3 documento, 4 quadro, 5 panorama, 6 lapso de tempo.
+    in property <int> modo: 0;
+    property <bool> video-mode: modo == 1 || modo == 6;
+    property <bool> qr-mode: modo == 2;
+    property <bool> papel: modo == 3 || modo == 4;
+    in property <bool> pausado: false;
+    in property <int> lapso-quadros: 0;
+    in property <int> sequencia: 0;
+    in property <bool> hdr-andando: false;
+    in-out property <bool> hdr: false;
+    in property <bool> hdr-disponivel: false;
+    in-out property <bool> estabilizar: false;
+    in-out property <bool> repetir: false;
+    in-out property <int> grade-tipo: 0;
+    in-out property <int> ao-abrir: 0;
+    in-out property <bool> liberar-minimizada: true;
+    in property <[string]> microfones;
+    in-out property <int> microfone-idx: 0;
+    in property <[string]> proporcoes;
+    in-out property <int> proporcao-idx: 0;
+    in property <[string]> lapsos;
+    in-out property <int> lapso-idx: 2;
+    in property <bool> pasta-escolhida: false;
+    // Aparelho.
+    in-out property <[ControleUi]> controles;
+    in property <[string]> cintilacao-opcoes;
+    in-out property <int> cintilacao-idx: -1;
+    in property <float> zoom: 1;
+    in property <float> zoom-max: 5;
+    in property <string> zoom-texto: "1,0×";
+    in property <bool> zoom-aparelho: false;
+    property <bool> pro-aberto: false;
+    // Panorama.
+    in property <bool> panorama-ativo: false;
+    in property <int> panorama-pecas: 0;
+    in property <string> panorama-aviso;
+    in property <image> panorama-faixa;
+    // Documento e quadro.
+    in property <[Ponto]> bordas;
+    in property <bool> bordas-ok: false;
+    in property <bool> revisao-aberta: false;
+    in property <image> revisao-imagem;
+    in property <image> revisao-resultado;
+    in property <[Ponto]> revisao-cantos;
+    in-out property <int> revisao-aba: 0;
+    in-out property <int> revisao-filtro: 1;
+    in property <bool> revisao-achou: false;
+    in property <bool> revisao-invalida: false;
+    in property <bool> revisao-ocupada: false;
+    in property <int> paginas: 0;
+    property <bool> descartar-aberto: false;
+    // Rolo.
+    in property <bool> rolo-aberto: false;
+    in property <bool> rolo-carregando: false;
+    in property <int> rolo-total: 0;
+    in property <int> rolo-posicao: 0;
+    in property <string> rolo-nome;
+    in property <int> rolo-tipo: 0;
+    in property <image> rolo-imagem;
+    in property <bool> rolo-tem-imagem: false;
+    in property <bool> rolo-ilegivel: false;
+    in property <[Tira]> rolo-tira;
+    in-out property <bool> rolo-apagar: false;
+    in property <bool> recording: false;
+    in property <bool> recording-audio: false;
+    in property <string> rec-time: "00:00";
+    in property <int> countdown: 0;
+    in property <bool> flashing: false;
+    in property <bool> has-last: false;
+    in property <bool> last-is-video: false;
+    in property <bool> has-last-thumb: false;
+    in property <image> last-thumb;
+    in property <string> toast;
+    in property <bool> toast-erro: false;
+    in property <string> folder-path;
+    in-out property <bool> settings-open: false;
+    // Qualidade (formatos reais da câmera aberta).
+    in property <[string]> photo-qualities;
+    in property <[string]> video-qualities;
+    in-out property <int> photo-quality-index: -1;
+    in-out property <int> video-quality-index: -1;
+    in property <string> format-detail;
+    // Leitor de códigos.
+    in property <string> qr-tipo;
+    in property <bool> qr-detected: false;
+    in property <string> qr-outline;
+    in property <float> qr-view-width: 1;
+    in property <float> qr-view-height: 1;
+    in property <string> qr-text;
+    in property <bool> qr-is-url: false;
+    in-out property <bool> qr-card: false;
+
+    callback shutter();
+    callback disparo-apertou();
+    callback disparo-soltou(bool);
+    callback foto-agora();
+    callback pausar();
+    callback cancelar-panorama();
+    callback set-hdr(bool);
+    callback set-estabilizar(bool);
+    callback set-repetir(bool);
+    callback set-grade-tipo(int);
+    callback set-proporcao(int);
+    callback set-lapso(int);
+    callback set-microfone(int);
+    callback set-ao-abrir(int);
+    callback set-liberar(bool);
+    callback set-cintilacao(int);
+    callback definir-controle(string, float, bool, bool);
+    callback controles-de-fabrica();
+    callback mudar-zoom(float);
+    callback escolher-pasta();
+    callback pasta-padrao();
+    callback mover-canto(int, float, float, bool);
+    callback revisao-filtrar(int);
+    callback revisao-girar();
+    callback revisao-concluir(bool);
+    callback revisao-fechar();
+    callback salvar-pdf();
+    callback descartar-paginas();
+    callback rolo-andar(int);
+    callback rolo-escolher(int);
+    callback rolo-abrir();
+    callback rolo-mostrar();
+    callback rolo-confirmar-apagar();
+    callback rolo-fechar();
+    callback set-mode(int);
+    callback set-photo-quality(int);
+    callback set-video-quality(int);
+    callback qr-copy();
+    callback qr-open();
+    callback switch-camera();
+    callback select-camera(int);
+    callback set-mirror(bool);
+    callback set-grid(bool);
+    callback cycle-timer();
+    callback set-timer(int);
+    callback retry();
+    callback open-last();
+    callback open-folder();
+    callback open-privacy-settings();
+
+    property <bool> live: state == 1;
+    property <bool> busy: recording || countdown > 0 || panorama-ativo || sequencia > 0 || hdr-andando;
+    property <bool> tela-cheia: revisao-aberta || rolo-aberto;
+    // Largura que sobra para a imagem com as configurações abertas.
+    property <length> vista: self.width - (settings-open ? min(400px, self.width * 0.5) + 6px : 0px) - 30px;
+    property <bool> estreita: vista < 830px;
+    // Sem espaço para nada em volta: as configurações na frente e só a doca do lado.
+    property <bool> apertada: settings-open && vista < 420px;
+    property <bool> grave: state == 4 || state == 5;
+    // Índices dos segmentos, acompanhando o que o Rust manda (o segmento escreve neles ao clicar).
+    property <int> timer-idx: 0;
+    property <int> aba-config: 0;
+    changed timer-seconds => { root.timer-idx = root.timer-seconds == 2 ? 1 : root.timer-seconds == 5 ? 2 : root.timer-seconds == 10 ? 3 : 0; }
+
+    forward-focus: keys;
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (root.rolo-aberto) {
+                if (event.text == Key.Escape) { root.rolo-fechar(); return accept; }
+                if (event.text == Key.LeftArrow) { root.rolo-andar(-1); return accept; }
+                if (event.text == Key.RightArrow) { root.rolo-andar(1); return accept; }
+                if (event.text == Key.Return) { root.rolo-abrir(); return accept; }
+                if (event.text == Key.Delete && root.rolo-total > 0) { root.rolo-apagar = true; return accept; }
+                return reject;
+            }
+            if (root.revisao-aberta) {
+                if (event.text == Key.Escape) { root.revisao-fechar(); return accept; }
+                return reject;
+            }
+            if (event.text == Key.Escape) {
+                if (root.settings-open) { root.settings-open = false; return accept; }
+                if (root.pro-aberto) { root.pro-aberto = false; return accept; }
+                if (root.panorama-ativo) { root.cancelar-panorama(); return accept; }
+                if (root.qr-card) { root.qr-card = false; return accept; }
+                return reject;
+            }
+            if (event.text == " " || event.text == Key.Return) {
+                if (!event.repeat && root.live && !root.qr-mode) { root.disparo-apertou(); self.apertada = true; }
+                return accept;
+            }
+            if (event.modifiers.control || event.modifiers.alt) { return reject; }
+            if (event.text == "+" || event.text == "=") { root.mudar-zoom(1); return accept; }
+            if (event.text == "-") { root.mudar-zoom(-1); return accept; }
+            if (event.text == "0") { root.mudar-zoom(0); return accept; }
+            if (event.text == "p" || event.text == "P") { root.pausar(); return accept; }
+            if (event.text == "g" || event.text == "G") { root.set-grid(!root.grid); return accept; }
+            if (event.text == "1") { root.set-mode(0); return accept; }
+            if (event.text == "2") { root.set-mode(1); return accept; }
+            if (event.text == "3") { root.set-mode(2); return accept; }
+            if (event.text == "4") { root.set-mode(3); return accept; }
+            if (event.text == "5") { root.set-mode(4); return accept; }
+            if (event.text == "6") { root.set-mode(5); return accept; }
+            if (event.text == "7") { root.set-mode(6); return accept; }
+            reject
+        }
+        property <bool> apertada: false;
+        key-released(event) => {
+            if ((event.text == " " || event.text == Key.Return) && self.apertada) {
+                self.apertada = false;
+                root.disparo-soltou(true);
+                return accept;
+            }
+            reject
+        }
+
+        MkJanela {
+            VerticalLayout {
+                HorizontalLayout {
+                    padding: 6px;
+                    spacing: 0px;
+
+                    // ---------------------------------------------------- configurações (sólido)
+                    // O painel abre deslizando com a mola (o vão de 6 vai junto, à direita dele).
+                    gaveta := Rectangle {
+                        property <length> w-painel: min(400px, root.width * 0.5);
+                        width: root.settings-open ? self.w-painel + 6px : 0px;
+                        animate width { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+                        clip: true;
+                        visible: self.width > 0.5px;
+                      MkPainel {
+                        x: 0;
+                        y: 0;
+                        width: gaveta.w-painel;
+                        height: gaveta.height;
+                        // Impede que cliques no painel o fechem.
+                        TouchArea { }
+                        VerticalLayout {
+                            padding-top: 8px;
+                            HorizontalLayout {
+                                padding-left: 20px; padding-right: 8px;
+                                spacing: 8px;
+                                Text {
+                                    text: "Configurações";
+                                    font-size: 22px;
+                                    font-weight: 700;
+                                    color: Mk.ink;
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 1;
+                                }
+                                MkBotao {
+                                    tipo: "gh";
+                                    icone: Ph.x;
+                                    dica: "Fechar";
+                                    clicked => { root.settings-open = false; }
+                                }
+                            }
+                            MkAbas {
+                                opcoes: [{ icone: Ph.sliders, texto: "Ajustes" }, { icone: Ph.palette, texto: "Tema" }];
+                                atual <=> root.aba-config;
+                            }
+                            // Troca de aba com a mola: a página que sai sobe e some, a nova entra.
+                            paginas := Rectangle {
+                                vertical-stretch: 1;
+                                clip: true;
+                            MkTema {
+                                width: paginas.width;
+                                height: paginas.height;
+                                y: root.aba-config == 1 || Mk.sem-movimento ? 0px : 24px;
+                                opacity: root.aba-config == 1 ? 1 : 0;
+                                visible: self.opacity > 0.01;
+                                animate y { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+                                animate opacity { duration: Mk.fluido; }
+                            }
+                            MkRolagem {
+                                width: paginas.width;
+                                height: paginas.height;
+                                y: root.aba-config == 0 || Mk.sem-movimento ? 0px : -24px;
+                                opacity: root.aba-config == 0 ? 1 : 0;
+                                visible: self.opacity > 0.01;
+                                animate y { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+                                animate opacity { duration: Mk.fluido; }
+                                VerticalLayout {
+                                    width: parent.width;
+                                    padding: 16px;
+                                    padding-top: 4px;
+                                    spacing: 8px;
+                                    alignment: start;
+
+                                    MkGrupo { texto: "Câmera"; }
+                                    if root.cameras.length == 0: MkItemLista {
+                                        icone: Ph.camera-slash;
+                                        texto: "Nenhuma câmera encontrada";
+                                    }
+                                    VerticalLayout {
+                                        spacing: 2px;
+                                        for name[i] in root.cameras: MkItemLista {
+                                            icone: Ph.webcam;
+                                            texto: name;
+                                            selecionado: i == root.camera-index;
+                                            enabled: !root.recording;
+                                            clicked => { root.select-camera(i); }
+                                        }
+                                    }
+
+                                    MkGrupo { texto: "Qualidade"; }
+                                    MkSelecao {
+                                        rotulo: "Qualidade da foto";
+                                        opcoes: root.photo-qualities;
+                                        atual <=> root.photo-quality-index;
+                                        enabled: root.photo-qualities.length > 0 && !root.busy;
+                                        escolhido(i, v) => { root.set-photo-quality(i); }
+                                    }
+                                    MkSelecao {
+                                        rotulo: "Qualidade do vídeo";
+                                        opcoes: root.video-qualities;
+                                        atual <=> root.video-quality-index;
+                                        enabled: root.video-qualities.length > 0 && !root.busy;
+                                        escolhido(i, v) => { root.set-video-quality(i); }
+                                    }
+                                    if root.format-detail != "": HorizontalLayout {
+                                        spacing: 6px;
+                                        MkLegenda { text: "Em uso agora:"; horizontal-stretch: 0; }
+                                        MkMono { text: root.format-detail; font-size: 13px; color: Mk.mute; horizontal-stretch: 1; overflow: elide; }
+                                    }
+
+                                    MkSelecao {
+                                        rotulo: "Proporção da foto";
+                                        opcoes: root.proporcoes;
+                                        atual <=> root.proporcao-idx;
+                                        enabled: !root.busy;
+                                        escolhido(i, v) => { root.set-proporcao(i); }
+                                    }
+                                    if root.cintilacao-opcoes.length > 0: MkSelecao {
+                                        rotulo: "Redução de cintilação (luz elétrica)";
+                                        opcoes: root.cintilacao-opcoes;
+                                        atual <=> root.cintilacao-idx;
+                                        enabled: !root.busy;
+                                        escolhido(i, v) => { root.set-cintilacao(i); }
+                                    }
+                                    if root.live && root.cintilacao-opcoes.length == 0: MkLegenda { text: "Redução de cintilação: esta câmera não informa esse ajuste."; wrap: word-wrap; }
+
+                                    MkGrupo { texto: "Foto e vídeo"; }
+                                    if root.hdr-disponivel: LinhaSwitch {
+                                        texto: "HDR";
+                                        descricao: "Junta três fotos com exposições diferentes. Segure firme.";
+                                        ligado <=> root.hdr;
+                                        mudou(v) => { root.set-hdr(v); }
+                                    }
+                                    if root.live && !root.hdr-disponivel: MkLegenda { text: "HDR indisponível: esta câmera não deixa o app mudar a exposição."; wrap: word-wrap; }
+                                    LinhaSwitch {
+                                        texto: "Estabilização digital do vídeo";
+                                        descricao: "Compensa o tremor e corta um pouco das bordas.";
+                                        ligado <=> root.estabilizar;
+                                        enabled: !root.busy;
+                                        mudou(v) => { root.set-estabilizar(v); }
+                                    }
+                                    MkSelecao {
+                                        rotulo: "Microfone";
+                                        opcoes: root.microfones;
+                                        atual <=> root.microfone-idx;
+                                        enabled: !root.recording;
+                                        escolhido(i, v) => { root.set-microfone(i); }
+                                    }
+                                    LinhaSwitch {
+                                        texto: "Espelhar visualização";
+                                        descricao: "Só a prévia; as fotos são salvas sem espelhar.";
+                                        ligado <=> root.mirror;
+                                        mudou(v) => { root.set-mirror(v); }
+                                    }
+                                    LinhaSwitch {
+                                        texto: "Grade de enquadramento";
+                                        ligado <=> root.grid;
+                                        mudou(v) => { root.set-grid(v); }
+                                    }
+                                    MkSelecao {
+                                        rotulo: "Tipo de grade";
+                                        opcoes: ["Regra dos terços", "Proporção áurea", "Mira", "Quadrado"];
+                                        atual <=> root.grade-tipo;
+                                        escolhido(i, v) => { root.set-grade-tipo(i); }
+                                    }
+                                    VerticalLayout {
+                                        spacing: 6px;
+                                        padding-top: 8px;
+                                        MkTexto { text: "Temporizador"; font-size: 15px; }
+                                        MkLegenda { text: "Contagem regressiva antes de fotografar ou gravar"; wrap: word-wrap; }
+                                        MkSegmento {
+                                            opcoes: [{ icone: "", texto: "Desligado" }, { icone: "", texto: "2s" }, { icone: "", texto: "5s" }, { icone: "", texto: "10s" }];
+                                            atual <=> root.timer-idx;
+                                            min-width: 0px;
+                                            escolhido(i) => { root.set-timer(i == 1 ? 2 : i == 2 ? 5 : i == 3 ? 10 : 0); }
+                                        }
+                                    }
+                                    LinhaSwitch {
+                                        texto: "Repetir a contagem";
+                                        descricao: "Com o temporizador ligado, continua fotografando até você apertar o disparo de novo.";
+                                        ligado <=> root.repetir;
+                                        mudou(v) => { root.set-repetir(v); }
+                                    }
+                                    MkSelecao {
+                                        rotulo: "Lapso de tempo: um quadro a cada";
+                                        opcoes: root.lapsos;
+                                        atual <=> root.lapso-idx;
+                                        enabled: !root.recording;
+                                        escolhido(i, v) => { root.set-lapso(i); }
+                                    }
+
+                                    MkGrupo { texto: "Armazenamento"; }
+                                    HorizontalLayout {
+                                        spacing: 12px;
+                                        padding-left: 10px;
+                                        MkIcone { nome: Ph.folder-open; font-size: 20px; width: 20px; }
+                                        VerticalLayout {
+                                            alignment: center;
+                                            horizontal-stretch: 1;
+                                            MkTexto { text: "Rolo da Câmera"; font-size: 15px; }
+                                            MkMono { text: root.folder-path; font-size: 13px; color: Mk.mute; wrap: char-wrap; }
+                                        }
+                                        VerticalLayout {
+                                            alignment: center;
+                                            MkBotao { tipo: "sec"; tamanho: "p"; texto: "Abrir"; clicked => { root.open-folder(); } }
+                                        }
+                                    }
+
+                                    HorizontalLayout {
+                                        padding-left: 42px;
+                                        spacing: 8px;
+                                        alignment: start;
+                                        MkBotao { tipo: "sec"; tamanho: "p"; texto: "Alterar…"; dica: "Escolher outra pasta"; enabled: !root.busy; clicked => { root.escolher-pasta(); } }
+                                        if root.pasta-escolhida: MkBotao { tipo: "gh"; tamanho: "p"; texto: "Usar a padrão"; enabled: !root.busy; clicked => { root.pasta-padrao(); } }
+                                    }
+
+                                    MkGrupo { texto: "Aplicativo"; }
+                                    MkSelecao {
+                                        rotulo: "Ao abrir a Câmera";
+                                        opcoes: ["Manter os últimos ajustes", "Começar com os ajustes padrão"];
+                                        atual <=> root.ao-abrir;
+                                        escolhido(i, v) => { root.set-ao-abrir(i); }
+                                    }
+                                    LinhaSwitch {
+                                        texto: "Soltar a câmera ao minimizar";
+                                        descricao: "Outros apps podem usá-la. Uma gravação em andamento não é cortada.";
+                                        ligado <=> root.liberar-minimizada;
+                                        mudou(v) => { root.set-liberar(v); }
+                                    }
+                                    MkLegenda {
+                                        text: "Teclas: Espaço dispara (segure para fotos em sequência), 1 a 7 trocam o modo, + e − dão zoom, 0 volta a 1×, G liga a grade, P pausa o vídeo.";
+                                        wrap: word-wrap;
+                                    }
+
+                                    Rectangle { height: 4px; }
+                                    MkNota { texto: "Sem telemetria, sem rede e sem IA. Fotos e vídeos ficam só neste computador."; }
+                                }
+                            }
+                            }
+                        }
+                      }
+                    }
+
+                    // ---------------------------------------------------- prévia (conteúdo)
+                    area := MkPainel {
+                        horizontal-stretch: 1;
+
+                        preview := Rectangle {
+                            x: 1px; y: 1px;
+                            width: parent.width - 2px;
+                            height: parent.height - 2px;
+                            border-radius: Mk.r-l - 7px; // mk-ok: o Slint só recorta com border-radius
+                            clip: true;
+
+                            img := Image {
+                                width: parent.width;
+                                height: parent.height;
+                                source: root.frame;
+                                image-fit: contain;
+                                visible: root.live;
+                            }
+
+                            // Grade sobre a área real da imagem.
+                            if root.grid && root.live && root.frame.width > 0: Grade {
+                                property <float> scale: min(preview.width / (root.frame.width * 1px), preview.height / (root.frame.height * 1px));
+                                width: root.frame.width * 1px * scale;
+                                height: root.frame.height * 1px * scale;
+                                tipo: root.grade-tipo;
+                            }
+
+                            // Bordas do papel achadas agora.
+                            if root.papel && root.bordas-ok && root.live && root.frame.width > 0: Contorno {
+                                property <float> scale: min(preview.width / (root.frame.width * 1px), preview.height / (root.frame.height * 1px));
+                                width: root.frame.width * 1px * scale;
+                                height: root.frame.height * 1px * scale;
+                                p: root.bordas;
+                            }
+
+                            // Contorno do código QR encontrado, sobre a área real da imagem.
+                            if root.qr-mode && root.qr-detected && root.live && root.frame.width > 0: Rectangle {
+                                property <float> scale: min(preview.width / (root.frame.width * 1px), preview.height / (root.frame.height * 1px));
+                                width: root.frame.width * 1px * scale;
+                                height: root.frame.height * 1px * scale;
+                                Path {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    viewbox-width: root.qr-view-width;
+                                    viewbox-height: root.qr-view-height;
+                                    commands: root.qr-outline;
+                                    stroke: Mk.accent;
+                                    stroke-width: 3px;
+                                    fill: Mk.accent.with-alpha(0.15);
+                                }
+                            }
+
+                            // Flash do obturador.
+                            flash := Rectangle {
+                                background: #ffffff; // mk-ok: flash branco do obturador
+                                opacity: 0;
+                                states [
+                                    on when root.flashing: {
+                                        opacity: 0.85;
+                                        in { animate opacity { duration: 40ms; } }
+                                        out { animate opacity { duration: 380ms; easing: ease-out; } }
+                                    }
+                                ]
+                            }
+                        }
+
+                        // Situações sem prévia: iniciando, sem câmera, em uso, negado, erro.
+                        if root.state == 0: VerticalLayout {
+                            alignment: center;
+                            spacing: 12px;
+                            HorizontalLayout { alignment: center; MkCarregando { tamanho: 36px; } }
+                            Text {
+                                text: "Iniciando a câmera…";
+                                font-size: 16px;
+                                color: Mk.mute;
+                                horizontal-alignment: center;
+                            }
+                        }
+
+                        if root.state >= 2: Rectangle {
+                            MkSolido {
+                                nivel2: true;
+                                raio: Mk.r-m;
+                                width: min(420px, parent.width - 48px);
+                                height: cartao.preferred-height;
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2 - 40px;
+                                cartao := VerticalLayout {
+                                    padding: 16px;
+                                    spacing: 10px;
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        MkIcone {
+                                            nome: root.state == 6 ? Ph.pause : root.state == 2 ? Ph.camera-slash : root.state == 3 ? Ph.camera : root.state == 4 ? Ph.lock : Ph.warning-circle;
+                                            font-size: 22px;
+                                            width: 22px;
+                                            color: root.grave ? Mk.err : Mk.ink;
+                                        }
+                                        Text {
+                                            text: root.state == 6 ? "Câmera solta"
+                                                : root.state == 2 ? "Não encontramos uma câmera"
+                                                : root.state == 3 ? "A câmera está em uso"
+                                                : root.state == 4 ? "O acesso à câmera está bloqueado"
+                                                : "Não foi possível iniciar a câmera";
+                                            font-size: 18px;
+                                            font-weight: 500;
+                                            color: root.grave ? Mk.err : Mk.ink;
+                                            vertical-alignment: center;
+                                            wrap: word-wrap;
+                                            horizontal-stretch: 1;
+                                        }
+                                    }
+                                    Text {
+                                        text: root.state == 6 ? "Ela foi solta quando a janela foi minimizada."
+                                            : root.state == 2 ? "Conecte uma câmera ou verifique se ela está ligada e habilitada no Gerenciador de Dispositivos."
+                                            : root.state == 3 ? "Outro app pode estar usando a câmera. Feche esse app e tente novamente."
+                                            : root.state == 4 ? "Permita o acesso em Configurações > Privacidade e segurança > Câmera, incluindo \"Permitir que aplicativos da área de trabalho acessem sua câmera\"."
+                                            : "Ocorreu um problema ao abrir a câmera. " + root.error-detail;
+                                        font-size: 14px;
+                                        color: Mk.mute;
+                                        wrap: word-wrap;
+                                    }
+                                    HorizontalLayout {
+                                        alignment: end;
+                                        spacing: 8px;
+                                        padding-top: 6px;
+                                        if root.state == 4: MkBotao {
+                                            tipo: "sec";
+                                            icone: Ph.gear-six;
+                                            texto: "Abrir configurações";
+                                            clicked => { root.open-privacy-settings(); }
+                                        }
+                                        MkBotao {
+                                            tipo: "pri";
+                                            icone: Ph.arrow-clockwise;
+                                            texto: "Tentar novamente";
+                                            clicked => { root.retry(); }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Contagem regressiva do temporizador.
+                        if root.countdown > 0: Rectangle {
+                            Rectangle {
+                                width: 128px;
+                                height: 128px;
+                                MkVidro { espessura: 1; raio: 32px; }
+                                MkMono {
+                                    text: root.countdown;
+                                    font-size: 64px;
+                                    font-weight: 700;
+                                    horizontal-alignment: center;
+                                }
+                            }
+                        }
+
+                        // Indicador de gravação, da sequência e do HDR.
+                        if root.recording: Pastilha {
+                            y: root.estreita ? 64px : 17px;
+                            icone: root.pausado ? Ph.pause : root.recording-audio || root.modo == 6 ? Ph.record : Ph.microphone-slash;
+                            alerta: true;
+                            texto: root.rec-time + (root.pausado ? " em pausa" : "") + (root.modo == 6 ? " · " + root.lapso-quadros + " quadros" : root.recording-audio ? "" : " · sem som");
+                        }
+                        if root.sequencia > 0 || root.hdr-andando: Pastilha {
+                            y: root.estreita ? 64px : 17px;
+                            icone: root.hdr-andando ? Ph.stack : Ph.images;
+                            texto: root.hdr-andando ? "HDR: segure firme…" : root.sequencia + (root.sequencia == 1 ? " foto" : " fotos");
+                        }
+
+                        // Ajustes rápidos flutuando em vidro, no alto à esquerda.
+                        Rectangle {
+                            visible: !root.apertada;
+                            x: 12px;
+                            y: 12px;
+                            width: barra.preferred-width;
+                            height: 44px;
+                            MkVidro { espessura: 1; raio: Mk.r-m + 4px; }
+                            barra := HorizontalLayout {
+                                padding: 4px;
+                                spacing: 4px;
+                                MkBotao {
+                                    icone: Ph.gear-six;
+                                    dica: "Configurações";
+                                    ligado: root.settings-open;
+                                    clicked => { root.settings-open = !root.settings-open; }
+                                }
+                                if root.live && root.controles.length > 0: MkBotao {
+                                    icone: Ph.faders;
+                                    dica: "Ajustes da câmera";
+                                    ligado: root.pro-aberto;
+                                    enabled: !root.hdr-andando;
+                                    clicked => { root.pro-aberto = !root.pro-aberto; }
+                                }
+                                if root.live && root.hdr-disponivel && root.modo == 0: MkBotao {
+                                    texto: "HDR";
+                                    dica: "HDR";
+                                    ligado: root.hdr;
+                                    enabled: !root.busy;
+                                    clicked => { root.set-hdr(!root.hdr); }
+                                }
+                                if root.live && !root.qr-mode && root.modo != 5: MkBotao {
+                                    icone: Ph.timer;
+                                    texto: root.timer-seconds == 0 ? "" : root.timer-seconds + "s";
+                                    dica: "Temporizador";
+                                    ligado: root.timer-seconds > 0;
+                                    enabled: !root.busy;
+                                    clicked => { root.cycle-timer(); }
+                                }
+                                if root.live: MkBotao {
+                                    icone: Ph.grid-nine;
+                                    dica: "Grade de enquadramento";
+                                    ligado: root.grid;
+                                    clicked => { root.set-grid(!root.grid); }
+                                }
+                                if root.live && !root.papel && root.modo != 5: MkBotao {
+                                    icone: Ph.flip-horizontal;
+                                    dica: "Espelhar visualização";
+                                    ligado: root.mirror;
+                                    clicked => { root.set-mirror(!root.mirror); }
+                                }
+                            }
+                        }
+
+                        // Modos, em coluna, à direita (como no app original).
+                        coluna := Rectangle {
+                            visible: !root.apertada;
+                            x: parent.width - self.width - 12px;
+                            y: root.estreita ? 12px : max(12px, (parent.height - self.height) / 2);
+                            width: root.estreita ? 44px : 142px;
+                            height: 7 * 34px + 6 * 2px + 8px;
+                            accessible-role: tab-list;
+                            MkVidro { espessura: 1; raio: Mk.r-m + 4px; }
+                            VerticalLayout {
+                                padding: 4px;
+                                spacing: 2px;
+                                for m in [
+                                    { i: 0, icone: Ph.camera, texto: "Foto" },
+                                    { i: 1, icone: Ph.video-camera, texto: "Vídeo" },
+                                    { i: 6, icone: Ph.clock-countdown, texto: "Lapso" },
+                                    { i: 5, icone: Ph.panorama, texto: "Panorama" },
+                                    { i: 3, icone: Ph.file-text, texto: "Documento" },
+                                    { i: 4, icone: Ph.chalkboard-simple, texto: "Quadro" },
+                                    { i: 2, icone: Ph.barcode, texto: "Códigos" },
+                                ]: ItemModo {
+                                    icone: m.icone;
+                                    texto: m.texto;
+                                    atual: m.i == root.modo;
+                                    largo: !root.estreita;
+                                    enabled: !root.busy;
+                                    clicked => { root.set-mode(m.i); keys.focus(); }
+                                }
+                            }
+                        }
+
+                        // Modo profissional, à esquerda.
+                        if root.pro-aberto && root.live && root.controles.length > 0 && !root.apertada: PainelPro {
+                            x: 12px;
+                            y: 64px;
+                            width: min(300px, parent.width - 80px);
+                            height: max(120px, parent.height - 64px - (root.estreita ? 104px : 12px));
+                            controles <=> root.controles;
+                            definir(id, v, auto, fim) => { root.definir-controle(id, v, auto, fim); }
+                            de-fabrica => { root.controles-de-fabrica(); }
+                            fechar => { root.pro-aberto = false; }
+                        }
+
+                        // Doca do disparo, embaixo no centro. As laterais mudam com o modo.
+                        doca := Rectangle {
+                            width: 224px;
+                            height: 80px;
+                            x: (parent.width - self.width) / 2;
+                            y: parent.height - self.height - 12px;
+                            MkVidro { espessura: 1; raio: 28px; }
+
+                            // Esquerda: a última captura, a pausa ou o cancelar.
+                            if root.has-last && !root.busy: Miniatura {
+                                x: 16px;
+                                tem-imagem: root.has-last-thumb;
+                                imagem: root.last-thumb;
+                                video: root.last-is-video;
+                                clicked => { root.open-last(); }
+                            }
+                            if root.recording: MkBotao {
+                                x: 18px;
+                                tamanho: "g";
+                                icone: root.pausado ? Ph.play : Ph.pause;
+                                dica: root.pausado ? "Continuar a gravação" : "Pausar a gravação";
+                                clicked => { root.pausar(); }
+                            }
+                            if root.panorama-ativo: MkBotao {
+                                x: 18px;
+                                tamanho: "g";
+                                icone: Ph.x;
+                                dica: "Cancelar o panorama";
+                                clicked => { root.cancelar-panorama(); }
+                            }
+
+                            if !root.qr-mode: Disparo {
+                                video: root.video-mode;
+                                gravando: root.recording;
+                                enabled: root.live && !root.tela-cheia && !root.hdr-andando;
+                                rotulo: root.recording ? "Parar gravação" : root.panorama-ativo ? "Concluir o panorama" : root.countdown > 0 ? "Parar a contagem" : root.modo == 6 ? "Iniciar o lapso de tempo" : root.video-mode ? "Iniciar gravação" : root.modo == 5 ? "Iniciar o panorama" : root.papel ? "Fotografar o documento" : "Tirar foto";
+                                icone: root.recording || root.countdown > 0 ? Ph.stop : root.panorama-ativo ? Ph.check : root.modo == 6 ? Ph.clock-countdown : root.video-mode ? Ph.record : root.modo == 5 ? Ph.panorama : root.papel ? Ph.scan : Ph.camera;
+                                clicked => { root.shutter(); }
+                                apertou => { root.disparo-apertou(); }
+                                soltou(v) => { root.disparo-soltou(v); }
+                            }
+                            if root.qr-mode: MkIcone { nome: Ph.barcode; font-size: 32px; color: Mk.mute; }
+
+                            // Direita: foto durante o vídeo, intervalo do lapso, páginas ou trocar de câmera.
+                            if root.recording && root.modo == 1: MkBotao {
+                                x: parent.width - self.width - 18px;
+                                tamanho: "g";
+                                icone: Ph.camera;
+                                dica: "Tirar foto sem parar o vídeo";
+                                clicked => { root.foto-agora(); }
+                            }
+                            if root.modo == 6 && !root.busy: MkBotao {
+                                x: parent.width - self.width - 12px;
+                                texto: root.lapsos[root.lapso-idx];
+                                dica: "Tempo entre os quadros";
+                                clicked => { root.set-lapso(root.lapso-idx + 1); }
+                            }
+                            if root.papel && root.paginas > 0 && !root.busy: MkBotao {
+                                x: parent.width - self.width - 12px;
+                                icone: Ph.file-pdf;
+                                texto: root.paginas;
+                                dica: "Salvar o PDF";
+                                clicked => { root.salvar-pdf(); }
+                            }
+                            if root.cameras.length > 1 && root.modo != 6 && !(root.papel && root.paginas > 0) && !root.busy: MkBotao {
+                                x: parent.width - self.width - 18px;
+                                tamanho: "g";
+                                tipo: "gh";
+                                icone: Ph.camera-rotate;
+                                dica: "Trocar de câmera";
+                                clicked => { root.switch-camera(); }
+                            }
+                        }
+
+                        // Zoom, logo acima da doca.
+                        if root.live && root.modo != 5 && !(root.pro-aberto && root.height < 520px): Rectangle {
+                            width: 152px;
+                            height: 38px;
+                            x: (parent.width - self.width) / 2;
+                            y: doca.y - self.height - 8px;
+                            MkVidro { espessura: 0; raio: Mk.r-l; }
+                            HorizontalLayout {
+                                padding: 4px;
+                                spacing: 2px;
+                                MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.minus; dica: "Afastar"; enabled: root.zoom > 1.01; clicked => { root.mudar-zoom(-1); } }
+                                Rectangle {
+                                    horizontal-stretch: 1;
+                                    accessible-role: button;
+                                    accessible-label: "Zoom " + root.zoom-texto + ", voltar a 1×";
+                                    accessible-action-default => { root.mudar-zoom(0); }
+                                    MkMono { text: root.zoom-texto; font-size: 14px; font-weight: 700; horizontal-alignment: center; }
+                                    TouchArea { mouse-cursor: pointer; clicked => { root.mudar-zoom(0); } }
+                                }
+                                MkBotao { tipo: "gh"; tamanho: "p"; icone: Ph.plus; dica: root.zoom-aparelho ? "Aproximar" : "Aproximar (zoom digital)"; enabled: root.zoom < root.zoom-max - 0.01; clicked => { root.mudar-zoom(1); } }
+                            }
+                        }
+
+                        // Avisos acima da doca: toast, cartão do QR e a dica do leitor.
+                        VerticalLayout {
+                            x: 12px;
+                            y: 0px;
+                            width: parent.width - 24px;
+                            height: doca.y - (root.live && root.modo != 5 ? 56px : 12px);
+                            alignment: end;
+                            spacing: 12px;
+
+                            if root.toast != "": HorizontalLayout {
+                                alignment: center;
+                                MkToast {
+                                    property <bool> montado: false;
+                                    init => { self.montado = true; }
+                                    visivel: self.montado;
+                                    icone: root.toast-erro ? Ph.warning-circle : Ph.check-circle;
+                                    titulo: root.toast;
+                                }
+                            }
+
+                            // Prévia do panorama.
+                            if root.panorama-ativo: HorizontalLayout {
+                                alignment: center;
+                                VerticalLayout {
+                                    spacing: 8px;
+                                    if root.panorama-faixa.width > 0: Rectangle {
+                                        width: min(root.vista - 128px, 62px * root.panorama-faixa.width / max(1, root.panorama-faixa.height));
+                                        height: 62px;
+                                        Image { width: 100%; height: 100%; source: root.panorama-faixa; image-fit: contain; }
+                                        G2 { raio: Mk.r-tag; traco: 1px; fill: transparent; stroke: Mk.accent; }
+                                    }
+                                    HorizontalLayout {
+                                        alignment: center;
+                                        Pastilha {
+                                            icone: root.panorama-aviso != "" ? Ph.warning-circle : Ph.arrows-horizontal;
+                                            alerta: root.panorama-aviso != "";
+                                            texto: root.panorama-aviso != "" ? root.panorama-aviso : root.panorama-pecas < 2 ? "Vire a câmera devagar para um lado" : root.panorama-pecas + " partes: continue ou conclua";
+                                        }
+                                    }
+                                }
+                            }
+                            if root.modo == 5 && root.live && !root.panorama-ativo: HorizontalLayout {
+                                alignment: center;
+                                Pastilha { icone: Ph.panorama; texto: "Dispare e vire a câmera devagar"; }
+                            }
+                            if root.papel && root.live && !root.busy && root.toast == "" && !root.tela-cheia: HorizontalLayout {
+                                alignment: center;
+                                spacing: 6px;
+                                Pastilha {
+                                    icone: root.bordas-ok ? Ph.check-circle : root.modo == 4 ? Ph.chalkboard-simple : Ph.file-text;
+                                    texto: root.bordas-ok ? "Bordas achadas" : root.modo == 4 ? "Enquadre o quadro inteiro" : "Enquadre a folha inteira";
+                                }
+                                if root.paginas > 0: MkBotao { tipo: "glass"; icone: Ph.trash; dica: "Descartar as páginas guardadas"; clicked => { root.descartar-aberto = true; } }
+                            }
+
+                            // Cartão com o conteúdo do código lido. Nada é aberto sem um clique em "Abrir".
+                            if root.qr-mode && root.qr-card: HorizontalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    width: max(220px, min(460px, root.vista - (root.estreita ? 128px : 316px)));
+                                    height: qr-content.preferred-height;
+                                    accessible-role: groupbox;
+                                    accessible-label: "Código lido";
+                                    property <bool> montado: false;
+                                    init => { self.montado = true; }
+                                    // Abre saltando com a mola.
+                                    opacity: self.montado ? 1 : 0;
+                                    animate opacity { duration: Mk.rapido; }
+                                    TouchArea { }
+                                    Rectangle {
+                                        y: parent.montado || Mk.sem-movimento ? 0px : 24px;
+                                        animate y { duration: Mk.mola; easing: cubic-bezier(0.34, 1.2, 0.64, 1); }
+                                    MkVidro { espessura: 1; raio: Mk.r-l; }
+                                    qr-content := VerticalLayout {
+                                        padding: 16px;
+                                        padding-top: 12px;
+                                        spacing: 10px;
+                                        HorizontalLayout {
+                                            spacing: 8px;
+                                            MkIcone { nome: root.qr-is-url ? Ph.link : root.qr-tipo == "QR" ? Ph.text-t : Ph.barcode; font-size: 22px; width: 22px; }
+                                            Text {
+                                                text: root.qr-is-url ? "Link encontrado" : root.qr-tipo == "QR" ? "Texto encontrado" : "Código " + root.qr-tipo;
+                                                font-size: 18px;
+                                                font-weight: 500;
+                                                color: Mk.ink;
+                                                vertical-alignment: center;
+                                                horizontal-stretch: 1;
+                                            }
+                                            MkBotao {
+                                                tipo: "gh";
+                                                tamanho: "p";
+                                                icone: Ph.x;
+                                                dica: "Fechar";
+                                                clicked => { root.qr-card = false; }
+                                            }
+                                        }
+                                        // O texto (ou a URL inteira) aparece antes de qualquer ação.
+                                        Rectangle {
+                                            height: min(qr-text-el.preferred-height, 120px);
+                                            clip: true;
+                                            qr-text-el := Text {
+                                                y: 0;
+                                                width: parent.width;
+                                                height: self.preferred-height;
+                                                text: root.qr-text;
+                                                font-family: Mk.mono; // mk-ok: Mk.mono é a Ubuntu Sans Mono
+                                                font-size: 14px;
+                                                color: Mk.ink;
+                                                wrap: char-wrap;
+                                                overflow: elide;
+                                                accessible-role: text;
+                                            }
+                                        }
+                                        if root.qr-is-url: MkLegenda {
+                                            text: "O link só é aberto no seu navegador se você clicar em Abrir. Confira o endereço antes.";
+                                            wrap: word-wrap;
+                                        }
+                                        HorizontalLayout {
+                                            alignment: end;
+                                            spacing: 8px;
+                                            padding-top: 4px;
+                                            MkBotao {
+                                                tipo: "sec";
+                                                icone: Ph.copy;
+                                                texto: "Copiar";
+                                                clicked => { root.qr-copy(); }
+                                            }
+                                            if root.qr-is-url: MkBotao {
+                                                tipo: "pri";
+                                                icone: Ph.arrow-square-out;
+                                                texto: "Abrir";
+                                                clicked => { root.qr-open(); }
+                                            }
+                                        }
+                                    }
+                                    }
+                                }
+                            }
+
+                            // Dica do leitor de QR enquanto nada foi lido.
+                            if root.qr-mode && root.live && !root.qr-card: HorizontalLayout {
+                                alignment: center;
+                                Pastilha { icone: Ph.barcode; texto: "Aponte para um QR ou código de barras"; }
+                            }
+                        }
+
+                        // Com as configurações abertas, um clique na prévia as fecha.
+                        if root.settings-open: TouchArea {
+                            clicked => { root.settings-open = false; }
+                        }
+
+                        if root.revisao-aberta: RevisaoDocumento {
+                            imagem: root.revisao-imagem;
+                            resultado: root.revisao-resultado;
+                            cantos: root.revisao-cantos;
+                            aba <=> root.revisao-aba;
+                            filtro <=> root.revisao-filtro;
+                            achou: root.revisao-achou;
+                            invalida: root.revisao-invalida;
+                            ocupada: root.revisao-ocupada;
+                            paginas: root.paginas;
+                            mover(i, x, y, fim) => { root.mover-canto(i, x, y, fim); }
+                            filtrar(i) => { root.revisao-filtrar(i); }
+                            girar => { root.revisao-girar(); }
+                            concluir(p) => { root.revisao-concluir(p); keys.focus(); }
+                            fechar => { root.revisao-fechar(); keys.focus(); }
+                        }
+                        if root.rolo-aberto: TelaRolo {
+                            init => { keys.focus(); }
+                            carregando: root.rolo-carregando;
+                            total: root.rolo-total;
+                            posicao: root.rolo-posicao;
+                            nome: root.rolo-nome;
+                            tipo: root.rolo-tipo;
+                            imagem: root.rolo-imagem;
+                            tem-imagem: root.rolo-tem-imagem;
+                            ilegivel: root.rolo-ilegivel;
+                            tira: root.rolo-tira;
+                            andar(d) => { root.rolo-andar(d); }
+                            escolher(i) => { root.rolo-escolher(i); }
+                            abrir => { root.rolo-abrir(); }
+                            mostrar => { root.rolo-mostrar(); }
+                            apagar => { root.rolo-apagar = true; }
+                            fechar => { root.rolo-fechar(); keys.focus(); }
+                        }
+                        // Os avisos continuam visíveis por cima das telas de revisão e do rolo.
+                        if root.tela-cheia && root.toast != "": MkToast {
+                            y: parent.height - self.height - 72px;
+                            property <bool> montado: false;
+                            init => { self.montado = true; }
+                            visivel: self.montado;
+                            icone: root.toast-erro ? Ph.warning-circle : Ph.check-circle;
+                            titulo: root.toast;
+                        }
+                    }
+                }
+
+                MkBarraStatus {
+                    modo: root.rolo-aberto ? "ROLO" : root.modo == 0 ? "FOTO" : root.modo == 1 ? "VÍDEO" : root.modo == 2 ? "CÓDIGOS" : root.modo == 3 ? "DOCUMENTO" : root.modo == 4 ? "QUADRO" : root.modo == 5 ? "PANORAMA" : "LAPSO";
+                    contexto: root.camera-index >= 0 && root.camera-index < root.cameras.length ? root.cameras[root.camera-index] : "";
+                    estado: root.recording ? (root.pausado ? "em pausa " : "gravando ") + root.rec-time
+                        : root.countdown > 0 ? "contagem " + root.countdown + "s"
+                        : root.state == 0 ? "iniciando"
+                        : root.state == 1 ? "ao vivo"
+                        : root.state == 2 ? "sem câmera"
+                        : root.state == 3 ? "em uso"
+                        : root.state == 4 ? "bloqueada"
+                        : root.state == 6 ? "solta"
+                        : "erro";
+                    estado-tipo: root.recording || root.state == 4 || root.state == 5 ? "err"
+                        : root.state == 2 || root.state == 3 || root.countdown > 0 ? "warn"
+                        : root.state == 1 ? "ok" : "";
+                    extras: root.format-detail != "" ? [root.format-detail] : [];
+                    fim: root.timer-seconds > 0 ? root.timer-seconds + "s" : "";
+                }
+            }
+        }
+
+        MkDialogo {
+            aberto: root.rolo-apagar;
+            perigo: true;
+            titulo: "Apagar esta captura?";
+            texto: root.rolo-nome + " vai para a Lixeira do Windows.";
+            confirmar: "Apagar";
+            confirmado => { root.rolo-confirmar-apagar(); }
+            cancelado => { root.rolo-apagar = false; }
+            fechou => { keys.focus(); }
+        }
+        MkDialogo {
+            aberto: root.descartar-aberto;
+            perigo: true;
+            titulo: "Descartar as páginas?";
+            texto: (root.paginas == 1 ? "A página guardada ainda não foi salva" : "As " + root.paginas + " páginas guardadas ainda não foram salvas") + " em PDF.";
+            confirmar: "Descartar";
+            confirmado => { root.descartar-aberto = false; root.descartar-paginas(); }
+            cancelado => { root.descartar-aberto = false; }
+            fechou => { keys.focus(); }
+        }
+    }
+}

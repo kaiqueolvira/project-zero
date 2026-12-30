@@ -1,0 +1,282 @@
+import { Mk, MkPaleta, MkTom, MkJanela, MkPainel, MkSolido, MkIcone, MkTexto, MkLegenda, MkBotao, MkItemLista, MkRolagem, MkSwitch, MkNota, MkAbas, MkBarraStatus, MkDialogo, MkTema, MkAnel, G2, Ph } from "mk.slint";
+export { Mk, MkPaleta, MkTom }
+
+export struct Linha {
+    texto: string,
+    tipo: int, // 0 histórico, 1 pasta, 2 arquivo, 3 comando, 4 endereço, 5 variável
+}
+
+// O campo "Abrir" com o botão da lista. É o MkCampo de terminal, mais o controle do cursor.
+component CampoAbrir inherits Rectangle {
+    in-out property <string> texto <=> entrada.text;
+    in property <bool> aberta;
+    callback editado();
+    callback tecla(string, bool, bool, bool) -> bool;
+    callback abrir-lista();
+    public function focar() { entrada.focus(); }
+    public function tudo() { entrada.select-all(); }
+    public function cursor(n: int) { entrada.set-selection-offsets(n, n); }
+    height: 44px;
+    MkAnel { ligado: entrada.has-focus || toque.has-hover; cor: Mk.accent; raio: Mk.r-m; }
+    G2 { raio: Mk.r-m; fill: Mk.surf2; }
+    G2 { raio: Mk.r-m; traco: 1px; fill: transparent; stroke: Mk.line; }
+    toque := TouchArea { mouse-cursor: text; clicked => { entrada.focus(); } }
+    HorizontalLayout {
+        padding-left: 12px; padding-right: 4px; spacing: 8px;
+        Text { text: "$"; font-family: Mk.mono; font-size: 16px; font-weight: 500; color: Mk.accent; vertical-alignment: center; horizontal-stretch: 0; }
+        FocusScope {
+            horizontal-stretch: 1;
+            focus-on-click: false;
+            focus-on-tab-navigation: false;
+            capture-key-pressed(e) => {
+                if root.tecla(e.text, e.modifiers.control, e.modifiers.shift, e.modifiers.alt) { return accept; }
+                reject
+            }
+            entrada := TextInput {
+                font-family: Mk.mono;
+                font-size: 16px;
+                color: Mk.ink;
+                vertical-alignment: center;
+                single-line: true;
+                text-cursor-width: 2px;
+                selection-background-color: Mk.accent.with-alpha(0.35);
+                selection-foreground-color: Mk.ink;
+                accessible-label: "Abrir";
+                edited => { root.editado(); }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+            MkBotao { tipo: "gh"; icone: root.aberta ? Ph.caret-up : Ph.caret-down; dica: root.aberta ? "Fechar a lista" : "Histórico"; clicked => { root.abrir-lista(); } }
+        }
+    }
+}
+
+component Lista inherits MkSolido {
+    in property <[Linha]> linhas;
+    in property <int> atual;
+    callback escolhida(int);
+    callback apagar(int);
+    raio: Mk.r-m;
+    nivel2: true;
+    accessible-role: list;
+    accessible-label: "Sugestões";
+    changed atual => {
+        if root.atual >= 0 {
+            if root.atual * 42px + r.viewport-y < 0px { r.viewport-y = -root.atual * 42px; }
+            if (root.atual + 1) * 42px + r.viewport-y > r.visible-height { r.viewport-y = r.visible-height - (root.atual + 1) * 42px + 2px; }
+        }
+    }
+    r := MkRolagem {
+        x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px;
+        VerticalLayout {
+            width: parent.width - (root.linhas.length > 5 ? 10px : 0px);
+            alignment: start;
+            spacing: 2px;
+            for l[i] in root.linhas: item := MkItemLista {
+                height: 40px;
+                icone: l.tipo == 0 ? Ph.clock-counter-clockwise : l.tipo == 1 ? Ph.folder : l.tipo == 2 ? Ph.file : l.tipo == 3 ? Ph.app-window : l.tipo == 4 ? Ph.compass : Ph.hash;
+                texto: l.texto;
+                selecionado: i == root.atual;
+                contador: l.tipo == 0 ? "      " : "";
+                clicked => { root.escolhida(i); }
+                if l.tipo == 0: MkBotao {
+                    x: parent.width - self.width - 8px;
+                    y: (parent.height - self.height) / 2;
+                    tipo: "gh"; tamanho: "p"; icone: Ph.x;
+                    accessible-label: "Tirar do histórico: " + l.texto;
+                    clicked => { root.apagar(i); }
+                }
+            }
+        }
+    }
+}
+
+export component App inherits Window {
+    title: "Executar";
+    icon: @image-url("../../../assets/icons/executar.png");
+    preferred-width: 480px;
+    preferred-height: root.altura-base;
+    min-width: 420px;
+    min-height: 200px;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: Mk.base;
+
+    in property <length> altura-base: 228px;
+    in property <length> altura-lista: 220px;
+
+    in-out property <string> texto <=> campo.texto;
+    in property <[Linha]> linhas;
+    in-out property <int> atual: -1;
+    in property <bool> lista;
+    in property <bool> lista-em-cima;
+    in-out property <int> pagina: 0; // 0 abrir, 1 opções
+    in-out property <int> aba: 0;
+    in property <bool> ocupado;
+    in property <bool> admin;      // este processo já é administrador
+    in property <string> onde;     // o que vai abrir, na barra de status
+    in property <bool> achou: true;
+    in property <string> erro-titulo;
+    in property <string> erro;
+    in property <string> aviso;    // resultado das opções
+    in property <string> aviso-tipo;
+    in-out property <bool> win-r;
+    in-out property <bool> guardar: true;
+    in property <int> quantos;
+
+    callback editado();
+    callback tecla(string, bool, bool, bool) -> bool;
+    callback executar(bool);
+    callback cancelar();
+    callback procurar();
+    callback alternar-lista();
+    callback escolhida(int);
+    callback apagar(int);
+    callback fechar-erro();
+    callback ir(int);
+    callback mudar-win-r(bool);
+    callback mudar-guardar(bool);
+    callback limpar();
+    callback importar();
+
+    public function focar() { campo.focar(); }
+    public function selecionar-tudo() { campo.focar(); campo.tudo(); }
+    public function cursor(n: int) { campo.cursor(n); }
+
+    MkJanela {
+        VerticalLayout {
+            padding: 6px;
+            spacing: 6px;
+
+            HorizontalLayout {
+                height: 44px;
+                padding-left: 8px; padding-right: 4px;
+                spacing: 12px;
+                if root.pagina == 0: MkIcone { nome: Ph.terminal-window; font-size: 28px; width: 32px; horizontal-stretch: 0; }
+                if root.pagina == 1: VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 0;
+                    MkBotao { tipo: "gh"; icone: Ph.arrow-left; dica: "Voltar"; clicked => { root.ir(0); } }
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.pagina == 0 ? "Digite o nome de um programa, pasta, documento ou recurso da Internet, e o Windows o abrirá para você." : "Opções";
+                    font-family: Mk.sans;
+                    font-size: root.pagina == 0 ? 13px : 16px;
+                    font-weight: root.pagina == 0 ? 500 : 700;
+                    color: Mk.ink;
+                    wrap: word-wrap;
+                    vertical-alignment: center;
+                }
+                if root.pagina == 0: VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 0;
+                    MkBotao { tipo: "gh"; icone: Ph.gear; dica: "Opções"; clicked => { root.ir(1); } }
+                }
+            }
+
+            MkPainel {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    visible: root.pagina == 0;
+                    padding: 12px;
+                    spacing: 10px;
+                    alignment: start;
+                    if root.lista && root.lista-em-cima && root.pagina == 0: Lista {
+                        height: root.altura-lista;
+                        linhas: root.linhas; atual: root.atual;
+                        escolhida(i) => { root.escolhida(i); }
+                        apagar(i) => { root.apagar(i); }
+                    }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        MkTexto { text: "Abrir:"; font-size: 15px; horizontal-stretch: 0; }
+                        campo := CampoAbrir {
+                            horizontal-stretch: 1;
+                            aberta: root.lista;
+                            editado => { root.editado(); }
+                            tecla(t, c, s, a) => { return root.tecla(t, c, s, a); }
+                            abrir-lista => { root.alternar-lista(); }
+                        }
+                    }
+                    if root.lista && !root.lista-em-cima && root.pagina == 0: Lista {
+                        height: root.altura-lista;
+                        linhas: root.linhas; atual: root.atual;
+                        escolhida(i) => { root.escolhida(i); }
+                        apagar(i) => { root.apagar(i); }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        MkBotao { tipo: "sec"; icone: Ph.shield-check; dica: "Como administrador"; enabled: root.texto != "" && !root.ocupado; clicked => { root.executar(true); } }
+                        Rectangle { horizontal-stretch: 1; }
+                        MkBotao { tipo: "pri"; texto: "OK"; carregando: root.ocupado; enabled: root.texto != "" && !root.ocupado; clicked => { root.executar(false); } }
+                        MkBotao { tipo: "sec"; texto: "Cancelar"; clicked => { root.cancelar(); } }
+                        MkBotao { tipo: "sec"; texto: "Procurar..."; enabled: !root.ocupado; clicked => { root.procurar(); } }
+                    }
+                }
+                if root.pagina == 1: VerticalLayout {
+                    MkAbas {
+                        opcoes: [{ icone: Ph.sliders-horizontal, texto: "Executar" }, { icone: Ph.palette, texto: "Tema" }];
+                        atual <=> root.aba;
+                    }
+                    if root.aba == 0: MkRolagem {
+                        VerticalLayout {
+                            width: parent.width;
+                            padding: 16px;
+                            spacing: 12px;
+                            alignment: start;
+                            MkSwitch { texto: "Usar Win+R para abrir este Executar"; ligado <=> root.win-r; mudou(v) => { root.mudar-win-r(v); } }
+                            MkLegenda {
+                                text: "Fica aberto sem janela, começa junto com o Windows e atende só o Win+R. Desligado, o Win+R volta a ser o do Windows.";
+                                wrap: word-wrap;
+                            }
+                            Rectangle { height: 1px; background: Mk.line; }
+                            MkSwitch { texto: "Guardar o que eu executo"; ligado <=> root.guardar; mudou(v) => { root.mudar-guardar(v); } }
+                            MkLegenda {
+                                text: "Histórico: " + root.quantos + " de 26. Fica só neste computador.";
+                                wrap: word-wrap;
+                            }
+                            HorizontalLayout {
+                                alignment: start;
+                                spacing: 8px;
+                                MkBotao { tipo: "sec"; icone: Ph.download-simple; texto: "Importar do Windows"; clicked => { root.importar(); } }
+                                MkBotao { tipo: "dng"; icone: Ph.trash; texto: "Limpar"; enabled: root.quantos > 0; clicked => { root.limpar(); } }
+                            }
+                            if root.aviso != "": MkNota { tipo: root.aviso-tipo; titulo: root.aviso; }
+                        }
+                    }
+                    if root.aba == 1: MkTema { }
+                }
+            }
+
+            Rectangle {
+                height: 26px;
+                MkBarraStatus {
+                    modo: root.admin ? "ADMIN" : "NORMAL";
+                    contexto: root.pagina == 1 ? "opções" : "";
+                    estado: root.pagina == 1 || root.texto == "" ? "" : root.achou ? "encontrado" : "não encontrado";
+                    estado-tipo: root.achou ? "ok" : "warn";
+                }
+                Text {
+                    x: 68px;
+                    width: parent.width - self.x - (root.achou ? 110px : 136px);
+                    height: parent.height;
+                    visible: root.pagina == 0;
+                    text: root.onde;
+                    font-family: Mk.mono; font-size: 12px; color: Mk.mute;
+                    overflow: elide;
+                    vertical-alignment: center;
+                }
+            }
+        }
+        MkDialogo {
+            aberto: root.erro != "";
+            titulo: root.erro-titulo;
+            texto: root.erro;
+            cancelar: "";
+            confirmado => { root.fechar-erro(); }
+            cancelado => { root.fechar-erro(); }
+        }
+    }
+}

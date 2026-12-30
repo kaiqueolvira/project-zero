@@ -1,0 +1,253 @@
+// Revisão: lista dos passos e o passo escolhido, com a imagem grande para tapar e recortar.
+import { Mk, MkBotao, MkRolagem, MkIcone, MkAnel, MkSolido, MkCampo, MkCarregando, MkSegmento, G2, Ph } from "mk.slint";
+import { Est, ItemUi } from "est.slint";
+import { CampoLongo, Rotulo, Frase } from "pecas.slint";
+
+component ItemPasso inherits Rectangle {
+    in property <ItemUi> item;
+    in property <bool> escolhido;
+    callback clicked();
+    height: 84px;
+    accessible-role: list-item;
+    accessible-label: "Passo " + item.numero + ": " + item.texto;
+    accessible-checked: escolhido;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: f;
+    MkAnel { ligado: f.has-focus; cor: Mk.ink; raio: Mk.r-s; }
+    G2 { raio: Mk.r-s; fill: root.escolhido ? Mk.accent.with-alpha(0.18) : t.has-hover ? Mk.ink.with-alpha(0.07) : transparent; }
+    HorizontalLayout {
+        padding: 8px;
+        spacing: 10px;
+        Text { width: 26px; text: root.item.numero; font-family: Mk.mono; font-size: 13px; color: Mk.mute; horizontal-alignment: right; vertical-alignment: center; }
+        Rectangle {
+            width: 108px;
+            border-radius: 4px;
+            clip: true;
+            background: Mk.ink.with-alpha(0.06);
+            if root.item.tem-imagem: Image { width: 100%; height: 100%; source: root.item.mini; image-fit: contain; }
+            if !root.item.tem-imagem: MkIcone { nome: root.item.motivo == "" ? Ph.chat-text : Ph.camera-slash; font-size: 24px; color: Mk.mute; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Text { text: root.item.texto; font-family: Mk.sans; font-size: 14px; font-weight: root.escolhido ? 700 : 400; color: Mk.ink; wrap: word-wrap; overflow: elide; max-height: 38px; }
+            HorizontalLayout {
+                spacing: 6px;
+                Text { text: root.item.miudo; font-family: Mk.sans; font-size: 12px; color: Mk.mute; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
+                if root.item.comentario != "": MkIcone { nome: Ph.chat-text; peso: 2; font-size: 14px; color: Mk.acc-ink; accessible-role: image; accessible-label: "Tem comentário"; }
+            }
+        }
+    }
+    t := TouchArea { clicked => { root.clicked(); } }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.clicked(); return accept; }
+            reject
+        }
+    }
+}
+
+component Lista inherits Rectangle {
+    callback abriu();
+    rol := MkRolagem {
+        VerticalLayout {
+            width: root.width;
+            padding-right: 10px;
+            spacing: 2px;
+            alignment: start;
+            for p[i] in Est.passos: ItemPasso { item: p; escolhido: i == Est.sel; clicked => { Est.escolher(i); root.abriu(); } }
+        }
+    }
+    property <int> sel: Est.sel;
+    // Pelas setas, a lista acompanha o escolhido.
+    changed sel => {
+        if root.sel >= 0 {
+            if root.sel * 86px < -rol.viewport-y { rol.viewport-y = -(root.sel * 86px); }
+            if (root.sel + 1) * 86px > -rol.viewport-y + root.height { rol.viewport-y = root.height - (root.sel + 1) * 86px; }
+        }
+    }
+}
+
+component Detalhe inherits MkRolagem {
+    in property <bool> estreita;
+    callback voltar();
+    property <length> util: root.width - 34px;
+    VerticalLayout {
+        width: root.width;
+        padding: 14px;
+        padding-right: 20px;
+        spacing: 12px;
+        alignment: start;
+        HorizontalLayout {
+            spacing: 6px;
+            if root.estreita: MkBotao { tipo: "gh"; icone: Ph.arrow-left; dica: "Voltar à lista"; clicked => { root.voltar(); } }
+            Text { text: "Passo " + Est.atual.numero; font-family: Mk.sans; font-size: 18px; font-weight: 600; color: Mk.ink; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+            MkBotao { tipo: "gh"; icone: Ph.arrow-up; dica: "Subir"; enabled: Est.sel > 0; clicked => { Est.mover(-1); } }
+            MkBotao { tipo: "gh"; icone: Ph.arrow-down; dica: "Descer"; enabled: Est.sel + 1 < Est.passos.length; clicked => { Est.mover(1); } }
+            MkBotao { tipo: "gh"; icone: Ph.trash; dica: "Apagar"; clicked => { Est.apagar(); } }
+        }
+        if Est.atual.tem-imagem: Rectangle {
+            height: Est.img-w > 0 ? min(root.util * Est.img-h / Est.img-w, max(200px, root.visible-height * 0.55)) : 200px;
+            border-radius: Mk.r-s;
+            clip: true;
+            background: Mk.ink.with-alpha(0.06);
+            accessible-role: button;
+            accessible-label: "Ver a imagem do passo " + Est.atual.numero + " em tamanho grande";
+            accessible-action-default => { Est.ir(2); }
+            Image { width: 100%; height: 100%; source: Est.imagem; image-fit: contain; visible: Est.img-pronta; }
+            if !Est.img-pronta: MkCarregando { }
+            TouchArea { mouse-cursor: pointer; clicked => { Est.ir(2); } }
+        }
+        if Est.atual.tem-imagem: HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            MkBotao { tipo: "sec"; tamanho: "p"; icone: Ph.magnifying-glass-plus; texto: "Ver grande"; clicked => { Est.ferramenta = 0; Est.ir(2); } }
+            MkBotao { tipo: "sec"; tamanho: "p"; icone: Ph.eye-slash; texto: "Tapar"; clicked => { Est.ferramenta = 1; Est.ir(2); } }
+            MkBotao { tipo: "sec"; tamanho: "p"; icone: Ph.crop; texto: "Recortar"; clicked => { Est.ferramenta = 2; Est.ir(2); } }
+        }
+        if Est.atual.motivo != "": HorizontalLayout {
+            spacing: 8px;
+            MkIcone { nome: Ph.camera-slash; color: Mk.warn-ink; width: 20px; vertical-alignment: top; }
+            Frase { text: Est.atual.motivo; color: Mk.mute; horizontal-stretch: 1; }
+        }
+        VerticalLayout {
+            spacing: 6px;
+            Rotulo { text: "Descrição"; }
+            CampoLongo { height: 76px; rotulo: "Descrição do passo"; texto <=> Est.descricao; editado(t) => { Est.editou(0, t); } cancelou => { Est.vez-foco += 1; } confirmou => { Est.vez-foco += 1; } }
+        }
+        VerticalLayout {
+            spacing: 6px;
+            Rotulo { text: "Comentário"; }
+            CampoLongo { height: 96px; rotulo: "Comentário do passo"; dica-vazio: "Algo que ajude quem vai ler"; texto <=> Est.comentario; editado(t) => { Est.editou(1, t); } cancelou => { Est.vez-foco += 1; } confirmou => { Est.vez-foco += 1; } }
+        }
+        Rotulo { text: Est.atual.miudo; font-size: 13px; }
+    }
+}
+
+export component Revisao inherits Rectangle {
+    property <bool> larga: self.width >= 720px;
+    property <bool> media: self.width >= 520px;
+    // Estreita: a lista ou o passo, um de cada vez.
+    property <bool> no-passo: false;
+    VerticalLayout {
+        HorizontalLayout {
+            padding: 8px;
+            spacing: 6px;
+            MkBotao { tipo: "pri"; icone: Ph.floppy-disk; texto: "Salvar"; enabled: Est.passos.length > 0 && Est.ocupado == ""; clicked => { Est.pedir-salvar(); } }
+            MkBotao { tipo: "sec"; icone: Ph.record; texto: root.media ? "Nova gravação" : ""; dica: root.media ? "" : "Nova gravação"; enabled: Est.ocupado == ""; clicked => { Est.nova(); } }
+            Rectangle { horizontal-stretch: 1; }
+            MkBotao { tipo: "gh"; icone: Ph.arrow-counter-clockwise; dica: "Desfazer"; enabled: Est.pode-desfazer && Est.ocupado == ""; clicked => { Est.desfazer(); } }
+            MkBotao { tipo: "gh"; icone: Ph.arrow-clockwise; dica: "Refazer"; enabled: Est.pode-refazer && Est.ocupado == ""; clicked => { Est.refazer(); } }
+        }
+        Rectangle { height: 1px; background: Mk.line; }
+        Rectangle {
+            vertical-stretch: 1;
+            clip: true;
+            if Est.passos.length == 0: VerticalLayout {
+                alignment: center;
+                padding: 24px;
+                spacing: 8px;
+                MkIcone { nome: Ph.footprints; font-size: 40px; color: Mk.mute; }
+                Frase { text: "Nenhum passo na lista."; horizontal-alignment: center; }
+                Rotulo { text: "Use Nova gravação, ou Desfazer se apagou sem querer."; horizontal-alignment: center; }
+            }
+            if Est.passos.length > 0 && (root.larga || !root.no-passo): Lista {
+                x: 8px; y: 8px;
+                width: root.larga ? min(420px, parent.width * 0.42) : parent.width - 12px;
+                height: parent.height - 16px;
+                abriu => { root.no-passo = true; }
+            }
+            if Est.passos.length > 0 && root.larga: Rectangle { x: min(420px, parent.width * 0.42) + 12px; width: 1px; background: Mk.line; }
+            if Est.passos.length > 0 && Est.sel >= 0 && (root.larga || root.no-passo): Detalhe {
+                x: root.larga ? min(420px, parent.width * 0.42) + 13px : 0px;
+                width: parent.width - self.x;
+                height: parent.height;
+                estreita: !root.larga;
+                voltar => { root.no-passo = false; }
+            }
+        }
+    }
+}
+
+// A imagem em tamanho grande. Tapar e recortar valem assim que o retângulo é solto.
+export component Grande inherits Rectangle {
+    property <bool> media: self.width >= 620px;
+    property <float> cabe: Est.img-w > 0 && Est.img-h > 0 ? min(1, min((f.width - 16px) / 1px / Est.img-w, (f.height - 16px) / 1px / Est.img-h)) : 1;
+    property <float> escala: Est.zoom == 0 ? cabe : Est.zoom;
+    VerticalLayout {
+        HorizontalLayout {
+            padding: 8px;
+            spacing: 6px;
+            MkBotao { tipo: "sec"; icone: Ph.arrow-left; texto: root.media ? "Voltar" : ""; dica: root.media ? "" : "Voltar"; clicked => { Est.ir(1); } }
+            MkBotao { tipo: "sec"; icone: Ph.eye-slash; texto: root.media ? "Tapar" : ""; dica: root.media ? "" : "Tapar"; ligado: Est.ferramenta == 1; clicked => { Est.ferramenta = Est.ferramenta == 1 ? 0 : 1; } }
+            MkBotao { tipo: "sec"; icone: Ph.crop; texto: root.media ? "Recortar" : ""; dica: root.media ? "" : "Recortar"; ligado: Est.ferramenta == 2; clicked => { Est.ferramenta = Est.ferramenta == 2 ? 0 : 2; } }
+            Rectangle { horizontal-stretch: 1; }
+            MkBotao { tipo: "gh"; icone: Ph.arrow-counter-clockwise; dica: "Desfazer"; enabled: Est.pode-desfazer && Est.ocupado == ""; clicked => { Est.desfazer(); } }
+            MkBotao { tipo: "gh"; icone: Ph.magnifying-glass-minus; dica: "Diminuir"; clicked => { Est.zoom = max(0.1, root.escala / 1.25); } }
+            MkBotao { tipo: "gh"; icone: Ph.magnifying-glass-plus; dica: "Aumentar"; clicked => { Est.zoom = min(4, root.escala * 1.25); } }
+            MkBotao { tipo: "gh"; icone: Ph.corners-out; dica: "Caber na janela"; clicked => { Est.zoom = 0; } }
+        }
+        Rectangle { height: 1px; background: Mk.line; }
+        Rectangle {
+            vertical-stretch: 1;
+            f := Flickable {
+                width: 100%; height: 100%;
+                interactive: Est.ferramenta == 0;
+                content-width: max(self.width, img.width + 16px);
+                content-height: max(self.height, img.height + 16px);
+                img := Rectangle {
+                    x: (f.content-width - self.width) / 2;
+                    y: (f.content-height - self.height) / 2;
+                    width: Est.img-w * root.escala * 1px;
+                    height: Est.img-h * root.escala * 1px;
+                    visible: Est.img-pronta;
+                    property <length> x0;
+                    property <length> y0;
+                    property <length> x1;
+                    property <length> y1;
+                    property <bool> puxando: false;
+                    Image { width: 100%; height: 100%; source: Est.imagem; image-fit: fill; }
+                    if img.puxando: Rectangle {
+                        x: min(img.x0, img.x1); y: min(img.y0, img.y1);
+                        width: abs(img.x1 - img.x0); height: abs(img.y1 - img.y0);
+                        background: Est.ferramenta == 1 ? #000000 : transparent; // mk-ok: o bloco sai preto no arquivo
+                        border-width: 2px;
+                        border-color: Mk.accent;
+                    }
+                    if Est.ferramenta != 0 && Est.ocupado == "": TouchArea {
+                        mouse-cursor: crosshair;
+                        pointer-event(e) => {
+                            if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
+                                img.x0 = clamp(self.mouse-x, 0px, self.width); img.y0 = clamp(self.mouse-y, 0px, self.height);
+                                img.x1 = img.x0; img.y1 = img.y0;
+                                img.puxando = true;
+                            }
+                            if e.kind == PointerEventKind.up && img.puxando {
+                                img.puxando = false;
+                                Est.retangulo(
+                                    floor(min(img.x0, img.x1) / 1px / root.escala), floor(min(img.y0, img.y1) / 1px / root.escala),
+                                    ceil(abs(img.x1 - img.x0) / 1px / root.escala), ceil(abs(img.y1 - img.y0) / 1px / root.escala));
+                            }
+                            if e.kind == PointerEventKind.cancel { img.puxando = false; }
+                        }
+                        moved => {
+                            img.x1 = clamp(self.mouse-x, 0px, self.width); img.y1 = clamp(self.mouse-y, 0px, self.height);
+                        }
+                    }
+                }
+            }
+            if !Est.img-pronta: MkCarregando { }
+        }
+        Rectangle { height: 1px; background: Mk.line; }
+        VerticalLayout {
+            padding: 10px;
+            Rotulo {
+                text: Est.ferramenta == 1 ? "Arraste sobre o que quer esconder. O bloco preto substitui a imagem: quem receber o arquivo não consegue ver o que havia ali."
+                    : Est.ferramenta == 2 ? "Arraste em volta do que deve ficar. O resto sai da imagem."
+                    : "Passo " + Est.atual.numero + " de " + Est.passos.length + ". Setas para os lados trocam de passo.";
+            }
+        }
+    }
+}

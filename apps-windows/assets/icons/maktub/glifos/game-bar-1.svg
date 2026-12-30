@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<g data-color="graphite" data-material="gloss"><path fill-rule="nonzero" d="M70 44H94A14 14 0 0 1 108 58V70A14 14 0 0 1 94 84H70A14 14 0 0 1 56 70V58A14 14 0 0 1 70 44ZM162 44H186A14 14 0 0 1 200 58V70A14 14 0 0 1 186 84H162A14 14 0 0 1 148 70V58A14 14 0 0 1 162 44Z"/></g>
+<g data-color="lavender" data-material="gloss"><path fill-rule="evenodd" d="M78 62H178C214 62 230 92 238 132L247 184C252 216 218 230 200 206L176 174H80L56 206C38 230 4 216 9 184L18 132C26 92 42 62 78 62Z"/></g>
+<g data-color="graphite" data-material="gloss"><path fill-rule="nonzero" d="M55 104H105A7 7 0 0 1 112 111V119A7 7 0 0 1 105 126H55A7 7 0 0 1 48 119V111A7 7 0 0 1 55 104ZM76 83H84A7 7 0 0 1 91 90V140A7 7 0 0 1 84 147H76A7 7 0 0 1 69 140V90A7 7 0 0 1 76 83Z"/></g>
+<g data-color="green" data-material="gloss"><path fill-rule="evenodd" d="M163 137a13 13 0 1 0 26 0a13 13 0 1 0 -26 0Z"/></g>
+<g data-color="red" data-material="gloss"><path fill-rule="evenodd" d="M185 115a13 13 0 1 0 26 0a13 13 0 1 0 -26 0Z"/></g>
+<g data-color="blue" data-material="gloss"><path fill-rule="evenodd" d="M141 115a13 13 0 1 0 26 0a13 13 0 1 0 -26 0Z"/></g>
+<g data-color="peach" data-material="gloss"><path fill-rule="evenodd" d="M163 93a13 13 0 1 0 26 0a13 13 0 1 0 -26 0Z"/></g>
+</svg>

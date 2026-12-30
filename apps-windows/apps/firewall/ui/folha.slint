@@ -1,0 +1,63 @@
+// Folha: painel por cima da janela, com título, corpo que rola e botões embaixo.
+import { Mk, MkSolido, MkBotao, MkRolagem, MkNota, Ph } from "mk.slint";
+
+export component Folha inherits Rectangle {
+    in property <string> titulo;
+    in property <string> subtitulo;
+    in property <string> erro;
+    in property <string> confirmar: "Salvar";
+    in property <string> icone: Ph.shield;
+    in property <bool> voltar-visivel;
+    in property <bool> ocupado;
+    callback confirmado();
+    callback voltou();
+    callback fechado();
+    background: #00000080; // mk-ok: véu de trás da folha
+    TouchArea { clicked => { root.fechado(); } }
+    teclas := FocusScope {
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if e.text == Key.Escape { root.fechado(); return accept; }
+            reject
+        }
+        MkSolido {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: min(700px, parent.width - 24px);
+            height: min(660px, parent.height - 24px);
+            TouchArea { }
+            VerticalLayout {
+                padding: 16px;
+                spacing: 12px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        Text { text: root.titulo; font-family: Mk.sans; font-size: 20px; font-weight: 700; color: Mk.ink; overflow: elide; }
+                        if root.subtitulo != "": Text { text: root.subtitulo; font-family: Mk.sans; font-size: 13px; color: Mk.mute; overflow: elide; }
+                    }
+                    MkBotao { tipo: "gh"; icone: Ph.x; dica: "Fechar"; clicked => { root.fechado(); } }
+                }
+                MkRolagem {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        width: parent.width;
+                        padding-right: 12px; padding-left: 4px; padding-top: 4px; padding-bottom: 4px;
+                        alignment: start;
+                        spacing: 12px;
+                        @children
+                    }
+                }
+                if root.erro != "": MkNota { tipo: "err"; titulo: root.erro; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+                    if root.voltar-visivel: MkBotao { tipo: "sec"; icone: Ph.caret-left; texto: "Voltar"; clicked => { root.voltou(); } }
+                    MkBotao { tipo: "sec"; texto: "Cancelar"; clicked => { root.fechado(); } }
+                    MkBotao { tipo: "pri"; icone: root.icone; texto: root.confirmar; carregando: root.ocupado; enabled: !root.ocupado; clicked => { root.confirmado(); } }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,436 @@
+// Reprodução: a superfície do vídeo com legendas, o painel de opções (velocidade, equalizador,
+// legendas, vídeo) e o miniplayer. O global `Rep` é a conversa com o Rust.
+import { Mk, MkIcone, MkVidro, MkSolido, MkAnel, G2, MkBotao, MkSelecao, MkSwitch, MkSlider, MkSegmento, MkAbas, MkRolagem, MkMono, Ph } from "mk.slint";
+
+export struct Atalho { rotulo: string, valor: float }
+
+export global Rep {
+    in-out property <bool> painel;
+    in-out property <int> aba;
+    in-out property <bool> mini;
+    callback alternar-mini();
+    callback pular(float);
+    // Aviso curto no canto (some sozinho).
+    in property <string> aviso;
+    in property <string> aviso-texto;
+    in property <string> aviso-icone;
+    in property <bool> aviso-visivel;
+
+    // Som
+    in-out property <float> velocidade: 1;
+    in property <string> velocidade-texto: "1x";
+    callback mudar-velocidade(float);
+    in-out property <bool> eq-ligado;
+    in property <[string]> eq-nomes;
+    in-out property <int> eq-atual;
+    in-out property <[float]> eq-ganhos;
+    in-out property <float> eq-pre;
+    callback eq-ligar(bool);
+    callback eq-escolher(int);
+    callback eq-faixa(int, float);
+    callback eq-pre-mudou(float);
+    in property <[string]> saidas;
+    in-out property <int> saida-atual;
+    callback saida-escolhida(int);
+
+    // Legendas
+    in property <[string]> legendas;
+    in-out property <int> legenda-atual;
+    in-out property <bool> leg-ligada: true;
+    in property <bool> leg-lendo;
+    callback legenda-escolhida(int);
+    callback legenda-abrir();
+    callback leg-ligar(bool);
+    in property <string> leg-texto;
+    in property <string> leg-topo;
+    in-out property <int> leg-tamanho: 1;
+    in-out property <int> leg-cor;
+    in-out property <int> leg-fundo;
+    callback leg-estilo();
+    in property <string> leg-atraso: "0,0 s";
+    callback leg-atrasar(float); // 0 volta ao normal
+
+    // Vídeo
+    in property <[string]> faixas;
+    in-out property <int> faixa-atual;
+    callback faixa-escolhida(int);
+    in-out property <int> ajuste; // 0 ajustar, 1 preencher, 2 esticar
+    callback ajuste-mudou();
+    in-out property <float> zoom: 1;
+    in-out property <length> pan-x;
+    in-out property <length> pan-y;
+    callback girar();
+    callback salvar-quadro();
+
+    // Transmitir
+    in property <bool> pode-transmitir;
+    in property <string> transmitindo;
+    callback transmitir();
+    callback parar-transmissao();
+}
+
+// Uma fala de legenda na largura do texto, com fundo opcional.
+component Fala inherits Rectangle {
+    in property <string> texto;
+    in property <length> corpo;
+    in property <length> maximo;
+    property <color> cor: Rep.leg-cor == 1 ? #ffe45c : Rep.leg-cor == 2 ? #7dff8a : Rep.leg-cor == 3 ? #7fd4ff : #ffffff; // mk-ok: cor da legenda (escolha da pessoa)
+    width: min(root.maximo, t.preferred-width + 20px);
+    height: t2.preferred-height + 8px;
+    background: Rep.leg-fundo == 2 ? #000000 : Rep.leg-fundo == 1 ? #000000a0 : transparent; // mk-ok: fundo da legenda
+    border-radius: 4px;
+    // Mede a largura sem quebrar linha.
+    t := Text { visible: false; width: 0px; height: 0px; text: root.texto; font-size: root.corpo; font-weight: 600; }
+    if Rep.leg-fundo == 0: Text {
+        x: 10px + max(1px, root.corpo / 18); y: 4px + max(1px, root.corpo / 18);
+        width: parent.width - 20px;
+        text: root.texto; font-size: root.corpo; font-weight: 600; color: #000000d0; // mk-ok: sombra da legenda
+        wrap: word-wrap; horizontal-alignment: center;
+    }
+    t2 := Text {
+        x: 10px; y: 4px;
+        width: parent.width - 20px;
+        text: root.texto; font-size: root.corpo; font-weight: 600; color: root.cor;
+        stroke: Rep.leg-fundo == 0 ? #000000 : transparent; // mk-ok: contorno da legenda
+        stroke-width: Rep.leg-fundo == 0 ? max(1px, root.corpo / 14) : 0px;
+        stroke-style: outside;
+        wrap: word-wrap; horizontal-alignment: center;
+        accessible-role: text;
+        accessible-label: root.texto;
+    }
+}
+
+// O vídeo: proporção, zoom com arraste, legendas por cima. Clique pausa, duplo vai à tela inteira.
+export component VideoTela inherits Rectangle {
+    in property <image> quadro;
+    in property <bool> tem;
+    in property <length> folga-baixo: 0px;
+    callback clicou();
+    callback duplo();
+    clip: true;
+    background: #000000; // mk-ok: fundo do próprio vídeo (conteúdo)
+    property <length> sobra-x: max(0px, (Rep.zoom - 1) * root.width / 2);
+    property <length> sobra-y: max(0px, (Rep.zoom - 1) * root.height / 2);
+    if root.tem: Image {
+        width: root.width * Rep.zoom;
+        height: root.height * Rep.zoom;
+        x: (root.width - self.width) / 2 + clamp(Rep.pan-x, -root.sobra-x, root.sobra-x);
+        y: (root.height - self.height) / 2 + clamp(Rep.pan-y, -root.sobra-y, root.sobra-y);
+        source: root.quadro;
+        image-fit: Rep.ajuste == 1 ? cover : Rep.ajuste == 2 ? fill : contain;
+    }
+    if !root.tem: MkIcone { nome: Ph.film-strip; font-size: 48px; color: Mk.mute; }
+    ta := TouchArea {
+        property <length> ix;
+        property <length> iy;
+        property <bool> arrastou;
+        mouse-cursor: Rep.zoom > 1 ? grab : default;
+        accessible-role: button;
+        accessible-label: "Vídeo: reproduzir ou pausar";
+        accessible-action-default => { root.clicou(); }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down { self.ix = Rep.pan-x; self.iy = Rep.pan-y; self.arrastou = false; }
+        }
+        moved => {
+            if self.pressed && Rep.zoom > 1 {
+                if abs(self.mouse-x - self.pressed-x) + abs(self.mouse-y - self.pressed-y) > 6px { self.arrastou = true; }
+                Rep.pan-x = clamp(self.ix + self.mouse-x - self.pressed-x, -root.sobra-x, root.sobra-x);
+                Rep.pan-y = clamp(self.iy + self.mouse-y - self.pressed-y, -root.sobra-y, root.sobra-y);
+            }
+        }
+        clicked => { if !self.arrastou { root.clicou(); } }
+        double-clicked => { root.duplo(); }
+    }
+    property <length> corpo: max(13px, root.height * (Rep.leg-tamanho == 0 ? 0.038 : Rep.leg-tamanho == 1 ? 0.05 : Rep.leg-tamanho == 2 ? 0.066 : 0.086));
+    if Rep.leg-ligada && Rep.leg-texto != "": Fala {
+        texto: Rep.leg-texto;
+        corpo: root.corpo;
+        maximo: root.width * 0.92;
+        x: (root.width - self.width) / 2;
+        y: root.height - self.height - max(12px, root.height * 0.04) - root.folga-baixo;
+    }
+    if Rep.leg-ligada && Rep.leg-topo != "": Fala {
+        texto: Rep.leg-topo;
+        corpo: root.corpo;
+        maximo: root.width * 0.92;
+        x: (root.width - self.width) / 2;
+        y: max(12px, root.height * 0.04);
+    }
+}
+
+// Uma faixa do equalizador: trilho em pé, 0 no meio. Setas mudam 1 dB; duplo clique zera.
+component FaixaEq inherits Rectangle {
+    in property <string> rotulo;
+    in property <float> valor;
+    in property <bool> enabled: true;
+    callback mudou(float);
+    width: 30px;
+    accessible-role: slider;
+    accessible-label: "Faixa de " + root.rotulo + " Hz";
+    accessible-value: Math.round(root.valor) + " dB";
+    accessible-value-minimum: -12;
+    accessible-value-maximum: 12;
+    accessible-value-step: 1;
+    accessible-action-increment => { root.mudou(min(12, root.valor + 1)); }
+    accessible-action-decrement => { root.mudou(max(-12, root.valor - 1)); }
+    property <length> trilho: root.height - 44px;
+    property <length> meio: 22px + root.trilho / 2;
+    property <length> pos: root.meio - root.trilho / 2 * root.valor / 12;
+    inner := Rectangle {
+        opacity: root.enabled ? 1 : 0.45;
+        MkMono { y: 0; height: 18px; text: (root.valor > 0 ? "+" : "") + Math.round(root.valor); font-size: 12px; color: Mk.mute; horizontal-alignment: center; }
+        Rectangle { x: (parent.width - 4px) / 2; y: 22px; width: 4px; height: root.trilho; border-radius: 2px; background: Mk.ink.with-alpha(0.16); }
+        Rectangle { x: (parent.width - 4px) / 2; y: min(root.meio, root.pos); width: 4px; height: abs(root.meio - root.pos); border-radius: 2px; background: Mk.accent; }
+        Rectangle { x: (parent.width - 12px) / 2; y: root.meio; width: 12px; height: 1px; background: Mk.ink.with-alpha(0.3); }
+        Rectangle {
+            x: (parent.width - 16px) / 2; y: root.pos - 8px; width: 16px; height: 16px;
+            MkAnel { ligado: root.enabled && (t.has-hover || f.has-focus); cor: Mk.accent; raio: 8px; }
+            G2 { raio: 8px; fill: Mk.accent; }
+        }
+        MkMono { y: parent.height - 18px; height: 18px; text: root.rotulo; font-size: 12px; color: Mk.mute; horizontal-alignment: center; }
+    }
+    t := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: ns-resize;
+        function leva() { root.mudou(clamp(Math.round((root.meio - self.mouse-y) / (root.trilho / 2) * 12), -12, 12)); }
+        pointer-event(e) => { if e.kind == PointerEventKind.down && e.button == PointerEventButton.left { self.leva(); } }
+        moved => { if self.pressed { self.leva(); } }
+        double-clicked => { root.mudou(0); }
+    }
+    f := FocusScope {
+        focus-on-click: false;
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if e.text == Key.UpArrow { root.mudou(min(12, root.valor + 1)); return accept; }
+            if e.text == Key.DownArrow { root.mudou(max(-12, root.valor - 1)); return accept; }
+            if e.text == Key.Home { root.mudou(0); return accept; }
+            reject
+        }
+    }
+}
+
+component Rotulo inherits Text {
+    font-size: 14px;
+    font-weight: 500;
+    color: Mk.mute;
+}
+
+// Painel de opções: vidro à direita, por cima do conteúdo (e da tela inteira).
+export component PainelOpcoes inherits Rectangle {
+    in property <bool> is-video;
+    in property <bool> has-media;
+    callback fechou();
+    width: 380px;
+    accessible-role: groupbox;
+    accessible-label: "Opções de reprodução";
+    TouchArea { }
+    MkVidro { espessura: 2; raio: Mk.r-l; }
+    VerticalLayout {
+        padding: 12px;
+        spacing: 10px;
+        HorizontalLayout {
+            height: 36px;
+            Text { text: "Opções de reprodução"; font-size: 16px; font-weight: 700; color: Mk.ink; vertical-alignment: center; horizontal-stretch: 1; }
+            MkBotao { tipo: "gh"; icone: Ph.x; dica: "Fechar (Esc)"; clicked => { root.fechou(); } }
+        }
+        MkAbas {
+            opcoes: [{ icone: Ph.speaker-high, texto: "Som" }, { icone: Ph.subtitles, texto: "Legendas" }, { icone: Ph.film-strip, texto: "Vídeo" }];
+            atual <=> Rep.aba;
+        }
+        // ---------------------------------------------------------------- som
+        if Rep.aba == 0: MkRolagem {
+            vertical-stretch: 1;
+            VerticalLayout {
+                width: parent.width;
+                padding-right: 10px;
+                spacing: 12px;
+                alignment: start;
+                HorizontalLayout {
+                    Rotulo { text: "Velocidade"; vertical-alignment: center; horizontal-stretch: 1; }
+                    MkMono { text: Rep.velocidade-texto; font-size: 15px; color: Mk.ink; vertical-alignment: center; }
+                }
+                MkSlider {
+                    nome: "";
+                    valor-texto: Rep.velocidade-texto;
+                    minimo: 0.25;
+                    maximo: 2;
+                    valor <=> Rep.velocidade;
+                    mudou(v) => { Rep.mudar-velocidade(v); }
+                }
+                HorizontalLayout {
+                    spacing: 4px;
+                    for a in [{ rotulo: "0,5x", valor: 0.5 }, { rotulo: "1x", valor: 1 }, { rotulo: "1,25x", valor: 1.25 }, { rotulo: "1,5x", valor: 1.5 }, { rotulo: "2x", valor: 2 }]: MkBotao {
+                        horizontal-stretch: 1;
+                        tamanho: "p";
+                        tipo: abs(Rep.velocidade - a.valor) < 0.01 ? "pri" : "sec";
+                        texto: a.rotulo;
+                        clicked => { Rep.mudar-velocidade(a.valor); }
+                    }
+                }
+                Rectangle { height: 1px; background: Mk.line; }
+                MkSwitch { texto: "Equalizador"; ligado <=> Rep.eq-ligado; mudou(v) => { Rep.eq-ligar(v); } }
+                MkSelecao { opcoes: Rep.eq-nomes; enabled: Rep.eq-ligado; atual <=> Rep.eq-atual; escolhido(i, t) => { Rep.eq-escolher(i); } }
+                HorizontalLayout {
+                    height: 170px;
+                    alignment: space-between;
+                    for r[i] in ["31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"]: FaixaEq {
+                        rotulo: r;
+                        enabled: Rep.eq-ligado;
+                        valor: i < Rep.eq-ganhos.length ? Rep.eq-ganhos[i] : 0;
+                        mudou(v) => { Rep.eq-faixa(i, v); }
+                    }
+                }
+                MkSlider {
+                    nome: "Pré-ganho";
+                    valor-texto: (Rep.eq-pre > 0 ? "+" : "") + Math.round(Rep.eq-pre) + " dB";
+                    minimo: -12;
+                    maximo: 12;
+                    enabled: Rep.eq-ligado;
+                    valor <=> Rep.eq-pre;
+                    mudou(v) => { Rep.eq-pre-mudou(v); }
+                }
+                Text { text: "O volume é ajustado sozinho para os reforços não distorcerem."; font-size: 13px; color: Mk.mute; wrap: word-wrap; }
+                Rectangle { height: 1px; background: Mk.line; }
+                MkSelecao { rotulo: "Saída de som"; opcoes: Rep.saidas; atual <=> Rep.saida-atual; escolhido(i, t) => { Rep.saida-escolhida(i); } }
+                Rectangle { height: 4px; }
+            }
+        }
+        // ---------------------------------------------------------------- legendas
+        if Rep.aba == 1: MkRolagem {
+            vertical-stretch: 1;
+            VerticalLayout {
+                width: parent.width;
+                padding-right: 10px;
+                spacing: 12px;
+                alignment: start;
+                if !root.is-video: Text { text: "As legendas aparecem quando um vídeo está tocando."; font-size: 14px; color: Mk.mute; wrap: word-wrap; }
+                MkSwitch { texto: "Mostrar legendas"; ligado <=> Rep.leg-ligada; mudou(v) => { Rep.leg-ligar(v); } }
+                if root.is-video: MkSelecao { rotulo: "Legenda"; opcoes: Rep.legendas; atual <=> Rep.legenda-atual; enabled: Rep.leg-ligada; escolhido(i, t) => { Rep.legenda-escolhida(i); } }
+                if root.is-video: HorizontalLayout {
+                    alignment: start;
+                    spacing: 8px;
+                    MkBotao { texto: "Escolher arquivo"; icone: Ph.file-plus; dica: "SRT, VTT, ASS ou SSA"; clicked => { Rep.legenda-abrir(); } }
+                    if Rep.leg-lendo: Text { text: "Lendo a legenda…"; font-size: 14px; color: Mk.mute; vertical-alignment: center; }
+                }
+                Rotulo { text: "Tamanho"; }
+                MkSegmento { opcoes: [{ texto: "Pequeno" }, { texto: "Médio" }, { texto: "Grande" }, { texto: "Enorme" }]; atual <=> Rep.leg-tamanho; escolhido(i) => { Rep.leg-estilo(); } }
+                Rotulo { text: "Cor"; }
+                MkSegmento { opcoes: [{ texto: "Branco" }, { texto: "Amarelo" }, { texto: "Verde" }, { texto: "Azul" }]; atual <=> Rep.leg-cor; escolhido(i) => { Rep.leg-estilo(); } }
+                Rotulo { text: "Fundo"; }
+                MkSegmento { opcoes: [{ texto: "Contorno" }, { texto: "Leve" }, { texto: "Preto" }]; atual <=> Rep.leg-fundo; escolhido(i) => { Rep.leg-estilo(); } }
+                Rotulo { text: "Ajuste de tempo"; }
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+                    MkBotao { tamanho: "p"; texto: "−0,5"; dica: "Mostrar antes (Ctrl+Shift+J)"; clicked => { Rep.leg-atrasar(-0.5); } }
+                    MkBotao { tamanho: "p"; texto: "−0,1"; dica: "Mostrar um pouco antes"; clicked => { Rep.leg-atrasar(-0.1); } }
+                    MkMono { width: 64px; text: Rep.leg-atraso; font-size: 14px; color: Mk.ink; horizontal-alignment: center; vertical-alignment: center; }
+                    MkBotao { tamanho: "p"; texto: "+0,1"; dica: "Mostrar um pouco depois"; clicked => { Rep.leg-atrasar(0.1); } }
+                    MkBotao { tamanho: "p"; texto: "+0,5"; dica: "Mostrar depois (Ctrl+Shift+K)"; clicked => { Rep.leg-atrasar(0.5); } }
+                    MkBotao { tamanho: "p"; icone: Ph.arrow-counter-clockwise; dica: "Voltar a zero"; clicked => { Rep.leg-atrasar(0); } }
+                }
+                Rectangle { height: 4px; }
+            }
+        }
+        // ---------------------------------------------------------------- vídeo
+        if Rep.aba == 2: MkRolagem {
+            vertical-stretch: 1;
+            VerticalLayout {
+                width: parent.width;
+                padding-right: 10px;
+                spacing: 12px;
+                alignment: start;
+                if !root.is-video: Text { text: "Estas opções valem quando um vídeo está tocando."; font-size: 14px; color: Mk.mute; wrap: word-wrap; }
+                if root.is-video && Rep.faixas.length > 0: MkSelecao { rotulo: "Faixa de áudio"; opcoes: Rep.faixas; atual <=> Rep.faixa-atual; escolhido(i, t) => { Rep.faixa-escolhida(i); } }
+                if root.is-video && Rep.faixas.length == 0: Text { text: "Este vídeo não tem som."; font-size: 14px; color: Mk.mute; }
+                Rotulo { text: "Proporção"; }
+                MkSegmento { opcoes: [{ texto: "Ajustar" }, { texto: "Preencher" }, { texto: "Esticar" }]; atual <=> Rep.ajuste; escolhido(i) => { Rep.ajuste-mudou(); } }
+                MkSlider {
+                    nome: "Zoom";
+                    valor-texto: Math.round(Rep.zoom * 100) + "%";
+                    minimo: 1;
+                    maximo: 4;
+                    valor <=> Rep.zoom;
+                }
+                Text { text: "Com zoom, arraste a imagem para escolher a parte."; font-size: 13px; color: Mk.mute; wrap: word-wrap; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    MkBotao { texto: "Girar"; icone: Ph.arrow-clockwise; enabled: root.is-video; dica: "Girar 90° (Ctrl+R)"; clicked => { Rep.girar(); } }
+                    MkBotao { texto: "Salvar imagem"; icone: Ph.camera; enabled: root.is-video; dica: "Guardar o quadro atual (Ctrl+S)"; clicked => { Rep.salvar-quadro(); } }
+                }
+                if Rep.pode-transmitir || Rep.transmitindo != "": Rectangle { height: 1px; background: Mk.line; }
+                if Rep.transmitindo != "": Text { text: "Transmitindo para " + Rep.transmitindo; font-size: 14px; color: Mk.ink; wrap: word-wrap; }
+                if Rep.transmitindo != "": HorizontalLayout { alignment: start; MkBotao { texto: "Parar de transmitir"; icone: Ph.x; clicked => { Rep.parar-transmissao(); } } }
+                if Rep.pode-transmitir && Rep.transmitindo == "": HorizontalLayout { alignment: start; MkBotao { texto: "Transmitir para aparelho"; icone: Ph.screencast; enabled: root.has-media; clicked => { Rep.transmitir(); } } }
+                if Rep.pode-transmitir && Rep.transmitindo == "": Text { text: "Só ao clicar o Windows procura TVs e caixas na sua rede local."; font-size: 13px; color: Mk.mute; wrap: word-wrap; }
+                Rectangle { height: 4px; }
+            }
+        }
+    }
+}
+
+// Miniplayer: sempre à frente. Vídeo ocupa tudo e os controles aparecem com o mouse por cima;
+// música mostra capa, nome e controles.
+export component MiniPlayer inherits Rectangle {
+    in property <bool> is-video;
+    in property <bool> has-media;
+    in property <bool> playing;
+    in property <image> quadro;
+    in property <bool> tem-quadro;
+    in property <image> capa;
+    in property <bool> tem-capa;
+    in property <string> titulo;
+    in property <string> artista;
+    in property <float> fracao;
+    callback tocar();
+    callback proxima();
+    callback anterior();
+    background: Mk.bg;
+    property <bool> por-cima: ta.has-hover || !root.is-video || !root.tem-quadro;
+    ta := TouchArea {
+        if root.is-video: VideoTela {
+            quadro: root.quadro;
+            tem: root.tem-quadro;
+            clicou => { root.tocar(); }
+            duplo => { Rep.alternar-mini(); }
+        }
+        if !root.is-video && root.tem-capa: Image {
+            width: parent.width; height: parent.height;
+            source: root.capa; image-fit: cover; opacity: 0.35;
+        }
+        if root.por-cima: MkVidro {
+            x: 8px;
+            width: parent.width - 16px;
+            height: 92px;
+            y: parent.height - self.height - 8px;
+            espessura: 0;
+            raio: Mk.r-l;
+            VerticalLayout {
+                padding: 8px;
+                spacing: 4px;
+                HorizontalLayout {
+                    spacing: 6px;
+                    Text { text: root.has-media ? root.titulo : "Nada em reprodução"; font-size: 14px; font-weight: 700; color: Mk.ink; overflow: elide; horizontal-stretch: 1; min-width: 0px; vertical-alignment: center; }
+                    if root.artista != "" && !root.is-video: Text { text: root.artista; font-size: 13px; color: Mk.mute; overflow: elide; horizontal-stretch: 1; min-width: 0px; vertical-alignment: center; horizontal-alignment: right; }
+                }
+                Rectangle {
+                    height: 4px;
+                    Rectangle { border-radius: 2px; background: Mk.ink.with-alpha(0.16); }
+                    Rectangle { x: 0; width: parent.width * clamp(root.fracao, 0, 1); border-radius: 2px; background: Mk.accent; }
+                }
+                HorizontalLayout {
+                    height: 44px;
+                    alignment: center;
+                    spacing: 4px;
+                    MkBotao { y: 4px; tipo: "gh"; icone: Ph.skip-back; dica: "Anterior"; enabled: root.has-media; clicked => { root.anterior(); } }
+                    MkBotao { y: 4px; tipo: "gh"; icone: Ph.rewind; dica: "Voltar 10 s"; enabled: root.has-media; clicked => { Rep.pular(-10); } }
+                    MkBotao { y: 0; tipo: "pri"; tamanho: "g"; icone: root.playing ? Ph.pause : Ph.play; dica: root.playing ? "Pausar" : "Reproduzir"; clicked => { root.tocar(); } }
+                    MkBotao { y: 4px; tipo: "gh"; icone: Ph.fast-forward; dica: "Avançar 30 s"; enabled: root.has-media; clicked => { Rep.pular(30); } }
+                    MkBotao { y: 4px; tipo: "gh"; icone: Ph.skip-forward; dica: "Próxima"; enabled: root.has-media; clicked => { root.proxima(); } }
+                    MkBotao { y: 4px; tipo: "gh"; icone: Ph.arrows-out; dica: "Voltar ao normal (Esc)"; clicked => { Rep.alternar-mini(); } }
+                }
+            }
+        }
+    }
+}

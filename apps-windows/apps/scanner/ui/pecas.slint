@@ -1,0 +1,257 @@
+// Peças do Scanner montadas com o Maktub.
+import { Mk, Ph, G2, MkAnel, MkBotao, MkCampo, MkSegmento, MkSelecao, MkSwitch, MkCheck, MkOpcao } from "mk.slint";
+
+// Invólucros: componente com `opacity` na raiz é copiado inteiro a cada uso (ver README). Neles
+// quem manda no valor é o Rust; daqui só sai o pedido.
+export component Botao inherits Rectangle {
+    in property <string> tipo: "gh";
+    in property <string> tamanho: "m";
+    in property <string> icone;
+    in property <string> texto;
+    in property <string> dica;
+    in property <bool> enabled: true;
+    in property <bool> ligado;
+    callback clicked();
+    width: b.width;
+    height: b.height;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    forward-focus: b;
+    b := MkBotao { tipo: root.tipo; tamanho: root.tamanho; icone: root.icone; texto: root.texto; dica: root.dica; enabled: root.enabled; ligado: root.ligado; clicked => { root.clicked(); } }
+}
+export component Campo inherits VerticalLayout {
+    in property <string> rotulo;
+    in property <string> valor;
+    in property <string> erro;
+    out property <string> texto <=> c.texto;
+    callback aceito(string);
+    public function focar() { c.focar(); c.selecionar-tudo(); }
+    changed valor => { if !c.tem-foco { c.texto = root.valor; } }
+    c := MkCampo { rotulo: root.rotulo; texto: root.valor; erro: root.erro; aceito(t) => { root.aceito(t); } }
+}
+export component Segmento inherits Rectangle {
+    in property <[MkOpcao]> opcoes;
+    in property <int> atual;
+    callback escolhido(int);
+    changed atual => { c.atual = root.atual; }
+    height: 36px;
+    min-width: root.opcoes.length * 60px;
+    accessible-role: groupbox;
+    c := MkSegmento { width: parent.width; opcoes: root.opcoes; atual: root.atual; escolhido(i) => { root.escolhido(i); } }
+}
+export component Selecao inherits VerticalLayout {
+    in property <string> rotulo;
+    in property <[string]> opcoes;
+    in property <int> atual;
+    in property <bool> enabled: true;
+    callback escolhido(int);
+    changed atual => { c.atual = root.atual; }
+    changed opcoes => { c.atual = root.atual; }
+    c := MkSelecao { rotulo: root.rotulo; opcoes: root.opcoes; atual: root.atual; enabled: root.enabled; escolhido(i, t) => { root.escolhido(i); } }
+}
+export component Chave inherits HorizontalLayout {
+    in property <string> texto;
+    in property <bool> ligado;
+    in property <bool> enabled: true;
+    callback mudou(bool);
+    changed ligado => { c.ligado = root.ligado; }
+    spacing: 12px;
+    Text { text: root.texto; font-family: Mk.sans; font-size: 15px; color: Mk.ink; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
+    c := MkSwitch { width: 50px; ligado: root.ligado; enabled: root.enabled; mudou(v) => { root.mudou(v); } accessible-label: root.texto; }
+}
+export component Marca inherits Rectangle {
+    in property <string> texto;
+    in property <bool> marcado;
+    callback mudou(bool);
+    changed marcado => { c.marcado = root.marcado; }
+    height: 32px;
+    min-width: c.min-width;
+    forward-focus: c;
+    c := MkCheck { width: parent.width; height: parent.height; texto: root.texto; marcado: root.marcado; mudou(v) => { root.mudou(v); } }
+}
+
+// Slider fino com nome e valor; o preenchimento começa em `padrao` e o clique duplo volta para ele.
+export component Deslize inherits VerticalLayout {
+    in property <string> nome;
+    in property <float> minimo: 0;
+    in property <float> maximo: 100;
+    in property <float> padrao: root.minimo;
+    in property <float> zero: root.padrao;
+    in property <float> passo: 1;
+    in property <float> valor;
+    in property <bool> enabled: true;
+    callback mudou(float, bool); // valor e se soltou
+    spacing: 2px;
+    pure function frac(v: float) -> float { root.maximo > root.minimo ? clamp((v - root.minimo) / (root.maximo - root.minimo), 0, 1) : 0 }
+    function pede(v: float, fim: bool) { root.mudou(clamp(root.minimo + round((v - root.minimo) / root.passo) * root.passo, root.minimo, root.maximo), fim); }
+    HorizontalLayout {
+        Text { text: root.nome; font-family: Mk.sans; font-size: 14px; color: Mk.mute; horizontal-stretch: 1; overflow: elide; }
+        Text { text: round(root.valor); font-family: Mk.mono; font-size: 13px; color: root.valor == root.padrao ? Mk.mute : Mk.accent-texto; horizontal-alignment: right; }
+    }
+    trilho := Rectangle {
+        height: 28px;
+        min-width: 60px;
+        accessible-role: slider;
+        accessible-label: root.nome;
+        accessible-value: round(root.valor);
+        accessible-value-minimum: root.minimo;
+        accessible-value-maximum: root.maximo;
+        accessible-value-step: root.passo;
+        accessible-action-increment => { root.pede(root.valor + root.passo, true); }
+        accessible-action-decrement => { root.pede(root.valor - root.passo, true); }
+        property <length> util: self.width - 16px;
+        property <length> a: 8px + min(root.frac(root.zero), root.frac(root.valor)) * util;
+        property <length> b: 8px + max(root.frac(root.zero), root.frac(root.valor)) * util;
+        MkAnel { ligado: f.has-focus; cor: Mk.accent; raio: Mk.r-s; }
+        Rectangle { x: 8px; y: 12px; width: trilho.util; height: 4px; border-radius: 2px; background: Mk.ink.with-alpha(0.16); }
+        Rectangle { x: trilho.a; y: 12px; width: trilho.b - trilho.a; height: 4px; border-radius: 2px; background: Mk.accent; }
+        Rectangle {
+            x: 8px + root.frac(root.valor) * trilho.util - self.width / 2;
+            y: 14px - self.height / 2;
+            width: t.has-hover || t.pressed ? 16px : 14px;
+            height: self.width;
+            G2 { raio: 8px; fill: Mk.ink; }
+        }
+        t := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: pointer;
+            function vai(fim: bool) { root.pede(root.minimo + clamp((self.mouse-x - 8px) / trilho.util, 0, 1) * (root.maximo - root.minimo), fim); }
+            pointer-event(e) => {
+                if e.button == PointerEventButton.left && e.kind == PointerEventKind.down { self.vai(false); }
+                if e.button == PointerEventButton.left && e.kind == PointerEventKind.up { self.vai(true); }
+            }
+            moved => { if self.pressed { self.vai(false); } }
+            double-clicked => { root.mudou(root.padrao, true); }
+        }
+        f := FocusScope {
+            focus-on-click: false;
+            enabled: root.enabled;
+            key-pressed(e) => {
+                if e.text == Key.RightArrow || e.text == Key.UpArrow { root.pede(root.valor + root.passo, true); return accept; }
+                if e.text == Key.LeftArrow || e.text == Key.DownArrow { root.pede(root.valor - root.passo, true); return accept; }
+                if e.text == Key.PageUp { root.pede(root.valor + 5 * root.passo, true); return accept; }
+                if e.text == Key.PageDown { root.pede(root.valor - 5 * root.passo, true); return accept; }
+                if e.text == Key.Home { root.pede(root.minimo, true); return accept; }
+                if e.text == Key.End { root.pede(root.maximo, true); return accept; }
+                reject
+            }
+        }
+    }
+}
+
+struct Alca { h: int, v: int, nome: string }
+
+// Área com alças, em frações do tamanho dela. Teclado: setas movem, Shift+setas mudam o tamanho,
+// Ctrl junto anda 1 mm (sem ele, 5 mm).
+export component Area inherits Rectangle {
+    in-out property <float> x0: 0;
+    in-out property <float> y0: 0;
+    in-out property <float> x1: 1;
+    in-out property <float> y1: 1;
+    in property <float> mm-w: 210;
+    in property <float> mm-h: 297;
+    in property <string> nome: "Área da digitalização";
+    out property <bool> cheia: x0 <= 0.001 && y0 <= 0.001 && x1 >= 0.999 && y1 >= 0.999;
+    property <float> menor: 0.02;
+    out property <string> medida: round(root.mm-w * (root.x1 - root.x0)) + " × " + round(root.mm-h * (root.y1 - root.y0)) + " mm";
+    public function toda() { root.x0 = 0; root.y0 = 0; root.x1 = 1; root.y1 = 1; }
+    public function focar() { f.focus(); }
+    function leva(ox: float, oy: float, w: float, h: float) {
+        root.x0 = clamp(ox, 0, 1 - w);
+        root.y0 = clamp(oy, 0, 1 - h);
+        root.x1 = root.x0 + w;
+        root.y1 = root.y0 + h;
+    }
+    function estica(h: int, v: int, dx: float, dy: float) {
+        if h < 0 { root.x0 = clamp(root.x0 + dx, 0, root.x1 - root.menor); }
+        if h > 0 { root.x1 = clamp(root.x1 + dx, root.x0 + root.menor, 1); }
+        if v < 0 { root.y0 = clamp(root.y0 + dy, 0, root.y1 - root.menor); }
+        if v > 0 { root.y1 = clamp(root.y1 + dy, root.y0 + root.menor, 1); }
+    }
+    forward-focus: f;
+    accessible-role: groupbox;
+    accessible-label: root.nome + ", " + root.medida;
+
+    // o que fica de fora escurece
+    property <color> veu: #00000073; // mk-ok: véu sobre a imagem
+    Rectangle { x: 0; y: 0; width: 100%; height: root.y0 * root.height; background: root.veu; }
+    Rectangle { x: 0; y: root.y1 * root.height; width: 100%; height: (1 - root.y1) * root.height; background: root.veu; }
+    Rectangle { x: 0; y: root.y0 * root.height; width: root.x0 * root.width; height: (root.y1 - root.y0) * root.height; background: root.veu; }
+    Rectangle { x: root.x1 * root.width; y: root.y0 * root.height; width: (1 - root.x1) * root.width; height: (root.y1 - root.y0) * root.height; background: root.veu; }
+
+    // Dentro da área: leva. Fora dela, ou com a área inteira: desenha outra.
+    t := TouchArea {
+        property <float> px;
+        property <float> py;
+        property <float> ox;
+        property <float> oy;
+        property <float> w;
+        property <float> h;
+        property <bool> leva;
+        mouse-cursor: crosshair;
+        pointer-event(e) => {
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
+                f.focus();
+                self.px = clamp(self.mouse-x / root.width, 0, 1);
+                self.py = clamp(self.mouse-y / root.height, 0, 1);
+                self.leva = !root.cheia && self.px > root.x0 && self.px < root.x1 && self.py > root.y0 && self.py < root.y1;
+                self.ox = root.x0; self.oy = root.y0; self.w = root.x1 - root.x0; self.h = root.y1 - root.y0;
+            }
+        }
+        moved => {
+            if self.pressed && (abs(self.mouse-x - self.pressed-x) > 4px || abs(self.mouse-y - self.pressed-y) > 4px) {
+                if self.leva {
+                    root.leva(self.ox + self.mouse-x / root.width - self.px, self.oy + self.mouse-y / root.height - self.py, self.w, self.h);
+                } else {
+                    root.x0 = clamp(min(self.px, self.mouse-x / root.width), 0, 1 - root.menor);
+                    root.y0 = clamp(min(self.py, self.mouse-y / root.height), 0, 1 - root.menor);
+                    root.x1 = clamp(max(self.px, self.mouse-x / root.width), root.x0 + root.menor, 1);
+                    root.y1 = clamp(max(self.py, self.mouse-y / root.height), root.y0 + root.menor, 1);
+                }
+            }
+        }
+    }
+    Rectangle {
+        x: root.x0 * root.width; y: root.y0 * root.height;
+        width: (root.x1 - root.x0) * root.width; height: (root.y1 - root.y0) * root.height;
+        border-width: f.has-focus ? 3px : 2px;
+        border-color: Mk.accent;
+    }
+    for a in [
+        { h: -1, v: -1, nome: "canto de cima à esquerda" }, { h: 0, v: -1, nome: "borda de cima" }, { h: 1, v: -1, nome: "canto de cima à direita" },
+        { h: -1, v: 0, nome: "borda da esquerda" }, { h: 1, v: 0, nome: "borda da direita" },
+        { h: -1, v: 1, nome: "canto de baixo à esquerda" }, { h: 0, v: 1, nome: "borda de baixo" }, { h: 1, v: 1, nome: "canto de baixo à direita" }
+    ]: Rectangle {
+        property <float> cx: a.h < 0 ? root.x0 : a.h > 0 ? root.x1 : (root.x0 + root.x1) / 2;
+        property <float> cy: a.v < 0 ? root.y0 : a.v > 0 ? root.y1 : (root.y0 + root.y1) / 2;
+        width: 24px; height: 24px;
+        x: self.cx * root.width - 12px;
+        y: self.cy * root.height - 12px;
+        Rectangle {
+            width: q.has-hover || q.pressed ? 14px : 12px; height: self.width;
+            border-radius: 3px;
+            background: Mk.accent;
+            border-width: 2px;
+            border-color: Mk.on-accent;
+        }
+        q := TouchArea {
+            mouse-cursor: a.h == 0 ? ns-resize : a.v == 0 ? ew-resize : a.h == a.v ? nwse-resize : nesw-resize;
+            pointer-event(e) => { if e.kind == PointerEventKind.down { f.focus(); } }
+            // A alça anda junto com o mouse: a cada passo só falta a diferença.
+            moved => { if self.pressed { root.estica(a.h, a.v, (self.mouse-x - self.pressed-x) / root.width, (self.mouse-y - self.pressed-y) / root.height); } }
+        }
+    }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.modifiers.alt { return reject; }
+            if e.text != Key.LeftArrow && e.text != Key.RightArrow && e.text != Key.UpArrow && e.text != Key.DownArrow { return reject; }
+            f.anda(e.text == Key.LeftArrow ? -1 : e.text == Key.RightArrow ? 1 : 0, e.text == Key.UpArrow ? -1 : e.text == Key.DownArrow ? 1 : 0, e.modifiers.control ? 1 : 5, e.modifiers.shift);
+            accept
+        }
+        function anda(h: int, v: int, mm: float, tamanho: bool) {
+            if tamanho { root.estica(1, 1, h * mm / root.mm-w, v * mm / root.mm-h); }
+            else { root.leva(root.x0 + h * mm / root.mm-w, root.y0 + v * mm / root.mm-h, root.x1 - root.x0, root.y1 - root.y0); }
+        }
+    }
+}

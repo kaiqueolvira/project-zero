@@ -1,0 +1,11 @@
+# Builds de debug enxutos: a pasta target passava de 90 GB em poucos dias.
+# Panics continuam mostrando arquivo e linha; para depurar com variaveis, use CARGO_PROFILE_DEV_DEBUG=full.
+# O cache incremental cresce sem limite; para religar, use CARGO_INCREMENTAL=1.
+[build]
+incremental = false
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

@@ -1,0 +1,107 @@
+import { Mk, MkPaleta, MkTom, MkToast, MkJanela, MkPainel, MkBarraStatus, MkNota, MkTema, MkProgresso, MkCarregando, Ph } from "mk.slint";
+import { Est, MiniUi } from "est.slint";
+import { Botao, Segmento } from "pecas.slint";
+import { Ajustes } from "ajustes.slint";
+import { Previa, Paginas } from "paginas.slint";
+import { Dialogos } from "dialogos.slint";
+export { Mk, MkPaleta, MkTom, Est, MiniUi }
+
+component Topo inherits HorizontalLayout {
+    in property <bool> larga;
+    spacing: 6px;
+    property <string> t-paginas: Est.minis.length > 0 ? "Páginas " + Est.minis.length : "Páginas";
+    if root.larga: Segmento {
+        max-width: 340px;
+        opcoes: [{ icone: Ph.scan, texto: "Prévia" }, { icone: Ph.files, texto: root.t-paginas }];
+        atual: Est.vista == 3 ? -1 : Est.vista == 1 ? 1 : 0;
+        escolhido(i) => { Est.vista = i; }
+    }
+    if !root.larga: Segmento {
+        opcoes: [{ icone: "", texto: "Ajustes" }, { icone: "", texto: "Prévia" }, { icone: "", texto: root.t-paginas }];
+        atual: Est.vista == 3 ? -1 : Est.vista == 2 ? 0 : Est.vista + 1;
+        escolhido(i) => { Est.vista = i == 0 ? 2 : i - 1; }
+    }
+    if root.larga: Rectangle { horizontal-stretch: 1; }
+    Botao { icone: Ph.palette; dica: "Tema"; ligado: Est.vista == 3; clicked => { Est.vista = Est.vista == 3 ? 1 : 3; } }
+}
+
+component Acoes inherits HorizontalLayout {
+    padding: 6px;
+    padding-top: 0px;
+    spacing: 8px;
+    if Est.ocupado == 0: Botao { tipo: "pri"; icone: Ph.scan; texto: "Digitalizar"; enabled: Est.fase == 3; clicked => { Est.comando("digitalizar"); } }
+    if Est.ocupado == 0: Botao { tipo: "sec"; icone: Ph.eye; texto: "Prévia"; enabled: Est.fase == 3 && Est.mesa; clicked => { Est.comando("previa"); } }
+    if Est.ocupado == 0: Rectangle { horizontal-stretch: 1; }
+    if Est.ocupado == 0: Botao { tipo: "sec"; icone: Ph.floppy-disk; texto: "Salvar"; enabled: Est.minis.length > 0; clicked => { Est.comando("salvar"); } }
+    if Est.ocupado != 0: VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        spacing: 4px;
+        HorizontalLayout {
+            spacing: 8px;
+            MkCarregando { tamanho: 14px; horizontal-stretch: 0; }
+            Text { text: Est.cancelando ? "Cancelando…" : Est.o-texto; font-family: Mk.sans; font-size: 14px; color: Mk.ink; overflow: elide; horizontal-stretch: 1; accessible-live-region: polite; }
+        }
+        MkProgresso { simples: true; valor: Est.o-parte; }
+    }
+    if Est.ocupado != 0: Botao { tipo: "sec"; icone: Ph.x; texto: "Cancelar"; enabled: !Est.cancelando; clicked => { Est.comando("cancelar"); } }
+}
+
+export component App inherits Window {
+    title: "Scanner";
+    icon: @image-url("../../../assets/icons/scanner.png");
+    preferred-width: 980px;
+    preferred-height: 700px;
+    min-width: 400px;
+    min-height: 420px;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: Mk.base;
+    forward-focus: teclas;
+    property <int> vf: Est.vez-foco;
+    changed vf => { teclas.focus(); }
+    property <bool> larga: self.width >= 720px;
+    // Na janela larga os ajustes já estão do lado.
+    changed larga => { if root.larga && Est.vista == 2 { Est.vista = 0; } }
+
+    teclas := FocusScope {
+        key-pressed(e) => { Est.tecla(e.text, e.modifiers.shift, e.modifiers.control, e.modifiers.alt) ? accept : reject }
+        MkJanela {
+            VerticalLayout {
+                HorizontalLayout {
+                    vertical-stretch: 1;
+                    padding: 6px;
+                    spacing: 6px;
+                    if root.larga && Est.vista != 3: Ajustes { width: 272px; }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 6px;
+                        Topo { larga: root.larga; }
+                        if Est.n-titulo != "": MkNota { tipo: Est.n-tipo; titulo: Est.n-titulo; texto: Est.n-texto; fechar: true; fechado => { Est.comando("fechar-nota"); } }
+                        if Est.n-titulo != "" && Est.n-acao != "": HorizontalLayout { alignment: start; Botao { tipo: "sec"; tamanho: "p"; icone: Ph.folder-open; texto: Est.n-acao; clicked => { Est.comando("acao-nota"); } } }
+                        MkPainel {
+                            vertical-stretch: 1;
+                            clip: true;
+                            if Est.vista == 0 || (Est.vista == 2 && root.larga): Previa { width: 100%; height: 100%; }
+                            if Est.vista == 1: Paginas { width: 100%; height: 100%; }
+                            if Est.vista == 2 && !root.larga: Ajustes { width: 100%; height: 100%; }
+                            if Est.vista == 3: MkTema { width: 100%; height: 100%; }
+                        }
+                    }
+                }
+                Acoes { }
+                MkBarraStatus {
+                    modo: Est.ocupado == 1 ? "DIGITALIZANDO" : Est.ocupado == 2 ? "PRÉVIA" : Est.ocupado == 3 ? "SALVANDO" : "SCANNER";
+                    contexto: Est.minis.length > 0 ? Est.p-info : Est.aparelhos.length > 0 ? Est.aparelhos[Est.aparelho] : "Nenhum scanner";
+                }
+            }
+        }
+    }
+    Dialogos { }
+    MkToast {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - 96px;
+        visivel: Est.t-ver;
+        icone: Est.t-icone;
+        titulo: Est.t-titulo;
+    }
+}

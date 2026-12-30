@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="Ferramenta de captura">
+<defs><linearGradient id="crop" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0" stop-color="#A4A7FC"/><stop offset="1" stop-color="#6857DA"/></linearGradient></defs>
+<path d="M42 91V68Q42 42 68 42H91 M165 42H188Q214 42 214 68V91 M214 165V188Q214 214 188 214H165 M91 214H68Q42 214 42 188V165" fill="none" stroke="url(#crop)" stroke-width="23" stroke-linecap="round" stroke-linejoin="round"/><path d="M107 99L171 126L140 137L128 168Z" fill="#7865E4" />
+</svg>

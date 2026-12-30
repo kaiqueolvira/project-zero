@@ -1,0 +1,29 @@
+[package]
+name = "bloco-de-notas"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+fluent.workspace = true
+slint.workspace = true
+rfd.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+arboard.workspace = true
+chrono.workspace = true
+encoding_rs = "0.8"
+# O mesmo motor de texto do Slint (versão presa à dele): mede o editor igual ao que é desenhado.
+i-slint-core = "=1.19.1"
+pulldown-cmark = { version = "0.13", default-features = false }
+unicode-segmentation = "1"
+raw-window-handle = "0.6"
+windows = { workspace = true, features = [
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_Xps",
+    "Win32_UI_Controls_Dialogs",
+] }
+
+[build-dependencies]
+build-support.workspace = true

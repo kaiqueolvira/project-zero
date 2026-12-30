@@ -1,0 +1,360 @@
+import { Mk, MkPaleta, MkTom, MkTema, MkOpcao, MkJanela, MkPainel, MkBotao, MkSegmento, MkCampo, MkSelecao, MkSwitch, MkRolagem, MkBarraStatus, MkIcone, MkMono, MkToast, MkCarregando, MkDialogo, MkEtiqueta, Ph } from "mk.slint";
+export { Mk, MkPaleta, MkTom }
+
+export struct Noticia { titulo: string, resumo: string, site: string, quando: string, lida: bool, salva: bool, tem-link: bool }
+export struct ItemMenu { icone: string, nome: string, conta: string, titulo: bool }
+export struct SiteV { nome: string, detalhe: string, erro: string, ligado: bool, grupo: string }
+
+// Ícones que o Rust põe no menu.
+export global Glifos {
+    out property <string> todas: Ph.newspaper;
+    out property <string> salvas: Ph.bookmark-simple;
+    out property <string> categoria: Ph.tag;
+    out property <string> site: Ph.rss;
+}
+
+component Linha inherits Rectangle {
+    in property <Noticia> n;
+    in property <bool> marcada;
+    in property <float> letra: 1;
+    callback clicado();
+    callback abrir();
+    height: v.preferred-height;
+    border-radius: Mk.r-s;
+    background: marcada ? Mk.accent.with-alpha(0.18) : t.has-hover ? Mk.ink.with-alpha(0.07) : transparent;
+    accessible-role: list-item;
+    accessible-label: (n.lida ? "" : "Não lida. ") + n.titulo + ", " + n.site + ", " + n.quando;
+    accessible-checked: marcada;
+    accessible-action-default => { root.clicado(); }
+    t := TouchArea { clicked => { root.clicado(); } double-clicked => { root.abrir(); } }
+    v := HorizontalLayout {
+        padding: 10px; padding-left: 8px; spacing: 8px;
+        VerticalLayout {
+            width: 8px; padding-top: 7px; alignment: start;
+            Rectangle { width: 8px; height: 8px; border-radius: 4px; background: root.n.lida ? transparent : Mk.accent; }
+        }
+        VerticalLayout {
+            spacing: 4px; horizontal-stretch: 1; alignment: start;
+            Text { text: root.n.titulo; font-family: Mk.sans; font-size: 15px * root.letra; font-weight: root.n.lida ? 400 : 700; color: root.n.lida ? Mk.mute : Mk.ink; wrap: word-wrap; }
+            HorizontalLayout {
+                spacing: 6px;
+                Text { text: root.n.site + " · " + root.n.quando; font-family: Mk.sans; font-size: 12px; color: Mk.mute; overflow: elide; horizontal-stretch: 1; }
+                if root.n.salva: MkIcone { nome: Ph.bookmark-simple; peso: 2; font-size: 14px; width: 14px; color: Mk.accent; }
+            }
+        }
+    }
+}
+
+component ItemLado inherits Rectangle {
+    in property <ItemMenu> f;
+    in property <bool> marcado;
+    callback clicado();
+    height: 42px;
+    border-radius: Mk.r-s;
+    background: marcado ? Mk.accent.with-alpha(0.18) : t.has-hover ? Mk.ink.with-alpha(0.07) : transparent;
+    border-width: foco.has-focus ? 2px : 0px;
+    border-color: Mk.ink;
+    accessible-role: list-item;
+    accessible-label: f.nome + (f.conta != "" ? ", " + f.conta : "");
+    accessible-checked: marcado;
+    accessible-action-default => { root.clicado(); }
+    forward-focus: foco;
+    foco := FocusScope { focus-on-click: false; key-pressed(e) => { if e.text == Key.Return || e.text == " " { root.clicado(); return accept; } reject } }
+    t := TouchArea { clicked => { root.clicado(); } }
+    HorizontalLayout {
+        padding-left: 10px; padding-right: 14px; spacing: 10px;
+        MkIcone { nome: root.f.icone; peso: root.marcado ? 2 : 0; font-size: 19px; width: 20px; vertical-alignment: center; }
+        Text { text: root.f.nome; font-family: Mk.sans; font-size: 15px; font-weight: root.marcado ? 700 : 400; color: Mk.ink; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; min-width: 0px; }
+        if root.f.conta != "": Text { text: root.f.conta; font-family: Mk.mono; font-size: 13px; color: Mk.mute; vertical-alignment: center; }
+    }
+}
+
+component Menu inherits MkRolagem {
+    in property <[ItemMenu]> filtros;
+    in property <int> atual;
+    callback escolher(int);
+    VerticalLayout {
+        width: root.width; alignment: start; spacing: 2px;
+        for f[i] in root.filtros: VerticalLayout {
+            if f.titulo: Text { text: f.nome; font-family: Mk.sans; font-size: 13px; color: Mk.mute; height: 30px; vertical-alignment: bottom; }
+            if !f.titulo: ItemLado { f: f; marcado: i == root.atual; clicado => { root.escolher(i); } }
+        }
+    }
+}
+
+component Leitura inherits MkRolagem {
+    in property <Noticia> n;
+    in property <bool> tem;
+    in property <float> letra: 1;
+    callback abrir();
+    callback copiar();
+    callback salvar();
+    callback lida();
+    VerticalLayout {
+        width: root.width; padding: 18px; spacing: 14px; alignment: start;
+        if !root.tem: VerticalLayout {
+            padding-top: 80px; spacing: 12px;
+            MkIcone { nome: Ph.newspaper; font-size: 56px; color: Mk.mute; horizontal-alignment: center; }
+            Text { text: "Escolha uma notícia"; font-family: Mk.sans; font-size: 16px; color: Mk.mute; horizontal-alignment: center; }
+        }
+        if root.tem: Text { text: root.n.site + " · " + root.n.quando; font-family: Mk.sans; font-size: 14px; color: Mk.mute; wrap: word-wrap; }
+        if root.tem: Text { text: root.n.titulo; font-family: Mk.sans; font-size: 24px * root.letra; font-weight: 700; color: Mk.ink; wrap: word-wrap; accessible-role: text; accessible-label: self.text; }
+        if root.tem: HorizontalLayout {
+            spacing: 6px; alignment: start;
+            MkBotao { tipo: "pri"; icone: Ph.arrow-square-out; texto: "Ler no site"; dica: "Abre no navegador"; enabled: root.n.tem-link; clicked => { root.abrir(); } }
+            MkBotao { icone: Ph.bookmark-simple; ligado: root.n.salva; dica: root.n.salva ? "Tirar das salvas" : "Salvar"; clicked => { root.salvar(); } }
+            MkBotao { icone: root.n.lida ? Ph.envelope : Ph.envelope-open; dica: root.n.lida ? "Marcar como não lida" : "Marcar como lida"; clicked => { root.lida(); } }
+            MkBotao { icone: Ph.copy; dica: "Copiar endereço"; enabled: root.n.tem-link; clicked => { root.copiar(); } }
+        }
+        if root.tem: Text { text: root.n.resumo != "" ? root.n.resumo : "O site não mandou resumo desta notícia."; font-family: Mk.sans; font-size: 16px * root.letra; color: root.n.resumo != "" ? Mk.ink : Mk.mute; wrap: word-wrap; accessible-role: text; accessible-label: self.text; }
+        if root.tem: Text { text: "Este é o resumo que o próprio site publica. O texto completo e as imagens ficam no site."; font-family: Mk.sans; font-size: 13px; color: Mk.mute; wrap: word-wrap; }
+    }
+}
+
+component Sites inherits VerticalLayout {
+    in property <[SiteV]> sites;
+    in property <[string]> categorias;
+    in-out property <string> novo-url;
+    in-out property <string> novo-nome;
+    in-out property <int> nova-cat;
+    in property <string> erro;
+    in property <bool> conferindo;
+    in property <bool> larga;
+    callback juntar();
+    callback ligar(int, bool);
+    callback tirar(int);
+    callback importar();
+    callback exportar();
+    callback restaurar();
+    padding: 14px; spacing: 12px;
+    HorizontalLayout {
+        spacing: 8px;
+        MkCampo { horizontal-stretch: 2; icone: Ph.rss; dica-vazio: "https://… endereço do feed"; texto <=> root.novo-url; aceito => { root.juntar(); } }
+        if root.larga: MkCampo { horizontal-stretch: 1; dica-vazio: "Nome (opcional)"; texto <=> root.novo-nome; aceito => { root.juntar(); } }
+        if root.larga: MkSelecao { width: 180px; opcoes: root.categorias; atual <=> root.nova-cat; }
+        VerticalLayout { alignment: center; MkBotao { tipo: "pri"; icone: Ph.plus; texto: root.conferindo ? "Conferindo…" : "Adicionar"; enabled: root.novo-url != "" && !root.conferindo; clicked => { root.juntar(); } } }
+    }
+    if root.erro != "": Text { text: root.erro; font-family: Mk.sans; font-size: 14px; color: Mk.err-ink; wrap: word-wrap; }
+    HorizontalLayout {
+        spacing: 6px; alignment: start;
+        MkBotao { tipo: "gh"; icone: Ph.download-simple; texto: root.larga ? "Importar OPML" : ""; dica: "Importar lista OPML"; clicked => { root.importar(); } }
+        MkBotao { tipo: "gh"; icone: Ph.export; texto: root.larga ? "Exportar OPML" : ""; dica: "Exportar lista OPML"; clicked => { root.exportar(); } }
+        MkBotao { tipo: "gh"; icone: Ph.arrow-counter-clockwise; texto: root.larga ? "Trazer de volta os sugeridos" : ""; dica: "Trazer de volta os sites sugeridos"; clicked => { root.restaurar(); } }
+    }
+    MkRolagem {
+        vertical-stretch: 1;
+        VerticalLayout {
+            width: parent.width; alignment: start; spacing: 2px;
+            for s[i] in root.sites: VerticalLayout {
+                if s.grupo != "": Text { text: s.grupo; font-family: Mk.sans; font-size: 13px; font-weight: 600; color: Mk.mute; height: 34px; vertical-alignment: bottom; }
+                HorizontalLayout {
+                    height: 54px; padding-right: 8px; spacing: 10px;
+                    VerticalLayout { width: 50px; alignment: center; MkSwitch { width: 50px; ligado: s.ligado; texto: ""; accessible-label: s.nome; mudou(v) => { root.ligar(i, v); } } }
+                    VerticalLayout {
+                        alignment: center; horizontal-stretch: 1;
+                        Text { text: s.nome; font-family: Mk.sans; font-size: 15px; font-weight: 500; color: s.ligado ? Mk.ink : Mk.mute; overflow: elide; }
+                        Text { text: s.erro != "" ? s.erro : s.detalhe; font-family: Mk.sans; font-size: 12px; color: s.erro != "" ? Mk.err-ink : Mk.mute; overflow: elide; }
+                    }
+                    VerticalLayout { alignment: center; MkBotao { tipo: "gh"; icone: Ph.trash; dica: "Tirar " + s.nome; clicked => { root.tirar(i); } } }
+                }
+            }
+        }
+    }
+}
+
+export component App inherits Window {
+    title: "Notícias";
+    icon: @image-url("../../../assets/icons/noticias.png");
+    preferred-width: 1180px;
+    preferred-height: 760px;
+    min-width: 380px;
+    min-height: 480px;
+    default-font-family: Mk.sans; // mk-ok: token da Ubuntu Sans
+    background: Mk.base;
+    forward-focus: teclas; // os atalhos valem desde a abertura
+
+    in-out property <int> pagina; // 0 notícias, 1 sites, 2 tema
+    in property <[ItemMenu]> filtros;
+    in property <int> filtro;
+    in-out property <string> busca;
+    in-out property <int> quais; // 0 todas, 1 não lidas
+    in property <[Noticia]> noticias;
+    in property <int> escolhida: -1;
+    in property <bool> tem;
+    in property <Noticia> aberta;
+    in property <string> onde;
+    in property <string> vazio;
+    in property <bool> baixando;
+    in property <bool> primeira;
+    in property <string> estado;
+    in property <string> problema;
+    in property <string> fim;
+    in property <bool> tem-mais;
+    in property <float> letra: 1;
+    in property <[SiteV]> sites;
+    in property <[string]> categorias;
+    in-out property <string> novo-url;
+    in-out property <string> novo-nome;
+    in-out property <int> nova-cat;
+    in property <string> erro-site;
+    in property <bool> conferindo;
+    in property <string> aviso;
+    in property <string> aviso-detalhe;
+    in property <bool> aviso-erro;
+    in property <bool> aviso-visivel;
+    property <bool> larga: self.width >= 1000px;
+    property <bool> media: self.width >= 720px;
+    property <bool> menu;
+    in-out property <bool> lendo; // janela estreita: a notícia cobre a lista
+    property <int> tirando: -1;
+    property <bool> tudo-lido;
+
+    callback escolher-filtro(int);
+    callback filtrar();
+    callback escolher(int);
+    callback andar(int);
+    callback mais();
+    callback abrir();
+    callback copiar();
+    callback salvar();
+    callback marcar-lida();
+    callback marcar-todas();
+    callback atualizar();
+    callback mudar-letra(int);
+    callback juntar-site();
+    callback ligar-site(int, bool);
+    callback tirar-site(int);
+    callback importar();
+    callback exportar();
+    callback restaurar();
+
+    changed larga => { root.menu = false; }
+    public function topo() { rl.viewport-y = 0; }
+
+    teclas := FocusScope {
+        capture-key-pressed(e) => {
+            if e.modifiers.alt { return reject; }
+            if e.text == Key.F5 || (e.modifiers.control && (e.text == "r" || e.text == "R")) { root.atualizar(); return accept; }
+            if e.modifiers.control && (e.text == "f" || e.text == "F") { root.pagina = 0; root.lendo = false; campo.focar(); campo.selecionar-tudo(); return accept; }
+            if e.modifiers.control && (e.text == "s" || e.text == "S") && root.pagina == 0 && root.tem { root.salvar(); return accept; }
+            if e.modifiers.control && (e.text == "+" || e.text == "=") { root.mudar-letra(10); return accept; }
+            if e.modifiers.control && e.text == "-" { root.mudar-letra(-10); return accept; }
+            if e.modifiers.control && e.text == "0" { root.mudar-letra(0); return accept; }
+            if e.text == Key.Escape {
+                if root.menu { root.menu = false; return accept; }
+                if root.pagina != 0 { root.pagina = 0; teclas.focus(); return accept; }
+                if root.lendo { root.lendo = false; return accept; }
+                if root.busca != "" { root.busca = ""; root.filtrar(); teclas.focus(); return accept; }
+            }
+            reject
+        }
+        key-pressed(e) => {
+            if root.pagina != 0 || e.modifiers.control || e.modifiers.alt || e.modifiers.meta { return reject; }
+            if e.text == Key.DownArrow || e.text == "j" { root.andar(1); return accept; }
+            if e.text == Key.UpArrow || e.text == "k" { root.andar(-1); return accept; }
+            if e.text == Key.Return && root.tem { root.abrir(); return accept; }
+            if e.text == "m" && root.tem { root.marcar-lida(); return accept; }
+            reject
+        }
+        MkJanela {
+            VerticalLayout {
+                HorizontalLayout {
+                    vertical-stretch: 1; padding: 6px; spacing: 6px;
+                    if root.larga && root.pagina == 0: MkPainel {
+                        width: 230px;
+                        VerticalLayout { padding: 8px; Menu { filtros: root.filtros; atual: root.filtro; escolher(i) => { root.escolher-filtro(i); } } }
+                    }
+                    MkPainel {
+                        horizontal-stretch: 1; clip: true;
+                        if root.pagina == 2: VerticalLayout {
+                            HorizontalLayout { padding: 8px; alignment: start; MkBotao { tipo: "gh"; icone: Ph.arrow-left; texto: "Voltar"; clicked => { root.pagina = 0; } } }
+                            MkTema { vertical-stretch: 1; }
+                        }
+                        if root.pagina == 1: VerticalLayout {
+                            HorizontalLayout { padding: 8px; padding-bottom: 0px; spacing: 6px; alignment: start; MkBotao { tipo: "gh"; icone: Ph.arrow-left; texto: "Voltar"; clicked => { root.pagina = 0; } } Text { text: "Sites"; font-family: Mk.sans; font-size: 18px; font-weight: 700; color: Mk.ink; vertical-alignment: center; } }
+                            Sites {
+                                vertical-stretch: 1; larga: root.width >= 860px;
+                                sites: root.sites; categorias: root.categorias; novo-url <=> root.novo-url; novo-nome <=> root.novo-nome; nova-cat <=> root.nova-cat; erro: root.erro-site; conferindo: root.conferindo;
+                                juntar => { root.juntar-site(); } ligar(i, v) => { root.ligar-site(i, v); } tirar(i) => { root.tirando = i; }
+                                importar => { root.importar(); } exportar => { root.exportar(); } restaurar => { root.restaurar(); }
+                            }
+                        }
+                        VerticalLayout {
+                            visible: root.pagina == 0;
+                            padding: 10px; spacing: 8px;
+                            HorizontalLayout {
+                                spacing: 6px;
+                                if !root.larga: VerticalLayout { alignment: center; MkBotao { icone: Ph.list; dica: "Categorias"; clicked => { root.menu = !root.menu; } } }
+                                campo := MkCampo { horizontal-stretch: 1; icone: Ph.magnifying-glass; dica-vazio: "Procurar nas notícias"; texto <=> root.busca; editado => { root.filtrar(); } aceito => { root.filtrar(); teclas.focus(); } }
+                                VerticalLayout { alignment: center; width: 36px; if root.baixando: MkCarregando { } if !root.baixando: MkBotao { tipo: "gh"; icone: Ph.arrow-clockwise; dica: "Atualizar"; clicked => { root.atualizar(); } } }
+                                VerticalLayout { alignment: center; MkBotao { tipo: "gh"; icone: Ph.rss; dica: "Sites"; clicked => { root.pagina = 1; } } }
+                                VerticalLayout { alignment: center; MkBotao { tipo: "gh"; icone: Ph.palette; dica: "Tema"; clicked => { root.pagina = 2; } } }
+                            }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Text { text: root.onde; font-family: Mk.sans; font-size: 18px; font-weight: 700; color: Mk.ink; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                                MkSegmento { width: 210px; opcoes: [{ icone: "", texto: "Todas" }, { icone: "", texto: "Não lidas" }]; atual <=> root.quais; escolhido => { root.filtrar(); } }
+                                MkBotao { tipo: "gh"; icone: Ph.checks; dica: "Marcar todas desta lista como lidas"; enabled: root.noticias.length > 0; clicked => { root.tudo-lido = true; } }
+                            }
+                            if root.problema != "": HorizontalLayout { spacing: 8px; MkIcone { nome: Ph.warning-circle; font-size: 18px; width: 18px; color: Mk.warn-ink; } Text { text: root.problema; font-family: Mk.sans; font-size: 13px; color: Mk.warn-ink; wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center; } }
+                            Rectangle {
+                                vertical-stretch: 1; clip: true;
+                                rl := MkRolagem {
+                                    VerticalLayout {
+                                        width: rl.width; alignment: start; spacing: 2px;
+                                        for n[i] in root.noticias: Linha { n: n; letra: root.letra; marcada: i == root.escolhida; clicado => { root.escolher(i); root.lendo = true; teclas.focus(); } abrir => { root.escolher(i); root.abrir(); } }
+                                        if root.tem-mais: HorizontalLayout { alignment: center; padding: 10px; MkBotao { icone: Ph.caret-down; texto: "Mostrar mais"; clicked => { root.mais(); } } }
+                                    }
+                                }
+                                if root.vazio != "": VerticalLayout {
+                                    alignment: center; padding: 20px;
+                                    spacing: 12px;
+                                    Text { text: root.vazio; font-family: Mk.sans; font-size: 16px; color: Mk.mute; horizontal-alignment: center; wrap: word-wrap; }
+                                    if root.primeira: HorizontalLayout {
+                                        alignment: center; spacing: 8px;
+                                        MkBotao { tipo: "pri"; icone: Ph.download-simple; texto: "Baixar notícias"; clicked => { root.atualizar(); } }
+                                        MkBotao { icone: Ph.rss; texto: "Escolher sites"; clicked => { root.pagina = 1; } }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if root.media && root.pagina == 0: MkPainel {
+                        width: root.larga ? (root.width - 254px) * 0.52 : (root.width - 20px) * 0.5;
+                        Leitura { width: parent.width; height: parent.height; n: root.aberta; tem: root.tem; letra: root.letra; abrir => { root.abrir(); } copiar => { root.copiar(); } salvar => { root.salvar(); } lida => { root.marcar-lida(); } }
+                    }
+                }
+                MkBarraStatus { modo: root.baixando ? "BAIXANDO" : root.problema != "" ? "ATENÇÃO" : "NORMAL"; contexto: root.estado; fim: root.fim; }
+            }
+        }
+    }
+    if root.lendo && !root.media && root.pagina == 0: Rectangle {
+        x: 14px; y: 14px; width: root.width - 28px; height: root.height - 54px;
+        background: Mk.surf; border-radius: Mk.r-m;
+        TouchArea { }
+        VerticalLayout {
+            HorizontalLayout { padding: 8px; alignment: start; MkBotao { tipo: "gh"; icone: Ph.arrow-left; texto: "Voltar"; clicked => { root.lendo = false; teclas.focus(); } } }
+            Leitura { vertical-stretch: 1; n: root.aberta; tem: root.tem; letra: root.letra; abrir => { root.abrir(); } copiar => { root.copiar(); } salvar => { root.salvar(); } lida => { root.marcar-lida(); } }
+        }
+    }
+    if root.menu && root.pagina == 0: TouchArea { clicked => { root.menu = false; } }
+    if root.menu && root.pagina == 0: Rectangle {
+        x: 14px; y: 66px; width: min(280px, root.width - 28px); height: root.height - 110px;
+        background: Mk.surf; border-radius: Mk.r-m; border-width: 1px; border-color: Mk.line;
+        TouchArea { }
+        VerticalLayout { padding: 8px; Menu { filtros: root.filtros; atual: root.filtro; escolher(i) => { root.menu = false; root.escolher-filtro(i); } } }
+    }
+    MkDialogo {
+        aberto: root.tirando >= 0;
+        titulo: "Tirar este site?"; texto: root.tirando >= 0 && root.tirando < root.sites.length ? root.sites[root.tirando].nome + " sai da lista e as notícias dele também. As salvas ficam." : "";
+        confirmar: "Tirar"; perigo: true;
+        confirmado => { root.tirar-site(root.tirando); root.tirando = -1; } cancelado => { root.tirando = -1; } fechou => { teclas.focus(); }
+    }
+    MkDialogo {
+        aberto: root.tudo-lido;
+        titulo: "Marcar todas como lidas?"; texto: "Vale para todas as notícias da lista " + root.onde + (root.busca != "" ? ", com esta busca." : ".");
+        confirmar: "Marcar";
+        confirmado => { root.tudo-lido = false; root.marcar-todas(); } cancelado => { root.tudo-lido = false; } fechou => { teclas.focus(); }
+    }
+    MkToast { x: (root.width - self.width) / 2; y: root.height - self.height - 44px; visivel: root.aviso-visivel; titulo: root.aviso; texto: root.aviso-detalhe; icone: root.aviso-erro ? Ph.warning-circle : Ph.check-circle; }
+}

@@ -1,0 +1,17 @@
+[package]
+name = "voz"
+description = "Reconhecimento de fala local (SAPI/OneCore) e captura de audio, sem rede."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+windows.workspace = true
+# Só para implementar o IStream do reconhecedor (`#[implement]` gera código que a cita pelo nome).
+windows-core = "0.61"
+# Fala livre em português: whisper.cpp 1.8.3 (MIT), só CPU, compilado junto. Sem as features de log.
+whisper-rs = { version = "0.16.0", default-features = false }
+
+[dev-dependencies]
+serde.workspace = true

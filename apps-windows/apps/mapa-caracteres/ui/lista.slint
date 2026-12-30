@@ -1,0 +1,83 @@
+// Listas longas: só existem na tela as linhas que aparecem. O Rust manda a janela visível.
+import { Mk } from "mk.slint";
+
+// Barra de rolagem por linhas.
+export component Barra inherits Rectangle {
+    in property <int> total;
+    in property <int> visiveis;
+    in-out property <int> topo;
+    callback mudou();
+    property <int> sobra: max(0, root.total - root.visiveis);
+    property <length> puxador: max(24px, root.height * min(1, root.visiveis / max(1, root.total)));
+    width: 10px;
+    visible: sobra > 0;
+    Rectangle {
+        x: 2px; width: 6px; height: root.puxador;
+        y: root.sobra > 0 ? (root.height - root.puxador) * (root.topo / root.sobra) : 0px;
+        border-radius: 3px;
+        background: Mk.ink.with-alpha(t.has-hover || t.pressed ? 0.5 : 0.28);
+    }
+    t := TouchArea {
+        function ir() {
+            root.topo = round(clamp((self.mouse-y - root.puxador / 2) / max(1px, root.height - root.puxador), 0, 1) * root.sobra);
+            root.mudou();
+        }
+        clicked => { self.ir(); }
+        moved => { if self.pressed { self.ir(); } }
+    }
+}
+
+export struct Linha { texto: string, detalhe: string, marcada: bool, posicao: int }
+
+export component ListaLonga inherits Rectangle {
+    in property <[Linha]> linhas; // só as visíveis
+    in property <int> total;
+    in-out property <int> topo;
+    in property <string> rotulo;
+    out property <int> cabem: max(1, floor(self.height / 36px));
+    callback mudou();
+    callback escolheu(int);
+    callback andar(int);
+    clip: true;
+    changed cabem => { root.mudou(); }
+    forward-focus: f;
+    accessible-role: list;
+    accessible-label: root.rotulo;
+    f := FocusScope {
+        focus-on-click: true;
+        key-pressed(e) => {
+            if e.text == Key.DownArrow { root.andar(1); return accept; }
+            if e.text == Key.UpArrow { root.andar(-1); return accept; }
+            if e.text == Key.PageDown { root.andar(root.cabem); return accept; }
+            if e.text == Key.PageUp { root.andar(-root.cabem); return accept; }
+            if e.text == Key.Home { root.andar(-100000); return accept; }
+            if e.text == Key.End { root.andar(100000); return accept; }
+            reject
+        }
+    }
+    TouchArea {
+        scroll-event(e) => {
+            root.topo = clamp(root.topo + (e.delta-y > 0 ? -3 : 3), 0, max(0, root.total - root.cabem));
+            root.mudou();
+            accept
+        }
+    }
+    for l[i] in root.linhas: Rectangle {
+        x: 0; y: i * 36px; width: root.width - 12px; height: 34px;
+        accessible-role: list-item;
+        accessible-label: l.texto;
+        accessible-checked: l.marcada;
+        accessible-action-default => { root.escolheu(l.posicao); }
+        border-radius: Mk.r-s;
+        background: l.marcada ? Mk.accent.with-alpha(0.18) : tl.has-hover ? Mk.ink.with-alpha(0.07) : transparent;
+        border-width: l.marcada && f.has-focus ? 2px : 0px;
+        border-color: Mk.ink;
+        HorizontalLayout {
+            padding-left: 10px; padding-right: 8px; spacing: 8px;
+            Text { text: l.texto; font-family: Mk.sans; font-size: 14px; font-weight: l.marcada ? 700 : 400; color: Mk.ink; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+            if l.detalhe != "": Text { text: l.detalhe; font-family: Mk.mono; font-size: 12px; color: Mk.mute; vertical-alignment: center; }
+        }
+        tl := TouchArea { clicked => { root.escolheu(l.posicao); f.focus(); } }
+    }
+    Barra { x: root.width - 10px; height: root.height; total: root.total; visiveis: root.cabem; topo <=> root.topo; mudou => { root.mudou(); } }
+}

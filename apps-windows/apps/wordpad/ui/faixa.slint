@@ -1,0 +1,254 @@
+import { Mk, Ph, MkBotao, MkSegmento, MkOpcao, MkCampo, MkCheck, MkSlider, MkSelecao, MkVidro } from "mk.slint";
+import { Item, Lista, Sep, Combo, ListaFontes, ListaTamanhos, Cores } from "pecas.slint";
+
+component Grupo inherits HorizontalLayout { spacing: 4px; }
+
+// O formato onde está o cursor e as opções da tela.
+export global F {
+    in property <string> fonte;
+    in property <string> tamanho;
+    in property <bool> negrito;
+    in property <bool> italico;
+    in property <bool> sublinhado;
+    in property <bool> riscado;
+    in property <bool> sub;
+    in property <bool> sobre;
+    in property <color> cor: #000000; // mk-ok: tinta
+    in property <color> realce: transparent;
+    in property <int> alinha;
+    in property <bool> em-lista;
+    in property <bool> tem-sel;
+
+    in property <[string]> fontes;
+    in-out property <string> filtro;
+    in property <[color]> cores;
+    in property <[Item]> m-lista;
+    in property <[Item]> m-espaco;
+
+    in property <[string]> unidades;
+    in-out property <int> unidade-i;
+    in-out property <bool> ver-regua: true;
+    in-out property <bool> ver-barra: true;
+    in-out property <bool> papel-do-tema;
+    in-out property <int> quebra: 1;
+    in-out property <float> zoom: 100;
+
+    callback cmd(string);
+    callback poe-fonte(string);
+    callback filtra(string);
+    callback poe-tamanho(string);
+    callback poe-cor(string);
+    callback poe-realce(string);
+    pure callback texto-da-cor(color) -> string;
+    callback ajustes();
+    callback mudou-zoom(float);
+}
+
+component B inherits MkBotao { tamanho: "p"; }
+
+export component Faixa inherits Flickable {
+    in property <int> aba;
+    in property <length> janela;
+    content-width: max(self.width, root.aba == 0 ? inicio.preferred-width : exibir.preferred-width);
+    content-height: self.height;
+    changed aba => { self.content-x = 0; }
+
+    // Janela estreita: a roda do mouse leva ao resto da faixa.
+    TouchArea {
+        scroll-event(e) => {
+            if root.content-width <= root.width { return reject; }
+            root.content-x = max(root.width - root.content-width, min(0px, root.content-x + e.delta-y + e.delta-x));
+            accept
+        }
+    }
+
+    inicio := VerticalLayout {
+        visible: root.aba == 0;
+        padding: 8px;
+        spacing: 6px;
+        alignment: start;
+        HorizontalLayout {
+            alignment: start;
+            spacing: 6px;
+            Grupo {
+                B { icone: Ph.clipboard-text; texto: "Colar"; dica: "Ctrl+V"; clicked => { F.cmd("colar"); } }
+                B { icone: Ph.scissors; dica: "Recortar (Ctrl+X)"; enabled: F.tem-sel; clicked => { F.cmd("recortar"); } }
+                B { icone: Ph.copy; dica: "Copiar (Ctrl+C)"; enabled: F.tem-sel; clicked => { F.cmd("copiar"); } }
+            }
+            Sep { }
+            Grupo {
+                c-fonte := Combo { width: 180px; valor: F.fonte; dica: "Fonte"; clicked => { F.filtro = ""; F.filtra(""); p-fonte.show(); } }
+                c-tam := Combo { width: 66px; valor: F.tamanho; dica: "Tamanho"; clicked => { p-tam.show(); } }
+                B { icone: Ph.plus; dica: "Letra maior (Ctrl+Shift+>)"; clicked => { F.cmd("maior"); } }
+                B { icone: Ph.minus; dica: "Letra menor (Ctrl+Shift+<)"; clicked => { F.cmd("menor"); } }
+            }
+            Sep { }
+            Grupo {
+                B { icone: Ph.text-b; ligado: F.negrito; dica: "Negrito (Ctrl+B)"; clicked => { F.cmd("negrito"); } }
+                B { icone: Ph.text-italic; ligado: F.italico; dica: "Itálico (Ctrl+I)"; clicked => { F.cmd("italico"); } }
+                B { icone: Ph.text-underline; ligado: F.sublinhado; dica: "Sublinhado (Ctrl+U)"; clicked => { F.cmd("sublinhado"); } }
+                B { icone: Ph.text-strikethrough; ligado: F.riscado; dica: "Riscado"; clicked => { F.cmd("riscado"); } }
+                B { icone: Ph.text-subscript; ligado: F.sub; dica: "Subscrito (Ctrl+=)"; clicked => { F.cmd("sub"); } }
+                B { icone: Ph.text-superscript; ligado: F.sobre; dica: "Sobrescrito (Ctrl+Shift+=)"; clicked => { F.cmd("sobre"); } }
+            }
+            Sep { }
+            Grupo {
+                Rectangle {
+                    width: 30px;
+                    b-cor := B { icone: Ph.text-t; dica: "Cor da letra"; clicked => { p-cor.show(); } }
+                    Rectangle { y: 25px; x: 6px; width: 18px; height: 3px; border-radius: 1px; background: F.cor; }
+                }
+                Rectangle {
+                    width: 30px;
+                    b-rea := B { icone: Ph.highlighter; dica: "Realce"; clicked => { p-rea.show(); } }
+                    Rectangle { y: 25px; x: 6px; width: 18px; height: 3px; border-radius: 1px; background: F.realce; }
+                }
+                B { icone: Ph.eraser; dica: "Limpar formatação (Ctrl+Espaço)"; clicked => { F.cmd("limpar"); } }
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 6px;
+            Grupo {
+                B { icone: Ph.text-outdent; dica: "Diminuir recuo"; clicked => { F.cmd("recuo-"); } }
+                B { icone: Ph.text-indent; dica: "Aumentar recuo"; clicked => { F.cmd("recuo+"); } }
+                B { icone: Ph.list-bullets; ligado: F.em-lista; dica: "Lista (Ctrl+Shift+L)"; clicked => { F.cmd("lista"); } }
+                b-lis := B { icone: Ph.caret-down; dica: "Tipo de lista"; clicked => { p-lis.show(); } }
+                b-esp := B { icone: Ph.arrows-vertical; dica: "Espaço entre linhas"; clicked => { p-esp.show(); } }
+            }
+            Sep { }
+            Grupo {
+                B { icone: Ph.text-align-left; ligado: F.alinha == 0; dica: "À esquerda (Ctrl+L)"; clicked => { F.cmd("esquerda"); } }
+                B { icone: Ph.text-align-center; ligado: F.alinha == 1; dica: "No centro (Ctrl+E)"; clicked => { F.cmd("centro"); } }
+                B { icone: Ph.text-align-right; ligado: F.alinha == 2; dica: "À direita (Ctrl+R)"; clicked => { F.cmd("direita"); } }
+                B { icone: Ph.text-align-justify; ligado: F.alinha == 3; dica: "Justificar (Ctrl+J)"; clicked => { F.cmd("justo"); } }
+                B { icone: Ph.paragraph; dica: "Parágrafo"; clicked => { F.cmd("paragrafo"); } }
+            }
+            Sep { }
+            Grupo {
+                B { icone: Ph.image; texto: "Figura"; clicked => { F.cmd("figura"); } }
+                B { icone: Ph.calendar-blank; texto: "Data"; clicked => { F.cmd("data"); } }
+            }
+            Sep { }
+            Grupo {
+                B { icone: Ph.magnifying-glass; texto: "Localizar"; clicked => { F.cmd("localizar"); } }
+                B { icone: Ph.swap; texto: "Substituir"; clicked => { F.cmd("substituir"); } }
+                B { icone: Ph.selection-all; dica: "Selecionar tudo (Ctrl+A)"; clicked => { F.cmd("tudo"); } }
+            }
+        }
+    }
+
+    exibir := HorizontalLayout {
+        visible: root.aba == 1;
+        height: 60px;
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 14px;
+        alignment: start;
+        VerticalLayout { alignment: center; MkSlider { width: 140px; minimo: 10; maximo: 500; valor <=> F.zoom; mudou(v) => { F.mudou-zoom(v); } } }
+        VerticalLayout { alignment: center; B { texto: round(F.zoom) + "%"; dica: "Voltar a 100% (Ctrl+0)"; clicked => { F.cmd("zoom0"); } } }
+        VerticalLayout { alignment: center; MkCheck { texto: "Régua"; marcado <=> F.ver-regua; mudou => { F.ajustes(); } } }
+        VerticalLayout { alignment: center; MkCheck { texto: "Barra de status"; marcado <=> F.ver-barra; mudou => { F.ajustes(); } } }
+        VerticalLayout { alignment: center; MkCheck { texto: "Papel do tema"; marcado <=> F.papel-do-tema; mudou => { F.ajustes(); } } }
+        VerticalLayout { alignment: center; Text { text: "Quebra"; font-size: 14px; color: Mk.mute; } }
+        VerticalLayout { alignment: center; MkSegmento { opcoes: [{ icone: "", texto: "Sem" }, { icone: "", texto: "Régua" }, { icone: "", texto: "Janela" }]; atual <=> F.quebra; escolhido => { F.ajustes(); } } }
+        VerticalLayout { alignment: center; MkSelecao { width: 140px; opcoes: F.unidades; atual <=> F.unidade-i; escolhido => { F.ajustes(); } } }
+    }
+
+    p-fonte := PopupWindow {
+        x: c-fonte.absolute-position.x - root.absolute-position.x;
+        y: 42px; width: 290px; height: 400px;
+        close-policy: close-on-click-outside;
+        ListaFontes { fontes: F.fontes; atual: F.fonte; filtro <=> F.filtro; filtrar(t) => { F.filtra(t); } escolhido(f) => { p-fonte.close(); F.poe-fonte(f); } }
+    }
+    p-tam := PopupWindow {
+        x: c-tam.absolute-position.x - root.absolute-position.x;
+        y: 42px; width: 110px; height: 340px;
+        close-policy: close-on-click-outside;
+        ListaTamanhos { atual: F.tamanho; escolhido(t) => { p-tam.close(); F.poe-tamanho(t); } }
+    }
+    p-cor := PopupWindow {
+        x: min(b-cor.absolute-position.x, root.janela - 292px) - root.absolute-position.x;
+        y: 42px; width: 280px; height: cc.preferred-height;
+        close-policy: close-on-click-outside;
+        cc := Cores { nenhuma: "Automática"; cores: F.cores; texto-da-cor(c) => { F.texto-da-cor(c) } escolhida(c) => { p-cor.close(); F.poe-cor(c); } tirar => { p-cor.close(); F.poe-cor(""); } }
+    }
+    p-rea := PopupWindow {
+        x: min(b-rea.absolute-position.x, root.janela - 292px) - root.absolute-position.x;
+        y: 42px; width: 280px; height: cr.preferred-height;
+        close-policy: close-on-click-outside;
+        cr := Cores { nenhuma: "Sem realce"; cores: F.cores; texto-da-cor(c) => { F.texto-da-cor(c) } escolhida(c) => { p-rea.close(); F.poe-realce(c); } tirar => { p-rea.close(); F.poe-realce(""); } }
+    }
+    p-lis := PopupWindow {
+        x: b-lis.absolute-position.x - root.absolute-position.x;
+        y: 78px; width: 240px; height: ll.preferred-height;
+        close-policy: close-on-click-outside;
+        ll := Lista { itens: F.m-lista; escolhido(c) => { p-lis.close(); F.cmd(c); } }
+    }
+    p-esp := PopupWindow {
+        x: b-esp.absolute-position.x - root.absolute-position.x;
+        y: 78px; width: 260px; height: le.preferred-height;
+        close-policy: close-on-click-outside;
+        le := Lista { itens: F.m-espaco; escolhido(c) => { p-esp.close(); F.cmd(c); } }
+    }
+}
+
+export component Localizar inherits Rectangle {
+    in-out property <string> busca;
+    in-out property <string> troca;
+    in-out property <bool> caso;
+    in-out property <bool> inteira;
+    in property <bool> trocar;
+    // Sobe a cada Tab no primeiro campo: leva ao segundo.
+    property <int> ida;
+    in property <string> recado;
+    public function focar() { b.focar(); b.selecionar-tudo(); }
+    height: v.preferred-height;
+    MkVidro { espessura: 2; raio: Mk.r-l; }
+    TouchArea { }
+    v := VerticalLayout {
+        padding: 6px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 4px;
+            FocusScope {
+                horizontal-stretch: 1;
+                focus-on-click: false;
+                capture-key-pressed(e) => {
+                    if e.text == Key.Escape { F.cmd("fecha-busca"); return accept; }
+                    if e.text == Key.Return && e.modifiers.shift { F.cmd("anterior"); return accept; }
+                    if e.text == Key.Tab && root.trocar { root.ida += 1; return accept; }
+                    reject
+                }
+                b := MkCampo { icone: Ph.magnifying-glass; dica-vazio: "Localizar"; texto <=> root.busca; aceito => { F.cmd("proximo"); } }
+            }
+            VerticalLayout { alignment: center; B { tipo: "gh"; icone: Ph.arrow-up; dica: "Anterior"; clicked => { F.cmd("anterior"); } } }
+            VerticalLayout { alignment: center; B { tipo: "gh"; icone: Ph.arrow-down; dica: "Próximo (F3)"; clicked => { F.cmd("proximo"); } } }
+            VerticalLayout { alignment: center; B { tipo: "gh"; icone: Ph.x; dica: "Fechar"; clicked => { F.cmd("fecha-busca"); } } }
+        }
+        if root.trocar: FocusScope {
+            focus-on-click: false;
+            property <int> pedido: root.ida;
+            changed pedido => { tc.focar(); }
+            capture-key-pressed(e) => {
+                if e.text == Key.Escape { F.cmd("fecha-busca"); return accept; }
+                if e.text == Key.Backtab && tc.tem-foco { b.focar(); return accept; }
+                reject
+            }
+            HorizontalLayout {
+                spacing: 4px;
+                tc := MkCampo { horizontal-stretch: 1; icone: Ph.swap; dica-vazio: "Substituir por"; texto <=> root.troca; aceito => { F.cmd("substitui"); } }
+                VerticalLayout { alignment: center; B { texto: "Trocar"; clicked => { F.cmd("substitui"); } } }
+                VerticalLayout { alignment: center; B { texto: "Todas"; clicked => { F.cmd("substitui-tudo"); } } }
+            }
+        }
+        HorizontalLayout {
+            spacing: 14px;
+            padding-left: 6px;
+            alignment: start;
+            MkCheck { texto: "Maiúsculas"; marcado <=> root.caso; }
+            MkCheck { texto: "Palavra inteira"; marcado <=> root.inteira; }
+            if root.recado != "": Text { text: root.recado; font-size: 14px; color: Mk.warn-ink; vertical-alignment: center; }
+        }
+    }
+}
